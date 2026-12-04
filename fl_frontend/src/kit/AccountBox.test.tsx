@@ -30,10 +30,8 @@ const QUESTION = COPY.shared.question(PASSKEY, "delete");
 const confirmIn = (question: HTMLElement, verb: keyof typeof COPY.shared.verb) =>
   within(question).getByRole("button", { name: COPY.shared.verb[verb] });
 
-// A Konto box's act asking first answers in its question as every question does: a refusal closing the question would
-// leave the reason shown nowhere, and a done act, once the question has gone, says itself in the box's one toast, in
-// the box's own word rather than its verb's: „Konto löschen“ has only sent a link when it is done, and „Gelöscht“
-// would tell the person the account is gone, the mailed link left unopened.
+// The harm: a refusal closing the question shows its reason nowhere, and „Gelöscht“ after „Konto löschen“, which has
+// only sent a link, tells the person the account is gone.
 describe("a Konto box's act behind a question", () => {
   it("keeps the question open with a refusal, and once done says the box's own word in one toast", async () => {
     const run = vi

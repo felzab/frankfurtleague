@@ -18,8 +18,7 @@ const box = tv({
       warn: { root: "bg-warn-tint", heading: "text-warn" },
       danger: { root: "bg-danger-tint", heading: "text-danger" },
     },
-    // A box inside running text says its sentence at the text's own size, as GOV.UK's inset text and Primer's flash do;
-    // beside fields and rows it keeps the smaller size of the words around it.
+    // Inside running text the box takes the text's size, and beside fields and rows the smaller size of their words.
     size: {
       small: {},
       text: { root: "text-base" },

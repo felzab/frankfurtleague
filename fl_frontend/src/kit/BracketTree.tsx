@@ -33,9 +33,8 @@ const tree = tv({
     head: smallCaps({ class: "flex h-(--bracket-head) items-center justify-center" }),
     row: "grid",
     cell: "flex justify-center",
-    // One column wide whatever its match spans, so every card of the tree is the same size. In the narrow form the
-    // card is as wide as its token alone, the room between two cards what the round's equal columns leave over, so
-    // four across fit a 360-px phone inside the page's gutters; in the wide form it keeps 8 px of room on each side.
+    // One column wide whatever its match spans, so every card is one size, the narrow card as wide as its token alone
+    // so that four across fit a 360-px phone inside the page's gutters.
     card: "w-bracket-narrow @2xl:max-w-bracket @2xl:px-2",
     gap: "block h-(--bracket-gap)",
     feed: "relative h-(--bracket-gap)",
@@ -80,10 +79,7 @@ const tree = tv({
   },
 });
 
-/**
- * One round: its name over its cards in one row, each card centred over the span its match takes of the first round's
- * columns. The heading names the list too, so the round's name has one source.
- */
+/** One round, its heading naming the list too, so that the round's name has one source. */
 function Row({ label, matches, width, fed }: { label: Copy; matches: ReadonlyArray<BracketMatch>; width: Width; fed: boolean }) {
   const name = useId();
   const span = width / matches.length;
@@ -135,9 +131,8 @@ function Feeds({ into, width }: { into: number; width: Width }) {
 }
 
 /**
- * The row for third place between the semi-finals and the Finale, its card centred. The Finale's solid lines run down
- * past it from the semi-finals' centres; its own dashed lines leave the semi-finals' bottoms further in and meet on a
- * bus just above its card.
+ * The row for third place between the semi-finals and the Finale, whose solid lines run down past it while its own
+ * dashed lines meet on a bus just above its card.
  */
 function ThirdPlace({ children }: { children: ReactNode }) {
   const style = tree();
@@ -166,12 +161,7 @@ function ThirdPlace({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The K.-o.-Baum, upright: the first round on top and the Finale at the bottom, each match's card under the two
- * that feed it, joined by hairlines, every card the same size, each round's name over its row at every width. The match
- * for third place stands on its own row above the Finale. Where the first round is wider than the tree's box the tree
- * scrolls sideways inside it.
- */
+/** The K.-o.-Baum, upright, scrolling sideways inside its box where the first round is wider than the box. */
 export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound, ...BracketRound[]]; third?: BracketMatch }) {
   const width = rounds[0].matches.length;
   if (!isWidth(width)) return null;

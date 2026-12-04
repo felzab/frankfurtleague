@@ -51,11 +51,7 @@ type CardProps = {
     }
 );
 
-/**
- * One kind of open work, its count beside its title, its records as rows or its inputs as fields. A card whose
- * body folds behind its head is `CardFold`, a module of its own, so a page placing only plain cards ships none
- * of the fold's client code.
- */
+/** One kind of open work, its count beside its title, its records as rows or its inputs as fields. */
 export function Card({ title, count, chip, href, body = "rows", children, line, help, fill = false }: CardProps) {
   const s = card({ body });
   const heading = (
@@ -96,8 +92,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
             </span>
           </div>
         )}
-        {/* At the head's end, where a count stands, in the card's every state: the one exception to a chip standing
-            right after its name, ruled for the landing's season card, whose state is the card's, not its title's. */}
+        {/* At the head's end rather than after the title, since the chip states the card's state, not its title's. */}
         {chip !== undefined && (
           <span className={s.end()}>
             <Chip {...chip} />
@@ -120,10 +115,6 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
   );
 }
 
-/**
- * One choice of a chooser: its title, a record's own name such as a club's or the catalogue's for a place that is
- * no record's, the line under it where the choice has one to name, and where it leads.
- */
 type CardLinkProps = { href: Route; title: Words; line?: Words };
 
 export function CardLink({ href, title, line }: CardLinkProps) {
@@ -144,8 +135,7 @@ export function CardLink({ href, title, line }: CardLinkProps) {
   );
 }
 
-// A card's act row is the container its parts read (`actRow`): it spans its card, so its width is the
-// card's and every row of one card takes one form.
+// A card's act row is the container its parts read: it spans its card, so every row of one card takes one form.
 const cardRow = tv({ base: `@container relative ${stacked()} text-sm` });
 
 export type CardActRowProps = {
@@ -162,10 +152,8 @@ export type CardActRowProps = {
 };
 
 /**
- * One record in a card's rows whose open work is done where it shows, its acts one or two kit buttons: a decision, such
- * as „Zusagen“ and „Ablehnen“, or the row's one act, labelled at every width. The card's width picks where the acts
- * stand, for every row of the card alike: beside the words on a wide card, and on one line under them on a narrower
- * one, a phone's and each of two beside the rail.
+ * One record in a card's rows whose open work is done where it shows, its one or two acts beside the words on a wide
+ * card and under them on a narrow one.
  */
 export function CardActRow({ href, name, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined });

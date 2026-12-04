@@ -26,8 +26,7 @@ export type AnswerRow = {
   acts?: ReactElement;
 };
 
-// The name's and the line's sizes are a `Card` row's, so a party reads alike on the Übersicht and here. The list is the
-// container its rows' acts read, as a card's rows read the card (`actRow`).
+// The list is the container its rows' acts read, as a card's rows read the card.
 const answerRows = tv({
   slots: {
     root: "@container grid w-full text-sm",
@@ -81,11 +80,7 @@ export function PartyHead({
   );
 }
 
-/**
- * The parties' answers about a record inside a box's body, each with the acts the league takes on it, where it takes
- * any. The box's width places the acts for every row alike, as a card's does (`actRow`): beside the words from 32 rem,
- * and on one line under them in a narrower box.
- */
+/** The parties' answers about a record inside a box's body, each with the acts the league takes on it. */
 export function AnswerRows({ label, rows, empty }: { label: Copy; rows: ReadonlyArray<AnswerRow>; empty: EmptyStateProps }) {
   const s = answerRows();
   const act = actRow({ opens: false });

@@ -13,10 +13,7 @@ const grid = tv({
   },
 });
 
-/**
- * Cards side by side: one column in a box narrower than 42 rem, `across` from it. The box decides, not the screen,
- * since the rail resizes it under one viewport.
- */
+/** Cards side by side, the box rather than the screen deciding, since the rail resizes it under one viewport. */
 export function CardGrid({
   across = 2,
   children,
