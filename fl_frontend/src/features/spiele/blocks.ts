@@ -24,7 +24,6 @@ import type { PageTitle } from "@/kit/RailFrame";
 import type { SpielHeadProps } from "@/kit/SpielHead";
 import type { SpielRowProps, SpielSide } from "@/kit/SpielRow";
 import type { Outcome } from "@/kit/Timeline";
-import type { Route } from "next";
 
 /**
  * A match's two sides, each a club or, while the draw has not settled it, where it comes from. This and the two picks
@@ -213,11 +212,11 @@ export function headedMatchOf(
  */
 function standingOf(spiel: FLSpielJoined, team: FLSpielTeamFieldJoined | null, standing: FLSpielSideStanding | null, round: Copy) {
   if (team === null) return undefined;
-  if (spiel.saison_phase !== "gruppenphase") return { text: round, href: `${ROUTES.kORunde.path(spiel.saison_id)}#${spiel.id}` as Route };
+  if (spiel.saison_phase !== "gruppenphase") return { text: round, href: `${ROUTES.kORunde.path(spiel.saison_id)}#${spiel.id}` };
   if (standing === null) return undefined;
   return {
     text: SERVER_COPY.season.standing(standing.platz, standing.gruppe),
-    href: `${ROUTES.tabelle.path(spiel.saison_id)}#${team.team_id}` as Route,
+    href: `${ROUTES.tabelle.path(spiel.saison_id)}#${team.team_id}`,
   };
 }
 

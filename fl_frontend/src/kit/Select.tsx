@@ -28,7 +28,6 @@ export function Select({
   description,
   consequence,
   options,
-  isDisabled = false,
   isLocked = false,
   name,
   value,
@@ -43,7 +42,6 @@ export function Select({
   description?: Copy;
   consequence?: Copy;
   options: readonly Option[];
-  isDisabled?: boolean;
   /** Held fixed by its record: read-only, its label marked with the lock (`useFieldLock`). */
   isLocked?: boolean;
   name?: string;
@@ -59,7 +57,7 @@ export function Select({
     inset: "start",
     layout: "trigger",
   } as const;
-  if (lock.isReadOnly && !isDisabled) {
+  if (lock.isReadOnly) {
     const chosen = options.find((option) => option.id === (value === undefined ? defaultValue : value));
     return (
       <ChosenField
@@ -84,7 +82,6 @@ export function Select({
       // Every option's id is a string, so the key handed back is one.
       onChange={onChange && ((key) => onChange(key === null ? null : String(key)))}
       isRequired={lock.isRequired}
-      isDisabled={isDisabled}
       // Nothing while none is chosen, as an empty text field shows nothing: no field has a placeholder,
       // and React Aria's own, „Element wählen“, is words outside the catalogue.
       placeholder="">

@@ -14,7 +14,6 @@ const box = tv({
     // The chip's opaque tint, so the box paints the same on the page, a card or a dialog, and its title and its
     // sentence are pairs the contrast rule measures.
     tone: {
-      success: { root: "bg-success-tint", heading: "text-success" },
       info: { root: "bg-info-tint", heading: "text-info" },
       warn: { root: "bg-warn-tint", heading: "text-warn" },
       danger: { root: "bg-danger-tint", heading: "text-danger" },
@@ -30,7 +29,7 @@ const box = tv({
 });
 
 export type CalloutProps = {
-  tone: "success" | "info" | "warn" | "danger";
+  tone: "info" | "warn" | "danger";
   /** A short head in the hue, where the sentence needs one. */
   title?: Copy;
   /** A sentence of the catalogue's, or a record's own text, shown as it was stored. */

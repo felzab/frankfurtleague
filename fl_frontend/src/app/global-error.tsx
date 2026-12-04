@@ -7,8 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { SITE_LOCALE } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { useReportClientCrash } from "@/shared/hooks/useReportClientCrash";
 
 /** The tab's title as the root layout's template words every page's. */

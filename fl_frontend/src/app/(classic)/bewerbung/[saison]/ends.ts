@@ -2,7 +2,7 @@ import "server-only";
 
 import { dayOf } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import type { FLBewerbungFormResponse } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";

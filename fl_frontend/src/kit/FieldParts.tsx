@@ -123,7 +123,7 @@ export function LockMark() {
     <span className={lockMark()}>
       <Icon
         glyph="locked"
-        size={16}
+        size={12}
       />
     </span>
   );

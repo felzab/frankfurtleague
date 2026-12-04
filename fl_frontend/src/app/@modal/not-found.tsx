@@ -1,6 +1,6 @@
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
 import { SpielPopupEnd } from "@/kit/SpielHead";
+import { TO_HOME } from "@/kit/StatusCard";
 
 /**
  * A pop-up whose match is not there, its id malformed or its season withheld: a match row pressed after its match was

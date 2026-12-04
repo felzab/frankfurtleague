@@ -19,7 +19,8 @@ import { getErasureView } from "@/features/account/queries";
 import { kaderName } from "@/features/spieler/constants";
 import { linkInvalid } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
-import { MailedPage, TO_ACCOUNT } from "@/kit/MailedPage";
+import { MailedPage } from "@/kit/MailedPage";
+import { TO_ACCOUNT } from "@/kit/StatusCard";
 
 import type { Copy, Words } from "@/core/copy";
 import type { FLAccountErasureViewResponse } from "@/core/generated/client/types";

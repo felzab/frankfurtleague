@@ -28,7 +28,7 @@ export type Option = { id: string; label: Words; swatch?: `#${string}` } & (
  * the list lacks: last in the list, under a hairline. Choosing it leaves the field's value as it was. `typed`
  * is the field's text, which the entry's filter text ends with, so a combo box's filter always keeps it.
  */
-export type ActEntry = { label: Copy; typed: string; onAction: () => void };
+type ActEntry = { label: Copy; typed: string; onAction: () => void };
 
 /**
  * The menu of choices under a select or a combo box, the chosen one marked as every list marks it: as wide as its

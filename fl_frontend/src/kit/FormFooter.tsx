@@ -46,7 +46,7 @@ const formFooter = tv({
   },
 });
 
-export type FooterPlace = "row" | "strip" | "section" | "column";
+type FooterPlace = "row" | "strip" | "section" | "column";
 
 /**
  * A form's footer: `status` the outcome its acts' last press reached, `note` a sentence the press rests on, such as

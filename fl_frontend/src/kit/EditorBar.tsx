@@ -17,7 +17,7 @@ import type { Copy } from "@/core/copy";
 import type { FormStatus } from "./useFormAction";
 
 /** The question the server held a save back for, and the person's two answers to it. */
-export type BarQuestion = { asked: SaveQuestion | null; confirm: () => void; decline: () => void };
+type BarQuestion = { asked: SaveQuestion | null; confirm: () => void; decline: () => void };
 
 const pageLine = tv({
   slots: {
@@ -62,7 +62,8 @@ function PageLine({ text, status }: { text: Copy; status: FormStatus }) {
 
 /**
  * The editor's one save: a bar at the bottom of the viewport holding the status line once it has something to say and
- * „Speichern“, never disabled. A save whose change reaches beyond the record, such as later results a match's new score
+ * „Speichern“, never disabled. A done save stays on its line rather than in a toast, since the bar is a fixed row that
+ * moves nothing as it speaks. A save whose change reaches beyond the record, such as later results a match's new score
  * deletes, is held back by the server with its question, which the bar asks; confirmed, the save goes again.
  */
 export function EditorBar({

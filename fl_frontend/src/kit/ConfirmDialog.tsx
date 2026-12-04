@@ -64,23 +64,13 @@ export type Trigger<T extends Tone = Tone> = {
    * behind the reason. `true` where the editor's lock line already says why.
    */
   locked?: Copy | true;
-} & (
-  | { icon: IconName; leadingIcon?: never; isDisabled?: never; variant?: never }
-  | ({ icon?: never; leadingIcon?: IconName; isDisabled?: boolean } & ([T] extends ["danger"]
-      ? { variant?: never }
-      : { variant?: "primary" | "secondary" }))
-);
+  leadingIcon?: IconName;
+  isDisabled?: boolean;
+} & ([T] extends ["danger"] ? { variant?: never } : { variant?: "primary" | "secondary" });
 
 export function TriggerButton({ trigger, tone }: { trigger: Trigger; tone: Tone }) {
   const { label, isBusy, locked } = trigger;
-  return trigger.icon !== undefined ? (
-    <Button
-      icon={trigger.icon}
-      label={label}
-      isBusy={isBusy}
-      locked={locked}
-    />
-  ) : (
+  return (
     <Button
       variant={tone === "danger" ? askingLook(tone) : (trigger.variant ?? "secondary")}
       label={label}

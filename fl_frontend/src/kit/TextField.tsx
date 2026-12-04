@@ -21,7 +21,6 @@ import type { Constraints } from "./FieldParts";
 type Shared = {
   /** The catalogue's words, or a record's own, such as a score field named by its club. */
   label: Words;
-  isDisabled?: boolean;
   /**
    * Held fixed by its record, such as a season's points once it has begun: read-only, its label marked with the lock
    * (`useFieldLock`), while the editor's lock line says why.
@@ -88,7 +87,7 @@ type Standard = { holds?: never; unit?: never } & Kind;
 /** A paragraph: its box's whole width at four lines. */
 type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: never };
 
-export type TextFieldProps = Shared & (Short | Standard | Paragraph);
+type TextFieldProps = Shared & (Short | Standard | Paragraph);
 
 /**
  * What each kind sets on the input: its type, the keyboard a phone opens, what the browser offers to fill.
@@ -169,7 +168,7 @@ function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRul
  * committed or the form submitted, never while typing.
  */
 export function TextField(props: TextFieldProps) {
-  const { label, labelHidden = false, description, consequence, isDisabled = false, isLocked = false, kind } = props;
+  const { label, labelHidden = false, description, consequence, isLocked = false, kind } = props;
   const rule = useBoxRule(props.name);
   const { maxLength, minLength } = rule;
   const keys = KINDS[kind];
@@ -211,7 +210,6 @@ export function TextField(props: TextFieldProps) {
       onChange={props.onChange}
       isRequired={lock.isRequired}
       validate={judgeOf(kind, lock.isRequired, rule)}
-      isDisabled={isDisabled}
       isReadOnly={lock.isReadOnly}
       maxLength={maxLength}
       minLength={minLength}

@@ -10,7 +10,7 @@ import {
   OUTBOX_RETENTION_DAYS,
   SCHIEDSRICHTER_MIN_AGE,
 } from "@/core/bounds";
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
+import { KONTAKT_LINK } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { SENDER_ADDRESSES } from "@/core/mail";
 import { MAILED_LINK_HOURS } from "@/core/mailedLink";
@@ -29,8 +29,6 @@ import type { ProseBlock, ProseSection, ProseText } from "@/kit/Prose";
 
 const words = SERVER_COPY.legal.privacyNotice;
 
-const MAIL = { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } } as const;
-
 const paragraph = (...text: ProseText): ProseBlock => ({ kind: "paragraph", text });
 
 export const metadata = pageMetadata(ROUTES.privacyNotice, { description: SERVER_COPY.description.privacyNotice });
@@ -46,7 +44,7 @@ export default function PrivacyNoticePage() {
   const sections: ReadonlyArray<ProseSection> = [
     {
       heading: firstLayer.heading,
-      blocks: [{ kind: "list", items: [...firstLayer.items.map((item) => [item]), firstLayer.contact(MAIL)] }],
+      blocks: [{ kind: "list", items: [...firstLayer.items.map((item) => [item]), firstLayer.contact(KONTAKT_LINK)] }],
     },
     { heading: words.basis.heading, blocks: [paragraph(words.basis.text)] },
     {
@@ -183,7 +181,7 @@ export default function PrivacyNoticePage() {
     {
       heading: rights.heading,
       blocks: [
-        paragraph(...rights.text(MAIL)),
+        paragraph(...rights.text(KONTAKT_LINK)),
         { kind: "callout", callout: { tone: "info", title: rights.objection.title, text: rights.objection.text } },
         paragraph(rights.closing),
       ],

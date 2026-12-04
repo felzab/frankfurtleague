@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { TO_ACCOUNT } from "@/kit/MailedPage";
+import { TO_ACCOUNT, TO_HOME } from "@/kit/StatusCard";
 import { serveBackend } from "@/test-support/backend";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 

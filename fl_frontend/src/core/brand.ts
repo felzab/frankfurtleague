@@ -3,6 +3,9 @@ export const KONTAKT_EMAIL = "kontakt@frankfurtleague.de";
 /** The mail link to it, a literal as the two profiles' addresses are, so a link takes each as it stands. */
 export const KONTAKT_MAILTO = `mailto:${KONTAKT_EMAIL}` as const;
 
+/** The address as a link in a sentence, worded as the address itself. */
+export const KONTAKT_LINK = { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } } as const;
+
 /**
  * The association's name as its register entry spells it, plain spaces throughout: the form data a machine reads
  * carries.

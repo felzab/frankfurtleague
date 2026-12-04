@@ -30,7 +30,6 @@ import Menu from "lucide-react/icons/menu";
 import Monitor from "lucide-react/icons/monitor";
 import Moon from "lucide-react/icons/moon";
 import PanelLeft from "lucide-react/icons/panel-left";
-import Pencil from "lucide-react/icons/pencil";
 import Plus from "lucide-react/icons/plus";
 import ScrollText from "lucide-react/icons/scroll-text";
 import Search from "lucide-react/icons/search";
@@ -119,8 +118,6 @@ const GLYPHS = {
   forward: ChevronRight,
   warning: TriangleAlert,
   back: ChevronLeft,
-  // A record renamed in its row, as a passkey is.
-  rename: Pencil,
   // A field its record holds fixed, beside its label (`FieldLabel`); the editor's lock line says why. Konto's
   // „Sicherheit“ too, the sign-in's devices and an administrator's passkeys: the administration's shield names the
   // administrators, whose rail every administrator sees beside Konto's.
@@ -183,13 +180,13 @@ const glyph = tv({
 });
 
 /**
- * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, the tick inside a checkbox, takes a
- * 3-unit stroke so it keeps its weight at half the size.
+ * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, a checkbox's tick or a field's lock, takes a
+ * 3-unit stroke so it keeps its weight at the smaller size.
  */
 const STROKE = { 12: 3, 16: 2, 18: 2 } as const;
 
 /**
- * A glyph at one of the three sizes: 18 px in the rail, 12 px as a checkbox's tick, 16 px everywhere else.
+ * A glyph at one of the three sizes: 18 px in the rail, 12 px as a checkbox's tick or a field's lock, 16 px elsewhere.
  * Always hidden from assistive technology, since the control carrying it is named by its label.
  */
 export function Icon({ glyph: name, size, spinning = false }: { glyph: IconName; size: 12 | 16 | 18; spinning?: boolean }) {

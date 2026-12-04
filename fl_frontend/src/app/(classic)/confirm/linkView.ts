@@ -1,8 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
 import { dayOf } from "@/core/format";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { TO_ACCOUNT } from "@/kit/MailedPage";
+import { TO_ACCOUNT, TO_HOME } from "@/kit/StatusCard";
 
 import type { Code } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";

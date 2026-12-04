@@ -569,7 +569,7 @@ const barPlace = tv({
 });
 
 /** The frame's menu as the phone's band and bar draw it, which a nested layout placing them cannot be handed. */
-export type FrameMenu = {
+type FrameMenu = {
   groups: ReadonlyArray<RailGroup>;
   bar: ReadonlyArray<string>;
   /**

@@ -74,7 +74,7 @@ type PasskeyView = Head & {
   go: Press;
 };
 
-export type SignInView = AddressView | CodeView | PasskeyView;
+type SignInView = AddressView | CodeView | PasskeyView;
 
 const look = tv({
   slots: {

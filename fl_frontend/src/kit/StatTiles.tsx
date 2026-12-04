@@ -23,7 +23,7 @@ export type StatTile = {
   /** The line under the value: its own words, or a club's won, drawn and lost counts as the Tabelle draws them. */
   line?: Words | { counts: Counts };
   words?: true;
-  href?: `https://${string}` | Route;
+  href?: Route;
   /** The value's status, directly after it, as a squad row's „Nachnominiert“ after the club a pupil plays for. */
   chip?: ChipProps;
 };

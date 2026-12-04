@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import type { PointerEvent, ReactNode } from "react";
 
@@ -40,7 +40,7 @@ function useWordsUnderPointer(probes: Set<Probe> | null) {
  * words under the pointer in its `title`, as a cut text holding the link does.
  */
 export function CutHost({ className, children }: { className: string; children: ReactNode }) {
-  const [title, , onPointerMove] = useWordsUnderPointer(use(RowProbes));
+  const [title, , onPointerMove] = useWordsUnderPointer(useContext(RowProbes));
   return (
     <span
       className={className}
@@ -58,7 +58,7 @@ export function CutHost({ className, children }: { className: string; children: 
  * pointer moves. `children` is what is drawn, the words themselves or the link holding them.
  */
 export function CutText({ text, className, id, children }: { text: string; className: string; id?: string; children?: ReactNode }) {
-  const probes = use(RowProbes);
+  const probes = useContext(RowProbes);
   const box = useRef<HTMLSpanElement>(null);
   const [title, setTitle, underPointer] = useWordsUnderPointer(probes);
   useEffect(() => {

@@ -3,7 +3,7 @@ import "server-only";
 import { refusedAs } from "@/core/errors";
 import { registrierungenPostInvitationView } from "@/core/generated/client/sdk";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import type { Code, FLInvitationViewResponse } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";

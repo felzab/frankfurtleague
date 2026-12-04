@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { unstable_isUnrecognizedActionError, unstable_rethrow, usePathname, useSearchParams } from "next/navigation";
 
 import { useFilter } from "react-aria/useFilter";
@@ -12,7 +12,7 @@ import { Button } from "./Button";
 import { CappedRows } from "./CappedRows";
 import { Card, CardActRow } from "./Card";
 import { isEdgeRefusal } from "./edgeRefusal";
-import { EmptyBox, EmptyState } from "./EmptyState";
+import { EmptyBox, EmptyState, sentenceOf } from "./EmptyState";
 import { StatusLine } from "./FieldParts";
 import { SearchField } from "./SearchField";
 import { SpielList } from "./SpielRow";
@@ -116,9 +116,8 @@ function searched<Item>(
 
 const rowWords = (row: { name: Words; words?: string }) => row.words ?? textOf(row.name);
 
-/** The sentence a list's box draws once a search finds none of its rows (`EmptyState`). */
-const noneFound = (empty: EmptyStateProps | Clear) =>
-  empty.kind === "clear" ? COPY.shared.empty.nothingOpen : COPY.shared.empty.search(empty.searchPlural ?? empty.plural);
+/** The sentence a list's box draws once a search finds none of its rows. */
+const noneFound = (empty: EmptyStateProps | Clear) => sentenceOf(empty.kind === "clear" ? empty : { ...empty, kind: "search" });
 
 /**
  * What a screen reader hears of a search over a list: how many of its rows the typed text leaves, or the sentence its
@@ -128,7 +127,7 @@ const noneFound = (empty: EmptyStateProps | Clear) =>
  * answering, or a page of them with more to come, which counts not all the search found.
  */
 function SearchStatus({ count, empty }: { count: number | null; empty: EmptyStateProps | Clear }) {
-  const { query } = use(ListQuery);
+  const { query } = useContext(ListQuery);
   const sentence = query.trim() === "" || count === null ? null : count === 0 ? noneFound(empty) : COPY.shared.searchCount(count);
   const [said, setSaid] = useState<Copy | null>(null);
   useEffect(() => {
@@ -155,7 +154,7 @@ export function ListMatches({
   matches: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>;
   empty: EmptyStateProps;
 }) {
-  const { query } = use(ListQuery);
+  const { query } = useContext(ListQuery);
   const hold = useWordsHold();
   const { isSearching, shown } = searched(matches, query, (match) => match.words, hold);
   return (
@@ -182,7 +181,7 @@ export function ListMatches({
  * scope holds; a search that empties the list says so.
  */
 export function ListTiles({ tiles, empty }: { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>; empty: EmptyStateProps }) {
-  const { query } = use(ListQuery);
+  const { query } = useContext(ListQuery);
   const hold = useWordsHold();
   const { isSearching, shown } = searched(tiles, query, (tile) => tile.words, hold);
   return (
@@ -255,7 +254,7 @@ export function ListQueryScope({ children, initial = "" }: { children: ReactNode
 }
 
 function SearchBox({ label, maxLength, onChange }: Omit<ListSearch, "address"> & { onChange: (query: string) => void }) {
-  const { query } = use(ListQuery);
+  const { query } = useContext(ListQuery);
   return (
     <div className="w-full lg:max-w-96 lg:flex-1">
       <SearchField
@@ -274,7 +273,7 @@ function SearchBox({ label, maxLength, onChange }: Omit<ListSearch, "address"> &
  * navigation's bar shows the wait. Only typing navigates, so a page read with another search never sends one back.
  */
 function AddressSearchField({ address: { name, value }, ...field }: ListSearch & { address: { name: string; value: string } }) {
-  const { setQuery } = use(ListQuery);
+  const { setQuery } = useContext(ListQuery);
   const navigate = useNavigate();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -285,7 +284,7 @@ function AddressSearchField({ address: { name, value }, ...field }: ListSearch &
     if (wanted === "") next.delete(name);
     else next.set(name, wanted);
     const search = next.toString();
-    navigate((search === "" ? pathname : `${pathname}?${search}`) as Route, { replace: true, scroll: false });
+    navigate(search === "" ? pathname : `${pathname}?${search}`, { replace: true, scroll: false });
   };
   return (
     <SearchBox
@@ -302,7 +301,7 @@ function AddressSearchField({ address: { name, value }, ...field }: ListSearch &
 
 /** The search field over a list; one searched on the server carries its text in the address (`ListSearch.address`). */
 export function ListSearchField({ address, ...field }: ListSearch) {
-  const { setQuery } = use(ListQuery);
+  const { setQuery } = useContext(ListQuery);
   // Apart, so a list searched where it is held reads no search parameters and its page can stay static.
   return address === undefined ? (
     <SearchBox
@@ -335,7 +334,7 @@ type Shown = {
  * for its own read alone. A read that fails says so on the list's status line and takes no row away.
  */
 export function ListTable({ table, more }: { table: TableProps; more?: ListMore }) {
-  const { query } = use(ListQuery);
+  const { query } = useContext(ListQuery);
   const hold = useWordsHold();
   // A list past one read's cap is searched by what its rows answer, which the text typed reaches once the page reads it.
   const isSearching = (more === undefined ? query : more.query).trim() !== "";

@@ -27,13 +27,12 @@ import type { PageTitle } from "./RailFrame";
 import type { Editor, EditorValue } from "./useEditor";
 
 /**
- * One of an editor's sections, in the order the person's task takes them: its title, its ⓘ and its fields. A sentence
- * under a field is cut at the field's width, and a short field is narrower than one.
+ * One of an editor's sections, in the order the person's task takes them: its title and its fields. A sentence under a
+ * field is cut at the field's width, and a short field is narrower than one.
  */
 export type EditorSection = {
   id: string;
   title: Copy;
-  help?: readonly [Copy, ...Copy[]];
   fields: ReactElement;
 };
 
@@ -231,8 +230,7 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
               ) : (
                 <Section
                   key={section.id}
-                  title={section.title}
-                  help={section.help}>
+                  title={section.title}>
                   {section.fields}
                 </Section>
               ),

@@ -103,7 +103,6 @@ export function DateField({
   label,
   description,
   consequence,
-  isDisabled = false,
   isLocked = false,
   name,
   value,
@@ -115,7 +114,6 @@ export function DateField({
   label: Words;
   description?: Copy;
   consequence?: Copy;
-  isDisabled?: boolean;
   /** Held fixed by its record: read-only, its label marked with the lock (`useFieldLock`). */
   isLocked?: boolean;
   name?: string;
@@ -140,7 +138,6 @@ export function DateField({
       // The day and the month keep their leading zero, „03.04.2027“, as the site prints a date.
       shouldForceLeadingZeros
       isRequired={lock.isRequired}
-      isDisabled={isDisabled}
       isReadOnly={lock.isReadOnly}>
       <FieldLabel
         label={label}

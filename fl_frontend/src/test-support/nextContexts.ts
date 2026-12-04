@@ -5,6 +5,8 @@ import { PAGE_SEGMENT_KEY } from "next/dist/shared/lib/segment.js";
 
 import { render, renderHook } from "@testing-library/react";
 
+import { WholePages } from "@/kit/WholePage";
+
 import type { RenderHookOptions, RenderHookResult, RenderResult } from "@testing-library/react";
 import type { Params } from "next/dist/server/request/params.js";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
@@ -61,8 +63,9 @@ function layoutRouter(segments: readonly string[]): LayoutRouter {
 }
 
 /**
- * A tree under the five contexts `next/navigation` reads and exports no provider for. All five
- * every time: without one, a component reading a parameter throws for the wiring.
+ * A tree under the five contexts `next/navigation` reads and exports no provider for, and under `WholePages`, as the
+ * root layout places every page. All five every time: without one, a component reading a parameter throws for the
+ * wiring.
  */
 export function underNext(
   tree: ReactNode,
@@ -86,7 +89,7 @@ export function underNext(
         value: typeof search === "string" ? new URLSearchParams(search) : search,
         children: h(PathnameContext.Provider, {
           value: pathname,
-          children: h(PathParamsContext.Provider, { value: params, children: tree }),
+          children: h(PathParamsContext.Provider, { value: params, children: h(WholePages, { children: tree }) }),
         }),
       }),
     }),

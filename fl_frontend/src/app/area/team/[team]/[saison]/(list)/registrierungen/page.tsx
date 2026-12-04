@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate } from "@/core/format";
@@ -17,7 +17,7 @@ import { RegistrierungTable } from "./RegistrierungTable";
 import type { FLOpenRegistrierung } from "@/core/generated/client/types";
 import type { TeamSeat } from "@/features/roles/resolvers";
 import type { TableHead } from "@/kit/Table";
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import type { Admission } from "./RegistrierungDialog";
 import type { RegistrierungRow } from "./RegistrierungTable";
 
@@ -92,7 +92,7 @@ const EMPTY = {
   kind: "none",
   plural: ROUTES.teamRegistrierungen.title,
   glyph: "registrierungen",
-  line: WORDS.linkFromLeague({ href: KONTAKT_MAILTO as Route, label: { record: KONTAKT_EMAIL } }),
+  line: WORDS.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 /** The page's one read, after the seat it is drawn for, handed to its template running. */

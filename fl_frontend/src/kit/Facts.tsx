@@ -28,7 +28,7 @@ export type Fact = {
       link?: never;
     }
   /** A page of the site or another site's address; `Link` opens another site's in a new tab, leaving the site's page in place. */
-  | { link: { href: Route | `https://${string}`; label: Words }; value?: never; figures?: never }
+  | { link: { href: Route; label: Words }; value?: never; figures?: never }
 );
 
 const facts = tv({
@@ -76,21 +76,17 @@ const facts = tv({
  */
 export function Facts({ facts: rows, look = "boxed" }: { facts: ReadonlyArray<Fact>; look?: "boxed" | "free" }) {
   const { list } = facts({ look });
-  // A row's key is its label and how many rows above it hold that label: keys are unique among siblings, and a caller
-  // may list two records under one label, so the label alone would collide.
-  const above = new Map<Copy, number>();
   return (
     // `w-full`: a Section's or an AccountBox's grid starts its children, which would shrink the block to its content.
     <div className="@container grid w-full text-sm">
       <dl className={list()}>
-        {rows.map((fact) => {
+        {rows.map((fact, index) => {
           const address = fact.value !== undefined && isAddress(fact.value);
           const { row, term, detail } = facts({ look, figures: fact.figures === true, address });
-          const nth = above.get(fact.label) ?? 0;
-          above.set(fact.label, nth + 1);
           return (
             <div
-              key={`${nth}:${fact.label}`}
+              // The rows are fixed for one record, and two may share a label, so their place is their identity.
+              key={index}
               className={row()}>
               <dt className={term()}>
                 {fact.glyph !== undefined && (

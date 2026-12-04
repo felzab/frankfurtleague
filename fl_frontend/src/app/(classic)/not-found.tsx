@@ -1,6 +1,5 @@
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 
 /**
  * A record a classic page's address names and the league does not hold, inside the frame its layout drew. The root's
