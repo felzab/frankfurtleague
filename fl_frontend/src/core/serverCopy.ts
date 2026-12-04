@@ -33,7 +33,7 @@ const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
 const SPIELBETRIEB = "Spielbetrieb";
 const gruppeName = COPY.shared.saisonPages.gruppe;
-const placeName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
+const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
 // A fixture's ground or referee booked at its time elsewhere, and a side out of the season, keyed by the path the save,
 // the adoption of a proposed date and a club's proposal name.
@@ -227,7 +227,7 @@ export const SERVER_COPY = catalogue({
     answerDue: "Antwort heute fällig",
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
-    report: {
+    spielbericht: {
       proposed: "Spielbericht nicht übernommen",
       differing: "Spielbericht weicht vom Ergebnis ab",
       sides_changed: "Spielbericht nennt andere Teams",
@@ -243,8 +243,8 @@ export const SERVER_COPY = catalogue({
      * while every fault in the bracket's wiring, which nobody repairs from a screen, says only that the bracket is faulty.
      */
     fault: {
-      gruppe_too_small: (gruppe: string, platz: number) => `${gruppeName(gruppe)} hat keinen ${placeName(platz)}`,
-      tie_unresolved: (gruppe: string, platz: number) => `Gleichstand um den ${placeName(platz)} der ${gruppeName(gruppe)}`,
+      gruppe_too_small: (gruppe: string, platz: number) => `${gruppeName(gruppe)} hat keinen ${platzName(platz)}`,
+      tie_unresolved: (gruppe: string, platz: number) => `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}`,
       wiring: `${COPY.shared.kOBaum} fehlerhaft`,
       /** The club, and its exit as the club's exit note heads it. */
       departed_occupant: (team: Words, austritt: Copy) => lineOf([textOf(team), austritt]),
@@ -701,7 +701,7 @@ export const SERVER_COPY = catalogue({
       windowUntil: (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
-      place: placeName,
+      platz: platzName,
       /** A place left vacant, its club having left the season before it was decided, beside the dashed open plaque. */
       vacant: "Nicht vergeben",
     },
@@ -745,13 +745,13 @@ export const SERVER_COPY = catalogue({
   /** The public season pages and the kit's season blocks, drawn on the server alone. */
   saison: {
     gruppe: gruppeName,
-    thirdPlace: "Spiel um Platz 3",
+    platz3: "Spiel um Platz 3",
     labelled: (label: Words, when: Words) => lineOf([textOf(label), textOf(when)]),
     /**
      * Where a club stands, under its name in a match head, linking to its row on the Tabelle; a club that has
      * played no match holds no place yet, and the line names its group alone.
      */
-    standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : placeName(platz), gruppeName(gruppe)]),
+    standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {

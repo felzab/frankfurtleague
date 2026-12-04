@@ -204,7 +204,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
   const score = figures(result);
   const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const form = forms();
-  const event = { muted, absent };
+  const sonderereignisMarks = { muted, absent };
 
   const body = (
     <>
@@ -219,7 +219,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
             score={score}
             part="team1"
             mirrored
-            {...event}
+            {...sonderereignisMarks}
           />
         </span>
         <span className={scoreCell({ elfmeterschiessen: elfmeterschiessen !== null })}>
@@ -240,7 +240,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
             side={team2}
             score={score}
             part="team2"
-            {...event}
+            {...sonderereignisMarks}
           />
         </span>
         {/* A row in a list says it leads on; the phone's form stands as a card of its own and says nothing. */}
@@ -262,7 +262,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
             side={team1}
             score={score}
             part="team1"
-            {...event}
+            {...sonderereignisMarks}
           />
         </span>
         <span className="min-w-7 text-end">
@@ -276,7 +276,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
             side={team2}
             score={score}
             part="team2"
-            {...event}
+            {...sonderereignisMarks}
           />
         </span>
         <span className="min-w-7 text-end">
@@ -321,17 +321,17 @@ function rowsBox(bare: boolean, columns: "own" | "outer") {
  * from 42 rem and the two-line card below it.
  */
 export function SpielList({
-  matches,
+  spiele,
   layout = "rows",
   bare = false,
   columns = "own",
-}: { matches: ReadonlyArray<SpielRowProps & { id: string }> } & (
+}: { spiele: ReadonlyArray<SpielRowProps & { id: string }> } & (
   { layout?: "rows"; bare?: boolean; columns?: "own" | "outer" } | { layout: "cards"; bare?: never; columns?: never }
 )) {
   if (layout === "cards") {
     return (
       <SpielPairList>
-        {matches.map(({ id, ...spiel }) => (
+        {spiele.map(({ id, ...spiel }) => (
           <div
             key={id}
             className={spielPairs().box()}>
@@ -343,7 +343,7 @@ export function SpielList({
   }
   return (
     <div className={rowsBox(bare, columns)}>
-      {matches.map(({ id, ...spiel }) => (
+      {spiele.map(({ id, ...spiel }) => (
         <SpielRow
           key={id}
           {...spiel}

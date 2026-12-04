@@ -4,7 +4,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
-import { adminSpielChipOf, matchRowOf } from "@/features/spiele/blocks";
+import { adminSpielChipOf, spielRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
 import { spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id: string } {
   const chip = adminSpielChipOf(spiel);
   return {
-    ...matchRowOf(spiel),
+    ...spielRowOf(spiel),
     href: ROUTES.adminSpiel.path(saison, spiel.id),
     ...(chip === undefined ? {} : { chip }),
   };
@@ -81,7 +81,7 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
                     }
                   />
                   <SpielList
-                    matches={spieltag.spiele.map((spiel) => cardOf(saison, spiel))}
+                    spiele={spieltag.spiele.map((spiel) => cardOf(saison, spiel))}
                     layout="cards"
                   />
                 </>

@@ -8,7 +8,7 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import { drawnOnServer } from "@/test-support/server";
 
 import type { FLSaisonFrameResponse, FLTabelleResponse, FLTabelleRow } from "@/core/generated/client/types";
-import type { TableStandingRow } from "@/kit/TableStanding";
+import type { TabelleTableRow } from "@/kit/TabelleTable";
 
 const STATISTIK = {
   count_cancelled_spiele: 0,
@@ -59,15 +59,15 @@ async function landed(gruppen: FLTabelleResponse["gruppen"]) {
   );
 }
 
-const rankOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${id}"] td`)?.textContent ?? "";
+const platzOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${id}"] td`)?.textContent ?? "";
 
-async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TableStandingRow["qualifies"]>> {
+async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TabelleTableRow["qualifies"]>> {
   const page = await landed({ A: rows });
   const { qualifies } = COPY.shared.saisonPages;
   return Object.fromEntries(
     rows.map(({ id }) => {
-      const rank = rankOf(page, id);
-      return [id, rank.includes(qualifies.settled) ? "settled" : rank.includes(qualifies.level) ? "level" : undefined];
+      const platzCell = platzOf(page, id);
+      return [id, platzCell.includes(qualifies.settled) ? "settled" : platzCell.includes(qualifies.level) ? "level" : undefined];
     }),
   );
 }
@@ -109,8 +109,8 @@ describe("the Tabelle's groups", () => {
   it("judges a shared place within its own group", async () => {
     const page = await landed({ A: [row("a", 1), row("b", 2), row("c", 2)], B: [row("d", 1), row("e", 3)] });
 
-    expect(rankOf(page, "a".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
-    expect(rankOf(page, "d".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
-    expect(rankOf(page, "b".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.level);
+    expect(platzOf(page, "a".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(platzOf(page, "d".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(platzOf(page, "b".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.level);
   });
 });

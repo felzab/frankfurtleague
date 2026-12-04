@@ -12,7 +12,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { eventChipOf, matchName, matchTitle } from "@/features/spiele/blocks";
+import { sonderereignisChipOf, spielName, spielTitle } from "@/features/spiele/blocks";
 import { spielerName } from "@/features/spieler/spielerName";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -61,12 +61,12 @@ const findIn = async (params: Props["params"]) => {
 };
 
 const titleOf = ({ spiel }: FLSpielberichtSchiedsrichterResponse): PageTitle =>
-  matchTitle(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
+  spielTitle(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findIn(params), async (found) =>
     pageMetadata(ROUTES.schiedsrichterSpielbericht, address(await params), {
-      title: found === "unbooked" ? COPY.spielplan.spielbericht : matchName(found.spiel.team1?.name ?? null, found.spiel.team2?.name ?? null),
+      title: found === "unbooked" ? COPY.spielplan.spielbericht : spielName(found.spiel.team1?.name ?? null, found.spiel.team2?.name ?? null),
     }),
   );
 }
@@ -143,12 +143,12 @@ export default async function SpielberichtPage({ params }: Props) {
       title={title}
       {...(spiel.sonderereignis === null
         ? {}
-        : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
+        : { chip: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={COPY.shared.line([
         COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
         spiel.spielort === null ? null : { record: spiel.spielort.name },
         // A side fielding another club than the stored report names: its rows naming the old club's pupils have lost them.
-        found.sides_changed.length === 0 ? null : SERVER_COPY.overview.report.sides_changed,
+        found.sides_changed.length === 0 ? null : SERVER_COPY.overview.spielbericht.sides_changed,
       ])}
       record={{ id: spiel.spiel_id, version: found.version, values: valuesOf(found) }}
       save={saveBericht}

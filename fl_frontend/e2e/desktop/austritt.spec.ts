@@ -10,7 +10,7 @@ test.use({ storageState: ADMINISTRATOR_STATE });
 /** The Trainer of the one opponent holding a contact. */
 const OPPONENT = PEOPLE.austritt.opponent.address;
 
-test("a club leaves the season, and its opponent is told at once", async ({ page, departing: { team, fixture } }) => {
+test("a club leaves the season, and its opponent is told at once", async ({ page, departing: { team, spiel } }) => {
   await page.goto(`/admin/saisons/${RUNNING}/teams`);
   await page.getByRole("main").getByRole("link", { name: team }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: team })).toBeVisible();
@@ -31,5 +31,5 @@ test("a club leaves the season, and its opponent is told at once", async ({ page
 
   // The opponent's notice names the fixture still open between the two.
   const notice = await mailedMessage(OPPONENT, `Ausgeschieden: ${team}`, before);
-  expect(notice.join("\n"), "the fixture the opponent is told of").toContain(fixture);
+  expect(notice.join("\n"), "the fixture the opponent is told of").toContain(spiel);
 });

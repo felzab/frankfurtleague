@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ROUTES } from "@/core/routes";
-import { ListMatches, ListQueryScope } from "@/kit/ListTable";
+import { ListQueryScope, ListSpiele } from "@/kit/ListTable";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
@@ -92,7 +92,7 @@ async function found(typed: string) {
   if (list.kind !== "spiele") throw new Error("the Spielsuche lists matches");
   const { unmount } = renderUnderNext(
     <ListQueryScope initial={typed}>
-      <ListMatches {...await list.content} />
+      <ListSpiele {...await list.content} />
     </ListQueryScope>,
   );
   onTestFinished(unmount);

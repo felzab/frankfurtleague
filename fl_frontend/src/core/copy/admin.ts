@@ -141,8 +141,8 @@ export const ADMIN_COPY = catalogue({
     replacement: "Ersatz",
     invitations: "Registrierungslinks",
     /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
-    dangerBox: (draw: boolean, activation: boolean) =>
-      draw && activation ? "Spielplanlöschung und Umstellung" : draw ? "Spielplanlöschung" : "Umstellung",
+    dangerBox: (spielplan: boolean, activation: boolean) =>
+      spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
     winPoints: "Sieg",
     drawPoints: "Unentschieden",
@@ -217,7 +217,7 @@ export const ADMIN_COPY = catalogue({
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
-    fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
+    fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",
     /** An answer's line in a day's place, where an administrator entered it for its party. */

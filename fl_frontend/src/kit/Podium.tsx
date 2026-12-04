@@ -12,7 +12,7 @@ import type { RecordText } from "@/core/copy";
 type Placed = { name: RecordText; plaque: RecordText };
 
 /** A decided place: its club, or `null` where the place is vacant, its club having left the season by then. */
-export type Place = Placed | null;
+export type Platz = Placed | null;
 
 const podium = tv({
   slots: {
@@ -21,23 +21,23 @@ const podium = tv({
     steps: "grid grid-cols-3 items-end gap-2 px-4 pt-4 lg:items-stretch",
     // From `lg` an empty first row shares the spare height with its step at 26 : 18 : 13, so a taller row grows every step
     // by its own share and the order of heights stays.
-    place: "grid min-w-0 justify-items-center gap-2 text-center lg:before:content-['']",
+    platzCell: "grid min-w-0 justify-items-center gap-2 text-center lg:before:content-['']",
     // The name fills its step's column, since a centred item is as wide as its longest word, and a one-word name such as
     // „Elisabethenschule“ would run into the next column on a phone.
     who: "grid w-full min-w-0 justify-items-center gap-1",
     name: "w-full min-w-0 text-sm font-semibold break-words hyphens-auto",
     step: "flex w-full justify-center rounded-t-lg pt-2 font-heading text-2xl tracking-display",
     fourth: "flex items-center gap-3 border-t border-border px-4 py-3 text-sm",
-    fourthPlace: "shrink-0 text-fg-muted",
+    platz4: "shrink-0 text-fg-muted",
   },
   variants: {
     platz: {
       1: {
-        place: "col-start-2 row-start-1 lg:grid-rows-[0fr_auto_26fr]",
+        platzCell: "col-start-2 row-start-1 lg:grid-rows-[0fr_auto_26fr]",
         step: "h-26 bg-brand-solid text-on-brand lg:h-auto lg:min-h-26",
       },
-      2: { place: "col-start-1 row-start-1 lg:grid-rows-[8fr_auto_18fr]", step: "h-18 bg-bg-muted text-fg lg:h-auto lg:min-h-18" },
-      3: { place: "col-start-3 row-start-1 lg:grid-rows-[13fr_auto_13fr]", step: "h-13 bg-bg-muted text-fg lg:h-auto lg:min-h-13" },
+      2: { platzCell: "col-start-1 row-start-1 lg:grid-rows-[8fr_auto_18fr]", step: "h-18 bg-bg-muted text-fg lg:h-auto lg:min-h-18" },
+      3: { platzCell: "col-start-3 row-start-1 lg:grid-rows-[13fr_auto_13fr]", step: "h-13 bg-bg-muted text-fg lg:h-auto lg:min-h-13" },
     },
   },
 });
@@ -46,7 +46,7 @@ const podium = tv({
  * A place's plaque and name, a vacant place's label muted one rung under a name, so it says why without standing where
  * a club's name would.
  */
-function Who({ team, nameClass }: { team: Place; nameClass: string }) {
+function Who({ team, nameClass }: { team: Platz; nameClass: string }) {
   return team === null ? (
     <>
       <span aria-hidden>
@@ -66,8 +66,8 @@ function Who({ team, nameClass }: { team: Place; nameClass: string }) {
  * The decided season's places 1 to 3 on a three-step podium and place 4 under it, with no box of its own, since the
  * season card's body holds it.
  */
-export function Podium({ places }: { places: readonly [Place, Place, Place, Place] }) {
-  const [first, second, third, fourth] = places;
+export function Podium({ plaetze }: { plaetze: readonly [Platz, Platz, Platz, Platz] }) {
+  const [first, second, third, fourth] = plaetze;
   const slots = podium();
   return (
     <div className={slots.root()}>
@@ -79,7 +79,7 @@ export function Podium({ places }: { places: readonly [Place, Place, Place, Plac
             // The list's own order tells a screen reader the place, so the step's figure is hidden from it.
             <li
               key={platz}
-              className={look.place()}>
+              className={look.platzCell()}>
               <span className={look.who()}>
                 <Who
                   team={team}
@@ -96,7 +96,7 @@ export function Podium({ places }: { places: readonly [Place, Place, Place, Plac
         })}
       </ol>
       <p className={slots.fourth()}>
-        <span className={slots.fourthPlace()}>{SERVER_COPY.landing.saison.place(4)}</span>
+        <span className={slots.platz4()}>{SERVER_COPY.landing.saison.platz(4)}</span>
         <Who
           team={fourth}
           nameClass="min-w-0 font-medium"

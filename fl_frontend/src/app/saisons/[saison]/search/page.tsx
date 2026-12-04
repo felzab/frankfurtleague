@@ -6,7 +6,7 @@ import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { flatMatchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
+import { flatSpielRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(publicSaisonOf(params), (saison) => pageMetadata(ROUTES.spielSearch, ROUTES.spielSearch.path(saison)));
 }
 
-async function readMatches(params: Props["params"]) {
+async function readSpiele(params: Props["params"]) {
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
   if (spielplan === null) notFound();
   const { spieltage } = spielplan;
@@ -55,8 +55,8 @@ export default function SpielSearchPage({ params }: Props) {
       list={{
         kind: "spiele",
         search: { label: COPY.shared.search(COPY.page.spiele) },
-        content: readMatches(params).then((matches) => ({
-          matches: matches.map(({ spiel, spieltag }) => ({ row: flatMatchRowOf(spiel), words: wordsOf(spiel, spieltag) })),
+        content: readSpiele(params).then((spiele) => ({
+          spiele: spiele.map(({ spiel, spieltag }) => ({ row: flatSpielRowOf(spiel), words: wordsOf(spiel, spieltag) })),
           empty: { kind: "none", plural: COPY.page.spiele, glyph: "search" },
         })),
       }}

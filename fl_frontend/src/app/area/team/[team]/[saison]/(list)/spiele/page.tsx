@@ -3,7 +3,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { headedMatchOf } from "@/features/spiele/blocks";
+import { headedSpielOf } from "@/features/spiele/blocks";
 import { getTeamSpiele } from "@/features/spiele/queries";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
@@ -54,7 +54,7 @@ async function readSpiele(params: Props["params"]) {
   return (
     <SpielCards
       groups={spiele.map((spiel) => {
-        const { head, spiel: row } = headedMatchOf(spiel);
+        const { head, spiel: row } = headedSpielOf(spiel);
         const chip = row.chip ?? openOn(spiel);
         return {
           head,

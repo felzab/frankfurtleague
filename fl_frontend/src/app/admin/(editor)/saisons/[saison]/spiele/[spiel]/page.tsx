@@ -9,7 +9,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -52,7 +52,7 @@ const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
   annulliert: COPY.spielplan.sonderereignis.annulliert,
 };
 
-const REPORT_HEAD: TableHead = {
+const SPIELBERICHT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
   stack: true,
   columns: [
@@ -70,7 +70,7 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-const nameOf = (spiel: FLSpielJoinedAdmin) => adminMatchName(spiel, WORDS.number);
+const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel, WORDS.number);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>
@@ -111,28 +111,32 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
 function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
   if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
-  const event = sonderereignis ?? "";
+  const sonderereignisValue = sonderereignis ?? "";
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
   if (isNoShow(sonderereignis)) {
-    const words = eventOf({ ...spiel, sonderereignis, ergebnis: null });
+    const words = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null });
     return words === null
       ? null
       : {
           version: bericht.version,
-          text: WORDS.fromReport(words.title),
-          values: { sonderereignis: event, hasErgebnis: false, tore1: "", tore2: "" },
+          text: WORDS.fromSpielbericht(words.title),
+          values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
   if (tore1 === null || tore2 === null) return null;
   const values: Partial<SpielValues> = {
-    sonderereignis: event,
+    sonderereignis: sonderereignisValue,
     hasErgebnis: true,
     tore1: String(tore1),
     tore2: String(tore2),
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
-  return { version: bericht.version, text: WORDS.fromReport(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
+  return {
+    version: bericht.version,
+    text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)),
+    values,
+  };
 }
 
 type Slot = { date: string | null; time: string | null };
@@ -286,10 +290,12 @@ export default async function SpielEditorPage({ params }: Props) {
   const bothSides = saved.team1 !== null && saved.team2 !== null;
   const sonderereignisse: Option[] = [
     { id: "", label: COPY.spielplan.sonderereignis.none },
-    ...Object.values(FLSonderereignis).map((event): Option => {
-      const label = SONDEREREIGNISSE[event];
-      if (!begun && !takesNoErgebnis(event)) return { id: event, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isNoShow(event) ? { id: event, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked } : { id: event, label };
+    ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
+      const label = SONDEREREIGNISSE[sonderereignis];
+      if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
+      return !bothSides && isNoShow(sonderereignis)
+        ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
+        : { id: sonderereignis, label };
     }),
   ];
 
@@ -335,7 +341,7 @@ export default async function SpielEditorPage({ params }: Props) {
       ]}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
-      report={{ head: REPORT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
+      spielbericht={{ head: SPIELBERICHT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
       adoption={adoptionOf(saved, view.spielbericht)}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}

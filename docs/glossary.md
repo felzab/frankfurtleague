@@ -475,7 +475,8 @@ what makes a team and a player season-scoped at all. In the address
 **Is:** the screen word for one season's standings, the league table, and for the public page
 showing them, whose address segment is `tabelle`.\
 **In code:** `fl_frontend/src/core/routes.ts :: ROUTES.tabelle`; the figures are the `Statistik`
-entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`.
+entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`; a group's rows are
+drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 
 ### `Kontakt`
 

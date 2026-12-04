@@ -8,7 +8,7 @@ import { RUNNING } from "../support/madeUpLeague";
 const TAGLINE = "Frankfurts Abi-Jahrgänge spielen um den Titel";
 
 /** A match's page of the running season, as the landing's card and the Spielplan link it, by its whole pathname. */
-const MATCH = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
+const SPIEL_PATH = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
 
 test("the landing's Spielplan leads to the season's Spielplan, and a landing match opens as the pop-up", async ({ page }) => {
   let ready = hydrated(page);
@@ -28,7 +28,7 @@ test("the landing's Spielplan leads to the season's Spielplan, and a landing mat
   // A match row of the season card opens the match as the pop-up over the landing, through the root slot.
   const row = page.getByRole("main").locator(`a[href^='/saisons/${RUNNING}/spiele/']`).first();
   await row.click();
-  await expect(page).toHaveURL((url) => MATCH.test(url.pathname));
+  await expect(page).toHaveURL((url) => SPIEL_PATH.test(url.pathname));
   const popup = await enteredDialog(page);
   // The landing stays beneath it, drawn: the open pop-up hides it from the accessibility tree alone, where a landing
   // Next keeps after leaving it is not drawn at all.

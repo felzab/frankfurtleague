@@ -10,12 +10,12 @@ import { austrittChip } from "@/features/teams/team";
 import { Card } from "@/kit/Card";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
-import { TableStanding } from "@/kit/TableStanding";
+import { TabelleTable } from "@/kit/TabelleTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import type { FLTabelleRow } from "@/core/generated/client/types";
-import type { TableStandingHead, TableStandingProps, TableStandingRow } from "@/kit/TableStanding";
+import type { TabelleTableHead, TabelleTableProps, TabelleTableRow } from "@/kit/TabelleTable";
 import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/tabelle">;
@@ -30,14 +30,14 @@ export default function TabellePage({ params }: Props) {
   return (
     <ListPage
       head={{ scope: "saison", title: { route: "tabelle" } }}
-      list={{ kind: "drawn", content: readGroups(params) }}
+      list={{ kind: "drawn", content: readGruppen(params) }}
     />
   );
 }
 
 const { column } = SERVER_COPY.saison;
 
-const COLUMNS: TableStandingProps["columns"] = [
+const COLUMNS: TabelleTableProps["columns"] = [
   { key: "spiele", label: column.spiele, width: "marked" },
   { key: "siege", label: column.siege, phone: "hidden", width: "count" },
   { key: "unentschieden", label: column.unentschieden, phone: "hidden", width: "count" },
@@ -48,8 +48,8 @@ const COLUMNS: TableStandingProps["columns"] = [
   { key: "punkte", label: column.punkte, strong: true },
 ];
 
-const HEAD: TableStandingHead = {
-  rankLabel: column.platz,
+const HEAD: TabelleTableHead = {
+  platzLabel: column.platz,
   nameLabel: column.team,
   columns: COLUMNS,
 };
@@ -58,7 +58,7 @@ const HEAD: TableStandingHead = {
  * A club that has played no match holds no place, and the cell of the matches it played carries the mark of those that
  * ended without a result.
  */
-function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: readonly FLTabelleRow[]): TableStandingRow {
+function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: readonly FLTabelleRow[]): TabelleTableRow {
   const { statistik } = row;
   const played = { record: formatNumber(statistik.count_played_spiele) };
   const qualifying = row.platz !== null && row.platz <= qualifiers;
@@ -69,7 +69,7 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
     name: { record: row.name },
     href: ROUTES.team.path(saison, row.id),
     plaque: { record: row.shorthand },
-    place: row.platz,
+    platz: row.platz,
     ...(qualifying ? { qualifies: level ? "level" : "settled" } : {}),
     muted: row.austritt_type !== null,
     ...(row.austritt_type === null ? {} : { chip: austrittChip(row.austritt_type) }),
@@ -88,22 +88,22 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
 
 const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as const;
 
-async function readGroups(params: Props["params"]) {
+async function readGruppen(params: Props["params"]) {
   const saison = await resolvePublicSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) notFound();
-  const groups = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
-  if (groups.length === 0) return <EmptyBox {...EMPTY} />;
+  const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
+  if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
   return (
     <>
-      {groups.map(([gruppe, rows]) => (
+      {gruppen.map(([gruppe, rows]) => (
         <Card
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}
           // One ⓘ for each group's card, each explaining the marks its standing draws.
           help={SERVER_COPY.saison.tabelle.help}
           count={rows.length}>
-          <TableStanding
+          <TabelleTable
             {...HEAD}
             label={SERVER_COPY.saison.gruppe(gruppe)}
             rows={rows.map((row) => rowOf(saison, row, tabelle.qualifiers_per_gruppe, rows))}

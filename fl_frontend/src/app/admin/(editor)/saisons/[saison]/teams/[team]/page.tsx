@@ -51,7 +51,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     saisonTitle: COPY.shared.saisonName(saison.id),
     gruppen: gruppeOptions(gruppen, membership.gruppe),
     // The exit fixes the group whether or not a draw stands too, so the lock says the one reason for both fields.
-    gruppeLocked: austritt !== null ? "departed" : drawn ? "byDraw" : null,
+    gruppeLocked: austritt !== null ? "departed" : drawn ? "bySpielplan" : null,
     colours: trikotOptions(taken),
     colourLocked: austritt !== null ? "departed" : null,
     austritt:

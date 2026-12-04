@@ -20,7 +20,7 @@ import type { EmptyStateProps } from "./EmptyState";
 import type { Counts } from "./RecordFigures";
 import type { Plaque } from "./TeamPlaque";
 
-type StandingColumn = {
+type TabelleColumn = {
   key: string;
   label: Copy;
   strong?: true;
@@ -34,16 +34,16 @@ type StandingColumn = {
  * A figure; a figure with the count of the club's fixtures that ended without a result, which its mark shows; or a
  * club's won, drawn and lost counts in one cell, „3-1-0“.
  */
-type StandingCell = Words | { value: Words; cancelled: number } | { counts: Counts };
+type TabelleCell = Words | { value: Words; cancelled: number } | { counts: Counts };
 
-export type TableStandingRow = {
+export type TabelleTableRow = {
   /** The club's id, and the row's fragment, so a link elsewhere can open the row. */
   id: string;
   name: Words;
   plaque: Plaque;
   href: Route;
   /** Level clubs share a place, and a club that has played no match holds none and shows a dash. */
-  place: number | null;
+  platz: number | null;
   /** `level` where level clubs share a qualifying place, which the bracket seeds for none of them until the tie resolves. */
   qualifies?: "settled" | "level";
   /** A club that no longer counts, such as a disqualified one. */
@@ -51,23 +51,23 @@ export type TableStandingRow = {
   /** Where the club stands in the season, such as its exit. */
   chip?: ChipProps;
   /** The row's figures, by column key. */
-  cells: Readonly<Record<string, StandingCell>>;
+  cells: Readonly<Record<string, TabelleCell>>;
 };
 
-export type TableStandingProps = {
+export type TabelleTableProps = {
   label: Copy;
-  rankLabel: Copy;
+  platzLabel: Copy;
   nameLabel: Copy;
-  columns: ReadonlyArray<StandingColumn>;
-  rows: ReadonlyArray<TableStandingRow>;
+  columns: ReadonlyArray<TabelleColumn>;
+  rows: ReadonlyArray<TabelleTableRow>;
   empty: EmptyStateProps;
 };
 
 /** The standing's heads and columns, which a page states once, beside each group's rows. */
-export type TableStandingHead = Pick<TableStandingProps, "rankLabel" | "nameLabel" | "columns">;
+export type TabelleTableHead = Pick<TabelleTableProps, "platzLabel" | "nameLabel" | "columns">;
 
 /** Each row stays one line at every width, since a phone holds its figures only at 6 px a side, narrower than a list's padding. */
-const standing = tv({
+const tabelle = tv({
   extend: tableBase,
   slots: {
     head: "@max-2xl:px-1.5 @max-2xl:text-2xs @max-2xl:tracking-normal",
@@ -81,7 +81,7 @@ const standing = tv({
   },
   variants: {
     align: {
-      rank: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
+      platz: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
       start: { head: "text-start" },
       // Centred, since a head wider than its figures, „Pkt.“ over „4“, reads as their column only centred over them;
       // the tabular figures still line up the digits.
@@ -111,13 +111,13 @@ const standing = tv({
   },
 });
 
-const columnLook = (column: StandingColumn) => ({ align: "figure", phone: column.phone, width: column.width }) as const;
+const columnLook = (column: TabelleColumn) => ({ align: "figure", phone: column.phone, width: column.width }) as const;
 
 /**
  * Where a row in the column carries the mark of fixtures that ended without a result, every row keeps the mark's slot
  * at the figure's end and as much room at its start, so the digits line up and stay centred under the head.
  */
-function Cell({ cell, slot }: { cell: StandingCell | undefined; slot: boolean }) {
+function Cell({ cell, slot }: { cell: TabelleCell | undefined; slot: boolean }) {
   if (cell === undefined) return null;
   if (typeof cell === "object" && "counts" in cell) return <RecordFigures counts={cell.counts} />;
   const { value, cancelled } = typeof cell === "object" && "cancelled" in cell ? cell : { value: cell, cancelled: 0 };
@@ -143,8 +143,8 @@ function Cell({ cell, slot }: { cell: StandingCell | undefined; slot: boolean })
  * The cut name's words count nothing towards the column's least width, so the column keeps a floor of its own: the
  * plaque, the name's 5 rem and their gap.
  */
-function NameCell({ row }: { row: TableStandingRow }) {
-  const s = standing();
+function NameCell({ row }: { row: TabelleTableRow }) {
+  const s = tabelle();
   const name = textOf(row.name);
   const held = nameWithChips({ led: true });
   return (
@@ -180,8 +180,8 @@ function NameCell({ row }: { row: TableStandingRow }) {
 }
 
 /** A group's standing in the Tabelle, every row opening its club. */
-export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empty }: TableStandingProps) {
-  const s = standing();
+export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empty }: TabelleTableProps) {
+  const s = tabelle();
   // The columns where some row carries the mark of fixtures that ended without a result.
   const marked = new Set(
     columns
@@ -207,8 +207,8 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
               <tr className={s.headRow()}>
                 <th
                   scope="col"
-                  className={s.head({ align: "rank" })}>
-                  {rankLabel}
+                  className={s.head({ align: "platz" })}>
+                  {platzLabel}
                 </th>
                 <th
                   scope="col"
@@ -235,8 +235,8 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                   className={s.row({ muted: row.muted === true })}>
                   {/* The club's link stretches over the row, so the pointer never reaches the cut name, and the row gives its tooltip. */}
                   <CutRow>
-                    <td className={s.cell({ align: "rank", qualifies: row.qualifies })}>
-                      {row.place === null ? COPY.shared.noValue : formatOrdinal(row.place)}
+                    <td className={s.cell({ align: "platz", qualifies: row.qualifies })}>
+                      {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
                       {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.saisonPages.qualifies[row.qualifies]}</span>}

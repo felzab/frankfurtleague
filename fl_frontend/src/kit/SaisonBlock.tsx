@@ -16,7 +16,7 @@ import type { Copy, RecordText } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type { Route } from "next";
 import type { ChipProps } from "./Chip";
-import type { Place } from "./Podium";
+import type { Platz } from "./Podium";
 import type { SpielRowProps } from "./SpielRow";
 
 type Shown = SpielRowProps & { id: string };
@@ -34,7 +34,7 @@ type Opening = {
   team1: OpeningSide;
   team2: OpeningSide;
   /** What befell the match, drawn after its plaques as every match block draws it. */
-  event?: ChipProps;
+  sonderereignis?: ChipProps;
 };
 
 /**
@@ -68,7 +68,7 @@ type SaisonState =
     }
   | { kind: "window"; until: CalendarDay; apply: Route }
   | { kind: "running"; last: readonly Shown[]; next: readonly Shown[] }
-  | { kind: "decided"; places: readonly [Place, Place, Place, Place] };
+  | { kind: "decided"; plaetze: readonly [Platz, Platz, Platz, Platz] };
 
 /**
  * The chip naming the state in the card's head, from the season's one entry, so the card and the administration draw
@@ -111,7 +111,7 @@ function Body({ state }: { state: SaisonState }) {
                 <OpeningPlaque side={state.opening.team1} />
                 <span aria-hidden>{COPY.shared.versus}</span>
                 <OpeningPlaque side={state.opening.team2} />
-                {state.opening.event !== undefined && <Chip {...state.opening.event} />}
+                {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
               </p>
             </>
           )}
@@ -147,7 +147,7 @@ function Body({ state }: { state: SaisonState }) {
         </>
       );
     case "decided":
-      return <Podium places={state.places} />;
+      return <Podium plaetze={state.plaetze} />;
   }
 }
 

@@ -68,7 +68,7 @@ export function SpielEditor({
   schiedsrichter,
   sonderereignisse,
   rules,
-  report,
+  spielbericht,
   adoption,
   answers,
   aufstellungen,
@@ -92,7 +92,7 @@ export function SpielEditor({
   sonderereignisse: readonly Option[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  report: { head: TableHead; rows: readonly TableRow[] };
+  spielbericht: { head: TableHead; rows: readonly TableRow[] };
   adoption: Adoption | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
@@ -333,7 +333,7 @@ export function SpielEditor({
                 {...(ergebnisLocked
                   ? {}
                   : !ergebnisShown
-                    ? { description: COPY.spielplan.byEvent }
+                    ? { description: COPY.spielplan.bySonderereignis }
                     : bothSides
                       ? {}
                       : { description: ADMIN_COPY.bothTeamsLocked })}
@@ -425,8 +425,8 @@ export function SpielEditor({
               list={
                 <Table
                   label={COPY.spielplan.spielbericht}
-                  {...report.head}
-                  rows={report.rows}
+                  {...spielbericht.head}
+                  rows={spielbericht.rows}
                   empty={{ kind: emptyKind, plural: COPY.shared.tore }}
                   bare
                   stack

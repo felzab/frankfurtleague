@@ -222,9 +222,9 @@ export function SaisonEditor({
   // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
   // replacement; a draw the three counts it was drawn from; a stored result the start date, which no match holds before
   // the start, so the start's reason covers it.
-  const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["byDraw"] as const) : [])];
+  const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["bySpielplan"] as const) : [])];
 
-  const drawCounts =
+  const spielplanCounts =
     facts.spielplan === null
       ? []
       : [
@@ -456,7 +456,7 @@ export function SaisonEditor({
               ) : (
                 <Facts
                   facts={[
-                    ...drawCounts,
+                    ...spielplanCounts,
                     {
                       label: COPY.shared.toast.done.create,
                       value: { record: formatDate(facts.spielplan.drawnOn) },
@@ -545,7 +545,7 @@ export function SaisonEditor({
               verb: "delete",
               subject: SPIELPLAN,
               consequence: WORDS.deleteConsequence,
-              facts: drawCounts,
+              facts: spielplanCounts,
               tone: "danger",
               onConfirm: () => deleteSpielplan(of),
               touch: true,

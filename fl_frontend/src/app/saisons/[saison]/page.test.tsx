@@ -84,7 +84,7 @@ describe("a matchday's tab", () => {
     if (list.kind !== "spieltage") throw new Error("the Spielplan lists matchdays");
     const panel = (await list.content).tabs?.tabs[0]?.panel as ReactElement<ComponentProps<typeof SpielList>>;
 
-    expect(panel.props.matches.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
+    expect(panel.props.spiele.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
   });
 });
 

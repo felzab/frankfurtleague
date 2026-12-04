@@ -54,6 +54,6 @@ export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Wo
   const words = COPY.spielplan;
   const score = words.score(tore, added);
   const [one, other] = [tore.team1 + (added?.team1 ?? 0), tore.team2 + (added?.team2 ?? 0)];
-  if (one === other) return { text: words.drawn(score), tone: "draw" };
-  return { text: words.wins(one > other ? names[0] : names[1], score), tone: "win" };
+  if (one === other) return { text: words.drawn(score), tone: "unentschieden" };
+  return { text: words.wins(one > other ? names[0] : names[1], score), tone: "sieg" };
 }

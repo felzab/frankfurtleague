@@ -91,20 +91,20 @@ export function BracketCard({
   const score = figures(result);
   const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const style = card();
-  const event = { muted, absent };
+  const sonderereignisMarks = { muted, absent };
   const body = (
     <span className={style.body()}>
       <Line
         side={team1}
         score={score}
         part="team1"
-        {...event}
+        {...sonderereignisMarks}
       />
       <Line
         side={team2}
         score={score}
         part="team2"
-        {...event}
+        {...sonderereignisMarks}
       />
       <span className={style.when()}>
         <span className={style.whenLine()}>

@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
-import { headedMatchOf, matchName, whenOf } from "@/features/spiele/blocks";
+import { headedSpielOf, spielName, whenOf } from "@/features/spiele/blocks";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
 import { ListCard } from "@/kit/ListTable";
@@ -61,15 +61,15 @@ function hrefOf(spiel: FLSchiedsrichterSpiel, saison: string, row: Pick<SpielRow
 }
 
 function headedOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: boolean) {
-  const { head, spiel: row } = headedMatchOf(spiel, isPublic);
+  const { head, spiel: row } = headedSpielOf(spiel, isPublic);
   const chip = chipOf(spiel, row.chip);
   const href = hrefOf(spiel, saison, row);
   return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }), ...(href === undefined ? {} : { href }) } };
 }
 
 function openRowOf(spiel: FLSchiedsrichterSpiel & { spielbestaetigung_id: string }, saison: string, isPublic: boolean) {
-  const name = matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
-  const href = hrefOf(spiel, saison, headedMatchOf(spiel, isPublic).spiel);
+  const name = spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
+  const href = hrefOf(spiel, saison, headedSpielOf(spiel, isPublic).spiel);
   return {
     id: spiel.spielbestaetigung_id,
     name,

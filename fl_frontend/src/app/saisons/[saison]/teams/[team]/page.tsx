@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTeamPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
-import { headedMatchOf, outcomeFor } from "@/features/spiele/blocks";
+import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -61,17 +61,17 @@ export default function TeamPage({ params }: Props) {
 
 function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
   const words = SERVER_COPY.saison.team;
-  const group = SERVER_COPY.saison.gruppe(team.gruppe);
+  const gruppe = SERVER_COPY.saison.gruppe(team.gruppe);
   if (standing === null)
     return [
-      { label: words.platz, value: COPY.shared.noValue, line: group },
+      { label: words.platz, value: COPY.shared.noValue, line: gruppe },
       { label: COPY.shared.punkte, value: COPY.shared.noValue },
       { label: COPY.page.spiele, value: COPY.shared.noValue },
       { label: COPY.shared.tore, value: COPY.shared.noValue },
     ];
   const { statistik } = standing;
   return [
-    { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: group },
+    { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: gruppe },
     { label: COPY.shared.punkte, value: { record: formatNumber(statistik.punkte) } },
     {
       label: COPY.page.spiele,
@@ -124,7 +124,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         kind: "timeline",
         label: COPY.page.spiele,
         items: spiele.map((spiel, index) => {
-          const headed = headedMatchOf(spiel);
+          const headed = headedSpielOf(spiel);
           return {
             id: spiel.id,
             point: { record: formatNumber(index + 1) },

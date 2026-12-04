@@ -8,7 +8,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { adminMatchName } from "@/features/spiele/blocks";
+import { adminSpielName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { KONTAKT_SEATS } from "@/features/teams/team";
 import { ListPage } from "@/kit/ListPage";
@@ -90,7 +90,7 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
       };
     }
     case "spielbericht_open":
-      return { line: WORDS.report[row.state] };
+      return { line: WORDS.spielbericht[row.state] };
     case "bracket_fault":
       return { line: faultLine(row.fault) };
     case "appointment_missing":
@@ -131,7 +131,7 @@ function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: stri
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
-    name: adminMatchName(row.spiel, SPIEL.number),
+    name: adminSpielName(row.spiel, SPIEL.number),
     ...(chip === undefined ? {} : { chip }),
     line,
     ...(acts === undefined ? {} : { acts }),

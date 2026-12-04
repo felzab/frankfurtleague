@@ -57,7 +57,7 @@ describe("the K.-o.-Baum read from the knockout matchdays", () => {
       spieltag("halbfinale", [spiel(5, "halbfinale", [3, 1]), spiel(6, "halbfinale", [4, 2])]),
       spieltag("finale", [spiel(7, "finale", [5, 6], true), spiel(8, "finale", [5, 6])]),
     ]);
-    expect(tree?.rounds.map((round) => round.matches.map((match) => match.id))).toStrictEqual([["s3", "s1", "s4", "s2"], ["s5", "s6"], ["s8"]]);
+    expect(tree?.rounds.map((round) => round.spiele.map((card) => card.id))).toStrictEqual([["s3", "s1", "s4", "s2"], ["s5", "s6"], ["s8"]]);
     expect(tree?.third?.id).toBe("s7");
   });
 
@@ -72,7 +72,7 @@ describe("the K.-o.-Baum read from the knockout matchdays", () => {
       sonderereignis: "nichtantreten_team2" as const,
     };
 
-    const [card] = treeOf([{ ...spieltag("finale", []), spiele: [forfeit] } as FLSpielplanSpieltag])?.rounds[0].matches ?? [];
+    const [card] = treeOf([{ ...spieltag("finale", []), spiele: [forfeit] } as FLSpielplanSpieltag])?.rounds[0].spiele ?? [];
 
     expect([card?.chip, card?.muted, card?.absent]).toStrictEqual([
       {

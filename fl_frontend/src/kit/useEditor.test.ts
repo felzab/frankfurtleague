@@ -137,7 +137,7 @@ describe("an editor's list of records", () => {
   const OPENER: Goal = { side: "team1", minute: "12", eigentor: false };
   const EQUALISER: Goal = { side: "team2", minute: "45+1", eigentor: true };
   const TORE: ReadonlyArray<Goal> = [OPENER, EQUALISER];
-  const REPORT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: TORE } };
+  const SPIELBERICHT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: TORE } };
 
   /** The stored rows as a control hands them back: each record a new object holding the same values. */
   const typedBack = () => TORE.map((goal) => ({ ...goal }));
@@ -151,7 +151,7 @@ describe("an editor's list of records", () => {
       ok: false,
       reason: COPY.shared.failure.stale,
     }));
-    const { result } = renderHookUnderNext(() => useEditor(REPORT, save));
+    const { result } = renderHookUnderNext(() => useEditor(SPIELBERICHT, save));
 
     act(() => result.current.set("scorers", edited));
     expect(result.current.count).toBe(1);

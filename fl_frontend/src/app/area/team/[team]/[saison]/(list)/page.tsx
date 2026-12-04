@@ -6,7 +6,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { matchName, whenOf } from "@/features/spiele/blocks";
+import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
@@ -70,7 +70,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   const base = {
     id: row.spielbestaetigung_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
-    name: matchName(ansetzung.team1_name, ansetzung.team2_name),
+    name: spielName(ansetzung.team1_name, ansetzung.team2_name),
   };
   switch (row.state) {
     case "valid":
@@ -118,7 +118,7 @@ function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: strin
   return {
     id: row.spiel_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
-    name: matchName(row.ansetzung.team1_name, row.ansetzung.team2_name),
+    name: spielName(row.ansetzung.team1_name, row.ansetzung.team2_name),
     ...(chip === undefined ? {} : { chip }),
     line: line([whenOf(row.ansetzung), row.marks.phase === "open" ? COPY.aufstellung.dueBy(due) : COPY.aufstellung.overdueSince(due)]),
   };

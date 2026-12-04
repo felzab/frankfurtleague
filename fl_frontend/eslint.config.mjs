@@ -672,7 +672,7 @@ const OFF_SCALE = (except) =>
 /** The one spacing class off the scale, and its one file: a toggle's drawn box or track sits 1 px down. */
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
-const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TableStanding.tsx", "src/kit/Aufstellung.tsx"] };
+const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/Aufstellung.tsx"] };
 const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
@@ -916,7 +916,7 @@ const DESIGN_BANS = [
         "src/kit/BracketCard.tsx",
         "src/kit/SaisonBlock.tsx",
         "src/kit/Table.tsx",
-        "src/kit/TableStanding.tsx",
+        "src/kit/TabelleTable.tsx",
         "src/kit/Card.tsx",
         "src/kit/Aufstellung.tsx",
         "src/kit/SpielRow.tsx",

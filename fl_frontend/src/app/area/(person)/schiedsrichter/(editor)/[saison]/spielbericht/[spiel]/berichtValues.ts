@@ -34,7 +34,7 @@ export type BerichtValues = {
 type Read = Pick<FLSpielberichtSchiedsrichterResponse, "bericht" | "kader" | "sides_changed" | "spiel">;
 
 /** The events a referee may state, as the report's write publishes them: a match called off or struck out takes no report. */
-const STATED_EVENTS: ReadonlyArray<string> = Object.values(FLSpielberichtSonderereignis);
+const STATED_SONDEREREIGNISSE: ReadonlyArray<string> = Object.values(FLSpielberichtSonderereignis);
 
 /**
  * A first report opens at the event the league holds where the referee may state it; on a side fielding another club
@@ -43,7 +43,7 @@ const STATED_EVENTS: ReadonlyArray<string> = Object.values(FLSpielberichtSondere
 export function valuesOf({ bericht, kader, sides_changed: changed, spiel }: Read): BerichtValues {
   if (bericht === null) {
     const held = spiel.sonderereignis;
-    const sonderereignis = held !== null && STATED_EVENTS.includes(held) ? held : "";
+    const sonderereignis = held !== null && STATED_SONDEREREIGNISSE.includes(held) ? held : "";
     return { sonderereignis, elfmeterschiessen1: "", elfmeterschiessen2: "", scorers: [], cards: [], remarks: "" };
   }
   const departed = (side: FLSpielSide, spielerId: string) =>
@@ -97,8 +97,8 @@ const isBlank = (value: Figure) => value === null || value === "";
  */
 export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly ("elfmeterschiessen1" | "elfmeterschiessen2")[] {
   const score = counted(values.scorers);
-  const event = values.sonderereignis === "" ? null : values.sonderereignis;
-  if (!admitsElfmeterschiessen(saisonPhase, { tore: score.team1 }, { tore: score.team2 }, event)) return [];
+  const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
+  if (!admitsElfmeterschiessen(saisonPhase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis)) return [];
   const [one, two] = [isBlank(values.elfmeterschiessen1), isBlank(values.elfmeterschiessen2)];
   if (one === two) return [];
   return one ? ["elfmeterschiessen1"] : ["elfmeterschiessen2"];
