@@ -490,7 +490,7 @@ each with their office (`amt`) as the Impressum renders it, any two representing
 jointly; content in code, never stored. The landing's „Vorstand“ is something else, an organiser's
 role in a separate list.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
-`fl_frontend/src/features/meta/constants.ts :: OrganiserRole`.
+`fl_frontend/src/core/league.ts :: OrganiserRole`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 

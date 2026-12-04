@@ -272,8 +272,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: showing the league; consent, from 18 for media.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
-    - the organisers' first names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`). Each
-      organiser is a member of the association and agreed by word, and no agreement is written down;
+    - the organisers' first names (`fl_frontend/src/core/league.ts :: ORGANISERS`). Each organiser
+      is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
   - Recipients: the public; Meta, of the media, and GitHub, of the source code and the published
@@ -620,7 +620,7 @@ the host's, which rests on its signed agreement.
   - What reaches it: the repository, its public history with it (section 4); the two public image
     packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
     `ghcr.io/felzab/frankfurtleague-backend`, each frontend build in them carrying the organisers'
-    first names and the board's names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`,
+    first names and the board's names (`fl_frontend/src/core/league.ts :: ORGANISERS`,
     `fl_frontend/src/core/brand.ts :: VORSTAND`); and each private vulnerability report sent through
     its form, with the reporter's GitHub account. Those who maintain the repository are notified of
     a report, and GitHub adds its reporter to the advisory it proposes

@@ -1,6 +1,6 @@
 import { COPY } from "@/core/copy/shared";
+import { ORGANISERS } from "@/core/league";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { ORGANISERS } from "@/features/meta/constants";
 import { InfoCards } from "@/kit/InfoCards";
 import { LandingSection } from "@/kit/LandingSection";
 import { Organisers } from "@/kit/Organisers";

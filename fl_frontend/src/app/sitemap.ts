@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 
 import { SITE_URL } from "@/core/brand";
+import { DATENSCHUTZ_AS_OF } from "@/core/league";
 import { addressOf, ROUTES, segmentCount } from "@/core/routes";
-import { DATENSCHUTZ_AS_OF } from "@/features/meta/constants";
 import { getSaisonFrame } from "@/features/saisons/queries";
 
 import type { RouteEntry } from "@/core/routes";

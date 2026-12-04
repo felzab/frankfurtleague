@@ -1,5 +1,5 @@
-import type { CalendarDay } from "@/core/format";
 import type { Sponsor } from "@/kit/TileGrid";
+import type { CalendarDay } from "./format";
 
 // Content in code and not data: no database backing and no admin surface, so a change here is a deploy. The
 // pages it feeds change once or twice a year.

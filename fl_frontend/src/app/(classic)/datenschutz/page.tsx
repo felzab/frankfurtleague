@@ -12,13 +12,13 @@ import {
 } from "@/core/bounds";
 import { KONTAKT_LINK } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
+import { DATENSCHUTZ_AS_OF } from "@/core/league";
 import { MAILED_LINK_HOURS } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { PERSON_IDLE_DAYS, PERSON_WINDOW_DAYS, SESSION_EXPIRES_IN_DAYS } from "@/core/sessionLifetimes";
 import { CODE_MAIL_WINDOW_HOURS, CODE_VALIDITY_MINUTES } from "@/core/signInCode";
 import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
-import { DATENSCHUTZ_AS_OF } from "@/features/meta/constants";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { ReadingPage } from "@/kit/Prose";
 import { Table } from "@/kit/Table";

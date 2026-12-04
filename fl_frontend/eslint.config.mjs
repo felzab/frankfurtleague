@@ -1055,11 +1055,11 @@ const DESIGN_BANS = [
       "Text a reader sees comes from the catalogue: a property named for words holds an entry of an audience's catalogue or `SERVER_COPY`, or a record's own data as `{ record }`.",
     ),
     PRODUCTION,
-    // The league's own constants, which name it and its organisers and sponsors as data (`features/meta/constants.ts`);
+    // The league's own constants, which name it and its organisers and sponsors as data (`core/league.ts`);
     // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
     // the catalogue's punctuation rules never judge.
     {
-      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/features/meta/constants.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
+      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
     },
   ),
   syntaxBan(
