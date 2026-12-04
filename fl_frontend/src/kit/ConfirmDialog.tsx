@@ -182,6 +182,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
     });
   };
 
+  const facts = words?.facts ?? [];
   const overlay = words !== null && (
     <DialogOverlay
       width="question"
@@ -198,16 +199,17 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
           className="text-base font-semibold">
           {COPY.shared.question(words.subject, words.verb)}
         </Heading>
-        {/* The description slot, which the alert dialog names as its `aria-describedby`, so it is read with the title. */}
-        {words.consequence !== undefined && (
+        {/* The description slot, which the alert dialog names as its `aria-describedby`, so the sentence and its facts
+            are read with the title. */}
+        {(words.consequence !== undefined || facts.length > 0) && (
           <Text
             slot="description"
-            elementType="p"
-            className="text-sm text-fg-muted">
-            {words.consequence}
+            elementType="div"
+            className="grid gap-6">
+            {words.consequence !== undefined && <p className="text-sm text-fg-muted">{words.consequence}</p>}
+            {facts.length > 0 && <Facts facts={facts} />}
           </Text>
         )}
-        {words.facts !== undefined && words.facts.length > 0 && <Facts facts={words.facts} />}
         <FormFooter status={refusal}>
           <Button
             variant="secondary"

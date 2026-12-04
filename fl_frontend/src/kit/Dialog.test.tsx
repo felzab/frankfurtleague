@@ -156,6 +156,28 @@ describe("a dialog's locked act", () => {
 
     expect(create).not.toHaveBeenCalled();
   });
+
+  // The harm: a create locked on its button opens its form, so the person fills in what the lock withholds.
+  it("opens nothing on a press of its locked button", async () => {
+    renderUnderNext(
+      <Dialog
+        rules={{}}
+        title={NAME}
+        act={{ verb: "create", object: NAME }}
+        run={async () => DONE}
+        trigger={{ label: COPY.shared.verb.create, locked: COPY.shared.failure.stale }}>
+        <TextField
+          label={INPUT}
+          name="created"
+          kind="text"
+        />
+      </Dialog>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.create }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
 
 describe("the kit's dialog", () => {

@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Filters } from "./Filters";
-import { ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
+import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 
 import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
@@ -277,6 +279,43 @@ describe("a list searched in its address", () => {
     await userEvent.click(await screen.findByRole("option", { name: COPY.shared.kader }));
 
     expect(replace).toHaveBeenCalledWith("/admin/log?q=Birke&type=ban", { scroll: false });
+  });
+});
+
+/** A card of open work whose rows each hold one act, which takes its own row away once done. */
+function ResolvingCard() {
+  const [names, setNames] = useState(["Ahorn", "Birke"]);
+  return (
+    <ListCard
+      title={COPY.page.spiele}
+      rows={names.map((name) => ({
+        id: name,
+        name: { record: name },
+        acts: (
+          <ConfirmDialog
+            question={{ verb: "retire", subject: COPY.page.spiele, tone: "danger" }}
+            trigger={{ label: COPY.shared.verb.retire }}
+            onConfirm={async () => {
+              setNames((left) => left.filter((kept) => kept !== name));
+              return { ok: true, value: undefined };
+            }}
+          />
+        ),
+      }))}
+    />
+  );
+}
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a card's row act takes its own row away", () => {
+  it("lands on the card's first control", async () => {
+    renderUnderNext(<ResolvingCard />);
+    const [first] = screen.getAllByRole("button", { name: COPY.shared.verb.retire });
+    if (first === undefined) throw new Error("no row drawn");
+    await userEvent.click(first);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
   });
 });
 

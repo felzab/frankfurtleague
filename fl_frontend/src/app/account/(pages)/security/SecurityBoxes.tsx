@@ -96,7 +96,8 @@ export function SecurityBoxes({
   }));
 
   return (
-    // The last other device signed out leaves the focus on the boxes' first control, since its own box then holds none.
+    // The last other device signed out leaves the focus on the passkeys box's first control, since its own box then
+    // holds none, and on the devices box's title for a person, whose page holds no other box.
     <ActScope>
       {passkeys !== undefined && (
         <AccountBox

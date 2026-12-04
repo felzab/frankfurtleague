@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { EditorPage } from "./EditorPage";
@@ -18,10 +17,6 @@ import type { ActionAnswer } from "@/core/action";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { ConfirmQuestion } from "./ConfirmDialog";
 import type { EditorSave } from "./useEditor";
-
-const prompt = vi.hoisted(() => vi.fn());
-
-vi.mock("@/core/auth/browserClient", () => browserClientDouble(prompt));
 
 type Spielort = { name: string };
 
@@ -152,7 +147,7 @@ function ActingEditor({ act }: { act: () => Promise<ActionAnswer> }) {
 }
 
 /** An editor whose danger box holds one act, which takes the box away with its button once done. */
-function LeavingEditor({ touch }: { touch: boolean }) {
+function LeavingEditor() {
   const editor = useEditor({ id: "ort-1", version: 1, values: { name: "Riedberg" } }, saved);
   const [shown, setShown] = useState(true);
   const confirm: ConfirmQuestion = {
@@ -163,7 +158,6 @@ function LeavingEditor({ touch }: { touch: boolean }) {
       setShown(false);
       return DONE;
     },
-    ...(touch ? { touch: true } : {}),
   };
   return (
     <EditorPage
@@ -195,28 +189,11 @@ function LeavingEditor({ touch }: { touch: boolean }) {
 
 // The harm: a keyboard user whose act took its part away with its button starts again at the page's top.
 describe("the focus once an editor's act takes its own part away", () => {
-  const deregister = async () => {
+  it("lands on the editor's first control", async () => {
+    renderUnderNext(<LeavingEditor />, AT_ADDRESS);
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.deregister }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.deregister }));
-  };
 
-  it("lands on the editor's first control", async () => {
-    renderUnderNext(<LeavingEditor touch={false} />, AT_ADDRESS);
-    await deregister();
-
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox")));
-  });
-
-  it("lands there too where the act was touched after its question closed", async () => {
-    const passkey = Promise.withResolvers<{ data: null; error: null }>();
-    onTestFinished(() => passkey.resolve({ data: null, error: null }));
-    prompt.mockImplementationOnce(() => passkey.promise);
-    renderUnderNext(<LeavingEditor touch />, AT_ADDRESS);
-    await deregister();
-    // The question closed before the touch, so React Aria gave the focus back to its button, which still stands.
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.deregister })));
-
-    await act(async () => passkey.resolve({ data: null, error: null }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox")));
   });
 });

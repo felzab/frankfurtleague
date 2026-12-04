@@ -25,8 +25,8 @@ type Act = {
   /** `close` closes the dialog, the sheet or the toast the button stands in, through React Aria's slot for it. */
   slot?: "close";
   /**
-   * Why the act cannot run, never on a dialog's trigger, since React Aria merges press responders so that a press would
-   * open the dialog as well; `true` locks it with no reason where the editor's lock line already says one.
+   * Why the act cannot run, on a dialog's trigger only where the trigger refuses to open while it stands, as the kit's
+   * dialogs do, since the press opens the dialog too; `true` locks it with no reason where the lock line says one.
    */
   locked?: Copy | true;
   /** The edge the reason opens from: an act's at a row's end unless it stands at a column's start. */

@@ -64,10 +64,34 @@ describe("the kit's confirmation", () => {
     renderUnderNext(<RetireQuestion onConfirm={async () => DONE} />);
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
 
-    const described = screen.getByRole("alertdialog").getAttribute("aria-describedby");
-    expect(described === null ? null : document.getElementById(described)?.textContent).toBe(COPY.kader.deregisterConsequence);
+    expect(descriptionOf(screen.getByRole("alertdialog"))).toBe(COPY.kader.deregisterConsequence);
+  });
+
+  // The harm: a screen reader opening a swap's question hears its title and not whom the swap mails.
+  it("is described by its facts where it has no consequence", async () => {
+    renderUnderNext(
+      <ConfirmDialog
+        question={{
+          verb: "retire",
+          subject: NAME,
+          facts: [{ label: COPY.shared.emailAddress, value: { record: "Mia Muster" } }],
+          tone: "danger",
+        }}
+        trigger={{ label: COPY.shared.verb.retire }}
+        onConfirm={async () => DONE}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
+
+    expect(descriptionOf(screen.getByRole("alertdialog"))).toBe(`${COPY.shared.emailAddress}Mia Muster`);
   });
 });
+
+/** The text a dialog's `aria-describedby` names. */
+function descriptionOf(dialog: HTMLElement) {
+  const described = dialog.getAttribute("aria-describedby");
+  return described === null ? null : document.getElementById(described)?.textContent;
+}
 
 // The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
 describe("the focus once a question's act is done", () => {
