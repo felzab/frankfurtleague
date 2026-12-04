@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
-import { ContractBreakError } from "@/core/errors";
+import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -20,7 +20,7 @@ import { saveAufstellung } from "./saveAufstellung";
 import { TeamAufstellung } from "./TeamAufstellung";
 
 import type { Copy } from "@/core/copy";
-import type { FLAufstellungResponse } from "@/core/generated/client/types";
+import type { Code, FLAufstellungResponse } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { Metadata } from "next";
 
@@ -30,13 +30,20 @@ const address = ({ team, saison, spiel }: { team: string; saison: string; spiel:
 
 const read = cache(getAufstellungSelf);
 
+/** The refusal of a line-up's read to a person holding no seat on the club in the fixture's own season. */
+const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
+
 /**
- * The line-up the address names, for a seat held at its team and season: `null` for a malformed match id, for a match
- * that does not field the club, and for one of another season, each of which the page says is not found.
+ * The line-up the address names for a seat at its team and season; `null`, said as not found, for a malformed match id,
+ * a match not fielding the club, and one of another season, which the backend refuses where no seat stands in it.
  */
 async function lineupAt(params: Props["params"], team: string, saison: string): Promise<FLAufstellungResponse | null> {
   const spiel = await objectIdParamOf(params, "spiel");
-  const found = spiel === null ? null : await read(spiel, team);
+  if (spiel === null) return null;
+  const found = await read(spiel, team).catch((error: unknown) => {
+    if (refusedAs(error, NO_SEAT_THEN)) return null;
+    throw error;
+  });
   return found === null || found.spiel.saison_id !== saison ? null : found;
 }
 
@@ -91,7 +98,7 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
  */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const found = await readAsSeatHolder(() => lineupAt(params, seat.team_id, seat.saison_id));
+  const found = await lineupAt(params, seat.team_id, seat.saison_id);
   if (found === null) notFound();
 
   const title = titleOf(found);

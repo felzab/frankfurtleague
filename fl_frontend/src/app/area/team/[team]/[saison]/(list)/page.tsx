@@ -7,7 +7,7 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { matchName, whenOf } from "@/features/spiele/blocks";
 import { kaderName } from "@/features/spieler/constants";
 import { getTeamOverview } from "@/features/teams/queries";
@@ -174,7 +174,7 @@ function seatRow(seat: FLTeamSeat) {
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await readAsSeatHolder(() => overviewOf(seat));
+  const read = await overviewOf(seat);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {

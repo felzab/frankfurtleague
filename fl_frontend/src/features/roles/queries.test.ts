@@ -24,7 +24,7 @@ serveBackend(({ method, path }) => {
 // A referee's session: the real subject read, the real person's read and the real frame read run beneath the query.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "6890a1b2c3d4e5f607250021" }] } });
 
-const { getOwnSaisons } = await import("./queries");
+const { readOwnSaisons } = await import("./queries");
 
 beforeEach(() => {
   held.own = [SAISONS["2027"], SAISONS["2026"], SAISONS["2025"]];
@@ -35,12 +35,12 @@ describe("the seasons a referee's frame offers", () => {
   // The newest is often a season still planned: opening on it shows a referee an empty list while this season's
   // fixtures wait one switch away.
   it("open on the season the site is on where the referee has fixtures in it", async () => {
-    expect((await getOwnSaisons("schiedsrichter"))?.standard).toBe("2026");
+    expect((await readOwnSaisons("schiedsrichter"))?.standard).toBe("2026");
   });
 
   it("open on the referee's newest season where they have none in the season the site is on", async () => {
     held.own = [SAISONS["2027"], SAISONS["2025"]];
 
-    expect((await getOwnSaisons("schiedsrichter"))?.standard).toBe("2027");
+    expect((await readOwnSaisons("schiedsrichter"))?.standard).toBe("2027");
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 
 import { ROUTES } from "@/core/routes";
 import { readOwnSaisons } from "@/features/roles/queries";
-import { readAsRoleHolder, requireRole } from "@/features/roles/resolvers";
+import { requireRole } from "@/features/roles/resolvers";
 
 import type { PersonKind } from "@/features/roles/queries";
 
@@ -19,7 +19,7 @@ const PLACE = {
  */
 export async function isOwnSaison(kind: PersonKind, saison: string): Promise<boolean> {
   await requireRole(kind, PLACE[kind].overview.path(saison));
-  const saisons = await readAsRoleHolder(kind, () => readOwnSaisons(kind));
+  const saisons = await readOwnSaisons(kind);
   return saisons?.entries.some((entry) => entry.id === saison) === true;
 }
 
@@ -30,6 +30,6 @@ export async function isOwnSaison(kind: PersonKind, saison: string): Promise<boo
  */
 export async function standardSaison(kind: PersonKind): Promise<string | null> {
   await requireRole(kind, PLACE[kind].area.path());
-  const saisons = await readAsRoleHolder(kind, () => readOwnSaisons(kind));
+  const saisons = await readOwnSaisons(kind);
   return saisons?.standard ?? null;
 }

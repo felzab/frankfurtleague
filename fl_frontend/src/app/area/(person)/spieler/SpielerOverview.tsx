@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { readAsRoleHolder } from "@/features/roles/resolvers";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { headedMatchOf } from "@/features/spiele/blocks";
 import { getSpielerSaisonSelf } from "@/features/spieler/queries";
@@ -26,7 +25,7 @@ const WORDS = COPY.kader;
  */
 export const saisonOf = cache(async (saison: string) => {
   if (!(await isOwnSaison("spieler", saison))) return null;
-  const { kader, spiele } = await readAsRoleHolder("spieler", () => getSpielerSaisonSelf(saison));
+  const { kader, spiele } = await getSpielerSaisonSelf(saison);
   return kader === null ? null : { kader, spiele };
 });
 

@@ -6,7 +6,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getOpenRegistrierungen } from "@/features/registrierungen/queries";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { kaderName } from "@/features/spieler/constants";
 import { ListPage } from "@/kit/ListPage";
 import { CONFIRMED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
@@ -98,7 +98,7 @@ const EMPTY = {
 /** The page's one read, after the seat it is drawn for, handed to its template running. */
 async function readRegistrierungen(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
-  const { registrierungen } = await readAsSeatHolder(() => registrierungenOf(seat));
+  const { registrierungen } = await registrierungenOf(seat);
   return {
     drawn: (
       <RegistrierungTable

@@ -5,7 +5,6 @@ import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { readAsRoleHolder } from "@/features/roles/resolvers";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
 import { headedMatchOf, matchName, whenOf } from "@/features/spiele/blocks";
@@ -30,7 +29,7 @@ import type { Route } from "next";
  */
 export const spieleOf = cache(async (saison: string) => {
   if (!(await isOwnSaison("schiedsrichter", saison))) return null;
-  return readAsRoleHolder("schiedsrichter", () => getOwnSpiele(saison));
+  return getOwnSpiele(saison);
 });
 
 /** A booking still to answer before its kick-off, which the „Termine“ card carries the two answers for. */

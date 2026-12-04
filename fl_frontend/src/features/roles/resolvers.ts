@@ -3,14 +3,12 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { withReturnAddress } from "@/core/auth/returnAddress";
-import { refusedAs } from "@/core/errors";
 import { logRefused } from "@/core/refused";
 import { rolesOf, seatsAt } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import type { Code } from "@/core/generated/client/types";
 import type { Role } from "@/core/roles";
 import type { SubjectSession } from "@/core/subject";
 import type { Metadata } from "next";
@@ -65,10 +63,9 @@ async function teamSeatsAt<Segments extends { team: string; saison: string }>(
 
 /**
  * A team page's metadata off the page's own read, `read` for the seat the person holds at its address, memoised by the
- * page so the tab and the page share it: `metadataOf` what it found, and the not-found title where it found nothing,
- * where the person holds no seat there, or where the backend finds the seat gone after the session's check, the page
- * itself sending such a person on to the landing. It answers each miss rather than throwing it, so the turn-away is
- * the page's alone and logged once, and a failed read as `metadataFor` does.
+ * page so the tab and the page share it: `metadataOf` what it found, and the not-found title where it found nothing or
+ * where the person holds no seat there, the page itself sending such a person on to the landing. It answers each miss
+ * rather than throwing it, so the turn-away is the page's alone and logged once, and a failed read as `metadataFor` does.
  */
 export async function teamMetadata<Segments extends { team: string; saison: string }, Read>(
   params: Promise<Segments>,
@@ -76,15 +73,7 @@ export async function teamMetadata<Segments extends { team: string; saison: stri
   read: (seat: TeamSeat) => Promise<Read | null>,
   metadataOf: (found: Read) => Promise<Metadata> | Metadata,
 ): Promise<Metadata> {
-  const outcome = teamSeatsAt(params, address).then(async (seats) => {
-    if (seats === null) return null;
-    try {
-      return await read(seats[0]);
-    } catch (error) {
-      if (isRoleGone(error)) return null;
-      throw error;
-    }
-  });
+  const outcome = teamSeatsAt(params, address).then((seats) => (seats === null ? null : read(seats[0])));
   return metadataFor(outcome, metadataOf);
 }
 
@@ -104,37 +93,4 @@ export async function requireTeamSeats<Segments extends { team: string; saison: 
   address: TeamAddress<Segments>,
 ): Promise<TeamSeats> {
   return (await teamSeatsAt(params, address)) ?? refuseWithoutSeat();
-}
-
-const ROLE_GONE: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
-
-/** Whether the backend refused a read because the person's Funktion went after the page's own check. */
-export const isRoleGone = (error: unknown): boolean => refusedAs(error, ROLE_GONE);
-
-/**
- * A pupil's or a referee's page's read of the backend, sending the person on to the landing where the backend finds
- * the Funktion gone after the page's own check, as `requireRole` sends a person holding none; every other failure
- * reaches the frame's error card.
- */
-export async function readAsRoleHolder<Read>(kind: PersonKind, read: () => Promise<Read>): Promise<Read> {
-  try {
-    return await read();
-  } catch (error) {
-    if (!isRoleGone(error)) throw error;
-    logRefused(`/area/${kind}`, "no_role");
-    redirect(ROUTES.area.path());
-  }
-}
-
-/**
- * A team page's read of the backend, sending the person on to the landing where the backend finds the seat gone after
- * the page's own check, as a person holding none is sent; every other failure reaches the frame's error card.
- */
-export async function readAsSeatHolder<Read>(read: () => Promise<Read>): Promise<Read> {
-  try {
-    return await read();
-  } catch (error) {
-    if (isRoleGone(error)) refuseWithoutSeat();
-    throw error;
-  }
 }
