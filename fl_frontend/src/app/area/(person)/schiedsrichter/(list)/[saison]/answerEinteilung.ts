@@ -27,12 +27,15 @@ export const agreeEinteilung = action({
   },
 });
 
-/** The referee's „Ablehnen“ from its dialog, with the reason the administrator reads. */
+/**
+ * The referee's „Ablehnen“ from its dialog, with the reason the administrator reads: the text branch of a reason the
+ * body types nullable for an agreement, so the box is required in the browser as the backend requires it of a decline.
+ */
 export const declineEinteilung = action({
   lane: "person",
   claim: "record",
   name: "declineEinteilung",
-  input: z.object({ id: ID, reason: SpielbestaetigungenPostSchiedsrichterAnswerBody.shape.reason }),
+  input: z.object({ id: ID, reason: SpielbestaetigungenPostSchiedsrichterAnswerBody.shape.reason.options[0] }),
   run: async ({ id, reason }) => {
     await spielbestaetigungenPostSchiedsrichterAnswer(id, { answer: "declined", reason });
     return { ok: true, value: undefined };
