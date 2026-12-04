@@ -35,8 +35,8 @@ export default function SpielortePage() {
     <ListPage
       head={{ scope: "area", title: { route: "adminSpielorte" } }}
       create={{
-        title: COPY.shared.withObject(WORDS.object, "create"),
-        act: { verb: "create", object: WORDS.object },
+        title: COPY.shared.withObject(COPY.spielplan.fact.spielort, "create"),
+        act: { verb: "create", object: COPY.spielplan.fact.spielort },
         run: createSpielort,
         rules: boxRulesOf(createSpielort),
         children: <SpielortFields />,

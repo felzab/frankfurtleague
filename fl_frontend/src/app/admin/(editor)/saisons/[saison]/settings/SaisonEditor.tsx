@@ -280,7 +280,7 @@ export function SaisonEditor({
       // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
       fields: (
         <>
-          <FieldRows label={WORDS.punkte}>
+          <FieldRows label={COPY.shared.punkte}>
             <TextField
               label={WORDS.winPoints}
               name="rules.win_points"
@@ -476,7 +476,7 @@ export function SaisonEditor({
                   facts={[
                     ...drawCounts,
                     {
-                      label: WORDS.drawnOn,
+                      label: COPY.shared.toast.done.create,
                       value: { record: formatDate(facts.spielplan.drawnOn) },
                       figures: true,
                     },

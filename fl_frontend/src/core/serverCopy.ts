@@ -41,10 +41,8 @@ const DOUBLE_BOOKED = {
   spielort: "Der Spielort ist zu dieser Zeit schon belegt.",
   schiedsrichter: "Die eingeteilte Person pfeift zu dieser Zeit schon.",
 };
-const DISQUALIFIED = {
-  team1: `${team1} ist aus der Saison ausgeschieden.`,
-  team2: `${team2} ist aus der Saison ausgeschieden.`,
-};
+const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
+const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 // An address the administration holds, named by a path rather than typed: an erasure's or an address change's.
 const ADDRESS_OF_ADMINISTRATION = "Diese Adresse gehört zur Verwaltung.";
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
@@ -677,7 +675,6 @@ export const SERVER_COPY = catalogue({
     figures: {
       eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
-      saisons: "Saisons",
     },
 
     organisers: {
@@ -806,7 +803,6 @@ export const SERVER_COPY = catalogue({
 
     team: {
       platz: PLATZ,
-      punkte: "Punkte",
       differenz: (difference: number) => `${DIFFERENZ} ${formatSigned(difference)}`,
     },
 
@@ -1208,7 +1204,7 @@ export const SERVER_COPY = catalogue({
       seasonRow: OBJECTION_DELETES_ENTRY,
     },
     /** Why a closed row's page confirms nothing, a club out of the season; a past season's is `refusalLine.saison_past`. */
-    teamDeparted: (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`,
+    teamDeparted: departed,
     /** The last line, around the privacy notice's title, which the page sets as its link. */
     more,
   },

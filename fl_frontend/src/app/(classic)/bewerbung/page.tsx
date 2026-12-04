@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const row = ROUTES.bewerbungRoot;
   // The seasoned address's title while a season's form stands here, the footer's word while none does.
   return metadataFor(readOnRequest(), ({ bewerbung_window: window }) =>
-    pageMetadata(row, { title: window === null ? COPY.template.bewerbung : row.title(window.saison_id) }),
+    pageMetadata(row, { title: window === null ? COPY.shared.bewerbung : row.title(window.saison_id) }),
   );
 }
 

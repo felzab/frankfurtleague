@@ -327,6 +327,7 @@ export const COPY = catalogue({
      */
     rolleMark: { kapitaen: "C", co_kapitaen: "Co" } satisfies Record<FLSpielerRolle, string>,
     tore: "Tore",
+    punkte: "Punkte",
     name: "Name",
     firstName: "Vorname",
     lastName: "Nachname",
@@ -654,8 +655,6 @@ export const COPY = catalogue({
 
     liga: "Liga",
     legal: "Rechtliches",
-    /** The footer's way to the application's address, which answers whether or not a window is open. */
-    bewerbung: "Bewerbung",
     oberstufenliga: "Die Frankfurter Oberstufenliga",
     supportedBy: "Mit Unterstützung von",
     instagram: "Instagram",

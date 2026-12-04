@@ -276,7 +276,7 @@ export function SpielEditor({
                 />
               </FieldPair>
               <ComboBox
-                label={ORT.object}
+                label={COPY.spielplan.fact.spielort}
                 name="spielort"
                 options={spielorte.map((spielort) => spielort.option)}
                 value={draft.spielort}
@@ -287,7 +287,7 @@ export function SpielEditor({
                   if (chosen !== undefined) set("mietpreis", String(chosen.price));
                 }}
                 create={{
-                  label: COPY.shared.withObject(ORT.object, "create"),
+                  label: COPY.shared.withObject(COPY.spielplan.fact.spielort, "create"),
                   onCreate: (typed) => {
                     setNewName(typed);
                     setCreating(true);
@@ -332,8 +332,8 @@ export function SpielEditor({
                 />
               )}
               <Dialog
-                title={COPY.shared.withObject(ORT.object, "create")}
-                act={{ verb: "create", object: ORT.object }}
+                title={COPY.shared.withObject(COPY.spielplan.fact.spielort, "create")}
+                act={{ verb: "create", object: COPY.spielplan.fact.spielort }}
                 run={createSpielort}
                 rules={spielortRules}
                 open={{ isOpen: creating, onOpenChange: setCreating }}>

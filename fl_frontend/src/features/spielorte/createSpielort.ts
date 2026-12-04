@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { action, numberBox } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { spielortePostSpielort } from "@/core/generated/client/sdk";
 import { SpielortePostSpielortBody } from "@/core/generated/zod/inputs";
@@ -34,7 +33,7 @@ export const createSpielort = action({
   examples: {
     postcode: COPY.shared.address.postcodeExample,
     house_number: COPY.shared.address.houseNumberExample,
-    default_mietpreis: ADMIN_COPY.spielort.mietpreisExample,
+    default_mietpreis: COPY.shared.field.exampleDigits,
   },
   run: async ({ default_mietpreis, name, ...address }) => {
     await spielortePostSpielort({ name, default_mietpreis, address });

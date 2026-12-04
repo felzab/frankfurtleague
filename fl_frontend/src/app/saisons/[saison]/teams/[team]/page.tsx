@@ -72,14 +72,14 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
   if (standing === null)
     return [
       { label: words.platz, value: COPY.shared.noValue, line: group },
-      { label: words.punkte, value: COPY.shared.noValue },
+      { label: COPY.shared.punkte, value: COPY.shared.noValue },
       { label: COPY.page.spiele, value: COPY.shared.noValue },
       { label: COPY.shared.tore, value: COPY.shared.noValue },
     ];
   const { statistik } = standing;
   return [
     { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: group },
-    { label: words.punkte, value: { record: formatNumber(statistik.punkte) } },
+    { label: COPY.shared.punkte, value: { record: formatNumber(statistik.punkte) } },
     {
       label: COPY.page.spiele,
       value: { record: formatNumber(statistik.count_played_spiele) },

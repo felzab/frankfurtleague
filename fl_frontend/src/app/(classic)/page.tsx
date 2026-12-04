@@ -115,7 +115,7 @@ async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
       <StatTiles
         layout="four"
         items={[
-          { label: words.figures.saisons, value: { record: formatNumber(counts.count_saisons) } },
+          { label: COPY.page.adminSaisons, value: { record: formatNumber(counts.count_saisons) } },
           { label: COPY.shared.schulen, value: { record: formatNumber(counts.count_schulen) } },
           { label: COPY.page.spiele, value: { record: formatNumber(counts.count_spiele) } },
           { label: COPY.shared.tore, value: { record: formatNumber(counts.count_tore) } },

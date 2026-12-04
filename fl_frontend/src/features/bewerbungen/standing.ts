@@ -1,4 +1,5 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
 import { KONTAKT_SEATS } from "@/features/teams/constants";
 import { DECLINED_CHIP } from "@/kit/stateChips";
 
@@ -13,7 +14,7 @@ const WORDS = ADMIN_COPY.bewerbung;
 export const STANDING_CHIP: Readonly<Record<Standing, ChipProps>> = {
   incomplete: { tone: "warn", label: WORDS.incomplete },
   complete: { tone: "info", label: WORDS.complete },
-  accepted: { tone: "success", label: WORDS.accepted },
+  accepted: { tone: "success", label: COPY.shared.toast.done.accept },
   declined: DECLINED_CHIP,
 };
 

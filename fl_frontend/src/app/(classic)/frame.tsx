@@ -20,7 +20,7 @@ const SAISON_LINKS: ReadonlyArray<HeaderLink> = SAISONLESS_PAGES.map(({ route, p
 /** The footer's „Liga“ group and the sitemap page's, with the application's address, which answers in every state of the window. */
 export const LIGA_LINKS: ReadonlyArray<HeaderLink> = [
   ...LIGA_PAGES.map((page) => ({ label: ROUTES[page].title, href: ROUTES[page].path() })),
-  { label: COPY.template.bewerbung, href: ROUTES.bewerbungRoot.path() },
+  { label: COPY.shared.bewerbung, href: ROUTES.bewerbungRoot.path() },
   { label: COPY.template.account, href: ROUTES.signIn.path() },
 ];
 
