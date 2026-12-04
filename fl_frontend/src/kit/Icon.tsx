@@ -183,13 +183,13 @@ const glyph = tv({
 });
 
 /**
- * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, the tick inside a checkbox, takes a
- * 3-unit stroke so it keeps its weight at half the size.
+ * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, a checkbox's tick or a field's lock, takes a
+ * 3-unit stroke so it keeps its weight at the smaller size.
  */
 const STROKE = { 12: 3, 16: 2, 18: 2 } as const;
 
 /**
- * A glyph at one of the three sizes: 18 px in the rail, 12 px as a checkbox's tick, 16 px everywhere else.
+ * A glyph at one of the three sizes: 18 px in the rail, 12 px as a checkbox's tick or a field's lock, 16 px elsewhere.
  * Always hidden from assistive technology, since the control carrying it is named by its label.
  */
 export function Icon({ glyph: name, size, spinning = false }: { glyph: IconName; size: 12 | 16 | 18; spinning?: boolean }) {

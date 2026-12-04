@@ -42,10 +42,11 @@ export const fieldLabel = tv({ base: "self-start text-sm font-medium text-fg" })
 export const requiredMark = tv({ base: "text-danger" });
 
 /**
- * The lock after a locked field's label, in the muted hue the lock line under the editor's title takes, centred on the
- * label's line, and inline, so a label-left row still cuts its label with „…“ rather than pushing its field out.
+ * The lock after a locked field's label, muted as the editor's lock line, its ink on the label's baseline, and inline,
+ * so a label-left row still cuts its label with „…“ rather than pushing its field out.
  */
-export const lockMark = tv({ base: "ms-1.5 inline-flex align-middle text-fg-muted" });
+// Lucide leaves half a unit of its 24-unit canvas below the lock's ink at the 12-px glyph's 3-unit stroke: 0.25 px.
+export const lockMark = tv({ base: "ms-1.5 inline-flex align-[-0.25px] text-fg-muted" });
 
 /**
  * The words under a field, standing only while it has some: a description, a consequence, or an error once the value
