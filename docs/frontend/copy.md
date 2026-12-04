@@ -6,7 +6,6 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 | Section                                                                   | Answers                                                                      |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | [Where a string lives](#a-string-lives-in-the-catalogue-and-nowhere-else) | Which file a string, a date or the current time comes from                   |
-| [Who decides](#every-string-ships-under-this-page)                        | How a string ships                                                           |
 | [The one test](#every-sentence-passes-the-one-test)                       | Whether a sentence is written at all                                         |
 | [Voice](#the-voice-is-plain-and-says-du)                                  | Address, who speaks, gendering, how a message reads                          |
 | [Lengths](#each-kind-of-string-has-a-ceiling)                             | How long a label, a button, a message or a mail may be, and what may explain |
@@ -53,11 +52,6 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   every season's name through `COPY.shared.saisonName`, or `COPY.shared.saisonNameBound` inside a
   phrase binding a word to it**, and the current time is read through
   `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the clock.
-
-## Every string ships under this page
-
-A string a visitor navigates by, such as a menu entry, a page title or an address, ships like any
-other. The owner flags what they dislike on the screen it sits on.
 
 ## Every sentence passes the one test
 
