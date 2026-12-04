@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { LINK_INVALID, REGISTRIERUNG_CONFIRMED } from "../ends";
+import { LINK_INVALID_PAGE, REGISTRIERUNG_CONFIRMED } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerRegistrierung } from "./answerRegistrierung";
 
@@ -30,8 +30,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.registrierungConfirmation;
 
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
-
 /**
  * `/confirm/spieler`, the link a pupil's registration mails them, on the mailed-page template: the question, with
  * „Registrierung bestätigen“; the done state; the link opened again, saying what the pupil did and on which day; and
@@ -41,9 +39,6 @@ const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 export default function RegistrierungConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
-
-/** The link's own read; `null` for a token no registration holds or one the backend will not parse, a dead link either way. */
-const readView = cache(async (token: string) => runWithIncomingTrace(() => linkViewOf(registrierungenGetConfirmationView({ token }))));
 
 /** The question: for which team, school and season the pupil registered, until when, and the answer's fields. */
 function question(view: FLRegistrierungConfirmationViewValid, token: string): MailedState {
@@ -80,20 +75,20 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
   };
 }
 
-async function readState(): Promise<MailedState> {
+const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
-  const view = await readView(token);
-  if (view === null) return INVALID;
+  const view = await runWithIncomingTrace(() => linkViewOf(registrierungenGetConfirmationView({ token })));
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     // The view reads a lapsed link and one whose club left the season alike.
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", REGISTRIERUNG_CONFIRMED);
     case "valid":
       return question(view, token);
   }
-}
+});

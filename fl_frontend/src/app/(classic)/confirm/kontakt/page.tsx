@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { END, LINK_INVALID } from "../ends";
+import { END, LINK_INVALID_PAGE } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerKontakt, objectKontakt } from "./answerKontakt";
 
@@ -33,8 +33,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
 
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
-
 /**
  * `/confirm/kontakt`, the link a contact seat's mail carries, an application's or a team's season row's, on the
  * mailed-page template: the question, with „Eintrag bestätigen“ and the refusal „Widersprechen“; a closed row's
@@ -44,9 +42,6 @@ const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 export default function KontaktConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
-
-/** The link's own read; `null` for a token no seat holds or one the backend will not parse, a dead link either way. */
-const readView = cache(async (token: string) => runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token }))));
 
 /** A view that still names its seat: the question's, and a closed row's objection. */
 type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;
@@ -128,16 +123,16 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
   };
 }
 
-async function readState(): Promise<MailedState> {
+const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
-  const view = await readView(token);
-  if (view === null) return INVALID;
+  const view = await runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token })));
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", END.confirmed);
     case "declined":
@@ -147,4 +142,4 @@ async function readState(): Promise<MailedState> {
     case "valid":
       return question(view, token, dayOf(view.deadline));
   }
-}
+});

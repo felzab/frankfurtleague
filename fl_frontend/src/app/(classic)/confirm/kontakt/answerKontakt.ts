@@ -12,7 +12,7 @@ import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
 import { END, entryDoneAt, LINK_INVALID } from "../ends";
-import { alreadyDone, linkViewOf } from "../linkView";
+import { alreadyDone, linkViewOf, SPENT } from "../linkView";
 
 import type { Code } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";
@@ -39,9 +39,6 @@ const Answer = z.preprocess(
     z.object({ act: z.literal("secondary"), token: declined.shape.token }),
   ]),
 );
-
-/** The refusals that say the link holds no more since the page opened: lapsed or mistyped. */
-const SPENT: ReadonlySet<Code> = new Set<Code>(["link_invalid", "link_expired"]);
 
 /** The refusal saying the seat's person answered already, in another tab or on another device. */
 const ANSWERED: ReadonlySet<Code> = new Set<Code>(["bewerbung_seat_already_answered"]);

@@ -12,9 +12,8 @@ import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
 import { END, entryDoneAt, LINK_INVALID } from "../ends";
-import { alreadyDone, linkViewOf } from "../linkView";
+import { alreadyDone, CONFIRMED, linkViewOf, SPENT } from "../linkView";
 
-import type { Code } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";
 import type { DoneEnd } from "../ends";
 
@@ -39,12 +38,6 @@ const Answer = z.preprocess(
     z.object({ act: z.literal("secondary"), token: shape.token }),
   ]),
 );
-
-/** The refusals that say the link holds no more since the page opened: lapsed or mistyped. */
-const SPENT: ReadonlySet<Code> = new Set<Code>(["link_invalid", "link_expired"]);
-
-/** The refusal saying the referee confirmed already, in another tab or on another device: an objection erases the entry. */
-const CONFIRMED: ReadonlySet<Code> = new Set<Code>(["confirmation_exists"]);
 
 /**
  * The confirmation standing on the entry, named with its day as the link opened again names it, for an objection that

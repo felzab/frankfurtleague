@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { SERVER_COPY } from "@/core/serverCopy";
 
-import { eventOf, headOf, matchRowOf, outcomeFor, refereeOf } from "./blocks";
+import { eventOf, flatMatchRowOf, headOf, matchRowOf, outcomeFor, refereeOf, whenOf } from "./blocks";
 
 import type { FLSonderereignis, FLSpielJoined } from "@/core/generated/client/types";
 
@@ -57,6 +58,17 @@ describe("a match as a row", () => {
     expect(row.team1).toStrictEqual({ name: quelle.gruppe("A", 1), plaque: { quelle: quelle.gruppeShort("A", 1) } });
     expect(row.team2).toStrictEqual({ name: quelle.verlierer(25), plaque: { quelle: quelle.verliererShort(25) } });
     expect(winners.team1).toStrictEqual({ name: quelle.sieger(26), plaque: { quelle: quelle.siegerShort(26) } });
+  });
+
+  // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
+  // third-place match named as the final misleads with nothing failing.
+  it("names a knockout match's round before its date in a flat list, the third-place match by its own name", () => {
+    const when = whenOf(spiel(null));
+    const { labelled, thirdPlace } = SERVER_COPY.season;
+    expect(flatMatchRowOf(spiel(null)).when).toBe(when);
+    expect(flatMatchRowOf({ ...spiel(null), saison_phase: "halbfinale" }).when).toBe(labelled(COPY.shared.phase.halbfinale, when));
+    expect(flatMatchRowOf({ ...spiel(null), saison_phase: "finale" }).when).toBe(labelled(COPY.shared.phase.finale, when));
+    expect(flatMatchRowOf({ ...spiel(null), saison_phase: "finale", for_third_place: true }).when).toBe(labelled(thirdPlace, when));
   });
 });
 

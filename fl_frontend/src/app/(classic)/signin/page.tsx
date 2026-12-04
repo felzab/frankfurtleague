@@ -15,10 +15,6 @@ export const metadata = pageMetadata(ROUTES.signIn);
  * this page renders.
  */
 export default async function SignInPage() {
-  return await readView();
-}
-
-async function readView() {
   // The key off the request's settings: a prerendered shell would carry the build's, which is none.
   await connection();
   return (

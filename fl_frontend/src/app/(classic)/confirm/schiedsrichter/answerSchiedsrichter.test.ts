@@ -8,7 +8,7 @@ import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
-import { END } from "../ends";
+import { END, LINK_INVALID } from "../ends";
 
 // The two writes an answer makes, each answered with the empty body the backend sends; any other request goes
 // unanswered and fails its case.
@@ -65,6 +65,16 @@ describe("the referee's answer", () => {
     expect(backend.sent.map(({ method, path, body }) => ({ method, path, body }))).toStrictEqual([
       { method: "POST", path: "/schiedsrichter/confirmation/decline", body: { token: TOKEN } },
     ]);
+  });
+
+  // The harm: a link lapsed since the page opened reaching the stale-page line over a form still standing, in place of
+  // the card saying the link holds no more; the three answers read the one set, so this case holds them all.
+  it("ends a link lapsed since the page opened as the link no longer valid", async () => {
+    backend.answerWith(({ method, path }) =>
+      method === "POST" && path === "/schiedsrichter/confirmation" ? refusal("link_expired") : undefined,
+    );
+
+    expect(await answerSchiedsrichter(confirmation())).toStrictEqual({ ok: true, value: LINK_INVALID });
   });
 });
 

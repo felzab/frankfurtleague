@@ -6,7 +6,7 @@ import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { matchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
+import { flatMatchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
 import { byKickOff, spieltagNamer } from "@/features/spieltage/utils";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -65,7 +65,7 @@ export default function SpielSearchPage({ params }: Props) {
         kind: "spiele",
         search: { label: COPY.shared.search(COPY.page.spiele) },
         content: readMatches(params).then((matches) => ({
-          matches: matches.map(({ spiel, spieltag }) => ({ row: matchRowOf(spiel), words: wordsOf(spiel, spieltag) })),
+          matches: matches.map(({ spiel, spieltag }) => ({ row: flatMatchRowOf(spiel), words: wordsOf(spiel, spieltag) })),
           empty: { kind: "none", plural: COPY.page.spiele, glyph: "search" },
         })),
       }}
