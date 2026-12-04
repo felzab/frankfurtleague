@@ -381,8 +381,7 @@ export const SERVER_COPY = catalogue({
      * the form types. A lead sets the name it holds semibold.
      */
     bewerbung: {
-      confirmOrOppose: "Bestätige deinen Eintrag oder widersprich ihm.",
-      /** Around its day, as `schiedsrichterConfirmation.deadline`. */
+      /** Around its day, as `entryConfirmation.mailDeadline`. */
       deadline: (day: string) => applicationDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
@@ -1273,6 +1272,10 @@ export const SERVER_COPY = catalogue({
     choicesKept: "Deine Auswahl von vorher gilt. Ändern kannst du sie im Konto.",
     /** The deadline of an entry that goes alone, a seat on a team's season and a referee's, the page's last paragraph. */
     deadline: (until: CalendarDay) => runsText(entryDeadline(formatDateLong(until))),
+    /** The same in the entry's link mail, around its day, which the mail sets semibold. */
+    mailDeadline: (day: string) => entryDeadline(day),
+    /** Both answers named before the press, in every link mail of an entry, a seat in an application's among them. */
+    confirmOrOppose: "Bestätige deinen Eintrag oder widersprich ihm.",
   },
 
   /**
@@ -1284,8 +1287,6 @@ export const SERVER_COPY = catalogue({
   schiedsrichterConfirmation: {
     opening: REFEREE_OPENING,
     stored: REFEREE_STORED,
-    /** The deadline around its day: the mail sets the day semibold, the page writes it in the sentence's weight. */
-    deadline: (day: string) => entryDeadline(day),
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
