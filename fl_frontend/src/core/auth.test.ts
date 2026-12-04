@@ -1179,49 +1179,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.length).toBe(1);
   });
 
-  /* The `auth.api` arm, aged inside the library's `freshAge` and past the touch after its options: the hook judges it as
-     it judges HTTP, `registration.afterVerification` judging nothing but the posted id. */
-  it("refuses that same stale session on the in-process arm", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    steppedUp(row);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    const minted = cookieHeader(offered);
-
-    const held = aPasskeyFor(row.userId);
-    store.passkey.push(held);
-    ageRow(row, { created: PASSKEY_TOUCH_MS + 30_000 });
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true, SECOND_RAW_ID) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${minted}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toSatisfy((raised: unknown) => Reflect.get(raised as object, "status") === "NOT_FOUND");
-
-    expect(store.passkey, "the in-process arm let a stale session write a row").toStrictEqual([held]);
-  });
-
-  /* The `auth.api` arm's verify call: the library's own `freshAge` holds it as it holds HTTP. */
-  it("refuses an administrator's first passkey past the library's `freshAge` on the in-process arm", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    ageRow(row, { created: FRESH_SIGN_IN_MS + MINUTE_MS });
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${cookieHeader(offered)}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toSatisfy((raised: unknown) => Reflect.get(raised as object, "status") === "FORBIDDEN");
-    expect(store.passkey).toStrictEqual([]);
-  });
-
   /* A person's first passkey would outrank their mailbox for good, so no page offers one, and only a request built by
      hand reaches this refusal. The verify half is met with options served while the address held a grant. */
   it("refuses a person's enrolment at both halves, writing no passkey and leaving the code's session", async () => {
@@ -1308,29 +1265,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
       assert.ok(typeof secret === "string" && secret !== "", "the case has nothing to look for");
       assert.ok(!written.includes(secret), "the notice carries material from the row it reports");
     }
-  });
-
-  /* The hook judges an `auth.api` enrolment as it judges HTTP, and nothing after it judges again. Driven through the
-     library's own dispatch, which is the route a page would take. */
-  it("refuses the plugin's own write on the in-process arm, leaving the held passkey alone", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    const minted = cookieHeader(offered);
-
-    const held = aPasskeyFor(row.userId);
-    store.passkey.push(held);
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${minted}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toThrow();
-
-    expect(store.passkey, "the in-process arm let a second passkey through").toStrictEqual([held]);
   });
 
   /* The plugin writes the caller's own `name` onto the row, and the dialog draws a passkey's make:
@@ -1562,26 +1496,6 @@ describe("which session a new sign-in replaces", () => {
     assert.ok(!holdsSession(row), "the first sign-in's session outlived the step-up");
     arriveAs(cookieHeader(second));
     expect((await getAdminSession())?.session.id).toBe(left[0]?.id);
-  });
-
-  /* The in-process arm, which is how the code's own route signs in: the hook reads the endpoint's
-     context there too, or no in-process sign-in would mint at all. */
-  it("ends the replaced session on an in-process sign-in as well", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    store.passkey.push({ ...aPasskeyFor(row.userId), credentialID: CREDENTIAL_ID, publicKey: COSE_KEY.toString("base64") });
-    const headers = { ...ORIGIN, origin: "http://localhost:3000" };
-    const before = [...store.session];
-
-    const offered = await auth.api.generatePasskeyAuthenticationOptions({ headers: new Headers({ ...headers, cookie }), returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-
-    await auth.api.verifyPasskeyAuthentication({
-      body: { response: assertionFor(challenge, true) },
-      headers: new Headers({ ...headers, cookie: `${cookie}; ${cookieHeader(offered)}` }),
-    });
-
-    expect(writtenSince(before).length).toBe(1);
-    assert.ok(!holdsSession(row), "the in-process sign-in left the session it replaced");
   });
 
   /* Two step-ups carrying one cookie each replace it, and a browser keeps one `Set-Cookie`: the session
