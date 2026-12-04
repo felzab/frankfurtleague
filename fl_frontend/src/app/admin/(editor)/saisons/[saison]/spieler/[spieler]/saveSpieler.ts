@@ -44,7 +44,6 @@ export const saveSpieler = action({
   examples: {
     "changes.first_name": COPY.shared.field.exampleFirstName,
     "changes.last_name": COPY.shared.field.exampleLastName,
-    "changes.nummer": COPY.shared.field.exampleDigits,
   },
   run: async ({ id, saison, version, changes }): Promise<LaneAnswer<number>> => {
     const read = await getSpielerSaison(id, saison);

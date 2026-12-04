@@ -6,7 +6,6 @@ import { z } from "zod";
 
 import { action, PAGE_HOLDER } from "@/core/action";
 import { requestAccountDeletion } from "@/core/auth/accounts";
-import { COPY } from "@/core/copy/shared";
 import { accountDeleteAddressChange, accountPostAddressChange } from "@/core/generated/client/sdk";
 import { SignInAddressSchema } from "@/features/auth/schemas";
 
@@ -25,7 +24,6 @@ export const startAddressChange = action({
   name: "startAddressChange",
   input: z.object({ email: SignInAddressSchema, ...PAGE_HOLDER }),
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email }, { dryRun }) => {
     await accountPostAddressChange({ email }, { dry_run: dryRun });
     return { ok: true, value: undefined };

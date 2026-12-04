@@ -23,7 +23,6 @@ export const handleSignIn = action({
   name: "handleSignIn",
   // A malformed address is the box's to say, which a format check may do safely.
   input: z.object({ email: SignInAddressSchema }),
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email: typed }) => {
     // Read once and closed over: the callback below runs after this action has answered.
     const requestHeaders = await headers();

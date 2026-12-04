@@ -51,7 +51,6 @@ export const readErasureCounts = action({
   name: "readErasureCounts",
   input: IdentityPostErasureBody,
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email, reason }) => {
     const view = await identityGetErasureView({ email });
     // After the view, whose refusal leaves the sign-in store unread.
@@ -85,7 +84,6 @@ export const eraseAddress = action({
   passkey: true,
   input: z.object({ ...IdentityPostErasureBody.shape, ...PAGE_HOLDER }),
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email, reason }) => {
     await identityPostErasure({ email, reason });
     if (await accountCleared(email)) return { ok: true, value: undefined };

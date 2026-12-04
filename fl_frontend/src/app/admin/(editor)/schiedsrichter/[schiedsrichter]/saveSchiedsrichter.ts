@@ -44,7 +44,7 @@ export const saveSchiedsrichter = action({
   input: SaveSchiedsrichter,
   // The write nests the address under its contact, where the editor's box is the address alone.
   paths: { "kontakt.email": "changes.email" },
-  examples: { "changes.name": COPY.shared.field.exampleName, "changes.phone": COPY.shared.field.examplePhone },
+  examples: { "changes.name": COPY.shared.field.exampleName },
   // The holder is the touch's to judge, and no field of the referee's body, so the run reads none.
   run: async ({ id, version, changes }, { dryRun }): Promise<LaneAnswer<number>> => {
     const read = await getSchiedsrichterById(id);

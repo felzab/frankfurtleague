@@ -33,7 +33,7 @@ export const createSchiedsrichter = action({
   input: SchiedsrichterForm,
   boxes: ["name"],
   paths: { "kontakt.email": "email" },
-  examples: { name: COPY.shared.field.exampleName, phone: COPY.shared.field.examplePhone },
+  examples: { name: COPY.shared.field.exampleName },
   run: async ({ name, email, phone, schule, default_payment }, { dryRun }) => {
     const created = await schiedsrichterPostSchiedsrichter({ name, kontakt: { email, phone }, schule, default_payment }, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was created to name.
