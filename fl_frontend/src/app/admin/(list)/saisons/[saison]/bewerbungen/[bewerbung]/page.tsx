@@ -134,7 +134,7 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
         href={ROUTES.adminBewerbungen.path(saisonId)}
         placement="button"
         look="secondary"
-        label={COPY.shared.end.toBewerbungen}
+        label={WORDS.toBewerbungen}
       />,
     ];
   }
