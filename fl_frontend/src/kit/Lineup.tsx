@@ -78,7 +78,7 @@ const lineup = tv({
  */
 export type LineupValue = { picked: ReadonlyArray<string>; starters: ReadonlyArray<string> };
 
-const inOrder = (ids: Iterable<string>) => [...new Set(ids)].sort((one, other) => (one < other ? -1 : one > other ? 1 : 0));
+const inOrder = (ids: Iterable<string>) => [...new Set(ids)].sort();
 
 /** A line-up's value in its one order, from the ids as a read serves them or a press leaves them; a starter is named. */
 export function lineupValue(picked: Iterable<string>, starters: Iterable<string>): LineupValue {
