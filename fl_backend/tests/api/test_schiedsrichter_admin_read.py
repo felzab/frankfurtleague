@@ -9,7 +9,8 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.admin_router import get_schiedsrichter, get_schiedsrichter_by_id
-from app.api.schiedsrichter.services import state_of
+from app.api.schiedsrichter.schemas import FLSchiedsrichterAdmin
+from app.api.schiedsrichter.services import compose_admin_editor, state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import confirmed_schiedsrichter_document, schiedsrichter_document
@@ -40,6 +41,38 @@ def link(deadline: str) -> dict[str, Any]:
 )
 def test_where_an_entry_stands(einwilligung: Mapping[str, Any] | None, confirmation: Mapping[str, Any], state: str):
     assert state_of(einwilligung=einwilligung, confirmation=confirmation, today=TODAY) == state
+
+
+DORA_OID = ObjectId("6890a1b2c3d4e5f608510004")
+RETIRED = {"inactive_since": "2026-11-01"}
+
+
+def unanswered(*, email: str = "dora@example.org", **fields: Any) -> dict[str, Any]:
+    """Dora, who never answered her link."""
+
+    return schiedsrichter_document(DORA_OID, email=email, name="Dora Dietz", default_payment=20, einwilligung=None, **fields)
+
+
+@pytest.mark.parametrize(
+    ("stored", "mails"),
+    [
+        pytest.param(unanswered(**RETIRED), True, id="retired, never answered, an address the rule takes"),
+        pytest.param(unanswered(), False, id="not retired"),
+        pytest.param(
+            confirmed_schiedsrichter_document(DORA_OID, "dora@example.org", "Dora Dietz", confirmed_at="2026-11-03", **RETIRED),
+            False,
+            id="retired, answered",
+        ),
+        # Stored before the address rule moved: the rule refuses it, and every record still holds one.
+        pytest.param(unanswered(email="no-address", **RETIRED), False, id="retired, never answered, a stored address the rule refuses"),
+    ],
+)
+def test_the_editor_is_told_whether_bringing_the_schiedsrichter_back_mails_them(stored: Mapping[str, Any], mails: bool):
+    """A question before the press naming a mail it never sends, or none it does, misleads the administrator about whom it reaches."""
+
+    served = FLSchiedsrichterAdmin.model_validate(compose_admin_editor(stored, today=TODAY))
+
+    assert served.reactivation_mails_link is mails
 
 
 ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
