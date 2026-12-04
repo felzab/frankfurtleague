@@ -41,7 +41,7 @@ type MarkedChoice = Choice & { mark?: ReactNode };
  * a new goal's side. Its segments stand on one line, never wrapping out of their frame: a column holding it gives it
  * the frame's whole width.
  */
-export function Segmented({
+export function Segmented<Id extends string>({
   label,
   labelHidden = false,
   name,
@@ -49,9 +49,9 @@ export function Segmented({
   value,
   onChange,
 }: Omit<Shared, "choices"> & {
-  choices: readonly MarkedChoice[];
-  value?: string | null;
-  onChange?: (id: string) => void;
+  choices: readonly (MarkedChoice & { id: Id })[];
+  value?: Id | null;
+  onChange?: (id: Id) => void;
   labelHidden?: boolean;
 }) {
   const lock = useFieldLock(false, useBoxRule(name).required);
@@ -63,7 +63,8 @@ export function Segmented({
       orientation="horizontal"
       name={name}
       value={value}
-      onChange={onChange}
+      // Every radio's value is a choice's id, so the string React Aria hands back is one.
+      onChange={onChange && ((id) => onChange(id as Id))}
       isRequired={lock.isRequired}
       isReadOnly={lock.isReadOnly}>
       {!labelHidden && (

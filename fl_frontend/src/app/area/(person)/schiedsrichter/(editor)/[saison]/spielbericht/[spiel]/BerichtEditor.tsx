@@ -128,7 +128,7 @@ export function BerichtEditor({
         name={name}
         choices={choices}
         value={row.side}
-        onChange={(side) => change({ side: side as FLSpielSide, spieler_id: null })}
+        onChange={(side) => change({ side, spieler_id: null })}
       />
     ),
   };
@@ -291,7 +291,7 @@ export function BerichtEditor({
                           name={name}
                           choices={COLOURS}
                           value={row.colour}
-                          onChange={(colour) => change({ colour: colour as FLCardColour })}
+                          onChange={(colour) => change({ colour })}
                         />
                       ),
                     },
