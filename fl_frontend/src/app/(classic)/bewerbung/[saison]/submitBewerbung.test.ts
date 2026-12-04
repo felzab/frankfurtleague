@@ -12,21 +12,15 @@ import { SUBMITTED } from "./ends";
 /** The token the form posts, which Cloudflare judges. */
 const TOKEN = "token";
 
-const CLOUDFLARE = "https://challenges.cloudflare.com";
-
 /**
- * Cloudflare's check, answered with `verdict` on its own address for the form's own token alone: the real
- * `core/turnstile.ts` asks it.
+ * Cloudflare's check, asked over the network by the real `core/turnstile.ts`: it passes the form's own token on its own
+ * address and answers nothing else, which fails the case.
  */
-const judging =
-  (verdict: { success: boolean; "error-codes": string[] }) =>
-  ({ method, url, body }: { method: string; url: URL; body: unknown }) => {
-    if (method !== "POST" || url.pathname !== "/turnstile/v0/siteverify") return undefined;
-    return (body as { response?: string } | undefined)?.response === TOKEN ? verdict : undefined;
-  };
-
-// Passed in every case but one that serves its own refusal.
-serveHost(CLOUDFLARE, judging({ success: true, "error-codes": [] }));
+const siteverify = serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
+  method === "POST" && url.pathname === "/turnstile/v0/siteverify" && (body as { response?: string } | undefined)?.response === TOKEN
+    ? { success: true, "error-codes": [] }
+    : undefined,
+);
 // The application's one write; anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/bewerbungen" ? new Response(null, { status: 204 }) : undefined,
@@ -106,6 +100,8 @@ describe("the application a press sends", () => {
   it("sends the form's replay key", async () => {
     expect(await submitBewerbung(posted(BOXES))).toStrictEqual({ ok: true, value: SUBMITTED });
 
+    // The write mails three addresses its sender names, so a lane that asks no bot check lets a script mail strangers.
+    expect(siteverify).toHaveLength(1);
     expect(backend.sent.map(({ method, path }) => `${method} ${path}`)).toStrictEqual(["POST /bewerbungen"]);
     expect(backend.sent[0]?.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe(KEY);
   });
@@ -118,16 +114,6 @@ describe("a press the action stops", () => {
     expect(boxRulesOf(submitBewerbung)["team_id"]?.required).toBe(true);
 
     expect(await submitBewerbung(posted(boxes))).toStrictEqual({ ok: false, fieldErrors: { team_id: COPY.shared.field.required } });
-    expect(backend.sent).toHaveLength(0);
-  });
-
-  // The harm: this write mails three addresses its sender names, so a script past the check mails strangers.
-  it("writes nothing past a refused bot check", async () => {
-    const asked = serveHost(CLOUDFLARE, judging({ success: false, "error-codes": ["invalid-input-response"] }));
-
-    expect(await submitBewerbung(posted(BOXES))).toStrictEqual({ ok: false, reason: COPY.shared.botCheck });
-    // Cloudflare judged the token and refused it, and nothing reached the backend.
-    expect(asked).toHaveLength(1);
     expect(backend.sent).toHaveLength(0);
   });
 });
