@@ -41,9 +41,9 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 }
 
 /**
- * **The body depends on the change alone**, never on when it is sent or to whom: every holder is owed the same notice.
- * An addition's start is a first contact for the address it names alone, that address having come from the owner and
- * perhaps been mistyped, so that copy carries the Art. 21 line and its „Nicht du?“ in place of the holders' warning.
+ * **Every holder reads the same body**, whenever it is sent: every holder is owed the same notice. An addition's start
+ * is a first contact for the address it names alone, that address having come from the owner and perhaps been
+ * mistyped, so that copy alone ends without the holders' warning and carries the Art. 21 line and its „Nicht du?“.
  * No holder in office shares the address, which the grants hold once each.
  */
 export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient): Mail {
