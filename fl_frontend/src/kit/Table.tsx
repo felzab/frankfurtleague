@@ -133,9 +133,9 @@ export type TableProps = {
   /**
    * The status column of a list whose rows carry a state: its head, and whether a row may carry the delivery's chip
    * beside the state's. It stands directly after the name, each row's chips side by side in it, and its least width is
-   * one chip's: two chips the column cannot hold side by side stand one under the other, 2 px apart, as a name's line
-   * holds them, so a column that may hold two gives way as a cut column does (`shares`). A stacked row sets them after
-   * its name on the name's line instead.
+   * the longest chip's: two chips the column cannot hold side by side stand one under the other, 2 px apart, as a name's
+   * line holds them, so a column that may hold two gives way as a cut column does (`shares`). A stacked row sets them
+   * after its name on the name's line instead.
    */
   state?: { label: Copy; delivery?: true };
   columns: ReadonlyArray<TableColumn>;
@@ -276,9 +276,11 @@ const table = tv({
       excerpt: { head: "min-w-40" },
       phone: { head: "min-w-44" },
       line: { head: "min-w-44 @4xl:min-w-72" },
-      // The status column: a chip of 120 px in its padding, the state's and the delivery's standing one under the other
-      // where the column holds no more. A longer chip, such as a link's „Keine bestätigte Adresse“, widens the column.
-      chip: { head: "min-w-36" },
+      // The status column: the longest chip any status column carries, „Adresse auf der Sperrliste“ (161 px measured),
+      // in its padding, so no chip arriving after the first paint widens the column and moves the columns beside it, as
+      // Firefox, which paints a table while it parses it, would show. Two chips it cannot hold side by side stand one
+      // under the other.
+      chip: { head: "min-w-47" },
     },
     // In a box narrower than 42 rem the column heads are read but not drawn, and each cell draws its column's label
     // before its words.
