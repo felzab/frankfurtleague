@@ -26,10 +26,8 @@ export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
 }
 
 /**
- * A public season page's `[saison]` segment: a season the public may read, or `null`. Judged against the frame's list,
- * which filters on the same withheld status as every season read, so a page's metadata carries the not-found title for
- * an unknown, malformed or withheld season, and no such segment reaches the backend or keys a cache entry of its own:
- * the frame is one read, which the season layout already makes.
+ * A public season page's `[saison]` segment, or `null` for an unknown, malformed or withheld one, judged against the
+ * frame's one read so no such segment reaches the backend or keys a cache entry of its own.
  */
 export async function publicSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
   const { saison } = await paramsPromise;

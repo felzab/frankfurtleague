@@ -5,10 +5,7 @@ import type { CalendarDay } from "@/core/format";
 
 export type NextSaison = { start: CalendarDay | null; end: CalendarDay | null };
 
-/**
- * The likeliest next season's days: the newest one's a year on. With no season yet, no days, which nothing in the
- * league suggests.
- */
+/** The likeliest next season's days, the newest one's a year on, and none with no season yet, since nothing suggests any. */
 export function nextSaisonOf(newest: { start_date: string; end_date: string } | undefined): NextSaison {
   if (newest === undefined) return { start: null, end: null };
   return { start: yearsLater(dayOf(newest.start_date), 1), end: yearsLater(dayOf(newest.end_date), 1) };

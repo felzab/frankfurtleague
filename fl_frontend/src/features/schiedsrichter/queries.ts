@@ -11,7 +11,7 @@ import type {
   FLSchiedsrichterSpieleResponse,
 } from "@/core/generated/client/types";
 
-/** Admin-tier: a referee is a pupil, and the fee is money. Every referee, retired ones included. */
+/** Every referee, retired ones included, on the admin tier, since a referee is a pupil and the fee is money. */
 export async function getSchiedsrichter(): Promise<FLSchiedsrichterListResponse> {
   return runAdminRead(() => schiedsrichterGetSchiedsrichter());
 }

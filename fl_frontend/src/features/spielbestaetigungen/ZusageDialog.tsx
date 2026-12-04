@@ -22,9 +22,8 @@ const TITLE = COPY.shared.withObject(ACT.object, ACT.verb);
 export type OpenParty = { id: string; name: Words };
 
 /**
- * „Zusage eintragen“ from a fixture's row, or from one party's: which party still to answer agreed, one segment each,
- * and how the agreement reached the league, which the confirmation stores as the reason the write requires. The choice
- * posts its party's row as `id`, the box a refusal of the party stands on.
+ * „Zusage eintragen“ from a fixture's row or one party's: which party still to answer agreed, posted as its row's `id`,
+ * and how the agreement reached the league, which the write requires as its reason.
  */
 export function ZusageDialog({
   parties,
@@ -57,9 +56,7 @@ export function ZusageDialog({
       />
       <TextField
         label={COPY.spielplan.answerNote}
-        // The name `enterZusage` reads the reason by.
         name="reason"
-        // A paragraph: a reason a person writes, at four lines, its line breaks kept.
         kind="paragraph"
       />
     </Dialog>

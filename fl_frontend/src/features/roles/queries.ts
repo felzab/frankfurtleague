@@ -19,10 +19,8 @@ export type PersonKind = Extract<Role["kind"], "spieler" | "schiedsrichter">;
 const OWN_SAISONS = { spieler: spielerGetSelfSaisons, schiedsrichter: schiedsrichterGetSelfSaisons } as const;
 
 /**
- * The seasons a pupil's or a referee's own pages stand in, as their frame's season button offers them, and `standard`,
- * the one their Übersicht opens on where the address names none: the season the site is on where the person's
- * records stand in it, else their newest. `null` where they stand in none, as a referee booked to no fixture yet: the
- * frame then draws no season button, and its Übersicht leads to the place's address without a season.
+ * The seasons a pupil's or a referee's frame offers, and `standard`, the one their Übersicht opens on: the season the
+ * site is on where their records stand in it, else their newest; `null` where they stand in none.
  */
 export const readOwnSaisons = cache(async (kind: PersonKind): Promise<Saisons | null> => {
   const subject = await getSubjectSession();
@@ -31,7 +29,6 @@ export const readOwnSaisons = cache(async (kind: PersonKind): Promise<Saisons | 
   const { saisons: own } = await runPersonRead(() => OWN_SAISONS[kind]());
   const [newest] = own;
   if (newest === undefined) return null;
-  // The public frame's read, cached for every visitor, names the season the site is on.
   const { active_saison_id: running } = await getSaisonFrame();
   return {
     entries: own.map((saison) => ({ id: saison.id, span: formatPeriod(dayOf(saison.start_date), dayOf(saison.end_date)) })),

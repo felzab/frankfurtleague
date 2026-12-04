@@ -15,9 +15,8 @@ import type { Metadata } from "next";
 import type { PersonKind } from "./queries";
 
 /**
- * The signed-in person a page at `path` under `/area` is drawn for, or a redirect to sign in carrying `path` back, as
- * the proxy's turn-away does. A page's alone, thrown inside its read: a frame reads `getSubjectSession` and draws no
- * account for `null`, since a redirect thrown in a frame unmounts it whole.
+ * The signed-in person a page at `path` under `/area` is drawn for, else a redirect to sign in carrying `path` back,
+ * called from a page's read and never a frame's, since a redirect thrown in a frame unmounts it whole.
  */
 export async function requireSubjectSession(path: string): Promise<SubjectSession> {
   const subject = await getSubjectSession();
@@ -25,10 +24,7 @@ export async function requireSubjectSession(path: string): Promise<SubjectSessio
   return subject;
 }
 
-/**
- * The signed-in person a pupil's or a referee's page at `path` is drawn for. A person holding no such Funktion is
- * sent to the landing, never shown a refusal: the address exists, and the landing leads on to whatever they hold.
- */
+/** The signed-in person a pupil's or a referee's page at `path` is drawn for, one holding no such Funktion sent to the landing. */
 export async function requireRole(kind: PersonKind, path: string): Promise<SubjectSession> {
   const subject = await requireSubjectSession(path);
   if (!rolesOf(subject).roles.some((role) => role.kind === kind)) {
@@ -62,10 +58,8 @@ async function teamSeatsAt<Segments extends { team: string; saison: string }>(
 }
 
 /**
- * A team page's metadata off the page's own read, `read` for the seat the person holds at its address, memoised by the
- * page so the tab and the page share it: `metadataOf` what it found, and the not-found title where it found nothing or
- * where the person holds no seat there, the page itself sending such a person on to the landing. It answers each miss
- * rather than throwing it, so the turn-away is the page's alone and logged once, and a failed read as `metadataFor` does.
+ * A team page's metadata off `read`, memoised by the page, for the person's seat at its address, the not-found title on
+ * a miss or where they hold no seat: a miss is answered rather than thrown, so the page's own turn-away is logged once.
  */
 export async function teamMetadata<Segments extends { team: string; saison: string }, Read>(
   params: Promise<Segments>,
@@ -77,16 +71,15 @@ export async function teamMetadata<Segments extends { team: string; saison: stri
   return metadataFor(outcome, metadataOf);
 }
 
-/** A person holding no seat at a team page's address is sent to the landing, as `requireRole` sends a pupil or a referee. */
+/** A person holding no seat at a team page's address is sent to the landing. */
 function refuseWithoutSeat(): never {
   logRefused("/area/team/[team]/[saison]", "no_seat");
   redirect(ROUTES.area.path());
 }
 
 /**
- * The seats a team page is drawn for, which every team page's read asks first: the layout stands above the team and
- * the season of the address and is handed neither, and Next runs a page whatever its frame draws. A person holding
- * no seat there is sent to the landing, never shown a refusal: the landing leads on to whatever they hold.
+ * The seats a team page is drawn for, which every team page's read asks first, since its layout is handed neither the
+ * team nor the season and Next runs a page whatever its frame draws.
  */
 export async function requireTeamSeats<Segments extends { team: string; saison: string }>(
   params: Promise<Segments>,
