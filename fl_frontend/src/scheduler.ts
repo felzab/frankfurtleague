@@ -8,7 +8,7 @@ import { mintTraceId } from "./core/trace";
  * What one job did in a pass, by count and never by person: `open` the owed deletions or erasures it left, and
  * `error` what ended a job part-way, after the work its counts record.
  */
-type JobRun = { readonly count: Readonly<Record<string, number | string | null>>; readonly open: number; readonly error?: unknown };
+type JobRun = { readonly count: object; readonly open: number; readonly error?: unknown };
 
 /**
  * One background job. It rejects, or resolves with an `error`, where it could not finish what it owes; each job is
