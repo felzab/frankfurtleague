@@ -34,19 +34,12 @@ const SUBMIT = COPY.shared.withObject(COPY.page.registrierung, "submit");
 /** The notice's id, which describes the send: the page holds one form. */
 const NOTICE_ID = "registrierung-notice";
 
-/** The two lines of the form: the Art. 21 objection around the league's address, and the sentence beside the send. */
 const LINES: { objection: Line; notice: Line } = {
   objection: WORDS.objection({ href: KONTAKT_MAILTO, label: KONTAKT_EMAIL }),
   notice: PUBLIC_COPY.registrierung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice }),
 };
 
-/**
- * `/registrierung`, the page a team's registration link opens, which the proxy hands its token in this page's cookie
- * (`MAILED_LINK_PAGES`): the form, in one box, sent once through the one-shot submit, its
- * outcome replacing it. Where no form stands, the page is its status card: the window shut or the season over, the club
- * out of the season, the squad full, and the link no longer valid. The link is the team's, opened by every pupil, so it
- * has no state of having been answered.
- */
+/** A team's link is opened by every pupil of the class, so the page has no state of having been answered. */
 export default function RegistrierungPage() {
   return <MailedPage page={readState()} />;
 }
@@ -79,7 +72,6 @@ const readState = cache(async (): Promise<MailedState> => {
     // Off the request's settings, past the read above: a prerendered shell would carry the build's, which is none.
     botCheck: { siteKey: frontend_config.TURNSTILE_SITE_KEY },
     boxes: true,
-    // The sentence the send rests on, beside it in the footer, and read with the send's name.
     note: (
       <ConsentLine
         id={NOTICE_ID}

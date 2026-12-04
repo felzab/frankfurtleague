@@ -7,17 +7,15 @@ import { ClassicFrame } from "@/kit/ClassicFrame";
 import type { HeaderLink } from "@/kit/HeaderLinks";
 import type { ReactNode } from "react";
 
-/** The header's two pages of the league's own. */
 const ABOUT = { label: ROUTES.about.title, href: ROUTES.about.path() };
 const CONTACT = { label: ROUTES.contact.title, href: ROUTES.contact.path() };
 
-/** The footer's „Saison“ group, at the addresses that read the season on arrival. */
 const SAISON_LINKS: ReadonlyArray<HeaderLink> = SAISONLESS_PAGES.map(({ route, page }) => ({
   label: ROUTES[page].title,
   href: ROUTES[route].path(),
 }));
 
-/** The footer's „Liga“ group and the sitemap page's, with the application's address, which answers in every state of the window. */
+/** The application's link is its address naming no season, which answers in every state of the window. */
 export const LIGA_LINKS: ReadonlyArray<HeaderLink> = [
   ...LIGA_PAGES.map((page) => ({ label: ROUTES[page].title, href: ROUTES[page].path() })),
   { label: COPY.shared.bewerbung, href: ROUTES.bewerbungRoot.path() },
@@ -26,10 +24,7 @@ export const LIGA_LINKS: ReadonlyArray<HeaderLink> = [
 
 export const LEGAL_LINKS: ReadonlyArray<HeaderLink> = LEGAL_PAGES.map((page) => ({ label: ROUTES[page].title, href: ROUTES[page].path() }));
 
-/**
- * The header's first entry, the season the site is on under the footer group's word and at its first address, which
- * finds the season on arrival: a fixed link in the first frame, so nothing in the band waits on a read.
- */
+/** `/saisons` finds the season on arrival, so the header's first entry is a fixed link and nothing in the band waits on a read. */
 const SAISON = { label: COPY.shared.saison, href: ROUTES.saisons.path() };
 
 export function Classic({ children }: { children: ReactNode }) {

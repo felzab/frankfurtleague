@@ -35,12 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const WORDS = SERVER_COPY.accountErasure;
 const ENTRIES = ACCOUNT_COPY.entries;
 
-/**
- * `/erasure`, the deletion link's page: the list of what goes, and the act, for the signed-in person the link was
- * mailed to. Its already-done state is never reached: the library spends the token, and the account is gone, so a link
- * opened again reads as the link no longer valid, signed in or not. A live link alone asks a signed-out visitor to
- * sign in; another account's is refused at the press, nothing on a signed-out request naming whose it is.
- */
+/** No already-done state: the library spends the token as the account goes, so a link opened again reads as no longer valid. */
 export default function AccountErasurePage() {
   return <MailedPage page={readState()} />;
 }
@@ -65,14 +60,12 @@ const readState = cache(async (): Promise<MailedState> => {
   // Uncaught: without the list the page cannot say what goes, so a failed read reaches the error boundary.
   const [view, served, account] = await Promise.all([getErasureView(), readRequestSession(), getAccountSession()]);
   // By the grant the address holds, never `subject.isAdmin`, which needs a passkey's session and would drop the touch
-  // from an administrator's code session. Counted for a granted address alone, as no other account holds a passkey.
+  // from an administrator's code session; no other account holds a passkey to count.
   const granted = subject.records.admin_tier !== null;
   const passkeys = granted && served !== null ? (await passkeysOf(served.user.id)).length : 0;
 
-  // The act is the account's guard's to admit, which refuses an administrator's session a mailed code made. The
-  // administrator's touch, which the page's press asks, makes the session it admits; one holding no passkey signs in
-  // afresh by the landing, which owes the passkey step, and returns to the link, so no question is asked that its press
-  // would refuse.
+  // The account's guard refuses an administrator's code session, which the press's touch replaces, so one holding no
+  // passkey signs in afresh by the landing, which owes the passkey step, rather than meet a question its press refuses.
   if (account === null && passkeys === 0) redirect(withReturnAddress(ROUTES.signInLanding.path(), link));
 
   return {
@@ -89,7 +82,6 @@ const readState = cache(async (): Promise<MailedState> => {
   };
 });
 
-/** What goes, one row per label, the records the erasure view reads under it: the list a deletion erases. */
 function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResponse): Fact[] {
   const { spieler, schiedsrichter, seats, bewerbungen, registrierungen, address_change, admin_tier } = view;
   // One row per label, so the list reads each kind of record once: two seats held as one role name both under it.

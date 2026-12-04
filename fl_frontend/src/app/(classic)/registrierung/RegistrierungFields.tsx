@@ -12,21 +12,13 @@ import type { FLSpielerStufe } from "@/core/generated/client/types";
 const WORDS = PUBLIC_COPY.registrierung;
 const KADER = COPY.kader;
 
-/**
- * The pupil's one box, „Deine Angaben“, under the objection, read before anything is typed, as the application form
- * boxes its fields: the name and the address the confirmation link goes to, then the squad's three optional answers,
- * the Stufe offered from the season's own list. The sentence the send rests on stands in the form's footer, beside it.
- */
+/** The objection stands over the box, so it is read before anything is typed. */
 export function RegistrierungFields({
   stufen,
   objection,
 }: {
-  /** The season's Stufen in the league's order: a choice the write refuses is never offered. */
+  /** The season's own Stufen, since a choice the write refuses is never offered. */
   stufen: readonly FLSpielerStufe[];
-  /**
-   * The line over the box: the Art. 21 objection with the league's address as its link, in the server catalogue's one
-   * wording.
-   */
   objection: Line;
 }) {
   return (
