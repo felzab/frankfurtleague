@@ -12,12 +12,8 @@ import type { Copy } from "@/core/copy";
 import type { ReactElement, ReactNode } from "react";
 
 /**
- * The bottom sheet itself, open while the trigger around it says so: a `DialogTrigger`, or a
- * `MenuTrigger` when a menu opens as a sheet on a phone; a second sheet over a first passes its own
- * state. The scrim and blur fade in with the swipe through the `kit-sheet-backdrop` keyframes in the
- * token file. A column, so the content takes what the handle leaves of the sheet: React Aria sets it the sheet's whole
- * height, and past the sheet's end it would never count as wholly in view, which is what lets it scroll
- * (`group-data-expanded`), and the end of a list taller than the sheet could not be reached.
+ * The bottom sheet itself, a column so the content takes what the handle leaves: at the whole height React Aria sets,
+ * it never counts as wholly in view, which is what lets it scroll, and a long list's end could not be reached.
  */
 export function SheetFrame({
   label,
@@ -30,9 +26,8 @@ export function SheetFrame({
   onOpenChange?: (isOpen: boolean) => void;
   children: ReactNode;
 }) {
-  // Each hide of the page mounts the overlay afresh and closed, as React Aria ends a sheet's exit only when the observer the hide
-  // disconnects sees it leave, the wait adobe/react-spectrum#10877 met and upstream closed as not its own; a close on a shown page
-  // keeps its exit.
+  // Each hide of the page mounts the overlay afresh and closed, since React Aria ends a sheet's exit only when the observer
+  // the hide disconnects sees it leave (adobe/react-spectrum#10877, which upstream closed as not its own).
   const [hides, setHides] = useState(0);
   useLayoutEffect(() => () => setHides((count) => count + 1), []);
   return (
@@ -60,9 +55,8 @@ export function SheetFrame({
 }
 
 /**
- * More on a phone: a sheet from the bottom, the page dimmed and blurred behind it. `DialogTrigger`, which marks its
- * trigger pressed while what it opened stands, as a menu's trigger is: React Aria's `SheetTrigger` is that component
- * with the mark taken off.
+ * More on a phone, a sheet from the bottom, opened by `DialogTrigger`, since React Aria's `SheetTrigger` takes off the
+ * mark that shows its trigger pressed while the sheet stands.
  */
 export function Sheet({ label, trigger, children }: { label: Copy; trigger: ReactElement; children: ReactNode }) {
   const [isOpen, setOpen] = useOpenUntilHidden();

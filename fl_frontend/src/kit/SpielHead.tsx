@@ -56,10 +56,8 @@ const head = tv({
   },
   variants: {
     placement: {
-      // The band: the card head's fill run edge to edge across the dialog's top, the padding the box declares
-      // taken back around it, so the pairing stands on a surface of
-      // its own. Its top corners are the box's: a box whose overflow is not visible clips its content to its
-      // rounded padding edge (CSS Backgrounds 3, corner clipping).
+      // Edge to edge across the dialog's top, its top corners the box's, since a box whose overflow is not visible clips
+      // its content to its rounded padding edge.
       dialog: { root: "-mx-(--dialog-padding) -mt-(--dialog-padding)" },
       // A match's own page: the same surface as a box of the column, with the card corners and the hairline.
       page: { root: "rounded-lg border border-border" },
@@ -106,11 +104,7 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
   );
 }
 
-/**
- * The match head over the pop-up's facts and over a match page's: the matchday over the pairing and its score, on a
- * surface of its own, the band across the dialog's top or a box of the page. The one block that names a match by its
- * two sides.
- */
+/** The match head over the pop-up's facts and over a match page's, the one block naming a match by its two sides. */
 export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "dialog" }: SpielHeadProps & { placement?: "dialog" | "page" }) {
   const score = figures(result);
   const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
@@ -183,11 +177,7 @@ async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
   );
 }
 
-/**
- * The match pop-up: the matchday and the pairing on the band across its top, under them what befell the match where
- * something did, as the match's page sets it under its head, then the facts, and the way to the match's page as the
- * dialog's act. It opens with its match read, the page it was pressed on standing until then.
- */
+/** The match pop-up, opening with its match read, the page it was pressed on standing until then. */
 export function SpielPopup({ popup }: { popup: Promise<SpielPopupContent> }) {
   return (
     <RouteDialog>

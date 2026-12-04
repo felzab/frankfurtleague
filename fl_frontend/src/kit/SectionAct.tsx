@@ -27,10 +27,7 @@ type Sending = {
   run: () => Promise<ActionAnswer>;
   label?: never;
   press?: never;
-  /**
-   * The question it asks before it runs; its button then carries the question's verb and tone. An act that destroys
-   * takes the outlined danger look its question's trigger takes everywhere (`Trigger`).
-   */
+  /** The question it asks before it runs; its button then carries the question's verb and tone. */
   confirm?: ConfirmWords<DoneVerb>;
 };
 
@@ -42,9 +39,8 @@ type AtOnce = { label: Copy; press: () => void; act?: never; done?: never; run?:
 
 export type SectionActItem = {
   /**
-   * Why its write would refuse the record as it stands, which the page read, or why the press cannot run yet, such as
-   * inputs still incomplete or nobody it would reach: the button saying why, reachable rather than mute; `true` where
-   * the editor's lock line already says it, the button locked with no reason of its own.
+   * Why its write would refuse the record as it stands, or why the press cannot run yet, which the button says; `true`
+   * where the editor's lock line already says it.
    */
   locked?: Copy | true;
 } & (Sending | AtOnce);
@@ -98,21 +94,8 @@ function ActButton({ item, isBusy, onPress }: { item: SectionActItem; isBusy: bo
 }
 
 /**
- * The acts standing in an editor's section beside the fields they read, as a Konto box holds its one act (`AccountBox`):
- * its inputs, then the section's footer strip (`FormFooter`), which closes the box, its acts at the right end and the
- * status line a refusal of its last press stands in at the left. It stands last in its section; with no inputs, and
- * nothing else in the box's padding, the strip stands first there and meets the rule above it. It stands inside an
- * editor's own form, whose fields and save are another record's, so each act sends what its inputs hold as one typed
- * object through `run`, never as a form. A done act says itself in a toast, its answer's note, else its own `done` or
- * its verb's done word, so the line adds no row a phone's page would move by; an act asking a question first answers
- * a refusal in the question's own line, and its done act in the question's toast. A refusal speaks of the inputs it
- * was pressed on: it goes once one of `inputs` changes, and once the page is left. Inside an editor whose draft holds
- * unsaved changes every act is closed as a locked one is (`useLocked`).
- *
- * Its answer carries no field fault, so its inputs stand outside every form's faults and the line words a refusal by
- * its reason. An act taking its record from the page's address has no box to fault, and the acts reading inputs, a
- * group swap and a replacement, offer only the clubs their write takes, so a pair the write refuses comes from a page
- * gone stale, which the backend refuses as a gate and the stale line answers.
+ * The acts of an editor's section, each sending its inputs through `run` outside the editor's form; its answer carries
+ * no field fault, since inputs offering only what their write takes are refused only on a page gone stale.
  */
 export function SectionAct({
   children,
@@ -121,7 +104,7 @@ export function SectionAct({
 }: {
   /** The acts' inputs: the kit's fields, each holding its own value for `run` to read. */
   children?: ReactNode;
-  /** The section's acts, equal, none the main one: in the order they are read, which they keep at every width (`FormFooter`). */
+  /** The section's acts, equal, none the main one, in the order they are read, which they keep at every width. */
   acts: readonly [...SectionActItem[], SectionActItem];
   /** The values the acts' `run` reads; none for acts taking no input. */
   inputs?: ReadonlyArray<unknown>;

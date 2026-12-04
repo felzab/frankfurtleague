@@ -10,9 +10,8 @@ import { switchThumb, switchTrack, toggleField, toggleLine, toggleRow } from "./
 import type { Copy, Words } from "@/core/copy";
 
 /**
- * A yes or no that takes effect at once, or reveals an optional part of a saved form beneath it. Its
- * label names the action the switch performs, never the state it shows. Held fixed by its record, it stands read-only
- * with the lock mark after its label, as a field's label carries it (`useFieldLock`).
+ * A yes or no that takes effect at once, or reveals an optional part of a saved form; its label names the action the
+ * switch performs, never the state it shows.
  */
 export function Switch({
   label,
