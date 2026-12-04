@@ -8,32 +8,32 @@ The services, scripts and gate scopes these procedures rest on are [`spec.md`](s
 **A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
 renumbering would repoint every citation of a section, the scripts' own messages among them.
 
-| Section                                                                                                                       | Answers                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back    |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                 |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows        |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered    |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish        |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                    |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them        |
-| [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                  |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of        |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves          |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can         |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own              |
-| [17. Clearing an address's code lock](#17-clearing-an-addresss-code-lock)                                                     | Who meets it, when it lifts, and what clearing it costs          |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                  |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it          |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing   |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                    |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                            |
+| Section                                                                                                                       | Answers                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand    |
+| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back       |
+| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                    |
+| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows           |
+| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered       |
+| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish           |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one    |
+| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                       |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them           |
+| [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                     |
+| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of           |
+| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves             |
+| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can            |
+| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                 |
+| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                     |
+| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it             |
+| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                    |
+| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                     |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step     |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing      |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                       |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
 
 ---
 
@@ -1460,33 +1460,34 @@ again or made anew:
 - **Made anew on the server** with `openssl rand -hex 32`: the three internal keys, as above, and
   `auth_secret`, which signs everybody out once.
 
-## 17. Clearing an address's code lock
+## 17. When a sign-in answers too many tries
 
-An address that has failed ten codes in a row, with no sign-in between them, is refused every code
-until the oldest of those failures is a day old, the right code included; the person is told there
-were too many tries with this address. A code is checked only in the browser that asked for it, for
-the code's ten minutes, so a stranger can bring the lock on only by asking for the person's own
-address, which mails them a code and spends one of their hour's five each time. The rows counting it
-carry a keyed hash rather than the address, so no row can be picked out for one person:
+**„Zu viele Versuche“ ("too many tries") on the sign-in page means one of three limits**, and the
+step the person was on tells which:
 
-- **An administrator needs nothing**: a passkey sign-in never meets the lock, and clears it.
-- **Otherwise it lifts by itself**, each failure's row expiring a day after it was written, removed
-  by the `verification` index in §14.
-- **To lift it sooner, lift every address's at once**: in the Atlas console, delete from the `auth`
-  database's `verification` collection every row whose `identifier` starts with `sign-in-attempt-`.
-  Every address then has its ten tries back, which is the price of an identifier nobody can compute
-  by hand.
+- **On asking for a code, the address's mail cap**: five codes or deletion links had been asked for
+  it inside the hour, so nothing was mailed, and §15's `auth.code_mail_capped` line marks it. A
+  stranger typing the person's address spends that hour the same way.
+- **On typing a code, the code's own tries**: it had been typed wrong three times, which spends it
+  for good. A new code starts again at none, so nothing needs lifting; the ask spends one of the
+  address's five of the hour.
+- **On either step, the edge's limit on requests from one network**, which nginx answers itself
+  (`nginx/shared/site.conf`) and which lifts within a minute.
+
+The cap's rows sit in the `auth` database's `verification` collection under `sign-in-mail-`, each
+carrying a keyed hash rather than the address, so no row can be picked out for one person:
+
+- **An administrator needs nothing**: a passkey sign-in never meets the cap.
+- **Otherwise it lifts by itself**, each row expiring an hour after it was written, removed by the
+  `verification` index in §14.
+- **To lift it sooner, lift every address's at once**: in the Atlas console, delete from that
+  collection every row whose `identifier` starts with `sign-in-mail-`. Every address then has its
+  hour back, which is the price of an identifier nobody can compute by hand.
 
 A code typed in a browser that did not ask for it is refused as a wrong one and counted nowhere, the
 info line `auth.code_not_asked_here` naming its trace: a person who meets „Falsch oder nicht mehr
 gültig“ for a code they just received has typed it in another browser, in one that keeps no cookies,
 or in one that has asked since for another address.
-
-The five-an-hour mail cap keeps rows of the same shape under `sign-in-mail-`; they lift within the
-hour. Its refusal tells the person there were too many tries, as the lock does, so one who met that
-sentence on asking for a code met the cap, and one who met it on typing a code met the lock. The
-cap's rows can be lifted sooner the same way, by deleting every row whose `identifier` starts with
-`sign-in-mail-`, which gives every address its hour back.
 
 ## 18. A Dependabot pull request or alert
 
