@@ -9,11 +9,8 @@ import { SERVER_COPY } from "./serverCopy";
 import type { Copy } from "./copy";
 
 /**
- * Whom a mail reaches and in what standing, which decides its sender, its „Nicht du?“ line and its Art. 21 line, so no
- * caller can pair them apart: a person signing in, the holder told of a change to what signs in, an address somebody
- * else typed hearing from the league first, or anyone else. The ban's notice is the one first communication outside
- * `firstContact`, whose „Nicht du?“ would promise a deletion a ban does not make: its builder sets the Art. 21 line as
- * its own last paragraph.
+ * Whom a mail reaches, which decides its sender, its „Nicht du?“ line and its Art. 21 line together: a person signing
+ * in, the holder told of a change to what signs in, a typed address hearing from the league first, or anyone else.
  */
 type MailAudience = "signIn" | "security" | "firstContact" | "notice";
 
@@ -27,9 +24,8 @@ const SENDER: Readonly<Record<MailAudience, MailSender>> = {
 };
 
 /**
- * One run of a sentence: the catalogue's words, each holding its own spaces, or a record's value between them. Every
- * run is folded to one line and escaped by the shell alone, so a value typed outside the league reaches neither
- * version as markup or as a line of its own.
+ * One run of a sentence, the catalogue's words or a record's value, folded to one line and escaped by the shell alone,
+ * so a value typed outside the league reaches neither version as markup or as a line of its own.
  */
 type Run = Copy | { readonly strong: string } | { readonly address: string } | { readonly url: string };
 
@@ -60,8 +56,7 @@ export interface Mail {
   readonly paragraphs: readonly [Paragraph, ...Paragraph[]];
   /**
    * The first paragraph opens on a noun the catalogue's words begin with, such as a pairing's club names typed into the
-   * lead. Without it the shell lower-cases the paragraph's first letter: a greeting closing on a comma runs on into the
-   * paragraph after it, which then begins small (Duden, D 132, point 2), while the same sentence opens a page capitalised.
+   * lead, so the shell keeps its first letter rather than beginning it small under the greeting.
    */
   readonly opensOnNoun?: true;
   /**
@@ -80,8 +75,7 @@ export interface RenderedMail {
   readonly sender: MailSender;
 }
 
-// The mail's own palette: one light design, in colours that still read where a mail app darkens it. The band and the
-// button take the site's brand fill, `BRAND_SOLID`, deliberately shared, so a mail's green is the site's.
+// The mail's own palette: one light design, in colours that still read where a mail app darkens it.
 const BRAND_COLOR = "#216c2d";
 const SURFACE_COLOR = "#f5f5f5";
 const CARD_COLOR = "#ffffff";
@@ -119,9 +113,8 @@ const GAP = {
 const CARD_WIDTH = 480;
 
 /**
- * The site's header band in one picture, the site's mark and wordmark drawn at four times this size: the
- * wordmark's face reaches no mail client as a font. Both sizes as attributes, which Outlook on Windows reads where
- * it ignores the CSS, so the picture never shows at its file's width.
+ * The header band as one picture drawn at four times this size, since the wordmark's face reaches no mail client as a
+ * font; both sizes go as attributes, which Outlook on Windows reads where it ignores the CSS.
  */
 const LOGO = { path: "/mail/logo.png", width: 181, height: 32 } as const;
 
@@ -194,10 +187,7 @@ const sentenceText = (sentence: Sentence): string => runs(sentence).map(runText)
 const paragraphText = (paragraph: Paragraph): string => paragraph.map(sentenceText).join(" ");
 const paragraphHtml = (paragraph: Paragraph): string => paragraph.map((sentence) => runs(sentence).map(runHtml).join("")).join(" ");
 
-/**
- * Whether the first paragraph begins small under the greeting: it does unless the mail opens on a noun. A run that is a
- * record's value is never re-cased, so a lead opening on a club's name keeps it as stored.
- */
+/** A run that is a record's value is never re-cased, so a lead opening on a club's name keeps it as stored. */
 const opensSmall = (mail: Mail): boolean => mail.opensOnNoun !== true && typeof runs(mail.paragraphs[0][0])[0] === "string";
 
 /** A rendered paragraph, its first letter lower-cased: escaping leaves a letter as it is, so the HTML takes it too. */
@@ -207,7 +197,6 @@ const smallFirst = (rendered: string): string => `${rendered.charAt(0).toLocaleL
 const valueText = (value: string): string => value.replace(/\r\n|\r|\n/g, "\n  ");
 const valueHtml = (value: string): string => escapeHtml(value).replace(/\r\n?|\n/g, "<br />");
 
-/** The mail's hidden preview: the first sentence of its first paragraph. */
 function previewBy(mail: Mail): string {
   return sentenceText(mail.paragraphs[0][0]);
 }
@@ -224,10 +213,6 @@ type Block = { readonly html: string; readonly gap: number };
 
 const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;${grade}">${inner}</p>`;
 
-/**
- * The paragraphs of one group, a paragraph's gap between them and a block's gap after the last; the group under the
- * greeting passes whether its first begins small.
- */
 function paragraphBlocks(paragraphs: readonly Paragraph[], firstSmall = false): Block[] {
   return paragraphs.map((paragraph, index) => ({
     html: p(index === 0 && firstSmall ? smallFirst(paragraphHtml(paragraph)) : paragraphHtml(paragraph)),
@@ -392,7 +377,6 @@ function renderText(mail: Mail, subjectLine: string): string {
   return [...groups, ...(row === undefined ? [] : [[row]])].map((group) => group.join("\n")).join("\n\n");
 }
 
-/** One mail in both versions, from the same data, with the sender its audience names. */
 export function renderMail(mail: Mail): RenderedMail {
   // One line: a break in a subject is a header injection.
   const subjectLine = singleLine(mail.subjectLine);

@@ -22,7 +22,6 @@ const MAIL: Mail = {
 };
 
 describe("renderMail", () => {
-  // A link to pass on stands in its box as text a reader can copy, in both versions, and the mail draws no button.
   it("prints a passed-on link in its box in both versions", () => {
     const link = `${ORIGIN}/registrierung?token=eins`;
     const { html, text } = renderMail({ ...MAIL, block: { link } });
@@ -47,8 +46,6 @@ describe("renderMail", () => {
     assert.notInclude(html, '"><script>');
   });
 
-  // „Hallo,“ runs on into the first paragraph, which begins small (Duden, D 132), while the same sentence opens a page
-  // capitalised; a paragraph opening on a club's name keeps it.
   it("begins the paragraph under the greeting small in both versions, unless it opens on a noun", () => {
     const opening = SERVER_COPY.entryConfirmation.confirmOrOppose;
     const small = `${opening.charAt(0).toLowerCase()}${opening.slice(1)}`;

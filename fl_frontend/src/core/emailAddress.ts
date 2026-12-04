@@ -1,10 +1,5 @@
 import type { FLKontaktEmailMaxLength } from "./generated/client/types";
 
-/**
- * In `core`, because the sign-in fold and the mailer read these rules, and the lint's layer boundary refuses `core` an
- * import from `shared`.
- */
-
 export const KONTAKT_EMAIL_MAX_LENGTH = 254 satisfies FLKontaktEmailMaxLength;
 
 /**
@@ -57,10 +52,8 @@ export function isOneBareMailbox(value: string): boolean {
 const isSpecialUseHost = (host: string): boolean => SPECIAL_USE_DOMAINS.some((name) => host === name || host.endsWith(`.${name}`));
 
 /**
- * The API's address rule: ASCII throughout, the local part's alphabet, each host label letters, digits and hyphens, its
- * special-use names, and its lengths. An umlaut domain is refused rather than converted, so the stored form is the fold of
- * what was typed. The API's refusals that rest on a registry this rule cannot copy stay the API's: IDNA 2008's reading
- * of an `xn--` label and RFC 5890's reserved labels.
+ * The API's address rule, an umlaut domain refused rather than converted so the stored form is the fold of what was
+ * typed; the refusals resting on a registry, an `xn--` label's IDNA 2008 reading and RFC 5890's reserved labels, stay the API's.
  */
 export function isDeliverableAddress(value: string): boolean {
   const at = value.lastIndexOf("@");
