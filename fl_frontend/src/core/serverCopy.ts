@@ -83,12 +83,10 @@ const REFEREE_STORED =
  * publishes, passed by its page. An hour read „1 Stunde“ is typed as its one figure, the singular being the sentence's.
  */
 type RetentionBounds = {
-  bewerbungDays: number;
-  registrierungDays: number;
-  declinedDays: number;
-  schiedsrichterDays: number;
+  /** The backend's one `CONFIRMATION_DEADLINE_DAYS`, which bounds every row's unconfirmed and declined items alike. */
+  confirmationDays: number;
   addressChangeLinkHours: number;
-  code: { minutes: number; mailHours: 1; failureHours: number };
+  code: { minutes: number; mailHours: 1 };
   /** The days a session's row stands past its last use, which the library's sliding expiry and the TTL index keep. */
   sessionDays: number;
   /** How many seasons after its own a ban runs, the backend's `BAN_DURATION_SAISONS`. */
@@ -882,10 +880,11 @@ export const SERVER_COPY = catalogue({
         requests:
           "Jede Anfrage an die Website läuft zuerst über Cloudflare, Inc. Cloudflare sieht dabei deine IP-Adresse, die aufgerufene Adresse, die Angaben deines Browsers und jedes Formular, das du abschickst. Bei jedem Aufruf speichert unser Server deine IP-Adresse, den Zeitpunkt, die aufgerufene Seite, den Statuscode und die Kennung deines Browsers.",
         // One sentence per thing the browser holds. The passkey cookie's 5 minutes are Better Auth's own, which the library
-        // sets and exports no name for. The code's cookie lives as long as the code it was asked for. The mailed link's
-        // hour is typed as its one figure, the singular „Stunde“ being the sentence's.
+        // sets alike for setting a passkey up and for signing in with one, and exports no name for. The code's cookie lives
+        // as long as the code it was asked for. The mailed link's hour is typed as its one figure, the singular „Stunde“
+        // being the sentence's.
         browser: (codeMinutes: number, mailedLinkHours: 1) =>
-          `In deinem Browser legt die Website nur ab, was ihr Betrieb braucht. Meldest du dich an, legt sie ein Sitzungs-Cookie ab. Für die Anmeldung mit einem Passkey legt sie ein Cookie ab, das 5\u00A0Minuten gilt. Forderst du einen Code zur Anmeldung an, legt sie ein Cookie ab, das den Code an diesen Browser bindet; es gilt ${boundBy(formatNumber(codeMinutes), "Minuten")}. Öffnest du einen Link aus einer E-Mail oder den Registrierungslink deines Teams, hält ein Cookie ihn ${boundBy(formatNumber(mailedLinkHours), "Stunde")} lang, bis du ihn benutzt. Im lokalen Speicher legt sie die Darstellung ab, die du wählst.`,
+          `In deinem Browser legt die Website nur ab, was ihr Betrieb braucht. Meldest du dich an, legt sie ein Sitzungs-Cookie ab. Richtest du einen Passkey ein oder meldest du dich mit ihm an, legt sie ein Cookie ab, das 5\u00A0Minuten gilt. Forderst du einen Code zur Anmeldung an, legt sie ein Cookie ab, das den Code an diesen Browser bindet; es gilt ${boundBy(formatNumber(codeMinutes), "Minuten")}. Öffnest du einen Link aus einer E-Mail oder den Registrierungslink deines Teams, hält ein Cookie ihn ${boundBy(formatNumber(mailedLinkHours), "Stunde")} lang, bis du ihn benutzt. Im lokalen Speicher legt sie die Darstellung ab, die du wählst.`,
         turnstile:
           "Auf der Anmeldeseite, im Bewerbungsformular und im Registrierungsformular prüft Cloudflare Turnstile, ob ein Mensch das Formular abschickt. Dafür fragt Turnstile Merkmale deines Browsers und deiner Verbindung ab. Cloudflare nutzt sie auch in eigener Verantwortung, um seine Erkennung automatisierter Zugriffe zu verbessern. Was die Website in deinem Browser ablegt und was Turnstile abfragt, ist nach §\u00A025 Abs.\u00A02 Nr.\u00A02 TDDDG ohne Einwilligung zulässig.",
       },
@@ -893,22 +892,22 @@ export const SERVER_COPY = catalogue({
         heading: "Bewerbung einer Schule",
         form: "Das Bewerbungsformular fragt Angaben zur Schule und zu ihrem Team ab, darunter die Anschrift der Schule. Für jede Rolle fragt es Name, E-Mail-Adresse und Telefonnummer einer Person ab. Die Rollen sind Trainerin oder Trainer, Ansprechperson und Stellvertretung. Eine Person kann zwei Rollen haben. Freiwillig sind nur die Website der Schule, der Trikotsatz und der Wunschgegner. Die Angaben zu den Kontaktpersonen erhalten wir von der Person, die die Bewerbung einreicht.",
         confirmation: (days: number, trainerAge: number, otherAge: number) =>
-          `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn die Liga sie selbst einträgt. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweite Rolle ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
+          `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn wir sie selbst eintragen. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweite Rolle ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
         // An objection's mail names the seat it emptied, never its holder.
         visibility:
           "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
         outcome:
-          "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Hat die Liga sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
+          "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Haben wir sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
       },
       kader: {
         heading: "Im Kader",
         text: (minAge: number, days: number) =>
-          `Für den Kader eines Teams registrierst du dich über dessen Link mit Name und E-Mail-Adresse. Wenn du willst, gibst du auch Trikotnummer, Position und Stufe an. Innerhalb von ${boundBy(formatNumber(days), "Tagen")} bestätigst du über einen Link mit deinem Geburtsdatum, dass du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist. Über die Aufnahme entscheiden die Kontaktpersonen des Teams. Deine E-Mail-Adresse, dein Geburtsdatum und deine Antworten sehen sie nicht. Wer ein Spiel deines Teams pfeift, sieht für den Spielbericht beide Kader mit Vor- und Nachnamen und Trikotnummer.`,
+          `Für den Kader eines Teams registrierst du dich über dessen Link mit Name und E-Mail-Adresse. Wenn du willst, gibst du auch Trikotnummer, Position und Stufe an. Innerhalb von ${boundBy(formatNumber(days), "Tagen")} bestätigst du über einen Link mit deinem Geburtsdatum, dass du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist. Über die Aufnahme entscheiden die Kontaktpersonen des Teams. Deine E-Mail-Adresse, dein Geburtsdatum und deine Einwilligungen sehen sie nicht. Wer ein Spiel deines Teams pfeift, sieht für den Spielbericht beide Kader mit Vor- und Nachnamen und Trikotnummer.`,
       },
       schiedsrichter: {
         heading: "Schiedsrichterinnen und Schiedsrichter",
         text: (days: number, minAge: number) =>
-          `Pfeifst du für die Liga, trägt sie dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. ${OBJECTION_DELETES_ENTRY} Löschen wir deinen Eintrag, steht an deinen gespielten Spielen „anonym“ mit dem Honorar, und aus angesetzten Spielen nehmen wir dich heraus.`,
+          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. ${OBJECTION_DELETES_ENTRY}`,
       },
       spiele: {
         heading: "Spiele und Spielberichte",
@@ -922,41 +921,20 @@ export const SERVER_COPY = catalogue({
           `Du meldest dich mit einem Code an, den wir dir schicken. Den Code löschen wir nach ${boundBy(formatNumber(codeMinutes), "Minuten")}.`,
         sessions: (idleDays: number, days: number, sessionDays: number) =>
           `Eine Sitzung endet nach ${boundBy(formatNumber(idleDays), "Tagen")} ohne Nutzung, spätestens nach ${boundBy(formatNumber(days), "Tagen")}. Wir löschen eine Sitzung ${boundBy(formatNumber(sessionDays), "Tage")} nach ihrer letzten Nutzung.`,
-        changes: (linkHours: number, stopDays: number) =>
-          `Eine neue E-Mail-Adresse bestätigst du zuerst über einen Link an deine bisherige Adresse, danach über einen Link an die neue. Jeder Link gilt ${boundBy(formatNumber(linkHours), "Stunden")}. Die neue Adresse gilt, sobald du beide bestätigt hast. Kommst du an deine bisherige Adresse nicht mehr heran, ändert die Liga sie auf deine Anfrage. Die bisherige Adresse erfährt davon und kann die Änderung ${boundBy(formatNumber(stopDays), "Tage")} lang stoppen.`,
-        erasure:
-          "Dein Konto löschst du selbst. Das bestätigst du über einen Link an deine Adresse. Sonst bleibt dein Konto, solange unter deiner Adresse ein Eintrag bei uns besteht.",
+        changes: (linkHours: number) =>
+          `Änderst du deine E-Mail-Adresse selbst, gilt jeder Link dafür ${boundBy(formatNumber(linkHours), "Stunden")}.`,
+        erasure: "Dein Konto bleibt, bis du es löschst oder unter deiner Adresse kein Eintrag mehr bei uns besteht.",
         ban: "Stört eine Adresse den Spielbetrieb, kann die Verwaltung sie sperren. Mit ihr meldet sich dann niemand an, und sie bekommt keine E-Mails. Hat sie ein Konto, schreiben wir das dorthin.",
       },
       /** What holds only with access to the administration, the passkey among it: no other account holds one. */
       administration: {
         heading: "Zugang zur Verwaltung",
-        // An administrator's idle hour is typed as its one figure: a sentence reading „nach 1 Stunde“ is singular.
-        signIn: (idleHours: 1, hours: number) =>
-          `Mit Zugang zur Verwaltung meldest du dich nur mit einem Passkey an. Eine Sitzung für die Verwaltung endet schon nach ${boundBy(formatNumber(idleHours), "Stunde")} ohne Nutzung, spätestens nach ${boundBy(formatNumber(hours), "Stunden")}.`,
-        passkey: {
-          lead: "Zu einem Passkey speichern wir:",
-          items: [
-            "seinen öffentlichen Schlüssel mit Kennung und Zähler,",
-            "den Anbieter, bei dem er liegt,",
-            "ob er gesichert werden kann und ob er es ist,",
-            "wie dein Gerät ihn erreicht,",
-            "wann er eingerichtet wurde,",
-            "seinen Namen.",
-          ],
-          never: "Seinen privaten Schlüssel speichern wir nie.",
-        },
-        address: (administratorWait: Wait, ownerWait: Wait) =>
-          `Änderst du mit Zugang zur Verwaltung deine Adresse, gilt die neue erst ${waitWords(administratorWait).span}, nachdem du beide bestätigt hast. Für die ${ownerTier} und für die Person, an die sie gerade übergeben wird, gilt sie erst ${waitWords(ownerWait).after}. Bis dahin gilt die bisherige Adresse.`,
-        grants: (administratorWait: Wait, ownerWait: Wait) =>
-          `Ein neuer Zugang gilt erst ${waitWords(administratorWait).after}. Die Übergabe der ${ownerTier} gilt erst ${waitWords(ownerWait).after}. Von jedem dieser Schritte erfahren alle mit Zugang und die genannte Person sofort.`,
-        undo: `Bis dahin kann die ${ownerTier} jeden dieser Schritte zurückziehen. Eine neue Adresse kannst auch du selbst zurückziehen, im Konto oder über den Link an deine bisherige Adresse.`,
-        erasure: `Mit der ${ownerTier} kannst du dein Konto erst nach ihrer Übergabe löschen, weil die Liga immer eine ${ownerTier} braucht. Deine Rechte unter „Deine Rechte“ bleiben davon unberührt.`,
+        // The changes a grant's notice is about, each told to every holder and to the address it names.
+        text: `Mit Zugang zur Verwaltung meldest du dich nur mit einem Passkey an. Seinen privaten Schlüssel speichern wir nie. Kommt ein Zugang hinzu, endet einer, ändert eine Person mit Zugang ihre Adresse oder soll die ${ownerTier} wechseln, erfahren alle mit Zugang und die Person, um die es geht, sofort davon. Mit der ${ownerTier} kannst du dein Konto erst nach ihrer Übergabe löschen, weil die Liga immer eine ${ownerTier} braucht. Deine Rechte unter „Deine Rechte“ bleiben davon unberührt.`,
       },
       mail: {
         heading: "E-Mail und Nachrichten",
-        senders: (signIn: string, league: string) =>
-          `Unsere E-Mails verschicken wir über Resend. Codes und Sicherheitshinweise kommen von ${signIn}, alle anderen von ${league}. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.`,
+        resend: "Unsere E-Mails verschicken wir über Resend. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.",
         forwarding:
           "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
         whatsapp:
@@ -997,9 +975,7 @@ export const SERVER_COPY = catalogue({
       },
       /**
        * The retention table: each store's name, what it holds and how long. A bound the code holds is a parameter; a
-       * period a host script, a provider or a person's hand holds is written out. A declined item's days are
-       * `declinedDays`; where one figure stands for an unconfirmed and a declined item, the confirmation link's days
-       * stand for both, the backend's one `CONFIRMATION_DEADLINE_DAYS`.
+       * period a host script, a provider or a person's hand holds is written out.
        */
       retention: {
         heading: "Speicherdauer",
@@ -1011,19 +987,20 @@ export const SERVER_COPY = catalogue({
             name: "Bewerbung",
             content: "Schule, Team, Kontaktpersonen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.bewerbungDays), "Tage")}, wenn nicht alle bestätigen; abgelehnt ${boundBy(formatNumber(bound.declinedDays), "Tage")}; sonst bis zum Ende der Saison danach`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn nicht alle bestätigen; abgelehnt ${boundBy(formatNumber(bound.confirmationDays), "Tage")}; sonst bis zum Ende der Saison danach`,
           },
+          // A seat's block holds the person's own confirmation and, beside it, their two consents.
           {
             name: "Kontaktpersonen",
-            content: "Kontaktdaten, Geburtsdatum, Antworten",
+            content: "Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.bewerbungDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
           {
             name: "Registrierung",
-            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Antworten",
+            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.registrierungDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zur Aufnahme, längstens bis zum Ende der Saison`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zur Aufnahme, längstens bis zum Ende der Saison`,
           },
           {
             name: "Registrierungslinks",
@@ -1033,14 +1010,14 @@ export const SERVER_COPY = catalogue({
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Antworten",
+            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
             name: "Schiedsrichter",
-            content: "Name, Kontaktdaten, Geburtsdatum, Schule, Honorar, Antworten",
+            content: "Name, Kontaktdaten, Geburtsdatum, Schule, Honorar, Einwilligungen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.schiedsrichterDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder die Liga den Eintrag beendet`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder wir den Eintrag beenden`,
           },
           {
             name: "Teams und Spiele",
@@ -1067,9 +1044,9 @@ export const SERVER_COPY = catalogue({
           // The sign-in stores the plain address of anyone typed into the form, up to the mail cap.
           {
             name: "Anmeldung",
-            content: "Adresse, Code; Zahl der Codes und der Fehlversuche je Adresse, pseudonymisiert",
+            content: "Adresse, Code; Zahl der Codes je Adresse, pseudonymisiert",
             period: (bound: RetentionBounds) =>
-              `Code ${boundBy(formatNumber(bound.code.minutes), "Minuten")}; Codes ${boundBy(formatNumber(bound.code.mailHours), "Stunde")}, Fehlversuche ${boundBy(formatNumber(bound.code.failureHours), "Stunden")}`,
+              `Code ${boundBy(formatNumber(bound.code.minutes), "Minuten")}; Codes ${boundBy(formatNumber(bound.code.mailHours), "Stunde")}`,
           },
           {
             name: "Sitzungen",
@@ -1123,18 +1100,15 @@ export const SERVER_COPY = catalogue({
         text: "Löschen wir Daten, auf deinen Wunsch oder nach ihrer Frist, verschwinden sie sofort aus der Datenbank. Aus den Sicherungskopien verschwinden sie nach etwa 8\u00A0Tagen. Spielen wir eine ältere Sicherung ein, löschen wir sie erneut.",
         remainsLead: "Es bleiben:",
         /**
-         * What outlives a deletion, one item each. The last is a deletion by a period's: no sweep deletes the address's
-         * mail rows, which the address may still be owed under another role, so they keep the row „Unsere E-Mails“'s period.
+         * What outlives a deletion, one item each, but for the stores `remainsBounded` names. The one on a deletion by a
+         * period: no sweep deletes the address's mail rows, which the address may still be owed under another role, so they
+         * keep the row „Unsere E-Mails“'s period.
          */
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
-          "die Kopien bei Resend, bis zu ihren Fristen;",
-          "von deinen E-Mails an uns die Kopien bei Google, bis zu ihren Fristen;",
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
           "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
-          "die Protokolle des Servers mit der Nummer eines Eintrags und, bei Kontaktpersonen, dem Tag der Bestätigung, bis zu ihrer Frist;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
-          "eine Sperre deiner Adresse, bis sie endet;",
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
@@ -1143,9 +1117,9 @@ export const SERVER_COPY = catalogue({
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,
         ],
-        // One's own deletion is confirmed on the page that made it, so no notice follows it.
-        notices:
-          "Löschen wir ein bestätigtes Konto, schreiben wir dir das, außer du hast es selbst gelöscht. Wir schreiben dir auch, wenn wir eine Bewerbung löschen, die nicht zustande kam und in der du deinen Eintrag bestätigt hast. An eine gesperrte Adresse schreiben wir in beiden Fällen nicht. Eine Absage nennt die Löschung schon selbst.",
+        // The stores that outlive a deletion whose period a row of the table states.
+        remainsBounded:
+          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, die Protokolle des Servers und eine Sperre deiner Adresse.",
         log: (logYears: number) =>
           `Was die Verwaltung an den Daten der Liga ändert, halten wir ${boundBy(monthsOf(logYears), "Monate")} im Protokoll der Liga fest. Ebenso halten wir fest, was Kontaktpersonen und Schiedsrichter für andere ändern, und die Löschung von Einträgen. Ein Eintrag sagt, wer es war, was geschah und wann, ohne alten oder neuen Inhalt. Beim Zugang zur Verwaltung steht darin die Adresse der genannten Person, auch wenn der Zugang nie galt. Die Verwaltung steht darin mit ihrer Adresse, alle anderen ohne Namen und Adresse. Zu einer Löschung stehen dort, wer sie veranlasst hat, und ein Verweis auf die Anfrage. Löschen wir deine Daten, ersetzt ein fester Vermerk deine Adresse.`,
       },
