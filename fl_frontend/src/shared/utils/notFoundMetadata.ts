@@ -15,7 +15,6 @@ export const NOT_FOUND_METADATA: Metadata = {
   alternates: null,
   openGraph: null,
   twitter: null,
-  robots: { index: false },
 };
 
 /**
