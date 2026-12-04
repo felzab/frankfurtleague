@@ -120,6 +120,12 @@ export const ADMIN_COPY = catalogue({
   reactivateConsequence: (subject: Copy) => `${subject} steht wieder zur Auswahl.`,
 
   /**
+   * What the club's own page shows to every visitor once saved: a team's description in its editor, and a new school's
+   * address in its acceptance.
+   */
+  publicOnTeamPage: "Steht öffentlich auf der Teamseite",
+
+  /**
    * What waits on two clubs while one is still open, in the form the season editor's other waits take: the swap and
    * the replacement until both their clubs are chosen, and a match's no-show until both its sides are known.
    */
@@ -286,8 +292,6 @@ export const ADMIN_COPY = catalogue({
     newSchool: "Neue Schule",
     /** By the colour's `trikotFarbeName`. */
     wish: (farbe: string) => `Wunsch: ${farbe}`,
-    /** The acceptance of a new school, whose address the created team's page then shows. */
-    addressPublic: "Die Adresse der Schule steht danach öffentlich auf der Teamseite.",
     /** „E-Mail an“'s value in the acceptance: it waits on every seat's answer, so every seat holds a person to mail. */
     allSeats: "Alle Kontaktpersonen",
     /** „E-Mail an“'s value in the decline: a seat past the mailbox bound has heard of no application, so it hears of no decline. */
@@ -317,7 +321,6 @@ export const ADMIN_COPY = catalogue({
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
     description: "Beschreibung",
-    descriptionNote: "Steht auf der Teamseite",
     austrittType: "Art",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",

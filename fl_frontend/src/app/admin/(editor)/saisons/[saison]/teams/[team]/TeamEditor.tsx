@@ -172,7 +172,7 @@ export function TeamEditor({
           label={WORDS.description}
           name="description"
           kind="paragraph"
-          description={WORDS.descriptionNote}
+          description={ADMIN_COPY.publicOnTeamPage}
           value={draft.description}
           onChange={(description) => set("description", description)}
         />

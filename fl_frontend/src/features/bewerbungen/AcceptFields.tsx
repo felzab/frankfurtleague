@@ -77,7 +77,8 @@ export function AcceptFields({
           {fields}
           <Callout
             tone="info"
-            text={ADMIN_COPY.bewerbung.addressPublic}
+            title={COPY.shared.address.title}
+            text={ADMIN_COPY.publicOnTeamPage}
           />
         </FieldGroup>
       ) : (
