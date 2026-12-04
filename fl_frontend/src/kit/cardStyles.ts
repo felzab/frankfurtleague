@@ -64,7 +64,7 @@ export const tableBase = tv({
     cell: "px-3 whitespace-nowrap",
     // The name takes the room the other columns leave.
     name: "w-full px-3 py-2",
-    // A row's last cell, as narrow as what it holds: a chevron, or a line-up's act.
+    // A row's last cell, as narrow as what it holds.
     end: "w-0 pe-3",
   },
 });
@@ -93,7 +93,6 @@ export const nameWithChips = tv({
     led: {
       true: { line: "flex-1" },
     },
-    // A card's row sets its name in the medium weight.
     card: {
       true: { name: "font-medium" },
     },
