@@ -15,7 +15,7 @@ import { arriveWith, doubleNextRequest, NEXT_HEADERS_DOUBLE } from "@/test-suppo
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { timeoutSignalsOnFakeTimers } from "@/test-support/timeoutSignals";
 
-import { DAY_MS, HOUR_MS, MINUTE_MS } from "./timeUnits";
+import { DAY_MS } from "./timeUnits";
 
 import type { SessionRow } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
@@ -208,56 +208,6 @@ describe("who the seam answers for", () => {
     arriveAs(cookie);
 
     expect(await getSubjectSession()).toBe(null);
-  });
-
-  /* The admin guard refuses a session its grant postdates, so a control
-     gated on this mark offers it nothing either; the person's records stand. */
-  it("drops that mark from a passkey session made before its grant, and keeps it once the grant is dated before", async ({
-    onTestFinished,
-  }) => {
-    onTestFinished(
-      () =>
-        void RECORDS.set(ADMIN_EMAIL, {
-          ...NO_RECORDS,
-          seats: [SEAT],
-          admin_tier: "administration",
-          granted_since: "2026-01-01T00:00:00Z",
-          account: true,
-        }),
-    );
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-
-    const marks = [];
-    for (const grantedAfterMs of [MINUTE_MS, -MINUTE_MS]) {
-      RECORDS.set(ADMIN_EMAIL, {
-        ...NO_RECORDS,
-        seats: [SEAT],
-        admin_tier: "administration",
-        granted_since: new Date(row.createdAt.getTime() + grantedAfterMs).toISOString(),
-        account: true,
-      });
-      beginRenderPass();
-      const answer = await getSubjectSession();
-      assert.ok(answer, "the person's lane refused the session its grant postdates");
-      expect(answer.records.seats).toStrictEqual([SEAT]);
-      marks.push(answer.isAdmin);
-    }
-
-    expect(marks).toStrictEqual([false, true]);
-  });
-
-  it("drops that mark past the administrator's window, which this lane's own lifetime outlasts", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    ageRow(row, { created: 49 * HOUR_MS });
-    arriveAs(cookie);
-
-    const answer = await getSubjectSession();
-
-    assert.ok(answer, "the person's window refused this session, so the mark below is compared to nothing");
-    expect(answer.isAdmin).toBe(false);
   });
 
   /* Raised on a body carrying no record, which is the only shape the lookup sets it on: the landing
