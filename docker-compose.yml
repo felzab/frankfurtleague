@@ -213,7 +213,7 @@ services:
   cloudflared:
     # Pinned by tag and digest, against the vendor's own `:latest --pull always` example: the
     # component holding the site's one route in would otherwise drift per host, silently.
-    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     restart: unless-stopped
     # The pin above is the version policy, and the image turns cloudflared's autoupdate off itself, so
     # the connector never replaces its own binary. A bump reads the release's Dockerfile for it again.
