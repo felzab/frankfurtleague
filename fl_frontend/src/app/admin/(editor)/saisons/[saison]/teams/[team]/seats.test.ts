@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { SERVER_COPY } from "@/core/serverCopy";
 
 import { seatsOf } from "./seats";
 
@@ -46,7 +45,7 @@ describe("where a team's seat stands", () => {
 
   it("tells a seat its person objected to from one an erasure emptied", () => {
     expect(chipOf(NOBODY, { trainer: null, stellvertretung: null, ansprechperson: link({ declined_at: "2026-10-03" }) })).toBe(
-      SERVER_COPY.entryConfirmation.objected,
+      COPY.shared.state.objected,
     );
     expect(chipOf(NOBODY, null)).toBe(COPY.shared.state.erased);
   });

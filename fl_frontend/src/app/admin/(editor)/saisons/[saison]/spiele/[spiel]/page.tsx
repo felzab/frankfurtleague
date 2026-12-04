@@ -115,7 +115,7 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
         name: scorerOf(bericht, tor.spieler_id),
         ...(plaque === null ? {} : { plaque: { record: plaque } }),
         cells: {
-          event: tor.eigentor ? words.eigentor : words.tor,
+          event: tor.eigentor ? words.eigentor : COPY.spielplan.goal,
           minute: { record: tor.minute },
           score: COPY.spielplan.score(score, null),
         },

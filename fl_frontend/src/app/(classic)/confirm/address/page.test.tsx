@@ -94,7 +94,7 @@ describe("the address on file's link", () => {
 
     expect(state).toMatchObject({ state: "question", title: ACCOUNT_COPY.address.stop });
     expect(state.state === "question" ? state.facts?.map(({ label }) => label) : []).toStrictEqual([
-      WORDS.newAddress,
+      COPY.shared.addressChange.new,
       COPY.shared.facts.effectiveFrom,
     ]);
   });

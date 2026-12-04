@@ -180,7 +180,7 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[]): Tab
   const { column, spiel } = SERVER_COPY.season;
   return {
     label,
-    ...publicPupilHead(column),
+    ...publicPupilHead(column.nummer),
     rows: spieler.map((entry, index) => ({ id: String(index), ...publicPupilRow(entry) })),
     empty: { kind: "none", plural: spiel.aufstellung },
   };
@@ -232,7 +232,7 @@ function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPubli
     return {
       id: `t${String(index)}`,
       point: { record: tor.minute },
-      title: words.event(tor.eigentor ? words.eigentor : words.tor, spielerName(tor.spieler)),
+      title: words.event(tor.eigentor ? words.eigentor : COPY.spielplan.goal, spielerName(tor.spieler)),
       detail: SERVER_COPY.season.labelled(shorthand[tor.side], { record: formatErgebnis(score) }),
     };
   });

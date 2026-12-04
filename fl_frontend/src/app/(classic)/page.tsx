@@ -116,9 +116,9 @@ async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
         layout="four"
         items={[
           { label: words.figures.saisons, value: { record: formatNumber(counts.count_saisons) } },
-          { label: words.figures.schulen, value: { record: formatNumber(counts.count_schulen) } },
-          { label: words.figures.spiele, value: { record: formatNumber(counts.count_spiele) } },
-          { label: words.figures.tore, value: { record: formatNumber(counts.count_tore) } },
+          { label: COPY.shared.schulen, value: { record: formatNumber(counts.count_schulen) } },
+          { label: COPY.page.spiele, value: { record: formatNumber(counts.count_spiele) } },
+          { label: COPY.shared.tore, value: { record: formatNumber(counts.count_tore) } },
         ]}
       />
     </LandingSection>

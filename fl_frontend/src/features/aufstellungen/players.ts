@@ -12,9 +12,9 @@ import type { LineupPlayer, LineupWords } from "@/kit/Lineup";
 export const LINEUP_WORDS: LineupWords = {
   picked: SERVER_COPY.season.spiel.aufstellung,
   rest: COPY.aufstellung.rest,
-  name: SERVER_COPY.season.column.name,
+  name: COPY.shared.name,
   nummer: SERVER_COPY.season.column.nummer,
-  position: SERVER_COPY.season.column.position,
+  position: COPY.kader.position,
   starts: COPY.shared.startelf,
   pick: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,

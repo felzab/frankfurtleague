@@ -2,7 +2,6 @@ import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
 import { boundBy, catalogue, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
-import { ACCOUNT_COPY } from "./copy/account";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -303,12 +302,6 @@ export const SERVER_COPY = catalogue({
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
       newPairing: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
-      /**
-       * The block's rows of a move, beside the slot's own: the moment it left and the one it moved to, in the words
-       * „Übernehmen“'s question names them by.
-       */
-      previous: COPY.shared.facts.before,
-      next: COPY.shared.facts.after,
       /** The moment a move left, where the move also changed the sides: the pairing that slot held, then the moment. */
       previousPairing: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
       /** A club taken off a fixture it was asked about, around the moment it was asked about. */
@@ -447,11 +440,12 @@ export const SERVER_COPY = catalogue({
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
     },
 
-    /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
+    /**
+     * The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`, and its
+     * consequence the deletion box's own sentence, `ACCOUNT_COPY.erasure.description`.
+     */
     erasureLink: {
       lead: "Du hast angefordert, dein Konto zu löschen.",
-      /** The deletion box's own sentence, so the box and its mail point alike to where what outlives the deletion is listed. */
-      consequence: ACCOUNT_COPY.erasure.description,
     },
 
     /**
@@ -533,10 +527,11 @@ export const SERVER_COPY = catalogue({
       unnamedNewAddress: "einer nicht genannten Adresse",
     },
 
-    /** The one notice of a deletion: an account's, or an application's that did not come about, to each seat that confirmed. */
+    /**
+     * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
+     * or an application's that did not come about, to each seat that confirmed.
+     */
     deletion: {
-      /** The deletion box's own sentence, as its link's mail reads it: the subject already says the account is gone. */
-      account: ACCOUNT_COPY.erasure.description,
       bewerbung: {
         // True of a lapse and of an application undecided at its season's end alike.
         lead: (saison: string) => `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} kam nicht zustande.`,
@@ -587,10 +582,6 @@ export const SERVER_COPY = catalogue({
    * mails open on these pages' questions.
    */
   addressChange: {
-    /** The noun of the address on file's act, „Änderung bestätigen“: Konto's word for the pending change. */
-    change: COPY.shared.addressChange.change,
-    /** The address on file's question names the address the change goes to under Konto's label for it. */
-    newAddress: COPY.shared.addressChange.new,
     previous: {
       question: "Für dein Konto soll eine neue E-Mail-Adresse gelten.",
       confirmed: "Änderung bestätigt",
@@ -606,10 +597,6 @@ export const SERVER_COPY = catalogue({
   },
   accountErasure: {
     question: "Alles oben wird endgültig gelöscht.",
-    passkeys: COPY.shared.passkeys,
-    addressChanges: COPY.shared.erasureCount.addressChanges,
-    grant: COPY.shared.erasureCount.grant,
-    done: ACCOUNT_COPY.erasure.done,
   },
 
   /**
@@ -688,9 +675,6 @@ export const SERVER_COPY = catalogue({
       eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
       saisons: "Saisons",
-      schulen: COPY.shared.schulen,
-      spiele: COPY.page.spiele,
-      tore: COPY.shared.tore,
     },
 
     organisers: {
@@ -727,7 +711,6 @@ export const SERVER_COPY = catalogue({
 
     saison: {
       opening: (when: Copy) => `Anpfiff ${when}`,
-      spieltag: COPY.shared.spieltag,
       windowUntil: (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
@@ -793,12 +776,9 @@ export const SERVER_COPY = catalogue({
       niederlagen: "N",
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
-      tore: COPY.shared.tore,
       differenz: DIFFERENZ,
       punkte: "Pkt.",
-      name: COPY.shared.name,
       nummer: "Nr.",
-      position: COPY.kader.position,
     },
 
     /**
@@ -824,8 +804,6 @@ export const SERVER_COPY = catalogue({
     team: {
       platz: PLATZ,
       punkte: "Punkte",
-      spiele: COPY.page.spiele,
-      tore: COPY.shared.tore,
       differenz: (difference: number) => `${DIFFERENZ} ${formatSigned(difference)}`,
     },
 
@@ -838,7 +816,6 @@ export const SERVER_COPY = catalogue({
        * „Noch keine Tore und Karten.“
        */
       officialToreAndCards: "offiziellen Tore und Karten",
-      tor: COPY.spielplan.goal,
       eigentor: "Eigentor",
       card: { gelb: "Gelbe Karte", gelb_rot: "Gelb-Rote Karte", rot: "Rote Karte" } satisfies Record<FLCardColour, string>,
       event: (what: Copy, who: Words) => lineOf([what, textOf(who)]),
@@ -1239,7 +1216,6 @@ export const SERVER_COPY = catalogue({
    */
   entryConfirmation: {
     confirmed: "Eintrag bestätigt",
-    objected: COPY.shared.state.objected,
     /**
      * The confirmed end's line where the press met a confirmation already standing: the choices this press carried are
      * dropped, and the person may believe them stored.

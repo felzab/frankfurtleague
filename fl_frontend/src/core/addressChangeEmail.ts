@@ -61,7 +61,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
   // The person's own change asks the address on file first: its link confirms or declines the change.
   if (way === "account") {
     // One wording for the mail's subject and its button, the act the mail asks for.
-    const confirm = COPY.shared.withObject(WORDS.change, "confirm");
+    const confirm = COPY.shared.withObject(COPY.shared.addressChange.change, "confirm");
     return {
       audience: "security",
       subjectLine: confirm,

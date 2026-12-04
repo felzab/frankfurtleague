@@ -73,20 +73,20 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
     return [
       { label: words.platz, value: COPY.shared.noValue, line: group },
       { label: words.punkte, value: COPY.shared.noValue },
-      { label: words.spiele, value: COPY.shared.noValue },
-      { label: words.tore, value: COPY.shared.noValue },
+      { label: COPY.page.spiele, value: COPY.shared.noValue },
+      { label: COPY.shared.tore, value: COPY.shared.noValue },
     ];
   const { statistik } = standing;
   return [
     { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: group },
     { label: words.punkte, value: { record: formatNumber(statistik.punkte) } },
     {
-      label: words.spiele,
+      label: COPY.page.spiele,
       value: { record: formatNumber(statistik.count_played_spiele) },
       line: { counts: [statistik.siege, statistik.unentschieden, statistik.niederlagen] },
     },
     {
-      label: words.tore,
+      label: COPY.shared.tore,
       value: { record: formatErgebnis({ team1: statistik.tore_scored, team2: statistik.tore_conceded }) },
       line: words.differenz(statistik.tore_scored - statistik.tore_conceded),
     },
@@ -155,7 +155,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
                   tables: [
                     {
                       label: COPY.page.teamKader,
-                      ...publicPupilHead(column),
+                      ...publicPupilHead(column.nummer),
                       rows: kader.map((spieler, index) => ({ id: String(index), ...publicPupilRow(spieler) })),
                       empty: KADER_EMPTY,
                     },

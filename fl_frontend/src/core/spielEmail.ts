@@ -40,20 +40,21 @@ const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
 ];
 
 /**
- * A move's rows: the moment it left, and the one it moved to where it holds one. The block stands under the new
+ * A move's rows: the moment it left, and the one it moved to where it holds one, in the words „Übernehmen“'s question
+ * names them by. The block stands under the new
  * pairing, so where the move also changed the sides, the row of the slot left names the pairing it held. A change
  * keeping the day and the hour names them once, since a „Neu“ row repeating the moment left reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
-  if (to === null) return [{ label: WORDS.previous, value: moment(from) }];
+  if (to === null) return [{ label: COPY.shared.facts.before, value: moment(from) }];
   const sidesChanged = from.team1 !== to.team1 || from.team2 !== to.team2;
   if (from.date === to.date && from.time === to.time) {
-    return [...whenFacts(to), ...(sidesChanged ? [{ label: WORDS.previous, value: paarung(from) }] : [])];
+    return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
   }
   const previous = sidesChanged ? WORDS.previousPairing(paarung(from), moment(from)) : moment(from);
   return [
-    { label: WORDS.previous, value: previous },
-    { label: WORDS.next, value: moment(to) },
+    { label: COPY.shared.facts.before, value: previous },
+    { label: COPY.shared.facts.after, value: moment(to) },
   ];
 }
 
