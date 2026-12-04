@@ -6,7 +6,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
-import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
+import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
 import { KONTAKT_SEATS } from "@/features/teams/constants";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -57,7 +57,7 @@ const ORIGIN_OPTIONS = [
  */
 function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
   if (row.unmailed) return past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
-  return row.duplicate ? TEAM_DOUBLE : STANDING_CHIP[standingOf(row)];
+  return standingChipOf(row);
 }
 
 /** One application's row, opening its review page. */

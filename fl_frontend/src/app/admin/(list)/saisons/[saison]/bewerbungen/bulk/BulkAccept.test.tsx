@@ -19,10 +19,11 @@ vi.mock("@/features/bewerbungen/acceptBewerbung", () => ({ acceptBewerbung: vi.f
 /** Next's navigation at the page, its search as the steps leave it at each render. */
 const atThePage = (): NextContexts => ({ pathname: ADDRESS, search: window.location.search });
 
-const row = (id: string, name: string) =>
+const row = (id: string, name: string, duplicate = false) =>
   ({
     id,
     name,
+    duplicate,
     version: 1,
     shorthand: "ABC",
     submitted_at: "2026-11-01",
@@ -35,10 +36,10 @@ const row = (id: string, name: string) =>
     seats_confirmed: 3,
   }) as FLBewerbungListRow;
 
-const run = () => (
+const run = (rows = [row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule")]) => (
   <BulkAccept
     saison="2027"
-    rows={[row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule")]}
+    rows={rows}
     gruppen={[{ gruppe: "A", free: 4 }]}
     taken={[]}
     rules={{}}
@@ -55,19 +56,20 @@ afterEach(() => {
 });
 
 // Every row of a „Stand“ column states a value, and a row the run has not written yet has no outcome to draw it from:
-// nothing but this case reads that cell before the run's one confirm.
+// nothing but this case reads that cell before the run's one confirm. A Dublette left unmarked there is accepted by the
+// run's own order, where the administrator is to choose between the two.
 describe("the check page's „Stand“ column", () => {
-  it("states each application's standing before the run writes it", async () => {
-    const { rerender } = renderUnderNext(run(), atThePage);
+  it("states each application's standing before the run writes it, a Dublette marked as the list marks it", async () => {
+    const dublette = () => run([row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule", true)]);
+    const { rerender } = renderUnderNext(dublette(), atThePage);
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-    rerender(run());
+    rerender(dublette());
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-    rerender(run());
+    rerender(dublette());
 
     const rowOf = (school: string) => screen.getByText(school).closest("tr") as HTMLElement;
-    for (const school of ["Goethe-Gymnasium", "Schiller-Schule"]) {
-      expect(within(rowOf(school)).queryAllByText(ADMIN_COPY.bewerbung.complete)).not.toHaveLength(0);
-    }
+    expect(within(rowOf("Goethe-Gymnasium")).queryAllByText(ADMIN_COPY.bewerbung.complete)).not.toHaveLength(0);
+    expect(within(rowOf("Schiller-Schule")).queryAllByText(ADMIN_COPY.bewerbung.teamDouble)).not.toHaveLength(0);
   });
 });
 
