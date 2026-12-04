@@ -10,7 +10,7 @@ import { AccountBox, AccountRows } from "@/kit/AccountBox";
 import { TextField } from "@/kit/TextField";
 import { leaveDocumentFor } from "@/shared/utils/documentNavigation";
 
-import { removePasskeyAction, renamePasskeyAction } from "./passkeyActs";
+import { removePasskey, renamePasskey } from "./passkeyActs";
 import { signOutOthers } from "./signOutOthers";
 
 import type { ActionAnswer } from "@/core/action";
@@ -64,7 +64,7 @@ export function SecurityBoxes({
       run: (formData) => {
         formData.set("id", passkey.id);
         formData.set("holder", holder);
-        return renamePasskeyAction(formData);
+        return renamePasskey(formData);
       },
       rules: renameRules,
       field: (
@@ -85,7 +85,7 @@ export function SecurityBoxes({
       touch: true,
       locked: passkeys?.lastKept,
       run: async () => {
-        const answer = await removePasskeyAction({ id: passkey.id, holder });
+        const answer = await removePasskey({ id: passkey.id, holder });
         // The removal ended the session this page runs in, so the page renders nothing again: it leaves as a new
         // document, since a soft navigation keeps every hidden route with what it showed that session.
         if (answer.ok && answer.value === "thisDevice") leaveDocumentFor(ROUTES.signIn.path());

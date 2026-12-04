@@ -87,7 +87,7 @@ let signingOut: () => Promise<unknown> = async () => undefined;
 const { auth } = await import("@/core/auth/library");
 const authIndexes = await import("@/core/authIndexes");
 const { MONGO_DB_NAME } = authIndexes;
-const { removePasskeyAction } = await import("./passkeyActs");
+const { removePasskey } = await import("./passkeyActs");
 
 const realClient = productionClient as MongoClient;
 closing(() => realClient.close());
@@ -157,10 +157,7 @@ describe("two removals by one administrator in turn, against a real database", (
     assert.ok(first && last);
     requestHeaders = new Headers({ ...ORIGIN, cookie });
 
-    const answers = [
-      await removePasskeyAction({ id: first, holder: ADMIN_EMAIL }),
-      await removePasskeyAction({ id: last, holder: ADMIN_EMAIL }),
-    ];
+    const answers = [await removePasskey({ id: first, holder: ADMIN_EMAIL }), await removePasskey({ id: last, holder: ADMIN_EMAIL })];
 
     // The page read again shows the last passkey's removal locked.
     expect({ answers, rows: (await passkeyRows()).length }).toStrictEqual({
@@ -192,7 +189,7 @@ describe("the sessions a removal ends, against a real database", () => {
     requestHeaders = new Headers({ ...ORIGIN, cookie: own.cookie });
 
     cacheCalls.length = 0;
-    expect(await removePasskeyAction({ id: first, holder: ADMIN_EMAIL })).toStrictEqual({ ok: true, value: "otherDevices" });
+    expect(await removePasskey({ id: first, holder: ADMIN_EMAIL })).toStrictEqual({ ok: true, value: "otherDevices" });
     expect([await opens(other.cookie), await opens(third.cookie), await opens(byCode), await opens(own.cookie)]).toStrictEqual([
       false,
       true,
@@ -214,7 +211,7 @@ describe("the sessions a removal ends, against a real database", () => {
       throw new Error("planted");
     };
 
-    const answer = await removePasskeyAction({ id: first, holder: ADMIN_EMAIL });
+    const answer = await removePasskey({ id: first, holder: ADMIN_EMAIL });
 
     expect({
       answer,

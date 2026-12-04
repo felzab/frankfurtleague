@@ -6,7 +6,7 @@ import { devicesOf, heldPasskeysOf } from "@/features/account/security";
 import { AccountPage } from "@/kit/AccountPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { renamePasskeyAction } from "./passkeyActs";
+import { renamePasskey } from "./passkeyActs";
 import { SecurityBoxes } from "./SecurityBoxes";
 
 import type { PasskeyRow } from "@/features/account/security";
@@ -29,7 +29,7 @@ async function SecurityContent() {
       holder={subject.email}
       passkeys={held === undefined ? undefined : passkeyBoxOf(held)}
       devices={devices}
-      renameRules={boxRulesOf(renamePasskeyAction)}
+      renameRules={boxRulesOf(renamePasskey)}
     />
   );
 }
