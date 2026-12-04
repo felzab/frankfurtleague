@@ -240,6 +240,15 @@ describe("the account's own acts", () => {
     expect(await signOut({ holder: HOLDER.toUpperCase() })).toStrictEqual({ ok: true, value: undefined });
     expect(ran).toStrictEqual([`body ${HOLDER}`]);
   });
+
+  /* A tab drawn for one account, the browser signed in as another since: the act would run as the second account and
+     report success on the first one's page. */
+  it("refuses a press posted from a page drawn for another address, running nothing", async () => {
+    await arriveAs({ email: HOLDER });
+
+    expect(await signOut({ holder: "jemand-anderes@example.org" })).toStrictEqual({ ok: false, reason: COPY.shared.failure.signInExpired });
+    expect(ran).toStrictEqual([]);
+  });
 });
 
 describe("the public lane", () => {
