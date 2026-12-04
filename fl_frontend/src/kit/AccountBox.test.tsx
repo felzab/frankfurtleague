@@ -89,7 +89,7 @@ describe("a Konto box's act behind the passkey touch, its dry run declared", () 
     };
     passkey.prompt.mockImplementationOnce(async () => {
       order.push("touch");
-      return { data: { status: true, email: HOLDER }, error: null };
+      return { data: { status: true }, error: null };
     });
     renderUnderNext(
       <>

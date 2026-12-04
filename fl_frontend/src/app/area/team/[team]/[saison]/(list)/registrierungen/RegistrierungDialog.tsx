@@ -71,7 +71,6 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
       open={open}
       danger={{
         name: COPY.shared.withObject(COPY.page.registrierung, "decline"),
-        consequence: WORDS.declineConsequence,
         confirm: {
           verb: "decline",
           subject: COPY.page.registrierung,

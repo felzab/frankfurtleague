@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
@@ -102,7 +102,7 @@ function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done">): Run {
 
 /** The box's own press, its line a refusal's alone: a done act says itself in its toast. */
 function useAct(act: AccountAct) {
-  const touched = usePasskeyTouch(act.touch !== undefined, act.touch?.holder);
+  const touched = usePasskeyTouch(act.touch !== undefined);
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
     touched(runOf(act), act.dryRun === true ? { dryRunFirst: true } : undefined),
     { resetOnLeave: true },
@@ -241,8 +241,8 @@ type Remove = {
   consequence: Copy;
   locked?: Copy;
   run: () => Promise<ActionAnswer<unknown>>;
-  /** The address the page was drawn for, the one account the touch may answer for. */
-  touch?: { holder: string };
+  /** Behind the passkey touch, `run` posting the address the page was drawn for, which the server holds the touch to. */
+  touch?: true;
 };
 
 export type AccountRow = { id: string; name: RecordText; detail: Copy; rename?: Rename; remove: Remove };
@@ -260,7 +260,10 @@ const rowLook = tv({
   },
 });
 
-/** A box's records as rows, each with its own acts: a done act says itself in a toast, and a refusal stands in the act's own dialog. */
+/**
+ * A box's records as rows, each with its own acts: a done act says itself in a toast, and a refusal stands in the act's
+ * own dialog, or, for an act behind the passkey touch, in its toast too.
+ */
 export function AccountRows({ rows: records }: { rows: ReadonlyArray<AccountRow> }) {
   const slots = rowLook();
   return (
@@ -285,11 +288,15 @@ function Row({ record }: { record: AccountRow }) {
   const { rename, remove } = record;
   const [isRenaming, setRenaming] = useState(false);
   const [isAsking, setAsking] = useState(false);
+  // A touched removal runs after its question closed, so its button or its „⋯“ shows it running.
+  const removing = useTransition();
+  const [isRemoving] = removing;
   const acts: SideAct[] = [
     ...(rename === undefined ? [] : [{ label: COPY.shared.verb.rename, onPress: () => setRenaming(true) }]),
     {
       label: COPY.shared.verb[remove.verb],
       tone: "danger",
+      isBusy: isRemoving,
       ...(remove.locked === undefined ? {} : { locked: remove.locked }),
       onPress: () => setAsking(true),
     },
@@ -316,9 +323,10 @@ function Row({ record }: { record: AccountRow }) {
         )}
         <ConfirmDialog
           question={{ verb: remove.verb, subject: remove.subject, consequence: remove.consequence, tone: "danger" }}
-          {...(remove.touch === undefined ? {} : { touch: remove.touch })}
+          {...(remove.touch === undefined ? {} : { touch: true })}
           onConfirm={remove.run}
           open={{ isOpen: isAsking, onOpenChange: setAsking }}
+          transition={removing}
         />
       </SideActs>
     </div>

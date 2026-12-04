@@ -674,7 +674,7 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
 
     expect(await judged(VENUE, true)).toStrictEqual({ ok: true, value: undefined });
-    expect(await judged(VENUE)).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
+    expect(await judged(VENUE)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual(["body true"]);
   });
 
@@ -682,8 +682,8 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
 
     // As the browser may send it: a server action's arguments are whatever the request carries.
-    expect(await Reflect.apply(undeclared, undefined, [VENUE, true])).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
-    expect(await judged(VENUE, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
+    expect(await Reflect.apply(undeclared, undefined, [VENUE, true])).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await judged(VENUE, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual([]);
   });
 

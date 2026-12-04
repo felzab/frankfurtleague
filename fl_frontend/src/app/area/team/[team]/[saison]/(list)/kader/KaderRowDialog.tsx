@@ -53,7 +53,6 @@ export function KaderRowDialog({
       open={open}
       danger={{
         name: COPY.shared.withObject(WORDS.fromKader, "deregister"),
-        consequence: WORDS.deregisterConsequence,
         confirm: {
           verb: "deregister",
           subject: COPY.shared.spieler,

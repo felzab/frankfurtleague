@@ -13,7 +13,6 @@ import { saveSchiedsrichter } from "./saveSchiedsrichter";
 import { reactivateSchiedsrichter, retireSchiedsrichter, sendSchiedsrichterLink } from "./schiedsrichterActs";
 
 import type { BoxRules } from "@/core/boxRules";
-import type { Copy } from "@/core/copy";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
@@ -62,12 +61,12 @@ export function SchiedsrichterEditor({
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
-  /** The danger box's one act: the retirement, or the return of a retired referee with its consequence. */
-  danger: { kind: "retire" } | { kind: "reactivate"; consequence: Copy };
+  /** The danger box's one act: the retirement, or the return of a retired referee. */
+  danger: { kind: "retire" } | { kind: "reactivate" };
   /** The address the page was drawn for, the one account the save's passkey touch may answer for. */
   holder: string;
 }) {
-  const touched = usePasskeyTouch(true, holder);
+  const touched = usePasskeyTouch(true);
   // The save bar's press is the save's final one, so its dry run and then the touch are asked inside it, and not for a
   // save of nothing, which the editor answers without calling the save. The save posts the page's holder beside the
   // changes.
@@ -83,11 +82,9 @@ export function SchiedsrichterEditor({
     danger.kind === "reactivate"
       ? {
           name: COPY.shared.withObject(OBJECT, "reactivate"),
-          consequence: danger.consequence,
           confirm: {
             verb: "reactivate",
             subject: OBJECT,
-            consequence: danger.consequence,
             tone: "primary",
             onConfirm: () => reactivateSchiedsrichter({ id: record.id }),
           },

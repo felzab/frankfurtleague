@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
@@ -22,9 +22,9 @@ const ACT = { verb: "save" } as const;
 /**
  * A seat row's acts, on an application and on a club alike: „Link senden“ while its person owes an answer, and „Sitz
  * bearbeiten“, whose dialog replaces the person, or fills a seat emptied, each box posting under the name both writes
- * read. The seat's write hands the team's panel to the address it stores, so it is behind the passkey touch, which its
- * dialog's press asks. An act inside an editor waits for an unsaved draft, since the write raises the count the draft's
- * save sends.
+ * read. The seat's write hands the team's panel to the address it stores, so it is behind the passkey touch: its press
+ * sends the dry run, then closes the dialog, asks the touch and writes, its answer a toast. An act inside an editor
+ * waits for an unsaved draft, since the write raises the count the draft's save sends.
  * Both are the row's side acts (`SideActs`), in the form the list decides: their labelled buttons in a wide box and the
  * entries of one „⋯“ in a narrow one, a locked one saying why either way, the fresh link first.
  */
@@ -58,6 +58,9 @@ export function SeatActs<Key>({
   const unsaved = useLocked(undefined);
   const sending = usePressAct(COPY.shared.toast.linkSent);
   const [isEditing, setEditing] = useState(false);
+  // The seat's write runs after its dialog closed, so the edit's button or the row's „⋯“ shows it running.
+  const writing = useTransition();
+  const [isWriting] = writing;
 
   const send: SideAct | null =
     link === null
@@ -70,6 +73,7 @@ export function SeatActs<Key>({
         };
   const edit: SideAct = {
     label: EDIT,
+    isBusy: isWriting,
     ...(unsaved === undefined ? {} : { locked: unsaved }),
     onPress: () => setEditing(true),
   };
@@ -85,7 +89,8 @@ export function SeatActs<Key>({
         rules={rules}
         carry={carry}
         touch={{ holder }}
-        open={{ isOpen: isEditing, onOpenChange: setEditing }}>
+        open={{ isOpen: isEditing, onOpenChange: setEditing }}
+        transition={writing}>
         <TextField
           label={COPY.shared.firstName}
           name="first_name"

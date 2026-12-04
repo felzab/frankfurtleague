@@ -68,7 +68,6 @@ export const ACCOUNT_COPY = catalogue({
     description: (count: number) =>
       count === 1 ? "Du bist auf 1\u00A0Gerät angemeldet." : `Du bist auf ${boundBy(formatNumber(count), "Geräten")} angemeldet.`,
     allOthers: "Alle anderen",
-    consequence: "Nur dieses Gerät bleibt angemeldet.",
   },
   /**
    * Each record an address holds, as Deine Einträge boxes it: titled by what the record is, a team's seats by the

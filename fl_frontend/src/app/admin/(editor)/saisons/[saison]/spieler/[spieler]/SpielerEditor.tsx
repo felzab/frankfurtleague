@@ -82,11 +82,9 @@ export function SpielerEditor({
       ? {
           // The player, as the deregistration's question names them, so the return asks of the one it took out.
           name: COPY.shared.withObject(OBJECT, "reactivate"),
-          consequence: WORDS.reactivateConsequence,
           confirm: {
             verb: "reactivate",
             subject: OBJECT,
-            consequence: WORDS.reactivateConsequence,
             tone: "primary",
             onConfirm: () => reactivateSpieler(of),
           },

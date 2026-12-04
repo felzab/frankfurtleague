@@ -149,8 +149,9 @@ kit places an answer, its module's docstring says.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.
-  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, and a
-  request the API does not serve, such as one missing its credential.
+  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, a passkey
+  touch refused or never given, and a request the API does not serve, such as one missing its
+  credential.
 - **An editor's save** shows its note, else `saved`, on its save bar, beside the save button, never
   as a toast.
 - **A toast** answers every other done act: a closed question, a closed dialog with fields, a
@@ -161,8 +162,9 @@ kit places an answer, its module's docstring says.
 - **A refusal** keeps its line beside what it names: the question's, the dialog's, the box's or the
   section's, never a toast, since only a done act closes its question or its dialog. An act holding
   no line of its own, such as one done at once on a press, answers a refusal or a failure in a
-  toast. A dialog behind the passkey touch stands aside for the browser's prompt alone and stands
-  again for the answer, so a field's refusal takes its box's phrase there as anywhere.
+  toast. A question or a dialog behind the passkey touch closes before the browser's prompt, a
+  dialog with fields once its check before the touch held each field's refusal on its box, so the
+  touch's answer and the act's, a refusal too, is a toast.
 - **A busy button** keeps its label and shows a spinner named `loading`; no „Speichert …“.
 - **An empty list** says `empty.search`, `empty.filter`, `empty.none`, `empty.skipped` or
   `empty.unrecorded` with its own plural; `empty.filter` only where the list keeps a filter,
@@ -171,13 +173,14 @@ kit places an answer, its module's docstring says.
   one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
   noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
   waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural.
-- **A confirmation** asks `question` with the verb, says one short sentence of consequence, carries
-  that verb on its button and `back` as the way back; never „Ja“. `back` stays where a way back
-  opened the question, as the discard question an editor's or a dialog's „Zurück“ raises over
-  unsaved changes: there „Zurück“ keeps the person where they are, beside „Verwerfen“, so a
-  question's way back is one word on every screen. What the sentence rests on stands under it as
-  facts rows, never inside it: a move's old and new slot, the season a switch leaves and takes, the
-  counts an act removes, and whom the act mails.
+- **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
+  question does not already say it, carries that verb on its button and `back` as the way back;
+  never „Ja“. `back` stays where a way back opened the question, as the discard question an editor's
+  or a dialog's „Zurück“ raises over unsaved changes: there „Zurück“ keeps the person where they
+  are, beside „Verwerfen“, so a question's way back is one word on every screen. What the act rests
+  on stands under the sentence, or under the question where it has none, as facts rows, never inside
+  it: a move's old and new slot, the season a switch leaves and takes, the counts an act removes,
+  and whom the act mails. A danger row's line under its name follows the same rule.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`

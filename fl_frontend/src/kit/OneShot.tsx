@@ -150,7 +150,7 @@ export function OneShotForm({
   children?: ReactNode;
 }) {
   const answered = useContext(AnsweredEnd);
-  const touched = usePasskeyTouch(touch !== undefined, touch?.holder);
+  const touched = usePasskeyTouch(touch !== undefined);
   const posted = touch === undefined ? carry : { ...carry, holder: touch.holder };
   const check = useBotCheck({ siteKey: botCheck?.siteKey ?? null, size: "flexible" });
   const { answer, submit, block, isBlocked, isPending } = useFormAction(

@@ -69,7 +69,7 @@ beforeEach(() => {
   acts.run.mockReset();
   acts.touch.mockReset();
   acts.read.mockResolvedValue(READ);
-  acts.touch.mockResolvedValue({ data: { status: true, email: HOLDER }, error: null });
+  acts.touch.mockResolvedValue({ data: { status: true }, error: null });
 });
 
 // The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
@@ -132,23 +132,29 @@ describe("a form asking its question over what the press read", () => {
   });
 
   // The harm: a refused erasure's address gone, so the repeat that reaches the account left standing is typed anew; or
-  // its refusal said away from the question, whose press then has to be asked for again.
-  it("shows a touched act's refusal on its question's line, its boxes kept, and the question's press runs the act again", async () => {
-    acts.run.mockResolvedValue({ ok: false, reason: COPY.shared.failure.stale });
+  // the act running behind the closed question with nothing showing it, a second press sending it again.
+  it("toasts a touched act's refusal, the form's press busy until it answers, its boxes kept, and the press runs it again", async () => {
+    const refused = Promise.withResolvers<ActionAnswer>();
+    acts.run.mockReturnValueOnce(refused.promise).mockResolvedValue({ ok: false, reason: COPY.shared.failure.stale });
     await press();
 
-    const question = await screen.findByRole("alertdialog", { name: QUESTION });
-    await userEvent.click(within(question).getByRole("button", { name: VERB }));
-    expect(await within(question).findByText(COPY.shared.failure.stale)).toBeTruthy();
-    // Read under the question's modal, which hides the form from the accessibility tree while it stands.
-    expect(screen.getByRole<HTMLInputElement>("textbox", { hidden: true }).value).toBe(ADDRESS);
+    await userEvent.click(within(await screen.findByRole("alertdialog", { name: QUESTION })).getByRole("button", { name: VERB }));
+    await waitFor(() => expect(acts.run).toHaveBeenCalledTimes(1));
+    const again = screen.getByRole("button", { name: VERB });
+    expect([screen.queryByRole("alertdialog", { name: QUESTION }), again.hasAttribute("data-pending")]).toStrictEqual([null, true]);
 
-    // React Aria takes no press on a busy button, so the next press waits for the one a person sees.
-    const again = within(question).getByRole("button", { name: VERB });
+    await act(async () => refused.resolve({ ok: false, reason: COPY.shared.failure.stale }));
+    const toast = await screen.findByRole("alertdialog", { name: COPY.shared.failure.stale });
+    expect(toast.querySelector(".text-danger")).toBeTruthy();
+    expect(box().value).toBe(ADDRESS);
+
+    // The toast stands as the act answers, ahead of the render ending the press's busy state; React Aria takes no press
+    // on a busy button, so the next press waits for the one a person sees.
     await waitFor(() => {
       expect(again.hasAttribute("data-pending")).toBe(false);
     });
     await userEvent.click(again);
+    await userEvent.click(within(await screen.findByRole("alertdialog", { name: QUESTION })).getByRole("button", { name: VERB }));
     await waitFor(() => {
       expect(acts.run).toHaveBeenCalledTimes(2);
     });

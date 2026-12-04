@@ -114,7 +114,7 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       address={state === "confirmed" ? "fixed" : "asks"}
       confirmation={confirmationFacts(found)}
       asking={asking}
-      danger={retired ? { kind: "reactivate", consequence: ADMIN_COPY.reactivateConsequence(WORDS.withArticle) } : { kind: "retire" }}
+      danger={retired ? { kind: "reactivate" } : { kind: "retire" }}
     />
   );
 }
