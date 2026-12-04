@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { SCHIEDSRICHTER_TEXT_VERSIONS } from "@/core/consentWordings";
+import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
+
+import { END } from "../ends";
 
 // The two writes an answer makes, each answered with the empty body the backend sends; any other request goes
 // unanswered and fails its case.
@@ -69,11 +72,12 @@ describe("the referee's answer", () => {
 describe("the referee's press on an entry confirmed since the page opened", () => {
   // Both writes refuse as a confirmed entry does, and the link's view names the day; an objection erases the entry, so
   // no other answer can stand.
+  const ANSWERED_ON = "2026-11-20";
   const confirmedAlready = () =>
     backend.answerWith(({ method, path }) => {
       if (method !== "POST") return undefined;
       if (path === "/schiedsrichter/confirmation" || path === "/schiedsrichter/confirmation/decline") return refusal("confirmation_exists");
-      return path === "/schiedsrichter/confirmation/view" ? { state: "confirmed", answered_at: "2026-11-20" } : undefined;
+      return path === "/schiedsrichter/confirmation/view" ? { state: "confirmed", answered_at: ANSWERED_ON } : undefined;
     });
 
   it("reaches the done page after a confirmation, saying the earlier choices stand", async () => {
@@ -88,7 +92,7 @@ describe("the referee's press on an entry confirmed since the page opened", () =
     confirmedAlready();
     expect(await answerSchiedsrichter(posted({ act: "secondary", token: TOKEN }))).toMatchObject({
       ok: true,
-      value: { tone: "info", title: "Eintrag bestätigt am 20. November 2026" },
+      value: { tone: "info", title: COPY.shared.end.doneOn(END.confirmed.title, ANSWERED_ON) },
     });
 
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.schiedsrichterConfirmation.path() }]);

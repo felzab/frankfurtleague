@@ -9,7 +9,6 @@ import { UNKNOWN_PLAYER } from "./berichtValues";
 import type { FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
 const SPIEL_ID = "64b000000000000000000001";
-const OTHER_SPIEL_ID = "64b000000000000000000099";
 const MIA = "64b00000000000000000000a";
 const LENA = "64b00000000000000000000b";
 const NOAH = "64b00000000000000000000c";
@@ -80,7 +79,6 @@ describe("the report's save", () => {
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
     ]);
-    expect(backend.sent.some(({ path }) => path.includes(OTHER_SPIEL_ID))).toBe(false);
     expect(sentPayload()?.version).toBe(3);
   });
 });

@@ -1,12 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { SERVER_COPY } from "@/core/serverCopy";
 
 import { endOf } from "./invitation";
 
 import type { FLInvitationViewResponse } from "@/core/generated/client/types";
-
-vi.mock("server-only", () => ({}));
 
 const WORDS = SERVER_COPY.registrierung.end;
 
