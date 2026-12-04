@@ -99,7 +99,7 @@ export const ACCOUNT_COPY = catalogue({
      */
     spieler: "Als Spielerin oder Spieler",
     schiedsrichter: "Als Schiedsrichterin oder Schiedsrichter",
-    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Ansprechperson und Trainerin oder Trainer“. */
+    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Trainerin oder Trainer und Ansprechperson“. */
     seats: (seats: readonly FLKontaktSeat[]) => `Als ${seatsText(seats)}`,
     bewerbung: (saison: Copy) => `Bewerbung für die ${saison}`,
     /** A pupil's registration, by its team where the team still stands. */
