@@ -15,13 +15,11 @@ const { field } = COPY.shared;
 type Context = FLRefusedField["ctx"];
 type Path = FLRefusedField["path"];
 
-/** One fault as the catalogue words it: its kind, the bounds it carries, and the path naming its field. */
 type Fault = Pick<FLRefusedField, "kind" | "ctx" | "path">;
 
 /**
- * An age the write refused, by its range in whole years: the latest birthdate the floor admits on Berlin's day, the
- * box's own latest day, which the field's own check names first. A date past the ceiling the box's earliest day catches
- * before the send.
+ * The latest birthdate the age floor admits on Berlin's day, as the box's own latest day reads; a date past the ceiling
+ * the box's earliest day catches before the send.
  */
 const ageRange = ({ min }: Context) => (typeof min === "number" ? field.latest(bornBy(dayIn(now()), min)) : undefined);
 
@@ -168,9 +166,8 @@ function sentenceIn(entry: LineEntry, { ctx, path }: Pick<Fault, "ctx" | "path">
 }
 
 /**
- * A fault's sentence for the status line, by its kind: a code's (`SERVER_COPY.refusalLine`), keyed by its path's first
- * name where one code is about several fields, or a rule's (`SERVER_COPY.ruleLine`). `undefined` where the catalogue
- * holds none for it, which reads as every refusal the catalogue does not word.
+ * A fault's sentence for the status line, keyed by its path's first name where one code is about several fields;
+ * `undefined` where the catalogue holds none, which reads as every refusal the catalogue does not word.
  */
 export function sentenceOf(fault: Pick<Fault, "kind" | "ctx" | "path">): Copy | undefined {
   const { kind } = fault;

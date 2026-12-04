@@ -1,6 +1,3 @@
-// A module of its own because the figures reach a client component and the privacy notice, which may
-// import neither `server-only` module that enforces them.
-
 export const SIGN_IN_CODE_LENGTH = 6;
 
 /** How long a mailed code stands: the sign-in library expires it on this figure, and its mail states it. */

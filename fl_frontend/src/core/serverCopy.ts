@@ -47,9 +47,7 @@ const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_OF_ADMINISTRATION = "Diese Adresse gehört zur Verwaltung.";
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
 
-// The confirmation pages' shared sentences, each written once: what the typed birthdate is checked for, the deadline
-// of an entry that goes alone, the objection Art. 21 (4) asks to be named explicitly, around the league's address, and
-// the privacy notice's link, around its title.
+// The confirmation pages' shared sentences, each written once.
 const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist.`;
 // Around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
@@ -101,8 +99,7 @@ const monthsOf = (years: number) => formatNumber(12 * years);
 
 /**
  * The catalogue's entries only the server reads, so no client bundle carries them: a bundler keeps all of an object a
- * client module imports, so an audience's catalogue under `copy/` holds only what a client component reads. Branded as
- * those are, so an entry passes wherever a `Copy` is asked for.
+ * client module imports.
  */
 export const SERVER_COPY = catalogue({
   /**
@@ -242,10 +239,8 @@ export const SERVER_COPY = catalogue({
         ? "Alle Kontaktpersonen bestätigt"
         : `${formatNumber(confirmed)} von ${boundBy(formatNumber(seats), "Kontaktpersonen")} bestätigt`,
     /**
-     * A fault of the bracket or of a fixture's bookings, by its reason, on the fixture it names: a group short of the
-     * place a side waits on, a tie no rule breaks, and a club or a booking the administrator can change each say
-     * which; every fault in the bracket's wiring, which nobody repairs from a screen, says only that the bracket is
-     * faulty.
+     * A fault of the bracket or of a fixture's bookings, by its reason: what the administrator can change says which,
+     * while every fault in the bracket's wiring, which nobody repairs from a screen, says only that the bracket is faulty.
      */
     fault: {
       gruppe_too_small: (gruppe: string, platz: number) => `${gruppeName(gruppe)} hat keinen ${placeName(platz)}`,
@@ -541,9 +536,8 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * A team's registration link, to a confirmed contact seat: the link stands alone in the box, to be passed on
-     * rather than pressed. It names no validity: the link opens a registration only while its season takes them, which
-     * can start or pause after the mail.
+     * A team's registration link, to a confirmed contact seat. It names no validity: the link opens a registration only
+     * while its season takes them, which can start or pause after the mail.
      */
     invitation: {
       subject: (team: string) => `Registrierungslink: ${team}`,
@@ -680,7 +674,7 @@ export const SERVER_COPY = catalogue({
     organisers: {
       eyebrow: "Organisation",
       title: "Wer dahintersteht",
-      // A board member's office, as `./brand :: VORSTAND` words it for the Impressum, and everyone else's field.
+      // A board member's office, as the Impressum words it, and everyone else's field.
       role: {
         vorsitzender: "Vorsitzender",
         vorsitzende: "Vorsitzende",
@@ -779,12 +773,11 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The ⓘ after each group's title on the Tabelle, naming the marks its rows draw by the entries that draw them. The
-     * green edge marks a place the club holds alone within the qualifier count as the table stands, a running season's
-     * and a finished one's alike, and the grey edge of a shared place is no qualifier.
+     * The ⓘ after each group's title on the Tabelle. The green edge marks a place a club holds alone within the qualifier
+     * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      /** A key to the standing's marks, one short line each, as the owner asked: each mark, then what it says. */
+      /** A key to the standing's marks, one short line each: each mark, then what it says. */
       help: [
         `${COPY.shared.season.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.season.cancelled(1)}`,
         // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
@@ -807,9 +800,8 @@ export const SERVER_COPY = catalogue({
       aufstellung: "Aufstellung",
       toreAndCards: "Tore und Karten",
       /**
-       * The plural the match's empty timeline names until its report is adopted, whose goals and cards are not
-       * official before: „Noch keine offiziellen Tore und Karten.“, where an adopted report naming none reads
-       * „Noch keine Tore und Karten.“
+       * The plural the match's empty timeline names until its report is adopted, whose goals and cards are not official
+       * before: „Noch keine offiziellen Tore und Karten.“
        */
       officialToreAndCards: "offiziellen Tore und Karten",
       eigentor: "Eigentor",
@@ -817,18 +809,15 @@ export const SERVER_COPY = catalogue({
       event: (what: Copy, who: Words) => lineOf([what, textOf(who)]),
       /**
        * A dated match holding no hour, which takes no line-up until its kick-off is set, as both line-up pages title it:
-       * its day as the match's row names it (`COPY.spielplan.when`), and that the hour is still to settle, as „Termin
-       * offen“ says of a date.
+       * its day as the match's row names it, and that the hour is still to settle.
        */
       timeOpen: (day: Copy) => lineOf([day, "Uhrzeit offen"]),
     },
   },
 
   /**
-   * The two legal pages' text, which their pages set as the kit's `Prose` blocks under their titles; the copy
-   * standard's legal section governs it. Every bound the code holds, the frontend's or one the backend publishes, is a
-   * parameter, so the text states the one the code keeps; a period a provider or the host holds is written out. A
-   * paragraph with a link is a function of the link, returning its runs in reading order.
+   * The two legal pages' text. Every bound the code holds, the frontend's or one the backend publishes, is a parameter,
+   * so the text states the one the code keeps; a period a provider or the host holds is written out.
    */
   legal: {
     privacyNotice: {
@@ -852,10 +841,8 @@ export const SERVER_COPY = catalogue({
         heading: "Website und Browser",
         requests:
           "Jede Anfrage an die Website läuft zuerst über Cloudflare, Inc. Cloudflare sieht dabei deine IP-Adresse, die aufgerufene Adresse, die Angaben deines Browsers und jedes Formular, das du abschickst. Bei jedem Aufruf speichert unser Server deine IP-Adresse, den Zeitpunkt, die aufgerufene Seite, den Statuscode und die Kennung deines Browsers.",
-        // One sentence per thing the browser holds. The passkey cookie's 5 minutes are Better Auth's own, which the library
-        // sets alike for setting a passkey up and for signing in with one, and exports no name for. The code's cookie lives
-        // as long as the code it was asked for. The mailed link's hour is typed as its one figure, the singular „Stunde“
-        // being the sentence's.
+        // The passkey cookie's 5 minutes are Better Auth's own, set alike for setting a passkey up and signing in, under no
+        // exported name; the mailed link's hour is typed as its one figure, the singular „Stunde“ being the sentence's.
         browser: (codeMinutes: number, mailedLinkHours: 1) =>
           `In deinem Browser legt die Website nur ab, was ihr Betrieb braucht. Meldest du dich an, legt sie ein Sitzungs-Cookie ab. Richtest du einen Passkey ein oder meldest du dich mit ihm an, legt sie ein Cookie ab, das 5\u00A0Minuten gilt. Forderst du einen Code zur Anmeldung an, legt sie ein Cookie ab, das den Code an diesen Browser bindet; es gilt ${boundBy(formatNumber(codeMinutes), "Minuten")}. Öffnest du einen Link aus einer E-Mail oder den Registrierungslink deines Teams, hält ein Cookie ihn ${boundBy(formatNumber(mailedLinkHours), "Stunde")} lang, bis du ihn benutzt. Im lokalen Speicher legt sie die Darstellung ab, die du wählst.`,
         turnstile:
@@ -1073,9 +1060,8 @@ export const SERVER_COPY = catalogue({
         text: "Löschen wir Daten, auf deinen Wunsch oder nach ihrer Frist, verschwinden sie sofort aus der Datenbank. Aus den Sicherungskopien verschwinden sie nach etwa 8\u00A0Tagen. Spielen wir eine ältere Sicherung ein, löschen wir sie erneut.",
         remainsLead: "Es bleiben:",
         /**
-         * What outlives a deletion, one item each, but for the stores `remainsBounded` names. The one on a deletion by a
-         * period: no sweep deletes the address's mail rows, which the address may still be owed under another role, so they
-         * keep the row „Unsere E-Mails“'s period.
+         * What outlives a deletion, beside the stores `remainsBounded` names; no sweep deletes the address's mail rows,
+         * which it may still be owed under another role, so they keep the row „Unsere E-Mails“'s period.
          */
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
@@ -1167,11 +1153,8 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * The fixed text of a contact person's confirmation page, `ROUTES.kontaktConfirmation`, titled
-   * `COPY.page.entryConfirmation`: for whose application or team the person stands and as what, what is stored and until
-   * when, what the birthdate is checked for, the deadline, what an objection does, and the privacy notice's link. The
-   * Art. 21 objection with the league's address stands in the first-contact mail. The consents under it are
-   * `CONSENT_WORDINGS`'; nobody accepts the notice, which informs and asks no consent.
+   * The fixed text of a contact person's confirmation page; the Art. 21 objection with the league's address stands in the
+   * first-contact mail, and nobody accepts the privacy notice, which informs and asks no consent.
    */
   kontaktConfirmation: {
     /** The person's own entry: the title of a closed row's page, which confirms nothing. */
@@ -1192,14 +1175,14 @@ export const SERVER_COPY = catalogue({
     closedStored: "Wir speichern deinen Namen und deine Kontaktdaten längstens bis zum Ende der Saison danach.",
     /** At the birthdate's field, by the seat's floor: Art. 13 asks the purpose where the date is asked. */
     ageCheck,
-    /** The seat's own last day: an application goes whole when one of its seats lapses. A season row's is `entryConfirmation.deadline`. */
+    /** The seat's own last day: an application goes whole when one of its seats lapses. */
     applicationDeadline: (until: CalendarDay) => runsText(applicationDeadline(formatDateLong(until))),
     /** At the objection's control, read before the press, by the record the seat stands on. */
     objectionEffect: {
       application: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
       seasonRow: OBJECTION_DELETES_ENTRY,
     },
-    /** Why a closed row's page confirms nothing, a club out of the season; a past season's is `refusalLine.saison_past`. */
+    /** Why a closed row's page confirms nothing, a club out of the season. */
     teamDeparted: departed,
     /** The last line, around the privacy notice's title, which the page sets as its link. */
     more,
@@ -1225,10 +1208,8 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * The fixed text of a referee's confirmation page, `ROUTES.schiedsrichterConfirmation`, in the order of a contact's
-   * and a pupil's: who named the person and for what, what is stored and until when, what an objection does and the
-   * privacy notice's link, then the deadline (`entryConfirmation.deadline`). The age floor is the birthdate field's
-   * bound, read off the link's view; the Art. 21 objection with the league's address stands in the first-contact mail.
+   * The fixed text of a referee's confirmation page, in the order of a contact's and a pupil's; the age floor is the
+   * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
     opening: REFEREE_OPENING,
@@ -1239,11 +1220,7 @@ export const SERVER_COPY = catalogue({
     more,
   },
 
-  /**
-   * The fixed text of a pupil's confirmation page, `ROUTES.registrierungConfirmation`, built as `kontaktConfirmation`
-   * is: the registration the pupil made, what is stored and until when, the deadline, what the birthdate is checked
-   * for, the objection and the privacy notice's link.
-   */
+  /** The fixed text of a pupil's confirmation page, built as `kontaktConfirmation` is. */
   registrierungConfirmation: {
     opening: (team: Words, saison: string) =>
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
@@ -1259,9 +1236,8 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * Each listed page's meta description, by its route key, as a search result shows it under the title. Exactly
-   * one for every row `ROUTES` lists and none for any other: a signed-in page, a sign-in page or one a mail opens
-   * carries none, and a description set nowhere is not inherited from the root either.
+   * Each listed page's meta description, by its route key: exactly one for every row `ROUTES` lists and none for any
+   * other, and a description set nowhere is not inherited from the root either.
    */
   description: {
     home: COPY.brand.description,

@@ -15,7 +15,6 @@ type Slot = { team1: string; team2: string; date: string; time: string };
 const paarung = ({ team1, team2 }: Slot) => COPY.page.spiel({ record: team1 }, { record: team2 });
 const moment = ({ date, time }: Slot) => ({ strong: formatDayAndTime(dayOf(date), timeOf(time)) });
 
-/** The origin the local stack serves from, which `docker-compose.local.yml` sets `AUTH_URL` to. */
 const ORIGIN = "http://localhost:3000";
 const TO = "kontakt@schule.example.org";
 
@@ -39,9 +38,8 @@ describe("the fixture request", () => {
   });
 });
 
-/* A party still on a moved fixture is told the move whether or not the fixture holds a new slot, and one taken off it is
-   told the request no longer holds: told the other, a club waits at the slot it left, or a staying referee reads that
-   they no longer referee. */
+/* Told a void request in place of a move, or the reverse, a staying referee reads that they no longer referee, or a
+   club waits at the slot it left. */
 describe("the notice of a move", () => {
   const left = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
   const next = { ...left, date: "2026-11-27", spielort: "Halle Nord" };
