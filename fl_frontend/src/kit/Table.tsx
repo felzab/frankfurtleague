@@ -164,12 +164,6 @@ export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "st
 
 export type TableBody = Omit<TableProps, keyof TableHead>;
 
-/** A `prose` or a `stack` table's stacked row's two columns: its cells, then its chevron. */
-const PHONE_END_ROW_CLASSES = "@max-2xl:grid-cols-[minmax(0,1fr)_auto] @max-2xl:gap-x-3";
-
-/** That chevron's column, the row's second, centring the chevron on the lines it spans. */
-const PHONE_END_CLASSES = "@max-2xl:col-start-2 @max-2xl:flex @max-2xl:w-auto @max-2xl:items-center @max-2xl:pe-0";
-
 /** Words wrapping rather than cut, a long address breaking anywhere rather than widening the row. */
 const WRAPS_CLASSES = "wrap-anywhere whitespace-normal";
 
@@ -360,10 +354,6 @@ const table = tv({
     linked: {
       true: { row: cardHover() },
     },
-    // A table some row of which opens its record, which draws the chevrons' column.
-    chevrons: {
-      true: {},
-    },
     muted: {
       true: { row: "text-fg-muted" },
     },
@@ -379,10 +369,6 @@ const table = tv({
     { shares: true, stacks: "list", cut: true, class: { cell: "@2xl:w-auto" } },
     { shares: true, stacks: "list", pair: true, class: { state: "@2xl:w-auto" } },
     { lone: true, stacks: "list", class: { head: "@max-2xl:hidden" } },
-    // A prose or a stack table's stacked row stands its cells in one column and its chevron in a column of its own at
-    // its end, spanning every cell's line so it is centred on the row's height (`phoneEndStyle`).
-    { prose: true, chevrons: true, class: { row: PHONE_END_ROW_CLASSES, end: PHONE_END_CLASSES } },
-    { stack: true, chevrons: true, class: { row: PHONE_END_ROW_CLASSES, end: PHONE_END_CLASSES } },
   ],
 });
 
@@ -437,16 +423,6 @@ function stackedTracks(stacks: Stacks, columns: ReadonlyArray<TableColumn>, plaq
  * stand a cell in the first free track. A grid placement, which a table cell ignores.
  */
 const stackedTrack = (stacks: Stacks, index: number) => (stacks === "none" ? undefined : { gridColumnStart: index + 2 });
-
-/**
- * A `prose` or a `stack` table's stacked row's chevron spans the lines of every cell the row draws, the name and each
- * column it keeps: a count no grid rule can name, since a span to the last line reaches no line the cells add
- * themselves. A grid placement, which that stacked row alone reads: a table cell ignores it.
- */
-function phoneEndStyle(columns: ReadonlyArray<TableColumn>) {
-  const cells = 1 + columns.filter((column) => column.hideOnPhone !== true).length;
-  return { gridRow: `1 / span ${String(cells)}` };
-}
 
 /** A cell's value: its words, cut with „…“ in a cut column. */
 function Cell({ cell, cut }: { cell: Words | undefined; cut: boolean }) {
@@ -708,9 +684,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
   const parts = table({ stacks, shares, pair });
   const leadsOn = (row: TableRow) => row.href !== undefined || row.onOpen !== undefined;
   const isLinked = rows.some(leadsOn);
-  // Every row keeps the chevron's room on a phone where some row draws one there.
-  const phoneEnd = { prose, stack, stacks, chevrons: isLinked };
-  const endStyle = prose || stack ? phoneEndStyle(columns) : undefined;
+  const kind = { prose, stack, stacks };
   return (
     // `w-full`: a Section's grid starts its children, which would shrink the table and cut its cells.
     <div className={bare ? "@container w-full overflow-x-auto" : cardSurface({ class: "@container w-full overflow-x-auto" })}>
@@ -779,7 +753,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
                   key={row.id}
                   data-kit-row
                   role="row"
-                  className={table({ linked: leadsOn(row), muted: row.muted === true, ...phoneEnd }).row()}>
+                  className={table({ linked: leadsOn(row), muted: row.muted === true, ...kind }).row()}>
                   <Stretched>
                     <NameCell
                       row={row}
@@ -830,8 +804,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
                     {isLinked && (
                       <td
                         role="cell"
-                        className={table(phoneEnd).end()}
-                        style={endStyle}>
+                        className={table(kind).end()}>
                         {leadsOn(row) && <RowEnd />}
                       </td>
                     )}
