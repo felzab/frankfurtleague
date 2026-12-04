@@ -9,7 +9,7 @@ const HEADING = "h1, h2, h3, h4, h5, h6";
 
 /**
  * Gives a title the focus: at `tabIndex` -1, which the keys never reach, and with the kit's resting focus mark, so it
- * shows no ring it never showed before (`app/focus.css`).
+ * shows no ring it never showed before.
  */
 function focusTitle(heading: HTMLElement) {
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
@@ -24,7 +24,7 @@ function focusTitle(heading: HTMLElement) {
 export function FocusOnArrival({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   // Not a layout effect: a modal closing in the same commit lifts the `inert` it laid on the page only in its passive
-  // cleanup (`useModalOverlay`), which React runs before this, and an inert title takes no focus.
+  // cleanup, which React runs before this, and an inert title takes no focus.
   useEffect(() => {
     const title = box.current?.querySelector<HTMLElement>(HEADING);
     if (title !== null && title !== undefined) focusTitle(title);

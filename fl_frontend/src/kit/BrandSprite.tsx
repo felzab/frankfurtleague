@@ -67,8 +67,8 @@ export function BrandSprite() {
           <g id={MARK_HALF}>
             <Paths paths={HALF} />
           </g>
-          {/* 512, not the logo's `viewBox` width, since the coordinates are a 512 tile's, and the half overlaps the axis
-              by half a unit, or a seam shows down the middle. */}
+          {/* 512, not the logo's `viewBox` width, since the coordinates are a 512 tile's, and the half overlaps the
+              axis by half a unit, or a seam shows down the middle. */}
           <use
             href={`#${MARK_HALF}`}
             transform="matrix(-1 0 0 1 512 0)"

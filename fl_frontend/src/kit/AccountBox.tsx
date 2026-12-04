@@ -62,15 +62,15 @@ type AccountAct = (
         /** `variant` is `primary` for the box's save of its own fields, its main act. */
         button: { label: Copy; variant?: "primary" | "secondary" };
         /**
-         * The button's press asks the passkey touch ahead of `run`, for an administrator: the address the page was drawn
-         * for, the one account the touch may answer for, which the act posts as `holder`.
+         * The button's press asks the passkey touch ahead of `run`, for an administrator: the address the page was
+         * drawn for, the one account the touch may answer for, which the act posts as `holder`.
          */
         touch?: { holder: string };
       }
     | {
         /**
-         * The question it asks first, which answers a refusal in its own line as every question does. It takes no touch:
-         * no act on the touch's list stands behind a box's question.
+         * The question it asks first, which answers a refusal in its own line and takes no touch, since no act on the
+         * touch's list stands behind a box's question.
          */
         button: { confirm: ConfirmWords };
         touch?: never;
