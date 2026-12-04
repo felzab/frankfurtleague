@@ -50,9 +50,9 @@ type TableColumn = {
   | { hideOnPhone?: false; narrow?: never; onLine?: never }
   /**
    * A secondary column, such as the day an administrator's access began: left out on a phone, a box narrower than
-   * 42 rem on any screen, whose row keeps its name, its chips after it and at most a narrow column. Every secondary
-   * column leaves at that one width, so the room it frees is the name's and its chips' wherever the row stacks. What
-   * it holds stands somewhere a phone still reaches: a page or a dialog the row itself opens, or else the row's line
+   * 42 rem on any screen (62 in a `wide` list), whose row keeps its name, its chips after it and at most a narrow
+   * column. Every secondary column leaves at that one width, so the room it frees is the name's and its chips' wherever
+   * the row stacks. What it holds stands somewhere a phone still reaches: a page or a dialog the row itself opens, or else the row's line
    * (`onLine`), never an act's question, which nobody opens to read a date.
    */
   | { hideOnPhone: true; narrow?: never; onLine?: LineForm }
@@ -157,10 +157,15 @@ export type TableProps = {
    * rest would stand nowhere a touch reaches.
    */
   stack?: boolean;
+  /**
+   * A list whose table form needs 62 rem rather than 42, such as the address changes' two addresses beside the widest
+   * chip and two labelled acts: its rows stack below that width, so no row outgrows a list row's height or its box.
+   */
+  wide?: boolean;
 };
 
 /** A table's heads, its columns and how its cells set, which a page states once, beside the rows it reads. */
-export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "stack">;
+export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "stack" | "wide">;
 
 export type TableBody = Omit<TableProps, keyof TableHead>;
 
@@ -192,7 +197,7 @@ const table = tv({
   slots: {
     // `thead` and `tbody`, whose rows a stacked list sets in the table's own tracks.
     part: "",
-    row: `relative ${rowHeight({ form: "table" })} ${stacked()}`,
+    row: `relative ${stacked()}`,
     // A prose or a stack table's cell's column label on a stacked row, drawn for the eye alone: the read head names the
     // column.
     label: "",
@@ -307,15 +312,15 @@ const table = tv({
       },
     },
     // Where a list's rows are stacked; `none` is a table whose rows stack in a form of their own, a `prose` and a `stack`
-    // table's.
+    // table's, and `wide` a list whose table form needs 62 rem, its classes `list`'s at that width.
     stacks: {
-      none: {},
+      none: { row: rowHeight({ form: "table" }) },
       list: {
         sheet: "@max-2xl:grid",
         part: "@max-2xl:contents",
         headRow: "@max-2xl:col-span-full @max-2xl:grid @max-2xl:grid-cols-subgrid",
         head: "@max-2xl:row-start-1 @max-2xl:leading-10",
-        row: `@max-2xl:col-span-full @max-2xl:grid ${rowHeight({ form: "stacked" })} @max-2xl:grid-cols-subgrid @max-2xl:content-center @max-2xl:items-center @max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5`,
+        row: `${rowHeight({ form: "table" })} @max-2xl:col-span-full @max-2xl:grid ${rowHeight({ form: "stacked" })} @max-2xl:grid-cols-subgrid @max-2xl:content-center @max-2xl:items-center @max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5`,
         name: "@max-2xl:contents",
         // A stacked row's chips stand on its name's line (`chipsOnLine`).
         state: "@max-2xl:hidden",
@@ -331,12 +336,28 @@ const table = tv({
         acts: "@max-2xl:-col-start-2 @max-2xl:-col-end-1 @max-2xl:row-span-4 @max-2xl:row-start-1 @max-2xl:flex @max-2xl:w-11 @max-2xl:items-center @max-2xl:px-0 @max-2xl:pe-3 @max-2xl:contain-size pointer-coarse:@max-2xl:w-13",
         actsLine: "@2xl:justify-end",
       },
+      wide: {
+        sheet: "@max-[62rem]:grid",
+        part: "@max-[62rem]:contents",
+        headRow: "@max-[62rem]:col-span-full @max-[62rem]:grid @max-[62rem]:grid-cols-subgrid",
+        head: "@max-[62rem]:row-start-1 @max-[62rem]:leading-10",
+        row: `${rowHeight({ form: "tableWide" })} @max-[62rem]:col-span-full @max-[62rem]:grid ${rowHeight({ form: "stackedWide" })} @max-[62rem]:grid-cols-subgrid @max-[62rem]:content-center @max-[62rem]:items-center @max-[62rem]:py-1 pointer-coarse:@max-[62rem]:py-1.5`,
+        name: "@max-[62rem]:contents",
+        state: "@max-[62rem]:hidden",
+        line: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-2 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
+        lineWords: "@max-[62rem]:wrap-anywhere @max-[62rem]:whitespace-normal",
+        refusal: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-3 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
+        cell: "@max-[62rem]:row-start-1",
+        end: "@max-[62rem]:-col-start-2 @max-[62rem]:row-span-4 @max-[62rem]:row-start-1 @max-[62rem]:flex @max-[62rem]:w-auto @max-[62rem]:items-center",
+        acts: "@max-[62rem]:-col-start-2 @max-[62rem]:-col-end-1 @max-[62rem]:row-span-4 @max-[62rem]:row-start-1 @max-[62rem]:flex @max-[62rem]:w-11 @max-[62rem]:items-center @max-[62rem]:px-0 @max-[62rem]:pe-3 @max-[62rem]:contain-size pointer-coarse:@max-[62rem]:w-13",
+        actsLine: "@min-[62rem]:justify-end",
+      },
     },
     // Where the chips on the name's line show: at every width on a table that names no status column, and on the
-    // stacked rows alone of a list that names one, whose column holds them from 42 rem.
+    // stacked rows alone of a list that names one, whose column holds them in the table form.
     chipsOnLine: {
       always: {},
-      stacked: { lineChips: "@2xl:hidden" },
+      stacked: {},
     },
     // A head that holds no track of a stacked row: the status column's, whose chips stand on the name's line there, and
     // the chevrons' and the acts', which name nothing.
@@ -354,23 +375,33 @@ const table = tv({
     // Restated after the variants, so a `prose` or a `stack` table's stacked row, whose cells are grids there, never
     // draws a column a narrow box leaves out: the merger keeps the later of two `display` classes.
     { phone: "hidden", class: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" } },
+    // A secondary column leaves wherever the rows stack, as a phone's do.
+    { phone: "hidden", stacks: "wide", class: { head: "@max-[62rem]:hidden", cell: "@max-[62rem]:hidden" } },
+    { chipsOnLine: "stacked", stacks: "list", class: { lineChips: "@2xl:hidden" } },
+    { chipsOnLine: "stacked", stacks: "wide", class: { lineChips: "@min-[62rem]:hidden" } },
     // In a stacked list a cut value counts nothing towards its track, which its head's least width alone sets.
     { cut: true, stacks: "list", class: { cell: "@max-2xl:contain-inline-size" } },
+    { cut: true, stacks: "wide", class: { cell: "@max-[62rem]:contain-inline-size" } },
     // The table form alone: a stacked row's cells are grid items, which `w-0` would draw as wide as nothing.
     { shares: true, stacks: "list", class: { name: "@2xl:w-auto", cell: "@2xl:w-0", state: "@2xl:w-0" } },
     { shares: true, stacks: "list", cut: true, class: { cell: "@2xl:w-auto" } },
     { shares: true, stacks: "list", pair: true, class: { state: "@2xl:w-auto" } },
+    { shares: true, stacks: "wide", class: { name: "@min-[62rem]:w-auto", cell: "@min-[62rem]:w-0", state: "@min-[62rem]:w-0" } },
+    { shares: true, stacks: "wide", cut: true, class: { cell: "@min-[62rem]:w-auto" } },
+    { shares: true, stacks: "wide", pair: true, class: { state: "@min-[62rem]:w-auto" } },
     { lone: true, stacks: "list", class: { head: "@max-2xl:hidden" } },
+    { lone: true, stacks: "wide", class: { head: "@max-[62rem]:hidden" } },
   ],
 });
 
 /**
- * How a table's rows stack: a list's by its box, every list's at one width, and not as a list's where the table has a
- * stacked form of its own, a `prose` and a `stack` table, which stacks at the same width.
+ * How a table's rows stack: a list's by its box, below 42 rem or a `wide` list's below 62 rem, and not as a list's where
+ * the table has a stacked form of its own, a `prose` and a `stack` table, which stacks below 42 rem.
  */
-type Stacks = "none" | "list";
+type Stacks = "none" | "list" | "wide";
 
-const stacksOf = (kind: { prose: boolean; stack: boolean }): Stacks => (kind.prose || kind.stack ? "none" : "list");
+const stacksOf = (kind: { prose: boolean; stack: boolean; wide: boolean }): Stacks =>
+  kind.prose || kind.stack ? "none" : kind.wide ? "wide" : "list";
 
 /**
  * Where a row's chips stand on its name's line: at every width on a table that names no status column, on the stacked
@@ -379,7 +410,7 @@ const stacksOf = (kind: { prose: boolean; stack: boolean }): Stacks => (kind.pro
 type ChipsOnLine = "always" | "stacked" | "never";
 
 const chipsOnLineOf = (state: TableProps["state"], stacks: Stacks): ChipsOnLine =>
-  state === undefined ? "always" : stacks === "list" ? "stacked" : "never";
+  state === undefined ? "always" : stacks === "none" ? "never" : "stacked";
 
 /** Whether a column stands on a phone: left out, drawn where it fits, or drawn at every width. */
 function phoneOf(column: TableColumn) {
@@ -454,8 +485,11 @@ function linePartsOf(columns: ReadonlyArray<TableColumn>, row: TableRow): LinePa
   return [...parts.filter((part) => part.narrow), ...parts.filter((part) => !part.narrow)];
 }
 
+/** Where a part of a secondary column leaves: in the list's table form, where its column shows. */
+const tableGone = (stacks: Stacks) => (stacks === "wide" ? "@min-[62rem]:hidden" : "@2xl:hidden");
+
 /** Where a line of parts alone leaves: where the widest-shown of its columns shows again. */
-const lineGone = (parts: readonly LinePart[]) => (parts.some((part) => !part.narrow) ? "@2xl:hidden" : "@xs:hidden");
+const lineGone = (parts: readonly LinePart[], stacks: Stacks) => (parts.some((part) => !part.narrow) ? tableGone(stacks) : "@xs:hidden");
 
 const partText = (part: LinePart) => (part.label === undefined ? textOf(part.words) : boundBy(part.label, textOf(part.words)));
 
@@ -464,7 +498,17 @@ const partText = (part: LinePart) => (part.label === undefined ? textOf(part.wor
  * not, then the row's own `line`, at every width. A line of parts alone takes no room where the box shows every column.
  * An address among the parts breaks after its „@“ (`AddressWords`), where a plain line would break it anywhere.
  */
-function RowLine({ parts, line, className }: { parts: readonly LinePart[]; line: Words | undefined; className: string }) {
+function RowLine({
+  parts,
+  line,
+  stacks,
+  className,
+}: {
+  parts: readonly LinePart[];
+  line: Words | undefined;
+  stacks: Stacks;
+  className: string;
+}) {
   const own = line === undefined ? null : textOf(line);
   return (
     <CutText
@@ -473,7 +517,7 @@ function RowLine({ parts, line, className }: { parts: readonly LinePart[]; line:
       {parts.map((part, index) => (
         <span
           key={part.key}
-          className={part.narrow ? "@xs:hidden" : "@2xl:hidden"}>
+          className={part.narrow ? "@xs:hidden" : tableGone(stacks)}>
           {isAddress(part.words) ? (
             <>
               {/* The label bound to the address's start, which breaks after its „@“ alone. */}
@@ -511,6 +555,7 @@ const nameLine = tv({
     stacks: {
       none: "",
       list: "@max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:px-3",
+      wide: "@max-[62rem]:col-start-1 @max-[62rem]:row-start-1 @max-[62rem]:px-3",
     },
     // An address wraps instead (`AddressWords`), a chip beside its first line.
     address: { true: "items-start" },
@@ -635,10 +680,11 @@ function NameCell({
         </span>
       </span>
       {(row.line !== undefined || lineParts.length > 0) && (
-        <span className={s.line({ class: row.line === undefined ? lineGone(lineParts) : "" })}>
+        <span className={s.line({ class: row.line === undefined ? lineGone(lineParts, stacks) : "" })}>
           <RowLine
             parts={lineParts}
             line={row.line}
+            stacks={stacks}
             className={s.lineWords()}
           />
         </span>
@@ -660,17 +706,17 @@ function NameCell({
  * own, carries its acts. Few columns: the name with its plaque, the status column where the rows carry a state, then a
  * few facts.
  *
- * The list's own width picks its rows' form, for every row and every list alike (`table`'s `stacks`): a table from
- * 42 rem, and below it stacked rows, the name and its chips with at most a narrow column beside them, then the muted
- * line on a line of its own, and the acts' „⋯“ at the row's end. A `prose` and a `stack` table stack their own way at the same width,
- * each cell under the name after its column's label. The table, its rows, its heads and its cells carry their table
+ * The list's own width picks its rows' form, for every row alike (`table`'s `stacks`): a table from 42 rem, or 62 rem
+ * for a `wide` list, and below it stacked rows, the name and its chips with at most a narrow column beside them, then
+ * the muted line on a line of its own, and the acts' „⋯“ at the row's end. A `prose` and a `stack` table stack their
+ * own way below 42 rem, each cell under the name after its column's label. The table, its rows, its heads and its cells carry their table
  * roles in writing, since a stacked row's and a prose row's `display: grid` drops the semantics an engine infers from
  * the elements alone.
  */
-export function Table({ label, nameLabel, state, columns, rows, empty, bare = false, prose = false, stack = false }: TableProps) {
+export function Table({ label, nameLabel, state, columns, rows, empty, bare = false, prose = false, stack = false, wide = false }: TableProps) {
   // Any row's acts give the whole table its column, whose head names nothing, as the chevrons' does.
   const hasActs = rows.some((row) => row.acts !== undefined);
-  const stacks = stacksOf({ prose, stack });
+  const stacks = stacksOf({ prose, stack, wide });
   const pair = state?.delivery === true;
   const shares = pair || columns.some((column) => column.cut === true);
   const parts = table({ stacks, shares, pair });

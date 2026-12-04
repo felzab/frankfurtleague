@@ -66,7 +66,7 @@ function endFactsOf({ address, email, effective_from, holder, waits_on }: FLAddr
 /**
  * One running change, which opens no page: its address on file, its state, and whatever its last mail met. When its
  * step ends stands on the row's muted line, as a waiting change's does on Administratoren: a column for it would leave
- * the two addresses too little of a 42-rem table beside the two chips. A stacked row, which leaves the „Neu“ column
+ * the two addresses too little of the table beside the two chips. A stacked row, which leaves the „Neu“ column
  * out, names the new address on that line before the moment, the address breaking after its „@“ as every one does.
  */
 function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
@@ -97,10 +97,12 @@ function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
  * The table's head. A row carries its ending, and a fresh link before it while the change waits on the new mailbox,
  * each its labelled button in a wide box and an entry of the row's „⋯“ in a narrow one. The new address is a column
  * holding an address, cut at an address's step as every list's is. The muted line under a row's name is the moment its
- * step ends in the table, where it has one, and the new address before it on a stacked row.
+ * step ends in the table, where it has one, and the new address before it on a stacked row. The rows stack below 62 rem
+ * (`wide`), where a row cannot hold both addresses whole, the widest chip and the two buttons on one line.
  */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.facts.before,
+  wide: true,
   state: { label: COPY.shared.facts.state, delivery: true },
   columns: [{ key: "after", label: COPY.shared.facts.after, hideOnPhone: true, onLine: "labelled", width: "line", cut: true }],
 };
