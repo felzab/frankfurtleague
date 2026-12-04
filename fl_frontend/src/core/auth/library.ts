@@ -78,8 +78,9 @@ const PASSKEY_REGISTRATION_PATH = "/passkey/verify-registration";
 // hook below is the whole of what a code-borne session meets on either.
 const ENROLMENT_PATHS: ReadonlySet<string> = new Set(["/passkey/generate-register-options", PASSKEY_REGISTRATION_PATH]);
 
-// A field the plugin's schemas take and this league's client never sends: it titles the row on the
-// surface built to spot a planted one. `createSession` stays open, so setting a passkey up signs in with it.
+// A field the plugin's schemas take and this league's client never sends, refused because the plugin bounds its
+// length nowhere: the rename holds a name to `PasskeyNameSchema`, and this refusal is the only bound on a set-up's.
+// `createSession` stays open, so setting a passkey up signs in with it.
 const ENROLMENT_FIELDS_REFUSED: readonly string[] = ["name"];
 
 // The library answers each of these with the session row it minted, or its `token` -- the cookie's own
