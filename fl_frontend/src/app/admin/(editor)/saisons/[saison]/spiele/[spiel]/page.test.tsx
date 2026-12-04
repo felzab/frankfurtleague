@@ -319,9 +319,9 @@ describe("the match editor's answers", () => {
       // The editor's own lock, which it provides while its draft holds a change.
       <DraftUnsaved value={unsaved ? COPY.template.draftUnsaved : undefined}>
         <AnswerRows
-          label={ADMIN_COPY.spiel.confirmations}
+          label={ADMIN_COPY.confirmations}
           rows={editor.props.answers}
-          empty={{ kind: "none", plural: ADMIN_COPY.spiel.confirmations }}
+          empty={{ kind: "none", plural: ADMIN_COPY.confirmations }}
         />
       </DraftUnsaved>,
     );

@@ -254,18 +254,18 @@ export function SaisonEditor({
   const sections: [EditorPart, ...EditorPart[]] = [
     {
       id: "period",
-      title: WORDS.period,
+      title: ADMIN_COPY.dates.period,
       fields: (
         <FieldRows>
           <DateField
-            label={WORDS.start}
+            label={ADMIN_COPY.dates.start}
             name="start_date"
             isLocked={facts.takenPlace}
             value={draft.start_date}
             onChange={(day) => set("start_date", day)}
           />
           <DateField
-            label={WORDS.end}
+            label={ADMIN_COPY.dates.end}
             name="end_date"
             value={draft.end_date}
             onChange={(day) => set("end_date", day)}
@@ -410,13 +410,13 @@ export function SaisonEditor({
         <>
           <FieldRows>
             <DateField
-              label={WORDS.start}
+              label={ADMIN_COPY.dates.start}
               name="bewerbung.start"
               value={draft["bewerbung.start"]}
               onChange={(day) => set("bewerbung.start", day)}
             />
             <DateField
-              label={WORDS.end}
+              label={ADMIN_COPY.dates.end}
               name="bewerbung.end"
               value={draft["bewerbung.end"]}
               onChange={(day) => set("bewerbung.end", day)}
@@ -439,7 +439,7 @@ export function SaisonEditor({
       fields: (
         <>
           <DateField
-            label={WORDS.end}
+            label={ADMIN_COPY.dates.end}
             name="registrierung.end"
             value={draft["registrierung.end"]}
             onChange={(day) => set("registrierung.end", day)}

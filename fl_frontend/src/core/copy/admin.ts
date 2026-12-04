@@ -131,6 +131,21 @@ export const ADMIN_COPY = catalogue({
    */
   bothTeamsLocked: "Erst mit beiden Teams",
 
+  /** A kind's label: an exit's type, in its dialog and on the club's page, and the log's filter of what was done. */
+  kind: "Art",
+  /** A span of days and its two ends: a season's dates and windows, a matchday's, and the log's filter of when. */
+  dates: { period: "Zeitraum", start: "Beginn", end: "Ende" },
+  /** The answers a record waits on: a match's Spielbestätigungen, and an application's seats confirmed. */
+  confirmations: CONFIRMATIONS,
+  /** The day a link's last mail went, a club's registration link's and a referee's alike. */
+  sentOn: labelOnDay(COPY.shared.state.linkSent),
+  /** A save's note where it mailed a person their link: a referee's, a club's seat's and an application's seat's. */
+  sentTo: (address: string) => `An ${address} gesendet`,
+  /** Why an act entering a club is locked: „Team eintragen“, and an application's „Annehmen“, outside a planned season. */
+  onlyPlanned: "Nur in einer geplanten Saison",
+  /** A school the league holds no club of: the entry's choice and its fields, an application's origin and acceptance. */
+  newSchool: "Neue Schule",
+
   schiedsrichter: {
     search: COPY.shared.search(COPY.page.adminSchiedsrichter),
     withArticle: "Die Person",
@@ -138,7 +153,6 @@ export const ADMIN_COPY = catalogue({
     confirmation: "Bestätigung",
     /** Where a confirmed entry's Bestätigung stands, by the day of its confirmation. */
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    sentTo: (address: string) => `An ${address} gesendet`,
   },
 
   saison: {
@@ -147,10 +161,6 @@ export const ADMIN_COPY = catalogue({
      * at fault.
      */
     bracketImpossible: `Aus diesen Zahlen entsteht keine ${K_O_RUNDE}.`,
-
-    period: "Zeitraum",
-    start: "Beginn",
-    end: "Ende",
 
     /**
      * The editor's boxes, in the order of a season's life: its dates, its rules one box per what they govern (its
@@ -207,7 +217,6 @@ export const ADMIN_COPY = catalogue({
      * the links table's line on a phone, whose box leaves the „Gesendet am“ column out.
      */
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
-    sentOn: labelOnDay(COPY.shared.state.linkSent),
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
     addressBarred: "Adresse auf der Sperrliste",
@@ -259,7 +268,6 @@ export const ADMIN_COPY = catalogue({
     /** Until a matchday is dated, what is still to settle. */
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
 
-    confirmations: CONFIRMATIONS,
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
     /** Why a club cannot take a side: it stands on another match of the matchday, or has left the season. */
@@ -286,10 +294,9 @@ export const ADMIN_COPY = catalogue({
     accepted: "Angenommen",
     /** An undecided application's `Dublette`. */
     teamDouble: "Team doppelt",
-    /** The origin filter, whose options are `newSchool` and `existingTeam`. */
+    /** The origin filter, whose options are the shared `newSchool` and `existingTeam`. */
     origin: "Herkunft",
     existingTeam: "Bestehendes Team",
-    newSchool: "Neue Schule",
     /** By the colour's `trikotFarbeName`. */
     wish: (farbe: string) => `Wunsch: ${farbe}`,
     /** „E-Mail an“'s value in the acceptance: it waits on every seat's answer, so every seat holds a person to mail. */
@@ -314,14 +321,11 @@ export const ADMIN_COPY = catalogue({
     /** The state filter's default, the season's clubs, where its option „Stillgelegt“ reads past them to every retired club. */
     ofSaison: "Alle Teams der Saison",
     gruppeFull: "Voll",
-    /** „Team eintragen“'s reason while locked, and „Annehmen“'s in a running or finished season: either enters a club. */
-    onlyPlanned: "Nur in einer geplanten Saison",
     enterDescription: "Ein bekanntes Team oder eine neue Schule",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
     description: "Beschreibung",
-    austrittType: "Art",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */

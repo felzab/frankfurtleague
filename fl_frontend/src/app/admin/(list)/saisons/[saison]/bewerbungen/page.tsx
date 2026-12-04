@@ -38,7 +38,7 @@ const HEAD: TableHead = {
   state: { label: COPY.shared.facts.state },
   columns: [
     { key: "received", label: COPY.shared.facts.received, hideOnPhone: true, width: "date" },
-    { key: "seats", label: ADMIN_COPY.spiel.confirmations, hideOnPhone: true, width: "word" },
+    { key: "seats", label: ADMIN_COPY.confirmations, hideOnPhone: true, width: "word" },
   ],
 };
 
@@ -47,7 +47,7 @@ const STANDINGS: readonly Standing[] = ["incomplete", "complete", "accepted", "d
 const STATE_OPTIONS: ReadonlyArray<{ id: Standing; label: Copy }> = STANDINGS.map((id) => ({ id, label: STANDING_CHIP[id].label }));
 
 const ORIGIN_OPTIONS = [
-  { id: "new", label: WORDS.newSchool },
+  { id: "new", label: ADMIN_COPY.newSchool },
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 

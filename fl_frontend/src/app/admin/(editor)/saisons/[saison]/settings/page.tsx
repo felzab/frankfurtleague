@@ -38,7 +38,7 @@ const LINKS_HEAD: TableHead = {
   nameLabel: TEAM,
   state: { label: COPY.shared.facts.state },
   // Secondary, as every list's day column: on a phone the row keeps its name and its chip.
-  columns: [{ key: "sentOn", label: WORDS.sentOn, hideOnPhone: true, onLine: "labelled", width: "date" }],
+  columns: [{ key: "sentOn", label: ADMIN_COPY.sentOn, hideOnPhone: true, onLine: "labelled", width: "date" }],
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

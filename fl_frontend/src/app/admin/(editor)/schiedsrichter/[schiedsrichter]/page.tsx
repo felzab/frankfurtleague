@@ -87,8 +87,7 @@ function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
     {
-      // The season's key, being the one label for the day any link was mailed.
-      label: ADMIN_COPY.saison.sentOn,
+      label: ADMIN_COPY.sentOn,
       value: { record: formatDate(dayOf(read.schiedsrichter.confirmation.sent_at)) },
       figures: true,
     },

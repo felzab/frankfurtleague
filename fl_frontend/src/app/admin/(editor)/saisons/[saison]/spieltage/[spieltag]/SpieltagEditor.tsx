@@ -15,7 +15,7 @@ import type { PageTitle } from "@/kit/RailFrame";
 import type { EditorRecord } from "@/kit/useEditor";
 import type { SpieltagValues } from "./spieltagValues";
 
-const WORDS = ADMIN_COPY.saison;
+const WORDS = ADMIN_COPY.dates;
 
 /**
  * The matchday editor: its first and last day, one value in one box as a season's span is, saved from the editor's

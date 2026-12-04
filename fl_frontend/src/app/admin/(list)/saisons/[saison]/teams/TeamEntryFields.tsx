@@ -42,12 +42,12 @@ export function TeamEntryFields({
         label={COPY.shared.facts.team}
         name="team"
         description={WORDS.enterDescription}
-        options={[...teams, { id: NEW_TEAM, label: ADMIN_COPY.bewerbung.newSchool }]}
+        options={[...teams, { id: NEW_TEAM, label: ADMIN_COPY.newSchool }]}
         value={team}
         onChange={setTeam}
       />
       {team === NEW_TEAM && (
-        <FieldGroup name={ADMIN_COPY.bewerbung.newSchool}>
+        <FieldGroup name={ADMIN_COPY.newSchool}>
           <TextField
             label={COPY.shared.name}
             name="name"

@@ -460,12 +460,12 @@ export function SpielEditor({
         },
         {
           id: "confirmations",
-          title: WORDS.confirmations,
+          title: ADMIN_COPY.confirmations,
           fields: (
             <AnswerRows
-              label={WORDS.confirmations}
+              label={ADMIN_COPY.confirmations}
               rows={answers}
-              empty={{ kind: emptyKind, plural: WORDS.confirmations }}
+              empty={{ kind: emptyKind, plural: ADMIN_COPY.confirmations }}
             />
           ),
         },

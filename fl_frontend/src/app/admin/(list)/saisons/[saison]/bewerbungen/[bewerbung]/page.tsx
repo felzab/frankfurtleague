@@ -110,7 +110,7 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
  */
 function lockedReason(status: FLBewerbungSingleResponse["saison"]["status"], standing: Standing): Copy | undefined {
   // A running season and a finished one alike, as „Team eintragen“ is locked on the Teams page.
-  if (status !== "future") return ADMIN_COPY.team.onlyPlanned;
+  if (status !== "future") return ADMIN_COPY.onlyPlanned;
   return standing === "complete" ? undefined : COPY.shared.afterConfirmation;
 }
 

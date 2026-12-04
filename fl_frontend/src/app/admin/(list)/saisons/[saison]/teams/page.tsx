@@ -145,7 +145,7 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         colours={trikotOptions(entry.taken)}
       />
     ),
-    ...(entry.closed ? { locked: WORDS.onlyPlanned } : {}),
+    ...(entry.closed ? { locked: ADMIN_COPY.onlyPlanned } : {}),
   };
 }
 

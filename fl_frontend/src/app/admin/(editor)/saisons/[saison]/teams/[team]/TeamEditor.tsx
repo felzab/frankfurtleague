@@ -292,7 +292,7 @@ export function TeamEditor({
             children: (
               <>
                 <Segmented
-                  label={WORDS.austrittType}
+                  label={ADMIN_COPY.kind}
                   name="type"
                   choices={[
                     { id: FLAustrittType.rueckzug, label: COPY.shared.austritt.rueckzug.label },

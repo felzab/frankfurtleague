@@ -40,9 +40,7 @@ export const reactivateSchiedsrichter = action({
   input: z.object({ id: SchiedsrichterReactivateSchiedsrichterParams.shape.schiedsrichter_id }),
   run: async ({ id }) => {
     const { confirmation } = await schiedsrichterReactivateSchiedsrichter(id);
-    return confirmation === null
-      ? { ok: true, value: undefined }
-      : { ok: true, value: undefined, note: ADMIN_COPY.schiedsrichter.sentTo(confirmation.email) };
+    return confirmation === null ? { ok: true, value: undefined } : { ok: true, value: undefined, note: ADMIN_COPY.sentTo(confirmation.email) };
   },
 });
 

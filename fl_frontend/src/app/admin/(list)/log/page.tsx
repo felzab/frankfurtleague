@@ -49,8 +49,8 @@ async function readLog(named: Awaited<Props["searchParams"]>, q: string) {
   const page = unfiltered ?? (await getActionLog({ ...logParams({ by, type, time }), ...searched }));
   const filters: readonly Filter[] = [
     { name: "by", label: WORDS.who, all: SERVER_COPY.season.filter.all, options, value: who },
-    { name: "type", label: ADMIN_COPY.team.austrittType, all: SERVER_COPY.season.filter.all, options: TYPE_OPTIONS, value: type },
-    { name: "time", label: ADMIN_COPY.saison.period, all: SERVER_COPY.season.filter.all, options: PERIOD_OPTIONS, value: time },
+    { name: "type", label: ADMIN_COPY.kind, all: SERVER_COPY.season.filter.all, options: TYPE_OPTIONS, value: type },
+    { name: "time", label: ADMIN_COPY.dates.period, all: SERVER_COPY.season.filter.all, options: PERIOD_OPTIONS, value: time },
   ];
   return { filters, page, by };
 }

@@ -112,12 +112,12 @@ describe("the editor's empty lists", () => {
   it("say none is to come on a finished season's match, and none yet on an open one", () => {
     const { unmount } = renderUnderNext(<Editor closed={COPY.shared.saison} />, AT_ADDRESS);
     expect(screen.getByText(COPY.shared.empty.unrecorded(COPY.shared.tore))).toBeTruthy();
-    expect(screen.getByText(COPY.shared.empty.unrecorded(WORDS.confirmations))).toBeTruthy();
+    expect(screen.getByText(COPY.shared.empty.unrecorded(ADMIN_COPY.confirmations))).toBeTruthy();
     unmount();
 
     renderUnderNext(<Editor />, AT_ADDRESS);
     expect(screen.getByText(COPY.shared.empty.none(COPY.shared.tore))).toBeTruthy();
-    expect(screen.getByText(COPY.shared.empty.none(WORDS.confirmations))).toBeTruthy();
+    expect(screen.getByText(COPY.shared.empty.none(ADMIN_COPY.confirmations))).toBeTruthy();
   });
 });
 
