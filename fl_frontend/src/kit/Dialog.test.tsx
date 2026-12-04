@@ -285,7 +285,7 @@ describe("the kit's dialog", () => {
         <ToastRegion frame="rail" />
       </>,
     );
-    // The toast queue is the module's own: an earlier case's done act left its toast in it.
+    // The toast queue is the module's own: an earlier case's done act left its toast in it, with no region to close it.
     for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 
     await createThroughTheDialog();
@@ -295,7 +295,6 @@ describe("the kit's dialog", () => {
     await createThroughTheDialog();
     await screen.findByRole("alertdialog", { name: COPY.shared.toast.done.create });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
   });
 
   // The harm: a dialog left while its act runs takes the answer with it, and a partly done act's note reaches nobody.

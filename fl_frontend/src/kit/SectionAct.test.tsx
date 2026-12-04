@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
@@ -26,11 +26,6 @@ const page = (inputs: ReadonlyArray<unknown>, run: () => Promise<ActionAnswer>) 
     <ToastRegion frame="rail" />
   </>
 );
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
-});
 
 describe("a section's act", () => {
   // The harm: a refusal standing beside inputs that no longer hold what was refused, or a done act said as

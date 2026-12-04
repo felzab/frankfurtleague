@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
@@ -29,11 +29,6 @@ const QUESTION = COPY.shared.question(PASSKEY, "delete");
 /** The question's own act button, beside „Zurück“. */
 const confirmIn = (question: HTMLElement, verb: keyof typeof COPY.shared.verb) =>
   within(question).getByRole("button", { name: COPY.shared.verb[verb] });
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
-});
 
 // A Konto box's act asking first answers in its question as every question does: a refusal closing the question would
 // leave the reason shown nowhere, and a done act, once the question has gone, says itself in the box's one toast, in

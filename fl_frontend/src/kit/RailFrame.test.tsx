@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { serveHost } from "@/test-support/backend";
@@ -72,11 +72,6 @@ beforeEach(() => {
   // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
   vi.clearAllMocks();
-});
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the frame's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 });
 
 describe("the account menu", () => {
