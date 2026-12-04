@@ -27,7 +27,8 @@ export const stacked = tv({ base: "border-t border-border first:border-t-0" });
  * finger's size by the pointer as every kit control does (`buttonStyles`). Every list row reads it, so the rows of one
  * list stand as tall as another's: `least` for a row that grows with its lines, `fixed` for a row of one line at
  * every width, and a kit table's row its two forms by its box's width (`Table`'s `stacks`), `table` from 42 rem, where
- * a table row takes no least height, and `stacked` below it, where the row is a grid that grows with its lines.
+ * a table row takes no least height, and `stacked` below it, where the row is a grid that grows with its lines; a
+ * `wide` list's part at 62 rem instead.
  */
 export const rowHeight = tv({
   variants: {
@@ -36,6 +37,8 @@ export const rowHeight = tv({
       fixed: "h-13 pointer-coarse:h-14",
       table: "@2xl:h-13 pointer-coarse:@2xl:h-14",
       stacked: "@max-2xl:min-h-13 pointer-coarse:@max-2xl:min-h-14",
+      tableWide: "@min-[62rem]:h-13 pointer-coarse:@min-[62rem]:h-14",
+      stackedWide: "@max-[62rem]:min-h-13 pointer-coarse:@max-[62rem]:min-h-14",
     },
   },
   defaultVariants: { form: "least" },
@@ -67,6 +70,25 @@ export const columnHead = tv({
     },
   },
   defaultVariants: { inset: "cells" },
+});
+
+/**
+ * The base every kit table extends, a list's, the Tabelle's standing and a line-up's, so each reads as every other list
+ * of the kit and a ruling on a table's cells reaches all three from here.
+ */
+export const tableBase = tv({
+  slots: {
+    sheet: "w-full border-collapse text-sm",
+    headRow: columnHead().rule(),
+    // The column head's look, which every subhead inside a card shares, so the heads never compete with the card's
+    // band.
+    head: columnHead().text(),
+    cell: "px-3 whitespace-nowrap",
+    // The name takes the room the other columns leave.
+    name: "w-full px-3 py-2",
+    // A row's last cell, as narrow as what it holds: a chevron, or a line-up's act.
+    end: "w-0 pe-3",
+  },
 });
 
 /**

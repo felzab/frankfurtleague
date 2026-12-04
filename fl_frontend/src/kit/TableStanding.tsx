@@ -2,7 +2,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { formatOrdinal } from "@/core/format";
 
-import { cardHover, columnHead, nameWithChips, rowHeight, stacked } from "./cardStyles";
+import { cardHover, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
@@ -86,29 +86,21 @@ export type TableStandingHead = Pick<TableStandingProps, "rankLabel" | "nameLabe
  * The standing's look. Its rows are one line at every width: it holds more figures than a phone's width holds at a
  * list's padding, so on a phone every column keeps its place by compact cells, 6 px a side, and a club is its plaque
  * alone. The whole row opens the club's page, its chevron at the row's end left out on a phone: the owner's ruling for
- * this table, not a matter of room. The column heads are every subhead's inside a card (`columnHead`), as a list's are.
+ * this table, not a matter of room. Its heads and cells are a list's (`tableBase`), narrowed on a phone.
  */
 const standing = tv({
+  extend: tableBase,
   slots: {
-    head: columnHead().text(),
-    sheet: "w-full border-collapse text-sm",
-    headRow: columnHead().rule(),
+    head: "@max-2xl:px-1.5 @max-2xl:text-2xs @max-2xl:tracking-normal",
     // A row a link may point to by its fragment, marked while the address names it.
     row: `kit-target relative ${rowHeight({ form: "fixed" })} ${stacked()} ${cardHover()}`,
-    cell: "px-3 whitespace-nowrap @max-2xl:px-1.5 @max-2xl:text-xs",
-    // The club takes the room the figures leave.
-    name: "w-full px-3 py-2 @max-2xl:px-1.5",
+    cell: "@max-2xl:px-1.5 @max-2xl:text-xs",
+    name: "@max-2xl:px-1.5",
     // The club's name beside its plaque, read but not drawn on a phone, where the plaque stands for it alone.
     teamName: "@max-2xl:sr-only",
-    // The chevron's cell, as narrow as the chevron.
-    end: "w-0 pe-3 @max-2xl:hidden",
+    end: "@max-2xl:hidden",
   },
   variants: {
-    // The heads of the place, the club and the figures, each in its compact cell on a phone; the chevron's head
-    // names nothing and takes none.
-    compact: {
-      true: { head: "@max-2xl:px-1.5 @max-2xl:text-2xs @max-2xl:tracking-normal" },
-    },
     align: {
       rank: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
       start: { head: "text-start" },
@@ -187,9 +179,7 @@ function NameCell({ row }: { row: TableStandingRow }) {
   const name = textOf(row.name);
   const held = nameWithChips({ led: true });
   return (
-    <td
-      role="cell"
-      className={s.name()}>
+    <td className={s.name()}>
       <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:flex-wrap">
         <TeamPlaque
           plaque={row.plaque}
@@ -220,12 +210,10 @@ function NameCell({ row }: { row: TableStandingRow }) {
 
 /**
  * A group's standing, the Tabelle's: its place, its club and its figures, every row opening its club, inside the
- * group's card, whose box holds it. The table, its rows, its heads and its cells carry their table roles in writing, as
- * `Table`'s do.
+ * group's card, whose box holds it.
  */
 export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empty }: TableStandingProps) {
   const s = standing();
-  const head = standing({ compact: true });
   // The columns where some row carries the mark of fixtures called off, whose every row keeps its slot.
   const marked = new Set(
     columns
@@ -246,39 +234,30 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
         <>
           <TargetMark />
           <table
-            role="table"
             aria-label={label}
             className={s.sheet()}>
             <thead>
-              <tr
-                role="row"
-                className={s.headRow()}>
+              <tr className={s.headRow()}>
                 <th
-                  role="columnheader"
                   scope="col"
-                  className={head.head({ align: "rank" })}>
+                  className={s.head({ align: "rank" })}>
                   {rankLabel}
                 </th>
                 <th
-                  role="columnheader"
                   scope="col"
-                  className={head.head({ align: "start" })}>
+                  className={s.head({ align: "start" })}>
                   {nameLabel}
                 </th>
                 {columns.map((column) => (
                   <th
                     key={column.key}
-                    role="columnheader"
                     scope="col"
-                    className={head.head(columnLook(column))}>
+                    className={s.head(columnLook(column))}>
                     {column.label}
                   </th>
                 ))}
                 {/* The chevrons' column names nothing, so its head is no header cell. */}
-                <td
-                  role="cell"
-                  className={s.head({ phone: "hidden" })}
-                />
+                <td className={s.head({ phone: "hidden" })} />
               </tr>
             </thead>
             <tbody>
@@ -287,13 +266,10 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                   key={row.id}
                   id={row.id}
                   data-kit-row
-                  role="row"
                   className={s.row({ muted: row.muted === true })}>
                   {/* The row the club's link stretches over: the cut name under the pointer is its tooltip (`CutRow`). */}
                   <CutRow>
-                    <td
-                      role="cell"
-                      className={s.cell({ align: "rank", qualifies: row.qualifies })}>
+                    <td className={s.cell({ align: "rank", qualifies: row.qualifies })}>
                       {row.place === null ? COPY.shared.noValue : formatOrdinal(row.place)}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
@@ -303,7 +279,6 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        role="cell"
                         className={s.cell({ ...columnLook(column), strong: column.strong === true })}>
                         <Cell
                           cell={row.cells[column.key]}
@@ -311,9 +286,7 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                         />
                       </td>
                     ))}
-                    <td
-                      role="cell"
-                      className={s.end()}>
+                    <td className={s.end()}>
                       <RowEnd />
                     </td>
                   </CutRow>
