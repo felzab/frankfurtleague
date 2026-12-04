@@ -106,8 +106,8 @@ type Declared<Schema extends z.ZodType> = {
    */
   readonly paths?: { readonly [path: string]: Field<z.output<Schema>> };
   /**
-   * The example a box's „Format: …“ message names, by the box, where its shape names none or another (`rulesOf`); a row's
-   * field names it for every row.
+   * The example a box's „Format: …“ message names, by the box, where its shape names none or another; a row's field names it
+   * for every row.
    */
   readonly examples?: { readonly [F in Field<z.output<Schema>>]?: Copy };
 };
