@@ -197,6 +197,8 @@ async def pull_told_spiele(
 async def pull_told_notices(
     *,
     changes: Sequence[SpielChange],
+    # The season of every fixture `changes` holds, which the rows' index leads with.
+    saison_id: str,
     spielbestaetigungen_collection: ReadCollection,
     saison_teams_collection: ReadCollection,
     schiedsrichter_collection: ReadCollection,
@@ -210,7 +212,7 @@ async def pull_told_notices(
 
     rows = await pull_whole_from_db(
         collection=spielbestaetigungen_collection,
-        db_filter={"spiel_id": {"$in": [change.spiel_id for change in changes]}},
+        db_filter={"saison_id": saison_id, "spiel_id": {"$in": [change.spiel_id for change in changes]}},
         projection=CLOSE_FIELDS,
         session=session,
     )
@@ -259,6 +261,8 @@ async def pull_told_notices(
 async def owe_the_told_notices_in_session(
     *,
     changes: Sequence[SpielChange],
+    # The season of every fixture `changes` holds.
+    saison_id: str,
     spielbestaetigungen_collection: ReadCollection,
     saison_teams_collection: ReadCollection,
     schiedsrichter_collection: AsyncCollection,
@@ -271,6 +275,7 @@ async def owe_the_told_notices_in_session(
 
     notices = await pull_told_notices(
         changes=changes,
+        saison_id=saison_id,
         spielbestaetigungen_collection=spielbestaetigungen_collection,
         saison_teams_collection=saison_teams_collection,
         schiedsrichter_collection=schiedsrichter_collection,
@@ -361,6 +366,7 @@ async def owe_the_austritt_notices_in_session(
             )
             for spiel in spiele
         ],
+        saison_id=saison_id,
         spielbestaetigungen_collection=spielbestaetigungen_collection,
         saison_teams_collection=saison_teams_collection,
         schiedsrichter_collection=schiedsrichter_collection,
@@ -464,6 +470,7 @@ async def pull_austritt_recipients(
     ]
     told = await pull_told_notices(
         changes=changes,
+        saison_id=saison_id,
         spielbestaetigungen_collection=spielbestaetigungen_collection,
         saison_teams_collection=saison_teams_collection,
         schiedsrichter_collection=schiedsrichter_collection,

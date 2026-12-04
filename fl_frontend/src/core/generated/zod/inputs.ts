@@ -2072,8 +2072,8 @@ export const SpieleGetSpielAdminParams = zod.object({
  * afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
  * what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
  * again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
- * report, with the parties the save would mail and the later results it would delete, which the save's
- * `voided_ergebnisse` must name back.
+ * report, with every party the change would mail about any fixture it writes, at the save or at the next pass, and
+ * the later results it would delete, which the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3049,8 +3049,8 @@ export const TeamsGetTeamOverviewParams = zod.object({
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party a
- * lifted call-off told a fixture is on is told what the change of club means for it.
+ * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
+ * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

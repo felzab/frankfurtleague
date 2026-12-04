@@ -668,6 +668,6 @@ class FLPatchSpielDataResponse(BaseReadModel):
     # Every later result among those fixtures the save deletes, each once, in their numbers' order.
     voided_ergebnisse: list[FLSpielVoidedErgebnis]
     version: int
-    # Each party the pass mails about this fixture once saved so and would not as it stands, and each the save tells that
-    # its call-off is lifted; null on a save.
+    # Each party the pass mails about a fixture the save writes once saved so and would not as it stands, and each party a
+    # lift told whom the save itself tells of such a fixture; null on a save.
     recipients: list[FLSpielRecipient] | None
