@@ -17,7 +17,7 @@ from app.api.identity.schemas import (
     FLErasureViewResponse,
 )
 from app.api.identity.services import (
-    address_change_viewable_denied,
+    admin_address_denied,
     build_booked_spiele_pipeline,
     compose_erasure_view,
     find_foreign_address_change_refusal,
@@ -86,12 +86,12 @@ async def get_erasure_view(
         if subject.schiedsrichter
         else []
     )
-    # A grant holder's change is left out for whoever the tool refuses it: counting it would answer whether a typed
-    # address is its new one.
+    # A grant holder's change is left out wherever the erasure refuses it, the administrator's own included: counting it
+    # would answer whether a typed address is its new one.
     withheld = [
         row
         for row in others_naming(subject.address_change, identifier)
-        if address_change_viewable_denied(str(row["address"]), actor=operator, grants=grants) == "admin_address"
+        if admin_address_denied(identifier=str(row["address"]), actor=operator, grants=grants)
     ]
     shown = [row for row in subject.address_change if row not in withheld]
 
