@@ -167,7 +167,7 @@ export const ADMIN_COPY = catalogue({
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
     replaceConsequence: (incoming: Words, outgoing: Words, gruppe: string) =>
-      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele von ${textOf(outgoing)}.`,
+      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele von ${textOf(outgoing)}, der Kader von ${textOf(outgoing)} wird ausgetragen.`,
 
     /** A team's registration link as its row states it. */
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
@@ -191,7 +191,7 @@ export const ADMIN_COPY = catalogue({
       activate_saison_unfinished: "Erst mit allen Ergebnissen",
       spielplan_berichte_submitted: "Spielberichte liegen vor",
       spielplan_gruppen_off_rules: "Gruppen weichen von Regeln ab",
-      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Gesperrt seit der Umstellung"),
+      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
       create_saison_future_stands: "Eine Saison ist schon geplant",
     } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
     /** A season's act locked by a refusal `locks` holds no phrase for, which only a page older than the API meets. */

@@ -26,7 +26,7 @@ export const saveKaderRow = action({
   }),
   boxes: ["rolle"],
   run: async ({ team_id, saison_id, spieler_id, ...row }) => {
-    await spielerPatchKaderRow(team_id, saison_id, spieler_id, row);
+    await spielerPatchKaderRow(spieler_id, team_id, saison_id, row);
     return { ok: true, value: undefined };
   },
 });
@@ -37,7 +37,7 @@ export const deregisterKaderRow = action({
   name: "deregisterKaderRow",
   input: z.object(SpielerDeleteKaderRowParams.shape),
   run: async ({ team_id, saison_id, spieler_id }) => {
-    await spielerDeleteKaderRow(team_id, saison_id, spieler_id);
+    await spielerDeleteKaderRow(spieler_id, team_id, saison_id);
     return { ok: true, value: undefined };
   },
 });

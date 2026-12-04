@@ -43,8 +43,6 @@ const DOUBLE_BOOKED = {
 };
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
-// An address the administration holds, named by a path rather than typed: an erasure's or an address change's.
-const ADDRESS_OF_ADMINISTRATION = "Diese Adresse gehört zur Verwaltung.";
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
 
 // The confirmation pages' shared sentences, each written once.
@@ -131,8 +129,11 @@ export const SERVER_COPY = catalogue({
     /** An administrator's own address, which only Konto changes or deletes. */
     own_address: "Für deine eigene Adresse geht das nur im Konto.",
     /** A holder's address, one sentence on an erasure and an address change alike, where a path names the address. */
-    admin_address: ADDRESS_OF_ADMINISTRATION,
-    foreign_address_change: ADDRESS_OF_ADMINISTRATION,
+    admin_address: "Diese Adresse gehört zur Verwaltung.",
+    /** An erasure, by an administrator who is not the owner, of the address a holder's pending change moves to. */
+    foreign_address_change: `Eine Adressänderung der Verwaltung wartet auf diese Adresse, löschen kann nur die ${ownerTier}.`,
+    /** A ban entered while no season runs, which a page read again offers just the same. */
+    ban_list_no_saison: "Es läuft keine Saison.",
     /** An address change's start, for an address holding no record. */
     address_change_nothing: COPY.shared.nothingAtAddress,
     /** The new address another person stands at, a pupil, an entry or a grant, on the re-send, which holds no box. */
@@ -505,6 +506,8 @@ export const SERVER_COPY = catalogue({
           granted: (address: string) => `${address} bekommt keinen Zugang zur Verwaltung.`,
           handover: (address: string) => `Die ${ownerTier} geht nicht an ${address}.`,
           address: (previous: string, next: string) => `${previous} wechselt nicht zu ${next}.`,
+          /** The same, where the new address is erased. */
+          addressKept: (previous: string) => `${previous} bleibt unverändert.`,
         },
         completed: {
           handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
