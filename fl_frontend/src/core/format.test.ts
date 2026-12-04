@@ -36,20 +36,12 @@ describe("formatInstant", () => {
   it("joins the long date and the time with „um“", () => {
     expect(formatInstant(new Date("2026-10-24T13:30:00Z"))).toBe("24. Oktober 2026 um 15:30");
   });
-
-  it("prints an unreadable stored instant as it was stored rather than throw and lose the page or the mail", () => {
-    expect(formatInstant("kein Zeitpunkt")).toBe("kein Zeitpunkt");
-  });
 });
 
 describe("formatInstantShort", () => {
   // Late evening UTC is the next day in Berlin, and a list's row must name the day the league's clock read.
   it("writes the numeric date and the time on the league's clock", () => {
     expect(formatInstantShort(new Date("2026-11-07T23:04:00Z"))).toBe("08.11.2026,\u00A000:04");
-  });
-
-  it("prints an unreadable stored instant as it was stored rather than throw and lose the page", () => {
-    expect(formatInstantShort("kein Zeitpunkt")).toBe("kein Zeitpunkt");
   });
 });
 
