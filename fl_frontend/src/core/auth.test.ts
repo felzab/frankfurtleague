@@ -293,9 +293,9 @@ function codeRowOf(email: string): MemoryStore["verification"][number] | undefin
   return store.verification.findLast((row) => row.identifier === `sign-in-otp-${email}`);
 }
 
-/** The rows counting failed codes, every address's. */
-function failureRows(): MemoryStore["verification"] {
-  return store.verification.filter((row) => row.identifier.startsWith("sign-in-attempt-"));
+/** The rows counting code mails, every address's. */
+function mailRows(): MemoryStore["verification"] {
+  return store.verification.filter((row) => row.identifier.startsWith("sign-in-mail-"));
 }
 
 /** A code of the right shape that is not `otp`. */
@@ -491,7 +491,7 @@ describe("what the mounted HTTP surface answers", () => {
 
   /* The library answers its code sign-in with the session's token, the cookie's own value, and writes a name or an
      image it is handed onto a first sign-in's account: the page's client sends neither, so a request that does is
-     refused before the code is counted or spent. */
+     refused before the code is spent. */
   it("signs a code in over HTTP answering no token, and refuses a body naming more than the address and the code", async () => {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
     const otp = lastMailedCode(sent, ADMIN_EMAIL);
@@ -502,7 +502,6 @@ describe("what the mounted HTTP surface answers", () => {
     const named = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp, name: "Jemand" } });
     expect(named.status).toBe(400);
     expect(store.session.length, "the refused body minted a session on its way out").toBe(sessions);
-    expect(failureRows(), "the refused body was counted as a guess").toStrictEqual([]);
 
     const verified = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp } });
     expect(await verified.json()).toStrictEqual({ status: true });
@@ -1868,23 +1867,9 @@ describe("what a typed code is answered, with an account and without", () => {
     expect(member.answer.code).toBe("TOO_MANY_ATTEMPTS");
     expect(stranger).toStrictEqual(member);
   });
-
-  it("answers an address tried too often alike", async () => {
-    await sendBoth();
-    for (const email of [ADMIN_EMAIL, STRANGER_EMAIL]) {
-      const wrong = await wrongCodeFor(email);
-      for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(email, wrong);
-    }
-
-    const member = await guessed(ADMIN_EMAIL, "000000");
-    const stranger = await guessed(STRANGER_EMAIL, "000000");
-
-    expect(member.answer.code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(stranger).toStrictEqual(member);
-  });
 });
 
-describe("the failures one address may spend, across every code it is sent", () => {
+describe("the browser a code is checked in", () => {
   /** A code for the member, freshly mailed. */
   async function mailedCode(): Promise<string> {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
@@ -1893,43 +1878,15 @@ describe("the failures one address may spend, across every code it is sent", () 
     return otp;
   }
 
-  /* The plugin bounds each CODE at three tries and starts every new one at zero, so a guesser asking
-     for a new code after each third miss meets no bound of the plugin's at all. */
-  it("counts every failure against the address, so a new code does not reset the bound", async () => {
-    // Two codes spent whole, four failures each: the fourth entry ends the exhausted code.
-    for (let code = 0; code < 2; code += 1) {
-      const wrong = wrongFor(await mailedCode());
-      for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("INVALID_OTP");
-      expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("TOO_MANY_ATTEMPTS");
-    }
-
-    // A third, fresh code: two misses on it make ten, and its own right entry is then the eleventh.
-    const otp = await mailedCode();
-    for (let attempt = 0; attempt < 2; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrongFor(otp))).code).toBe("INVALID_OTP");
-    expect(failureRows().length).toBe(10);
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code, "a new code reset the address's failures").toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-  });
-
-  it("refuses the eleventh failure's successor whatever code it carries, the right one included", async () => {
-    const otp = await mailedCode();
-    const wrong = wrongFor(otp);
-    for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(ADMIN_EMAIL, wrong);
-    const sessions = store.session.length;
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(store.session.length, "the right code signed in past the bound").toBe(sessions);
-  });
-
-  /* The day's ten are the address's, so a try from a browser that never asked for its code would let anyone who knows
-     the address lock its person out: refused before it is counted, a right code included. */
-  it("refuses a right code from a browser that did not ask for it, counting nothing and minting nothing", async () => {
+  /* A try from a browser that never asked for the code would let anyone who knows the address guess at its person's
+     codes with no ask of their own, which mails nobody and spends no hour: refused before the plugin reads the code, a
+     right one included. */
+  it("refuses a right code from a browser that did not ask for it, minting nothing", async () => {
     const otp = await mailedCode();
     const sessions = store.session.length;
 
     const refused = await answerOf(ADMIN_EMAIL, otp, null);
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows(), "the refused try was counted against the address").toStrictEqual([]);
     expect(store.session.length, "the refused try minted a session").toBe(sessions);
 
     expect((await answerOf(ADMIN_EMAIL, otp)).status, "the code was not the right one, so the refusal proves nothing").toBe(200);
@@ -1941,7 +1898,6 @@ describe("the failures one address may spend, across every code it is sent", () 
     const refused = await answerOf(ADMIN_EMAIL, otp, await askedFor(PERSON_EMAIL));
 
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
   });
 
   /* A cookie's value copied out of the browser outlives the cookie, so the token's own expiry is what makes each
@@ -1954,21 +1910,19 @@ describe("the failures one address may spend, across every code it is sent", () 
     onTestFinished(() => void vi.useRealTimers());
 
     expect((await answerOf(ADMIN_EMAIL, otp, cookie)).code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
-  });
-
-  it("keeps the address out of the rows that count it", async () => {
-    const otp = await mailedCode();
-    await answerOf(ADMIN_EMAIL, wrongFor(otp));
-
-    expect(failureRows().length).toBe(1);
-    for (const row of failureRows()) {
-      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a failure row");
-    }
   });
 });
 
 describe("the code mails one address may be sent in an hour", () => {
+  it("keeps the address out of the rows that count it", async () => {
+    await codeMailCapped(ADMIN_EMAIL);
+
+    expect(mailRows().length).toBe(1);
+    for (const row of mailRows()) {
+      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a mail's count");
+    }
+  });
+
   it("caps the sixth ask of the hour, for that address alone", async () => {
     log.clear();
     const capped = [];
@@ -2360,7 +2314,7 @@ function mailedToken(email: string): string {
 
 /**
  * Everything the store holds of one person signed in by code, their pending rows among them: a session, a live
- * code, a failed guess's count, three mails' counts and two deletion tokens, the second outstanding.
+ * code, three mails' counts and two deletion tokens, the second outstanding.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   const { cookie, row } = await signIn(email);
@@ -2371,7 +2325,6 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
     // Counted, then sent, as the sign-in action asks for a code.
     expect(await codeMailCapped(email)).toBe(false);
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
-    expect((await answerOf(email, await wrongCodeFor(email))).code).toBe("INVALID_OTP");
   } finally {
     BACKENDS.delete(email);
   }
@@ -2381,7 +2334,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   await requestAccountDeletion(headers);
 
   const pending = store.verification.filter((held) => !before.has(held.id)).map((held) => held.identifier);
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(7);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId: row.userId, pending, token };
 }

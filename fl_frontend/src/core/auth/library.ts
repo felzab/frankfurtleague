@@ -23,15 +23,7 @@ import { logger } from "../logging";
 import { declaredCredentialId, PASSKEY_ASSERTION_PATH } from "../passkeyCeremony";
 import { getRequestActor } from "../requestScope";
 import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
-import {
-  CODE_ATTEMPTS,
-  CODE_FAILURE_LIMIT,
-  CODE_FAILURE_WINDOW_HOURS,
-  CODE_MAIL_LIMIT,
-  CODE_MAIL_WINDOW_HOURS,
-  CODE_VALIDITY_MINUTES,
-  SIGN_IN_CODE_LENGTH,
-} from "../signInCode";
+import { CODE_ATTEMPTS, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
 import { mayReceiveSignIn } from "../signInGate";
 import { HOUR_MS } from "../timeUnits";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
@@ -41,7 +33,7 @@ import { ENROLMENT_READ, refuseBarred, refuseEnrolment, refuseWithoutGrant } fro
 import { enrolmentSignIn } from "./gateReads";
 import { notifyPasskey, oweSignInMail, sendDeletionLink } from "./mails";
 import { endReplacedSession, lineageOf, refuseUnadmitted, replacedToken } from "./minting";
-import { ADDRESS_ATTEMPTS_EXHAUSTED, CODE_NOT_ASKED_HERE } from "./refusalCodes";
+import { CODE_NOT_ASKED_HERE, SIGN_IN_REFUSED } from "./refusalCodes";
 import {
   CODE_FACTOR,
   endedByItsAccount,
@@ -53,18 +45,12 @@ import {
   withinLifetime,
 } from "./sessionStamps";
 import {
-  attemptRows,
   boundIdentifier,
-  clearCodeFailures,
   CODE_ROW_PREFIX,
   deleteSignInRowsOf,
   deletionLinkCapped,
-  FAILURE_ROW_PREFIX,
   MAIL_ROW_PREFIX,
   nextCodeStamp,
-  refusedAtMint,
-  settleCodeAttempt,
-  unlessUnsettled,
   withinBound,
 } from "./signInRows";
 
@@ -177,6 +163,12 @@ async function askedHere(ctx: GenericEndpointContext, address: string | null): P
   // Read as what it is: claims a caller sent, which only the signature has checked.
   const claims = await verifyJWT<Partial<Record<typeof ASKED_CLAIM, unknown>>>(token, ctx.context.secret);
   return claims !== null && claims[ASKED_CLAIM] === (await askedDigest(address, ctx.context.secret));
+}
+
+/** `refuseUnadmitted`'s answers, which a code sign-in meets only once its code has verified: none of them is a guess. */
+function refusedAtMint(returned: APIError): boolean {
+  const code: unknown = returned.body?.code;
+  return code === SIGN_IN_REFUSED || returned.status === "SERVICE_UNAVAILABLE";
 }
 
 // The library mounts far more endpoints than a browser here calls, and an upgrade adds more, so the
@@ -452,7 +444,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           after: async (session, ctx) => {
             if (!ctx) return;
             await endReplacedSession(ctx, session);
-            await unlessUnsettled(() => clearCodeFailures(ctx.context, session.userId));
             // Every factor's sign-in passes here, and the line names the account by its id alone, never its address.
             logger.info("auth.signed_in", {
               user_id: session.userId,
@@ -523,34 +514,17 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
         // The library types a request's body `any`: read here as what it is, a value nothing has checked yet.
         const body: unknown = ctx.body;
-        // Refused ahead of the count, and rather than dropped, as an enrolment's `name` is: the library
-        // writes a name and an image it is handed onto a first sign-in's account.
+        // Refused rather than dropped, as an enrolment's `name` is: the library writes a name and an image it is
+        // handed onto a first sign-in's account.
         if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
           if (Object.keys(body).some((field) => !CODE_SIGN_IN_FIELDS.has(field))) throw APIError.fromStatus("BAD_REQUEST");
         }
-        // Over HTTP, ahead of the count: a code is checked only in the browser that asked for its address, so a
-        // stranger's guesses spend an address's day only after asking for its code, which mails the person. In
-        // process there is no browser, every caller being this
-        // repository's own code, as the deny above reads it.
+        // Over HTTP: a code is checked only in the browser that asked for its address, so each round of a stranger's
+        // guesses costs an ask, which mails the person and spends one of the address's hour. In process there is no
+        // browser, every caller being this repository's own code, as the deny above reads it.
         if (ctx.path === CODE_SIGN_IN_PATH && ctx.request !== undefined && !(await askedHere(ctx, codeSignInAddress(body)))) {
           logger.info("auth.code_not_asked_here", { trace_id: signInTrace(ctx) });
           throw new APIError("BAD_REQUEST", { code: CODE_NOT_ASKED_HERE, message: "No code was asked for this address in this browser." });
-        }
-        // On both arms, ahead of the in-process return below. Counted whatever the address holds: a
-        // lock only members met would be a membership oracle.
-        const address = ctx.path === CODE_SIGN_IN_PATH ? codeSignInAddress(body) : null;
-        if (address !== null) {
-          const own = await withinBound(
-            ctx.context,
-            await boundIdentifier(FAILURE_ROW_PREFIX, address, ctx.context.secret),
-            CODE_FAILURE_LIMIT,
-            CODE_FAILURE_WINDOW_HOURS * HOUR_MS,
-          );
-          if (own === null) {
-            logger.info("auth.code_attempts_exhausted");
-            throw new APIError("TOO_MANY_REQUESTS", { code: ADDRESS_ATTEMPTS_EXHAUSTED, message: "Too many failed codes for this address." });
-          }
-          if (typeof body === "object" && body !== null) attemptRows.set(body, own);
         }
 
         // Ahead of the library, which mints the token row before its sender runs: capped, nothing is minted or
@@ -614,16 +588,9 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // The `Set-Cookie` the endpoint wrote is untouched: `runAfterHooks` merges this hook's own
       // headers into the response's rather than replacing them, so the credential still travels.
       after: createAuthMiddleware(async (ctx) => {
-        const body: unknown = ctx.body;
-        // Logged and left on a failure: by now the rotation has ended the browser's old session, so a
-        // throw here would answer a right code with a 500 and no cookie.
-        if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
-          const own = attemptRows.get(body);
-          await unlessUnsettled(() => settleCodeAttempt(ctx.context, own, ctx.context.returned));
-          // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
-          if (isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
-            logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
-          }
+        // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
+        if (ctx.path === CODE_SIGN_IN_PATH && isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
+          logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
         }
 
         if (!SESSION_ANSWER_PATHS.has(ctx.path)) return undefined;

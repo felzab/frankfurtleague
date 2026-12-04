@@ -8,7 +8,6 @@ import {
   Barrier,
   configDouble,
   cookieHeader,
-  lastMailedCode,
   ORIGIN,
   overriding,
   registerAuthDoubles,
@@ -54,21 +53,6 @@ const wrapCollection = (name: string, collection: object): object =>
         return async (...args: unknown[]) => {
           await barrier.arrive();
           return (value as Method).apply(target, args);
-        };
-      }
-      // A bound's count, which the Mongo adapter runs as an aggregate ending in `$count`: held so a
-      // burst of requests all reach it before any reads it.
-      if (name === "verification" && prop === "aggregate") {
-        return (...args: unknown[]) => {
-          // A cursor, returned at once: the wait belongs to its `toArray`, where the count is read.
-          const cursor = (value as Method).apply(target, args) as { toArray: () => Promise<unknown> };
-          if (!JSON.stringify(args[0] ?? []).includes('"$count"')) return cursor;
-          return {
-            toArray: async () => {
-              await counting.arrive();
-              return cursor.toArray();
-            },
-          };
         };
       }
       if (name === "user" && (prop === "deleteOne" || prop === "deleteMany")) {
@@ -162,9 +146,6 @@ const eventsAt = (level: "WARNING" | "ERROR", from = 0): string[] =>
     .flatMap((line) => (line.level === level ? [line.message] : []));
 const barrier = new Barrier();
 
-/** Where each bound's count waits, for a case that arms it. */
-const counting = new Barrier();
-
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
 const { toNextJsHandler } = await import("better-auth/next-js");
 const { auth, codeMailCapped } = await import("./auth/library");
@@ -183,7 +164,6 @@ signInIndexesForTheFile(authIndexes, mongod);
 beforeEach(async () => {
   gateAnswer = { seats: [], barred: false, account: false };
   barrier.disarm();
-  counting.disarm();
   deletingUser = async () => undefined;
   await emptyStore(authDb());
 });
@@ -504,37 +484,6 @@ describe("the account sweep's passkey step, against a real database", () => {
   });
 });
 
-describe("an address's failures, against a real database", () => {
-  async function failureRows(): Promise<Record<string, unknown>[]> {
-    return authDb()
-      .collection("verification")
-      .find({ identifier: { $regex: "^sign-in-attempt-" } })
-      .toArray();
-  }
-
-  /* Each attempt's row goes in before it counts; held at the count until the whole burst has arrived,
-     every count sees every row, the worst interleaving a real store can give. */
-  it("lets no burst of concurrent wrong codes past the bound", async () => {
-    const otp = await auth.api.createVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" } });
-    const wrong = otp === "000000" ? "111111" : "000000";
-
-    counting.arm(15);
-    const answers = await Promise.all(
-      Array.from({ length: 15 }, () =>
-        auth.api.signInEmailOTP({ body: { email: ADMIN_EMAIL, otp: wrong }, headers: new Headers(ORIGIN) }).then(
-          () => "signed in",
-          (error: { body?: { code?: unknown } }) => error.body?.code,
-        ),
-      ),
-    );
-    assert.ok(await counting.filled, "the burst never met at the count, so it ran no race");
-
-    const reached = answers.filter((answer) => answer !== "ADDRESS_ATTEMPTS_EXHAUSTED").length;
-    assert.ok(reached <= 10, `${String(reached)} of 15 concurrent attempts reached the code`);
-    assert.ok((await failureRows()).length <= 10);
-  });
-});
-
 /* The typed code's own path through the mint: its creation hook stamps the factor and asks the gate,
    and the rotation ends the session the browser held. */
 describe("a code sign-in through the mint, against a real database", () => {
@@ -616,9 +565,8 @@ describe("a session only read, against a real database", () => {
 });
 
 /**
- * One signed-in address with every row the store keeps of it: a session, a live code, a failed guess, three mails'
- * counts, a deletion token, and a passkey, which only an administrator's account holds and every deletion of an
- * account takes with it.
+ * One signed-in address with every row the store keeps of it: a session, a live code, three mails' counts, a deletion
+ * token, and a passkey, which only an administrator's account holds and every deletion of an account takes with it.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   gateAnswer = { seats: [SEAT], barred: false, account: true };
@@ -627,13 +575,9 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const userId = String(account[0]?._id ?? assert.fail("the sign-in wrote no account"));
   const before = new Set((await authDb().collection("verification").find({}).toArray()).map((row) => String(row._id)));
 
-  const headers = new Headers(ORIGIN);
   // Counted, then sent, as the sign-in action asks for a code.
   expect(await codeMailCapped(email)).toBe(false);
-  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers });
-  const otp = lastMailedCode(sent, email);
-  assert.ok(otp !== null, "the send mailed no code");
-  await expect(auth.api.signInEmailOTP({ body: { email, otp: otp === "000000" ? "111111" : "000000" }, headers })).rejects.toThrow();
+  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
   const { adapter } = await auth.$context;
   await adapter.create({
     model: "passkey",
@@ -656,7 +600,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const pending = (await authDb().collection("verification").find({}).toArray())
     .filter((row) => !before.has(String(row._id)))
     .map((row) => String(row.identifier));
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(7);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId, pending, token: found[1] };
 }
@@ -688,7 +632,7 @@ describe("an account deleted, against a real database", () => {
 
     expect([answer, erasuresAsked - erasuresBefore]).toStrictEqual(["deleted", 1]);
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 
   /* Both deletion paths find an account by its user row, so the helper goes first: a failure at that row
@@ -719,6 +663,6 @@ describe("an account deleted, against a real database", () => {
     expect(await deleteAccountFor("Konto-Weg-DB@Example.org")).toBe(true);
 
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 });
