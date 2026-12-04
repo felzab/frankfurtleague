@@ -101,6 +101,8 @@ export const ADMIN_COPY = catalogue({
   retireConsequence: (subject: Copy, what: Copy) => `${subject} steht für neue ${what} nicht mehr zur Auswahl.`,
 
   publicOnTeamPage: "Steht öffentlich auf der Teamseite",
+  /** A new school's acceptance, which publishes the address it posts. */
+  addressPublicOnZusage: "Die Adresse steht nach der Zusage öffentlich auf der Teamseite.",
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
