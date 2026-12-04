@@ -24,7 +24,7 @@ import { usePasskeyTouch } from "./usePasskeyTouch";
 import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText, Words } from "@/core/copy";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import type { ConfirmWords } from "./ConfirmDialog";
 import type { DoneVerb } from "./dialogAct";
 import type { SideAct } from "./SideActs";
@@ -132,11 +132,15 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
   );
 
   const held = boxHead({ ruled: props.children !== undefined });
+  const part = useRef<HTMLElement>(null);
   return (
-    // A row's act that removes its row leaves the focus on the box's first control.
-    <ActScope>
+    // A row's act that removes its row leaves the focus on the box's first control, and on its title where the act took
+    // the box's last one.
+    <ActScope box={part}>
       {props.act === undefined ? (
-        <section className={slots.root()}>
+        <section
+          ref={part}
+          className={slots.root()}>
           <div className={held.head()}>{words}</div>
           {props.children !== undefined && (
             <div className={held.content()}>
@@ -146,6 +150,7 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
         </section>
       ) : (
         <ActBox
+          ref={part}
           act={props.act}
           words={words}
           danger={danger}>
@@ -156,7 +161,19 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
   );
 }
 
-function ActBox({ act, words, danger, children }: { act: AccountAct; words: ReactElement; danger: boolean; children?: ReactNode }) {
+function ActBox({
+  ref,
+  act,
+  words,
+  danger,
+  children,
+}: {
+  ref: RefObject<HTMLElement | null>;
+  act: AccountAct;
+  words: ReactElement;
+  danger: boolean;
+  children?: ReactNode;
+}) {
   const slots = box();
   // The footer's own hairline parts a box with nothing under its head from the footer.
   const held = boxHead({ ruled: children !== undefined });
@@ -169,7 +186,9 @@ function ActBox({ act, words, danger, children }: { act: AccountAct; words: Reac
   const confirmed = () => carried(act)(new FormData(form.current ?? undefined));
 
   return (
-    <section className={slots.root(danger ? { class: dangerEdge() } : {})}>
+    <section
+      ref={ref}
+      className={slots.root(danger ? { class: dangerEdge() } : {})}>
       <HeldForm
         ref={form}
         fieldErrors={answer !== null && !answer.ok ? answer.fieldErrors : undefined}

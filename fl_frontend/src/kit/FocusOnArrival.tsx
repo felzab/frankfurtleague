@@ -4,17 +4,19 @@ import { useEffect, useRef } from "react";
 
 import type { ReactNode } from "react";
 
-/** An end's own title, which takes the focus as the end arrives. */
+/** A part's own title, which takes the focus where the part holds no control to take it. */
 const HEADING = "h1, h2, h3, h4, h5, h6";
 
 /**
- * Gives a title the focus: at `tabIndex` -1, which the keys never reach, and with the kit's resting focus mark, so it
- * shows no ring it never showed before.
+ * A box's first title made ready for the focus, at `tabIndex` -1, which the keys never reach, and with the kit's
+ * resting focus mark, so it shows no ring it never showed before; `null` where the box holds none.
  */
-function focusTitle(heading: HTMLElement) {
+export function titleIn(box: HTMLElement): HTMLElement | null {
+  const heading = box.querySelector<HTMLElement>(HEADING);
+  if (heading === null) return null;
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
   if (!heading.hasAttribute("data-kit-focus")) heading.setAttribute("data-kit-focus", "");
-  heading.focus();
+  return heading;
 }
 
 /**
@@ -26,8 +28,7 @@ export function FocusOnArrival({ children }: { children: ReactNode }) {
   // Not a layout effect: a modal closing in the same commit lifts the `inert` it laid on the page only in its passive
   // cleanup, which React runs before this, and an inert title takes no focus.
   useEffect(() => {
-    const title = box.current?.querySelector<HTMLElement>(HEADING);
-    if (title !== null && title !== undefined) focusTitle(title);
+    if (box.current !== null) titleIn(box.current)?.focus();
   }, []);
   return (
     <div

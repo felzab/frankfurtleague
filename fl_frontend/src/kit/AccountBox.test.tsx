@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { useState } from "react";
+
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -117,6 +119,40 @@ describe("a Konto box's act behind the passkey touch, its dry run declared", () 
     await userEvent.click(send);
     await screen.findByRole("alertdialog", { name: OWN_WORD });
     expect(order).toStrictEqual(["dry run", "dry run", "touch", "act"]);
+  });
+});
+
+/** A person's devices box, whose one act signs the other devices out and so takes itself away. */
+function DevicesBox() {
+  const [devices, setDevices] = useState(2);
+  return (
+    <AccountBox
+      title={ACCOUNT_COPY.devices.title}
+      description={ACCOUNT_COPY.devices.description(devices)}
+      act={
+        devices > 1
+          ? {
+              run: async () => {
+                setDevices(1);
+                return { ok: true, value: undefined };
+              },
+              button: { confirm: { verb: "signOut", subject: ACCOUNT_COPY.devices.allOthers, tone: "primary" } },
+              done: COPY.shared.toast.othersSignedOut,
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+// The harm: a keyboard or screen-reader user whose act took the page's last control starts again at the page's top.
+describe("the focus once a Konto box's act takes the box's last control", () => {
+  it("lands on the box's title", async () => {
+    renderUnderNext(<DevicesBox />);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(ACCOUNT_COPY.devices.allOthers, "signOut") }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.signOut }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: ACCOUNT_COPY.devices.title })));
   });
 });
 
