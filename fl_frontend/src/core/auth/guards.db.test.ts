@@ -11,8 +11,7 @@ import type { MongoClient } from "mongodb";
 
 const { mongod, closing } = await startReplicaSet();
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real database module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 doubleNextRequest();
@@ -74,7 +73,6 @@ async function sentBy(read: () => Promise<unknown>): Promise<string[]> {
   return sent.slice(before);
 }
 
-/** The passkey the administrator signs in with. */
 const CREDENTIAL_ID = "fl-admin-session-db";
 
 /**
@@ -118,9 +116,8 @@ async function dueForRefresh(): Promise<() => Promise<unknown[]>> {
   return async () => (await sessions.find({}).toArray()).map(({ updatedAt, expiresAt }) => [updatedAt, expiresAt]);
 }
 
-/* A render cannot write the cookie, so a read that refreshes the row from one carries it past the
-   cookie the browser holds: the library's own passkey list reads the
-   session that way. */
+/* A render cannot write the cookie, so a read that refreshes the row from one carries it past the cookie the browser
+   holds: the library's own passkey list reads the session that way. */
 describe("the account and passkey pages, each across one render pass", () => {
   it("reads the account page's session once for its three guards and writes no row", async () => {
     arriveWith(await signInAsAdministrator());
@@ -207,9 +204,8 @@ describe("the holder's passkeys, with another account's beside them in the store
   });
 });
 
-/* The account row reaches the guards through the session read's own `$lookup`, which the unit tier's
-   memory adapter implements apart: a stamp or a row lost in that join serves a session the ending
-   ended. */
+/* The account row reaches the guards through the session read's own `$lookup`, which the unit tier's memory adapter
+   implements apart: a stamp or a row lost in that join serves a session the ending ended. */
 describe("the account row the session read joins, against a real store", () => {
   it("refuses a session its account's ending stamp postdates, at every guard", async () => {
     const { readServedSession } = await import("@/core/auth/session");

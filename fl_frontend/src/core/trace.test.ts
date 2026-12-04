@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { formatTraceparent, mintTraceId, readTraceparent } from "./trace";
 
-/** One table both trace readers refuse; `fl_backend/tests/core/test_logging.py` holds the API's half. */
+/** One table both trace readers refuse, the API's tests reading it as this one does. */
 const TRACEPARENTS = z
   .array(z.object({ case: z.string(), header: z.string() }))
   .parse(

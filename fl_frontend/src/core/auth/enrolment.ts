@@ -25,9 +25,8 @@ export function refuseWithoutGrant(signIn: SignInRecords): void {
 }
 
 /**
- * The gate's answer for the caller, read in the registration's before hook and when that read was sent, carried on
- * the endpoint's context into its transaction, where the mint of a set-up that signs in asks the gate of it rather
- * than make a backend round trip holding the transaction open.
+ * The gate's answer read in the registration's before hook, and when it was sent, carried into the transaction so the
+ * mint asks it rather than hold the transaction open over a backend round trip.
  */
 export type EnrolmentRead = {
   readonly userId: string;
@@ -46,13 +45,8 @@ export function carriedEnrolmentRead(ctx: object | undefined, userId: string): E
 }
 
 /**
- * Every condition an enrolment meets past the library's `freshAge`, on both arms: the plugin gates its two
- * registration endpoints on that and on nothing else. The touch is judged as of `touchAt`, now where it is
- * `undefined`: the options request judges it now, and the verify call as of that ceremony's options, so the browser's
- * own prompt, a cross-device one by QR code among them, never runs the touch's window down. What bounds the prompt is
- * the library's `freshAge`, which holds the verify call to the session's creation (`FRESH_SIGN_IN_SECONDS`): after a
- * touch, whose options fall inside `PASSKEY_TOUCH_SECONDS`, that leaves the prompt the difference of the two at least,
- * and a prompt running past it is refused as a sign-in too old.
+ * Every condition an enrolment meets past the library's `freshAge`, which alone bounds the browser's prompt: the touch is
+ * judged as of `touchAt`, when the ceremony's options were issued, so a slow prompt never runs its window down.
  */
 export async function refuseEnrolment(
   adapter: DBTransactionAdapter,

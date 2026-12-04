@@ -40,10 +40,8 @@ const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
 ];
 
 /**
- * A move's rows: the moment it left, and the one it moved to where it holds one, in the words „Übernehmen“'s question
- * names them by. The block stands under the new
- * pairing, so where the move also changed the sides, the row of the slot left names the pairing it held. A change
- * keeping the day and the hour names them once, since a „Neu“ row repeating the moment left reads as a move.
+ * A move's rows, the slot left naming the pairing it held where the sides changed too, since the block stands under the
+ * new pairing; a change keeping the day and the hour names them once, as a „Neu“ row repeating them reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
   if (to === null) return [{ label: COPY.shared.facts.before, value: moment(from) }];
@@ -77,9 +75,8 @@ const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });
 const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(formatDateLong(dayOf(deadline))), WORDS.firstAnswerCounts];
 
 /**
- * A club's request to confirm a fixture, the reminder of it, or the request about the slot a move went to, which is then
- * the one mail telling the club of the move: to one mailbox of one of its teams. No token: the reader answers on the
- * team's own pages, signed in.
+ * A club's request to confirm a fixture, its reminder, or the request about the slot a move went to, which is then the
+ * one mail telling the club of the move; no token, since the reader answers on the team's own pages, signed in.
  */
 export function buildSpielRequestEmail(
   { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom }: FLSpielRequestData,
@@ -184,9 +181,8 @@ function cancelledEmail({ appointment, sonderereignis }: FLSpielNoticeData, orig
 }
 
 /**
- * The word that a fixture a party was asked about moved where no request about its new slot goes now, or will not be
- * played: the slot it was asked about, and on a move the slot it went to where it holds one, in the block a request
- * names it in, its ground among the rest. No button, nothing being left to answer here, and no later mail promised.
+ * The word that a fixture a party was asked about moved, where no request about its new slot goes now, or will not be
+ * played; no button, nothing being left to answer here, and no later mail promised.
  */
 export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData, { origin }: MailOrigin): Mail {
   if (data.kind === "spiel_cancelled") return cancelledEmail(data, origin);
@@ -248,9 +244,8 @@ export function buildSpielVorschlagDiscardedEmail({ appointment }: FLSpielVorsch
 }
 
 /**
- * The one reminder to a club that a fixture's line-up is missing: the fixture between the two sentences, its day, its
- * hour and its ground as the fixture request names them, the second sentence naming the moment the backend counted it
- * due at. No token: the reader enters it on the team's own pages, signed in.
+ * The one reminder to a club that a fixture's line-up is missing, naming the moment the backend counted it due; no
+ * token, since the reader enters it on the team's own pages, signed in.
  */
 export function buildAufstellungReminderEmail(
   { team, team_id: teamId, saison_id: saison, ansetzung, due_at: dueAt }: FLAufstellungReminderData,

@@ -55,10 +55,7 @@ export function stampsOf(session: object): SessionStamps {
   return { createdAt: Reflect.get(session, "createdAt") as Date | string, authFactor: Reflect.get(session, "authFactor") };
 }
 
-/**
- * Whether the account's sessions were ended at or after this one was made, whatever deleted or kept its
- * row.
- */
+/** Whether the account's sessions were ended at or after this one was made, whatever deleted or kept its row. */
 export function endedByItsAccount({ user, session }: { user: object; session: object }): boolean {
   // Through `Reflect`: the library types a ceremony's read to its own base shape.
   const stamp: unknown = Reflect.get(user, SESSIONS_ENDED_FIELD);

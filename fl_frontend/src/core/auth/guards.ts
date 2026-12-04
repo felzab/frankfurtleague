@@ -16,12 +16,8 @@ import type { ActorLane, RequestActor } from "../requestScope";
 import type { ServedSession } from "./session";
 
 /**
- * Whether the request's actor may make an act the passkey touch guards: an actor of an address holding a grant on a
- * session the touch made within its window alone, and one of an address holding none as they stand. `granted` is the
- * grant this request read for the actor's address, and the touch's whole strength for an administrator's Konto act
- * rests on it: the account's guard reads it on every request and throws on an unread one rather than answering none.
- * The browser asks the touch on every final press, so a second act inside one window is a request no page sends.
- * `false` where no guard recorded an actor.
+ * Whether the request's actor may make an act behind the passkey touch, a granted address's only on a session the touch
+ * made within its window: the touch's whole strength rests on `granted` coming from a read that throws when unread.
  */
 export function passesPasskeyTouch(actor: RequestActor | undefined, granted: boolean): boolean {
   if (actor === undefined) return false;
@@ -30,11 +26,8 @@ export function passesPasskeyTouch(actor: RequestActor | undefined, granted: boo
 }
 
 /**
- * The account's own guard, for Konto's pages and its acts' lane, over the served session: an address holding a grant
- * is admitted by the administrator's verdict alone, so a session its mailbox made changes nothing of that
- * administrator's sign-in, its passkeys and its other devices among it. React's `cache`, so a page's boxes share one
- * verdict, and no request another's; a server action runs outside a render, where it memoises nothing, and asks it
- * once in its lane.
+ * The account's own guard: a granted address is admitted by the administrator's verdict alone, so a session its mailbox
+ * made changes nothing of that administrator's sign-in, passkeys or devices.
  */
 export const getAccountSession = cache(async (): Promise<JudgedSession | null> => {
   const served = await readRequestSession();
@@ -83,9 +76,8 @@ export function isAdminSession(served: ServedSession, { admin_tier, granted_sinc
 export type AdminRefusal = "signIn" | "noGrant" | "unread";
 
 /**
- * The actor a guard records for this request, as the backend reads it beside the admin key. `null`
- * where the session cannot be stated truthfully: an unreadable creation stamp, or a factor this league
- * does not mint; the guard then answers no session.
+ * The actor a guard records for this request, or `null` where the session cannot be stated truthfully, which the guard
+ * then answers as no session.
  */
 export function requestActorOf(
   served: { readonly user: { readonly email: string }; readonly session: { readonly createdAt: Date | string; readonly authFactor?: unknown } },
@@ -143,9 +135,8 @@ export async function getAdminSession(): Promise<JudgedSession | null> {
 }
 
 /**
- * The address an administration page was drawn for, which its acts behind the passkey touch post, since an acting
- * administrator signs in by passkey alone. Empty for a refused session rather than a throw: the page's own guard turns
- * that one away to the sign-in, and a throw racing it would show an error page in its place.
+ * The address an administration page was drawn for, which its touched acts post; empty for a refused session, since a
+ * throw would race the page's own guard and show an error page in place of the sign-in.
  */
 export async function getAdminHolder(): Promise<string> {
   return (await getAdminSession())?.user.email ?? "";

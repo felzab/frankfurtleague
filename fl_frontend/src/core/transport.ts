@@ -6,9 +6,8 @@ import { DRY_RUN } from "./dryRun";
 import type { FetchOptions } from "./api";
 
 /**
- * What a generated call may add to its request: everything `sendToBackend` takes but the tier, which the operation's
- * `security` fixes, whether it writes, which the operation's `x-safe` or `x-safe-when` states, and whether it is an
- * hourly pass, which its `x-pass` states. A call site stating any of them fails the type check.
+ * What a generated call may add to its request: everything `sendToBackend` takes but the tier, whether it writes and
+ * whether it is an hourly pass, which the operation's `security`, `x-safe` or `x-safe-when`, and `x-pass` fix.
  */
 type CallOptions = Omit<FetchOptions, "authType" | "readOnly" | "pass">;
 
@@ -23,13 +22,11 @@ function send<T>(tier: Tier, url: string, options: CallOptions | undefined, read
   });
 }
 
-/** Whether the URL asks for the dry run, written by `serializeQuery` below. The base only parses a path. */
+/** Whether the URL asks for the dry run; the base only parses a path. */
 const isDryRun = (url: string): boolean => new URL(url, "http://backend.invalid").searchParams.get(DRY_RUN) === "true";
 
 // One export per tier and kind of call, each a function of its own: Orval reads a mutator's parameters from its
-// source, and a factory's returned function would read as one parameter. A read transport serves an operation the
-// document marks `x-safe`, the dry-run one an operation it marks `x-safe-when`, the pass one an operation it marks
-// `x-pass`.
+// source, and a factory's returned function would read as one parameter.
 export const baseKeyTransport = <T>(url: string, options?: CallOptions): Promise<T> => send<T>("base", url, options, false);
 export const baseKeyReadTransport = <T>(url: string, options?: CallOptions): Promise<T> => send<T>("base", url, options, true);
 export const systemKeyTransport = <T>(url: string, options?: CallOptions): Promise<T> => send<T>("system", url, options, false);

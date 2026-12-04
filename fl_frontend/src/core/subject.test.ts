@@ -210,9 +210,8 @@ describe("who the seam answers for", () => {
     expect(await getSubjectSession()).toBe(null);
   });
 
-  /* The case the seam exists for. The code is created in process rather than mailed, whether one
-     reaches such an address being the send gate's question, and the library's own verification mints
-     the session over it. */
+  /* The code is created in process rather than mailed, whether one reaches such an address being the send gate's
+     question, and the library's own verification mints the session over it. */
   it("answers an address holding no grant, unmarked, with the records it names", async () => {
     // By a mailed code, as every person's session is: no other account holds a passkey.
     const { cookie } = await signIn(PERSON_EMAIL);
@@ -259,7 +258,7 @@ describe("the request the seam makes", () => {
   });
 
   /* The system key and no actor header: a base or system call is the app acting as itself, and an
-     actor on one attributes a machine read to a person (`fl_frontend/src/core/api.ts`). */
+     actor on one attributes a machine read to a person. */
   it("goes out under the system key, carrying no actor header", async () => {
     const { cookie } = await signIn(PERSON_EMAIL);
     arriveAs(cookie);
@@ -286,9 +285,8 @@ describe("the request the seam makes", () => {
     expect(readTraceparent(call.headers.get(TRACEPARENT_HEADER)), "the lookup went out under a trace the edge never issued").toBe(edgeTrace);
   });
 
-  /* An error boundary replacing the panel is the fail-closed answer: `null` would offer a sign-in
-     to somebody already signed in, and an empty subject would tell a seat holder the league holds
-     nothing of theirs. */
+  /* An error boundary replacing the panel is the fail-closed answer: `null` would offer a sign-in to somebody already
+     signed in, and an empty subject would tell a seat holder the league holds nothing of theirs. */
   it("throws where the backend answers a status rather than records", async () => {
     const { cookie } = await signIn(PERSON_EMAIL);
     arriveAs(cookie);
@@ -331,8 +329,8 @@ describe("the request the seam makes", () => {
 });
 
 describe("a session the store cannot answer for", () => {
-  /* The refusal is `fl_frontend/src/core/auth/sessionStamps.ts :: isWithinPersonLifetime`'s, which fails closed on
-     a stamp it cannot read; this lane answers no session rather than an unbounded one. */
+  /* The person's lifetime check fails closed on a stamp it cannot read, so this lane answers no session rather than an
+     unbounded one. */
   it("answers nothing for a session whose stamps it cannot read", async () => {
     const { cookie, row } = await signIn(PERSON_EMAIL);
     Reflect.set(row, "createdAt", "kein Datum");
@@ -486,9 +484,8 @@ describe("the guard across one render pass", () => {
   });
 });
 
-/* React's `cache` keeps nothing outside a render, so an action's body holds the administrator's judgement on
-   its request scope: without it every admin read in the body runs the whole guard again, a session read, a
-   backend lookup and a token. */
+/* React's `cache` keeps nothing outside a render, so an action's body holds the administrator's judgement on its
+   request scope, without which every admin read in the body runs the whole guard again. */
 describe("the administrator's guard across a server action", () => {
   it("judges the action's body and every admin read in it once, and the render after it afresh", async () => {
     const { runWithIncomingTrace } = await import("./traceScope");

@@ -25,8 +25,6 @@ function projected({ user, session }: LibraryRead): ServedSession {
   return {
     user: { id: user.id, email: user.email, sessionsEndedAt: user.sessionsEndedAt ?? null },
     session: {
-      // The row's id and never its token: „Alle anderen abmelden“ keeps the session it ran in by it, and the landing
-      // ends a session no lane serves by it.
       id: session.id,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -69,18 +67,16 @@ export const readRequestSession = cache(async (): Promise<ServedSession | null> 
 });
 
 /**
- * The proxy's read: the proxy runs ahead of the render and can still write a cookie, so the library's
- * refresh past `updateAge` lands whole, `nextCookies()` carrying its cookie onto the proxy's answer. Whether the cookie
- * names a stored row, which judges nothing a guard judges: whether a lane serves it is the landing's to say.
+ * The proxy's read, which slides the session since the proxy can still write the cookie; it answers whether the cookie
+ * names a stored row, judging nothing a guard judges.
  */
 export async function slideSession(requestHeaders: Headers): Promise<boolean> {
   return (await readLibrarySession(requestHeaders, true)) !== null;
 }
 
 /**
- * `null` where the account's sessions were ended after this one was made, or where a passkey no row
- * holds made it: a sign-in racing that passkey's removal inserts its session after the removal's
- * sign-out ran.
+ * `null` where the account's sessions were ended after this one was made, or where a passkey no row holds made it: a
+ * sign-in racing that passkey's removal inserts its session after the removal's sign-out ran.
  */
 export async function servedSessionOf(served: ServedSession | null): Promise<ServedSession | null> {
   if (served === null || endedByItsAccount(served)) return null;

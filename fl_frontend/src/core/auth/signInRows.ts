@@ -52,19 +52,16 @@ type BoundContext = {
 };
 
 /**
- * Keyed under the library's own secret, never hashed plain: an address is guessable, so an unkeyed
- * digest is the address. Folded, so two spellings share one bound. The signed text names its purpose,
- * since the session cookie's signature is the same key over the bare token, and a posted address may be
- * any text: unprefixed, a counter's identifier could be the signature half of a cookie.
+ * Keyed, since an unkeyed digest of a guessable address is the address, over text naming its purpose, since unprefixed
+ * a posted address may be a session token and its counter's identifier the signature half of that session's cookie.
  */
 async function boundIdentifier(prefix: string, email: string, secret: string): Promise<string> {
   return `${prefix}${await makeSignature(`sign-in-bound:${asSignInIdentifier(email)}`, secret)}`;
 }
 
 /**
- * The row goes in before the count, so racing requests each count the other's; a refused event takes
- * its own back out, so hammering a closed bound never holds it past its window. Answers the admitted
- * row, or `null`.
+ * The row goes in before the count, so racing requests each count the other's; a refused event takes its own back out,
+ * so hammering a closed bound never holds it past its window.
  */
 async function withinBound(context: BoundContext, identifier: string, limit: number, windowMs: number): Promise<string | null> {
   const own = await context.internalAdapter.createVerificationValue({
@@ -91,8 +88,7 @@ async function withinBound(context: BoundContext, identifier: string, limit: num
 
 /**
  * Whether a mail asked for `email` would be its address's sixth of the hour, this ask counted whatever the address
- * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask for share one
- * bound. `event` names the capped mail on its info line.
+ * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask share one bound.
  */
 export async function mailCapped(
   context: BoundContext,
@@ -113,9 +109,8 @@ export async function mailCapped(
 export const EVERY_ROW = Number.MAX_SAFE_INTEGER;
 
 /**
- * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count
- * of mails, and with an account its passkeys and outstanding deletion tokens. Both deletions call this, so
- * they reach the same rows.
+ * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count of mails, and
+ * with an account its passkeys and outstanding deletion tokens.
  */
 export async function deleteSignInRowsOf(
   adapter: Pick<DBTransactionAdapter, "deleteMany">,
