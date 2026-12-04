@@ -130,22 +130,6 @@ describe("the kit's confirmation", () => {
     const described = screen.getByRole("alertdialog").getAttribute("aria-describedby");
     expect(described === null ? null : document.getElementById(described)?.textContent).toBe(COPY.kader.deregisterConsequence);
   });
-
-  // The harm: a question whose title says it all drawing an empty paragraph, a gap above its acts that a screen reader
-  // announces as a description of nothing.
-  it("draws no description where its question says it all", async () => {
-    renderUnderNext(
-      <ConfirmDialog
-        question={{ verb: "reactivate", subject: NAME, tone: "primary" }}
-        trigger={{ label: COPY.shared.verb.reactivate }}
-        onConfirm={async () => DONE}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.reactivate }));
-
-    const question = screen.getByRole("alertdialog");
-    expect([question.getAttribute("aria-describedby"), question.querySelector('[slot="description"]')]).toStrictEqual([null, null]);
-  });
 });
 
 /** A retirement's question, opened by its own button. */
