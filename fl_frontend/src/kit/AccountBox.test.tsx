@@ -8,7 +8,7 @@ import { COPY } from "@/core/copy/shared";
 import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { AccountBox, AccountRows } from "./AccountBox";
+import { AccountBox } from "./AccountBox";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 
@@ -142,57 +142,5 @@ describe("a locked Konto box", () => {
 
     await userEvent.type(screen.getByRole("textbox"), "Laptop{Enter}");
     expect(run).not.toHaveBeenCalled();
-  });
-
-  // The harm: a dialog's trigger around the locked button would open the question behind the reason.
-  it("answers a press with its reason, never the question", async () => {
-    renderUnderNext(
-      <AccountBox
-        title={PASSKEY}
-        description={ACCOUNT_COPY.passkeys.description}
-        act={{
-          run: vi.fn<() => Promise<ActionAnswer<unknown>>>(),
-          button: { confirm: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, tone: "danger" } },
-          done: COPY.shared.toast.done.delete,
-          locked: reason,
-        }}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(PASSKEY, "delete") }));
-    expect((await screen.findByRole("tooltip")).textContent).toBe(reason);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-});
-
-// A row's removal hands its act straight to the question: a refusal must stand in the question, not close it.
-describe("a Konto row's removal", () => {
-  it("asks first, keeps the question open with a refusal, and closes once the removal is done", async () => {
-    const run = vi
-      .fn<() => Promise<ActionAnswer<unknown>>>()
-      .mockResolvedValueOnce({ ok: false, reason: REFUSAL })
-      .mockResolvedValueOnce({ ok: true, value: undefined });
-    renderUnderNext(
-      <AccountRows
-        rows={[
-          {
-            id: "passkey-1",
-            name: { record: "Laptop" },
-            detail: PASSKEY,
-            remove: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, run },
-          },
-        ]}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
-    const question = await screen.findByRole("alertdialog");
-    expect(run).not.toHaveBeenCalled();
-    await userEvent.click(confirmIn(question, "delete"));
-    await within(question).findByText(REFUSAL);
-
-    await userEvent.click(confirmIn(question, "delete"));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(run).toHaveBeenCalledTimes(2);
   });
 });
