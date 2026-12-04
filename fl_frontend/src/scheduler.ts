@@ -69,22 +69,8 @@ const FIRST_PASS_DELAY_MS = MINUTE_MS;
  * nothing until `register` returns.
  */
 export function armScheduler(passes: Awaited<ReturnType<typeof loadJobs>>, heartbeat: string | undefined): void {
-  let running = false;
-  const tick = async () => {
-    // A pass slower than the hour would otherwise run beside itself over the same rows.
-    if (running) {
-      logger.warn("scheduler.pass_skipped");
-      return;
-    }
-
-    running = true;
-    try {
-      // A background pass under a trace of its own: its writes drain nothing behind a response, the pass draining last.
-      await ping(heartbeat, await runInBackground(mintTraceId(), () => runPass(passes)));
-    } finally {
-      running = false;
-    }
-  };
+  // A background pass under a trace of its own: its writes drain nothing behind a response, the pass draining last.
+  const tick = async () => ping(heartbeat, await runInBackground(mintTraceId(), () => runPass(passes)));
 
   const first = setTimeout(() => void tick(), FIRST_PASS_DELAY_MS);
   const handle = setInterval(() => void tick(), PASS_INTERVAL_MS);

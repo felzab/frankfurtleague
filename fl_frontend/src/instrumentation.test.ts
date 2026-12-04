@@ -286,31 +286,6 @@ describe("the one scheduler", () => {
       { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 500 } },
     ]);
   });
-
-  /* A pass slower than the hour would otherwise run beside itself over the same rows. */
-  it("skips an hour that finds the pass still running, with one line", async () => {
-    let release = () => {};
-    let arrived = () => {};
-    const held = new Promise<void>((resolve) => (arrived = resolve));
-    // The pass's first call, held until the second hour has struck.
-    answers.set("POST /bewerbungen/sweep", async () => {
-      arrived();
-      await new Promise<void>((resolve) => (release = resolve));
-      return { failed: 0 };
-    });
-    await register();
-    vi.advanceTimersByTime(MINUTE_MS);
-    await held;
-
-    vi.advanceTimersByTime(HOUR_MS);
-    const second = sentNow();
-    release();
-    await backend.answered();
-
-    expect(second, "the second hour started a pass beside the first").toStrictEqual(["POST /bewerbungen/sweep"]);
-    expect(schedulerLines().map(({ message }) => message)).toStrictEqual(["scheduler.pass_skipped"]);
-    expect(sentNow()).toStrictEqual(EVERY_JOB);
-  });
 });
 
 describe("the pass's one line", () => {
