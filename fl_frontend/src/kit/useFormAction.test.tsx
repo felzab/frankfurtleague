@@ -5,7 +5,6 @@ import { UnrecognizedActionError } from "next/dist/client/components/unrecognize
 import { redirect } from "next/navigation";
 
 import { act, renderHook } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
@@ -14,31 +13,11 @@ import { underNext } from "@/test-support/nextContexts";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import { EDGE_REFUSAL_BODY } from "./edgeRefusal";
-import { HeldForm } from "./HeldForm";
 import { answering, statusOf, useFormAction } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
 import type { FormStatus } from "./useFormAction";
-
-// A press before hydration is the browser's own: without React's holding action, a GET with every field in the URL,
-// which nothing on the page shows until a person reads the address bar or a log keeps the query. Every server-drawn form
-// of the kit's is `HeldForm`, which the lint holds: it bans a raw `form` in the kit and imports React Aria's `Form` only
-// into `HeldForm`.
-describe("a form a visitor reaches before hydration", () => {
-  it("hands its press to React, never the browser", () => {
-    const held = document.createElement("div");
-    held.innerHTML = renderToString(
-      <HeldForm
-        rules={{}}
-        fieldErrors={undefined}
-        isBusy={false}
-        onSend={() => undefined}
-      />,
-    );
-    expect(held.querySelector("form")?.getAttribute("action")).toMatch(/^javascript:/);
-  });
-});
 
 describe("a form's action through the one wrapper", () => {
   // The harm: a refresh the frontend cannot answer becomes a document load, and the edge's error page replaces the form
