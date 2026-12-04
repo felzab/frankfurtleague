@@ -100,7 +100,7 @@ describe("the chips after a referee's name", () => {
   it("set the state's chip, then the mail's trouble", async () => {
     expect(await chipsFor(unanswered(barred))).toStrictEqual({
       chip: { tone: "warn", label: COPY.shared.state.unconfirmed },
-      flag: { tone: "danger", label: COPY.shared.field.barred },
+      flag: { tone: "danger", label: ADMIN_COPY.saison.addressBarred },
     });
   });
 

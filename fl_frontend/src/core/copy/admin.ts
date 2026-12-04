@@ -216,6 +216,7 @@ export const ADMIN_COPY = catalogue({
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
+    addressBarred: "Adresse auf der Sperrliste",
     /** The rows say the rest. */
     sentTo: (count: number) => (count === 1 ? "An 1\u00A0Team gesendet" : `An ${boundBy(formatNumber(count), "Teams")} gesendet`),
     /** Why the send is locked: every team is passed over or already mailed, which its row says. */

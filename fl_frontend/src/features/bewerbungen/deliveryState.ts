@@ -1,5 +1,4 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
-import { COPY } from "@/core/copy/shared";
 
 import type { FLOutboxDeliveryState, FLOutboxRowState, FLOutboxStatus } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
@@ -21,7 +20,7 @@ const OWED: Readonly<Record<FLOutboxRowState, ChipProps | null>> = {
   sent: null,
   dropped: null,
   // Red as the provider's suppression is: in both the mail does not arrive.
-  barred: { tone: "danger", label: COPY.shared.field.barred },
+  barred: { tone: "danger", label: ADMIN_COPY.saison.addressBarred },
   // A stack that mails nothing filed it: no address is at fault, and nothing failed.
   held: { tone: "neutral", label: DELIVERY.held },
   abandoned: { tone: "danger", label: DELIVERY.abandoned },
