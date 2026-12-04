@@ -136,10 +136,11 @@ describe("the match editor's save", () => {
 
   // The harm: a report agreeing with a result typed in by hand, never adopted, so its cards never reach the public page.
   it("sends a save changing no field that adopts the report to the write, stamping that report's version", async () => {
-    const answer = await saveSpiel({ ...saving({}), adoptsBericht: 2 });
+    // A report a referee entered fresh stands at version 0.
+    const answer = await saveSpiel({ ...saving({}), adoptsBericht: 0 });
 
     expect(answer).toEqual({ ok: true, value: 4 });
-    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=2`]);
+    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=0`]);
     expect(state.sent).toEqual([SENT_AS_STORED]);
   });
 

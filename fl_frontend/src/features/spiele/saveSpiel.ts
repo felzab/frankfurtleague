@@ -35,7 +35,7 @@ const SaveSpiel = z.object({
   id: SpielePatchSpielParams.shape.spiel_id,
   version: shape.version,
   // The report's version the result was carried over from by „Übernehmen“, which the save stamps adopted.
-  adoptsBericht: z.union([z.int().min(1), z.null()]),
+  adoptsBericht: z.union([z.int(), z.null()]),
   // The token of the question the person confirmed, naming what they confirmed the save would delete.
   confirm: z.string().optional(),
   changes: z
