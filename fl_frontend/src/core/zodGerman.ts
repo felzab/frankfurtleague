@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+import { figureBounds } from "./boxRules";
 import { COPY } from "./copy/shared";
 
+import type { Shape } from "./boxRules";
 import type { Copy } from "./copy";
 
 /** A field's example for „Format: …“, keyed by the field's path, its segments joined by dots. */
@@ -9,24 +11,15 @@ export type Examples = Readonly<Record<string, Copy>>;
 
 const { field, failure } = COPY.shared;
 
-/** A number schema's bounds as JSON Schema states them, the one public reading that keeps a bound's exclusiveness. */
-type NumberBounds = { minimum?: number; exclusiveMinimum?: number; maximum?: number; exclusiveMaximum?: number };
-
-// A bound at the safe integers' edge is an integer's own range, which `z.int()` holds and no rule sets.
-const ruled = (bound: number | undefined): number | undefined =>
-  bound !== undefined && Math.abs(bound) < Number.MAX_SAFE_INTEGER ? bound : undefined;
-
 /**
- * A number's line, naming every bound the schema sets as the figure a person can type at it: an exclusive bound moves
- * one step inward, every exclusive bound the API publishes being an integer's.
+ * A number's line, naming every bound the schema sets as the figure a person can type at it, read off its JSON Schema,
+ * the one public reading that keeps a bound's exclusiveness.
  */
 function numberMessage(schema: z.core.$ZodType): Copy | undefined {
-  const bounds = z.toJSONSchema(schema) as NumberBounds;
-  const lower = ruled(bounds.exclusiveMinimum === undefined ? bounds.minimum : bounds.exclusiveMinimum + 1);
-  const upper = ruled(bounds.exclusiveMaximum === undefined ? bounds.maximum : bounds.exclusiveMaximum - 1);
-  if (lower !== undefined && upper !== undefined) return field.between(lower, upper);
-  if (lower !== undefined) return field.min(lower);
-  if (upper !== undefined) return field.max(upper);
+  const { min, max } = figureBounds(z.toJSONSchema(schema) as Shape);
+  if (min !== undefined && max !== undefined) return field.between(min, max);
+  if (min !== undefined) return field.min(min);
+  if (max !== undefined) return field.max(max);
   return undefined;
 }
 
