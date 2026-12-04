@@ -184,8 +184,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   are, beside „Verwerfen“, so a question's way back is one word on every screen. What the act rests
   on stands under the sentence, or under the question where it has none, as facts rows, never inside
   it: a move's old and new slot, the season a switch leaves and takes, and the counts an act
-  removes. Neither a row nor the sentence names whom the act mails. An editor's or a dialog's danger
-  row carries the same sentence under its name, and none where the question already says it.
+  removes. Neither a row nor the sentence names whom the act mails as a side effect; an act whose
+  effect is the mail itself, such as sending a link, says so in its sentence. An editor's or a
+  dialog's danger row carries the same sentence under its name, and none where the question already
+  says it.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`
