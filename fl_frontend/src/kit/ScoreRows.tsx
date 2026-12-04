@@ -60,8 +60,11 @@ const scoreRows = tv({
     side: "col-start-1 row-start-1 flex h-8 min-w-0 items-center gap-2 pointer-coarse:h-10",
     // The club's name and its goal fields' lock mark as one part of the side, so the side's gap stands before the name and
     // the mark stands at its own distance after it, as after a field's label.
-    named: "flex min-w-0 items-center",
+    named: "flex min-w-0 items-baseline",
     name: "truncate text-sm font-medium",
+    // A line of the name's size holding the mark, so its baseline offset puts its ink on the name's baseline, as beside a
+    // label: a flex item takes no `vertical-align`.
+    lock: "text-sm",
     field: "contents [&_[data-kit-message]]:row-start-2 [&_[data-kit-message]]:text-end [&_input]:row-start-1 [&>*]:contents",
     // A counted figure in a field's place and at a two-figure short field's width and inset, so it stands where a typed
     // one would, in the bold a score takes.
@@ -208,7 +211,11 @@ export function ScoreRows({
                 className={slots.name()}>
                 {textOf(sides[side].name)}
               </span>
-              {toreLock.isMarked && <LockMark />}
+              {toreLock.isMarked && (
+                <span className={slots.lock()}>
+                  <LockMark />
+                </span>
+              )}
             </span>
           </span>
           {"counted" in tore ? counted(side, tore) : field(side, "tore", tore)}
