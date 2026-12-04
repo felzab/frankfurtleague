@@ -109,9 +109,7 @@ async function readSeasons(session: Session): Promise<Saisons | null> {
   const standard = selectSaison(saisons);
   if (standard === undefined) return null;
   return {
-    entries: saisons
-      .map((entry) => ({ id: entry.id, span: formatPeriod(dayOf(entry.start_date), dayOf(entry.end_date)) }))
-      .sort((one, other) => other.id.localeCompare(one.id)),
+    entries: saisons.map((entry) => ({ id: entry.id, span: formatPeriod(dayOf(entry.start_date), dayOf(entry.end_date)) })),
     standard: standard.id,
   };
 }
