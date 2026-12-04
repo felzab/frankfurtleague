@@ -259,6 +259,15 @@ export function SaisonEditor({
   // the start, so the start's reason covers it.
   const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["byDraw"] as const) : [])];
 
+  // The draw's counts: its box's facts, and what its removal deletes, which that question counts under its sentence.
+  const drawCounts =
+    facts.spielplan === null
+      ? []
+      : [
+          { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
+          { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
+        ];
+
   const sections: [EditorPart, ...EditorPart[]] = [
     {
       id: "period",
@@ -483,8 +492,7 @@ export function SaisonEditor({
               ) : (
                 <Facts
                   facts={[
-                    { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
-                    { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
+                    ...drawCounts,
                     {
                       label: WORDS.drawnOn,
                       value: { record: formatDate(facts.spielplan.drawnOn) },
@@ -563,15 +571,6 @@ export function SaisonEditor({
       ),
     },
   ];
-
-  // What the draw's removal deletes, which its question counts under its sentence.
-  const drawCounts =
-    facts.spielplan === null
-      ? []
-      : [
-          { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
-          { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
-        ];
 
   const danger: DangerAct[] = [
     ...(drawn
