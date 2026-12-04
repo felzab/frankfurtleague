@@ -46,11 +46,8 @@ let running: Promise<void> = Promise.resolve();
 let rebuildArmed = false;
 
 /**
- * Every build one after another, after any run still in flight. The server runs at most `maxNumActiveUserIndexBuilds`
- * index builds at once, three by default, and blocks the rest until one ends
- * (https://www.mongodb.com/docs/manual/core/index-creation/#maximum-concurrent-index-builds). A blocked build waits
- * inside the client's socket bound, and the adapter's own builds count against the same limit, so a run holds at most
- * one of them. Never rejects, so the boot's unawaited call leaves no rejection unhandled.
+ * Every build one after another, after any run in flight, since the server blocks builds past three at once, the adapter's
+ * own among them, inside the client's socket bound; never rejects, so the boot's unawaited call leaves none unhandled.
  */
 export function buildAuthIndexes(): Promise<void> {
   running = running.then(buildOnce);
@@ -75,14 +72,8 @@ async function buildOnce(): Promise<void> {
 }
 
 /**
- * The build runs again on the next heartbeat a writable server answers, rather than waiting for the next boot
- * (`serverHeartbeatSucceeded`, https://www.mongodb.com/docs/drivers/node/current/monitoring-and-logging/monitoring/).
- * A store that did not answer fails its heartbeats until it is back, and the client reconnects on its own. A store that
- * stayed writable but timed out answers its next one, within the client's heartbeat interval: "If there is a network
- * timeout on the connection after the handshake completes, the client MUST NOT mark the server Unknown"
- * (https://github.com/mongodb/specifications/blob/master/source/server-discovery-and-monitoring/server-discovery-and-monitoring.md#network-error-when-reading-or-writing),
- * so its topology never changes. While a store stays that slow, each run ends in its lines and the next heartbeat
- * starts another, until it answers.
+ * The build run again on the next heartbeat a writable server answers rather than at the next boot, since a store that
+ * stayed writable but timed out never changes its topology, as the driver marks no server unknown for such a timeout.
  */
 function rebuildOnRecovery(): void {
   if (rebuildArmed) return;
@@ -98,9 +89,8 @@ function rebuildOnRecovery(): void {
 }
 
 /**
- * The index and the server's code, never the message: a duplicate-key refusal quotes the duplicated
- * value, and on `user.email` that is an address. The deploy finds an unbuilt index by this event's
- * name (`scripts/ops/deploy.sh :: warn_unbuilt_indexes`), so a rename reads there as every index built.
+ * The index and the server's code, never the message, which quotes a duplicate's value, an address on `user.email`; the
+ * deploy finds an unbuilt index by this event's name, so a rename reads there as every index built.
  */
 function logUnbuilt(index: string, failed: unknown): void {
   logger.error("auth.index_unbuilt", undefined, {

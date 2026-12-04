@@ -5,7 +5,7 @@ import { renderMail } from "./emailShell";
 
 import type { FLBewerbungLinkData } from "./generated/client/types";
 
-/** The origin the local stack serves from, which `docker-compose.local.yml` sets `AUTH_URL` to. */
+/** The origin the local stack serves from, its `AUTH_URL`. */
 const ORIGIN = "http://localhost:3000";
 
 const LINK: FLBewerbungLinkData = {

@@ -24,7 +24,6 @@ const planned: { method: string; answer: unknown }[] = [];
 // The body's own calls and nothing else: a request the action sends anywhere else, or by another method, fails its case.
 const backend = serveBackend(({ method, path }) => (path === PROBE && planned[0]?.method === method ? planned.shift()?.answer : undefined));
 const { arriveAs, store } = signedInRequest();
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
@@ -45,7 +44,6 @@ const sends = (method: string, answer?: Response) => {
   return sendToBackend(`/api${PROBE}`, { method, authType: "base" });
 };
 
-/** Each call the body sent, by its method and endpoint. */
 const sent = () => backend.sent.map(({ method, path }) => `${method} ${path}`);
 
 /** Whether a line carries an address anywhere, as typed or as the placeholder the logger scrubs one to. */
@@ -414,9 +412,8 @@ describe("a refused field's box", () => {
   });
 });
 
-/* The harm: a refusal naming several faults said by its first one's code alone, a fault worded on the status line
-   though its box stands on the screen, or the whole answer dropped to the stale-page line for one fault the screen
-   shows no box for, each leaving the person to find by repeated presses what the save refuses. */
+/* The harm: a refusal of several faults said by its first one alone, worded off a box the screen shows, or dropped whole
+   to the stale-page line for one unplaced fault, leaves the person to find by repeated presses what the save refuses. */
 describe("a refusal naming several faults", () => {
   const { field } = COPY.shared;
   const { stale } = COPY.shared.failure;

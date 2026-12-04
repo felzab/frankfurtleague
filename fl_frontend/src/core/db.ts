@@ -6,10 +6,8 @@ import { MongoClient, ServerApiVersion } from "mongodb";
 
 import { mongodbUri } from "./config";
 
-// One bound per stage, each taken again by every attempt the driver retries: a read the store never
-// answers ends after its own socket bound and its retry's checkout. An admin action reads the
-// session in the proxy's slide, its guard and the render after it, so a slow store costs it
-// several times this.
+// One bound per stage, taken again by every attempt the driver retries, so an admin action, reading the session in the
+// proxy's slide, its guard and its render, waits several times this on a slow store.
 const STAGE_BOUND_MS = 3000;
 
 const options = {
@@ -18,29 +16,24 @@ const options = {
     strict: true,
     deprecationErrors: true,
   },
-  // An unreachable store. Tighter than the backend's `SERVER_SELECTION_TIMEOUT_MS`, which only its boot
-  // waits on, where no visitor does.
+  // An unreachable store, bound tighter than the backend's `SERVER_SELECTION_TIMEOUT_MS`, which only its boot waits on.
   serverSelectionTimeoutMS: STAGE_BOUND_MS,
   // A checkout from the pool, which waits out the opening of the connection it hands over: a store
   // that accepts and never answers a handshake.
   waitQueueTimeoutMS: STAGE_BOUND_MS,
-  // One connection's opening and handshake, which the checkout above stops waiting for but the pool
-  // does not: the opening holds one of its two `maxConnecting` slots until this ends. The monitor
-  // times its checks out on it too, so a store whose handshake takes longer reads as down.
+  // One connection's opening and handshake, which holds one of the pool's two `maxConnecting` slots past the checkout's
+  // bound and times the monitor's checks too, so a store whose handshake takes longer reads as down.
   connectTimeoutMS: STAGE_BOUND_MS,
   // Each send and receive on an open connection: a read or a commit the store never answers, and
   // the index build.
   socketTimeoutMS: STAGE_BOUND_MS,
-  // Nothing bounds a transaction whole. The adapter runs one through the driver's `withTransaction`,
-  // which retries a write conflict, and sends again a commit whose answer was lost, for up to 120 s:
-  // no per-stage option shortens that, and the `timeoutMS` the adapter's documentation offers for it
-  // has no effect in this driver. A store answering all but commits holds a sign-in that long.
+  // Nothing bounds a transaction whole: `withTransaction` retries a conflict and resends a lost commit for up to 120 s,
+  // which no stage's option shortens and the adapter's documented `timeoutMS` does not reach in this driver.
 };
 
 /**
- * Where the process holds its one client, under a key from the runtime-wide symbol registry: the server's bundles may
- * each evaluate their own copy of this module, the instrumentation hook's among them, and the boot's repair below must
- * repair the client every copy reads.
+ * Where the process holds its one client, under a runtime-wide symbol, since each server bundle may evaluate its own copy
+ * of this module and the boot's repair below must reach the client every copy reads.
  */
 const CLIENT = Symbol.for("fl.signInStore");
 
@@ -56,11 +49,8 @@ export function signInStore(): MongoClient {
 }
 
 /**
- * Opens the store's client at the boot, its documented use (the driver's `MongoClient.connect`: "generally useful at
- * application boot-time"), and again at the driver's own least interval between two checks of one server until it
- * opens. The driver closes the topology a failed connect built and builds no other on its own, so without this a store
- * down at the boot would fail every operation until a restart; once open, the driver reconnects by itself. Never
- * rejects: each failed attempt goes unlogged, every session read meanwhile logging the same failure.
+ * Opens the store's client at the boot, and again at the driver's least heartbeat interval until it opens, since the
+ * driver builds no topology of its own after a failed connect; it never rejects or logs, each session read logging instead.
  */
 export async function connectSignInStore(): Promise<void> {
   const store = signInStore();

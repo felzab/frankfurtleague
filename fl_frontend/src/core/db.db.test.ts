@@ -15,15 +15,13 @@ const relay = new StoreRelay(mongod);
 closing(() => relay.close());
 const RELAYED_URL = `mongodb://127.0.0.1:${await relay.listen()}/?directConnection=true`;
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 /** Each error line written, its event beside its fields. */
 const errorLines = (): Record<string, unknown>[] =>
   log.lines().flatMap(({ level, message, fields }) => (level === "ERROR" ? [{ event: message, ...fields }] : []));
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real store module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 registerAuthDoubles({
@@ -47,14 +45,13 @@ signInIndexesForTheFile(authIndexes, mongod);
 // What a timer firing late on a loaded machine adds to the bound.
 const LATENESS_MS = 2000;
 
-// The most a visitor waits on one stage, which `fl_frontend/src/core/db.ts` gives every stage alike. Never
-// read off the client: a removed option reads as the driver's 30 s or as none, and so would the bound.
+// The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client,
+// where a removed option reads as the driver's 30 s or as none, and so would the bound.
 const STAGE_BOUND = 3000;
 
 /**
- * What `run` settled with, its failure included, or the case fails at its bound rather than waiting on: an operation
- * whose bound is gone never ends on its own, because the server's heartbeats still pass the relay and the driver's
- * monitor finds nothing wrong.
+ * What `run` settled with, its failure included, or the case fails at its bound, since an operation whose bound is gone
+ * never ends while the server's heartbeats still pass the relay.
  */
 const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): Promise<unknown> =>
   settledWithin(
@@ -64,9 +61,8 @@ const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): 
   );
 
 describe("the sign-in store's client bounds every operation it sends", () => {
-  /* The read every admin request makes twice, in `fl_frontend/src/proxy.ts` and in each guard. The
-     socket's bound ends it, and the read the driver retries then ends at its checkout. A failed read
-     throws rather than reading as no session. */
+  /* The read every admin request makes twice, in the proxy and in each guard, ended by the socket's bound and its retry's
+     checkout, a failed read throwing rather than reading as no session. */
   it("ends a session read the store never answers within its socket's bound and its retry's", async () => {
     const headers = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
 

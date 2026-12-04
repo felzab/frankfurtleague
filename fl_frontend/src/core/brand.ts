@@ -19,9 +19,8 @@ export const VEREIN_NAME = "Frankfurt League e.\u00A0V.";
 export const VEREIN_ADDRESS = "Windmühlstraße 5, 60329 Frankfurt am Main";
 
 /**
- * All four, the two chairs first: any `VORSTAND_JOINTLY` of them represent the association jointly, so a single name
- * would misstate who binds it. Selected on `vorsitz` rather than on the word rendered, one office carrying two gendered
- * spellings.
+ * All four, the two chairs first, since any `VORSTAND_JOINTLY` of them bind the association and a single name would
+ * misstate it, selected on `vorsitz`, since one office carries two gendered spellings.
  */
 export const VORSTAND = [
   { name: "David Daniel Wilbers", amt: "Vorsitzender", vorsitz: true },
@@ -38,8 +37,8 @@ export const VEREINSREGISTER = "Vereinsregister des Amtsgerichts Frankfurt am Ma
 export const SOURCE_URL = "https://github.com/felzab/frankfurtleague";
 
 /**
- * The brand's solid green, `--brand-solid` in `tokens.css`, copied once into TypeScript because neither the web app's
- * manifest nor a mail can resolve a CSS token.
+ * The brand's solid green, the `--brand-solid` token copied once into TypeScript because neither the web app's manifest
+ * nor a mail can resolve a CSS token.
  */
 export const BRAND_SOLID = "#033f11";
 

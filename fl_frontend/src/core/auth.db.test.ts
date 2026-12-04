@@ -25,21 +25,19 @@ import { registrationFor } from "@/test-support/testAuthenticator";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 import type { MongoClient } from "mongodb";
 
-// A replica set.
 const { mongod, closing } = await startReplicaSet();
 
 // The set advertises its container-internal address, which topology discovery would follow and find nothing.
 const MONGO_URL = replicaSetUrl(mongod);
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real store module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 type Method = (...args: unknown[]) => unknown;
 
 const bound = (target: object, value: unknown): unknown => (typeof value === "function" ? (value as Method).bind(target) : value);
 
-/** The client `fl_frontend/src/core/db.ts` built, which the double below stands over. */
+/** The client the real store module built, which the double below stands over. */
 let productionClient: unknown;
 
 /** The first write each collection makes after a request's judgement, held at `barrier`. */
@@ -108,7 +106,6 @@ let gateAnswer: Pick<LookupFixture, "seats" | "barred" | "account"> = { seats: [
 /** The path a person's own erasure posts to, which the library's hook asks before it deletes the account. */
 const ERASURE_PATH = "/api/identity/self/erasure";
 
-/** How many erasures the backend has been asked for. */
 let erasuresAsked = 0;
 
 /** A second administrator, for the account a credential the first holds is enrolled on again. */
@@ -135,7 +132,6 @@ serveBackend(({ path: endpoint, body }) => {
   });
 });
 
-/** Every line the real logger writes since the case began, read off standard output. */
 const log = captureLog();
 
 /** The events of the lines written at `level` since the case began, or since the line `from` counts. */
@@ -416,9 +412,8 @@ describe("an address change carrying the account, against a real database", () =
   });
 });
 
-/* The Mongo adapter turns the holders' `in` on `id` and the deletion's `userId` into ObjectId queries of its own, which
-   the memory store never shows: a query matching nothing would leave every stray passkey signing in, the sweep's count
-   saying it found none. */
+/* The Mongo adapter turns the holders' `in` and the deletion's `userId` into ObjectId queries the memory store never
+   shows, so one matching nothing would leave every stray passkey signing in, the sweep's count saying it found none. */
 describe("the account sweep's passkey step, against a real database", () => {
   /** An account at `email`, holding a passkey where `passkey` is set, signed in by it and by a code. */
   async function accountAt(email: string, passkey: boolean): Promise<void> {

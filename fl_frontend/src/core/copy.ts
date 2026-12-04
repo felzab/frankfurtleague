@@ -12,8 +12,8 @@ export const KONTAKT_SEAT_LONG_FORM = {
 } as const satisfies Record<FLKontaktSeat, string>;
 
 /**
- * The seats one reader holds, as the phrase a page or a mail addresses them by. In the order the backend publishes
- * rather than the argument's: a person holding two seats reads one phrase whichever record the seats came from.
+ * The seats one reader holds as one phrase, in the order the backend publishes, so a person holding two seats reads one
+ * phrase whichever record the seats came from.
  */
 export function seatsText(seats: readonly FLKontaktSeat[]): string {
   return formatList(
@@ -24,14 +24,14 @@ export function seatsText(seats: readonly FLKontaktSeat[]): string {
 }
 
 /**
- * A string the catalogue wrote. Every kit text prop takes this type, so a string typed into a page
- * does not compile; `as Copy` outside this file is the one way round it.
+ * A string the catalogue wrote, which every kit text prop takes, so a string typed into a page does not compile save
+ * through `as Copy`.
  */
 export type Copy = string & { readonly [copyBrand]: true };
 
 /**
- * A record's own data where words stand, such as a club's name or a figure it holds: not the catalogue's words, and
- * marked as data so a string typed into a page has no way into a text slot. Lint refuses a literal inside one.
+ * A record's own data where words stand, such as a club's name, marked as data so a string typed into a page has no way
+ * into a text slot, the lint refusing a literal inside one.
  */
 export type RecordText = { readonly record: string };
 
@@ -58,8 +58,8 @@ type Catalogue<T> = T extends string
 type Runs<R> = { readonly [K in keyof R]: R[K] extends string ? Copy : R[K] };
 
 /**
- * The only assertion to `Copy`: the whole tree is branded at once, so no entry can be left plain. Called anywhere but
- * the catalogue files, it would brand a typed string as the catalogue's.
+ * The only assertion to `Copy`, branding the whole tree at once so no entry stays plain, never called outside the
+ * catalogue files, where it would brand a typed string as the catalogue's.
  */
 export const catalogue = <const T>(tree: T): Catalogue<T> => tree as Catalogue<T>;
 
@@ -100,8 +100,8 @@ export const VERB = {
   next: "Weiter",
   skip: "Überspringen",
   /**
-   * An error card's one act, Next's `retry()`, which draws the failed part again in place. The edge's outage page types
-   * it by hand as a link reloading the page, so a rewording here is made there too.
+   * An error card's one act, Next's `retry()`, which the edge's outage page types by hand as a link reloading the page,
+   * so a rewording here is made there too.
    */
   retry: "Erneut versuchen",
 } as const;
@@ -109,8 +109,8 @@ export const VERB = {
 /** The closed set of button verbs: a button names its act with one of these. */
 export type Verb = keyof typeof VERB;
 
-// The words below compose entries in more than one audience's catalogue under `copy/`. Each is a plain string, which
-// no text slot takes: a page reads the entry built of it.
+// The words below compose entries in several audiences' catalogues, each a plain string no text slot takes, so a page
+// reads the entry built of it.
 
 // The glossary's spelling.
 export const K_O_RUNDE = "K.-o.-Runde";
@@ -123,9 +123,8 @@ export const SCHIEDSRICHTER = "Schiedsrichter";
 export const PRIVACY_NOTICE = "Datenschutz";
 
 /**
- * Each reason an editor's fields can stand locked for, as its lock line says it after „Gesperrt“, in the order the
- * line says them. Each is as short as its meaning allows: the line never wraps, and the longest pair, „Gesperrt seit
- * Saisonbeginn und durch Spielplan.“, fills most of a 360-px phone's line.
+ * Each reason an editor's fields can stand locked for, after „Gesperrt“ in the lock line's order, each as short as its
+ * meaning allows, since the line never wraps and the longest pair fills most of a 360-px phone's line.
  */
 export const LOCK = {
   /**
@@ -168,7 +167,7 @@ export const AFTER = "Neu";
 export const ACCOUNT_ERASED = "Konto gelöscht";
 
 /**
- * A wait a sentence states, in the unit its bound is published in. Each figure is a literal, so a bound that moves fails
+ * A wait a sentence states, in the unit its bound is published in, each figure a literal, so a bound that moves fails
  * the type check here rather than printing a wrong plural.
  */
 export type Wait = { readonly hours: 24 } | { readonly days: 7 };
@@ -180,11 +179,8 @@ export const waitWords = (wait: Wait) =>
     : { span: boundBy(formatNumber(wait.days), "Tage"), after: `nach ${boundBy(formatNumber(wait.days), "Tagen")}` };
 
 /**
- * „15 Tagen“, „16 Jahren“: a number and its unit joined by a no-break space, so a line never parts them. That and an
- * abbreviation's own spaces, „Art. 6 Abs. 1“, are the only spaces the catalogue binds: a preposition or an article
- * before a value, „nach 15 Tagen“, „für die Saison 2027“, breaks as any words do. A value holding a space of its own
- * comes bound: a season's name as `saisonNameBound`, and a short instant, whose date and time `formatInstantShort`
- * binds. A mail's subject joins nothing: it is one header line, which a mail program shows and searches as typed.
+ * A number and its unit, „15 Tagen“, joined by a no-break space, the only binding besides an abbreviation's own spaces,
+ * so a preposition before a value breaks as words do and a mail's subject, searched as typed, binds nothing.
  */
 export const boundBy = (...parts: string[]) => parts.join("\u00A0");
 

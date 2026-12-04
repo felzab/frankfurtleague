@@ -25,19 +25,8 @@ export type ScopeWording = {
 const PRIVACY_NOTICE = ROUTES.privacyNotice.path();
 
 /**
- * Every consent wording a stored record can name, keyed by the label its evidence stamps as `text_version`. A record
- * proves what its person was shown only while its label's words stay as they were, so different words are a new label
- * beside the old, never an edit of one, and a test fails an entry reworded in place. Each entry spells
- * its words out whole, a line two entries share included, so no edit to one reaches another.
- *
- * Outside `COPY` and `SERVER_COPY`, whose entries the copy standard rewords freely. A label's month is the month its
- * words go live, which the deploy first serving them sets.
- *
- * A rewording adds the new label here beside the old and moves the choice's current `Literal` on the backend onto it,
- * which a press then names alone. A kind's press fields also name every label its stored records may cite, so the
- * same change splits the two: the old label joins `FLEinwilligungTextVersion`, and `cite_their_kind` reads each kind's
- * labels from a set naming the old beside the current rather than off the press fields, or every read of a record
- * stamped under the old words is refused.
+ * Every consent wording a stored record can name, each spelled out whole under the label its evidence stamps, since a
+ * record proves what its person was shown only while its words stand: new words are a new label, dated the month they go live.
  */
 export const CONSENT_WORDINGS = {
   "2026-11-whatsapp-1": {
@@ -80,14 +69,12 @@ export const CONSENT_WORDINGS = {
       ".",
     ],
   },
-  // Every label the backend's `Literal`s admit, and no other: a label the backend accepts without words here, or words
-  // under a label it refuses, fails the type check.
+  // Every label `FLEinwilligungTextVersion` admits and no other, where a rewording keeps the old label, as in the set
+  // `cite_their_kind` reads, or every record stamped under the old words is refused.
 } as const satisfies Readonly<Record<FLEinwilligungTextVersion, SwitchWording | ScopeWording>>;
 
-// The labels each kind of record's press names, one per choice: each choice's current wording, the one label the
-// request schema admits, a withdrawal's included, so a press from a page drawn before a rewording is refused once and
-// answered as a stale page. Checked against the backend's request schemas, so a rewording that moves a label there and
-// leaves it here fails the type check rather than refusing every press from the page.
+// Each choice's current label, the one the backend's request schema admits, so a press from a page drawn before a
+// rewording is answered as a stale page, and a label moved there alone fails the type check here.
 export const SEAT_TEXT_VERSIONS = { scope: "2026-11-whatsapp-1", media: "2026-11-media-1" } as const satisfies FLSeatTextVersions;
 export const SPIELER_TEXT_VERSIONS = { scope: "2026-11-name-kader-1", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
 export const SCHIEDSRICHTER_TEXT_VERSIONS = {

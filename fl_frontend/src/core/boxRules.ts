@@ -5,10 +5,8 @@ import { z } from "zod";
 import type { Copy } from "./copy";
 
 /**
- * What the browser's pass holds one box to, as its lane's input states it: whether the box may stay empty, its
- * length, the patterns its text meets one of, and its figure's bounds, with the example its „Format: …“ message
- * names. Plain data, so a server page hands it to the form, which the input's schema never reaches. Each rule is
- * never stricter than the input: where the input takes a value several ways, the box takes the loosest of them.
+ * What the browser's pass holds one box to, as plain data a server page hands the form, never stricter than the input:
+ * where the input takes a value several ways, the box takes the loosest of them.
  */
 export type BoxRule = {
   readonly required?: true;
@@ -79,9 +77,7 @@ function boxesUnder(schema: z.core.$ZodType, key: string, into: Map<string, z.co
 }
 
 /**
- * Every box an input holds, by its key, with the schemas judging it: an object's fields, each union's options' among
- * them, and a list as one box, a list of records adding each record's fields for every row, `*` standing for each.
- * An object is no box of its own, its fields being the boxes. It walks the schemas' definitions, as Zod documents for a
+ * Every box an input holds, by its key, with the schemas judging it, walked by their definitions as Zod documents for a
  * library inspecting a schema (zod.dev, "For library authors").
  */
 export function boxesOf(input: z.core.$ZodType): Boxes {
@@ -170,9 +166,8 @@ function shapeRules(shapes: readonly Shape[]): Omit<BoxRule, "required" | "examp
 const EMPTY: readonly unknown[] = ["", null, []];
 
 /**
- * A box's rule, from the schemas judging it, the loosest where several do: required where no empty value passes,
- * whichever a box of its kind posts, and its text's or figure's rules as JSON Schema states them, Zod's own reading
- * of its checks (zod.dev, "JSON Schema"), which reads a preprocess's rule past its transform.
+ * A box's rule from the schemas judging it, the loosest where several do, read through Zod's own JSON Schema
+ * (zod.dev, "JSON Schema"), which reads a preprocess's rule past its transform.
  */
 function ruleOf(schemas: readonly z.core.$ZodType[], example: Copy | undefined): BoxRule {
   const [first, ...more] = schemas;
@@ -188,10 +183,7 @@ function ruleOf(schemas: readonly z.core.$ZodType[], example: Copy | undefined):
   };
 }
 
-/**
- * Every box's rule an input states, by its key, with the example a box's message names: what the browser's pass judges
- * before anything is sent. A box no rule holds is left out.
- */
+/** Every box's rule an input states, by its key, with the example its message names, a box no rule holds left out. */
 export function rulesOf(boxes: Boxes, examples: Readonly<Record<string, Copy | undefined>> = {}): BoxRules {
   return Object.fromEntries(
     [...boxes].flatMap(([key, schemas]) => {

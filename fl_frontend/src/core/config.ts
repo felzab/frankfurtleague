@@ -18,10 +18,7 @@ const INTERNAL_API_KEY = z
 
 const DEFAULT_SECRETS_DIR = "/run/secrets";
 
-/**
- * One file name serves the host and the container, so the database login carries this service's prefix: the backend
- * holds another.
- */
+/** One file name serves the host and the container, so the database login carries this service's prefix, the backend's another. */
 const SECRET_FILES = {
   MONGODB_URI: "frontend_mongodb_uri",
   AUTH_SECRET: "auth_secret",
@@ -66,9 +63,8 @@ function readSecretFiles(directory: string): { values: Partial<Record<SecretKey,
   for (const [key, file] of Object.entries(SECRET_FILES) as [SecretKey, string][]) {
     const path = join(directory, file);
     try {
-      // `trim()`, and the backend Python's `strip()`: the two part at U+FEFF, U+001C-U+001F and
-      // U+0085, and a shared key's alphabet refuses each on the side keeping it, so the services
-      // never hold two keys in silence.
+      // `trim()` and the backend's `strip()` part at U+FEFF, U+001C-U+001F and U+0085, and a shared key's alphabet refuses
+      // each on the side keeping it, so the services never hold two keys in silence.
       values[key] = UTF8.decode(readFileSync(path)).trim();
     } catch (error) {
       if (failureName(error) !== "ENOENT") unreadable.push(`${path} (${failureName(error)})`);
@@ -111,8 +107,8 @@ function refuseUnreadableSecretFiles(unreadable: readonly string[]): never {
   refuse([{ event: "system.files_unreadable", sentence: "Unreadable secret files", field: "files", names: unreadable }]);
 }
 
-// Names only: an issue's message, or its `input` under `reportInput`, can quote a rejected value,
-// which a container log must never hold. An empty path refuses the whole object.
+// Names only, since an issue's message or its `input` can quote a rejected value a container log must never hold, and
+// an empty path refuses the whole object.
 function failingVariableNames(issues: readonly z.core.$ZodIssueBase[]): string[] {
   return [...new Set(issues.map(({ path }) => (path.length > 0 ? String(path[0]) : "<unknown>")))].sort();
 }
@@ -133,25 +129,22 @@ const PRODUCTION_ONLY_REQUIRED = [
 const TURNSTILE_TEST_KEY = /^\dx0+[A-Z]{2}$/;
 
 /**
- * The published secret that passes the token its paired site key mints and refuses every real one. Read
- * wherever no secret file was handed over, which production refuses, so no other deployment needs one.
+ * The published secret that passes its paired site key's token and refuses every real one, read wherever no secret file
+ * was handed over, which production refuses, so no other deployment needs one.
  */
 const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
 
-// A name without a default refuses the boot where it is misspelled or missing, which fails the deploy, so
-// no shipped value serves in its place. Bound to a name rather than written inside the call: the
-// validation reads each variable off its keys.
+// A name without a default refuses a boot where it is misspelled or missing, so no shipped value serves in its place,
+// and the object stands apart from the call, since the validation reads each variable off its keys.
 const environment = {
-  // Declared, never inferred: `AUTH_URL`'s refinement below records that the local stack sets a
-  // production host too, and an origin test would call a staging box production. The mailer sends on
-  // this value alone.
+  // Declared, never inferred, since the local stack sets a production host too and an origin test would call a staging
+  // box production; the mailer sends on this value alone.
   APP_ENV: z.enum(APP_ENVIRONMENTS),
 
   API_URL: z.url(),
 
-  // A stray http:// here ships a session cookie in plaintext: the sign-in library reads this value's
-  // scheme and gives the cookie the `__Host-` name prefix and the `secure` attribute together or
-  // neither. Gated on the host, not NODE_ENV: the local stack sets it to production too.
+  // A stray http:// ships the session cookie in plaintext, as the library sets `__Host-` and `secure` by this scheme,
+  // gated on the host rather than NODE_ENV, which the local stack sets to production too.
   AUTH_URL: z.url().refine((raw) => {
     const { protocol, hostname } = new URL(raw);
     return protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1";
@@ -160,8 +153,8 @@ const environment = {
   // Empty, so read as unset, in a build handed no version.
   APP_VERSION: z.string().min(1).optional(),
 
-  // On while the stored data is changed by hand, in a restore or a migration: no pass is armed and no write's drain
-  // sends, so nothing acts on that data before the steps judging it have run. Off where the server sets nothing.
+  // On while the stored data is changed by hand, in a restore or a migration, so no pass or drain acts on that data
+  // before the steps judging it have run.
   RESTORE_HOLD: z
     .string()
     .transform((value) => value.toLowerCase())
@@ -178,14 +171,12 @@ const fromFiles = {
   // The library's own floor, which it only warns below, so a short value signs every admin session
   // behind a deploy nothing turned red.
   AUTH_SECRET: z.string().min(32),
-  // Optional here and demanded below under `production` alone: what keeps a send off another
-  // deployment is `APP_ENV`, never this being absent. Never empty, the demand testing for absence
-  // alone.
+  // Demanded below of production alone, since `APP_ENV` keeps a send off another deployment, never this being absent,
+  // and never empty, since the demand tests for absence alone.
   AUTH_RESEND_KEY: z.string().min(1).optional(),
 
-  // Stricter than `standardwebhooks`, which verifies with the prefix or without it: refusing at boot beats a 400
-  // the provider retries for thirty-two hours before disabling the endpoint. Demanded of production
-  // alone, the one deployment the provider sends its events to.
+  // Stricter than `standardwebhooks`, which takes the secret with or without its prefix, since a boot refusal beats a 400
+  // the provider retries for thirty-two hours; demanded of production alone, the one deployment it sends events to.
   RESEND_WEBHOOK_SECRET: z
     .string()
     .startsWith("whsec_", "the signing secret Resend shows on the webhook's detail page starts with whsec_")
@@ -197,14 +188,14 @@ const fromFiles = {
 
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 
-  // The monitor's own address, whose token is the credential: anyone holding it reports the passes. Demanded of
-  // production alone, the one stack the monitor watches; absent anywhere else, no pass pings.
+  // The monitor's own address, whose token lets anyone holding it report the passes, demanded of production alone, the
+  // one stack the monitor watches.
   BETTERSTACK_HEARTBEAT_URL: z.url({ protocol: /^https$/ }).optional(),
 } satisfies Record<SecretKey, z.ZodType>;
 
 /**
- * Handed the AUTH_URL the environment holds as it was set. Each issue added here carries a `path`, so the refusal
- * names the file to go and write rather than `<unknown>`.
+ * Handed the AUTH_URL the environment holds as it was set, each issue added here carrying a `path`, so the refusal names
+ * the file to go and write rather than `<unknown>`.
  */
 const schemaBeside = (authUrl: string | undefined) =>
   z
@@ -236,10 +227,8 @@ const schemaBeside = (authUrl: string | undefined) =>
 type Validated = z.output<ReturnType<typeof schemaBeside>>;
 
 /**
- * The input the schema reads: each setting the environment names, and the secret files' values over them. An empty
- * variable reads as unset, as the backend's `env_ignore_empty` reads it: an image built without an argument carries its
- * `ENV` as the empty string, which Docker cannot leave unset. The files alone give a secret: a variable of the same
- * name, standing in for a missing file, would hand a credential `docker inspect` prints to a boot that should refuse.
+ * The input the schema reads: an empty variable as unset, as the backend's `env_ignore_empty` reads one Docker cannot leave
+ * unset, and a secret from its file alone, never a variable `docker inspect` prints passing a boot that should refuse.
  */
 function inputOf(variables: Readonly<Record<string, string | undefined>>, files: Readonly<Partial<Record<SecretKey, string>>>) {
   return {
@@ -249,9 +238,8 @@ function inputOf(variables: Readonly<Record<string, string | undefined>>, files:
 }
 
 /**
- * The boot's judgement of its settings and its secret files' values, together: the production demand reads `APP_ENV`
- * beside the files, and a boot refusing both kinds prints both lines before it throws `BootRefusal`. Handed the
- * environment and the files' values, it reads nothing else.
+ * The boot's judgement of its settings and its secret files together, since the production demand reads `APP_ENV`
+ * beside the files and a boot refusing both kinds prints both lines before it throws.
  */
 export function judgedSettings(
   variables: Readonly<Record<string, string | undefined>>,
@@ -270,7 +258,8 @@ const skipValidation = process.env.SKIP_ENV_VALIDATION === "true";
 const secrets = readSecretFiles(process.env.SECRETS_DIR ?? DEFAULT_SECRETS_DIR);
 if (!skipValidation && secrets.unreadable.length > 0) refuseUnreadableSecretFiles(secrets.unreadable);
 
-// Skipped, the input itself, unvalidated and undefaulted: the image's builder and the test runner hold none of these values.
+// Skipped, the input itself, unvalidated and undefaulted: the image's builder holds none of these values, and a test run
+// withholds the store's address.
 const validated = skipValidation ? (inputOf(process.env, secrets.values) as unknown as Validated) : judgedSettings(process.env, secrets.values);
 
 type Settings = Readonly<Pick<typeof validated, keyof typeof environment>>;

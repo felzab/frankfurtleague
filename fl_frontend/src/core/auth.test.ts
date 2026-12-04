@@ -51,9 +51,8 @@ const DB_DOUBLE = {
 /** One adapter operation, recorded under the model it was asked about. */
 const operationOf = (key: string, args: unknown[]): string => `${key} ${String((args[0] as { model?: unknown } | undefined)?.model ?? "")}`;
 
-/* The memory store under the real `auth/library.ts`, recording what the module handed the adapter's factory,
-   and each operation on the adapter while a case holds `operations` open: what an answer's timing
-   is made of. Each operation a case refuses fails as the store's own failure. */
+/* The memory store under the real library, recording its factory's arguments and, while a case holds `operations` open,
+   each operation, which an answer's timing is made of; one a case refuses fails as the store's own failure. */
 const ADAPTER_DOUBLE = {
   mongodbAdapter: (db: unknown, config?: { client?: unknown }) => {
     adapterCalls.pairs.push({ db, config });
@@ -94,9 +93,8 @@ const ADAPTER_DOUBLE = {
 
 const API_ORIGIN = "http://backend.test";
 
-/* The code is caught on its way out rather than off the store: `storeOTP: "encrypted"` means the
-   stored value is not the code, and a `sendVerificationOTP` double would replace the send gate this
-   file is checking with itself. */
+/* The code is caught on its way out, since the store holds it encrypted and a `sendVerificationOTP` double would replace
+   the send gate this file checks with itself. */
 doubleNextRequest();
 const { sent, owed, answerWith } = registerAuthDoubles({
   core: {
@@ -457,9 +455,8 @@ describe("what the mounted HTTP surface answers", () => {
     assert.ok(!JSON.stringify(body).includes(row.token), "the served session carries the cookie's own value");
   });
 
-  /* The hole the allowlist exists for: a holder of the mailbox alone reaches a code-borne session,
-     and these three read, rename and delete the administrator's only passkey behind a bare session
-     middleware -- no freshness, no factor. */
+  /* The hole the allowlist exists for: a mailbox's holder alone reaches a code-borne session, and these three read, rename
+     and delete the administrator's only passkey behind a bare session middleware, judging no freshness and no factor. */
   it("refuses all three passkey management routes to a code-borne session, leaving the passkey standing", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     // The caller's own row, so ownership and the lookup both pass: a wrong id answers 404 for its
@@ -483,9 +480,8 @@ describe("what the mounted HTTP surface answers", () => {
     expect(store.passkey, "a route the allowlist refuses still reached the passkey rows").toStrictEqual([held]);
   });
 
-  /* The library answers its code sign-in with the session's token, the cookie's own value, and writes a name or an
-     image it is handed onto a first sign-in's account: the page's client sends neither, so a request that does is
-     refused before the code is spent. */
+  /* The library answers its code sign-in with the cookie's own value and writes a name or an image it is handed onto a
+     first sign-in's account, so a request sending either, which the page's client never does, is refused unspent. */
   it("signs a code in over HTTP answering no token, and refuses a body naming more than the address and the code", async () => {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
     const otp = lastMailedCode(sent, ADMIN_EMAIL);
@@ -504,10 +500,8 @@ describe("what the mounted HTTP surface answers", () => {
     expect(verified.headers.getSetCookie().join(";")).toContain(minted.token);
   });
 
-  /* A post from another site of the sender's own code, carrying no cookie, would sign the visiting browser in to the
-     sender's account. The library's origin check reads only a request carrying a cookie, so what holds it is the body:
-     a page of another site sends without a CORS preflight only the three content types below, and the code check
-     takes JSON alone, which a preflight this origin grants nobody would have to admit. */
+  /* A cross-site post of the sender's own code, carrying no cookie for the origin check to read, would sign the visitor in
+     to the sender's account, so the check takes JSON alone, which another site cannot send without a CORS preflight. */
   it.each(["application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "text/plain"])(
     "refuses a cross-site post of a code as %s, carrying no cookie, minting no session",
     async (contentType) => {
@@ -563,8 +557,8 @@ describe("what the mounted HTTP surface answers", () => {
     }
   });
 
-  /* Left writable, this field is one `fetch` from any session to a factor it never presented. The
-     route is now refused on both arms, so what drives `input: false` is the case below. */
+  /* Left writable, this field is one `fetch` from any session to a factor it never presented, and the in-process arm is
+     what holds its `input: false`. */
   it("refuses the route that would stamp a session's own factor, on both arms, and leaves the stamp standing", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     const headers = new Headers({ ...ORIGIN, cookie });
@@ -589,9 +583,8 @@ describe("what the mounted HTTP surface answers", () => {
 
     expect(new Set(classified).size, "a path was placed in more than one set").toBe(classified.length);
     expect([...mountedMethods.keys()].sort()).toStrictEqual([...classified].sort());
-    // Three endpoints have no path of their own, which the router never registers: the library's one,
-    // and the code plugin's server-only mint and read. A fourth would be a new server-only surface
-    // nobody had looked at.
+    // Three endpoints have no path, the library's one and the code plugin's server-only mint and read, so a fourth would be
+    // a new server-only surface nobody had looked at.
     expect(mountedEndpoints.length - mountedMethods.size).toBe(3);
   });
 });
@@ -1244,9 +1237,8 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.length, "a named enrolment still wrote a row").toBe(1);
   });
 
-  /* The net refuses ahead of the plugin's own fresh-session middleware, which is mounted only while
-     `registration.requireSession` keeps its default: leaning on it would put this arm's refusal
-     inside an option somebody could unset. */
+  /* The net refuses ahead of the plugin's fresh-session middleware, mounted only while `registration.requireSession` keeps
+     its default, so this arm's refusal rests on no option somebody could unset. */
   it("refuses an enrolment carrying no readable session at all", async () => {
     const answer = await overHttp("/passkey/generate-register-options");
 
@@ -1276,9 +1268,8 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
 });
 
 describe("what a finished ceremony hands back to the page", () => {
-  /* The plugin answers each verify endpoint with the session row it minted, `token` and all, which
-     is the cookie's own value: a script reading that body would hold the credential the browser
-     never gets to see. */
+  /* The plugin answers each verify endpoint with the session row it minted, its `token` the cookie's own value, which a
+     script reading that body would hold though the browser never shows it. */
   it("answers the assertion that it signed in, without the session it minted, the cookie riding the response", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     store.passkey.push({ ...aPasskeyFor(row.userId), credentialID: CREDENTIAL_ID, publicKey: COSE_KEY.toString("base64") });
@@ -1757,11 +1748,8 @@ describe("what the code costs an address holding nothing", () => {
 /** An address the store holds no account for and the gate mails nothing: the stranger arm below. */
 const STRANGER_EMAIL = "niemand@example.org";
 
-/*
- Every answer a typed code can get, compared over an address holding an account and one holding
- none, and the store operations each made, which are what its
- timing is made of.
-*/
+/* Every answer a typed code can get, over an address holding an account and one holding none, with the store operations
+   each made, which its timing is made of. */
 describe("what a typed code is answered, with an account and without", () => {
   /** The answer a guess of `otp` gets for `email`, and the store operations it cost. */
   async function guessed(email: string, otp: string): Promise<{ answer: Refusal; operations: readonly string[] }> {
@@ -1843,9 +1831,8 @@ describe("the browser a code is checked in", () => {
     return otp;
   }
 
-  /* A try from a browser that never asked for the code would let anyone who knows the address guess at its person's
-     codes with no ask of their own, which mails nobody and spends no hour: refused before the plugin reads the code, a
-     right one included. */
+  /* A try from a browser that never asked would let anyone knowing the address guess its codes with no ask, mailing nobody
+     and spending no hour, so it is refused before the plugin reads the code, a right one included. */
   it("refuses a right code from a browser that did not ask for it, minting nothing", async () => {
     const otp = await mailedCode();
     const sessions = store.session.length;

@@ -21,10 +21,7 @@ const WORDS = SERVER_COPY.addressChange;
 /** Both mails of the person's own change state the link's lifetime, which the backend refuses past. */
 const LINK_VALID: Paragraph = [SERVER_COPY.mail.linkValidFor(ADDRESS_CHANGE_VALID_HOURS)];
 
-/**
- * The link to the new address, asking only whether the mailbox is theirs. It names no record, the change moving every
- * one.
- */
+/** The link to the new address, asking only whether the mailbox is theirs and naming no record, the change moving every one. */
 export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData, { origin, token }: MailLink): Mail {
   // One wording for the mail's subject, its button and the title of the page the button opens.
   const subjectLine = COPY.shared.withObject(COPY.shared.emailAddress, "confirm");
@@ -54,8 +51,8 @@ export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData
 }
 
 /**
- * The mail to the address on file. It names no new address, which the page its link opens shows: the change may be
- * somebody else's mistake or a pretext, and a mail travels further than the page it links.
+ * The mail to the address on file, naming no new address, since the change may be somebody else's mistake or a pretext
+ * and a mail travels further than the page it links.
  */
 export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNoticeData, { origin, token: stopToken }: MailLink): Mail {
   // The person's own change asks the address on file first: its link confirms or declines the change.
@@ -90,8 +87,8 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
 }
 
 /**
- * The completion notice: no control and no new address. The way to repudiate the change (NIST SP 800-63B-4:
- * "clear instructions, including contact information") is the security audience's own last line.
+ * The completion notice, with no control and no new address, the security audience's own last line being the way to
+ * repudiate the change (NIST SP 800-63B-4: "clear instructions, including contact information").
  */
 export function buildAddressChangeEffectiveEmail({ instant }: FLAddressChangeEffectiveData, { origin }: MailOrigin): Mail {
   const { subject, lead } = SERVER_COPY.mail.addressChange.effective;
@@ -104,10 +101,7 @@ export function buildAddressChangeEffectiveEmail({ instant }: FLAddressChangeEff
   };
 }
 
-/**
- * The new mailbox's notice that a confirmed change did not take effect at its time. No reason: the holder of the
- * address may be a stranger.
- */
+/** The new mailbox's notice that a confirmed change did not take effect, giving no reason, since its holder may be a stranger. */
 export function buildAddressChangeDiscardedEmail(_data: FLAddressChangeDiscardedData, { origin }: MailOrigin): Mail {
   const { subject, lead } = SERVER_COPY.mail.addressChange.discarded;
   return {

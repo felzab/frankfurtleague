@@ -13,10 +13,8 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 import type { TeamValues } from "@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamValues";
 import type { ReactElement } from "react";
 
-/* A form posts FormData under each box's `name`, a string `tsc` reads against nothing and every unit test of a lane
-   passes an object to, so a name meeting no key loses its value at the parse with every check green. Each case posts
-   what its form posts, under the form's own names, through the real action, and reads the one request the backend
-   took: a box whose name meets no key is a value missing from it, or the action's refusal of a key nothing posted. */
+/* A form posts each box under its `name`, which `tsc` reads against nothing and a lane's unit test passes as an object,
+   so a name meeting no key loses its value at the parse with every check green. */
 const backend = serveBackend();
 const { arriveAs, store } = signedInRequest();
 
@@ -28,7 +26,6 @@ function takes(...requests: readonly Takes[]): void {
   backend.answerWith(({ method, path: endpoint }) => requests.find(([taken, at]) => taken === method && at === endpoint)?.[2]);
 }
 
-/** Every request the case sent, as its method, endpoint and body. */
 const requestsSent = () => backend.sent.map(({ method, path: endpoint, body }) => [`${method} ${endpoint}`, body]);
 
 /** Every box under `root` by its name: an unpicked radio group posts nothing though its name stands. */
@@ -71,7 +68,7 @@ function everyBoxTyped(names: readonly string[], typed: Readonly<Record<string, 
   assert(untyped.length === 0, `the case types nothing into ${untyped.join(", ")}: give each a value`);
 }
 
-/** What a confirmation page carries beside its boxes: `kit/OneShot.tsx`'s act and token, and the page's labels. */
+/** What a confirmation page carries beside its boxes: the one-shot form's act and token, and the page's labels. */
 const CARRIED = ["act", "token", "text_versions.scope", "text_versions.media"] as const;
 
 /** The carried values of a confirmation's main act, under the labels `versions` names. */
@@ -117,8 +114,8 @@ describe("each form's posted names meet its lane's keys", () => {
     everyBoxTyped(names, typed);
     takes(["POST", "/schiedsrichter", { confirmation: { email: "erika@example.org" } }]);
 
-    // The dialog is behind the passkey touch, which posts the page's holder beside its boxes (`Dialog`'s `touch`). The
-    // note names the mailbox the link went to, in wording from a catalogue this core test may not import.
+    // The touched dialog posts the page's holder beside its boxes, and its note names the mailbox in a catalogue's wording
+    // this core test may not import.
     const touched = formOf([...names, "holder"], { ...typed, holder: ADMIN_EMAIL });
     expect(await createSchiedsrichter(touched)).toStrictEqual({
       ok: true,
@@ -240,7 +237,7 @@ describe("each form's posted names meet its lane's keys", () => {
     ]);
   });
 
-  // `media` renders once a birthdate stands; `act` and `token` are `kit/OneShot.tsx`'s carry.
+  // `media` renders once a birthdate stands.
   it("loses no box of the referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
@@ -320,8 +317,8 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([]);
   });
 
-  // The application's boxes post dotted names `applicationOf` reads by string, its own parse seeing a nested body, and an
-  // optional box meeting no key turns into a silent null. A digit string survives both its text and its figure's reading.
+  // The application posts dotted names `applicationOf` reads by string, so an optional box meeting no key turns silently
+  // null; a digit string survives both its text's and its figure's reading.
   it.each([
     ["a new school's", []],
     ["a listed school's", [{ id: "team", name: "Schule" }]],
@@ -406,9 +403,8 @@ describe("each form's posted names meet its lane's keys", () => {
       );
     });
 
-    /* No journey writes a club's Trainer, whose „Übernimmt zugleich“ is optional: renamed, the write answers saved and
-       keeps the stored claim. The dialog is behind the passkey touch, which this case does not drive, so it posts the
-       dialog's boxes beside the page's carry and the touch's holder. */
+    /* No journey writes a club's Trainer, whose optional „Übernimmt zugleich“, renamed, would answer saved and keep the
+       stored claim; the touch goes undriven, so the case posts the boxes beside the page's carry and the holder. */
     it("loses no box of „Sitz bearbeiten“", async () => {
       const { writeSeat } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamActs");
       const { TeamEditor } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor");
@@ -463,8 +459,8 @@ describe("each form's posted names meet its lane's keys", () => {
       ]);
     });
 
-    /* No journey writes an application's seat. Its page is a server page drawing the seat's own dialog, whose boxes are
-       all it posts beside the page's carry and the touch's holder. */
+    /* No journey writes an application's seat, whose server page draws the seat's own dialog, posting its boxes beside the
+       page's carry and the touch's holder. */
     it("loses no box of an application's „Sitz bearbeiten“", async () => {
       const { writeBewerbungSeat } = await import("@/app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/seatActs");
       const { SeatActs } = await import("@/features/teams/SeatActs");
