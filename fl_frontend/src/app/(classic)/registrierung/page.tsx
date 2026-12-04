@@ -14,7 +14,7 @@ import { ConsentLine } from "@/kit/ConsentLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
-import { LINK_INVALID } from "../confirm/ends";
+import { LINK_INVALID_PAGE } from "../confirm/ends";
 import { endOf, readInvitation } from "./invitation";
 import { RegistrierungFields } from "./RegistrierungFields";
 import { submitRegistrierung } from "./submitRegistrierung";
@@ -30,8 +30,6 @@ export async function generateMetadata(): Promise<Metadata> {
 const WORDS = SERVER_COPY.registrierung;
 
 const SUBMIT = COPY.shared.withObject(COPY.page.registrierung, "submit");
-
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 
 /** The notice's id, which describes the send: the page holds one form. */
 const NOTICE_ID = "registrierung-notice";
@@ -55,10 +53,10 @@ export default function RegistrierungPage() {
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
   const view = await runWithIncomingTrace(() => readInvitation(token));
-  if (view === null) return INVALID;
+  if (view === null) return LINK_INVALID_PAGE;
 
   const end = endOf(view);
   if (end !== null) return { state: "end", ...end };
