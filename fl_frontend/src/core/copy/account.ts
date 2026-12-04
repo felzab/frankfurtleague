@@ -1,7 +1,7 @@
-import { ACCOUNT_ERASED, boundBy, catalogue, PRIVACY_NOTICE, seatsText, textOf, waitWords } from "../copy";
+import { ACCOUNT_ERASED, boundBy, catalogue, PRIVACY_NOTICE, seatsText, textOf } from "../copy";
 import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 
-import type { Copy, RecordText, Wait, Words } from "../copy";
+import type { Copy, RecordText, Words } from "../copy";
 import type { FLKontaktSeat } from "../generated/client/types";
 
 // The pending change's opening, before its new address.
@@ -37,8 +37,6 @@ export const ACCOUNT_COPY = catalogue({
     /** The step the change waits on lapsed; the hourly pass ends it. */
     lapsed: "Die Änderung ist abgelaufen.",
     stop: "Änderung stoppen",
-    /** A holder's own change, which waits whole. */
-    holderWait: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem beide Adressen sie bestätigt haben.`,
   },
   erasure: {
     // What outlives an erasure is the privacy notice's to list, never this sentence's.

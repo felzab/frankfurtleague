@@ -37,7 +37,7 @@ export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData
       subjectLine,
       origin,
       paragraphs: [
-        holder === null ? [WORDS.new.question] : [WORDS.new.question, ACCOUNT_COPY.address.holderWait(HOLDER_WAIT[holder])],
+        holder === null ? [WORDS.new.question] : [WORDS.new.question, SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder])],
         LINK_VALID,
       ],
       button,
@@ -69,7 +69,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
       paragraphs: [
         [
           WORDS.previous.question,
-          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : ACCOUNT_COPY.address.holderWait(HOLDER_WAIT[holder]),
+          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder]),
         ],
         LINK_VALID,
       ],

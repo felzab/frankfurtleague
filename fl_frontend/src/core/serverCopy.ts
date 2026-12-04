@@ -455,6 +455,8 @@ export const SERVER_COPY = catalogue({
     addressChange: {
       /** The address on file's request opens on the page's question; the subject is its button's act. */
       previousEffect: "Sie gilt, sobald beide Adressen sie bestätigt haben.",
+      /** A holder's own change, which waits whole, in both of its mails. */
+      holderWait: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem beide Adressen sie bestätigt haben.`,
       /** To the replaced address, around the moment, set semibold. */
       effective: {
         subject: "E-Mail-Adresse geändert",
