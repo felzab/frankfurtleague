@@ -86,7 +86,7 @@ wraps and takes a second line, which moves what stands below it.
 | Navigation label        | 1 to 2 words                                                    | a noun                                                                                                                            |
 | Page or section heading | 4 words                                                         | a noun phrase, or the one act a page exists for („Anmelden“), no full stop; a sentence is a status or a consequence               |
 | Field label             | 3 words                                                         | a noun, no colon                                                                                                                  |
-| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Team anlegen“)                                              |
+| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
 | Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
 | Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
 | Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
@@ -105,6 +105,13 @@ wraps and takes a second line, which moves what stands below it.
 | Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
+
+A button says „anlegen“ where its act makes a thing that then has a page of its own, such as a
+season, a venue, a referee, a Spielplan or a link, and „eintragen“ where it writes an entry into
+something that exists, such as a club into a season, a ban onto the Sperrliste, a Zusage into a
+fixture or a goal into a report. A control that only opens, folds out or leads on, such as „Filter“,
+„Mehr“, „Fertig“, „Alle anzeigen“ or „Weitere 50 laden“, takes a plain word and no verb of the
+catalogue's set.
 
 Help text is a field description, a box description, one ⓘ per section or a callout, and text the
 reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
