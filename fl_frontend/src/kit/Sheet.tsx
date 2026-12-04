@@ -13,7 +13,7 @@ import type { ReactElement, ReactNode } from "react";
 
 /**
  * The bottom sheet itself, a column so the content takes what the handle leaves: at the whole height React Aria sets,
- * it never counts as wholly in view, which is what lets it scroll, and a long list's end could not be reached.
+ * it never counts as wholly in view, the one state in which it scrolls, so a long list's end could not be reached.
  */
 export function SheetFrame({
   label,
