@@ -226,8 +226,7 @@ export const saveSpiel = action({
     } catch (failed) {
       if (!refusedToDelete(failed)) throw failed;
       const question = await questionOf(await spielePatchSpiel(id, sent, { dry_run: true }));
-      // The result the write refused to delete, or a match it names, gone since, a race between two writes: a second
-      // press saves, or asks again.
+      // The result the write refused to delete, gone since another save deleted it: a second press saves, or asks again.
       return question === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: false, ask: question };
     }
 

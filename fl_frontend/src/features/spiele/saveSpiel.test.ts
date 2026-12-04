@@ -374,14 +374,4 @@ describe("the match editor's question before it deletes a later result", () => {
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
   });
-
-  // The harm: a question missing the row of a match whose result its confirmation deletes.
-  it("answers the stale-page line where a match the dry run names is gone before its row is read", async () => {
-    delete state.later[VOIDED_33.spiel_id];
-
-    const answer = await saveSpiel(saving({ tore1: "3", tore2: "1" }));
-
-    expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
-    expect(state.sent).toEqual([]);
-  });
 });

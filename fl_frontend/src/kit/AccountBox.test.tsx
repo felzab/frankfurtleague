@@ -164,7 +164,7 @@ function PasskeyRows({ kept = ["Laptop", "Handy"], touch = false }: { kept?: str
             consequence: CONSEQUENCE,
             ...(touch ? { touch: true } : {}),
             run: async () => {
-              setNames((left) => left.filter((kept) => kept !== name));
+              setNames((left) => left.filter((shown) => shown !== name));
               return { ok: true, value: undefined };
             },
           },

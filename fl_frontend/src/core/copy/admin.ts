@@ -167,7 +167,7 @@ export const ADMIN_COPY = catalogue({
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
     replaceConsequence: (incoming: Words, outgoing: Words, gruppe: string) =>
-      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele, die ${SPIELER} von ${textOf(outgoing)} werden ausgetragen.`,
+      `Die ${SPIELER} von ${textOf(outgoing)} werden ausgetragen, ${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele.`,
 
     /** A team's registration link as its row states it. */
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
