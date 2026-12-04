@@ -429,7 +429,6 @@ export const ADMIN_COPY = catalogue({
     /** A row's muted line, the moment its step ends: while a link is open, and in the wait. */
     until: (moment: string) => `bis ${formatInstantShort(moment)}`,
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
-    startConsequence: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie bestätigt ist.`,
     /** The typed address matching a listed row. */
     replaces: "Eine laufende Änderung wird ersetzt.",
   },

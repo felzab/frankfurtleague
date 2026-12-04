@@ -468,7 +468,8 @@ export const SERVER_COPY = catalogue({
         lead: "Die Verwaltung hat diese E-Mail-Adresse für ein Konto eingetragen.",
         noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
         noticeLead: "Die Verwaltung hat eine neue E-Mail-Adresse für dich eingetragen.",
-        noticeWait: (wait: Wait) => `Sie gilt erst ${waitWords(wait).span}, nachdem sie bestätigt ist.`,
+        /** Its wait, to the address on file and on the administration's question alike, neither of whom confirms. */
+        waits: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie die Änderung bestätigt hat.`,
         noticeStop: "Bis dahin kannst du die Änderung stoppen.",
       },
     },

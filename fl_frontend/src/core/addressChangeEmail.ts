@@ -77,13 +77,13 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
     };
   }
 
-  const { noticeSubject, noticeLead, noticeWait, noticeStop } = SERVER_COPY.mail.addressChange.administrator;
+  const { noticeSubject, noticeLead, waits, noticeStop } = SERVER_COPY.mail.addressChange.administrator;
   return {
     audience: "security",
     // Telling of the change and asking nothing: a real holder refuses a pretext by the stop alone.
     subjectLine: noticeSubject,
     origin,
-    paragraphs: [[noticeLead, noticeWait(ADDRESS_CHANGE_WAITING_PERIOD), noticeStop]],
+    paragraphs: [[noticeLead, waits(ADDRESS_CHANGE_WAITING_PERIOD), noticeStop]],
     // The stop: no link approves anything.
     button: { label: ACCOUNT_COPY.address.stop, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, stopToken) },
   };
