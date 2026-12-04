@@ -106,7 +106,10 @@ type Declared<Schema extends z.ZodType> = {
    * `"bericht.scorers.*.minute": "changes.scorers.*.minute"`.
    */
   readonly paths?: { readonly [path: string]: Field<z.output<Schema>> };
-  /** The example a box's „Format: …“ message names, by the box; a row's field names it for every row. */
+  /**
+   * The example a box's „Format: …“ message names, by the box, where its shape names none or another (`rulesOf`); a row's
+   * field names it for every row.
+   */
   readonly examples?: { readonly [F in Field<z.output<Schema>>]?: Copy };
 };
 
@@ -336,14 +339,14 @@ function parsed<Schema extends z.ZodType>(
   declared: Declared<Schema>,
   raw: unknown,
 ): { input: z.output<Schema> } | { answer: ActionAnswer<never> } {
-  const examples: Readonly<Record<string, Copy | undefined>> = declared.examples ?? {};
+  const rules = rulesOfLane(declared);
   const fieldErrors: Record<string, Copy> = {};
   const result = declared.input.safeParse(stripped(posted(raw)), {
     // Asked per parse: the German map reads the raw issue's input and schema, which a finished parse's issues lack.
     error: (issue) => {
       const path = issue.path ?? [];
       const field = fieldOf(path);
-      const example = field === undefined ? undefined : examples[field.declared];
+      const example = field === undefined ? undefined : rules[field.declared]?.example;
       const line = fieldMessage(issue, example === undefined ? {} : { [path.map(String).join(".")]: example });
       // The first issue on a box is the one it shows.
       if (field !== undefined) fieldErrors[field.key] ??= line;
@@ -375,6 +378,17 @@ function boxesIn(input: z.core.$ZodType): Boxes {
   const boxes = boxesOf(input);
   WALKED.set(input, boxes);
   return boxes;
+}
+
+/** Each lane's box rules, read once: the browser's pass and the parse's field messages name one example per box. */
+const LANE_RULES = new WeakMap<object, BoxRules>();
+
+function rulesOfLane<Schema extends z.ZodType>(declared: Declared<Schema>): BoxRules {
+  const read = LANE_RULES.get(declared);
+  if (read !== undefined) return read;
+  const rules = rulesOf(boxesIn(declared.input), declared.examples);
+  LANE_RULES.set(declared, rules);
+  return rules;
 }
 
 /**
@@ -591,8 +605,7 @@ export function action<Schema extends z.ZodType, Value>(
 ): (raw: never, dryRun?: boolean) => Promise<ActionAnswer<Value>> {
   // An async function, as Next defines a server action, though its check at runtime sees only a function.
   const act = async (raw: unknown, dryRun?: unknown) => runWithIncomingTrace(() => answered(lane, raw, dryRun));
-  let rules: BoxRules | undefined;
-  RULES.set(act, () => (rules ??= rulesOf(boxesIn(lane.input), lane.examples)));
+  RULES.set(act, () => rulesOfLane(lane));
   return act;
 }
 

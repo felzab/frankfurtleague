@@ -2,6 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
+import { COPY } from "./copy/shared";
+import { spielerPatchKaderRowBodyNummerOneRegExp, teamsPutKontaktSeatBodyPhoneRegExp } from "./generated/zod/inputs";
+
 import type { Copy } from "./copy";
 
 /**
@@ -94,6 +97,7 @@ export type Shape = {
   minLength?: number;
   maxLength?: number;
   pattern?: string;
+  format?: string;
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
@@ -162,6 +166,23 @@ function shapeRules(shapes: readonly Shape[]): Omit<BoxRule, "required" | "examp
   return {};
 }
 
+/**
+ * The example of each contract pattern a box's kind stands for, by its source, each published alike on every field
+ * holding it from one backend constant: the telephone number's and the shirt number's.
+ */
+const PATTERN_EXAMPLES: ReadonlyMap<string, Copy> = new Map([
+  [teamsPutKontaktSeatBodyPhoneRegExp.source, COPY.shared.field.examplePhone],
+  [spielerPatchKaderRowBodyNummerOneRegExp.source, COPY.shared.field.exampleDigits],
+]);
+
+/** The example a box's shapes call for where its lane names none: a figure's, a contract pattern's or an address's. */
+function exampleOf(shapes: readonly Shape[]): Copy | undefined {
+  if (shapes.length > 0 && shapes.every(({ type }) => type === "integer" || type === "number")) return COPY.shared.field.exampleDigits;
+  const patterned = shapes.flatMap(({ pattern }) => PATTERN_EXAMPLES.get(pattern ?? "") ?? []);
+  if (patterned[0] !== undefined) return patterned[0];
+  return shapes.some(({ format }) => format === "email") ? COPY.shared.field.exampleAddress : undefined;
+}
+
 /** What a box posts while empty: a text box its text, a box read as no value nothing, a choice of several none. */
 const EMPTY: readonly unknown[] = ["", null, []];
 
@@ -176,14 +197,18 @@ function ruleOf(schemas: readonly z.core.$ZodType[], example: Copy | undefined):
   // A switch or a tick always holds one of its two answers, so it is never empty.
   const isToggle = shapes.length > 0 && shapes.every(({ type }) => type === "boolean");
   const required = !isToggle && EMPTY.every((empty) => !z.safeParse(judged, empty).success);
+  const shown = example ?? exampleOf(shapes);
   return {
     ...(required ? { required } : {}),
     ...shapeRules(shapes),
-    ...(example === undefined ? {} : { example }),
+    ...(shown === undefined ? {} : { example: shown }),
   };
 }
 
-/** Every box's rule an input states, by its key, with the example its message names, a box no rule holds left out. */
+/**
+ * Every box's rule an input states, by its key, with the example its message names, the lane's own or else its shape's,
+ * a box no rule holds left out.
+ */
 export function rulesOf(boxes: Boxes, examples: Readonly<Record<string, Copy | undefined>> = {}): BoxRules {
   return Object.fromEntries(
     [...boxes].flatMap(([key, schemas]) => {

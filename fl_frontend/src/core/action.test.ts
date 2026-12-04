@@ -10,6 +10,7 @@ import { captureLog } from "@/test-support/stdoutCapture";
 
 import { COPY } from "./copy/shared";
 import { dayOf } from "./format";
+import { SchiedsrichterPostSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
 import { SERVER_COPY } from "./serverCopy";
 
 import type { Fault, LaneAnswer } from "./action";
@@ -27,7 +28,7 @@ const { arriveAs, store } = signedInRequest();
 const log = captureLog();
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { action, fault, numberBox, PAGE_HOLDER } = await import("./action");
+const { action, boxRulesOf, fault, numberBox, PAGE_HOLDER } = await import("./action");
 const { afterTheResponse } = await import("./afterResponse");
 const { sendToBackend } = await import("./api");
 const { boundCall, getRequestActor, REQUEST_DEADLINE_MS } = await import("./requestScope");
@@ -700,6 +701,42 @@ describe("a dry run a lane declares", () => {
     expect(await writingOnItsDryRun(SPIELORT, true)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(sent()).toStrictEqual([]);
     expect(log.lines().map(({ message }) => message)).toContain("action.failed");
+  });
+});
+
+// The harm: a value the browser's check let through reads „Etwas ist schiefgelaufen“ under its box, which tells the
+// person nothing of what to type, and nothing fails.
+describe("a malformed value the browser's check let through", () => {
+  const { field } = COPY.shared;
+  const Kontakt = z.object({
+    phone: SchiedsrichterPostSchiedsrichterBody.shape.kontakt.shape.phone,
+    payment: numberBox(z.int().min(0)),
+    nummer: SpielerPatchSpielerSaisonBody.shape.nummer,
+    // An address refused by a refine, which carries no format of its own, as the sign-in's address schema is.
+    email: z
+      .string()
+      .refine((typed) => !typed.includes("~"))
+      .meta({ format: "email" }),
+  });
+  const save = action({ lane: "admin", name: "saveKontakt", input: Kontakt, run: async () => ({ ok: true, value: undefined }) });
+
+  it("names the example its box's shape calls for, though its lane declares none", async () => {
+    expect(await save({ phone: "069 9000x", payment: "12a", nummer: "7a", email: "a~b@example.com" })).toStrictEqual({
+      ok: false,
+      fieldErrors: {
+        phone: field.format(field.examplePhone),
+        payment: field.format(field.exampleDigits),
+        nummer: field.format(field.exampleDigits),
+        email: field.format(field.exampleAddress),
+      },
+    });
+    expect(boxRulesOf(save)).toMatchObject({
+      phone: { example: field.examplePhone },
+      payment: { example: field.exampleDigits },
+      nummer: { example: field.exampleDigits },
+      email: { example: field.exampleAddress },
+    });
+    expect(sent(), "a form its own check refused was sent").toStrictEqual([]);
   });
 });
 
