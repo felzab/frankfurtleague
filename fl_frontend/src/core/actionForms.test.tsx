@@ -421,7 +421,6 @@ describe("each form's posted names meet its lane's keys", () => {
           saison="2027"
           title={{ record: "Goethe" }}
           record={{ id: TEAM, version: 3, values: TEAM_VALUES }}
-          save={async () => Promise.resolve({ ok: true, value: 4 })}
           rules={{}}
           seatRules={{}}
           holder={ADMIN_EMAIL}
