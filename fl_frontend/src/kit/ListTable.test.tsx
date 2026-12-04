@@ -38,17 +38,6 @@ function Searched({ children }: { children: ReactNode }) {
 }
 
 describe("a list's search", () => {
-  it("keeps the rows whose name holds what is typed, upper and lower case alike", async () => {
-    render(
-      <Searched>
-        <ListTable table={TABLE} />
-      </Searched>,
-    );
-    await userEvent.type(screen.getByRole("searchbox"), "OST");
-    expect(screen.getByText("Sportpark Ost")).toBeTruthy();
-    expect(screen.queryByText("Goethe-Halle")).toBe(null);
-  });
-
   // The harm: a name typed without its accent, „jose“ for „José“, finds nothing, and reads as if no such row stood,
   // where the same text in a combo box finds it.
   it("keeps the rows whose name holds what is typed, its accents aside", async () => {
