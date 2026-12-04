@@ -22,8 +22,8 @@ type CardProps = {
   /** The one line under the title: catalogue text such as a figure's meaning, or a record's own detail. */
   line?: Words;
   /**
-   * The card's help behind the ⓘ after its title, as a section's (`Section`): a few short declarative lines, one
-   * statement each, such as what the marks of a group's standing mean.
+   * The card's help behind the ⓘ after its title: a few short declarative lines, one statement each, such as what the
+   * marks of a group's standing mean.
    */
   help?: readonly [Copy, ...Copy[]];
   /**
@@ -80,7 +80,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
           heading
         ) : (
           // The ⓘ stands beside the heading, not in it, so the heading is named by its title alone, and reaches into the
-          // head's padding rather than raising the head, as a section's does.
+          // head's padding rather than raising the head.
           <div className="flex items-center gap-2">
             {heading}
             <span className="-my-1 flex pointer-coarse:-my-2">

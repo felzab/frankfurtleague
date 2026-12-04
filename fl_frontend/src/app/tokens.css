@@ -357,7 +357,7 @@
      reads it through `max-w-*` or `w-*`. A page column's width is its content's, the frame's gutter standing
      outside it, so one name is one content width in either frame; a box's width is the box's own, its
      padding inside it. */
-  --container-popover: 20rem; /* the help text behind a section's ⓘ */
+  --container-popover: 20rem; /* the help text behind a card's ⓘ */
   --container-signin: 22rem; /* the sign-in's column */
   --container-question: 25rem; /* a dialog asking one question */
   --container-card: 28rem; /* a status card, and the classic column holding one */

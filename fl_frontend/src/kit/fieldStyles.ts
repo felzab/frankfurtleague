@@ -379,7 +379,7 @@ export const switchThumb = tv({
 });
 
 /**
- * The pop-up the help behind a section's ⓘ opens in, anchored to its control and dimming nothing: a few sentences set
+ * The pop-up the help behind a card's ⓘ opens in, anchored to its control and dimming nothing: a few sentences set
  * at 320 px so they wrap at one measure, never wider than the screen, in the control edge, which stands apart from the
  * row or the box beneath it where the hairline is lost on it.
  */

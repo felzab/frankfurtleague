@@ -1,10 +1,7 @@
 import { textOf } from "@/core/copy";
-import { COPY } from "@/core/copy/shared";
 
-import { Button } from "./Button";
 import { cardSurface, rowHeight, stacked } from "./cardStyles";
 import { FieldStack } from "./FieldStack";
-import { HelpPopover } from "./HelpPopover";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
@@ -19,9 +16,8 @@ const sectionTitle = tv({
  * A section's title, one step under the page's. A danger box's title takes the danger hue its edge takes
  * (`dangerEdge`).
  */
-export function SectionTitle({ text, level = 2, tone }: { text: Words; level?: 2 | 3; tone?: "danger" }) {
-  const Heading = level === 2 ? "h2" : "h3";
-  return <Heading className={sectionTitle({ tone })}>{textOf(text)}</Heading>;
+export function SectionTitle({ text, tone }: { text: Words; tone?: "danger" }) {
+  return <h2 className={sectionTitle({ tone })}>{textOf(text)}</h2>;
 }
 
 /**
@@ -73,21 +69,17 @@ export const dangerRow = tv({ base: `flex ${rowHeight()} items-center gap-3 px-4
 
 /**
  * A form's or a settings page's group of fields: a box exactly as tall as its content, its title over a hairline, a
- * one-control section included, whose one field takes its label as the title alone (`labelHidden`). One ⓘ
- * may follow the title. An editor's danger box is one too, its edge and title in the danger hue, holding the danger
- * rows, the one place its irreversible and retiring acts stand: flat rows across the box under the rule, with no box
- * of their own.
+ * one-control section included, whose one field takes its label as the title alone (`labelHidden`). An editor's danger
+ * box is one too, its edge and title in the danger hue, holding the danger rows, the one place its irreversible and
+ * retiring acts stand: flat rows across the box under the rule, with no box of their own.
  */
 export function Section({
   title,
-  help,
   danger,
   list,
   children,
 }: {
   title: Copy;
-  /** The section's help behind the ⓘ after its title: a few short declarative lines, one statement each. */
-  help?: readonly [Copy, ...Copy[]];
   /** An editor's irreversible and retiring acts, one row each, filling the box's width: `EditorPage`'s danger rows. */
   danger?: ReactNode;
   /**
@@ -102,26 +94,10 @@ export function Section({
   return (
     <section className={cardSurface({ class: danger === undefined ? "grid" : `grid ${dangerEdge()}` })}>
       <div className={slots.head()}>
-        {/* The ⓘ stands beside the heading, not in it, so the heading is named by its title alone. Its button is taller
-            than the title's line, and reaches into the head's padding rather than raising one head above another. */}
-        <div className="flex items-center gap-2">
-          <SectionTitle
-            text={title}
-            {...(danger === undefined ? {} : { tone: "danger" })}
-          />
-          {help !== undefined && (
-            <span className="-my-1 flex pointer-coarse:-my-2">
-              <HelpPopover
-                subject={title}
-                lines={help}>
-                <Button
-                  icon="info"
-                  label={COPY.shared.help}
-                />
-              </HelpPopover>
-            </span>
-          )}
-        </div>
+        <SectionTitle
+          text={title}
+          {...(danger === undefined ? {} : { tone: "danger" })}
+        />
       </div>
       {list !== undefined && <div className={children === undefined ? "grid" : "grid border-b border-border"}>{list}</div>}
       {children !== undefined && (
