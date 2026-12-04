@@ -56,8 +56,10 @@ export const readErasureCounts = action({
     // After the view, whose refusal leaves the sign-in store unread.
     const counts = factsOf({ ...view, ...(await accountHoldingsAt(email)) });
     const consequence = counts.length === 0 ? COPY.shared.nothingAtAddress : WORDS.consequence;
-    // An erased grant is told to every administrator who remains, as a removal's is.
-    const facts = view.grants > 0 ? [...counts, { label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders }] : counts;
+    // An erased grant is told to every administrator who remains, as a removal's is, and so is a change of a holder's
+    // address the erasure ends.
+    const tells = view.grants > 0 || view.tells_the_holders;
+    const facts = tells ? [...counts, { label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders }] : counts;
     return { ok: true, value: { question: { subject: WORDS.object, consequence, facts }, input: { email, reason } } };
   },
 });
