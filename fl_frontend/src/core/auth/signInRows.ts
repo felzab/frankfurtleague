@@ -87,7 +87,7 @@ async function withinBound(context: BoundContext, identifier: string, limit: num
 }
 
 /**
- * Whether a mail asked for `email` would be its address's sixth of the hour, this ask counted whatever the address
+ * Whether a mail asked for `email` would take its address past `CODE_MAIL_LIMIT`, this ask counted whatever the address
  * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask share one bound.
  */
 export async function mailCapped(

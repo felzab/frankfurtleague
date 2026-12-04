@@ -655,8 +655,8 @@ export const sendSignInCode = (email: string, requestHeaders: Headers) =>
   auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: requestHeaders });
 
 /**
- * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour. Asked ahead of the gate, so
- * the store's rows never tell a member from a stranger. A store that cannot count throws.
+ * Whether a sign-in code asked for `email` would take its address past `CODE_MAIL_LIMIT`, asked ahead of the gate so the
+ * store's rows never tell a member from a stranger.
  */
 export async function codeMailCapped(email: string): Promise<boolean> {
   return mailCapped(await auth.$context, email, "auth.code_mail_capped");
