@@ -35,8 +35,8 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   constant holds only what that audience alone reads. A module imports `COPY` and the constants of
   the audiences whose pages it serves.
 - **`ADMIN_COPY` is imported only by the administration**, as lint holds.
-- **A string has one key.** No test hunts duplicate text, so review is what keeps a second
-  „Gespeichert“ out.
+- **A text is typed once.** A key needing words another key holds reads that key's constant, so one
+  text may stand under a key for each place that looks it up, as „Gespeichert“ does.
 - **A string only the server reads stands in the server's own object**,
   `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`, so that no client bundle carries it. A mail,
   a refusal's sentence and a page's description are such strings.
