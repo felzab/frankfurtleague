@@ -445,16 +445,13 @@ const authOptions = (origin: URL, client: MongoClient) =>
     disabledPaths: [...DISABLED_PATHS],
 
     // Shaped rather than left to the library's default, which prints whole error objects and a
-    // rejected `callbackURL` or `origin` VALUE, both of them submitted.
+    // rejected `callbackURL` or `origin` value, both of them submitted.
     logger: {
       // Below this the library has only static boot notes, and a line this handler may not quote is
       // a line with nothing in it.
       level: "error",
       log: (_level, message, ...args: unknown[]) => {
-        // The message is never forwarded, because the library interpolates the rejected value into it: every line is
-        // one event of this repository's own. `args` is dropped whole: it carries the error object itself, which the
-        // logger writes with its message and stack. The error's name is all the line keeps, so an error this league
-        // throws inside the library is a class naming itself.
+        // The message is dropped because the library writes the rejected value into it.
         const raised = args.find((argument) => argument instanceof Error);
 
         // A second row for a credential the index holds: one authenticator enrolled twice at once, or a credential
