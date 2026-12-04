@@ -1,5 +1,5 @@
 /**
- * The token `--bg-surface` per theme, copied because a `<meta>` colour resolves no `var()`; not `--bg`, which would sit
- * off the `bg-surface` bar under the chrome as a stripe.
+ * The token `--bg-surface` per theme, copied as a `<meta>` colour resolves no `var()`; neither `--bg`, a stripe under
+ * the `bg-surface` chrome, nor the brand fill, which would stand on every screen.
  */
 export const THEME_COLOR = { light: "#ffffff", dark: "#121212" } as const;
