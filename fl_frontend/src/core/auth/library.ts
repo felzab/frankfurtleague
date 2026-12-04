@@ -222,23 +222,6 @@ const DISABLED_PATHS: readonly string[] = [
   "/verify-password",
 ];
 
-// Matched on the OPENING of the library's own message, because each of these ends in the value it
-// rejected. The events are this repository's, so an upgrade that rewords one falls to the entry below
-// rather than putting the reworded message on the stream.
-const LIBRARY_EVENTS: readonly (readonly [string, string])[] = [
-  ["Invalid origin", "auth.origin_refused"],
-  ["Invalid callbackURL", "auth.callback_refused"],
-  ["Invalid redirectURL", "auth.callback_refused"],
-  ["Invalid errorCallbackURL", "auth.callback_refused"],
-  ["Invalid newUserCallbackURL", "auth.callback_refused"],
-  ["Blocked cross-site navigation login attempt", "auth.cross_site_login_blocked"],
-  // The adapter's line for an abort after a failed commit that failed too, which leaves the transaction
-  // open on the server.
-  ["Failed to abort a MongoDB transaction", "auth.transaction_left_open"],
-];
-
-const LIBRARY_EVENT_UNKNOWN = "auth.library_failed";
-
 /** The passkey plugin's line for a registration that failed past its verifier, which its error names. */
 const REGISTRATION_FAILED = "Failed to verify registration";
 
@@ -473,13 +456,10 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // a line with nothing in it.
       level: "error",
       log: (_level, message, ...args: unknown[]) => {
-        // Matched to an event of this repository's own and never forwarded, because the library
-        // interpolates the rejected value into the message itself.
-        const event = LIBRARY_EVENTS.find(([opening]) => message.startsWith(opening))?.[1] ?? LIBRARY_EVENT_UNKNOWN;
-
-        // `args` is dropped whole: it carries the error object itself, which the logger writes with its
-        // message and stack. The error's name is all the line keeps, so an error this league throws inside
-        // the library is a class naming itself.
+        // The message is never forwarded, because the library interpolates the rejected value into it: every line is
+        // one event of this repository's own. `args` is dropped whole: it carries the error object itself, which the
+        // logger writes with its message and stack. The error's name is all the line keeps, so an error this league
+        // throws inside the library is a class naming itself.
         const raised = args.find((argument) => argument instanceof Error);
 
         // A second row for a credential the index holds: one authenticator enrolled twice at once, or a credential
@@ -489,7 +469,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           return;
         }
 
-        logger.error(event, undefined, { name: raised?.name ?? "unknown" });
+        logger.error("auth.library_failed", undefined, { name: raised?.name ?? "unknown" });
       },
     },
 

@@ -238,10 +238,6 @@ const { toNextJsHandler } = await import("better-auth/next-js");
 const { runWithEndpointContext } = (await import(
   pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/context")).href
 )) as { runWithEndpointContext: <T>(context: object, run: () => Promise<T>) => Promise<T> };
-// The process-wide logger the Mongo adapter writes through, from that same copy.
-const { logger: processLogger } = (await import(
-  pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/env")).href
-)) as { logger: { error: (message: string, ...args: unknown[]) => void } };
 const { auth, codeAskedCookie, codeMailCapped } = await import("./auth/library");
 const { deleteAccountFor, deleteOwnAccount, listAccounts, requestAccountDeletion } = await import("./auth/accounts");
 const { endSessionsOfAddress } = await import("./auth/accountSessions");
@@ -1038,7 +1034,7 @@ describe("which relying party and which origin a ceremony is judged against", ()
 describe("what the library's own log stream reaches this application as", () => {
   /* The default logger prints the rejected value itself and passes whole error objects, which the
      logging rules keep off the stream. */
-  it("carries an event of its own and never the message, which ends in the rejected value", async () => {
+  it("carries one event of its own and never the message, which ends in the rejected value", async () => {
     const { cookie } = await sessionByCode(auth, store, ADMIN_EMAIL);
     log.clear();
 
@@ -1054,7 +1050,7 @@ describe("what the library's own log stream reaches this application as", () => 
     assert.ok(lines.length > 0, "the library wrote nothing, so this case proves nothing");
 
     for (const { level, message, fields, error, raw } of lines) {
-      expect([level, message]).toStrictEqual(["ERROR", "auth.origin_refused"]);
+      expect([level, message]).toStrictEqual(["ERROR", "auth.library_failed"]);
       expect(error, "the library's message or error reached the line as its error").toBe(undefined);
       // Exactly these: the library hands its logger the rejected value among the arguments, and a
       // key added beside them is how one reaches the stream under a name nobody reads for it.
@@ -1063,25 +1059,8 @@ describe("what the library's own log stream reaches this application as", () => 
     }
   });
 
-  /* The adapter's line for an abort that failed after a failed commit, written through the process-wide logger, which
-     hands it to this instance's inside an endpoint: the one sign that the store holds the transaction open, its
-     collections locked until the transaction's lifetime runs out. */
-  it("names an abort the adapter left open after a failed commit", async () => {
-    const context = await auth.$context;
-    log.clear();
-
-    await runWithEndpointContext({ path: "/sign-in/email-otp", body: {}, context }, async () => {
-      processLogger.error("Failed to abort a MongoDB transaction whose commit did not complete", new Error("connection reset"));
-    });
-
-    expect(log.lines().map(({ level, message, fields }) => [level, message, fields.name])).toStrictEqual([
-      ["ERROR", "auth.transaction_left_open", "Error"],
-    ]);
-  });
-
-  /* Anything the map does not recognise, an upgrade's reworded message included, takes the last
-     entry rather than putting whatever the library now says on the stream. */
-  it("falls back to one event for a message it does not recognise, carrying the error's name", async () => {
+  /* The arm where the library hands its logger an error object, which carries its own message and stack. */
+  it("writes an internal failure as the same event, carrying the error's name alone", async () => {
     const { cookie, row } = await sessionByCode(auth, store, ADMIN_EMAIL);
     // A stored passkey whose key the verifier cannot read, which is an internal failure rather than
     // a refusal: the library hands its logger the error object itself.
