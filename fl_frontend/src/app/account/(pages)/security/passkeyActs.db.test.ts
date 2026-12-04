@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { assert, beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import {
   ADMIN_EMAIL,
@@ -14,7 +14,7 @@ import {
   signInByCode,
 } from "@/test-support/authDoubles";
 import { emptyStore } from "@/test-support/emptyStore";
-import { cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
+import { afterTasks, cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -111,27 +111,17 @@ const DB_DOUBLE = overriding(PRODUCTION_DB, {
 
 const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
 
-/** The work each removal owes behind its answer, its notice among it, which a case runs once the answers are in. */
-const behind: (() => unknown)[] = [];
-
 const { sent } = registerAuthDoubles({
   core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: DB_DOUBLE },
   specifiers: {
     "next/headers": HEADERS_DOUBLE,
     "next/cache": NEXT_CACHE_DOUBLE,
-    // This replaces `fl_frontend/src/test-support/setup.ts`'s double of the package whole, so it carries that file's
-    // resolved `connection`, which the person lane's session read waits on.
-    "next/server": async () => ({
-      ...(await vi.importActual<object>("next/server")),
-      connection: () => Promise.resolve(),
-      after: (work: () => unknown) => void behind.push(work),
-    }),
   },
 });
 
-/** Runs what the answered removals owe behind their answers. */
+/** Runs what the answered removals owe behind their answers, their notices among it, once the answers are in. */
 async function runBehind(): Promise<void> {
-  await Promise.all(behind.splice(0).map((work) => work()));
+  await Promise.all(afterTasks.splice(0).map((work) => work()));
 }
 
 /**

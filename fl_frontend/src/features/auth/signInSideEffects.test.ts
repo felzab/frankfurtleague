@@ -2,9 +2,9 @@ import { assert, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
-import { ADMIN_EMAIL, memoryAdapterDouble, memoryStore, ORIGIN, overriding, registerAuthDoubles } from "@/test-support/authDoubles";
+import { ADMIN_EMAIL, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles } from "@/test-support/authDoubles";
 import { serveBackend, serveHost } from "@/test-support/backend";
-import { arriveWith, NEXT_HEADERS_DOUBLE, writtenCookies } from "@/test-support/nextRequest";
+import { afterTasks, arriveWith, NEXT_HEADERS_DOUBLE, writtenCookies } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { answerAt, NO_RECORDS } from "@/test-support/subjectFixtures";
 
@@ -52,29 +52,17 @@ serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
     : undefined,
 );
 
-/**
- * Collected rather than run: work the real `after` puts behind the response is work no case here may
- * see inside one. `NextRequest` is the real export beside it, this file building each request itself.
- */
-const NEXT_SERVER_DOUBLE = overriding("next/server", {
-  after: () => (task: () => Promise<void>) => void deferred.push(task),
-  // Awaited by `runWithIncomingTrace` ahead of the action's body.
-  connection: () => () => Promise.resolve(),
-});
-
 // Recorded rather than sent: the send is what parts the two branches, so a file that cannot see it
 // would compare two refusals and pass.
 const { sent } = registerAuthDoubles({
   specifiers: {
     // `headers()` feeds the trace scope and the endpoint's own `requireHeaders`; `cookies()` writes onto the response.
     "next/headers": NEXT_HEADERS_DOUBLE,
-    "next/server": NEXT_SERVER_DOUBLE,
     // What this file watches is the response rather than the store.
     "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
   },
 });
 
-const deferred: (() => Promise<void>)[] = [];
 const store = memoryStore(STORE);
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
@@ -108,7 +96,7 @@ async function signInWith(email: string): Promise<Attempt> {
   const mailedBefore = sent.length;
   const rowsBefore = new Set(store.verification);
   const askedBefore = asked.length;
-  deferred.length = 0;
+  afterTasks.length = 0;
   // Each press a browser's own, arriving with no cookie and its response's cookies its own.
   arriveWith(ORIGIN);
 
@@ -118,7 +106,7 @@ async function signInWith(email: string): Promise<Attempt> {
   const writtenWhileAnswering = store.verification.filter((row) => !rowsBefore.has(row)).map((row) => row.identifier);
   const askedWhileAnswering = asked.length - askedBefore;
 
-  const scheduled = deferred.splice(0);
+  const scheduled = afterTasks.splice(0);
   for (const task of scheduled) await task();
 
   return {

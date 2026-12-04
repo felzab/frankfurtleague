@@ -1,9 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { refusal, serveBackend } from "@/test-support/backend";
-
-/** How many drains the client asked for behind the response. */
-let drains = 0;
+import { afterTasks } from "@/test-support/nextRequest";
 
 /** The status the backend answers every call with, which a case sets. */
 let status = 200;
@@ -11,14 +9,6 @@ let status = 200;
 // Every call answered at the case's status with a refusal's coded body: each case holds the client's own reading of
 // it, whichever endpoint it calls.
 const backend = serveBackend(() => refusal("duplicate_key", { status }));
-// Next's `after`, recording rather than running what the client schedules behind the response: the real
-// `src/core/afterResponse.ts :: drainSoon` schedules each drain through it, and nothing else here does.
-vi.doMock("next/server", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  after: () => {
-    drains += 1;
-  },
-}));
 
 const { FETCH_TIMEOUT_MS, PASS_FETCH_TIMEOUT_MS, sendToBackend } = await import("./api");
 const { requestWriteMayStand, runInBackground, runWithRequestScope } = await import("./requestScope");
@@ -26,7 +16,6 @@ const { systemKeyPassTransport, systemKeyTransport } = await import("./transport
 const { saisonsGetTabelle } = await import("./generated/client/sdk");
 
 beforeEach(() => {
-  drains = 0;
   status = 200;
 });
 
@@ -60,7 +49,7 @@ it("keeps an id carrying a slash one path segment, by the generator's `urlEncode
    to the hourly pass, up to an hour late, with nothing failing. */
 it("drains behind every write that landed, and behind nothing else", async () => {
   await sendToBackend("/spielorte", { authType: "base", method: "POST", body: "{}" });
-  expect(drains, "a landed write asked for no drain").toBe(1);
+  expect(afterTasks.length, "a landed write asked for no drain").toBe(1);
 
   await sendToBackend("/spielorte", { authType: "base" });
   await sendToBackend("/action_log/view", { authType: "base", method: "POST", body: "{}", readOnly: true });
@@ -70,7 +59,7 @@ it("drains behind every write that landed, and behind nothing else", async () =>
   // The drain's own claim and report, and every scheduler job's write: the pass drains last.
   await runInBackground("0".repeat(32), () => sendToBackend("/outbox/handout", { authType: "system", method: "POST" }));
 
-  expect(drains, "a read, a refused write or a background pass's write asked for a drain").toBe(1);
+  expect(afterTasks.length, "a read, a refused write or a background pass's write asked for a drain").toBe(1);
 });
 
 /* The action builder clears the site's cache by this count: a refusal judged outside the dispatch would clear on every
