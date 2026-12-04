@@ -9,20 +9,25 @@ import { HOUR_MS } from "./timeUnits";
 
 import type { NextRequest } from "next/server";
 
+const MAILED_LINK_ROUTES = [
+  ROUTES.accountErasure,
+  ROUTES.registrierung,
+  ROUTES.addressChangeConfirmation,
+  ROUTES.kontaktConfirmation,
+  ROUTES.schiedsrichterConfirmation,
+  ROUTES.registrierungConfirmation,
+] as const;
+
+/** A row of the table below, the only page `mailedLinkTo` builds a link to. */
+export type MailedLinkRoute = (typeof MAILED_LINK_ROUTES)[number];
+
 /**
  * Every page whose address carries a token, a mailed link's or a team's registration link handed on. Each carries a
  * live token that the browser's history, a referrer, the sign-in's return address or Turnstile's script would otherwise
  * keep or pass on. The proxy swaps the token for a cookie on the first request, so no address such a page renders
  * under holds it. The proxy's `config` spells the same paths in its matcher, which takes literals alone.
  */
-export const MAILED_LINK_PAGES: readonly string[] = [
-  ROUTES.accountErasure.path(),
-  ROUTES.registrierung.path(),
-  ROUTES.addressChangeConfirmation.path(),
-  ROUTES.kontaktConfirmation.path(),
-  ROUTES.schiedsrichterConfirmation.path(),
-  ROUTES.registrierungConfirmation.path(),
-];
+export const MAILED_LINK_PAGES: readonly string[] = MAILED_LINK_ROUTES.map((route) => route.path());
 
 /** One name for every page: each page's cookie is bound to that page's path, so no page reads another's token. */
 const MAILED_LINK_COOKIE = "mailed_link";
