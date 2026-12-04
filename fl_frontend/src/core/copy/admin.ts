@@ -86,13 +86,13 @@ export const ADMIN_COPY = catalogue({
 
   facts: {
     fromNow: "Ab sofort",
-    mailTo: "E-Mail an",
+    mailTo: COPY.shared.facts.mailTo,
     enteredOn: labelOnDay(COPY.shared.toast.done.enter),
   },
   /** The place of an address the log's erasure step replaced. */
   erasedActor: "Gelöschte Person",
   mailTo: {
-    holders: "Alle Administratoren",
+    holders: COPY.shared.holders,
     holdersAndPerson: "Alle Administratoren und die Person",
     bothAddresses: "Beide Adressen",
   },
