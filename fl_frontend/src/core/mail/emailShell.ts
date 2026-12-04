@@ -221,7 +221,7 @@ type Block = { readonly html: string; readonly gap: number };
 
 /**
  * A word wider than the line, such as an address a lead names, breaks rather than widen the card past a phone's screen,
- * which `overflow-wrap` either leaves a table free to do or goes unread by most mail clients.
+ * since mail clients read `overflow-wrap` too rarely.
  */
 const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;word-break:break-word;${grade}">${inner}</p>`;
 

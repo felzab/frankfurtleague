@@ -123,7 +123,7 @@ export function BulkAccept({
           card={{
             tone: "success",
             title: WORDS.acceptedCount(accepted),
-            next: { label: COPY.shared.end.toTeams, href: ROUTES.adminTeams.path(saison) },
+            next: { label: WORDS.toTeams, href: ROUTES.adminTeams.path(saison) },
           }}
           scope="area"
         />

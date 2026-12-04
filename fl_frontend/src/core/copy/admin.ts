@@ -253,6 +253,8 @@ export const ADMIN_COPY = catalogue({
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
     acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
     declinedOn: labelOnDay(COPY.shared.state.declined),
+    toBewerbungen: "Zu den Bewerbungen",
+    toTeams: "Zu den Teams",
   },
 
   team: {

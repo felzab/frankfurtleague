@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { boxesOf, rulesOf } from "./boxRules";
 import { COPY } from "./copy/shared";
+import * as inputs from "./generated/zod/inputs";
 
 import type { Copy } from "./copy";
 
@@ -38,5 +39,18 @@ describe("a box's rule read off its lane's input", () => {
     expect(
       rulesFor(z.object({ scorers: z.array(z.object({ minute: z.string().max(6).nullable() })) }), { "scorers.*.minute": minute }),
     ).toStrictEqual({ "scorers.*.minute": { maxLength: 6, example: minute } });
+  });
+
+  // A new backend field with a pattern of its own would lose its example and with it the browser's pattern check.
+  it("names an example for every phone and shirt-number pattern of the contract", () => {
+    const patterns = Object.entries(inputs).flatMap(([name, value]) => {
+      if (!(value instanceof RegExp)) return [];
+      if (/(?:Phone|PhoneOne)RegExp$/u.test(name)) return [{ name, value, example: COPY.shared.field.examplePhone }];
+      return name.endsWith("NummerOneRegExp") ? [{ name, value, example: COPY.shared.field.exampleDigits }] : [];
+    });
+    expect(patterns).not.toHaveLength(0);
+    expect(
+      patterns.map(({ name, value }) => ({ name, example: rulesFor(z.object({ box: z.string().regex(value) })).box?.example })),
+    ).toStrictEqual(patterns.map(({ name, example }) => ({ name, example })));
   });
 });

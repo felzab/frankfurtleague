@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
-import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
@@ -32,7 +31,11 @@ async function readRun(params: Props["params"]) {
   if (read.saison.status !== "future") {
     return (
       <RailCardBody
-        card={{ tone: "info", title: ADMIN_COPY.onlyPlanned, next: { label: COPY.shared.end.toTeams, href: ROUTES.adminTeams.path(saison) } }}
+        card={{
+          tone: "info",
+          title: ADMIN_COPY.onlyPlanned,
+          next: { label: ADMIN_COPY.bewerbung.toTeams, href: ROUTES.adminTeams.path(saison) },
+        }}
         scope="area"
       />
     );

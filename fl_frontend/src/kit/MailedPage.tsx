@@ -18,7 +18,7 @@ export type { EndState } from "./OneShot";
 
 /**
  * What a mailed page shows once its link is read: its question, whose acts send the token the page carries, or an end
- * the page names before any answer, a refusal naming an end reaching one of these rather than the stale-page line.
+ * the page names before any answer.
  */
 export type MailedState =
   | {

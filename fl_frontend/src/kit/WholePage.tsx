@@ -39,7 +39,7 @@ const SHOWN_AFTER = 200;
 
 const NavigationContext = createContext<Navigation | null>(null);
 
-/** The fact `WholePages` holds, thrown for outside it, where a reader would lose the pending navigation in silence. */
+/** The fact `WholePages` holds, which throws outside it, where a reader would lose the pending navigation in silence. */
 function useNavigation(reader: string): Navigation {
   const navigation = useContext(NavigationContext);
   if (navigation === null) throw new Error(`${reader} is called outside WholePages`);

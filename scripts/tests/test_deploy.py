@@ -31,6 +31,8 @@ GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.
 PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
+# What it names first where the connector fails without nginx, whose token file no commit carries.
+TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."
 
 # Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
 # containers, `service state health` a line, and prints the stopped ones and the one-offs only under
@@ -233,6 +235,7 @@ def test_an_nginx_or_connector_the_start_leaves_failing_names_the_commit_to_pull
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert (TOKEN_FILE_FIRST in last_line(err)) == ("nginx" not in logged), err
     assert GO_BACK not in err, err
 
 

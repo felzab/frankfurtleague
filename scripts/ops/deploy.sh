@@ -10,7 +10,8 @@
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
 # the last line names the way back: where nginx refused the configuration, did not come up after its
 # restart, or a state read finds it or the connector failing with the frontend and the backend
-# healthy, the start's included, docs/ops/runbooks.md section 1, Going back by hand, and otherwise
+# healthy, the start's included, docs/ops/runbooks.md section 1, Going back by hand, after the token
+# file's row of docs/ops/spec.md section 3 where the connector fails without nginx, and otherwise
 # the command that deploys the build pinned before, never to be run after a deploy whose migration
 # has changed the stored data; a pin that could not be written after the restart leaves the new build
 # live, the last line naming the run that pins it; 2 refused, a wrong argument, a machine that is not
@@ -159,6 +160,19 @@ checkout_at_fault() {
   (( at_fault ))
 }
 
+# Whether the connector fails without nginx, where the cause may be its token file, which no commit
+# carries, rather than the image the checkout pins.
+connector_alone() {
+  local service connector=0
+  for service in "${FAILING[@]}"; do
+    case "$service" in
+      cloudflared) connector=1 ;;
+      nginx) return 1 ;;
+    esac
+  done
+  (( connector ))
+}
+
 # The services' own healthchecks decide, and their last lines say why. Each read is an account of a
 # failure already decided, so one compose cannot give is shown and passed: ending the run there would
 # lose the last line, which names the way back.
@@ -221,6 +235,7 @@ way_back=""
 # The way back wherever the checkout is at fault: nginx reads its files at any start, and the
 # connector runs the image its compose file pins, so a deploy of an earlier build meets them again.
 BY_HAND="Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
+CONNECTOR_FIRST="Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers. Only where its lines above show the pinned image failing: ${BY_HAND}"
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
 # seconds[.nanoseconds], a point whatever separator the locale gives the clock.
 STARTED="${EPOCHREALTIME/,/.}"
@@ -282,6 +297,7 @@ fi
 
 show_failure
 if checkout_at_fault; then way_back="$BY_HAND"; fi
+if [[ "$way_back" == "$BY_HAND" ]] && connector_alone; then way_back="$CONNECTOR_FIRST"; fi
 if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
 # Never to the tag that has just failed.
 if [[ -z "$prev" || "$prev" == "$tag" ]]; then

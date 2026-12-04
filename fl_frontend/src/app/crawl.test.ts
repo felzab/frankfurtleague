@@ -59,8 +59,7 @@ describe("the sitemap", () => {
 });
 
 describe("the sitemap page", () => {
-  // Its lists are written by hand beside the rows, so a new listed page would be missing in silence, the landing, the
-  // page itself and a record's two-segment page being no entries of it.
+  // Its lists are written by hand beside the rows, so a new listed page would be missing in silence.
   it("lists every listed page", () => {
     const shown = new Set<string>([...SAISONLESS_PAGES.map(({ page }) => page), ...LIGA_PAGES, ...LEGAL_PAGES, "home", "sitemap"]);
     expect(ROWS.filter((row) => row.crawl === "index" && row.segments < 2 && !shown.has(row.key)).map((row) => row.key)).toStrictEqual([]);

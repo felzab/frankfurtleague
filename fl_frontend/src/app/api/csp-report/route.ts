@@ -62,8 +62,7 @@ function addressOf(sent: string | null | undefined): string | undefined {
   if (sent === null || sent === undefined) return undefined;
   if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
   const { protocol, origin } = new URL(sent);
-  // The scheme without its colon, as CSP strips a non-http(s) address to it, and an origin cut, since a real one is
-  // under 300 characters and a longer one would push its line past Docker's 16 KiB split.
+  // A real origin is under 300 characters, so a longer one is cut rather than push its line past Docker's 16 KiB split.
   return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
@@ -141,7 +140,7 @@ export async function POST(request: NextRequest) {
   }
   const left = distinct.slice(LINES_MAX);
   // The trial judges each directive, so those left out are named, or one seen only past the tenth line reads as never
-  // violated, and a batch leaves at most ninety of at most `WORD_MAX` ASCII characters.
+  // violated.
   const directives = [...new Set(left.map(({ directive }) => directive))];
   const unlisted = left.reduce((sum, { count }) => sum + count, 0);
   if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted, directives });

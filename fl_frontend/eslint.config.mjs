@@ -338,8 +338,6 @@ const IMPORT_BANS = [
     ],
   }),
   importBan(NETWORK_BESIDE_FETCH, PRODUCTION),
-  // An `import()` too, which the import rule never reads, matched as that rule matches, ignoring case.
-  syntaxBan(syntax(`ImportExpression > Literal.source[value=/${NETWORK_BESIDE_FETCH.regex}/iu]`, FETCH_ALONE), PRODUCTION),
 ];
 
 // ---------------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ type Placed = { saison_phase: FLSaisonPhase; position: number };
 
 /**
  * Each matchday's name, read over the whole list once, since `countInPhase` is knowable only once the phase has been
- * seen, its ordinal the served `position`.
+ * seen.
  */
 export function spieltagNamer(spieltage: readonly Placed[]): (spieltag: Placed) => Copy {
   const countByPhase = new Map<FLSaisonPhase, number>();
