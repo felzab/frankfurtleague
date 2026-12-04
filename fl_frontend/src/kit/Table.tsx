@@ -31,50 +31,38 @@ type TableColumn = {
   /** Figures, set in Inter with columns that line up, centred under their head. */
   figures?: boolean;
   /**
-   * What the column holds, which sets the least it takes in the table: its edges stand at one place whatever the rows
-   * hold while every value fits in that least, and a longer value widens the column to its own width. Every column
-   * whose values are bounded by construction states it, an enumerated value or a fixed-format one. Any other column
-   * stating none holds free text, whose width is the record's.
+   * What the column holds, which sets the least it takes, so its edges stand at one place while every value fits; a
+   * column stating none holds free text, whose width is the record's.
    */
   width?: "count" | "code" | "word" | "date" | "instant" | "excerpt" | "phone" | "line";
   /**
-   * A value that may run longer than its column, such as a ban's Grund, an address or a club's name: as wide as its
-   * longest value while the row has room, sharing what the row leaves free with the name, and cut with „…“ only once the
-   * row is full, never narrower than the least `width` sets, whole in its tooltip while it is cut, which a touch never
-   * shows. So a `stack` table, whose rows open nothing that would show the rest, cuts no column. Every other column
-   * widens to its longest value, so only a value bounded to its column's width goes uncut.
+   * A value that may run longer than its column, cut with „…“ only once the row is full and whole in its tooltip, which
+   * a touch never shows, so a `stack` table, whose rows open nothing, cuts no column.
    */
   cut?: true;
 } & (
   | { hideOnPhone?: false; narrow?: never; onLine?: never }
   /**
-   * A secondary column, such as the day an administrator's access began: left out on a phone, a box narrower than
-   * 42 rem on any screen (62 in a `wide` list), whose row keeps its name, its chips after it and at most a narrow
-   * column. Every secondary column leaves at that one width, so the room it frees is the name's and its chips' wherever
-   * the row stacks. What it holds stands somewhere a phone still reaches: a page or a dialog the row itself opens, or else the row's line
-   * (`onLine`), never an act's question, which nobody opens to read a date.
+   * A secondary column, left out below 42 rem (62 in a `wide` list), what it holds standing where a phone still reaches
+   * it, a page or a dialog the row opens or the row's line, never an act's question.
    */
   | { hideOnPhone: true; narrow?: never; onLine?: LineForm }
   /**
-   * The fact short enough to stand beside a name on a phone, left out of a box narrower than 20 rem. A list marks at
-   * most one column so and leaves its others out. At most a date's width, which leaves the name 184 px at 360 px; a
-   * wider column, a team's name or a phone number, leaves it too little. The row's line carries it (`onLine`) in a box
-   * narrower than 20 rem alone.
+   * The one fact short enough to stand beside a name on a phone, left out below 20 rem, at most a date's width, which
+   * leaves the name 184 px at 360 px.
    */
   | { narrow: true; hideOnPhone?: never; width?: "count" | "code" | "word" | "date"; onLine?: LineForm }
 );
 
 /**
- * How a column a box leaves out stands on a stacked row's muted line, the table composing the line from such cells in
- * their order, a narrow column's first, joined by „·“, the row's own `line` last: its value alone, where the value says what it is, such as a
- * position, or after its label where it does not, „Gültig bis Saison 2027“, „Nr. 19“. A column stating neither holds a
- * fact the row's own page or dialog shows. A cell holding nothing, or the words for nothing, stands on no line.
+ * How a column a box leaves out stands on a stacked row's muted line: its value alone where the value says what it is,
+ * or after its label where it does not, „Nr. 19“.
  */
 type LineForm = "value" | "labelled";
 
 export type TableRow = {
   id: string;
-  /** The record's name, marked where it is an address (`AddressText`); with `href` the whole row opens the record. */
+  /** The record's name, marked where it is an address; with `href` the whole row opens the record. */
   name: Words | AddressText;
   /** What a list read whole is searched by in the row's place, where a search reaches past the name; the name included. */
   words?: string;
@@ -82,26 +70,17 @@ export type TableRow = {
   plaque?: Plaque;
   /** The role a player's row holds in its squad, the boxed letter directly after the name and before any chip. */
   mark?: RolleMarkProps;
-  /**
-   * Where the row's record stands: directly after the name on its line, and in the status column of a list that names
-   * one (`state`) where the list is a table.
-   */
+  /** Where the row's record stands: after the name on its line, and in a table's status column. */
   chip?: ChipProps;
   /** Beside `chip`, where the last mail of a row that mails met trouble: the delivery's chip, as a seat's. */
   delivery?: ChipProps;
   /** Why the row's record was turned away, on a line of its own under the name, in the danger colour. */
   refusal?: Copy;
-  /**
-   * The row's values, by column key; a missing value leaves its cell empty. An address is marked (`AddressText`), so
-   * the row's line breaks it after its „@“ as every address breaks.
-   */
+  /** The row's values, by column key; an address is marked, so the row's line breaks it after its „@“. */
   cells: Readonly<Record<string, Words | AddressText>>;
   /** A row that no longer counts, such as a disqualified team's: its text and its plaque muted. */
   muted?: boolean;
-  /**
-   * The muted line under the name, cut as a name is: what the row's record is, or when it takes effect. A stacked row's
-   * line holds the columns its box leaves out before it (`onLine`).
-   */
+  /** The muted line under the name, cut as a name is; a stacked row's holds the columns its box leaves out before it. */
   line?: Words;
 } & (
   | {
@@ -116,12 +95,7 @@ export type TableRow = {
   | {
       href?: never;
       onOpen?: never;
-      /**
-       * What can be done to a record that opens no page of its own: its side acts (`SideActs`, or `RowAct`'s one),
-       * their labelled buttons at the row's end where the list is a table, and one „⋯“ at its end, across its lines,
-       * where it is stacked. A row the reader can do nothing to takes none, and a table none of whose rows takes any
-       * draws no act column.
-       */
+      /** The side acts of a record that opens no page of its own; a table none of whose rows takes any draws no act column. */
       acts?: ReactElement;
     }
 );
@@ -130,11 +104,8 @@ export type TableProps = {
   label: Copy;
   nameLabel: Copy;
   /**
-   * The status column of a list whose rows carry a state: its head, and whether a row may carry the delivery's chip
-   * beside the state's. It stands directly after the name, each row's chips side by side in it, and its least width is
-   * the longest chip's: two chips the column cannot hold side by side stand one under the other, 2 px apart, as a name's
-   * line holds them, so a column that may hold two gives way as a cut column does (`shares`). A stacked row sets them
-   * after its name on the name's line instead.
+   * The status column of a list whose rows carry a state, and whether a row may carry the delivery's chip beside it, which
+   * makes the column give way as a cut column does.
    */
   state?: { label: Copy; delivery?: true };
   columns: ReadonlyArray<TableColumn>;
@@ -144,16 +115,13 @@ export type TableProps = {
   /** The rows alone, without the table's own box, inside a card's body, whose box already holds them. */
   bare?: boolean;
   /**
-   * A table of sentences rather than figures, such as the privacy notice's retention table: its cells wrap at every
-   * width, and in a box narrower than 42 rem, which has no room for its columns side by side, each row stacks, its name
-   * over its cells and every cell after its column's label.
+   * A table of sentences rather than figures, such as the privacy notice's retention table, its cells wrapping and its
+   * rows stacking below 42 rem.
    */
   prose?: boolean;
   /**
-   * A table whose cells hold more than a narrow row shares with its name, such as the Protokoll and the match editor's
-   * report: in a box narrower than 42 rem each row stacks, its name line over its cells and every cell after its
-   * column's label, the cells wrapping. Its rows open nothing, so the name wraps at every width, where a cut name's
-   * rest would stand nowhere a touch reaches.
+   * A table whose cells hold more than a narrow row shares with its name, stacking below 42 rem; its rows open nothing,
+   * so its name wraps at every width, where a cut name's rest would stand nowhere a touch reaches.
    */
   stack?: boolean;
   /**
@@ -169,21 +137,8 @@ export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "st
 export type TableBody = Omit<TableProps, keyof TableHead>;
 
 /**
- * The table's look. A list's rows stand by the list's own width (`stacks`), the same for every row and never a row's
- * content or the screen, since the rail resizes the box under one viewport (`@container` on the table's box). From
- * 42 rem (62 in a `wide` list) the list is a table: the name, the status column, the other columns, then the acts or the chevron at the
- * row's end. Below it the rows are stacked, and several lines are what no table row can be, so the table is a grid
- * there and its rows subgrids, head and rows sharing one set of tracks (`stackedTracks`). The name cell gives way to
- * its parts, `contents`, and each part of the row takes a line of its own, in one order: the name's, its chips directly
- * after the name (`nameWithChips`), with the columns the phone keeps beside it, each in its own track
- * under its head; the muted line; and a refusal. The chevron spans the lines, centred on the row, and so does the „⋯“
- * side acts fold into there. A line that holds nothing takes no height, and a head cell's
- * words stand on a 40-px line, since a grid item's stand at its top where a table cell's stand in its middle.
- *
- * A row is a list row's height (`rowHeight`), its hairline among it: in a table exactly that, and stacked at the least.
- * Chips the name's line cannot hold stand 2 px under it, and a name over its chips is 42, a plaque standing beside the
- * two lines, so at 6 px of padding on the 56-px row, 4 on the 52, such a row stands exactly as tall as one whose chips
- * stand after its name.
+ * The table's look, the list's own width picking its rows' form, since the rail resizes the box under one viewport;
+ * stacked, several lines are what no table row can be, so the table is a grid there and its rows subgrids.
  */
 const table = tv({
   extend: tableBase,
@@ -194,21 +149,18 @@ const table = tv({
     // A prose or a stack table's cell's column label on a stacked row, drawn for the eye alone: the read head names the
     // column.
     label: "",
-    // Why the row was turned away, set as the muted line is (`line`) in the danger colour: cut on one line in a table, so
-    // the row keeps its height, and wrapping on a stacked row, where a touch reaches no tooltip.
+    // Cut on one line in a table, so the row keeps its height, and wrapping on a stacked row, where a touch reaches no
+    // tooltip.
     refusal: "grid grid-cols-[minmax(0,max-content)] text-xs text-danger",
     // The name's words, which a `stack` table wraps.
     whole: "",
     // The muted line's words and a refusal's.
     lineWords: "truncate",
-    // Its one track grows no wider than the words, and a track that may shrink to nothing leaves them out of the column's
-    // least width, as the name's does (`nameWithChips`).
+    // Its one track may shrink to nothing, which leaves the words out of the column's least width.
     line: "grid grid-cols-[minmax(0,max-content)] text-xs text-fg-muted",
-    // The status column's cell, and the row's chips in it, side by side while the column holds them and one under the
-    // other where it does not, as the name's line sets them (`nameWithChips`).
     state: "px-3",
     chips: nameWithChips().chips(),
-    // The same chips on the name's line (`NameCell`).
+    // The same chips on the name's line.
     lineChips: "",
     // The acts' last cell, as narrow as its buttons, as the chevrons' is, and the acts in it, on one line.
     acts: "w-0 pe-3",
@@ -217,31 +169,22 @@ const table = tv({
   variants: {
     align: {
       start: { head: "text-start", cell: "text-start" },
-      // Figures stand centred under their heads, as the Tabelle's do (`TableStanding`): a head wider than its figures
-      // reads as one column with them only centred over them, and the tabular figures keep each digit's width, so a
-      // column's values still line up.
+      // A head wider than its figures reads as one column with them only centred over them.
       figure: { head: "text-center", cell: "text-center" },
     },
     figures: {
       true: { cell: "font-numeric" },
     },
-    // A cut column's words stand in a track that may shrink to nothing (`Cell`), so they count nothing towards the
-    // column's least width, which its head's `width` alone sets, and whole towards its widest (`shares`).
+    // A cut column's words count nothing towards its least width, which its head's `width` alone sets.
     cut: {
       true: {},
     },
-    // A list holding a column that gives way, a cut column or a status column that may hold two chips, in its table
-    // form: the name and each such column are the table's only automatic columns, every other cell `w-0`, so its column
-    // is as wide as its values and no wider. The automatic layout gives each column its least width, then grows the
-    // automatic ones together towards their widest, so no word is cut and no chip moves under another while the row has
-    // room, and the name and the columns that give way do so alike once it is full; room past every widest goes to the
-    // automatic columns by their widest (CSS Tables 3, 3.9.3). The name's `w-full` would make it a percent column, which
-    // the layout widens before any other column passes its least, and so cut a value or part two chips beside a name
-    // with room to spare.
+    // The name and each column that gives way are the only automatic columns: the name's `w-full` would make it a percent
+    // column, which the layout widens first, and so cut a value beside a name with room to spare.
     shares: {
       true: {},
     },
-    // A status column whose rows may carry the delivery's chip beside the state's (`TableProps`'s `state`).
+    // A status column whose rows may carry the delivery's chip beside the state's.
     pair: {
       true: {},
     },
@@ -253,31 +196,20 @@ const table = tv({
       narrow: { head: "@max-xs:hidden", cell: "@max-xs:hidden" },
       shown: {},
     },
-    // A column's least width, on its head cell: the column's edges stand at one place whatever the rows hold while every
-    // value fits in it, and the widest value past it sets the column. A minimum, since the name's `w-full` leaves every
-    // other column its min-content width (CSS Tables 3, 3.9.3), which a cell's `min-width` raises and a `<col>`'s width
-    // does not. Automatic layout, not `fixed`: a value past its column widens the column and the name gives way, where
-    // `fixed` would cut it or lay it over the next cell. Each holds its padding: a count two figures, a code three
-    // capitals, such as a Stufe or a club's shorthand, a word ten letters, one of a set the contract or the catalogue
-    // fixes, such as a position („Mittelfeld“, 62 px measured), a group („Gruppe M“), a kit colour or a count of seats
-    // („2 von 3“), a date ten characters, an instant 20, „bis“ before its date and time, an excerpt 20, the start of a
-    // `cut` text in a row whose acts need the room a whole line would take, a phone number 20, a line of an address 35
-    // where the box is 56 rem or wider and 20 below it, where a name beside a state, the line and a phone number would
-    // keep less than its least width. A date and an instant stand at the start in the numeric face, whose tabular
-    // figures line a column's digits up, as every date column's do; never as `figures`, which would centre them.
+    // A column's least width, on its head cell: a `min-width`, which raises the min-content width the automatic layout
+    // leaves every column but the name, where a `<col>`'s width does not and `fixed` would cut a longer value.
     width: {
       count: { head: "min-w-12" },
       code: { head: "min-w-16" },
       word: { head: "min-w-24" },
+      // A date stands at the start in the numeric face, never as `figures`, which would centre it.
       date: { head: "min-w-28", cell: "font-numeric" },
       instant: { head: "min-w-40", cell: "font-numeric" },
       excerpt: { head: "min-w-40" },
       phone: { head: "min-w-44" },
       line: { head: "min-w-44 @4xl:min-w-72" },
-      // The status column: the longest chip any status column carries, „Adresse auf der Sperrliste“ (161 px measured),
-      // in its padding, so no chip arriving after the first paint widens the column and moves the columns beside it, as
-      // Firefox, which paints a table while it parses it, would show. Two chips it cannot hold side by side stand one
-      // under the other.
+      // The longest chip any status column carries, so no chip arriving after the first paint widens the column, as
+      // Firefox, which paints a table while it parses it, would show.
       chip: { head: "min-w-47" },
     },
     // In a box narrower than 42 rem the column heads are read but not drawn, and each cell draws its column's label
@@ -291,9 +223,8 @@ const table = tv({
         label: "text-xs text-fg-muted @2xl:hidden",
       },
     },
-    // In a box narrower than 42 rem the column heads are read but not drawn, and each row is one column of its name
-    // line and its cells, each cell drawing its column's label before its words, which wrap there under their own
-    // label, in one column of `minmax(0, 1fr)`, which a long word cannot widen. The name wraps at every width.
+    // Below 42 rem each row is one column of `minmax(0, 1fr)`, which a long word cannot widen, its cells each after their
+    // column's label.
     stack: {
       true: {
         head: "@max-2xl:sr-only",
@@ -316,17 +247,15 @@ const table = tv({
         head: "@max-2xl:row-start-1 @max-2xl:leading-10",
         row: `${rowHeight({ form: "table" })} @max-2xl:col-span-full @max-2xl:grid ${rowHeight({ form: "stacked" })} @max-2xl:grid-cols-subgrid @max-2xl:content-center @max-2xl:items-center @max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5`,
         name: "@max-2xl:contents",
-        // A stacked row's chips stand on its name's line (`chipsOnLine`).
+        // A stacked row's chips stand on its name's line.
         state: "@max-2xl:hidden",
         line: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-2 @max-2xl:px-3 @max-2xl:pt-0.5",
         lineWords: "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal",
         refusal: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-3 @max-2xl:px-3 @max-2xl:pt-0.5",
         cell: "@max-2xl:row-start-1",
         end: "@max-2xl:-col-start-2 @max-2xl:row-span-4 @max-2xl:row-start-1 @max-2xl:flex @max-2xl:w-auto @max-2xl:items-center",
-        // The „⋯“ stands in the row's last track, across its lines, as a chevron does. Its button is taller than a
-        // name's line, and a cell spanning the lines would share that height out over them and stand a lone name above
-        // the button's centre; so the cell's size counts nothing (`contain-size`), its width stated, and the button
-        // stands centred on the row's lines, inside the row's least height.
+        // The cell's size counts nothing, since a cell spanning the lines would share the taller button's height out over
+        // them and stand a lone name above the button's centre.
         acts: "@max-2xl:-col-start-2 @max-2xl:-col-end-1 @max-2xl:row-span-4 @max-2xl:row-start-1 @max-2xl:flex @max-2xl:w-11 @max-2xl:items-center @max-2xl:px-0 @max-2xl:pe-3 @max-2xl:contain-size pointer-coarse:@max-2xl:w-13",
         actsLine: "@2xl:justify-end",
       },
@@ -423,10 +352,8 @@ const columnLook = (column: TableColumn, stacks: Stacks) =>
   }) as const;
 
 /**
- * The tracks of a stacked list: the name's, which takes the room the others leave, as `w-full` does in a table, and
- * never less than a name's least width, 5 rem, with a plaque 8; one for each column, a column the phone leaves out
- * drawing nothing and so holding none of the width; and the chevron's. Inline, for a count no class can name; a table
- * ignores it.
+ * The tracks of a stacked list, the name's taking the room the others leave but never less than 5 rem, 8 with a plaque;
+ * inline, for a count no class can name.
  */
 function stackedTracks(stacks: Stacks, columns: ReadonlyArray<TableColumn>, plaques: boolean) {
   if (stacks === "none") return undefined;
@@ -446,9 +373,8 @@ function Cell({ cell, cut }: { cell: Words | undefined; cut: boolean }) {
   if (cell === undefined) return null;
   if (cut)
     return (
-      // One track no wider than the words that may shrink to nothing: the words count whole towards the column's widest
-      // and nothing towards its least, which a cell's own `max-width`, whose effect on a cell CSS 2.1 leaves undefined,
-      // could not say apart.
+      // A track that may shrink to nothing, so the words count whole towards the column's widest and nothing towards its
+      // least, which a cell's own `max-width`, undefined on a cell by CSS 2.1, could not tell apart.
       <span className="grid grid-cols-[minmax(0,max-content)]">
         <CutText
           text={textOf(cell)}
@@ -459,16 +385,15 @@ function Cell({ cell, cut }: { cell: Words | undefined; cut: boolean }) {
   return textOf(cell);
 }
 
-/** A part of a stacked row's line standing for a column its box leaves out (`onLine`). */
+/** A part of a stacked row's line standing for a column its box leaves out. */
 type LinePart = { key: string; words: Words | AddressText; label?: Copy; narrow: boolean };
 
 /** The words a cell holds where it holds nothing, which state no fact on a line. */
 const NOTHING: ReadonlySet<string> = new Set([COPY.shared.noValue, COPY.shared.notProvided, ""]);
 
 /**
- * The parts of a row's line, each column's that states its form (`onLine`) and holds a value. A narrow column's part
- * leads, since it shows in a box narrower than 20 rem alone, where every other part shows too, so whatever follows a
- * part shows wherever the part does, and the „·“ after it with it.
+ * The parts of a row's line, a narrow column's leading, since it shows below 20 rem alone, where every other part shows
+ * too, so the „·“ after it shows with it.
  */
 function linePartsOf(columns: ReadonlyArray<TableColumn>, row: TableRow): LinePart[] {
   const parts = columns.flatMap((column) => {
@@ -489,8 +414,7 @@ const partText = (part: LinePart) => (part.label === undefined ? textOf(part.wor
 
 /**
  * The muted line under the name: the parts standing for the columns the box leaves out, each shown where its column is
- * not, then the row's own `line`, at every width. A line of parts alone takes no room where the box shows every column.
- * An address among the parts breaks after its „@“ (`AddressWords`), where a plain line would break it anywhere.
+ * not, then the row's own `line`.
  */
 function RowLine({
   parts,
@@ -530,11 +454,8 @@ function RowLine({
 }
 
 /**
- * A row's name line: a club's plaque, then the name with its mark and the chips after it, as every row holds them
- * (`nameWithChips`). Its least width is the name's, 5 rem, with a plaque its 40 px and their gap
- * besides, so the table narrows the column to no less: the name's words count nothing towards it, where a cut name in
- * a flex row would count whole, a table cell being never narrower than its content's least width, and push the table
- * past its box.
+ * A row's name line, its least width stated, since a cut name in a flex row would count whole towards it, a table cell
+ * being never narrower than its content's least width, and push the table past its box.
  */
 const nameLine = tv({
   base: "flex items-center gap-2",
@@ -545,18 +466,18 @@ const nameLine = tv({
       name: "min-w-20",
       plaque: "min-w-32",
     },
-    // The first line of a stacked row, in the name's track (`table`'s `stacks`).
+    // The first line of a stacked row, in the name's track.
     stacks: {
       none: "",
       list: "@max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:px-3",
       wide: "@max-[62rem]:col-start-1 @max-[62rem]:row-start-1 @max-[62rem]:px-3",
     },
-    // An address wraps instead (`AddressWords`), a chip beside its first line.
+    // An address wraps instead, a chip beside its first line.
     address: { true: "items-start" },
   },
 });
 
-/** What a table's name line sets apart from every other row's (`nameWithChips`): its wrapping line and the name's group in it. */
+/** What a table's name line sets apart from every other row's: its wrapping line and the name's group in it. */
 const nameParts = tv({
   slots: {
     line: "",
@@ -586,12 +507,8 @@ function Chips({ row }: { row: TableRow }) {
 }
 
 /**
- * The name, cut with „…“ where its column is too narrow and whole in its `title` while it is cut, then a player's mark;
- * a prose and a stack table's name wraps instead, and so does an address (`AddressWords`). The row's chips follow
- * directly after it on the name's line (`chipsOnLine`), and take the next line where the line cannot hold them beside
- * the name's least width. A club's plaque stands before the line, so the cut never takes it and it stands beside a name
- * over its chips, and outside the row's link; the link's stretched box still covers it, so a press on it opens the
- * row's record. Under the name line stand the muted line and a refusal.
+ * The name cell, a club's plaque standing before the name's line, so the cut never takes it, and outside the row's
+ * link, whose stretched box still covers it.
  */
 function NameCell({
   row,
@@ -608,7 +525,7 @@ function NameCell({
   stacks: Stacks;
   chipsOnLine: ChipsOnLine;
   lineParts: readonly LinePart[];
-  /** Whether the list holds a column that gives way, which shares the row's free room with the name (`table`'s `shares`). */
+  /** Whether the list holds a column that gives way, which shares the row's free room with the name. */
   shares: boolean;
 }) {
   const s = table({
@@ -654,10 +571,8 @@ function NameCell({
             </CutText>
             {row.mark !== undefined && <RolleMark {...row.mark} />}
           </span>
-          {/* A list with a status column draws a row's chips twice, here for its stacked rows and in the column's cell
-              for its table: a stacked row's chips wrap with its name in this line, a table's stand in a cell of their
-              own, and no CSS moves a box between the two. Exactly one shows at any width of the box, and the other is
-              `display: none`, so it is not read either. */}
+          {/* Drawn twice in a list with a status column, here and in the column's cell, since no CSS moves a box between
+              the two; the one not shown is `display: none`, so it is not read either. */}
           {chipsOnLine !== "never" && (row.chip !== undefined || row.delivery !== undefined) && (
             <span className={held.chips({ class: s.lineChips() })}>
               <Chips row={row} />
@@ -688,16 +603,8 @@ function NameCell({
 }
 
 /**
- * A list of records. A row opens its record, a chevron at its end saying so, or, where its record has no page of its
- * own, carries its acts. Few columns: the name with its plaque, the status column where the rows carry a state, then a
- * few facts.
- *
- * The list's own width picks its rows' form, for every row alike (`table`'s `stacks`): a table from 42 rem, or 62 rem
- * for a `wide` list, and below it stacked rows, the name and its chips with at most a narrow column beside them, then
- * the muted line on a line of its own, and the acts' „⋯“ at the row's end. A `prose` and a `stack` table stack their
- * own way below 42 rem, each cell under the name after its column's label. The table, its rows, its heads and its cells carry their table
- * roles in writing, since a stacked row's and a prose row's `display: grid` drops the semantics an engine infers from
- * the elements alone.
+ * A list of records, its table, rows, heads and cells carrying their roles in writing, since a stacked row's
+ * `display: grid` drops the semantics an engine infers from the elements alone.
  */
 export function Table({ label, nameLabel, state, columns, rows, empty, bare = false, prose = false, stack = false, wide = false }: TableProps) {
   // Any row's acts give the whole table its column, whose head names nothing, as the chevrons' does.
@@ -769,8 +676,8 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
           </thead>
           <tbody className={parts.part()}>
             {rows.map((row) => {
-              // A row its name's link or press stretches over: the cut words under the pointer, in any cell, are the
-              // tooltip the stretched name carries (`CutRow`).
+              // A row its name's link or press stretches over shows the cut words under the pointer, in any cell, as the
+              // stretched name's tooltip.
               const Stretched = leadsOn(row) ? CutRow : Fragment;
               return (
                 <tr
