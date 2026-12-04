@@ -56,17 +56,15 @@ const judgeSubjectSession = cache(async (): Promise<{ subject: SubjectSession; a
 });
 
 /**
- * `null` where no readable session stands; every backend failure throws,
- * so the panel takes an error boundary rather than a sign-in nobody needs. A server action calling
- * this wraps that throw.
+ * `null` where no readable session stands; every backend failure throws, so the panel takes an error boundary rather
+ * than a sign-in nobody needs.
  */
 export async function getSubjectSession(): Promise<SubjectSession | null> {
   const judged = await judgeSubjectSession();
   if (judged === null) return null;
 
   // On every call, outside the memo: a render's first read may precede every scope, and a later scope
-  // answered from the memo would name nobody. Both guards on one request is a programming error, so the
-  // second actor throws.
+  // answered from the memo would name nobody.
   setRequestActor(judged.actor);
 
   return judged.subject;

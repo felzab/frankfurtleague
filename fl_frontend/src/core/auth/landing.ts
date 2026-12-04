@@ -34,9 +34,8 @@ export async function getSignInLanding(): Promise<Landing> {
 type Landing = { readonly destination: SignInDestination; readonly subject: SubjectSession | null; readonly returnsTo?: string };
 
 /**
- * Every guard that refuses a session sends it to the sign-in or here, and the proxy sends every session asking for
- * `/signin` here, so this is where each one the landing sends to sign in afresh is ended, whatever missed ending it
- * before: one left standing would be sent from the sign-in to the landing and back again.
+ * Ends each session it sends to sign in afresh, whatever missed ending it before: the proxy sends every session asking
+ * for `/signin` here, so one left standing would go back and forth between the two.
  */
 async function landingOf(requestHeaders: Headers): Promise<Landing> {
   // A wait for a real request before the sign-in store: the image's build reaches no store, and a prefetched
@@ -45,9 +44,8 @@ async function landingOf(requestHeaders: Headers): Promise<Landing> {
   const read = await readLibrarySession(requestHeaders, false);
   if (read === null) return { destination: "/signin", subject: null };
 
-  // Past a person's figures no lane serves it; its passkey gone, none ever will. Ended before any grant is read, it
-  // returns to no page, as a cookie naming no row does above: an administrator signs in by a mailed code, which leads
-  // on to the passkey step all the same, rather than every such end costing a read of the backend.
+  // Past a person's figures, or its passkey gone, no lane serves it: ended before any grant is read, returning to no
+  // page, rather than every such end costing a read of the backend.
   const served = await servedSessionOf(read);
   if (served === null || !isWithinPersonLifetime(read.session)) return ended(read);
 
@@ -56,10 +54,8 @@ async function landingOf(requestHeaders: Headers): Promise<Landing> {
   const records = await subjectOrNull(served.user.email);
   if (records === null) return { destination: "/area", subject: null };
 
-  // A granted address's session past the administrator's figures, which the person lane alone would still serve,
-  // ends here too, as the owner ruled: the administrator signs in afresh rather than holding a session that opens
-  // neither the administration nor the landing. It returns to the administration, whichever guard sent it here naming
-  // no page.
+  // A granted session past the administrator's figures ends too, returning to the administration, rather than the
+  // person lane serving a session that opens neither the administration nor the landing.
   const destination = await destinationOf(served, records);
   if (destination === "/signin") return { ...(await ended(served)), returnsTo: ROUTES.admin.path() };
 

@@ -23,9 +23,8 @@ class CeremonyNamedNoCredential extends Error {
 }
 
 /**
- * The credential a finished passkey ceremony proved. The assertion looked its row up by this id and
- * verified the signature against that row's key; the registration's is held to the attested id in
- * `registration.afterVerification`, the verifier comparing the two nowhere.
+ * The credential a finished passkey ceremony proved: the assertion verified its signature against this id's row, and
+ * `registration.afterVerification` holds the registration's to the attested id, which the verifier never compares.
  */
 export function ceremonyCredentialId(ctx: Pick<GenericEndpointContext, "body">): string {
   const declared = declaredCredentialId(ctx);

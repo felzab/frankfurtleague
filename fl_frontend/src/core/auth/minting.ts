@@ -30,9 +30,8 @@ export function lineageOf(replaced: string, secret: string): Promise<string> {
 }
 
 /**
- * Whether `row` was inserted before `minted`: by `updatedAt`, stamped at the insert where `createdAt` dates
- * the gate read, a tie in the millisecond going by id, as the Mongo adapter's `ObjectId`s rise with each
- * insert this process makes.
+ * Whether `row` was inserted before `minted`: by `updatedAt`, stamped at the insert where `createdAt` dates the gate
+ * read, a tie going by id, since the Mongo adapter's `ObjectId`s rise with each insert this process makes.
  */
 function mintedBefore(row: { id: string; updatedAt: Date | string }, minted: { id: string; updatedAt: Date | string }): boolean {
   const rowAt = new Date(row.updatedAt).getTime();

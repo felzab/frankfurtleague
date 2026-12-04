@@ -22,9 +22,8 @@ const TOKEN_MAX_LENGTH = 2048;
 const THEIRS = "internal-error";
 
 /**
- * The codes naming our secret or our request rather than the token, which its page answers with checking the secret or
- * the request. The page documents these codes and no status for them, so they judge no token whatever status carries
- * them.
+ * The codes naming our secret or our request rather than the token, which Cloudflare's page documents with no status,
+ * so they judge no token whatever status carries them.
  */
 const OURS: ReadonlySet<string> = new Set(["missing-input-secret", "invalid-input-secret", "bad-request"]);
 
@@ -70,9 +69,8 @@ async function ask(request: string, signal: AbortSignal): Promise<Answer> {
 }
 
 /**
- * The catalogue's sentence a submission carrying `token` is refused with, or `null` where Cloudflare passed the token
- * and the submission may go on to send its mail. Only Cloudflare's judgement passes one: an answer that is none refuses
- * the press, as the browser refuses a press with no token.
+ * The catalogue's sentence a submission carrying `token` is refused with, or `null` where Cloudflare passed the token;
+ * an answer that is no judgement refuses the press, as the browser refuses a press with no token.
  */
 export async function turnstileRefusal(token: string | null): Promise<Copy | null> {
   // Refused without asking: Cloudflare would answer either with a judgement against the token.

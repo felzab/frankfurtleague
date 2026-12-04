@@ -61,9 +61,8 @@ export async function carryAccount(previous: string, next: string): Promise<Acco
     await deleteEndedSessions(adapter, account.id);
     return "moved";
   } catch (failed) {
-    // `user_email_uidx` refusing a second account: the new address signs in to its own, the old one waits for the account sweep.
-    // The tool's start and re-send and the link's confirmation each refuse such an address (`accountStandsAt`), so only
-    // an account opened there since reaches this.
+    // `user_email_uidx` refusing an account opened at the new address since the change began: the new address signs in
+    // to its own, the old one waits for the account sweep.
     if (failed instanceof MongoServerError && failed.code === DUPLICATE_KEY && "email" in (failed.keyPattern ?? {})) return "taken";
     throw failed;
   }
@@ -76,9 +75,8 @@ export async function carryAccount(previous: string, next: string): Promise<Acco
 export const requestAccountDeletion = (requestHeaders: Headers) => auth.api.deleteUser({ body: {}, headers: requestHeaders });
 
 /**
- * What a mailed deletion link came to short of a throw: the account gone; the link refused by the library, nothing
- * erased; or the link spent by a press the backend's erasure then refused, nothing erased, which only a fresh link
- * repairs.
+ * What a mailed deletion link came to short of a throw: the account gone; the link refused, nothing erased; or the link
+ * spent and the backend's erasure refused, nothing erased, which only a fresh link repairs.
  */
 export type OwnAccountDeletion = "deleted" | "linkRefused" | "spentUnerased";
 
@@ -109,17 +107,13 @@ export async function erasureLinkStands(token: string): Promise<boolean> {
 
 /**
  * Completes a mailed deletion link for the session `requestHeaders` names, the library's hook erasing that person's
- * league records first. A failure before the library spends the link comes back as thrown; one after it
- * as `spentUnerased` or `DeletionOutcomeUnknown`.
+ * league records first.
  */
 export async function deleteOwnAccount(token: string, requestHeaders: Headers): Promise<OwnAccountDeletion> {
   const press: DeletionPress = { linkSpent: false };
   try {
-    // The completing endpoint itself, the one the library's own link reaches: it expires the session's cookie on
-    // its own answer, which `nextCookies` carries onto the action's. Not `deleteUser` with the token: it reads an
-    // empty one as a request for a new link, which it mints and mails, where this endpoint refuses it as unknown.
-    // A call that returns deleted the account: the library's one other end, a redirect, comes only for a
-    // `callbackURL`, which no press passes.
+    // The completing endpoint, not `deleteUser` with the token: its own answer expires the session's cookie, which
+    // `nextCookies` carries onto the action's, and a call that returns has deleted, no press passing a `callbackURL`.
     await ownErasure.run(press, () => auth.api.deleteUserCallback({ query: { token }, headers: requestHeaders }));
     return "deleted";
   } catch (failed) {
@@ -137,9 +131,8 @@ export async function deleteOwnAccount(token: string, requestHeaders: Headers): 
 }
 
 /**
- * Every sign-in-store row of the account `identifier` names, in one transaction, and the address's pending
- * rows; answers whether an account was there, whose person is told once it has gone. Its callers first establish
- * the league holds nothing of the address, erased or unreferenced.
+ * Deletes the sign-in-store rows of `identifier`'s account and address in one transaction, telling the person where an
+ * account went; a caller first establishes the league holds nothing of the address, erased or unreferenced.
  */
 export async function deleteAccountFor(identifier: string): Promise<boolean> {
   const folded = asSignInIdentifier(identifier);

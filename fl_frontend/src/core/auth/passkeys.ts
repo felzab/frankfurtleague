@@ -11,9 +11,8 @@ export const renamePasskey = (id: string, name: string, requestHeaders: Headers)
   auth.api.updatePasskey({ body: { id, name }, headers: requestHeaders });
 
 /**
- * The holder's passkeys, through the store's adapter by the user id a guard served. Never through
- * `auth.api.listPasskeys`, whose own session read slides the row from a render, which cannot write the
- * cookie.
+ * The holder's passkeys by the user id a guard served, never through `auth.api.listPasskeys`, whose own session read
+ * slides the row from a render, which cannot write the cookie.
  */
 export async function passkeysOf(userId: string): Promise<Passkey[]> {
   const { adapter } = await auth.$context;
@@ -29,7 +28,6 @@ export async function passkeyHolders(): Promise<string[]> {
   const { adapter } = await auth.$context;
   const passkeys = await adapter.findMany<{ userId: string }>({ model: "passkey", limit: EVERY_ROW });
   const userIds = [...new Set(passkeys.map(({ userId }) => userId))];
-  // No passkey stands, so there is no holder to read.
   if (userIds.length === 0) return [];
 
   const holders = await adapter.findMany<{ email: string }>({
@@ -41,9 +39,8 @@ export async function passkeyHolders(): Promise<string[]> {
 }
 
 /**
- * Deletes the passkeys of the account signing in at `address`, then the sessions they made, once the address's grant
- * has ended: a passkey is an administrator's factor alone. An address with no account holds neither. Its code sessions
- * stay, a person's now, which the grant's end has already taken the administration from.
+ * Deletes the passkeys of the account signing in at `address`, then the sessions they made, once its grant has ended:
+ * a passkey is an administrator's factor alone, and the code sessions that stay are a person's now.
  */
 export async function deletePasskeysAt(address: string): Promise<void> {
   const { adapter, internalAdapter } = await auth.$context;

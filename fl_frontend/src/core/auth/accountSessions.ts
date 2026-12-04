@@ -10,9 +10,8 @@ import { EVERY_ROW } from "./signInRows";
 import type { DBTransactionAdapter } from "better-auth";
 
 /**
- * Ends every session of the account but `kept`, in the store by the account and the row's id, never by a token. Not
- * the library's `revokeOtherSessions`, which lists the account's sessions through a read the adapter caps at 100 rows
- * and deletes each by its token, so the rest of a longer list stand.
+ * Ends every session of the account but `kept` by the account and the row's id: the library's `revokeOtherSessions`
+ * reads at most 100 rows and deletes each by its token, so the rest of a longer list stand.
  */
 export async function endOtherSessions(userId: string, kept: string): Promise<void> {
   const { adapter } = await auth.$context;
@@ -52,8 +51,7 @@ export async function liveSessionsOf(userId: string): Promise<LiveSessionRow[]> 
 
 /**
  * Ends every session of an address's account, which a refused next sign-in does not reach, keeping the account: a
- * barred one is the account sweep's to judge, a signed-out one waits for its next
- * sign-in.
+ * barred one is the account sweep's to judge, a signed-out one waits for its next sign-in.
  */
 export async function endSessionsOfAddress(address: string): Promise<boolean> {
   // No grant is asked about here: a ban ends every session whatever the address holds.

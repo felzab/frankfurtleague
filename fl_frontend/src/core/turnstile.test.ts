@@ -106,9 +106,8 @@ describe("Cloudflare's own failure", () => {
 });
 
 describe("an answer that is no judgement of the token", () => {
-  /* Passed, any of these would let every press through while it lasts, a garbage-token flood bringing on the 429 or
-     a wrong, expired or rotated secret among them, with nothing but a log line saying so. The line names the status
-     and the codes Cloudflare gave, so a wrong secret reads as itself. */
+  /* Passed, any of these would let every press through while it lasts, a garbage-token flood bringing on the 429 or a
+     wrong, expired or rotated secret among them, with nothing but a log line saying so. */
   const NO_JUDGEMENT: readonly (readonly [string, () => Response | Promise<Response>, number, Record<string, unknown>])[] = [
     ["an unreachable endpoint", networkFailure, 1, { name: "TypeError" }],
     ["an answer past the bound", () => new Promise<never>(() => undefined), 1, { name: "TimeoutError" }],
