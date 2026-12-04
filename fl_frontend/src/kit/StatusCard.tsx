@@ -133,7 +133,7 @@ export function StatusCardBody({
  * title, as the referee's Spielbericht for a match with no date says „Termin offen“; a boundary with no page of its
  * own, the not-found and the error page, has its title in the strip, and its card holds no second one.
  */
-export type RailCard = Omit<StatusCardProps, "title"> & { title?: Copy };
+export type RailCard = Omit<StatusCardProps, "title" | "sentence"> & { title?: Copy };
 
 /** The card in a rail page, under the strip's title: the end's own title where the strip names the page instead. */
 export function RailCardBody({ card: { tone, next, quiet, title }, scope }: { card: RailCard; scope: RailPageHead["scope"] }) {
