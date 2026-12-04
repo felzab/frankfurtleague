@@ -31,10 +31,7 @@ type GroupContent =
   | { kind: "spiele"; spiele: ReadonlyArray<{ head: Copy; spiel: SpielRowProps & { id: string } }>; empty: EmptyStateProps }
   /** A record's seats, each its person and the page's acts on them. */
   | { kind: "seats"; label: Copy; rows: ReadonlyArray<SeatRow> }
-  /**
-   * Tables each folded behind its card's head, such as a match's line-ups: `ReadFolds` over the cards, which the
-   * page places, so a read page folding nothing ships none of the fold's client code; or, `null`, why there are none yet.
-   */
+  /** Tables each folded behind its card's head, such as a match's line-ups, or, `null`, why there are none yet. */
   | { kind: "folds"; folds: ReactElement | null; empty: EmptyStateProps };
 
 /**
@@ -54,10 +51,7 @@ export type ReadRecord = {
    * score, and what befell the match where something did, which says how it counts.
    */
   spiel?: { head: SpielHeadProps; sonderereignis: { title: Copy; text?: Copy } | null };
-  /**
-   * A club's head over the groups, `TeamProfileHead`, which the club's page places as `folds` holds `ReadFolds`; and, where
-   * the club has left the season, its route and day over the reason as it was stored.
-   */
+  /** A club's head over the groups, and its exit where it has left the season. */
   team?: { head: ReactElement; austritt: { title: Copy; text: RecordText } | null };
   /** The first group goes without a title where it is the page's only one: the page's own title names it. */
   groups: readonly [ReadGroup, ...ReadGroup[]];
@@ -112,12 +106,8 @@ function GroupBody({ group }: { group: GroupContent }) {
 }
 
 /**
- * The read page: a record shown without editing, its groups one under another in the editor's column, no save bar; a
- * match's page heads them with the head its pop-up shows and what befell the match, a club's page with the club's head
- * and its exit from the season where it left one. The first group holds the facts its decision reads, and the
- * decision's acts stand directly under it; the next groups follow the reader's next question. The two parts holding
- * client code, the folded cards and the club's head, are modules of their own the page places, so the template imports
- * neither. The record names the page; `width: "content"` sets the blocks across the content rather than in the column.
+ * A record shown without editing, its groups one under another, the decision's acts under the first group, which holds
+ * the facts the decision reads.
  */
 export async function ReadPage({ scope, width, record }: { scope: "saison" | "area"; width?: ReadWidth; record: Promise<ReadRecord> }) {
   const { title, chip, flag, spiel, team, groups, acts } = await record;

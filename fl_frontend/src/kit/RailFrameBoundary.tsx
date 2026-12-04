@@ -25,10 +25,7 @@ type FailedFrame = {
   signIn?: Route;
 } & BarOrBack<Route>;
 
-/**
- * The error card in the rail form, its title in the strip, its retry: the one card of every rail frame's failure, this
- * boundary's and each area's `error.tsx`, inside the frame's band and bar.
- */
+/** The error card of a rail frame's failure, its title in the strip and its retry, inside the frame's band and bar. */
 export function RailError({ error, retry, scope }: { error: unknown; retry: () => void; scope: RailPageHead["scope"] }) {
   useReportClientCrash(error);
   return (
@@ -56,8 +53,7 @@ function FrameFailure({ signIn, ...frame }: FailedFrame, { error, retry }: Error
 }
 
 /**
- * Around a rail frame, for a failure of the frame's own reads, the seasons and the account, which its layout hands
- * down unawaited: the area's `error.tsx` stands inside that layout and catches none of it, and the root's draws no
- * frame. The failure is answered inside the rail frame drawn again with its menu alone.
+ * Around a rail frame, for a failure of the seasons or the account its layout hands down unawaited, which the area's
+ * `error.tsx` inside that layout never catches.
  */
 export const RailFrameBoundary = catchError(FrameFailure);

@@ -139,8 +139,7 @@ async function bandOnServer(pathname: string, params: Record<string, string>, se
   }));
 }
 
-// The frame's layout stays mounted across a navigation, so the band reads the address and the segments on the client;
-// a band chosen only after hydration would show a phone the logo over an editor until then, which no unit render of a
+// A band chosen only after hydration would show a phone the logo over an editor until then, which no unit render of a
 // page sees.
 describe("the phone's band as the server draws it", () => {
   it("holds „‹ Zurück“ to the list in the logo's place on a page under an `(editor)` folder", async () => {

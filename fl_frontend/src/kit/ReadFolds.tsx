@@ -22,6 +22,7 @@ export type FoldedCard = {
   tables: readonly [TableProps] | ReadonlyArray<{ head: Copy; table: TableProps }>;
 };
 
+// Each card keeps its own height, so one opening leaves its neighbour folded to its head rather than stretched.
 const folds = tv({ base: "grid", variants: { split: { true: "content-start items-start gap-6 @2xl:grid-cols-2" } } });
 
 function FoldsBox({ count, children }: { count: number; children: ReactNode }) {
@@ -35,10 +36,8 @@ function FoldsBox({ count, children }: { count: number; children: ReactNode }) {
 const foldColumn = tv({ base: "grid gap-6" });
 
 /**
- * Tables each folded behind its card's head, two side by side from 42 rem of their box, or, with `column`, one under
- * another. It is a module of its own, which only the pages folding a card import, so a page
- * folding nothing ships none of the fold's client code. Each card keeps its own height beside its neighbour, so one opening
- * leaves the other folded to its head rather than stretched to the row.
+ * Tables each folded behind its card's head, in a module of its own so a page folding nothing ships none of the fold's
+ * client code.
  */
 export function ReadFolds({ cards, column = false }: { cards: ReadonlyArray<FoldedCard>; column?: boolean }) {
   const folded = cards.map(({ tables, ...card }) => (
