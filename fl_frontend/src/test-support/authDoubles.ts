@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { assert, beforeEach, onTestFinished, vi } from "vitest";
 
 import { answerInEveryCase, answerWhereUnanswered, BACKEND_ORIGIN, caseRunning, networkFailure } from "@/test-support/backend";
-import { answerAt, deepFrozen, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
+import { answerAt, deepFrozen, NO_RECORDS } from "@/test-support/subjectFixtures";
 import { TEST_ENVIRONMENT, TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
 import type { auth as AuthInstance } from "@/core/auth/library";
@@ -211,7 +211,7 @@ export function registerAuthDoubles({ core = {}, specifiers = {} }: AuthDoubles 
   return doubleOutbox();
 }
 
-/** How long a held write or read waits for the requests racing it, in both db-tier suites. */
+/** How long a held write or read waits for the requests racing it. */
 export const BARRIER_TIMEOUT_MS = 5000;
 
 /** Holds the first `expected` writes until all have arrived; every write after them passes. */
@@ -417,14 +417,6 @@ const lookupBy =
  * and a suite meaning a backend that fails the read says so with `answerTheLookup(() => null)`.
  */
 const DEFAULT_LOOKUP: LookupAnswer = (email) => (email === ADMIN_EMAIL ? GRANTED : undefined);
-
-/**
- * Answers the gate's backend read with a live seat for every address, and a grant beside it for each
- * address `granted` names, so a suite minting a person's session gets past the gate at session creation.
- */
-export function seatEveryAddress(granted: readonly string[] = [ADMIN_EMAIL]): void {
-  answerTheLookup((email) => ({ ...(granted.includes(email) ? GRANTED : NO_RECORDS), seats: [SEAT], account: true }));
-}
 
 /**
  * Stamps a stored session a passkey's and seeds the passkey row its credential names: every guard

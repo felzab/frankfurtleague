@@ -4,6 +4,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { serveBackend } from "@/test-support/backend";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
+import { NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type { ThrownRedirect } from "@/test-support/thrownRedirect";
@@ -13,14 +14,15 @@ import "next/dist/server/node-environment-baseline.js";
 import { MINUTE_MS } from "@/core/timeUnits";
 import {
   ADMIN_EMAIL,
+  answerTheLookup,
   cookiePair,
   deleteRow,
+  GRANTED,
   madeByPasskey,
   memoryAdapterDouble,
   memoryStore,
   ORIGIN,
   registerAuthDoubles,
-  seatEveryAddress,
   sessionByCode,
 } from "@/test-support/authDoubles";
 
@@ -31,8 +33,9 @@ const STORE = "__flProxyStore";
 /** An address holding no grant, signed in by code: the verdict is what refuses its session the administration. */
 const REMOVED_EMAIL = "ehemalig@example.org";
 
-// Every address this file signs in is seated: the gate at session creation is not its subject.
-seatEveryAddress();
+// Every address this file signs in is seated, the administrator's beside its grant: the gate at session creation is not
+// its subject.
+answerTheLookup((email) => ({ ...(email === ADMIN_EMAIL ? GRANTED : NO_RECORDS), seats: [SEAT], account: true }));
 
 // The landing reads the request off `headers()`, where the proxy is handed its own `NextRequest`.
 doubleNextRequest();
