@@ -24,15 +24,14 @@ const refusedWith = (reason: Copy): ActionAnswer<never> => ({ ok: false, reason 
  * Mounted with the page rather than with a dialog, so the client's chunk is here before the press. `asked` is whether
  * the page is an administrator's, which the page read; a person is asked nothing, as the lane admits them, and their
  * act runs once, with no dry run. It answers the wrapper an act's own press runs, given `{ dryRunFirst: true }` for an
- * act whose lane declares its dry run (`core/action.ts :: DryRunAction`): a refused dry run answers its refusal, the
- * touch never asked; the wrapped act answers as the act does, or, where the passkey did not answer, with the refusal,
- * the act never having run, which the caller shows as any refusal: a box or a one-shot form on its line, with what the
- * person typed, and a closed dialog in its toast; a sheet the person closed answers `closed`, which says nothing. The
+ * act whose lane declares its dry run: a refused dry run answers its refusal, the touch never asked; the wrapped act
+ * answers as the act does, or, where the passkey did not answer, with the refusal, the act never having run, which the
+ * caller shows as any refusal: a box or a one-shot form on its line, with what the person typed, and a closed dialog
+ * in its toast; a sheet the person closed answers `closed`, which says nothing. The
  * caller's pending state holds through the browser's prompt, the act's button busy. Whose passkey answered is the
  * server's to judge: a page whose own session ended asks a prompt naming nobody, which any account's passkey answers,
- * and the act's lane refuses one signing in another account than the `holder` the act posts (`core/action.ts ::
- * anotherHolder`). The prompt itself cannot be narrowed to the holder's passkeys there: the library lists a session's
- * own alone, and none stands.
+ * and the act's lane refuses one signing in another account than the `holder` the act posts. The prompt itself cannot
+ * be narrowed to the holder's passkeys there: the library lists a session's own alone, and none stands.
  *
  * A dialog asking its act closes for good before the touch is asked (`ConfirmDialog`, `Dialog`), a dialog of inputs
  * once its dry run passed, as an identity check is asked with no modal standing: a React Aria modal makes every element
@@ -47,8 +46,7 @@ export function usePasskeyTouch(asked: boolean) {
       const { error } = await authClient.signIn.passkey();
       if (error === null) return null;
       // The act did not run: a closed sheet says nothing, as the sign-in's does, the edge's limit on requests is a limit
-      // on tries, and any other refusal reads the shared failure line, as the server's half answers an act its passkey
-      // did not answer for.
+      // on tries, and any other refusal reads the shared failure line, as the server's half answers it.
       if (isClosedCeremony(error)) return CLOSED;
       return refusedWith(isRateRefusal(error) ? COPY.shared.failure.tooManyAttempts : COPY.shared.failure.unexpected);
     } catch {
