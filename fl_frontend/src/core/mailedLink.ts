@@ -18,7 +18,7 @@ const MAILED_LINK_ROUTES = [
   ROUTES.registrierungConfirmation,
 ] as const;
 
-/** A row of the table below, the only page `mailedLinkTo` builds a link to. */
+/** A row of the table above, the only page `mailedLinkTo` builds a link to. */
 export type MailedLinkRoute = (typeof MAILED_LINK_ROUTES)[number];
 
 /**
