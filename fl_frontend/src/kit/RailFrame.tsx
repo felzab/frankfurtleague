@@ -221,13 +221,18 @@ const strip = tv({
     // the parts stand at the head's top, each one line of the head tall (`chips`), and the title's first line stands
     // centred on that line (`first`). One line of the head is the title's own, or a control's where the head holds one,
     // which is never shorter (`controls`); on a season page under a finger, the control's whether it holds one or not.
-    head: "flex min-w-0 shrink-0 items-start gap-4 px-4 pt-4 [view-transition-name:title] lg:sticky lg:top-0 lg:z-10 lg:h-(--rail-strip) lg:items-center lg:border-b lg:border-transparent lg:ps-8 lg:pe-8 lg:pt-0",
-    // A long name wraps on a phone, where the title heads the content, and is cut short only in the desktop strip.
-    heading: "min-w-0 font-heading tracking-display break-words uppercase lg:truncate",
+    // The record's link alone takes a row of its own there, under the title, so the title keeps its chip beside it (`link`).
+    head: "flex min-w-0 shrink-0 items-start gap-4 px-4 pt-4 [view-transition-name:title] max-lg:flex-wrap max-lg:gap-y-0 lg:sticky lg:top-0 lg:z-10 lg:h-(--rail-strip) lg:items-center lg:border-b lg:border-transparent lg:ps-8 lg:pe-8 lg:pt-0",
+    // A long name wraps on a phone, where the title heads the content, and is cut short only in the desktop strip. On a
+    // phone it grows from nothing to its own width, so the head's wrap never moves the chips off the title's line.
+    heading: "min-w-0 font-heading tracking-display break-words uppercase max-lg:max-w-max max-lg:flex-1 lg:truncate",
     // The title, its first line lowered to the centre of the head's line where a control sets that line.
     first: "",
     // The record's chips, centred in one line of the head.
     chips: "flex h-lh shrink-0 items-center gap-2",
+    // At the strip's end on desktop; on a phone on the head's last row, its words in line with the title's, the
+    // negative inset taking back the link's own.
+    link: "ms-auto flex shrink-0 max-lg:order-last max-lg:-ms-3 max-lg:basis-full",
   },
   variants: {
     // The chips' box takes the title's size too, so its `1lh` is the title's line; each chip sets its own words' size.
@@ -279,7 +284,10 @@ export function RailPage({
   title: PageTitle;
   /** The record's status, directly after its name. */
   chip?: ChipProps;
-  /** What that status leaves unsaid, after it. Neither chip gives way on a phone: the title takes what they leave and wraps. */
+  /**
+   * What that status leaves unsaid, after it. Neither chip gives way on a phone, nor moves to a row of its own as the
+   * link does: the title takes what they leave and wraps.
+   */
   flag?: ChipProps;
   /**
    * The page's one icon-only way on beside its title, after its chip, such as the Spielplan's magnifier to
@@ -289,14 +297,15 @@ export function RailPage({
   action?: ReactElement;
   /**
    * A way to the record's public page, such as a match editor's to the match's own page, in words at the strip's end
-   * as the strip's legal links stand, underlined as a link in running text is; absent until the record has one.
+   * as the strip's legal links stand, on a phone under the title, underlined as a link in running text is; absent
+   * until the record has one.
    */
   link?: { href: Route; label: Copy };
   /** The editor's bar, at the foot of the content from the rail's separator to the edge. */
   bar?: ReactElement;
   children: ReactNode;
 }) {
-  const { head, heading, first, chips } = strip({ scope, controls: action !== undefined || link !== undefined });
+  const { head, heading, first, chips, link: linkSlot } = strip({ scope, controls: action !== undefined || link !== undefined });
   return (
     <>
       {/* Beside the page's fade, never in it, as the bar under it is: the fade writes a name of its own over the name of
@@ -315,7 +324,7 @@ export function RailPage({
         {link !== undefined && (
           // A whole document, never Next's client navigation: the match's pop-up intercepts every client navigation to
           // its address, and the editor's way leads to the page itself.
-          <span className="ms-auto flex shrink-0">
+          <span className={linkSlot()}>
             <Link
               href={link.href}
               placement="frame"
