@@ -1,4 +1,8 @@
+import { tv } from "./tv";
+
 import type { ReactNode } from "react";
+
+const pairSide = tv({ base: "min-w-0 flex-1 has-[[data-kit-short]]:flex-none" });
 
 /**
  * Two fields forming one value, sharing one row at every screen width: a day with its time, a street with its number,
@@ -10,11 +14,10 @@ import type { ReactNode } from "react";
  */
 export function FieldPair({ children }: { children: [ReactNode, ReactNode] }) {
   const [first, second] = children;
-  const SIDE_CLASSES = "min-w-0 flex-1 has-[[data-kit-short]]:flex-none";
   return (
     <div className="flex w-full max-w-field items-start gap-x-3">
-      <div className={SIDE_CLASSES}>{first}</div>
-      <div className={SIDE_CLASSES}>{second}</div>
+      <div className={pairSide()}>{first}</div>
+      <div className={pairSide()}>{second}</div>
     </div>
   );
 }

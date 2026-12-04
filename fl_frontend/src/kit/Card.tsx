@@ -8,6 +8,7 @@ import { CutText } from "./CutText";
 import { HelpPopover } from "./HelpPopover";
 import { Link } from "./Link";
 import { RowEnd } from "./RowEnd";
+import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
@@ -145,7 +146,7 @@ export function CardLink({ href, title, line }: CardLinkProps) {
 
 // A card's act row is the container its parts read (`actRow`): it spans its card, so its width is the
 // card's and every row of one card takes one form.
-const CARD_ROW_CLASSES = `@container relative ${stacked()} text-sm`;
+const cardRow = tv({ base: `@container relative ${stacked()} text-sm` });
 
 export type CardActRowProps = {
   /**
@@ -170,7 +171,7 @@ export function CardActRow({ href, name, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined });
   const words = nameWithChips({ card: true });
   return (
-    <div className={href === undefined ? CARD_ROW_CLASSES : `${CARD_ROW_CLASSES} ${cardHover()}`}>
+    <div className={cardRow({ class: href === undefined ? undefined : cardHover() })}>
       <span className={s.frame()}>
         <span className={s.words()}>
           <span className={words.line()}>

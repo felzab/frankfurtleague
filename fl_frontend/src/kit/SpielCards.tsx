@@ -1,12 +1,13 @@
 import { cardSurface } from "./cardStyles";
 import { SpielGroup } from "./SpielGroup";
 import { spielColumns, spielSubgrid } from "./SpielRow";
+import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { SpielRowProps } from "./SpielRow";
 
 /** A group's own box, handing the list's columns on to its match; a container would stop them (`SpielCards`). */
-const SPIEL_CARD_CLASSES = cardSurface({ class: `overflow-hidden ${spielSubgrid()}` });
+const spielCard = tv({ base: cardSurface({ class: `overflow-hidden ${spielSubgrid()}` }) });
 
 /**
  * A club's matches one under another at every width, each in its own box under its matchday's head, as a team's list
@@ -32,7 +33,7 @@ export function SpielCards({
       {groups.map((group) => (
         <div
           key={group.spiel.id}
-          className={SPIEL_CARD_CLASSES}>
+          className={spielCard()}>
           <SpielGroup
             head={group.head}
             spiele={[group.spiel]}

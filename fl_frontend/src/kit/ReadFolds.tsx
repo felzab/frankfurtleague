@@ -5,6 +5,7 @@ import { CardFold } from "./CardFold";
 import { stacked } from "./cardStyles";
 import { GroupHead } from "./GroupHead";
 import { Table } from "./Table";
+import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { ReactNode } from "react";
@@ -21,18 +22,17 @@ export type FoldedCard = {
   tables: readonly [TableProps] | ReadonlyArray<{ head: Copy; table: TableProps }>;
 };
 
-const SPLIT_FOLDS_CLASSES = "grid content-start items-start gap-6 @2xl:grid-cols-2";
-const folds = (count: number) => (count > 1 ? SPLIT_FOLDS_CLASSES : "grid");
+const folds = tv({ base: "grid", variants: { split: { true: "content-start items-start gap-6 @2xl:grid-cols-2" } } });
 
 function FoldsBox({ count, children }: { count: number; children: ReactNode }) {
   return (
     <BlockBox>
-      <div className={folds(count)}>{children}</div>
+      <div className={folds({ split: count > 1 })}>{children}</div>
     </BlockBox>
   );
 }
 
-const COLUMN_CLASSES = "grid gap-6";
+const foldColumn = tv({ base: "grid gap-6" });
 
 /**
  * Tables each folded behind its card's head, two side by side from 42 rem of their box, or, with `column`, one under
@@ -66,5 +66,5 @@ export function ReadFolds({ cards, column = false }: { cards: ReadonlyArray<Fold
       )}
     </CardFold>
   ));
-  return column ? <div className={COLUMN_CLASSES}>{folded}</div> : <FoldsBox count={cards.length}>{folded}</FoldsBox>;
+  return column ? <div className={foldColumn()}>{folded}</div> : <FoldsBox count={cards.length}>{folded}</FoldsBox>;
 }

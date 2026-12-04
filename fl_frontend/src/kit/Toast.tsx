@@ -24,7 +24,7 @@ import type { AnswerTone } from "./useFormAction";
 type ToastContentData = { tone: AnswerTone; title: Copy };
 
 /** Each tone's hue, as a status card marks the same outcome. */
-const TONE_CLASSES: Readonly<Record<AnswerTone, string>> = { success: "text-success", warn: "text-warn", danger: "text-danger" };
+const toneMark = tv({ variants: { tone: { success: "text-success", warn: "text-warn", danger: "text-danger" } } });
 
 /** Each tone's glyph, a status card's. */
 const GLYPH = { success: "done", warn: "warning", danger: "error" } as const;
@@ -94,7 +94,7 @@ export function ToastRegion({ frame }: { frame: "rail" | "classic" }) {
           toast={toast}
           data-kit-focus="ring"
           className="pointer-events-auto flex min-h-11 max-w-full items-center gap-3 rounded-xl border border-border bg-bg-overlay px-4 py-3 text-sm font-medium text-pretty text-fg shadow-dialog transition-opacity duration-(--motion-in) starting:opacity-0">
-          <span className={TONE_CLASSES[toast.content.tone]}>
+          <span className={toneMark({ tone: toast.content.tone })}>
             <Icon
               glyph={GLYPH[toast.content.tone]}
               size={16}

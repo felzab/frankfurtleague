@@ -46,9 +46,6 @@ type ScoreColumn = {
  */
 type CountedColumn = { label: Words; head?: never; counted: readonly [number, number] };
 
-/** A score field's box, a short field of two characters at its inset, for what stands in a field's place. */
-const SCORE_FIELD_CLASSES = `${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`;
-
 const scoreRows = tv({
   slots: {
     // The section's own spacing above it, as every field of the box has.
@@ -66,9 +63,9 @@ const scoreRows = tv({
     named: "flex min-w-0 items-center",
     name: "truncate text-sm font-medium",
     field: "contents [&_[data-kit-message]]:row-start-2 [&_[data-kit-message]]:text-end [&_input]:row-start-1 [&>*]:contents",
-    // A counted figure in a field's place and at its width and inset, so it stands where a typed one would, in the bold
-    // a score takes.
-    figure: `col-start-2 row-start-1 flex items-center font-numeric text-base font-bold ${SCORE_FIELD_CLASSES}`,
+    // A counted figure in a field's place and at a two-figure short field's width and inset, so it stands where a typed
+    // one would, in the bold a score takes.
+    figure: `col-start-2 row-start-1 flex items-center font-numeric text-base font-bold ${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`,
     line: "col-span-full row-start-4 text-sm font-medium",
   },
   variants: {
