@@ -605,12 +605,17 @@ function Places({ groups: given, bar, extra, account }: FrameMenu) {
     .filter((group) => group.entries.length > 0);
   // „Mehr“ is lit as the place of a page its sheet leads to, as a bar place is of its own, so the bar always marks one.
   const inSheet = rest.some((group) => group.entries.some((entry) => entry === current));
+  const more = rest.length > 0 || extra.length > 0;
+  // Counted from what the bar holds rather than from the places parsed so far, which a browser painting the document
+  // as it arrives would lay out wider, one track at a time; the account's track stands empty where its read answers nobody.
+  const tracks = placed.length + (more ? 1 : 0) + (account === undefined ? 0 : 1);
 
   return (
     // At the column's foot, by its margin, whether a page stands above it or none does yet.
     <nav
       aria-label={COPY.template.navigation}
-      className="sticky bottom-0 z-20 mt-auto grid h-(--rail-bar) auto-cols-fr grid-flow-col border-t border-border bg-bg [view-transition-name:bar] lg:hidden">
+      style={{ gridTemplateColumns: `repeat(${String(tracks)}, minmax(0, 1fr))` }}
+      className="sticky bottom-0 z-20 mt-auto grid h-(--rail-bar) border-t border-border bg-bg [view-transition-name:bar] lg:hidden">
       {placed.map((entry) => (
         <NavigationLink
           key={entry.id}
@@ -627,7 +632,7 @@ function Places({ groups: given, bar, extra, account }: FrameMenu) {
           <span className="max-w-full truncate">{entry.label}</span>
         </NavigationLink>
       ))}
-      {(rest.length > 0 || extra.length > 0) && (
+      {more && (
         <FreshPerPage>
           <Sheet
             label={COPY.template.more}
