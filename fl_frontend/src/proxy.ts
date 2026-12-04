@@ -15,7 +15,7 @@ import type { NextRequest } from "next/server";
  */
 export async function proxy(req: NextRequest): Promise<NextResponse> {
   // First, so the token has left the address before a page, the sign-in or a script reads it.
-  const page = MAILED_LINK_PAGES.find((path) => spellings(req.nextUrl.pathname).includes(path));
+  const page = MAILED_LINK_PAGES.find((path) => req.nextUrl.pathname === path);
   const swapped = page === undefined ? null : swapMailedLinkToken(req, page);
   if (swapped !== null) return swapped;
 
@@ -49,7 +49,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
 
 /** A page load of `path`, never its form's server action, which posts to the same address. */
 function isPageLoad(req: NextRequest, path: string): boolean {
-  return req.method === "GET" && spellings(req.nextUrl.pathname).includes(path);
+  return req.method === "GET" && req.nextUrl.pathname === path;
 }
 
 /**
@@ -86,21 +86,7 @@ function turnAway(req: NextRequest, destination: string): NextResponse {
 const AREAS = ["/area", "/admin", "/account"] as const;
 
 function inArea(pathname: string): boolean {
-  return spellings(pathname).some((path) => AREAS.some((area) => path === area || path.startsWith(`${area}/`)));
-}
-
-/** Raw and decoded both, as Next tests `config.matcher`: a page is judged on every spelling the matcher admits. */
-function spellings(pathname: string): string[] {
-  return [pathname, decoded(pathname)];
-}
-
-// A malformed escape is left as written, as Next leaves it: a person's address never throws here.
-function decoded(pathname: string): string {
-  try {
-    return decodeURIComponent(pathname);
-  } catch {
-    return pathname;
-  }
+  return AREAS.some((area) => pathname === area || pathname.startsWith(`${area}/`));
 }
 
 export const config = {
