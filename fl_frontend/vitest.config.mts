@@ -31,8 +31,7 @@ export default defineConfig({
           include: ["src/**/*.test.{ts,tsx}", "eslint-rules/**/*.test.mjs"],
           exclude: ["src/**/*.db.test.ts"],
           // Past Vitest's five seconds: a file's first case pays the cold import of every module it
-          // loads, which a whole run on a machine loaded by other work stretches past ten. Hooks keep
-          // Vitest's ten.
+          // loads. Hooks keep Vitest's ten.
           testTimeout: 30_000,
           // Off both clocks a formatter pins, Berlin's and UTC's: one that drops its `timeZone` prints the runtime's, so
           // `src/core/format.test.ts` can fail only under a third zone, on every machine. Forks take this, the pool Vitest
