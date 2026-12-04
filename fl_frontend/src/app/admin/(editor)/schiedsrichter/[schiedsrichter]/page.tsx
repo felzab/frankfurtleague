@@ -6,7 +6,6 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
-import { mailToFacts } from "@/core/mailToFacts";
 import { ROUTES } from "@/core/routes";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
@@ -108,13 +107,7 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       address={state === "confirmed" ? "fixed" : "asks"}
       confirmation={confirmationFacts(found)}
       asking={asking}
-      // The return mails a fresh link where it owes one, which the read says (`reactivation_mails_link`), so the question
-      // names that mail and no other.
-      danger={
-        retired
-          ? { kind: "reactivate", facts: schiedsrichter.reactivation_mails_link ? mailToFacts([schiedsrichter.name]) : [] }
-          : { kind: "retire" }
-      }
+      danger={retired ? { kind: "reactivate" } : { kind: "retire" }}
     />
   );
 }

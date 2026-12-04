@@ -207,7 +207,6 @@ export function BulkAccept({
               verb: "accept",
               subject: WORDS.count(count),
               consequence: WORDS.acceptManyConsequence(saison),
-              facts: [{ label: ADMIN_COPY.facts.mailTo, value: WORDS.kontaktCount(open.reduce((sum, row) => sum + row.people, 0)) }],
               tone: "primary",
             }}
             onConfirm={confirm}

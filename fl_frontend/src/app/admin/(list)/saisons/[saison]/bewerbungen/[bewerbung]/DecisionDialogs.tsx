@@ -1,9 +1,7 @@
 import { boxRulesOf } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { Dialog } from "@/kit/Dialog";
-import { Facts } from "@/kit/Facts";
 import { TextField } from "@/kit/TextField";
 
 import { declineBewerbung } from "./declineBewerbung";
@@ -24,7 +22,6 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
       carry={{ id, version: String(version) }}
       trigger={{ label: COPY.shared.verb.accept, variant: "primary" }}>
       {children}
-      <Facts facts={[{ label: ADMIN_COPY.facts.mailTo, value: COPY.team.kontakte }]} />
     </Dialog>
   );
 }
@@ -47,7 +44,6 @@ export function DeclineDialog({ id, version }: Decided) {
         kind="paragraph"
         description={COPY.shared.noNames}
       />
-      <Facts facts={[{ label: ADMIN_COPY.facts.mailTo, value: COPY.team.kontakte }]} />
     </Dialog>
   );
 }

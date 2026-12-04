@@ -17,7 +17,6 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { austrittFactsOf } from "./austrittFacts";
 import { FormInvitationSection } from "./FormInvitationSection";
 import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
@@ -25,7 +24,6 @@ import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } f
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
-import type { FLAustrittRecipients } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct, EditorSection } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
@@ -54,27 +52,9 @@ export type TeamRow = {
   invitation: InvitationView;
   /** The club left the season, which no write undoes. */
   departed?: true;
-  /** The exit's act, which a club already out of the season no longer offers, with whom an exit would mail by day. */
-  austrittSetup: { earliest: CalendarDay; today: CalendarDay; locked?: Copy; recipients: readonly FLAustrittRecipients[] } | null;
+  /** The exit's act, which a club already out of the season no longer offers. */
+  austrittSetup: { earliest: CalendarDay; today: CalendarDay; locked?: Copy } | null;
 };
-
-/** The exit's day, and under it whom an exit from the day typed mails: held here, so each opening starts on today. */
-function AustrittDay({ austrittSetup }: { austrittSetup: NonNullable<TeamRow["austrittSetup"]> }) {
-  const [day, setDay] = useState<CalendarDay | null>(austrittSetup.today);
-  return (
-    <>
-      <DateField
-        label={WORDS.austrittFrom}
-        name="date"
-        value={day}
-        onChange={setDay}
-        minValue={austrittSetup.earliest}
-        consequence={WORDS.austrittLine}
-      />
-      <Facts facts={austrittFactsOf(austrittSetup.recipients, day)} />
-    </>
-  );
-}
 
 /** The record of one club in one season, whose club, address and row of the season save together on one version. */
 export function TeamEditor({
@@ -293,7 +273,13 @@ export function TeamEditor({
                   kind="paragraph"
                   description={WORDS.austrittReasonDescription}
                 />
-                <AustrittDay austrittSetup={austrittSetup} />
+                <DateField
+                  label={WORDS.austrittFrom}
+                  name="date"
+                  defaultValue={austrittSetup.today}
+                  minValue={austrittSetup.earliest}
+                  consequence={WORDS.austrittLine}
+                />
               </>
             ),
           },

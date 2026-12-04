@@ -84,7 +84,7 @@ const readState = cache(async (): Promise<MailedState> => {
 });
 
 function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResponse): Fact[] {
-  const { spieler, schiedsrichter, seats, bewerbungen, registrierungen, address_change, admin_tier, tells_the_holders } = view;
+  const { spieler, schiedsrichter, seats, bewerbungen, registrierungen, address_change, admin_tier } = view;
   // One row per label, so the list reads each kind of record once: two seats held as one role name both under it.
   const records = new Map<Copy, Words[]>();
   const add = (label: Copy, record: Words) => records.set(label, [...(records.get(label) ?? []), record]);
@@ -111,7 +111,5 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
     })),
     ...count(COPY.shared.erasureCount.addressChanges, address_change),
     ...(admin_tier === null ? [] : [{ label: COPY.shared.erasureCount.grant, value: COPY.shared.administration }]),
-    // An ended grant is told to every administrator who remains, and so is a change of a holder's address this ends.
-    ...(admin_tier === null && !tells_the_holders ? [] : [{ label: COPY.shared.facts.mailTo, value: COPY.shared.holders }]),
   ];
 }

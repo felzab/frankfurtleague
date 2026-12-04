@@ -62,32 +62,6 @@ async function chipsFor(read: FLSchiedsrichterSingleResponse) {
   return { chip, flag };
 }
 
-async function dangerFor(read: FLSchiedsrichterSingleResponse) {
-  state.read = read;
-  const editor = (await SchiedsrichterEditorPage({
-    params: Promise.resolve({ schiedsrichter: ID }),
-    searchParams: Promise.resolve({}),
-  })) as ReactElement<Parameters<typeof SchiedsrichterEditor>[0]>;
-  return editor.props.danger;
-}
-
-const retired = (read: FLSchiedsrichterSingleResponse, mailsLink: boolean): FLSchiedsrichterSingleResponse => ({
-  ...read,
-  schiedsrichter: { ...read.schiedsrichter, inactive_since: "2026-11-20", reactivation_mails_link: mailsLink },
-});
-
-/* Bringing back a referee the return mails a fresh link: a question naming no mail leaves the administrator surprised
-   by one, and one naming a mail never sent misleads the other way. */
-describe("the return of a retired referee", () => {
-  it("names the referee it mails where the read says it mails one, and nobody where it does not", async () => {
-    expect(await dangerFor(retired(unanswered(sent), true))).toStrictEqual({
-      kind: "reactivate",
-      facts: [{ label: ADMIN_COPY.facts.mailTo, value: { record: "Mia Muster" } }],
-    });
-    expect(await dangerFor(retired(unanswered(sent), false))).toStrictEqual({ kind: "reactivate", facts: [] });
-  });
-});
-
 /* The confirmation mail's trouble is the one sign on the referee's page that the league's mails to them go unheard: a
    chip dropped or put in the state's place leaves the administrator reading the entry as reached. */
 describe("the chips after a referee's name", () => {

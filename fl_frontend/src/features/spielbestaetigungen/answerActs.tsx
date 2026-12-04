@@ -3,29 +3,19 @@ import "server-only";
 import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
-import { mailToFacts } from "@/core/mailToFacts";
 import { SERVER_COPY } from "@/core/serverCopy";
 
 import { enterZusage } from "./enterZusage";
 import { VorschlagActs } from "./VorschlagActs";
 import { ZusageDialog } from "./ZusageDialog";
 
-import type { FLSpielbestaetigungAppointment, FLSpielRecipientSchiedsrichter, FLSpielRecipientTeam } from "@/core/generated/client/types";
+import type { FLSpielbestaetigungAppointment } from "@/core/generated/client/types";
 import type { OpenParty } from "./ZusageDialog";
 
 const WORDS = SERVER_COPY.overview;
 
-type Recipients = readonly (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
-
-/** A club's standing proposal as the backend serves it beside its row: its slot, and whom each act on it mails. */
-type OpenVorschlag = {
-  vorschlag: FLSpielbestaetigungAppointment;
-  adoption_recipients: Recipients;
-  discard_recipients: Recipients;
-};
-
-/** The question's „E-Mail an“ fact: the parties the backend mails of the act, which it serves beside the row. */
-const mailTo = (recipients: Recipients) => mailToFacts(recipients.map(({ name }) => name));
+/** A club's standing proposal as the backend serves it beside its row: its slot. */
+type OpenVorschlag = { vorschlag: FLSpielbestaetigungAppointment };
 
 /** „Zusage eintragen“ for the parties still to answer, built once so the Übersicht and the match editor ask the same. */
 export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
@@ -39,7 +29,7 @@ export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
 
 /**
  * „Übernehmen“ and „Verwerfen“ on a club's standing proposal, the fixture standing at `slot`: each question names the
- * move or the date kept and whom the act mails, the same on the Übersicht and in the match editor.
+ * move or the date kept, the same on the Übersicht and in the match editor.
  */
 export function vorschlagActs(id: string, slot: { date: string | null; time: string | null }, offered: OpenVorschlag) {
   const from = COPY.spielplan.when(dayOf(slot.date), timeOf(slot.time));
@@ -52,7 +42,6 @@ export function vorschlagActs(id: string, slot: { date: string | null; time: str
         facts: [
           { label: COPY.shared.facts.before, value: from },
           { label: COPY.shared.facts.after, value: to },
-          ...mailTo(offered.adoption_recipients),
         ],
       }}
       discard={{
@@ -60,7 +49,6 @@ export function vorschlagActs(id: string, slot: { date: string | null; time: str
         facts: [
           { label: COPY.spielplan.appointment, value: from },
           { label: COPY.spielplan.vorschlag, value: to },
-          ...mailTo(offered.discard_recipients),
         ],
       }}
     />
