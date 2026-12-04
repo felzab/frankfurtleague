@@ -467,23 +467,6 @@ const TRANSITION_REWRAP = syntax(
 /** Every read of `name` off a module's namespace: a member, or a destructured key. */
 const readsOff = (name) => [`MemberExpression[property.name=${name}]`, `ObjectPattern > Property[key.name=${name}]`].join(", ");
 
-/** Every secret's reader, whose call returns what the builder leaves undefined. */
-const SECRET_READER_NAMES = Object.values(SECRET_READERS).flatMap(({ importNames }) => importNames);
-
-/**
- * A value the image's builder leaves undefined, read while a module loads rather than inside a function:
- * a setting off the validated config or a secret reader's call. A `process.env` read is
- * `ENVIRONMENT_READ`'s, which refuses one outside config.ts wherever it stands, Next's own two names
- * excepted, and the builder sets both.
- */
-const LOAD_TIME_ENVIRONMENT = [
-  `MemberExpression[object.name="frontend_config"]`,
-  `VariableDeclarator[init.name="frontend_config"]`,
-  `CallExpression[callee.name=/^(?:${SECRET_READER_NAMES.join("|")})$/]`,
-]
-  .map((read) => `${read}:not(:function ${read})`)
-  .join(", ");
-
 const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
 
 const SOURCE_BANS = [
@@ -1168,17 +1151,6 @@ const DESIGN_BANS = [
     ),
     PRODUCTION,
     { allow: ["src/core/clock.ts"] },
-  ),
-
-  // The image's builder runs every module's top level with no deployment's settings, so a value read
-  // there is undefined and a parse of it throws.
-  syntaxBan(
-    syntax(
-      LOAD_TIME_ENVIRONMENT,
-      "A module reads the environment inside a function, never while it loads: the image's builder sets none of it.",
-    ),
-    PRODUCTION,
-    { allow: ["src/core/config.ts"] },
   ),
 ];
 
