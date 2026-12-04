@@ -18,6 +18,8 @@ const brand = tv({
       // In the collapsed rail a touch screen's 40-px link reaches 8 px into the head's inset so that the mark stays
       // centred, and `lg:` keeps that off a phone's frame, which the same band heads.
       band: {
+        // The head keeps its inset rather than centring, since an area's way back is wider than the collapsed rail and a
+        // centred head would clip its chevron.
         root: "justify-center pointer-coarse:h-10 pointer-coarse:min-w-10 lg:group-data-collapsed:pointer-coarse:-ms-2",
         mark: "text-brand-accent lg:group-data-collapsed:w-6",
         wordmark: "text-on-brand lg:group-data-collapsed:hidden @max-[22rem]:hidden",

@@ -3,6 +3,7 @@ import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { underNext } from "@/test-support/nextContexts";
 import { drawnOnServer } from "@/test-support/server";
 
 import { ListPage } from "./ListPage";
@@ -15,10 +16,12 @@ type Cards = Extract<ComponentProps<typeof ListPage>["list"], { kind: "cards" }>
 /** A page of cards as a browser holds it once its one read has landed. */
 async function drawnCards(content: Awaited<Cards["content"]>) {
   const landed = await drawnOnServer(
-    <ListPage
-      head={{ scope: "saison", title: { route: "spielplan" } }}
-      list={{ kind: "cards", content: Promise.resolve(content) }}
-    />,
+    underNext(
+      <ListPage
+        head={{ scope: "saison", title: { route: "spielplan" } }}
+        list={{ kind: "cards", content: Promise.resolve(content) }}
+      />,
+    ),
   );
   return { landed };
 }
@@ -46,10 +49,12 @@ describe("one club's matches under their matchdays", () => {
   /** The page as a browser holds it once its read has landed, its matches drawn as a team's Spiele page draws them. */
   async function drawn(groups: ComponentProps<typeof SpielCards>["groups"]) {
     const landed = await drawnOnServer(
-      <ListPage
-        head={{ scope: "area", title: { route: "teamSpiele" } }}
-        list={{ kind: "drawn", content: Promise.resolve(<SpielCards groups={groups} />) }}
-      />,
+      underNext(
+        <ListPage
+          head={{ scope: "area", title: { route: "teamSpiele" } }}
+          list={{ kind: "drawn", content: Promise.resolve(<SpielCards groups={groups} />) }}
+        />,
+      ),
     );
     return { landed };
   }

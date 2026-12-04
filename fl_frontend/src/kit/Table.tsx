@@ -143,7 +143,6 @@ export type TableBody = Omit<TableProps, keyof TableHead>;
 const table = tv({
   extend: tableBase,
   slots: {
-    // `thead` and `tbody`, whose rows a stacked list sets in the table's own tracks.
     part: "",
     row: `relative ${stacked()}`,
     // A prose or a stack table's cell's column label on a stacked row, drawn for the eye alone: the read head names the
@@ -152,15 +151,12 @@ const table = tv({
     // Cut on one line in a table, so the row keeps its height, and wrapping on a stacked row, where a touch reaches no
     // tooltip.
     refusal: "grid grid-cols-[minmax(0,max-content)] text-xs text-danger",
-    // The name's words, which a `stack` table wraps.
     whole: "",
-    // The muted line's words and a refusal's.
     lineWords: "truncate",
     // Its one track may shrink to nothing, which leaves the words out of the column's least width.
     line: "grid grid-cols-[minmax(0,max-content)] text-xs text-fg-muted",
     state: "px-3",
     chips: nameWithChips().chips(),
-    // The same chips on the name's line.
     lineChips: "",
     // The acts' last cell, as narrow as its buttons, as the chevrons' is, and the acts in it, on one line.
     acts: "w-0 pe-3",
@@ -184,7 +180,6 @@ const table = tv({
     shares: {
       true: {},
     },
-    // A status column whose rows may carry the delivery's chip beside the state's.
     pair: {
       true: {},
     },
@@ -364,7 +359,7 @@ function stackedTracks(stacks: Stacks, columns: ReadonlyArray<TableColumn>, plaq
 
 /**
  * A column's track in a stacked list, for its head and its cells alike: stated, since the grid's own placement would
- * stand a cell in the first free track. A grid placement, which a table cell ignores.
+ * stand a cell in the first free track, and a table cell ignores it.
  */
 const stackedTrack = (stacks: Stacks, index: number) => (stacks === "none" ? undefined : { gridColumnStart: index + 2 });
 
@@ -466,7 +461,6 @@ const nameLine = tv({
       name: "min-w-20",
       plaque: "min-w-32",
     },
-    // The first line of a stacked row, in the name's track.
     stacks: {
       none: "",
       list: "@max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:px-3",
@@ -482,7 +476,6 @@ const nameParts = tv({
   slots: {
     line: "",
     group: "",
-    // The span holding a row's names and its link.
     words: "min-w-0",
   },
   variants: {
