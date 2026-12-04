@@ -1139,8 +1139,8 @@ export const SERVER_COPY = catalogue({
       closed: "Das Bewerbungsfenster ist gerade geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
-      /** The outcome replacing the form, a replayed press alike, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
-      submitted: "Jede Kontaktperson bestätigt per E-\u2060Mail",
+      /** The outcome replacing the form, a replayed press alike. */
+      submitted: "Bewerbung abgeschickt",
     },
   },
 
@@ -1157,7 +1157,7 @@ export const SERVER_COPY = catalogue({
      */
     objection: (link: TextLink<string>) => objectionRight(link),
     end: {
-      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole as the application's does. */
+      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
       closed: "Die Registrierung ist gerade geschlossen",
