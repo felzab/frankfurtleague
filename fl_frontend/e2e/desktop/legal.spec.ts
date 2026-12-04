@@ -1,10 +1,10 @@
 /**
- * E2E · the legal pages, under each project, where no lower tier sees the Impressum or the privacy notice unreachable
- * from the classic footer.
+ * E2E · the legal pages, where no lower tier sees the Impressum or the privacy notice unreachable from the classic
+ * footer. Desktop alone: a footer link leads where it points whatever the engine.
  */
 import { expect } from "@playwright/test";
 
-import { test } from "./support/journey";
+import { test } from "../support/journey";
 
 test("the footer's legal group leads to the Impressum and to the privacy notice", async ({ page }) => {
   const legal = page.getByRole("contentinfo").getByRole("navigation", { name: "Rechtliches" });

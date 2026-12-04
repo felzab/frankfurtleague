@@ -1,13 +1,14 @@
 /**
- * E2E · a club leaving mid-season, under each project, where no lower tier sees the opponent still to play it left
- * untold at the write. The scheduler tells the booked referee, in the first pass's journey.
+ * E2E · a club leaving mid-season, where no lower tier sees the opponent still to play it left untold at the write. The
+ * scheduler tells the booked referee, in the first pass's journey. Desktop alone: the notice is the server's whatever the
+ * engine, and the phone's journeys type into a dialog's text box as this one does.
  */
 import { expect } from "@playwright/test";
 
-import { enteredDialog, typeInto } from "./support/controls";
-import { ADMINISTRATOR_STATE, test } from "./support/journey";
-import { PEOPLE, RUNNING } from "./support/madeUpLeague";
-import { filedMessages, mailedMessage } from "./support/mailSink";
+import { enteredDialog, typeInto } from "../support/controls";
+import { ADMINISTRATOR_STATE, test } from "../support/journey";
+import { PEOPLE, RUNNING } from "../support/madeUpLeague";
+import { filedMessages, mailedMessage } from "../support/mailSink";
 
 test.use({ storageState: ADMINISTRATOR_STATE });
 
