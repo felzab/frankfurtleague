@@ -86,7 +86,7 @@ export function StatTiles({ layout, items }: Layout) {
           return (
             <div
               key={item.label}
-              // On the card's own surface, read from its recipe, so a ruling on the card's fill moves the tiles with it.
+              // On the card's own surface, read from its recipe, so a change to the card's fill moves the tiles with it.
               className={slots.tile({ class: cardSurface() })}>
               <dt className={slots.label()}>{item.label}</dt>
               <dd className={slots.value()}>
