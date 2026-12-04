@@ -141,8 +141,8 @@ export const ADMIN_COPY = catalogue({
     replacement: "Ersatz",
     invitations: "Registrierungslinks",
     /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
-    dangerBox: (draw: boolean, activation: boolean) =>
-      draw && activation ? "Spielplanlöschung und Umstellung" : draw ? "Spielplanlöschung" : "Umstellung",
+    dangerBox: (spielplan: boolean, activation: boolean) =>
+      spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
     winPoints: "Sieg",
     drawPoints: "Unentschieden",

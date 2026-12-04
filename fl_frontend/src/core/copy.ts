@@ -135,7 +135,7 @@ export const LOCK = {
   /** The season's start is still to come, before which no match takes a result. */
   untilStart: "bis Saisonbeginn",
   /** A Spielplan stands: the counts it was drawn from and a club's group move only with a new draw. */
-  byDraw: "durch Spielplan",
+  bySpielplan: "durch Spielplan",
   /** The club left the season, which fixes its group and its colour. */
   departed: "seit dem Austritt",
   /** The person confirmed their entry, which fixes the address their sign-in is keyed to: only an address change moves it. */

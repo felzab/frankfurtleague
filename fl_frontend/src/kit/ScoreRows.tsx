@@ -21,7 +21,7 @@ import type { Plaque } from "./TeamPlaque";
 export type ScoreSide = { name: Words; plaque: Plaque | null };
 
 /** What the figures typed so far decide, in the tone a match's outcome takes elsewhere: a win's, or a draw's. */
-export type ScoreOutcome = { text: Copy; tone: "win" | "draw" };
+export type ScoreOutcome = { text: Copy; tone: "sieg" | "unentschieden" };
 
 /** One column of figures, a field per side, home first. */
 type ScoreColumn = {
@@ -99,7 +99,7 @@ const scoreRows = tv({
   },
 });
 
-const HUE = { win: "success", draw: "warn" } as const;
+const HUE = { sieg: "success", unentschieden: "warn" } as const;
 
 const SIDES = [0, 1] as const;
 
