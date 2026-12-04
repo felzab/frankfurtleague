@@ -834,8 +834,8 @@ export const SERVER_COPY = catalogue({
 
     /**
      * The ⓘ after each group's title on the Tabelle, naming the marks its rows draw by the entries that draw them. The
-     * green edge marks a place the club holds alone within the qualifier count as the table stands now, so it says
-     * „derzeit“, and the grey edge of a shared place is no qualifier.
+     * green edge marks a place the club holds alone within the qualifier count as the table stands, a running season's
+     * and a finished one's alike, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
       /** A key to the standing's marks, one short line each, as the owner asked: each mark, then what it says. */

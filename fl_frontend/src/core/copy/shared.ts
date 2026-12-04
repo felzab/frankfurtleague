@@ -378,7 +378,7 @@ export const COPY = catalogue({
        * colour: a place the row holds alone reaches the K.-o.-Runde only as the table stands now, and the bracket
        * seeds no club of a shared one.
        */
-      qualifies: { settled: `Reicht derzeit für die ${K_O_RUNDE}`, level: "Geteilter Platz" },
+      qualifies: { settled: `Reicht für die ${K_O_RUNDE}`, level: "Geteilter Platz" },
     },
 
     help: "Hilfe",
