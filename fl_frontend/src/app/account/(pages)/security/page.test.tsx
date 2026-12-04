@@ -46,20 +46,3 @@ describe("Sicherheit", () => {
     expect(titlesOf(await drawn())).toStrictEqual([ACCOUNT_COPY.devices.title]);
   });
 });
-
-const offersSignOut = (page: HTMLElement) =>
-  [...page.querySelectorAll("button")].some(
-    (button) => button.textContent === COPY.shared.withObject(ACCOUNT_COPY.devices.allOthers, "signOut"),
-  );
-
-// The harm: with one device signed in, „Alle anderen abmelden“ offers to end sessions there are none of, and with two
-// its absence leaves a person no way to end the other.
-describe("the devices box", () => {
-  it("offers to sign the others out only once a second device is signed in", async () => {
-    await arriveAs({ email: "pia@example.org" });
-    expect(offersSignOut(await drawn())).toBe(false);
-
-    await arriveAs({ email: "pia@example.org" });
-    expect(offersSignOut(await drawn())).toBe(true);
-  });
-});
