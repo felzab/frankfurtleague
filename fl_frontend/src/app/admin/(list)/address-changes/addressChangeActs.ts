@@ -8,7 +8,7 @@ import { addressChangePostAddressChangeAdmin, addressChangeResendConfirmation } 
 import { AddressChangeResendConfirmationParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { accountAtNewAddress } from "@/features/address-change/account";
-import { SignInAddressSchema, SignInPayloadSchema } from "@/features/auth/schemas";
+import { AddressSchema, SignInAddressSchema } from "@/features/auth/schemas";
 
 /**
  * An account standing at the new address is refused on its box here, before the dry run and the touch, since the
@@ -20,7 +20,7 @@ export const startLostMailboxChange = action({
   dryRun: true,
   name: "startLostMailboxChange",
   input: z.object({
-    address: SignInPayloadSchema.shape.email,
+    address: AddressSchema,
     email: SignInAddressSchema,
     ...PAGE_HOLDER,
   }),

@@ -8,14 +8,14 @@ import { endSessionsOfAddress } from "@/core/auth/accountSessions";
 import { asRefusal } from "@/core/errors";
 import { banListDeleteBanListEntry, banListPostBanListEntry } from "@/core/generated/client/sdk";
 import { BanListDeleteBanListEntryParams, BanListPostBanListEntryBody } from "@/core/generated/zod/inputs";
-import { SignInPayloadSchema } from "@/features/auth/schemas";
+import { AddressSchema } from "@/features/auth/schemas";
 
 /** Judged by the fault's own kind, since a refusal naming several faults carries its first one's code, whichever it is. */
 const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refusedFields.some(({ kind }) => kind === "address_barred") ?? false;
 
-/** The address is held to the sign-in's own rule, since the published one takes an empty box. */
+/** The address is held to the rule every address box shares, since the published one takes an empty box. */
 const BanForm = z.object({
-  email: SignInPayloadSchema.shape.email,
+  email: AddressSchema,
   ban_reason: BanListPostBanListEntryBody.shape.ban_reason,
   ...PAGE_HOLDER,
 });

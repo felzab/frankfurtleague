@@ -20,19 +20,17 @@ function isSignInLibraryAddress(value: string): boolean {
  * No message of its own, since the action builder words every refusal on the box through the German map, and a
  * schema's own message answers the unexpected line.
  */
-export const SignInPayloadSchema = z.object({
-  email: z
-    .string()
-    // Pydantic strips before it validates, so a pasted trailing space is an address the API takes.
-    .trim()
-    // Ahead and ending the judgement: the ceiling is a line of its own.
-    .max(KONTAKT_EMAIL_MAX_LENGTH, { abort: true })
-    // The ASCII local part and the special-use domains are in this predicate too, each worded alike here.
-    .refine(isDeliverableAddress),
-});
+export const AddressSchema = z
+  .string()
+  // Pydantic strips before it validates, so a pasted trailing space is an address the API takes.
+  .trim()
+  // Ahead and ending the judgement: the ceiling is a line of its own.
+  .max(KONTAKT_EMAIL_MAX_LENGTH, { abort: true })
+  // The ASCII local part and the special-use domains are in this predicate too, each worded alike here.
+  .refine(isDeliverableAddress);
 
 /**
  * The library mails no code to an address it refuses though the API takes it, so a sign-in, a grant or a change onto
  * such an address is refused here, while a ban and an erasure, naming one that may stand on file, keep the box's rule.
  */
-export const SignInAddressSchema = SignInPayloadSchema.shape.email.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email)));
+export const SignInAddressSchema = AddressSchema.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email)));
