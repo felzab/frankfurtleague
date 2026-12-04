@@ -38,24 +38,18 @@ const BASE_URL = "http://localhost:3000";
  */
 const EVERY_PROJECT = "e2e/*.spec.ts";
 
-/** The desktop project's people, clubs and fixtures, as the seed writes them. */
-const DESKTOP = PEOPLE.projects.desktop;
-
-/** The options the desktop project's own journeys alone read. */
-type DesktopOnly = "administrator" | "mover" | "leaver" | "departing" | "entered" | "kaderPupil";
-
 /**
  * The options of the journeys both projects run: a project's people, clubs, fixtures and link as the seed writes them,
  * beside the new school its applicant journey types.
  */
-function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): Omit<JourneyOptions, DesktopOnly> {
+function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): JourneyOptions {
   return {
     twoDevices: project.twoDevices.address,
     applicants: { accepted, declined: project.applicants.declined },
     contact: {
       address: project.contact.trainer.address,
       team: project.contact.team,
-      spiel: project.contact.fixture,
+      spiel: project.contact.spiel,
       pupil: nameOf(project.contact.pupil),
     },
     registering: { team: project.registering.team, token: project.registering.token, admitter: project.registering.admitter.address },
@@ -95,13 +89,7 @@ export default defineConfig<JourneyOptions>({
       testMatch: [EVERY_PROJECT, "desktop/**/*.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
-        ...optionsOf(DESKTOP, "Zeder"),
-        administrator: DESKTOP.administrator,
-        mover: DESKTOP.mover.address,
-        leaver: DESKTOP.leaver.address,
-        departing: { team: DESKTOP.departing.team, spiel: DESKTOP.departing.fixture },
-        entered: { team: DESKTOP.entered.team, colour: "Grau" },
-        kaderPupil: DESKTOP.kaderPupil,
+        ...optionsOf(PEOPLE.projects.desktop, "Zeder"),
       },
     },
     {

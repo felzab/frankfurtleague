@@ -12,28 +12,10 @@ import type { Browser, BrowserContext, BrowserContextOptions, Page, Request } fr
  * never the other's to find.
  */
 export type JourneyOptions = {
-  /** An administrator's grant, whose passkey the desktop project sets up. */
-  administrator: string;
   /** A referee's address no other journey signs in as, since this one signs it in on two devices and ends one's session. */
   twoDevices: string;
-  /** A referee's address the account acts move to a new mailbox, desktop's alone and no other journey's to sign in as. */
-  mover: string;
-  /** A referee's address the account acts delete, desktop's alone and no other journey's to sign in as. */
-  leaver: string;
   /** The schools the applicant's journeys apply as, one per way an application ends. `declined` is a club the form lists. */
   applicants: { accepted: string; declined: string };
-  /**
-   * The club the Austritt takes out of the running season, and the fixture its one opponent with a contact is told of:
-   * desktop's alone, as that journey is.
-   */
-  departing: { team: string; spiel: string };
-  /**
-   * The club the administration enters into the planned season, desktop's alone, and the kit colour its editor saves,
-   * one the seeded planned season holds for no club nor any application wishes, since a season's colour is one team's.
-   */
-  entered: { team: string; colour: string };
-  /** The pupil the administration edits in the running season's squads: desktop's alone, as that journey is. */
-  kaderPupil: string;
   /**
    * A confirmed contact seat's address on a club of the running season, and what waits on it: the coming fixture whose
    * date it answers and whose line-up it owes, and the pupil whose confirmed registration it decides.
@@ -119,14 +101,8 @@ async function provideDevice(browser: Browser, options: BrowserContextOptions, u
 
 export const test = base.extend<JourneyFixtures & JourneyOptions>({
   // Empty until a project sets them.
-  administrator: ["", { option: true }],
   twoDevices: ["", { option: true }],
-  mover: ["", { option: true }],
-  leaver: ["", { option: true }],
   applicants: [{ accepted: "", declined: "" }, { option: true }],
-  departing: [{ team: "", spiel: "" }, { option: true }],
-  entered: [{ team: "", colour: "" }, { option: true }],
-  kaderPupil: ["", { option: true }],
   contact: [{ address: "", team: "", spiel: "", pupil: "" }, { option: true }],
   registering: [{ team: "", token: "", admitter: "" }, { option: true }],
   booked: [{ address: "", played: "", coming: "" }, { option: true }],

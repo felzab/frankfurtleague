@@ -18,12 +18,12 @@
       "mover": { "first_name": "Clara", "last_name": "Kranz", "address": "clara.kranz@example.com" },
       "leaver": { "first_name": "Hanna", "last_name": "Hahn", "address": "hanna.hahn@example.com" },
       "applicants": { "declined": "Ahorn" },
-      "departing": { "team": "Linde", "fixture": "Birke vs. Linde" },
+      "departing": { "team": "Linde", "spiel": "Birke vs. Linde" },
       "entered": { "team": "Kastanie" },
       "kaderPupil": "Jonas",
       "contact": {
         "team": "Ahorn",
-        "fixture": "Ahorn vs. Eiche",
+        "spiel": "Ahorn vs. Eiche",
         "trainer": { "first_name": "Achim", "last_name": "Aust", "address": "achim.aust@example.com" },
         "pupil": { "first_name": "Hedda", "last_name": "Holm" }
       },
@@ -41,10 +41,9 @@
     "phone": {
       "twoDevices": { "first_name": "Gustav", "last_name": "Gerber", "address": "gustav.gerber@example.com" },
       "applicants": { "declined": "Birke" },
-      "kaderPupil": "Lena",
       "contact": {
         "team": "Ulme",
-        "fixture": "Ulme vs. Kastanie",
+        "spiel": "Ulme vs. Kastanie",
         "trainer": { "first_name": "Uta", "last_name": "Uhlig", "address": "uta.uhlig@example.com" },
         "pupil": { "first_name": "Juna", "last_name": "Jost" }
       },
