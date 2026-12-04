@@ -79,7 +79,7 @@ type TilesContent = { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>;
 type ListContent =
   | {
       kind: "table";
-      /** The search field's name, where the list holds about 20 rows or more. */ search?: ListSearch;
+      /** The search field's name, where the list is long enough that typing beats scrolling. */ search?: ListSearch;
       head: TableHead;
       content: Promise<TableContent>;
     }
