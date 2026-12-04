@@ -277,6 +277,38 @@ describe("a faulted box after either pass", () => {
     expect(blocked).not.toHaveBeenCalled();
   });
 
+  // The harm: a second refusal in the same words, the person having pressed again from the button, leaves the focus
+  // there, and a screen reader hears nothing of the box refused.
+  it("takes the focus again on a second answer in the same words", () => {
+    const box = (
+      <TextField
+        label={WORD}
+        name="faulted"
+        kind="text"
+      />
+    );
+    const { rerender } = render(<Faulted box={box} />);
+    const faulted = screen.getByRole("textbox", { name: WORD });
+    expect(document.activeElement).not.toBe(faulted);
+
+    rerender(
+      <Faulted
+        box={box}
+        fieldErrors={{ faulted: FAULT }}
+      />,
+    );
+    expect(document.activeElement).toBe(faulted);
+
+    screen.getByRole("button", { name: COPY.shared.verb.save }).focus();
+    rerender(
+      <Faulted
+        box={box}
+        fieldErrors={{ faulted: FAULT }}
+      />,
+    );
+    expect(document.activeElement).toBe(faulted);
+  });
+
   // The harm: a person still typing into a box as the answer lands sees that box judged mid-word, where a typed box is
   // judged once committed.
   it("judges no box the answer does not name, and leaves the focus in a box being typed into ahead of the named one", async () => {
