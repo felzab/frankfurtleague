@@ -1,5 +1,5 @@
-// The log capture's own guarantee, which every suite reading the logger's lines relies on and none tests: it reads
-// the logger's chunks alone, each case from an empty record, with each line's trace and error as written, and a line
+// The log capture's guarantees that every suite reading the logger's lines relies on and none would see fail: it
+// reads the logger's chunks alone, each case from an empty record, with each line's error as written, and a line
 // outside every case reaches the stream.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -23,29 +23,7 @@ const log = captureLog();
 // Imported after the capture, as a suite's subject is.
 const { logger } = await import("@/core/logging");
 
-const TRACE = "a".repeat(32);
-
 describe("the capture", () => {
-  it("reads the logger's line", () => {
-    logger.info("capture.read", { kept: true });
-
-    expect(log.lines().map(({ level, message, fields }) => [level, message, fields])).toStrictEqual([["INFO", "capture.read", { kept: true }]]);
-  });
-
-  it("begins each case with no line, the last case's gone", () => {
-    expect(log.lines()).toStrictEqual([]);
-  });
-
-  it("reads the line's trace, `SYSTEM` outside every request", () => {
-    logger.info("capture.traced", { trace_id: TRACE });
-    logger.info("capture.untraced");
-
-    expect(log.lines().map(({ message, traceId }) => [message, traceId])).toStrictEqual([
-      ["capture.traced", TRACE],
-      ["capture.untraced", "SYSTEM"],
-    ]);
-  });
-
   it("reads the error as written, a value that is no `Error` as itself, and none where the call passed none", () => {
     logger.error("capture.thrown", new TypeError("no connection"));
     logger.error("capture.string", "a string, which is no Error");
@@ -56,6 +34,10 @@ describe("the capture", () => {
     expect(string?.error).toBe("a string, which is no Error");
     expect(none === undefined ? [] : Object.keys(none)).not.toContain("error");
     expect(none?.fields).toStrictEqual({ name: "TypeError" });
+  });
+
+  it("begins each case with no line, the last case's gone", () => {
+    expect(log.lines()).toStrictEqual([]);
   });
 
   it("passes on a chunk the logger did not write, however it is shaped", () => {

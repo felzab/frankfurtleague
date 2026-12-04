@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { ADMIN_EMAIL, answerTheLookup, GRANTED } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
-import { cacheCalls } from "@/test-support/nextRequest";
+import { afterTasks, cacheCalls } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { signedInRequest } from "@/test-support/session";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -14,22 +14,6 @@ import { SERVER_COPY } from "./serverCopy";
 
 import type { Fault, LaneAnswer } from "./action";
 import type { Code, FLRefusedField } from "./generated/client/types";
-
-/**
- * Work handed to Next's `after`, run by a case once its action has answered, as Next runs it: bound to the caller's
- * async context, as Next's `after` binds it, so the work starts inside the action's request scope.
- */
-const behind = vi.hoisted(() => [] as (() => Promise<void>)[]);
-
-vi.mock("next/server", async (original) => {
-  const { AsyncLocalStorage } = await import("node:async_hooks");
-  return {
-    ...(await original<object>()),
-    after: (task: () => Promise<void>) => void behind.push(AsyncLocalStorage.bind(task)),
-    // Awaited by `runWithIncomingTrace` ahead of the action's body.
-    connection: () => Promise.resolve(),
-  };
-});
 
 /** The endpoint each case's body sends to, each call answered by its entry in `planned`. */
 const PROBE = "/probe";
@@ -86,7 +70,6 @@ function create(answer?: Response) {
 beforeEach(() => {
   ran.length = 0;
   planned.length = 0;
-  behind.length = 0;
 });
 
 describe("the admin lane", () => {
@@ -392,7 +375,7 @@ describe("the site's cache", () => {
       expect(answer).toStrictEqual({ ok: true, value: undefined });
       expect(sent(), "the write behind the response went before the response").toStrictEqual([]);
       clock.mockReturnValue(20000);
-      for (const task of behind.splice(0)) await task();
+      for (const task of afterTasks.splice(0)) await task();
     } finally {
       clock.mockRestore();
       bounds.mockRestore();

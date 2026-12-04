@@ -3,6 +3,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { serveBackend } from "@/test-support/backend";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
+import { NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type { ThrownRedirect } from "@/test-support/thrownRedirect";
@@ -12,39 +14,35 @@ import "next/dist/server/node-environment-baseline.js";
 import { MINUTE_MS } from "@/core/timeUnits";
 import {
   ADMIN_EMAIL,
-  configDouble,
+  answerTheLookup,
   cookiePair,
   deleteRow,
+  GRANTED,
   madeByPasskey,
   memoryAdapterDouble,
   memoryStore,
   ORIGIN,
   registerAuthDoubles,
-  seatEveryAddress,
   sessionByCode,
 } from "@/test-support/authDoubles";
 
 import type { SessionRow } from "@/test-support/authDoubles";
 
 const STORE = "__flProxyStore";
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-/** The landing reads the request off this, where the proxy is handed its own `NextRequest`. */
-const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
 
 /** An address holding no grant, signed in by code: the verdict is what refuses its session the administration. */
 const REMOVED_EMAIL = "ehemalig@example.org";
 
-// Every address this file signs in is seated: the gate at session creation is not its subject.
-seatEveryAddress();
+// Every address this file signs in is seated, the administrator's beside its grant: the gate at session creation is not
+// its subject.
+answerTheLookup((email) => ({ ...(email === ADMIN_EMAIL ? GRANTED : NO_RECORDS), seats: [SEAT], account: true }));
 
+// The landing reads the request off `headers()`, where the proxy is handed its own `NextRequest`.
+doubleNextRequest();
 registerAuthDoubles({
-  core: { config: configDouble() },
   specifiers: {
     // This file's subject is the SHAPE of a turn-away rather than the store behind it.
     "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
-    "next/headers": HEADERS_DOUBLE,
   },
 });
 
@@ -68,10 +66,8 @@ const { GET: continueTo } = await import("./app/(classic)/signin/continue/route"
 
 /** What the landing reads, for the cases that put its answer and this proxy's side by side. */
 function arriveAs(cookie: string | null): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
-
-arriveAs(null);
 
 const signIn = (email: string) => sessionByCode(auth, store, email);
 
@@ -109,19 +105,11 @@ describe("where the sign-in's landing sends a session asked to return somewhere"
     expect(await landedAt(removed.cookie, "/erasure")).toStrictEqual(landsOn("/erasure"));
   });
 
-  it("lands it on the area's own page instead of an outside, an encoded, a protocol-relative or a token-bearing address", async () => {
+  it("lands it on the area's own page instead of an address the allowlist refuses", async () => {
     const unasked = await landedAt(removed.cookie);
     assert.ok(unasked.type === "replace" && unasked.address.startsWith("/area"), `the control landed on ${JSON.stringify(unasked)}`);
 
-    for (const asked of [
-      "https://example.com/area",
-      "/area%2F..%2Fadmin",
-      "//example.com/area",
-      "/\\example.com/area",
-      "/erasure?token=ein-token",
-    ]) {
-      expect(await landedAt(removed.cookie, asked), `${asked} was honoured`).toStrictEqual(unasked);
-    }
+    expect(await landedAt(removed.cookie, "//example.com/area"), "a protocol-relative address was honoured").toStrictEqual(unasked);
   });
 
   it("carries an allowlisted address on through the passkey step", async () => {

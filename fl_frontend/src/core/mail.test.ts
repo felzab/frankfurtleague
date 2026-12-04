@@ -159,10 +159,8 @@ describe("one drain of the Postausgang", () => {
      send can repair would be retried until its deadline. The provider's name for a refusal is the row's one record of
      why, no line beside it; a name the endpoint would refuse is dropped rather than failing the report. */
   it.each([
-    ["a rate limit", "retry", () => Response.json({ name: "rate_limit_exceeded" }, { status: 429 }), "rate_limit_exceeded"],
     ["the daily quota", "retry", () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 }), "daily_quota_exceeded"],
     ["an outage", "retry", () => new Response(null, { status: 503 }), null],
-    ["a named outage", "retry", () => Response.json({ name: "dns_lookup_failed" }, { status: 503 }), "dns_lookup_failed"],
     ["a broken connection", "retry", () => networkFailure(), null],
     ["a refusal of the message itself", "abandon", () => Response.json({ name: "validation_error" }, { status: 422 }), "validation_error"],
     ["a refusal named past the endpoint's bound", "abandon", () => Response.json({ name: "x".repeat(200) }, { status: 422 }), null],

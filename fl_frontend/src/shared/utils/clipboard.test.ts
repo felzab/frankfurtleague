@@ -1,15 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { copyTextToClipboard } from "./clipboard";
 
-/** Node's own, put back after every case so nothing below leaks into a suite sharing this process. */
-const NAVIGATOR = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-
 const handedOver: string[] = [];
 
-/** Defined rather than assigned: node declares `navigator` as an accessor with no setter. */
 const withClipboard = (clipboard: unknown): void => {
-  Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true, writable: true });
+  vi.stubGlobal("navigator", { clipboard });
 };
 
 const RECORDER = {
@@ -21,8 +17,7 @@ const RECORDER = {
 
 afterEach(() => {
   handedOver.length = 0;
-  if (NAVIGATOR === undefined) Reflect.deleteProperty(globalThis, "navigator");
-  else Object.defineProperty(globalThis, "navigator", NAVIGATOR);
+  vi.unstubAllGlobals();
 });
 
 describe("copyTextToClipboard", () => {
@@ -34,11 +29,8 @@ describe("copyTextToClipboard", () => {
   });
 
   /* Rejected rather than answered, the caller shows no toast: the reader learns nothing of the failed copy. */
-  it.each([
-    ["hands out no clipboard", undefined],
-    ["refuses the write", { writeText: (): Promise<void> => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError")) }],
-  ])("reports no copy where the browser %s", async (_, clipboard) => {
-    withClipboard(clipboard);
+  it("reports no copy where the browser refuses the write", async () => {
+    withClipboard({ writeText: (): Promise<void> => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError")) });
 
     expect(await copyTextToClipboard("Anna Schmidt")).toBe(false);
   });

@@ -1,6 +1,7 @@
 import { COPY } from "./copy/shared";
 
 import type { Copy } from "./copy";
+import type { MailedLinkRoute } from "./mailedLink";
 
 /**
  * What a search engine may do with a page: list it (`index`, which puts it in the sitemap); fetch it without
@@ -12,8 +13,8 @@ type Crawl = "index" | "noindex" | "disallow";
 /**
  * One page: the address it answers at, built from its segments, the name its tab and its strip show,
  * and what a search engine may do with it. A link takes its address from here, so each address is spelled
- * once. Next's typed routes are off, so the compiler does not hold a row to a page; a test holds the rows a mail
- * names. A page named by its record, such as a club's, holds `null`: the page hands its record's name as a title of
+ * once. Next's typed routes are off, so the compiler does not hold a row to a page; a test holds the pages a mail
+ * opens. A page named by its record, such as a club's, holds `null`: the page hands its record's name as a title of
  * its own (`{ record }`); so does an address that renders nothing, a route handler sending the request on.
  */
 export type RouteEntry = {
@@ -441,8 +442,8 @@ export const TOKEN_PARAMETER = "token";
 
 /**
  * The one spelling of a mailed link: `route`'s page on `origin`, the token in the query, never in the path the edge
- * logs.
+ * logs. `route` is a row of the mailed-link table, or the page would read its token from a cookie the proxy never set.
  */
-export function mailedLinkTo(origin: string, route: { readonly path: () => `/${string}` }, token: string): string {
+export function mailedLinkTo(origin: string, route: MailedLinkRoute, token: string): string {
   return `${origin}${route.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;
 }

@@ -32,6 +32,12 @@ export const NEXT_CACHE_DOUBLE = {
   cacheTag: (): undefined => undefined,
 };
 
+/**
+ * The work Next's `after` was handed in the running case, each bound to its caller's async context as Next binds it,
+ * which a case runs once its answer is in.
+ */
+export const afterTasks: (() => unknown)[] = [];
+
 /** The headers the doubled request arrived with: none, until `arriveWith` names some for the rest of the case. */
 let incomingHeaders = new Headers();
 
