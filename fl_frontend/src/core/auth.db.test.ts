@@ -652,4 +652,15 @@ describe("an account deleted, against a real database", () => {
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
     expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
+
+  /* The user row goes last, after the sessions, the passkeys and the pending rows: a failure there must take
+     every earlier delete back with it, or the account stands without its sessions or its passkeys. */
+  it("keeps every row of an address where the erasure's delete of the user row fails", async () => {
+    const person = await seedAccount("halb-geloescht-db@example.org");
+    deletingUser = () => Promise.reject(new Error("planted: the user row's delete fails"));
+
+    await expect(deleteAccountFor("halb-geloescht-db@example.org")).rejects.toThrow("planted: the user row's delete fails");
+
+    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
+  });
 });
