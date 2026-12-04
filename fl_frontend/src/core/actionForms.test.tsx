@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { posted } from "@/test-support/posted";
 import { signedInRequest } from "@/test-support/session";
@@ -17,6 +18,9 @@ import type { ReactElement } from "react";
    so a name meeting no key loses its value at the parse with every check green. */
 const backend = serveBackend();
 const { arriveAs, store } = signedInRequest();
+
+// The passkey every touch asks answers signed in, as the platform's WebAuthn would.
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(async () => ({ data: { status: true }, error: null })));
 
 /** One request the backend takes for a form, by its method and its endpoint, and its answer; any other request fails the case. */
 type Takes = readonly [method: string, endpoint: string, answer: unknown];
@@ -404,9 +408,8 @@ describe("each form's posted names meet its lane's keys", () => {
     });
 
     /* No journey writes a club's Trainer, whose optional „Übernimmt zugleich“, renamed, would answer saved and keep the
-       stored claim; the touch goes undriven, so the case posts the boxes beside the page's carry and the holder. */
+       stored claim; the dialog's own press posts the page's carry beside the boxes. */
     it("loses no box of „Sitz bearbeiten“", async () => {
-      const { writeSeat } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamActs");
       const { TeamEditor } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor");
       const { COPY } = await import("@/core/copy/shared");
       const person = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765" };
@@ -435,7 +438,7 @@ describe("each form's posted names meet its lane's keys", () => {
                 name: { record: "Jana Schmidt" },
                 chips: [],
                 line: { record: "" },
-                target: { seat: "trainer", seats: ["trainer"], asks: false, person, trainerAlso: null },
+                target: { seat: "trainer", seats: ["trainer"], asks: false, person, trainerAlso: "ansprechperson" },
               },
             ],
             invitation: { facts: [], live: null },
@@ -444,23 +447,19 @@ describe("each form's posted names meet its lane's keys", () => {
         />,
         COPY.shared.withObject(COPY.team.seat, "edit"),
       );
-      const names = namesWithin(dialog);
-      const typed = { ...person, trainer_is_also: "ansprechperson" };
-      everyBoxTyped(names, typed);
+      // The boxes the dialog opens on, each holding the seat's stored value.
+      const drawn = { ...person, trainer_is_also: "ansprechperson" };
+      everyBoxTyped(namesWithin(dialog), drawn);
       takes(["PUT", `/teams/${TEAM}/saisons/2027/kontakte/trainer`, { email: null }]);
+      await send(dialog);
 
-      const carried = { team_id: TEAM, saison_id: "2027", seat: "trainer", version: "3", holder: ADMIN_EMAIL };
-      expect(await writeSeat(formOf([...names, ...Object.keys(carried)], { ...typed, ...carried }))).toStrictEqual({
-        ok: true,
-        value: undefined,
-      });
-      expect(requestsSent()).toStrictEqual([
-        [`PUT /teams/${TEAM}/saisons/2027/kontakte/trainer`, { ...person, trainer_is_also: "ansprechperson", version: 3 }],
-      ]);
+      // The dry run before the touch, then the write.
+      const seat = [`PUT /teams/${TEAM}/saisons/2027/kontakte/trainer`, { ...drawn, version: 3 }];
+      await waitFor(() => expect(requestsSent()).toStrictEqual([seat, seat]));
     });
 
-    /* No journey writes an application's seat, whose server page draws the seat's own dialog, posting its boxes beside the
-       page's carry and the touch's holder. */
+    /* No journey writes an application's seat, and its server page exports nothing a case can draw, so the case holds the
+       seat dialog's boxes alone, beside a carry of its own. */
     it("loses no box of an application's „Sitz bearbeiten“", async () => {
       const { writeBewerbungSeat } = await import("@/app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/seatActs");
       const { SeatActs } = await import("@/features/teams/SeatActs");
