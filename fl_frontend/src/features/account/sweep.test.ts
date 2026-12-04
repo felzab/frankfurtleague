@@ -10,14 +10,12 @@ import type { FLAddressChangeMovesResponse, FLReferencesPayload, FLReferencesRes
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 import type { MemoryDB } from "better-auth/adapters/memory";
 
-/** The sign-in store under the real library: its own in-memory one, emptied before every case. */
 const store = memoryStore("__flAccountSweepStore");
 
 /** Set by a case to make the store fail the operations it names, as a store gone away or a failed transaction does. */
 let failing:
   ((operation: string, query: { model?: string; where?: readonly { field: string; value: unknown }[] }) => Error | undefined) | undefined;
 
-/** The address an operation reads a user row by, where it reads one so. */
 const addressOf = (query: { where?: readonly { field: string; value: unknown }[] }): unknown =>
   query.where?.find(({ field }) => field === "email")?.value;
 
@@ -29,10 +27,8 @@ const ADAPTER = {
 /** Which of `identifiers` the backend answers unreferenced, handed the batch alone or an address re-asked alone. */
 let references: (identifiers: readonly string[]) => readonly string[] | Response = () => [];
 
-/** The carries the address changes still owe, as the backend lists them: none, unless a case names some. */
 let carries: FLAddressChangeMovesResponse["moves"] | Response = [];
 
-// The references read and the owed carries' list alone: any other request, a drain's among them, fails the case.
 const backend = serveBackend(({ method, path, body }) => {
   if (method === "GET" && path === "/address_change/sweep/moves")
     return carries instanceof Response ? carries : ({ moves: carries } satisfies FLAddressChangeMovesResponse);
@@ -50,7 +46,6 @@ answerTheLookup((address) => grants(address));
 const { auth } = await import("@/core/auth/library");
 const { runAccountSweep } = await import("./sweep");
 
-/** Opens an account at each address, as a sign-in leaves one. */
 async function seed(addresses: readonly string[]): Promise<void> {
   const { adapter } = await auth.$context;
   for (const email of addresses) {
@@ -58,30 +53,24 @@ async function seed(addresses: readonly string[]): Promise<void> {
   }
 }
 
-/** The addresses the store still holds an account at, in the order opened. */
 const standing = (): string[] => store.user.map(({ email }) => email);
 
-/** The addresses each references read asked about, in the order sent. */
 const asked = (): string[][] => backend.sent.map(({ body }) => (body as FLReferencesPayload).identifiers);
 
-/** `count` distinct addresses, as the store folds them. */
 const addresses = (count: number, prefix = "person"): string[] =>
   Array.from({ length: count }, (_, at) => `${prefix}${String(at)}@schule.example.org`);
 
-/** Every address but those in `referenced` answered unreferenced, wherever it is asked. */
 const unreferencedBut =
   (...referenced: string[]) =>
   (identifiers: readonly string[]): readonly string[] =>
     identifiers.filter((identifier) => !referenced.includes(identifier));
 
-/** Each ERROR line's event and its fields. */
 const errorFields = () =>
   log
     .lines()
     .filter(({ level }) => level === "ERROR")
     .map(({ message, fields }) => ({ message, fields }));
 
-/** Every ERROR line as the logger wrote it, its time, service and level set aside, its error where it has one. */
 const failures = (): Record<string, unknown>[] =>
   log
     .lines()
@@ -284,7 +273,6 @@ async function holdsPasskey(address: string): Promise<void> {
   }
 }
 
-/** Each passkey, and each session, by the address of the account holding it. */
 const heldBy = () => {
   const addressOf = (userId: unknown) => store.user.find(({ id }) => id === userId)?.email;
   return {

@@ -21,7 +21,6 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 import type { SessionRow } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 
-/** The mailed link's cookie as the proxy set it on the deletion's page, forgotten once a deletion completes. */
 const ERASURE_LINK_FORGOTTEN = { value: undefined, path: "/erasure" };
 
 const STORE = "__flAccountErasureStore";
@@ -44,19 +43,15 @@ const store = memoryStore(STORE);
  */
 const holdsSession = ({ id }: { id: string }): boolean => store.session.some((stored) => stored.id === id);
 
-/** What the backend holds for each address the subject read and the gate ask about, a live seat for any other. */
 const HELD = new Map<string, LookupFixture>();
 
-/** Every erasure the backend was asked for, with the actor header each carried. */
 const erasures: { method: string; actor: string | null }[] = [];
 
 const ERASURE_PATH = "/api/identity/self/erasure";
 
-/** The person's own address change, and the method of every request sent to it. */
 const ADDRESS_CHANGE_PATH = "/api/account/address_change";
 const addressChanges: string[] = [];
 
-/** Every consent save that reached the backend, by its path, with the body it sent. */
 const consentWrites: { path: string; body: unknown }[] = [];
 
 serveBackend(({ method, path: endpoint, headers, body }) => {
@@ -100,7 +95,6 @@ function arriveAs(cookie: string): void {
   arriveWith({ ...ORIGIN, cookie });
 }
 
-/** A signed-in person, the request arriving as them, and a deletion link mailed to them. */
 async function withLink(email: string): Promise<{ row: SessionRow; token: string; holder: string }> {
   const { cookie, row } = await sessionByCode(auth, store, email);
   arriveAs(cookie);
@@ -113,23 +107,16 @@ async function withLink(email: string): Promise<{ row: SessionRow; token: string
   return { row, token: found[1], holder: email };
 }
 
-/** What the store still holds of the account `userId` names. */
 const heldOf = (userId: string) => ({
   user: store.user.filter((user) => user.id === userId).length,
   passkeys: store.passkey.filter((passkey) => passkey.userId === userId).length,
 });
 
-/** A record's id and a choice's evidence as the backend serves them. */
 const RECORD = "64b000000000000000000003";
 const EVIDENCE = "9f2c4b1e6a7d3f08c5e2b9a41d6f7c3e8b0a5d2f9c4e1b7a6d3f0c8e5b2a9d4f";
 
-/** A kind's labels under the names its box posts them by. */
 const labelled = ({ scope, media }: { scope: string; media: string }) => ({ "text_versions.scope": scope, "text_versions.media": media });
 
-/**
- * Every kind's box as its page draws the form: the kind and the record's ids, the evidence it was served, one choice's
- * left out where the record holds none, the labels its words are drawn under, and both controls as they post.
- */
 const BOXES: readonly Readonly<Record<string, string>>[] = [
   { kind: "spieler", "evidence_state.scope": EVIDENCE, ...labelled(SPIELER_TEXT_VERSIONS), scope: "kader_public", media: "on" },
   { kind: "registrierung", registrierung_id: RECORD, "evidence_state.media": EVIDENCE, ...labelled(SPIELER_TEXT_VERSIONS), scope: "internal" },
@@ -138,12 +125,10 @@ const BOXES: readonly Readonly<Record<string, string>>[] = [
   { kind: "bewerbung", bewerbung_id: RECORD, "evidence_state.scope": EVIDENCE, ...labelled(SEAT_TEXT_VERSIONS) },
 ];
 
-/** A box's form as its press posts it, with the address its page was drawn for. */
 function postedBy(box: Readonly<Record<string, string>>, holder: string): FormData {
   return posted({ ...box, holder });
 }
 
-/** Whether the library still holds the link's token, unspent. */
 const linkStands = (token: string) => store.verification.some((held) => held.identifier === `delete-account-${token}`);
 
 /** Whether a press ended in Next's redirect to the done page, which the action throws rather than answers. */
@@ -151,7 +136,6 @@ async function ledToTheDonePage(pressed: Promise<unknown>): Promise<void> {
   expect((await thrownRedirect(pressed)).address, "the press led to no done page").toBe(ROUTES.accountErased.path());
 }
 
-/** A signed-in owner, the request arriving as their passkey session of this moment, and a link mailed to them. */
 async function ownerWithLink(email: string): Promise<{ row: SessionRow; token: string; holder: string }> {
   HELD.set(email, {
     ...NO_RECORDS,

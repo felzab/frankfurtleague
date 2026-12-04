@@ -45,15 +45,6 @@ import type { EndState } from "@/kit/MailedPage";
 /** An act that posts no field but its page's holder: the signed-in session names everything it acts on. */
 const HOLDER_ALONE = z.object(PAGE_HOLDER);
 
-/**
- * The league's records go first, then the account. The deletion ends the caller's own session, so a done one leads to a
- * page needing none rather than answering: Next renders the posting page again after an action writes a cookie, and
- * the library deletes the session's cookie, but a `redirect` from the body renders the destination alone, the builder
- * having cleared the site's tag on its way out. A link the library refuses, spent, lapsed or another account's, ends as
- * the link no longer valid, with nothing erased; so does one the library spent on a press the backend's erasure then
- * refused, which leads to Konto, where a fresh link is asked for. A press failing past the spent link with its outcome
- * unknown is a fault inside the system, the shared failure line, and a press again is safe, the link being spent.
- */
 export const eraseAccount = action({
   lane: "person",
   claim: "account",
@@ -72,24 +63,25 @@ export const eraseAccount = action({
       outcome = await deleteOwnAccount(token, await headers());
     } catch (failed) {
       if (!(failed instanceof DeletionOutcomeUnknown)) throw failed;
+      // A fault past the spent link with its outcome unknown, so a press again is safe, the link being spent.
       logger.error("account.deletion_outcome_unknown", undefined, { name: failed.cause instanceof Error ? failed.cause.name : "unknown" });
       return { ok: false, reason: COPY.shared.failure.unexpected };
     }
+    // Refused by the library, or spent on a press the backend's erasure refused: nothing was erased.
     if (outcome !== "deleted") {
       return { ok: true, value: linkInvalid(TO_ACCOUNT) };
     }
 
     await forgetMailedLink(ROUTES.accountErasure.path());
+    // Next renders the posting page again after an action writes a cookie, and the session's is deleted, so a redirect
+    // renders the destination alone.
     redirect(ROUTES.accountErased.path());
   },
 });
 
 /**
- * The final press asks an administrator's touch, the one check guarding it, since the backend judges no fresh sign-in.
- * The address typed is one the person will sign in at, so it is held to that schema before it is mailed. An account
- * standing at the new address is not refused here: the start answers alike whatever the new address holds, so it tells
- * nobody which addresses hold an account, and the new mailbox's own press refuses it. An administrator's press sends
- * its dry run first, so a refusal stands on the box before the touch; a person's press sends the start alone.
+ * The touch is the one check guarding it, since the backend judges no fresh sign-in, and the start answers alike
+ * whatever the new address holds, so it tells nobody which addresses hold an account.
  */
 export const startAddressChange = action({
   lane: "person",
@@ -119,9 +111,8 @@ export const withdrawAddressChange = action({
 });
 
 /**
- * Mails the person the link deleting their account, to the session's own address and never a posted one; the deletion
- * waits on that link's page. The library answers a send that failed as one that went, so the answer is the same
- * either way.
+ * Mailed to the session's own address, never a posted one, and answered alike either way, since the library answers a
+ * send that failed as one that went.
  */
 export const requestErasure = action({
   lane: "person",
@@ -147,14 +138,9 @@ export const signOutOthers = action({
   },
 });
 
-// The consents Deine Einträge saves, one record a box: both choices on every press, with the labels the page showed
-// and the evidence it was served, so a press on a page older than either change is refused rather than stamped. Each is
-// an act of the account, which only Konto's page reaches, so an administrator's mailbox changes none of them.
+// A consent box posts both choices with the labels and the evidence its page was served, so a press on an older page is
+// refused rather than stamped, and only Konto's page reaches it, so an administrator's mailbox changes none.
 
-/**
- * A box's fields as its kind's write spells them: the evidence and the labels the page carries under dotted names, an
- * evidence the record holds none of posting nothing.
- */
 function consentOf(raw: unknown): unknown {
   const labelled = withPostedLabels(raw);
   if (typeof labelled !== "object" || labelled === null) return labelled;
@@ -162,13 +148,10 @@ function consentOf(raw: unknown): unknown {
   return { ...posted, evidence_state: { scope: posted["evidence_state.scope"] ?? null, media: posted["evidence_state.media"] ?? null } };
 }
 
-/** What every box posts beside its write's fields: the media box, ticked or not, and the address its page was drawn for. */
 const BOX = { media: ticked, ...PAGE_HOLDER };
 
-/** A contact's scope, its WhatsApp box ticked or not; a name's is the option its choice posts, as the write's own enum takes it. */
 const whatsapp = ticked.transform((given): FLKontaktKenntnisnahmeScope => (given ? "kontakt_data_whatsapp" : "kontakt_data"));
 
-/** One box's press, by the kind of record it saves, with the ids naming the record. */
 const Consent = z.preprocess(
   consentOf,
   z.discriminatedUnion("kind", [
@@ -185,7 +168,6 @@ const Consent = z.preprocess(
   ]),
 );
 
-/** The write's own body out of a press, which also names its kind, its record and its page's address. */
 const choicesOf = <Press extends { scope: unknown; media: boolean; evidence_state: unknown; text_versions: unknown }>({
   scope,
   media,
@@ -194,12 +176,8 @@ const choicesOf = <Press extends { scope: unknown; media: boolean; evidence_stat
 }: Press): Pick<Press, "scope" | "media" | "evidence_state" | "text_versions"> => ({ scope, media, evidence_state, text_versions });
 
 /**
- * One box's save, by its kind's write. The kind, the ids, the evidence and the labels are carried by the page unseen
- * and trusted no further than the write checks them again: the backend judges the record the session's own and the
- * evidence current, and a label other than its choice's current one answers as a stale page before anything is sent.
- * A media choice refused as given below its floor stands on the media switch, naming the age the write holds it to:
- * the page offers the switch from the served age alone, so only a birthdate or a day that moved since it was served
- * reaches it.
+ * The kind, the ids, the evidence and the labels the page carries unseen are trusted no further than the write checks
+ * them again, the backend judging the record the session's own and the evidence current.
  */
 export const saveConsent = action({
   lane: "person",

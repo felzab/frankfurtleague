@@ -14,7 +14,6 @@ import { clientRefusal, describeCeremonyRefusal, refusalCode, SESSION_NOT_FRESH 
 
 import type { Copy } from "@/core/copy";
 
-/** The landing's `PasskeyStep` verdict, which the page hands over. */
 type Step = "enrol" | "assert";
 
 /** One set of words per step, so a heading and its control cannot drift apart. */

@@ -14,18 +14,14 @@ import { logger } from "@/core/logging";
 import { SignInAddressSchema } from "./schemas";
 
 /**
- * Mails a sign-in code, answering every address alike, member or stranger: the address the send was addressed to, or
- * past the address's five mails of the hour the limit's line. This action is public, so a distinguishable "not
- * authorized" would be a membership oracle. The bot check answers before the address is read; a malformed address is
- * the box's, which a format check may say safely.
- *
- * Public by necessity, and reached from every page: an action resolves from a process-wide module map, so a POST to
- * any page runs it. What bounds it is its own: the bot check, and the per-address cap on code mails.
+ * Public, so any answer that told a member from a stranger would be a membership oracle, and reached from every page,
+ * since an action resolves from a process-wide module map, so the bot check and the per-address cap bound it.
  */
 export const handleSignIn = action({
   lane: "public",
   botCheck: true,
   name: "handleSignIn",
+  // A malformed address is the box's to say, which a format check may do safely.
   input: z.object({ email: SignInAddressSchema }),
   examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email: typed }) => {
