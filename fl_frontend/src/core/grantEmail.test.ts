@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { KONTAKT_EMAIL } from "./brand";
+import { renderMail } from "./emailShell";
+import { mailFor } from "./mailKinds";
+import { SERVER_COPY } from "./serverCopy";
 
 import type { FLGrantData } from "./generated/client/types";
-
-const { mailFor } = await import("./mailKinds");
-const { renderMail } = await import("./emailShell");
-const { SERVER_COPY } = await import("./serverCopy");
 
 const WORDS = SERVER_COPY.mail.grant;
 const ADDRESS = "nora.neu@beispielschule.example.org";

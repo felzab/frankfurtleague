@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { HOLDER_WAIT } from "./addressChange";
 import { ACCOUNT_COPY } from "./copy/account";
-
-const { HOLDER_WAIT } = await import("./addressChange");
-const { mailFor } = await import("./mailKinds");
-const { renderMail } = await import("./emailShell");
+import { renderMail } from "./emailShell";
+import { mailFor } from "./mailKinds";
 
 const LINK = { token: "example-one", secret: null, origin: "http://localhost:3000", to: "kontakt@schule.example.org" };
 

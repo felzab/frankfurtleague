@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { FLBewerbungLinkData } from "./generated/client/types";
+import { buildBewerbungConfirmationEmail } from "./bewerbungEmail";
+import { renderMail } from "./emailShell";
 
-const { buildBewerbungConfirmationEmail } = await import("./bewerbungEmail");
-const { renderMail } = await import("./emailShell");
+import type { FLBewerbungLinkData } from "./generated/client/types";
 
 /** The origin the local stack serves from, which `docker-compose.local.yml` sets `AUTH_URL` to. */
 const ORIGIN = "http://localhost:3000";

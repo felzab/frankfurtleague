@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-const { mailFor } = await import("./mailKinds");
-const { OBJECTION } = await import("./emailShell");
+import { OBJECTION } from "./emailShell";
+import { mailFor } from "./mailKinds";
 
 describe("a ban's notice", () => {
   /* Art. 21 (4): separate from the rest and at the first communication, which is this mail, and no other part of it says so. */

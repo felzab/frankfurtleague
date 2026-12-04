@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-const { mailFor } = await import("./mailKinds");
-const { renderMail } = await import("./emailShell");
-const { ROUTES } = await import("./routes");
-const { COPY } = await import("./copy/shared");
-const { SERVER_COPY } = await import("./serverCopy");
-const { dayOf, formatDayAndTime, timeOf } = await import("./format");
+import { COPY } from "./copy/shared";
+import { renderMail } from "./emailShell";
+import { dayOf, formatDayAndTime, timeOf } from "./format";
+import { mailFor } from "./mailKinds";
+import { ROUTES } from "./routes";
+import { SERVER_COPY } from "./serverCopy";
 
 const WORDS = SERVER_COPY.mail.spiel;
 
