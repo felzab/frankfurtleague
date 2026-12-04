@@ -138,8 +138,8 @@ function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: strin
 
 /**
  * A registration awaiting the team's decision, which the team's list takes, linked once by the card's title: no row
- * opens a page, since a registration has none of its own. Confirmed by the pupil or not, and what they play, a line
- * only where the pupil named a position or a Stufe.
+ * opens a page, since a registration has none of its own. „Unbestätigt“ only where the team may not admit the pupil
+ * yet, a chip flagging trouble alone, and what they play, a line only where the pupil named a position or a Stufe.
  */
 function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   const plays =
@@ -149,7 +149,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   return {
     id: row.registrierung_id,
     name: { record: kaderName(row) },
-    chip: row.admissible ? CONFIRMED_CHIP : UNCONFIRMED_CHIP,
+    ...(row.admissible ? {} : { chip: UNCONFIRMED_CHIP }),
     ...(plays === null ? {} : { line: plays }),
   };
 }

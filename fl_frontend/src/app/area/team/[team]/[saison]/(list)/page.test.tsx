@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
@@ -14,6 +15,7 @@ import type {
   FLAufstellungPhase,
   FLTeamOverviewResponse,
   FLTeamPanelAufstellung,
+  FLTeamPanelRegistrierung,
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
@@ -145,6 +147,25 @@ describe("a lapsed date", () => {
       COPY.shared.line([when, COPY.shared.onDay("2026-11-08"), AREA_COPY.team.leagueDecides]),
       COPY.shared.line([when, AREA_COPY.team.leagueDecides]),
     ]);
+  });
+});
+
+// The harm: a chip on every waiting row is noise the one row in trouble drowns in, so a chip flags trouble alone.
+describe("a registration's row", () => {
+  it("carries „Unbestätigt“ while the team may not admit the pupil yet, and no chip once it may", async () => {
+    const registrierung = (registrierung_id: string, admissible: boolean): FLTeamPanelRegistrierung => ({
+      registrierung_id,
+      first_name: "Mia",
+      last_name: "Muster",
+      position: null,
+      stufe: null,
+      admissible,
+    });
+    const rows = await rowsOf("registrierungen", {
+      registrierungen: [registrierung("000000000000000000000001", false), registrierung("000000000000000000000002", true)],
+    });
+
+    expect(rows.map(({ chip }) => chip)).toStrictEqual([UNCONFIRMED_CHIP, undefined]);
   });
 });
 
