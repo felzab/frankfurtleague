@@ -30,7 +30,7 @@ export default function TabellePage({ params }: Props) {
   return (
     <ListPage
       head={{ scope: "saison", title: { route: "tabelle" } }}
-      list={{ kind: "drawn", content: readGroups(params) }}
+      list={{ kind: "drawn", content: readGruppen(params) }}
     />
   );
 }
@@ -88,15 +88,15 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
 
 const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as const;
 
-async function readGroups(params: Props["params"]) {
+async function readGruppen(params: Props["params"]) {
   const saison = await resolvePublicSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) notFound();
-  const groups = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
-  if (groups.length === 0) return <EmptyBox {...EMPTY} />;
+  const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
+  if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
   return (
     <>
-      {groups.map(([gruppe, rows]) => (
+      {gruppen.map(([gruppe, rows]) => (
         <Card
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}

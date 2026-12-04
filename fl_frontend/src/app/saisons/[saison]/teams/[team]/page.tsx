@@ -61,17 +61,17 @@ export default function TeamPage({ params }: Props) {
 
 function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
   const words = SERVER_COPY.saison.team;
-  const group = SERVER_COPY.saison.gruppe(team.gruppe);
+  const gruppe = SERVER_COPY.saison.gruppe(team.gruppe);
   if (standing === null)
     return [
-      { label: words.platz, value: COPY.shared.noValue, line: group },
+      { label: words.platz, value: COPY.shared.noValue, line: gruppe },
       { label: COPY.shared.punkte, value: COPY.shared.noValue },
       { label: COPY.page.spiele, value: COPY.shared.noValue },
       { label: COPY.shared.tore, value: COPY.shared.noValue },
     ];
   const { statistik } = standing;
   return [
-    { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: group },
+    { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: gruppe },
     { label: COPY.shared.punkte, value: { record: formatNumber(statistik.punkte) } },
     {
       label: COPY.page.spiele,

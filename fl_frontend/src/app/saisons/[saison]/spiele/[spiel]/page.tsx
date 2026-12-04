@@ -140,9 +140,9 @@ function drawn(sonderereignis: FLSonderereignis | null, holds: boolean): boolean
 
 function tilesOf(spiel: FLSpielJoined, page: FLSpielPageResponse): readonly [StatTile, StatTile, StatTile, StatTile, StatTile] {
   const { fact } = COPY.spielplan;
-  const group = spiel.saison_phase === "gruppenphase";
+  const inGruppenphase = spiel.saison_phase === "gruppenphase";
   return [
-    group
+    inGruppenphase
       ? { label: fact.spieltag, value: { record: formatOrdinal(page.spieltag_position) }, line: COPY.shared.phase.gruppenphase }
       : { label: fact.spieltag, value: spieltagOf(spiel, page), words: true },
     dateTileOf(spiel.date === null ? null : dayOf(spiel.date)),
