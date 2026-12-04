@@ -249,6 +249,7 @@ export const COPY = catalogue({
       toAccount: "Zum Konto",
       toOverview: "Zur Übersicht",
       toTeams: "Zu den Teams",
+      toBewerbungen: "Zu den Bewerbungen",
     },
 
     toSpiel: "Zum Spiel",
