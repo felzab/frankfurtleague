@@ -439,7 +439,7 @@ const railRule = tv({
  * for a season the frame does not hold, to its standard, since the not-found page stands in the frame, and a menu
  * following an unknown season would lead every entry to another not-found page.
  */
-export function RailEntries({ groups: given, prefetch }: { groups: ReadonlyArray<RailGroup>; prefetch?: true }) {
+export function RailEntries({ groups: given }: { groups: ReadonlyArray<RailGroup> }) {
   const groups = useEntries(given);
   const current = useMarked(groups.flatMap((group) => group.entries));
   return (
@@ -467,7 +467,6 @@ export function RailEntries({ groups: given, prefetch }: { groups: ReadonlyArray
                 label={entry.label}>
                 <NavigationLink
                   href={entry.href}
-                  prefetch={prefetch}
                   aria-current={entry === current ? "page" : undefined}
                   data-kit-focus="inset"
                   className={railEntry()}>
@@ -577,8 +576,6 @@ type FrameMenu = {
    */
   extra: ReadonlyArray<{ label: Copy; href: Route }>;
   account?: AccountRead;
-  /** Whether the entries prefetch their pages whole (`RailFrame`'s `prefetch`); the extra links prefetch as Next does by default. */
-  prefetch?: true;
 };
 
 const MenuContext = createContext<FrameMenu | null>(null);
@@ -598,7 +595,7 @@ export function BarPlaces() {
   return menu === null ? null : <Places {...menu} />;
 }
 
-function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
+function Places({ groups: given, bar, extra, account }: FrameMenu) {
   const groups = useEntries(given);
   const entries = groups.flatMap((group) => group.entries);
   const current = useMarked(entries);
@@ -618,7 +615,6 @@ function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
         <NavigationLink
           key={entry.id}
           href={entry.href}
-          prefetch={prefetch}
           aria-current={entry === current ? "page" : undefined}
           data-kit-focus="inset"
           className={barPlace({ current: entry === current, host: "link" })}>
@@ -656,7 +652,6 @@ function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
                     <NavigationLink
                       key={entry.id}
                       href={entry.href}
-                      prefetch={prefetch}
                       aria-current={entry === current ? "page" : undefined}
                       data-kit-focus="inset"
                       className={menuEntry({ size: "phone" })}>

@@ -68,7 +68,6 @@ export function RailFrame({
   saison,
   foot,
   back,
-  prefetch,
   children,
 }: {
   groups: ReadonlyArray<RailGroup>;
@@ -77,11 +76,6 @@ export function RailFrame({
   saison?: FrameSaisons;
   foot: RailFoot;
   back?: Back;
-  /**
-   * Whether the menu's entries prefetch their pages whole, Next's `prefetch={true}`: for a frame of a few pages whose
-   * content is cached reads every visitor shares, since each entry in view costs a server render.
-   */
-  prefetch?: true;
   children: ReactNode;
 }) {
   const account = foot.kind === "account" ? foot.account : undefined;
@@ -97,7 +91,7 @@ export function RailFrame({
 
   // The menus read the address and the seasons, which no prerender knows: they arrive with the page they frame.
   const frame = (
-    <MenuScope value={{ groups, bar, extra, account, prefetch }}>
+    <MenuScope value={{ groups, bar, extra, account }}>
       <LeaveGuardProvider>
         <RailRoot>
           {/* Clips its parts as its width changes: each keeps its words in flow, faded, so a screen reader
@@ -109,10 +103,7 @@ export function RailFrame({
               <HeadStart back={back} />
             </div>
             <SaisonButton placement="rail" />
-            <RailEntries
-              groups={groups}
-              prefetch={prefetch}
-            />
+            <RailEntries groups={groups} />
             <div
               className={`grid shrink-0 gap-2 border-t border-border px-3 pt-2 pb-3 ${foot.kind === "account" ? "min-h-(--rail-foot)" : ""}`}>
               {foot.kind === "account" ? (
@@ -332,6 +323,7 @@ export function RailPage({
             />
           </span>
         )}
+        {/* The legal pages, which no link standing on every page prefetches (`LEGAL_PAGES`). */}
         {scope === "saison" && (
           <nav
             aria-label={COPY.template.legal}
@@ -340,6 +332,7 @@ export function RailPage({
               <NavigationLink
                 key={page}
                 href={ROUTES[page].path()}
+                prefetch={false}
                 data-kit-focus="ring"
                 className={frameLink({ tone: "strip" })}>
                 {ROUTES[page].title}
