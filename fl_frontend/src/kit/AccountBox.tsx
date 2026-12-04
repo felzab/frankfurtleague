@@ -34,8 +34,6 @@ import type { SideAct } from "./SideActs";
  */
 type Run = (formData: FormData, dryRun?: boolean) => Promise<ActionAnswer<unknown>>;
 
-type Question = ConfirmWords;
-
 /** The one act a box's footer holds, beside its status line. */
 type AccountAct = (
   | { run: Run; dryRun?: never }
@@ -74,7 +72,7 @@ type AccountAct = (
          * The question it asks first, which answers a refusal in its own line as every question does. It takes no touch:
          * no act on the touch's list stands behind a box's question.
          */
-        button: { confirm: Question };
+        button: { confirm: ConfirmWords };
         touch?: never;
       }
   );
