@@ -100,7 +100,6 @@ export const COPY = catalogue({
       exampleLastName: "Weber",
       // A digits field's example: figures alone, whatever the field counts.
       exampleDigits: "123",
-      exampleDate: "31.12.2026",
       // Reserved as the address example's domain is.
       exampleUrl: "https://example.com",
       /** The example a phone box's message names, from the Federal Network Agency's range for media use. */
