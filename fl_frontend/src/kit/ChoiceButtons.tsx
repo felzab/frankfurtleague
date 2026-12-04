@@ -18,7 +18,6 @@ import type { Choice } from "./FieldParts";
 type Shared = {
   label: Words;
   choices: readonly Choice[];
-  /** The write takes no record without an answer here: the asterisk after the label, and the group heard as required. */
   /**
    * The box the group posts under, by which the form's served refusal stands on it (`HeldForm`) as on any field: its
    * line shows it, its frame's edge marks it, and the form's report focuses it. Required, so no choice leaves the
@@ -57,6 +56,8 @@ export function Segmented<Id extends string>({
   const lock = useFieldLock(false, useBoxRule(name).required);
   return (
     <RadioGroup
+      // React Aria's group keeps the name of its first render, so a row's group whose place moves is drawn anew.
+      key={name}
       inert={useFieldWait()}
       className={fieldRoot()}
       aria-label={labelHidden ? textOf(label) : undefined}

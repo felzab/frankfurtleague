@@ -161,6 +161,26 @@ describe("the add and the remove control", () => {
   });
 });
 
+// The harm: a choice's radios keeping the box name of the row that stood there first, so the browser's check and a
+// served refusal judge them as another row's, and two rows can share one native group.
+describe("a row's choice after a row above it leaves", () => {
+  it("posts under its own row's box", async () => {
+    render(<Goals />);
+
+    await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
+
+    const names = [0, 1].map((index) =>
+      within(rowAt(index))
+        .getAllByRole<HTMLInputElement>("radio")
+        .map((radio) => radio.name),
+    );
+    expect(names).toStrictEqual([
+      ["scorers.0.side", "scorers.0.side"],
+      ["scorers.1.side", "scorers.1.side"],
+    ]);
+  });
+});
+
 // The harm: a list the draft takes no row in, a no-show's goals, still taking one on a press, which the send then refuses.
 describe("a locked add control", () => {
   it("adds no row on a press, the rows standing with their remove controls", async () => {
