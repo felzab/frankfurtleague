@@ -46,8 +46,8 @@ let running: Promise<void> = Promise.resolve();
 let rebuildArmed = false;
 
 /**
- * Every build one after another, after any run in flight, since the server blocks builds past three at once, the adapter's
- * own among them, inside the client's socket bound; never rejects, so the boot's unawaited call leaves none unhandled.
+ * Every build one after another, after any run in flight, since a build past the server's three at once, the adapter's
+ * own counted, waits inside the client's socket bound.
  */
 export function buildAuthIndexes(): Promise<void> {
   running = running.then(buildOnce);
@@ -58,6 +58,7 @@ async function buildOnce(): Promise<void> {
   const database = signInStore().db(MONGO_DB_NAME);
 
   for (const { collection, key, options } of AUTH_INDEXES) {
+    // Every failure is caught, since the boot calls this unawaited and a rejection would go unhandled.
     try {
       // Under the client's socket bound like every call: a build outlasting it is logged unbuilt and asked for again on
       // the next writable heartbeat.

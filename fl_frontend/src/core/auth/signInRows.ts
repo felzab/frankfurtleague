@@ -40,10 +40,6 @@ export const DELETE_TOKEN_ROW_PREFIX = "delete-account-";
 // The server's code for an insert a unique index refused; the driver exports no name for it.
 export const DUPLICATE_KEY = 11000;
 
-export class RemovalOutsideTransaction extends Error {
-  override name = "RemovalOutsideTransaction";
-}
-
 /** What the bounds call on the store, narrowed to those calls so the instance's own context, typed by this league's options, fits. */
 type BoundContext = {
   readonly adapter: Pick<DBTransactionAdapter, "count" | "delete">;
@@ -87,7 +83,7 @@ async function withinBound(context: BoundContext, identifier: string, limit: num
 }
 
 /**
- * Whether a mail asked for `email` would be its address's sixth of the hour, this ask counted whatever the address
+ * Whether a mail asked for `email` would take its address past `CODE_MAIL_LIMIT`, this ask counted whatever the address
  * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask share one bound.
  */
 export async function mailCapped(

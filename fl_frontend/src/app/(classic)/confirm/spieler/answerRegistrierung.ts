@@ -49,7 +49,6 @@ export const answerRegistrierung = action({
       end = "kept";
     }
     await forgetMailedLink(ROUTES.registrierungConfirmation.path());
-    // The link's page, rendered again on the forgotten link, would title the tab and a reload as a link no longer valid.
     redirect(entryDoneAt(ROUTES.registrierungConfirmationDone.path(), end));
   },
 });

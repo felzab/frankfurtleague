@@ -49,7 +49,6 @@ export const answerAddressChange = action({
 
     if (answered.effective) await carryTheAccount();
     await forgetMailedLink(ROUTES.addressChangeConfirmation.path());
-    // The link's page, rendered again on the forgotten link, would title the tab and a reload as a link no longer valid.
     redirect(doneAt(side, answered.answer, answered.effective_from, way));
   },
 });

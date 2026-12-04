@@ -138,8 +138,8 @@ export type Faulted = { ok: false; faults: readonly (Fault | FLRefusedField)[]; 
 type Run<Schema extends z.ZodType, Context, Value> = (input: z.output<Schema>, context: Context) => Promise<LaneAnswer<Value>>;
 
 /**
- * The address the page was drawn for, which every act of the account and every touched act posts, since a page whose
- * session ended would act as whichever account the browser holds now, a touch's own sign-in included.
+ * The address the page was drawn for, since a page whose session ended would act as whichever account the browser
+ * holds now, a touch's own sign-in included.
  */
 export const PAGE_HOLDER = { holder: z.string().min(1).max(KONTAKT_EMAIL_MAX_LENGTH) };
 

@@ -67,7 +67,6 @@ async function ended(answer: Parameters<typeof bewerbungenPostConfirmation>[0], 
     if (kind === "confirmed") end = "kept";
   }
   await forgetMailedLink(ROUTES.kontaktConfirmation.path());
-  // The link's page, rendered again on the forgotten link, would title the tab and a reload as a link no longer valid.
   redirect(entryDoneAt(ROUTES.kontaktConfirmationDone.path(), end));
 }
 

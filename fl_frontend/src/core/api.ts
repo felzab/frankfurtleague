@@ -35,7 +35,7 @@ function isPathAsSpelled(endpoint: string, builtPathname: string): boolean {
   // Dropped rather than compared: the query is the URL's own, and a call site may spell an inline `?a=b`.
   const spelled = endpoint.split(/[?#]/)[0] ?? "";
 
-  // Catches renavigation, `..`, `.` or an empty segment, and nothing else: an id carrying a plain `/` reads exactly like a
+  // Catches renavigation, `..` or `.`, and nothing else: an id carrying a plain `/` reads exactly like a
   // nested endpoint, which is why every generated path builder percent-encodes its parameters.
   return builtPathname === spelled;
 }

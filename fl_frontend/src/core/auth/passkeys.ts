@@ -3,7 +3,7 @@ import "server-only";
 import { asSignInIdentifier } from "../emailAddress";
 import { auth } from "./library";
 import { PASSKEY_FACTOR } from "./sessionStamps";
-import { NO_ROW_LIMIT, RemovalOutsideTransaction } from "./signInRows";
+import { NO_ROW_LIMIT } from "./signInRows";
 
 import type { Passkey } from "@better-auth/passkey";
 
@@ -66,10 +66,6 @@ export async function removePasskey(holder: { readonly id: string }, id: string)
   const { adapter } = await auth.$context;
 
   return adapter.transaction(async (held) => {
-    // The adapter hands itself back where it opens no transaction, and there a failed sign-out would leave the
-    // passkey gone and its sessions standing: refused rather than run piecemeal.
-    if (held === adapter) throw new RemovalOutsideTransaction();
-
     // By the holder's id as well, so another account's identifier is absent rather than taken.
     const removed = await held.findOne<{ credentialID: string }>({
       model: "passkey",
