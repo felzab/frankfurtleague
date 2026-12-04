@@ -160,9 +160,10 @@ export const ADMIN_COPY = catalogue({
     invitations: "Registrierungslinks",
     /**
      * By what its rows do, as the team's box is titled: the draw's removal, the switch, or both; never „Spielplan“,
-     * which already titles the box of the draw's facts above it.
+     * which already titles the box of the draw's facts above it, and never the bare „Löschung“, a person's erasure.
      */
-    dangerBox: (draw: boolean, activation: boolean) => (draw && activation ? "Löschung und Umstellung" : draw ? "Löschung" : "Umstellung"),
+    dangerBox: (draw: boolean, activation: boolean) =>
+      draw && activation ? "Spielplanlöschung und Umstellung" : draw ? "Spielplanlöschung" : "Umstellung",
 
     punkte: "Punkte",
     winPoints: "Sieg",
