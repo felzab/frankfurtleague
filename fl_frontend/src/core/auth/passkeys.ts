@@ -2,7 +2,6 @@ import "server-only";
 
 import { now } from "../clock";
 import { asSignInIdentifier } from "../emailAddress";
-import { RolledBackError } from "../errors";
 import { auth } from "./library";
 import { PASSKEY_FACTOR } from "./sessionStamps";
 import { EVERY_ROW, RemovalOutsideTransaction } from "./signInRows";
@@ -90,34 +89,15 @@ type PasskeyRemoval = "removed" | "last" | "absent";
  * from two rows would otherwise each see a second row and leave none.
  */
 export async function removePasskey(holder: { readonly id: string }, id: string): Promise<PasskeyRemoval> {
-  // Set once the callback has returned. A throw before that aborted a transaction that never
-  // committed, so nothing was written; one after it came from the commit, whose outcome may be unknown. Typed
-  // `boolean`, since TypeScript's narrowing does not follow the callback's writes.
-  let committing = false as boolean;
+  const { adapter } = await auth.$context;
 
-  try {
-    // Inside the `try`: the caller has recorded its write as sent, so a failure
-    // here reads as of unknown outcome unless it is told nothing was written.
-    const { adapter } = await auth.$context;
+  return adapter.transaction(async (held) => {
+    // The adapter hands itself back where it opens no transaction, and there the claim below
+    // conflicts with nothing: refused rather than admitted unguarded.
+    if (held === adapter) throw new RemovalOutsideTransaction();
 
-    return await adapter.transaction(async (held) => {
-      // Cleared on every run: the adapter runs this again after a commit that failed transiently, and
-      // a throw from that run rolled back like the first run's would.
-      committing = false;
-
-      // The adapter hands itself back where it opens no transaction, and there the claim below
-      // conflicts with nothing: refused rather than admitted unguarded.
-      if (held === adapter) throw new RemovalOutsideTransaction();
-
-      const outcome = await removeInside(held);
-      committing = true;
-      return outcome;
-    });
-  } catch (failed) {
-    // A conflict reaches here only once the driver's `withTransaction` has spent its 120 s retrying it,
-    // each run on a fresh snapshot that answers the other change's result.
-    throw committing ? failed : new RolledBackError(failed);
-  }
+    return removeInside(held);
+  });
 
   async function removeInside(
     held: Pick<DBTransactionAdapter, "findOne" | "count" | "update" | "delete" | "deleteMany">,

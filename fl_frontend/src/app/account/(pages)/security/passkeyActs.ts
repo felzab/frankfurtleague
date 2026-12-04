@@ -11,8 +11,6 @@ import { afterTheResponse } from "@/core/afterResponse";
 import { notifyPasskey } from "@/core/auth/mails";
 import { passkeysOf, removePasskey, renamePasskey } from "@/core/auth/passkeys";
 import { COPY } from "@/core/copy/shared";
-import { RolledBackError } from "@/core/errors";
-import { logger } from "@/core/logging";
 import { PasskeyNameSchema } from "@/features/passkeys/schemas";
 
 /* `disabledPaths` closes the plugin's management endpoints to HTTP alone, so these actions, each calling in process,
@@ -42,18 +40,9 @@ export const removePasskeyAction = action({
     const thisDevice = (await passkeysOf(served.user.id)).some(
       (row) => row.id === id && row.credentialID === served.session.passkeyCredentialId,
     );
-    let removal: Awaited<ReturnType<typeof removePasskey>>;
-    try {
-      removal = await removePasskey({ id: served.user.id }, id);
-    } catch (failed) {
-      // A rollback removed nothing, so the shared failure line stands and a press again is safe.
-      if (failed instanceof RolledBackError) throw failed;
-      // Any other failure may be the commit's, landed or not: a fault inside the system, the shared failure line too,
-      // and a press again is safe, a passkey already removed answering as absent. Nothing renders again, since the
-      // removal may have ended the session this page would render under.
-      logger.error("passkeys.removal_outcome_unknown", undefined, { name: failed instanceof Error ? failed.name : "unknown" });
-      return { ok: false, reason: COPY.shared.failure.unexpected };
-    }
+    // A throw, the commit's among them, answers the shared failure line, and a press again is safe: a passkey already
+    // removed answers as absent.
+    const removal = await removePasskey({ id: served.user.id }, id);
     // The page read again shows the passkey gone, or the last one's removal locked.
     if (removal === "absent" || removal === "last") return { ok: false, reason: COPY.shared.failure.stale };
 

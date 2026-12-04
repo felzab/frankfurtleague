@@ -204,8 +204,8 @@ describe("a pass meeting a failure", () => {
 
     // The account whose delete failed stands; the ones past it went.
     expect(standing()).toStrictEqual(["b@schule.example.org"]);
-    // No `error` on the line at all: the failure's message and cause name the address.
-    expect(failures()).toStrictEqual([{ trace_id: "SYSTEM", message: "account.delete_failed", name: "RolledBackError" }]);
+    // No `error` on the line at all: the failure's message names the address.
+    expect(failures()).toStrictEqual([{ trace_id: "SYSTEM", message: "account.delete_failed", name: "TypeError" }]);
   });
 
   /* The backend refuses the read whole where the grants it reads hold no live owner: an empty or wrong

@@ -18,18 +18,6 @@ export function mayHaveWritten({ method, readOnly }: SentRequest): boolean {
 }
 
 /**
- * A failure its own code proves wrote nothing: thrown before a transaction's commit, inside it or before it
- * opened. A write request answers it as failed rather than as of unknown outcome.
- */
-export class RolledBackError extends Error {
-  override name = "RolledBackError";
-
-  constructor(cause: unknown) {
-    super("Rolled back before its commit.", { cause });
-  }
-}
-
-/**
  * An admin-tier read whose grant the backend left unread: an outage, answered by the admin boundary's
  * retry, never a sign-in, which would meet the same unread grant.
  */

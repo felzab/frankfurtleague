@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { MongoServerError, ObjectId } from "mongodb";
+import { ObjectId } from "mongodb";
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -71,12 +71,6 @@ const wrapCollection = (name: string, collection: object): object =>
           };
         };
       }
-      if (name === "account" && prop === "deleteMany") {
-        return async (...args: unknown[]) => {
-          await deletingAccounts();
-          return (value as Method).apply(target, args);
-        };
-      }
       if (name === "user" && (prop === "deleteOne" || prop === "deleteMany")) {
         return async (...args: unknown[]) => {
           await deletingUser();
@@ -97,8 +91,7 @@ const wrapDb = (db: object): object =>
     },
   });
 
-/* The real client, held where a request makes its first write after its judgement: the passkey row. Each
-   transaction's commit asks `atCommit` first. */
+/* The real client, held where a request makes its first write after its judgement: the passkey row. */
 const DB_DOUBLE = overriding(PRODUCTION_DB, {
   signInStore: (db) => {
     productionClient = (db.signInStore as () => object)();
@@ -106,31 +99,12 @@ const DB_DOUBLE = overriding(PRODUCTION_DB, {
       get(target, prop) {
         const value: unknown = Reflect.get(target, prop, target);
         if (prop === "db") return (name: string, options?: unknown) => wrapDb((value as Method).call(target, name, options) as object);
-        if (prop === "startSession") {
-          return (...args: unknown[]) => {
-            const session = (value as Method).apply(target, args) as HeldSession;
-            const commit = session.commitTransaction.bind(session);
-            session.commitTransaction = async () => {
-              await atCommit(session);
-              return commit();
-            };
-            return session;
-          };
-        }
         return bound(target, value);
       },
     });
     return () => wrapped;
   },
 });
-
-type HeldSession = { commitTransaction: () => Promise<unknown>; abortTransaction: () => Promise<unknown> };
-
-/** What runs as a transaction's commit is asked for, before it is sent. */
-let atCommit: (session: HeldSession) => Promise<unknown> = async () => undefined;
-
-/** What runs as an account's sign-in rows are deleted inside a deletion's transaction. */
-let deletingAccounts: () => Promise<unknown> = async () => undefined;
 
 /** What runs as a user row is deleted, by the library or by a deletion's transaction. */
 let deletingUser: () => Promise<unknown> = async () => undefined;
@@ -210,8 +184,6 @@ beforeEach(async () => {
   gateAnswer = { seats: [], barred: false, account: false };
   barrier.disarm();
   counting.disarm();
-  atCommit = async () => undefined;
-  deletingAccounts = async () => undefined;
   deletingUser = async () => undefined;
   await emptyStore(authDb());
 });
@@ -748,37 +720,5 @@ describe("an account deleted, against a real database", () => {
 
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
     expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
-  });
-
-  /* The first run's commit fails transiently and writes nothing, so the adapter runs the deletion again; that
-     run fails before its commit, and the caller is told of the rollback it is rather than an unknown outcome. */
-  it("answers a rollback where the run retried after a transient commit failure fails, and deletes nothing", async () => {
-    const { RolledBackError } = await import("./errors");
-    const person = await seedAccount("konto-zweiter-lauf-db@example.org");
-    let commits = 0;
-    atCommit = async (session) => {
-      commits += 1;
-      if (commits > 1) return;
-      // The server's answer to a commit whose transaction it already dropped, as across a failover.
-      // Built rather than raised by the server: the test container refuses `configureFailPoint`.
-      await session.abortTransaction();
-      throw new MongoServerError({
-        message: "planted: the transaction was gone at its commit",
-        code: 251,
-        codeName: "NoSuchTransaction",
-        errorLabels: ["TransientTransactionError"],
-      });
-    };
-    let runs = 0;
-    deletingAccounts = async () => {
-      runs += 1;
-      if (runs > 1) throw new Error("planted: the retried run fails");
-    };
-
-    const answer = await deleteAccountFor("konto-zweiter-lauf-db@example.org").catch((failed: unknown) => failed);
-
-    expect(runs, "the adapter ran the deletion once, so no retry followed a commit").toBe(2);
-    assert.ok(answer instanceof RolledBackError, `the caller was told ${String(answer)} rather than of a rollback`);
-    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
   });
 });
