@@ -9,11 +9,8 @@ type Organiser = { name: RecordText; role: Copy };
 
 const row = tv({
   slots: {
-    // The box's own width decides its columns: two, or three, so the nine people stand in three full rows once three
-    // fit, every entry under the one above it. Three turn at 32 rem: less their two 24-px gaps, 24-px padding and 1-px
-    // border, each entry keeps 138 px, the 40-px mark, its 10-px gap and 88 px of words, which hold the longest name
-    // („Maria-Lucia“, 78 px as drawn) whole. A phone's 360 px holds two of 139 px at the 16-px inset, the ninth alone in
-    // the last row.
+    // Three columns from 32 rem of the box, the first width where each entry's 88 px of words hold the longest name,
+    // „Maria-Lucia“ at 78 px, whole, so the nine people stand in three full rows.
     root: `grid grid-cols-2 gap-x-4 gap-y-4 ${cardSurface()} p-4 @min-[32rem]:grid-cols-3 @min-[32rem]:gap-x-6 @min-[32rem]:p-6`,
     person: "flex min-w-0 items-center gap-2.5",
     avatar: "flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-muted font-numeric text-sm font-semibold",
