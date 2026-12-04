@@ -41,7 +41,6 @@
     "phone": {
       "twoDevices": { "first_name": "Gustav", "last_name": "Gerber", "address": "gustav.gerber@example.com" },
       "applicants": { "declined": "Birke" },
-      "entered": { "team": "Weide" },
       "kaderPupil": "Lena",
       "contact": {
         "team": "Ulme",

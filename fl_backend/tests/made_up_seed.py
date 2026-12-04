@@ -1293,10 +1293,9 @@ class MadeUpLeague:
             ),
         ]
         entered = {row["name"] for row in self.planned_rows}
-        for project in PROJECTS:
-            for team_name in (project["applicants"]["declined"], project["entered"]["team"]):
-                if team_name in entered:
-                    raise ValueError(f"a journey enters {team_name} into the planned season, which the seed has entered already")
+        for team_name in (*(project["applicants"]["declined"] for project in PROJECTS), DESKTOP["entered"]["team"]):
+            if team_name in entered:
+                raise ValueError(f"a journey enters {team_name} into the planned season, which the seed has entered already")
 
     def _access(self) -> None:
         # The last mail owed `bounced`'s Ansprechperson, as its final state leaves the row (`final_update`): it owes nothing
