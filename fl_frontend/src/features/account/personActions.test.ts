@@ -200,11 +200,12 @@ describe("a person's own account deletion through the mailed link's page", () =>
     expect(await eraseAccount({ token, holder })).toStrictEqual({ ok: false, reason: SERVER_COPY.refusalLine.owner_erasure });
     expect(erasures, "the erasure was asked for although the subject read the owner").toStrictEqual([]);
     assert.ok(linkStands(token), "the refused press spent the link, which the owner can no longer open");
+    expect(forgottenLinks(), "the refused press forgot the link").toStrictEqual([]);
 
     HELD.set(email, { ...NO_RECORDS, seats: [SEAT], account: true });
     await ledToTheDonePage(eraseAccount({ token, holder }));
     expect(heldOf(row.userId)).toStrictEqual({ user: 0, passkeys: 0 });
-    expect(forgottenLinks(), "the refused press forgot the link, or the completed one kept it").toStrictEqual([ERASURE_LINK_FORGOTTEN]);
+    expect(forgottenLinks(), "the completed press kept the link").toStrictEqual([ERASURE_LINK_FORGOTTEN]);
   });
 
   it("ends a link the library refuses as the link no longer valid, erasing nothing", async () => {
