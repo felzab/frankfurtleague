@@ -24,8 +24,6 @@ const PASSKEY = COPY.shared.passkey;
 /** An administrator's passkey box, as the page reads it. */
 export type Passkeys = {
   readonly rows: readonly PasskeyRow[];
-  /** Why no further passkey may be set up, or `undefined` where one may. */
-  readonly setUpClosed: Copy | undefined;
   /** Why the one passkey may not be removed, or `undefined` where every row's removal is open. */
   readonly lastKept: Copy | undefined;
 };
@@ -114,7 +112,6 @@ export function SecurityBoxes({
             button: { label: COPY.shared.withObject(PASSKEY, "setUp") },
             done: COPY.shared.toast.done.setUp,
             touch: { holder },
-            locked: passkeys.setUpClosed,
           }}>
           <AccountRows rows={rows} />
         </AccountBox>

@@ -17,7 +17,7 @@ export const renamePasskey = (id: string, name: string, requestHeaders: Headers)
  */
 export async function passkeysOf(userId: string): Promise<Passkey[]> {
   const { adapter } = await auth.$context;
-  // Enrolments made at once can pass the cap, and a passkey past the default 100 is a card nobody can remove.
+  // A passkey past the default 100 is a card nobody can remove.
   return adapter.findMany<Passkey>({ model: "passkey", where: [{ field: "userId", value: userId }], limit: EVERY_ROW });
 }
 
@@ -73,8 +73,7 @@ export async function removePasskey(holder: { readonly id: string }, id: string)
     // passkey gone and its sessions standing: refused rather than run piecemeal.
     if (held === adapter) throw new RemovalOutsideTransaction();
 
-    // By the holder's id as well, so another account's identifier is absent rather than taken; by no
-    // window, since enrolments at once can leave more rows than the cap.
+    // By the holder's id as well, so another account's identifier is absent rather than taken.
     const removed = await held.findOne<{ credentialID: string }>({
       model: "passkey",
       where: [

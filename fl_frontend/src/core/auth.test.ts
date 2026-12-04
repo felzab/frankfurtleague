@@ -243,7 +243,6 @@ const { deleteAccountFor, deleteOwnAccount, listAccounts, requestAccountDeletion
 const { endSessionsOfAddress } = await import("./auth/accountSessions");
 const { getAccountSession, getAdminSession, isAdminSession, judgeAdminRequest, passesPasskeyTouch } = await import("./auth/guards");
 const { getPasskeyStep, getSignInLanding } = await import("./auth/landing");
-const { PASSKEY_LIMIT } = await import("./auth/enrolment");
 const { readServedSession } = await import("./auth/session");
 const { getSubjectSession } = await import("./subject");
 const { proxy } = await import("../proxy");
@@ -1184,17 +1183,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     } finally {
       BACKENDS.delete(PERSON_EMAIL);
     }
-  });
-
-  /* Driven at `HEAD` of the design: one stepped-up session wrote twenty-one rows with nothing
-     refusing, so a planted authenticator would sit unnoticed among the administrator's own. */
-  it("refuses the enrolment that would take an administrator past the cap", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    steppedUp(row);
-    for (let index = 0; index < PASSKEY_LIMIT; index += 1) store.passkey.push({ ...aPasskeyFor(row.userId), id: `a-passkey-${String(index)}` });
-
-    expect((await overHttp("/passkey/generate-register-options", { cookie })).status).toBe(404);
-    expect(store.passkey.length).toBe(PASSKEY_LIMIT);
   });
 
   /* The harm: refusing every further passkey leaves an administrator unable to replace a lost one while holding

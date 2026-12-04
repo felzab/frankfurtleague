@@ -192,7 +192,7 @@ describe("the holder's passkeys, with another account's beside them in the store
     beginRenderPass();
     const served = await getAccountSession();
     assert.ok(served, "the account page's guard refused the administrator");
-    const { rows } = await heldPasskeysOf(served);
+    const rows = await heldPasskeysOf(served);
 
     expect(rows.length, "the account page listed another account's passkey").toBe(1);
   });

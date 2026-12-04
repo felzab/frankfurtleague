@@ -2,7 +2,6 @@ import "server-only";
 
 import { getAuthenticatorName } from "@better-auth/passkey";
 
-import { PASSKEY_LIMIT } from "@/core/auth/enrolment";
 import { passkeysOf } from "@/core/auth/passkeys";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
@@ -20,8 +19,6 @@ export type PasskeyRow = {
   readonly thisDevice: boolean;
 };
 
-export type HeldPasskeys = { readonly rows: readonly PasskeyRow[]; readonly canAdd: boolean };
-
 /** A stamp the adapter answered, a `Date` or its ISO text, or `null` where it holds none it can read. */
 function dateOf(stamp: unknown): Date | null {
   if (!(stamp instanceof Date) && typeof stamp !== "string") return null;
@@ -36,9 +33,9 @@ function dateOf(stamp: unknown): Date | null {
 export async function heldPasskeysOf(served: {
   readonly user: { readonly id: string };
   readonly session: { readonly passkeyCredentialId?: unknown };
-}): Promise<HeldPasskeys> {
+}): Promise<PasskeyRow[]> {
   const held = await passkeysOf(served.user.id);
-  const rows = held
+  return held
     .map((row) => ({
       row,
       created: dateOf(row.createdAt) ?? new Date(0),
@@ -50,7 +47,4 @@ export async function heldPasskeysOf(served: {
       dates: ACCOUNT_COPY.passkeys.dates(created),
       thisDevice: served.session.passkeyCredentialId === row.credentialID,
     }));
-  // The cap is judged again at the set-up itself; this closes the act, so the person meets a sentence rather than a
-  // refused prompt.
-  return { rows, canAdd: held.length < PASSKEY_LIMIT };
 }

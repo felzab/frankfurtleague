@@ -1,5 +1,4 @@
 import { boxRulesOf } from "@/core/action";
-import { PASSKEY_LIMIT } from "@/core/auth/enrolment";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
@@ -11,17 +10,16 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { renamePasskeyAction } from "./passkeyActs";
 import { SecurityBoxes } from "./SecurityBoxes";
 
-import type { HeldPasskeys } from "@/features/passkeys/held";
+import type { PasskeyRow } from "@/features/passkeys/held";
 import type { Passkeys } from "./SecurityBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSecurity);
 
-/** An administrator's passkey box: the rows, the set-up closed at the cap, and the last row's removal locked. */
-const passkeyBoxOf = (held: HeldPasskeys): Passkeys => ({
-  rows: held.rows,
-  setUpClosed: held.canAdd ? undefined : ACCOUNT_COPY.passkeys.limit(PASSKEY_LIMIT),
+/** An administrator's passkey box: the rows, and the last row's removal locked. */
+const passkeyBoxOf = (rows: readonly PasskeyRow[]): Passkeys => ({
+  rows,
   // An administrator's last passkey is their only way into the administration, which the removal refuses.
-  lastKept: held.rows.length === 1 ? ACCOUNT_COPY.passkeys.lastKeptLocked : undefined,
+  lastKept: rows.length === 1 ? ACCOUNT_COPY.passkeys.lastKeptLocked : undefined,
 });
 
 async function SecurityContent() {
