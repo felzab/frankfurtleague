@@ -18,18 +18,16 @@ function austrittKuerzel(type: FLAustrittType): Copy {
 }
 
 /**
- * A club's exit chip, after its name wherever a public list or its page names it: the route's two letters, which a
- * screen reader hears as the club's state, so every public surface draws one chip for one record. Red by either route:
- * a withdrawal takes the danger hue as a disqualification does.
+ * A club's exit chip wherever a public list or its page names it: the route's two letters, which a screen reader hears
+ * as the club's state, in the danger hue by either route.
  */
 export function austrittChip(type: FLAustrittType): ChipProps {
   return { tone: "danger", label: austrittKuerzel(type), spoken: austrittState(type) };
 }
 
 /**
- * The chip after a club's name in the administration: „Stillgelegt“ once it left the league, else how it left the
- * season, red as the public chip draws it, and in the full word, which the list and the editor have room for; „Aktiv“
- * while it plays on.
+ * The chip after a club's name in the administration: „Stillgelegt“ once it left the league, else how it left the season
+ * in the full word and the public chip's red, „Aktiv“ while it plays on.
  */
 export function adminTeamChip(retiredSince: string | null, exit: FLAustrittType | null): ChipProps {
   if (retiredSince !== null) return RETIRED_CHIP;
@@ -50,9 +48,8 @@ export function trikotFarbeLabel(farbe: FLTrikotFarbe): Copy {
 export const KONTAKT_SEATS: readonly FLKontaktSeat[] = Object.values(FLKontaktSeat);
 
 /**
- * The seat a double-seated Trainer's row stands for, on an application and on a club alike: one person holds both and
- * one link answers both, so a second row would offer a second press for one mail. An emptied Trainer's seat stands for
- * nobody.
+ * The seat a double-seated Trainer's row stands for, none for an emptied one, since one person holds both and one link
+ * answers both, so a second row would offer a second press for one mail.
  */
 export function seatBesideTrainer({
   trainer,

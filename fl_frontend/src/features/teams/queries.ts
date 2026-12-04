@@ -14,7 +14,7 @@ import type {
 } from "@/core/generated/client/types";
 
 /**
- * `null` where no season holds the id. Each filter is an argument of its own, so one render pass's three readers of the
+ * `null` where no season holds the id, each filter an argument of its own so one render pass's three readers of the
  * page share the read.
  */
 export const getTeamsAdmin = cache(

@@ -6,10 +6,7 @@ import type { FLSpielerPublic, FLSpielerRolle } from "@/core/generated/client/ty
 import type { RolleMarkProps } from "@/kit/RolleMark";
 import type { TableHead, TableRow } from "@/kit/Table";
 
-/**
- * A form offers a season's `rules.allowed_stufen`, not this. This is the vocabulary, and the ordering authority a
- * season's list is sorted against so no two seasons order alike.
- */
+/** The levels in the league's own order, which every season's list is sorted against while a form offers the season's own. */
 const STUFE_OPTIONS: readonly FLSpielerStufe[] = Object.values(FLSpielerStufe);
 
 /** A season's allowed levels in the league's own order, so the picker never reads out of sequence. */
@@ -30,9 +27,8 @@ export function rolleMarkOf(rolle: FLSpielerRolle | null): RolleMarkProps | unde
 }
 
 /**
- * A stored shirt number as a figure, `null` where the row wears none or holds one that is not digits alone, as a
- * hand-edited row may: the order the line-up's read sorts its squad by, its `$convert` failing to `null`, so every list
- * orders one squad alike.
+ * A stored shirt number as a figure, `null` where the row wears none or one not digits alone, as the line-up's read's
+ * `$convert` fails it to `null`, so every list orders one squad alike.
  */
 export const shirtNumber = (nummer: string | null): number | null => (nummer !== null && /^\d+$/.test(nummer) ? Number(nummer) : null);
 
@@ -51,9 +47,8 @@ export function spielerName({ first_name, last_name }: { first_name: string | nu
 }
 
 /**
- * A pupil's row in a public table, a match's line-up or a club's squad: a name the consent publishes, with the captain's
- * or the Co-Kapitän's mark after it, else „anonym“, never with a mark, which would say who the nameless pupil is; then
- * their number and position, each left out while the record holds none.
+ * A pupil's row in a public table: a name the consent publishes with the captain's or the Co-Kapitän's mark, else
+ * „anonym“ with no mark, which would say who the nameless pupil is, then their number and position where held.
  */
 export function publicPupilRow(
   pupil: Pick<FLSpielerPublic, "first_name" | "last_name" | "nummer" | "position" | "rolle">,
@@ -70,9 +65,8 @@ export function publicPupilRow(
 }
 
 /**
- * The heads of a public pupils' table: the name, then the number and the position, both also on the row's line, which a
- * phone shows in the columns' place, since the row opens nothing. A client module reads this file, so the page hands in
- * the number's label from the server's catalogue.
+ * The heads of a public pupils' table, the number's label handed in from the server's catalogue since a client module
+ * reads this file.
  */
 export function publicPupilHead(nummer: Copy): Pick<TableHead, "nameLabel" | "columns"> {
   return {
