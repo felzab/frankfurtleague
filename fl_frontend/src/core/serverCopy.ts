@@ -591,6 +591,8 @@ export const SERVER_COPY = catalogue({
   },
   accountErasure: {
     question: "Alles oben wird endgültig gelöscht.",
+    mailTo: ADMIN_COPY.facts.mailTo,
+    toldHolders: ADMIN_COPY.mailTo.holders,
   },
 
   /**
