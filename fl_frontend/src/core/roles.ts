@@ -1,10 +1,6 @@
 import type { FLSubjectSeat } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
-/**
- * One contact seat on a season that grants a panel, carrying the name and the Kürzel the club played that season
- * under and the season's first and last day.
- */
 type KontaktRole = { kind: "kontakt" } & FLSubjectSeat;
 
 type SpielerRole = { kind: "spieler"; spieler_id: string };

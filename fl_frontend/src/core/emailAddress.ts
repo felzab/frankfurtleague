@@ -9,9 +9,8 @@ export const KONTAKT_EMAIL_MAX_LENGTH = 254 satisfies FLKontaktEmailMaxLength;
 const EMAIL_ATOM = "[a-zA-Z0-9_!#$%&'*+\\-/=?^`{|}~]+";
 
 /**
- * Dots only between atoms, where the HTML standard also takes a leading, trailing or doubled one the
- * API refuses. No 64-character ceiling: email-validator applies RFC 5321's only under `strict`, which
- * the API does not pass.
+ * Dots only between atoms, where the HTML standard also takes a leading, trailing or doubled one the API refuses. No
+ * 64-character ceiling: email-validator applies RFC 5321's only under `strict`, which the API does not pass.
  */
 const EMAIL_LOCAL_PART_REGEX = new RegExp(`^${EMAIL_ATOM}(?:\\.${EMAIL_ATOM})*$`);
 
@@ -22,8 +21,8 @@ const EMAIL_HOST_LABEL_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
 const EMAIL_HOST_TLD_REGEX = /[a-zA-Z]$/;
 
 /**
- * IANA's special-use names as the API's `email_validator` lists them (`SPECIAL_USE_DOMAIN_NAMES`), each
- * refused with every name under it. The library moves without us.
+ * IANA's special-use names as the API's `email_validator` lists them (`SPECIAL_USE_DOMAIN_NAMES`), each refused with
+ * every name under it; the library moves without us.
  */
 const SPECIAL_USE_DOMAINS = ["arpa", "invalid", "local", "localhost", "onion", "test"] as const;
 
@@ -52,8 +51,8 @@ export function isOneBareMailbox(value: string): boolean {
 const isSpecialUseHost = (host: string): boolean => SPECIAL_USE_DOMAINS.some((name) => host === name || host.endsWith(`.${name}`));
 
 /**
- * The API's address rule, an umlaut domain refused rather than converted so the stored form is the fold of what was
- * typed; the refusals resting on a registry, an `xn--` label's IDNA 2008 reading and RFC 5890's reserved labels, stay the API's.
+ * The API's address rule, an umlaut domain refused rather than converted, so the stored form is the fold of what was
+ * typed; an `xn--` label's IDNA 2008 reading and RFC 5890's reserved labels rest on a registry and stay the API's.
  */
 export function isDeliverableAddress(value: string): boolean {
   const at = value.lastIndexOf("@");
