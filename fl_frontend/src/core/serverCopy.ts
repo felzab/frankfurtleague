@@ -481,7 +481,7 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * A ban's notice, the one record its reader ever gets: Art. 13 asks the rights here, the transparency guidelines
+     * A ban's notice, the one record its reader ever gets: Art. 14 asks the rights here, the transparency guidelines
      * what would surprise the reader, and the shell's objection closes it.
      */
     ban: {
