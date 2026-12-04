@@ -89,7 +89,7 @@ export const VERB = {
   rename: "Umbenennen",
   set: "Setzen",
   enter: "Eintragen",
-  aufstellung: "Aufstellen",
+  lineUp: "Aufstellen",
   edit: "Bearbeiten",
   swap: "Tauschen",
   replace: "Ersetzen",
