@@ -4,6 +4,8 @@ import { networkFailure, serveHost } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { timeoutSignalsOnFakeTimers } from "@/test-support/timeoutSignals";
 
+import { COPY } from "./copy/shared";
+
 import type { LoggedLine } from "@/test-support/stdoutCapture";
 
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/, read 2026-10-04). */
@@ -37,7 +39,7 @@ const asked = serveHost(new URL(SITEVERIFY_URL).origin, ({ method, url }) => {
 /** What the request `index` posted, as Cloudflare read it. */
 const postedAt = (index: number) => asked[index]?.body as Record<string, unknown> | undefined;
 
-const { CHECK_DISRUPTED, turnstileRefusal } = await import("./turnstile");
+const { turnstileRefusal } = await import("./turnstile");
 const { BOT_CHECK_WAIT_MS, CONFIRM_HUMAN } = await import("./turnstileToken");
 
 const json = (body: unknown, status = 200): Response =>
@@ -155,7 +157,7 @@ describe("an answer that is no judgement of the token", () => {
       const verdict = turnstileRefusal(TEST_TOKEN);
       await vi.advanceTimersByTimeAsync(BOT_CHECK_WAIT_MS);
 
-      expect(await verdict).toBe(CHECK_DISRUPTED);
+      expect(await verdict).toBe(COPY.shared.failure.unexpected);
       expect(asked.length).toBe(times);
       expect(log.lines().map(({ message, fields: logged }) => [message, logged])).toStrictEqual([["turnstile.check_disrupted", fields]]);
       assert.ok(!carriesTheToken(log.lines()[0]), "the line carried the token or an error");

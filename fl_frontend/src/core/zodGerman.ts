@@ -7,7 +7,7 @@ import type { Shape } from "./boxRules";
 import type { Copy } from "./copy";
 
 /** A field's example for „Format: …“, keyed by the field's path, its segments joined by dots. */
-export type Examples = Readonly<Record<string, Copy>>;
+type Examples = Readonly<Record<string, Copy>>;
 
 const { field, failure } = COPY.shared;
 
