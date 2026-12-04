@@ -2,13 +2,6 @@ import { defineConfig } from "vitest/config";
 
 import { TEST_ENVIRONMENT } from "./src/test-support/testEnvironment.mts";
 
-/**
- * Suites run under the `NODE_ENV` `next build` inlines, though no branch of ours reads it. A project setting none runs
- * under the shell's `NODE_ENV`, or under `test`, which Vitest sets where the shell sets none. A file's
- * `.production.test.ts` infix selects this project.
- */
-const PRODUCTION_BUILD = ["src/**/*.production.test.ts"];
-
 export default defineConfig({
   // Vite 8 reads tsconfig's `@/*` paths itself, and its `"jsx": "react-jsx"` too, so neither
   // vite-tsconfig-paths nor @vitejs/plugin-react is needed.
@@ -36,7 +29,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["src/**/*.test.{ts,tsx}", "eslint-rules/**/*.test.mjs"],
-          exclude: ["src/**/*.db.test.ts", ...PRODUCTION_BUILD],
+          exclude: ["src/**/*.db.test.ts"],
           // Past Vitest's five seconds: a file's first case pays the cold import of every module it
           // loads, which a whole run on a machine loaded by other work stretches past ten. Hooks keep
           // Vitest's ten.
@@ -47,9 +40,6 @@ export default defineConfig({
           // (https://vitest.dev/guide/common-errors#time-zone-does-not-change-in-worker-threads).
           env: { TZ: "America/New_York" },
         },
-      },
-      {
-        test: { name: "unit-production", include: PRODUCTION_BUILD, env: { NODE_ENV: "production" } },
       },
       {
         test: {
