@@ -54,8 +54,8 @@ export function SchiedsrichterEditor({
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
-  /** The danger box's one act: the retirement, or the return of a retired referee with whom it mails. */
-  danger: { kind: "retire" } | { kind: "reactivate"; facts: readonly Fact[] };
+  /** The danger box's one act: the retirement, or the return of a retired referee. */
+  danger: { kind: "retire" } | { kind: "reactivate" };
   /** The address the page was drawn for, the one account the save's passkey touch may answer for. */
   holder: string;
 }) {
@@ -77,7 +77,6 @@ export function SchiedsrichterEditor({
           confirm: {
             verb: "reactivate",
             subject: OBJECT,
-            facts: danger.facts,
             tone: "primary",
             onConfirm: () => reactivateSchiedsrichter({ id: record.id }),
           },

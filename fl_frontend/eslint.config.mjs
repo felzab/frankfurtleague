@@ -332,7 +332,6 @@ const IMPORT_BANS = [
       "src/features/spielorte/createSpielort.ts",
       "src/features/spielorte/SpielortFields.tsx",
       "src/features/teams/options.ts",
-      "src/core/mailToFacts.ts",
       "src/core/ruleMessage.ts",
       "src/core/serverCopy.ts",
     ],

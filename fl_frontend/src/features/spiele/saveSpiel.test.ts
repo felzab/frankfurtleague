@@ -273,7 +273,6 @@ describe("the match editor's question before it deletes a later result", () => {
     const question = await asked({ tore1: "3", tore2: "1" });
 
     expect(question).toMatchObject({ subject: COPY.spielplan.ergebnis, consequence: ADMIN_COPY.spiel.voids([31, 33]) });
-    expect(question).not.toHaveProperty("facts");
     // The write, refused for the results it would delete unasked, and then the dry run that words the question.
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
@@ -288,33 +287,6 @@ describe("the match editor's question before it deletes a later result", () => {
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN, DRY_RUN, `/spiele/${SPIEL_ID}`]);
     // The write is the gate: it deletes these and refuses where its own transaction would delete others.
     expect(state.sent).toMatchObject([{ voided_ergebnisse: [VOIDED_31, VOIDED_33] }]);
-  });
-
-  it("names under its question whom the save mails, by the dry run's names in their order, and asks again where they change", async () => {
-    state.dryRun = {
-      ...(state.dryRun as FLPatchSpielDataResponse),
-      recipients: [
-        { kind: "schiedsrichter", schiedsrichter_id: "64b000000000000000000006", name: "Lena Brandt" },
-        { kind: "team", team_id: PICKED, name: "Lessing-Gymnasium" },
-        { kind: "team", team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule" },
-      ],
-    };
-    const question = await asked({ team1: PICKED });
-
-    expect(question.facts).toEqual([
-      { label: ADMIN_COPY.facts.mailTo, value: { record: "Ernst-Reuter-Schule, Lena Brandt und Lessing-Gymnasium" } },
-    ]);
-
-    // The same parties served in another order are the same question.
-    const served = state.dryRun as FLPatchSpielDataResponse;
-    state.dryRun = { ...served, recipients: (served.recipients ?? []).toReversed() };
-    expect(await saveSpiel({ ...saving({ team1: PICKED }), confirm: question.confirm })).toMatchObject({ ok: true });
-
-    // A confirmation covers no mail it was not shown.
-    state.sent = [];
-    state.dryRun = { ...served, recipients: [{ kind: "team", team_id: PICKED, name: "Lessing-Gymnasium" }] };
-    expect(await saveSpiel({ ...saving({ team1: PICKED }), confirm: question.confirm })).toMatchObject({ ok: false, ask: {} });
-    expect(state.sent).toEqual([]);
   });
 
   it("asks again where the save would now delete other results than those confirmed, or another value of one", async () => {

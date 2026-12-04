@@ -29,8 +29,6 @@ import type { ListCreate } from "@/kit/ListPage";
 import type { TableProps, TableRow } from "@/kit/Table";
 
 const WORDS = ADMIN_COPY.administrators;
-const FACTS = ADMIN_COPY.facts;
-const MAIL_TO = ADMIN_COPY.mailTo;
 const ADDRESS = COPY.shared.emailAddress;
 
 const ADD = { verb: "enter", object: WORDS.object } as const;
@@ -96,7 +94,6 @@ function activeRow(grant: FLGrantRow, { reader, readerIsOwner }: Pick<Access, "r
         facts={[
           { label: ADDRESS, value: { record: grant.address, address: true } },
           { label: WORDS.since, value: dayOf(grant.effective_from) },
-          { label: FACTS.mailTo, value: MAIL_TO.holdersAndPerson },
         ]}
         run={removeAdministrator}
         id={grant.id}
@@ -157,7 +154,6 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
         facts: [
           { label: ADDRESS, value: { record: grant.address, address: true } },
           { label: COPY.shared.facts.effectiveFrom, value: instantOf(grant.effective_from) },
-          { label: FACTS.mailTo, value: MAIL_TO.holdersAndPerson },
         ],
         act: removeAdministrator,
       }),
@@ -175,7 +171,6 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
             facts: [
               { label: COPY.shared.facts.after, value: { record: handover.address, address: true } },
               { label: COPY.shared.facts.effectiveFrom, value: instantOf(handover.owner_from) },
-              { label: FACTS.mailTo, value: MAIL_TO.holders },
             ],
             act: stopHandover,
           }),
@@ -192,7 +187,6 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
           { label: COPY.shared.facts.before, value: { record: change.address, address: true } },
           { label: COPY.shared.facts.after, value: { record: change.email, address: true } },
           { label: COPY.shared.facts.effectiveFrom, value: instantOf(change.effective_from) },
-          { label: FACTS.mailTo, value: MAIL_TO.holders },
         ],
         act: discardChange,
       }),
@@ -273,7 +267,6 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
       { label: COPY.shared.facts.before, value: { record: owner.address, address: true } },
       // Counted from this read: the press sets the date itself, and the row and the mail then state it.
       { label: COPY.shared.facts.effectiveFrom, value: instantOf(new Date(now().getTime() + OWNER_WAIT.days * DAY_MS).toISOString()) },
-      { label: FACTS.mailTo, value: MAIL_TO.holders },
     ],
     children: (
       <Select

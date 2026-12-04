@@ -86,16 +86,10 @@ export const ADMIN_COPY = catalogue({
 
   facts: {
     fromNow: "Ab sofort",
-    mailTo: COPY.shared.facts.mailTo,
     enteredOn: labelOnDay(COPY.shared.toast.done.enter),
   },
   /** The place of an address the log's erasure step replaced. */
   erasedActor: "Gelöschte Person",
-  mailTo: {
-    holders: COPY.shared.holders,
-    holdersAndPerson: "Alle Administratoren und die Person",
-    bothAddresses: "Beide Adressen",
-  },
   retirement: RETIREMENT,
   /** By the record with its article („Der Spielort“) and the records it is no longer picked for. */
   retireConsequence: (subject: Copy, what: Copy) => `${subject} steht für neue ${what} nicht mehr zur Auswahl.`,
@@ -246,8 +240,6 @@ export const ADMIN_COPY = catalogue({
     cardOf: (position: number, total: number) => `Bewerbung ${formatNumber(position)} von ${formatNumber(total)}`,
     count: (count: number) => (count === 1 ? "1\u00A0Bewerbung" : boundBy(formatNumber(count), "Bewerbungen")),
     acceptManyConsequence: (saison: string) => `Die Teams werden endgültig Teil der ${saisonNameBound(saison)}.`,
-    /** An application names at least two people, so the count is never 1. */
-    kontaktCount: (count: number) => boundBy(formatNumber(count), "Kontaktpersonen"),
     shorthandTaken: "Kürzel vergeben",
     acceptedCount: (count: number) =>
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
@@ -324,10 +316,8 @@ export const ADMIN_COPY = catalogue({
   banList: {
     plural: BANS,
     search: searchLabel(BANS),
-    /** „danach“: after the ban's own notice, which `mailTo` names. */
+    /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
-    /** „E-Mail an“'s value: the notice goes only where an account stands, which the press reads once the address is typed. */
-    mailTo: "Die Adresse, falls sie ein Konto hat",
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),

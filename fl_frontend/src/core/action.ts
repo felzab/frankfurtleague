@@ -61,8 +61,7 @@ type Said = {
 /** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
 export type SaveQuestion = {
   subject: Copy;
-  /** None where the question, its verb and its subject, already says what the save sets off. */
-  consequence?: Copy;
+  consequence: Copy;
   facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
   /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;
@@ -107,8 +106,8 @@ type Declared<Schema extends z.ZodType> = {
    */
   readonly paths?: { readonly [path: string]: Field<z.output<Schema>> };
   /**
-   * The example a box's „Format: …“ message names, by the box, where its shape names none or another (`rulesOf`); a row's
-   * field names it for every row.
+   * The example a box's „Format: …“ message names, by the box, where its shape names none or another; a row's field names it
+   * for every row.
    */
   readonly examples?: { readonly [F in Field<z.output<Schema>>]?: Copy };
 };

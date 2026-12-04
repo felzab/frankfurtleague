@@ -8,7 +8,6 @@ import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
-import { mailToFacts } from "@/core/mailToFacts";
 
 import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
@@ -130,17 +129,15 @@ async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> 
 
 /**
  * The question a save asks before it deletes a later match's result, `null` where it deletes none, its token naming each
- * result's value and the „E-Mail an“ fact as shown, so a confirmation covers exactly what it was shown.
+ * result's value as shown, so a confirmation covers exactly what it was shown.
  */
 function questionOf(report: FLPatchSpielDataResponse): SaveQuestion | null {
   const voided = report.voided_ergebnisse;
   if (voided.length === 0) return null;
-  const mailed = mailToFacts((report.recipients ?? []).map(({ name }) => name));
   return {
     subject: COPY.spielplan.ergebnis,
     consequence: ADMIN_COPY.spiel.voids(numbersOf(voided.map(({ spiel_nr }) => spiel_nr))),
-    ...(mailed.length === 0 ? {} : { facts: mailed }),
-    confirm: JSON.stringify({ voided, mailed }),
+    confirm: JSON.stringify(voided),
   };
 }
 
@@ -180,8 +177,8 @@ export const saveSpiel = action({
     if ("ok" in payload) return payload;
     const sent = { ...payload, version };
 
-    // A confirmed press is judged against a fresh dry run, the token covering the mails as well, which the write's
-    // refusal does not judge: written with the results the token names, a party added since would be mailed unasked.
+    // A confirmed press names to the write the results a fresh dry run finds, asked again where the token no longer
+    // names them.
     let voided: FLSpielVoidedErgebnis[] = [];
     if (confirm !== undefined) {
       const report = await spielePatchSpiel(id, sent, { dry_run: true });

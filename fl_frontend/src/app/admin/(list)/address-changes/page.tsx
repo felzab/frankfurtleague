@@ -47,14 +47,11 @@ function untilOf({ effective_from, valid_until, waits_on }: FLAddressChangeAdmin
   return valid_until === null ? undefined : WORDS.until(valid_until);
 }
 
-/** Only a holder's change in its wait has told every holder, who hear of its end; no other ending mails anyone. */
-function endFactsOf({ address, email, effective_from, holder, waits_on }: FLAddressChangeAdminOpen): ReadonlyArray<Fact> {
-  const toldHolders = holder !== null && waits_on === "waiting_period";
+function endFactsOf({ address, email, effective_from }: FLAddressChangeAdminOpen): ReadonlyArray<Fact> {
   return [
     { label: COPY.shared.facts.before, value: { record: address, address: true } },
     { label: COPY.shared.facts.after, value: { record: email, address: true } },
     ...(effective_from === null ? [] : [{ label: COPY.shared.facts.effectiveFrom, value: { record: formatInstantShort(effective_from) } }]),
-    ...(toldHolders ? [{ label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders }] : []),
   ];
 }
 
@@ -109,7 +106,6 @@ export default function AddressChangesPage() {
         run: startLostMailboxChange,
         rules: boxRulesOf(startLostMailboxChange),
         consequence: SERVER_COPY.mail.addressChange.administrator.waits(ADDRESS_CHANGE_WAITING_PERIOD),
-        facts: [{ label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.bothAddresses }],
         touch: { holder },
         children: <StartFields running={changes.map(({ address }) => address)} />,
       }))}

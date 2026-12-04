@@ -106,8 +106,7 @@ describe("the erasure's question", () => {
   });
 
   // An administrator's address, which the owner alone erases, is the one whose account holds passkeys.
-  // The harm: a grant's end mailed to every other administrator with nothing in the question saying so.
-  it("counts an administrator's passkeys beside the account and the grant, and names whom the grant's end mails", async () => {
+  it("counts an administrator's passkeys beside the account and the grant", async () => {
     await accountAtTheErasedAddress(2);
     held.view = { ...NO_RECORDS, grants: 1 };
 
@@ -117,19 +116,6 @@ describe("the erasure's question", () => {
         { label: COPY.template.account, value: { record: "1" } },
         { label: COPY.shared.passkeys, value: { record: "2" } },
         { label: COPY.shared.erasureCount.grant, value: { record: "1" } },
-        { label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders },
-      ],
-    });
-  });
-
-  // The harm: every administrator mailed that a holder's address change ended, with nothing in the question saying so.
-  it("names whom the end of a holder's change mails, where the address holds no grant itself", async () => {
-    held.view = { ...NO_RECORDS, address_change: 1, tells_the_holders: true };
-
-    expect(await asked()).toMatchObject({
-      facts: [
-        { label: COPY.shared.erasureCount.addressChanges, value: { record: "1" } },
-        { label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders },
       ],
     });
   });

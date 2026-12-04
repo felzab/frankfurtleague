@@ -81,10 +81,7 @@ export default function BanListPage() {
         run: enterBan,
         rules: boxRulesOf(enterBan),
         consequence: WORDS.consequence,
-        facts: [
-          { label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) },
-          { label: ADMIN_COPY.facts.mailTo, value: WORDS.mailTo },
-        ],
+        facts: [{ label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) }],
         touch: { holder: address },
         children: <BanFields />,
       }))}
