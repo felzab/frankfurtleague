@@ -208,16 +208,12 @@ export function PageContent({ children }: { children: ReactNode }) {
 
 /**
  * A client navigation fed through the fact `WholePages` holds, for a control that navigates on its own press rather
- * than through a link, as Next's `router.push` and `router.replace` do. Outside `WholePages` it is Next's router alone.
+ * than through a link, as Next's `router.push` and `router.replace` do. Every page stands under `WholePages`.
  */
 export function useNavigate(): Navigation["navigate"] {
   const navigation = useContext(NavigationContext);
-  const router = useRouter();
-  if (navigation !== null) return navigation.navigate;
-  return (href, { replace = false, scroll = true } = {}) => {
-    if (replace) router.replace(href, { scroll });
-    else router.push(href, { scroll });
-  };
+  if (navigation === null) throw new Error("useNavigate is called outside WholePages");
+  return navigation.navigate;
 }
 
 /**
