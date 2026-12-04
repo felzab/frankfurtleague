@@ -2,15 +2,14 @@ import { boxRulesOf } from "@/core/action";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
-import { devicesOf } from "@/features/account/security";
-import { heldPasskeysOf } from "@/features/passkeys/held";
+import { devicesOf, heldPasskeysOf } from "@/features/account/security";
 import { AccountPage } from "@/kit/AccountPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { renamePasskeyAction } from "./passkeyActs";
 import { SecurityBoxes } from "./SecurityBoxes";
 
-import type { PasskeyRow } from "@/features/passkeys/held";
+import type { PasskeyRow } from "@/features/account/security";
 import type { Passkeys } from "./SecurityBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSecurity);

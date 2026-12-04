@@ -37,8 +37,7 @@ const { getPasskeyStep } = await import("@/core/auth/landing");
 const authIndexes = await import("@/core/authIndexes");
 const { MONGO_DB_NAME } = authIndexes;
 const { getSubjectSession } = await import("@/core/subject");
-const { devicesOf } = await import("@/features/account/security");
-const { heldPasskeysOf } = await import("@/features/passkeys/held");
+const { devicesOf, heldPasskeysOf } = await import("@/features/account/security");
 
 signInIndexesForTheFile(authIndexes, mongod);
 

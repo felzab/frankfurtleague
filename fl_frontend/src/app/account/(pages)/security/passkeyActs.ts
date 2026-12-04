@@ -11,12 +11,20 @@ import { afterTheResponse } from "@/core/afterResponse";
 import { notifyPasskey } from "@/core/auth/mails";
 import { passkeysOf, removePasskey, renamePasskey } from "@/core/auth/passkeys";
 import { COPY } from "@/core/copy/shared";
-import { PasskeyNameSchema } from "@/features/passkeys/schemas";
 
 /* `disabledPaths` closes the plugin's management endpoints to HTTP alone, so these actions, each calling in process,
    are the whole of the surface. */
 
 const PasskeyId = z.string().min(1).max(64);
+
+/**
+ * The name a holder gives a passkey. A bound nobody else sets: the plugin takes any non-empty string, and the name is
+ * drawn in a row and in the browser's own prompt, where a longer one breaks both.
+ */
+const PASSKEY_NAME_MAX = 50;
+
+/** The rename's one field, whose German the action's error map words. */
+const PasskeyNameSchema = z.string().min(1).max(PASSKEY_NAME_MAX);
 
 type Removed = "thisDevice" | "otherDevices";
 

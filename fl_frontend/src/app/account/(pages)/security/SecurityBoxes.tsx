@@ -16,7 +16,7 @@ import { removePasskeyAction, renamePasskeyAction } from "./passkeyActs";
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
-import type { PasskeyRow } from "@/features/passkeys/held";
+import type { PasskeyRow } from "@/features/account/security";
 import type { AccountRow } from "@/kit/AccountBox";
 
 const PASSKEY = COPY.shared.passkey;
