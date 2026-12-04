@@ -18079,7 +18079,7 @@
     },
     "/api/identity/erasure/view": {
       "post": {
-        "description": "Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.\n\nIt is refused as that erasure is, and leaves out of `address_change` a grant holder's change this administrator may not see.",
+        "description": "Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.\n\nIt is refused as that erasure is, a grant holder's pending change naming the address included.",
         "operationId": "identity_get_erasure_view",
         "requestBody": {
           "content": {
