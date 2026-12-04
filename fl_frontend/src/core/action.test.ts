@@ -433,7 +433,7 @@ describe("a refusal naming several faults", () => {
   const save = (boxes: readonly ("spielort" | "date" | "media")[], code: Code, faults: readonly FLRefusedField[]) =>
     action({
       lane: "admin",
-      name: "saveFixture",
+      name: "saveSpiel",
       input: Spiel,
       boxes,
       run: async () => {
