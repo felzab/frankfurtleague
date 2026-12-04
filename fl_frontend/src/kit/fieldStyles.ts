@@ -198,7 +198,7 @@ export const toggleField = tv({ base: "grid w-full grid-cols-[auto_minmax(0,1fr)
 
 /**
  * A checkbox, a radio or a switch with its label, the row its press target, at least 40 px on a touch screen, the
- * kit's control height, as WCAG 2.5.8's target size asks.
+ * kit's control height, past the 24 px WCAG 2.5.8's target size asks.
  */
 export const toggleRow = tv({
   base: "group/toggle cursor-pointer items-start text-sm text-fg data-disabled:cursor-default data-disabled:opacity-50 data-readonly:cursor-default pointer-coarse:py-2.5",
