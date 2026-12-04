@@ -121,7 +121,7 @@ kit places an answer, its module's docstring says.
   box), with no full stop, no leading article and no field name. A new pattern joins `field` only
   where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
   the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“,
-  „Ausgetragen“ or „Erst ab 16 Jahren“ do, the box shows that entry, so one state reads one way on
+  „Ausgetragen“ or „Erst ab 18 Jahren“ do, the box shows that entry, so one state reads one way on
   every screen, the administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“
   among them. Every code the backend raises on a box has its phrase in
   `fl_frontend/src/core/ruleMessage.ts :: PATTERNED`, which the type check holds to the backend's
