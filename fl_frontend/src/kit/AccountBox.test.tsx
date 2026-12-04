@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
@@ -145,9 +145,9 @@ function DevicesBox() {
   );
 }
 
-/** A box of two passkeys, each row's removal taking its own row away. */
-function PasskeyRows() {
-  const [names, setNames] = useState(["Laptop", "Handy"]);
+/** A box of passkeys and no act of its own, each row's removal taking its own row away, behind the touch where `touch`. */
+function PasskeyRows({ kept = ["Laptop", "Handy"], touch = false }: { kept?: string[]; touch?: boolean }) {
+  const [names, setNames] = useState(kept);
   return (
     <AccountBox
       title={PASSKEY}
@@ -162,6 +162,7 @@ function PasskeyRows() {
             verb: "delete",
             subject: COPY.shared.passkey,
             consequence: CONSEQUENCE,
+            ...(touch ? { touch: true } : {}),
             run: async () => {
               setNames((left) => left.filter((kept) => kept !== name));
               return { ok: true, value: undefined };
@@ -194,6 +195,25 @@ describe("the focus once a Konto box's act takes the box's last control", () => 
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.signOut }));
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: ACCOUNT_COPY.devices.title })));
+  });
+
+  it("lands on the box's title too where a touched row act took it after its question closed", async () => {
+    const touch = Promise.withResolvers<{ data: null; error: null }>();
+    onTestFinished(() => touch.resolve({ data: null, error: null }));
+    passkey.prompt.mockImplementationOnce(() => touch.promise);
+    renderUnderNext(
+      <PasskeyRows
+        kept={["Laptop"]}
+        touch
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.delete }));
+    // The question closed before the touch, so React Aria gave the focus back to the row's button, which still stands.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.delete })));
+
+    await act(async () => touch.resolve({ data: null, error: null }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: PASSKEY })));
   });
 });
 
