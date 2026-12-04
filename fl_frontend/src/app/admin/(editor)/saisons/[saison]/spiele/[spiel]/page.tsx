@@ -52,7 +52,6 @@ const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
   annulliert: COPY.spielplan.sonderereignis.annulliert,
 };
 
-/** The report's table, whose cells `berichtRows` fills: the editor draws its rows under it. */
 const REPORT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
   stack: true,
@@ -63,10 +62,7 @@ const REPORT_HEAD: TableHead = {
   ],
 };
 
-/**
- * The fixture the address names, as every season page reads its record: `null` for a malformed id, for none by it,
- * and for one of another season.
- */
+/** `null` too for a fixture of another season than the address names. */
 async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleResponse | null> {
   const spiel = await adminIdParamOf(params, "spiel");
   const { saison } = await params;
@@ -82,16 +78,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** A pupil a goal names, by the names their record holds; a goal naming nobody, „anonym“. */
 function scorerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Words {
   const named = spielerId === null ? undefined : bericht.named.find((spieler) => spieler.spieler_id === spielerId);
   return named === undefined ? COPY.shared.anonymous : spielerName(named);
 }
 
-/**
- * The report's goals as rows, read-only, since its referee writes them: each in the order it was scored, the side's
- * plaque before the scorer, and the score the goal made. An own goal counts for the other side.
- */
+/** Read-only, since the report's referee writes them. */
 function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): TableRow[] {
   const words = SERVER_COPY.season.spiel;
   const plaques = { team1: spiel.team1?.shorthand ?? null, team2: spiel.team2?.shorthand ?? null };
@@ -116,7 +108,6 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
     });
 }
 
-/** The referee's proposal as „Übernehmen“ carries it into the result's fields, where the report stands open to it. */
 function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
   if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
@@ -144,15 +135,13 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
   return { version: bericht.version, text: WORDS.fromReport(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
 }
 
-/** The day and hour the match stands at. */
 type Slot = { date: string | null; time: string | null };
 
-/** An answer the party has not given: the chip of one still owed, and the line of one that lapsed on no day. */
 const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
- * Whether a party's newest row has asked it nothing about the match as it stands: none at all, one about a slot the
- * match has left that holds no answer, one about a call-off since undone, or one in time that nobody could be mailed on.
+ * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one about a call-off
+ * since undone, or one in time that nobody could be mailed on.
  */
 const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
   row === undefined ||
@@ -160,24 +149,15 @@ const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
   row.state === "cancelled" ||
   (row.state === "valid" && row.asked_at === null);
 
-/**
- * One party's answer as a row, by the state its newest row reads as: its name, its chip, and under them the answer's
- * day, the day it is due by, or that the party has not been asked (`notAsked`); a declining club's proposed date after
- * its day, and its reason in its own words. An answer that lapsed unanswered, which the party can no longer give, says
- * so and the day it lapsed on, as every other page under that chip does; one an exit or a decision ended before its
- * answer was due lapsed on no day, and its line says the answer is missing. A discarded proposal reads as the agreement
- * the fixture counts. An answer about a slot the match has left is drawn as given beside that slot, which it alone is
- * about; one whose fixture changed its ground, a side or its referee at the slot the match still holds is drawn as
- * given, since „Bisher“ beside the match's own slot would name a move that never happened. `slot` is the match's own.
- */
 function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, slot: Slot): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
-  // Both wait in the warn hue: a party never asked on the league, one asked on its answer, in the word its own list says.
-  // `notAsked` holds the missing row too, but only the test here narrows the type for the branches below.
+  // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
+  // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row)) {
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line: WORDS.notAsked };
   }
   if (row.state === "expired") {
+    // An exit or a decision that ended it before its answer was due ended it on no day, so the answer reads as missing.
     const line = row.lapsed_on === null ? ANSWER_MISSING : COPY.shared.onDay(dayOf(row.lapsed_on));
     return { ...shown, chip: EXPIRED_CHIP, line };
   }
@@ -186,6 +166,8 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
   if (answer === null) return { ...shown, chip: owedChip(ANSWER_MISSING), line: COPY.shared.answerBy(dayOf(row.due_by)) };
   const reason = answer.reason === null ? {} : { reason: { record: answer.reason } };
   const kept = row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
+  // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
+  // given, since „Bisher“ beside the match's own slot would name a move that never happened.
   if (row.state === "invalid" && !kept) {
     const left = SERVER_COPY.season.labelled(
       COPY.shared.facts.before,
@@ -209,28 +191,20 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
   return { ...shown, chip: DECLINED_CHIP, line, ...reason };
 }
 
-/**
- * The league's acts on a party's newest row, the Übersicht's own, offered wherever the write takes them, while the
- * Übersicht lists an owed answer only once it is due that day or overdue: „Übernehmen“ and „Verwerfen“ on a club's
- * standing proposal, and „Zusage eintragen“ on every row whose party's agreement the write takes, in time or lapsed.
- */
+/** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
 function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
   if (row === undefined) return undefined;
   if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, row.vorschlag_open);
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 
-/**
- * Each party's answer about the fixture as it stands, by the party's newest row, a closed one too, which still holds
- * the answer or that it lapsed: both clubs, then the referee where a booking names one. An event ends every question
- * still owed about the match, so on a match carrying one only a party that agreed or declined shows, its answer being
- * what it said of the match before the event. A finished season's match offers no act, its writes refused, and asks
- * nobody any more, so a party it never asked shows no row; one that answered or let its answer lapse stays, as a record.
- */
+/** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
 function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerRow[] {
   const { spiel, spielbestaetigungen: rows } = view;
   const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined) => {
+    // An event ends every question still owed, so only an answer given before it shows.
     if (spiel.sonderereignis !== null && row?.state !== "agreed" && row?.state !== "declined") return [];
+    // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
     if (closed && notAsked(row)) return [];
     const acts = closed ? undefined : actsOf(row, name, spiel);
     return [{ ...answerRow(id, name, plaque, row, spiel), ...(acts === undefined ? {} : { acts }) }];
@@ -260,12 +234,8 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
 }
 
 /**
- * A row per side leading to its club's line-up, under the club's name: how many it names and how many start, or
- * „Fehlt“ where none is stored, with the club's own pages' „Überfällig“ from its due mark on, past the club's lock
- * too. A side the draw has not settled has no club to name one, and a match with no day or hour owes none, so neither
- * shows a row. A match carrying any event owes none either, as the club's own pages read it, yet the league still enters
- * its line-ups: each row stays with what is stored, and nothing on it says one is owed. A finished season's match owes
- * none either, its writes refused: each row says only what is stored.
+ * A match carrying an event or of a finished season owes no line-up, yet the league may still have entered one, so its
+ * rows say only what is stored.
  */
 function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Array<CardActRowProps & { id: string }> {
   const { spiel, aufstellungen, aufstellung_marks: marks } = view;
@@ -293,7 +263,6 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
   });
 }
 
-/** A knockout match's clubs for its two sides by hand, each a club the write would not field noted why. */
 function teamsOf(view: FLSpieleAdminSingleResponse): Team[] | null {
   return (
     view.teams?.map((team) =>

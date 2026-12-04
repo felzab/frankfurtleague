@@ -23,10 +23,7 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]/aufstellung/[team]">;
 
-/**
- * The line-up the address names, as every season page reads its record: `null` for a malformed match or club id, for a
- * match that does not field the club, and for one of another season, each of which the page says is not found.
- */
+/** `null` too for a match that does not field the club, or one of another season than the address names. */
 async function findAufstellung(params: Props["params"]): Promise<FLAufstellungResponse | null> {
   const spiel = await adminIdParamOf(params, "spiel");
   const team = await adminIdParamOf(params, "team");
@@ -35,7 +32,6 @@ async function findAufstellung(params: Props["params"]): Promise<FLAufstellungRe
   return found === null || found.spiel.saison_id !== saison ? null : found;
 }
 
-/** The line-up's title, its tab's and its strip's: the club whose line-up it is, as the match editor's link to it reads. */
 function titleOf({ spiel, team_id }: FLAufstellungResponse): Copy {
   const team = [spiel.team1, spiel.team2].find((side) => side?.team_id === team_id);
   if (team === undefined || team === null) throw new ContractBreakError("A line-up's read named a club its fixture does not field.");
@@ -50,10 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/**
- * The line under the title: the match, since the title names one club, the matchday as the Spiele list names it, and
- * when the match is played. No due day: the league enters a line-up whenever the match has its slot.
- */
+/** No due day, since the league enters a line-up whenever the match has its slot. */
 function leadOf({ spiel }: FLAufstellungResponse): Copy {
   return COPY.shared.line([
     matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null),
@@ -62,14 +55,7 @@ function leadOf({ spiel }: FLAufstellungResponse): Copy {
   ]);
 }
 
-/**
- * One club's line-up for a match as the league enters it, on one read of the fixture, the squad and the stored line-up:
- * the editor, open before the team's lock and after it alike, since the clock locks nothing for the league. A match with
- * no day or hour takes no line-up, so the page says that its date is open, or its day and that its hour is, as the
- * club's own line-up page words it, and leads to the match editor, where the slot is set. A finished season's line-ups take no
- * write (`saison_past`), so the editor opens on one read-only, as the match editor does, whatever became of the match's
- * slot since.
- */
+/** Open before the team's lock and after it alike, since the clock locks nothing for the league. */
 export default async function AdminAufstellungPage({ params }: Props) {
   const found = await findAufstellung(params);
   if (found === null) notFound();

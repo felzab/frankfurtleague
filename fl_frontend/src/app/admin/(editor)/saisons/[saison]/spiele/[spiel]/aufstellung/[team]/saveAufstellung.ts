@@ -11,10 +11,9 @@ import { getAufstellung } from "@/features/aufstellungen/queries";
 
 import type { LaneAnswer } from "@/core/action";
 
-// A pupil's id: the editor names pupils alone, and the stored entries naming nobody go back as stored.
+// The editor names pupils alone, and the stored entries naming nobody go back as stored.
 const ids = AufstellungenPutAufstellungBody.shape.spieler.element.shape.spieler_id.options[0];
 
-/** What the line-up's editor sends: the club whose line-up it is, the fixture, and the half it changed. */
 const SaveAufstellung = z.object({
   team_id: AufstellungenPutAufstellungParams.shape.team_id,
   id: AufstellungenPutAufstellungParams.shape.spiel_id,
@@ -23,10 +22,8 @@ const SaveAufstellung = z.object({
 });
 
 /**
- * Saves a club's line-up for one fixture as the league, on the version the editor was read at, answering the version
- * stored. The clock locks nothing here: the league enters a line-up before the team's lock and after it alike. The
- * write takes the line-up whole, so the half the editor left alone is sent as it is stored, read again here; a line-up
- * someone saved since is refused as stale (`version_stale`) rather than written over.
+ * The write takes the line-up whole, so the half the editor left alone is sent as stored, read again here, and a
+ * line-up saved since the editor's version is refused as stale rather than written over.
  */
 export const saveAufstellung = action({
   lane: "admin",
