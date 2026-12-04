@@ -96,7 +96,7 @@ describe("what one delivery event leaves on its Postausgang row", () => {
       signed(
         JSON.stringify(
           eventFor("email.bounced", {
-            tags: { outbox_id: ROW_ID, bewerbung_id: `${"a".repeat(23)}1`, rollen: "ansprechperson" },
+            tags: { outbox_id: ROW_ID, bewerbung_id: `${"a".repeat(23)}1` },
             bounce: { type: "Permanent", subType: "Suppressed" },
           }),
         ),
