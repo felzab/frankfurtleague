@@ -6,21 +6,9 @@ import { COPY } from "@/core/copy/shared";
 
 import { Link } from "./Link";
 
-import type { ComponentProps } from "react";
-
-// Next's link, standing in as an anchor that says it navigates on the client, a client navigation being what an
-// intercepting route catches, and what it was asked to prefetch.
-vi.mock("next/link", async (original) => ({
-  ...(await original<object>()),
-  default: ({ children, prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean | null }) => (
-    <a
-      data-client-navigation
-      data-prefetch={String(prefetch)}
-      {...props}>
-      {children}
-    </a>
-  ),
-}));
+// Next's link as an anchor saying it navigates on the client, a client navigation being what an intercepting route
+// catches, and what it was asked to prefetch.
+vi.mock("next/link");
 
 const SPIEL = "/saisons/2027/spiele/64b000000000000000000001";
 

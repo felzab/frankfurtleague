@@ -10,33 +10,8 @@ import { useHoldLeave } from "./LeaveGuard";
 import { RailFrame } from "./RailFrame";
 import { WholePages } from "./WholePage";
 
-import type NextLink from "next/link";
-import type { ComponentProps } from "react";
-
-// Next's link as its reference documents `onNavigate`: a same-site press calls it, and its `preventDefault` cancels the
-// link's own navigation, which this double never makes.
-vi.mock("next/link", async (original) => ({
-  ...(await original<object>()),
-  default: ({
-    href,
-    onNavigate,
-    prefetch: _prefetch,
-    replace: _replace,
-    scroll: _scroll,
-    children,
-    ...props
-  }: ComponentProps<typeof NextLink>) => (
-    <a
-      {...props}
-      href={String(href)}
-      onClick={(event) => {
-        event.preventDefault();
-        onNavigate?.({ preventDefault: () => undefined });
-      }}>
-      {children}
-    </a>
-  ),
-}));
+// Next's link, whose press calls `onNavigate` and navigates nowhere.
+vi.mock("next/link");
 
 /** An editor's page holding `count` unsaved changes, as `useEditor` holds its draft's. */
 function Draft({ count, discard }: { count: number; discard: () => void }) {
