@@ -3,10 +3,7 @@ import { addressChangeGetAddressChangeAddress } from "@/core/generated/client/sd
 
 import type { FLAddressChangeAddressPayload } from "@/core/generated/client/types";
 
-/**
- * Whether a sign-in account already stands at the new address of the live change the key names, which refuses the
- * change. The address stays inside this call: no caller, page or log line is handed it.
- */
+/** Whether an account stands at the new address, which refuses the change, the address itself staying inside this call. */
 export async function accountAtNewAddress(key: FLAddressChangeAddressPayload): Promise<boolean> {
   const { email } = await addressChangeGetAddressChangeAddress(key);
   return email !== null && (await accountStandsAt(email));

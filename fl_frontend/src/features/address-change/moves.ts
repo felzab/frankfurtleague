@@ -6,8 +6,7 @@ import { logger } from "@/core/logging";
 
 /**
  * A carry moves the account once, so a second run, the hourly pass's for an answer a confirmation lost, finds none to
- * move; a failure rejects, the rest waiting for the next run. The passkeys of an account landing at an address holding
- * no grant are the account sweep's, which deletes those of every such address.
+ * move, and a failure rejects, the rest waiting for the next run.
  */
 export async function runAddressChangeMoves(): Promise<void> {
   for (;;) {

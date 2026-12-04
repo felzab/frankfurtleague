@@ -13,7 +13,6 @@ export type PasskeyRow = {
   readonly id: string;
   /** Its holder's name for it, else its maker's off the AAGUID, else the catalogue's „Passkey“. */
   readonly name: string;
-  /** When it was set up. */
   readonly dates: Copy;
   /** Whether the session the page runs in was made by it, which its removal then ends. */
   readonly thisDevice: boolean;

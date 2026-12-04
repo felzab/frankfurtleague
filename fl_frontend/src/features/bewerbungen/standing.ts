@@ -20,10 +20,7 @@ export const STANDING_CHIP: Readonly<Record<Standing, ChipProps>> = {
 
 export const TEAM_DOUBLE: ChipProps = { tone: "warn", label: WORDS.teamDouble };
 
-/**
- * An application's one chip in a list's row: an open Dublette's „Team doppelt“ ahead of its standing's, so the
- * administrator chooses between the two, as the list and the Sammel-Zusage both draw it.
- */
+/** An open Dublette's „Team doppelt“ stands ahead of its standing's, so that the administrator chooses between the two. */
 export const standingChipOf = (row: { status: FLBewerbungStatus; seats_confirmed: number; duplicate: boolean }): ChipProps =>
   row.duplicate ? TEAM_DOUBLE : STANDING_CHIP[standingOf(row)];
 

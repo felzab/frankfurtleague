@@ -10,10 +10,8 @@ const ANSWER: FLAddressChangeSweepResponse = { removed: 2, discarded: 0, effecti
 const SWEEP = "/address_change/sweep";
 const MOVES = "/address_change/sweep/moves";
 
-/** The pass's call's answer, which a case sets. */
 let answer: FLAddressChangeSweepResponse | Response = ANSWER;
 
-// The sweep's call and the carry's list, and nothing else: any other request fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (method === "GET" && path === MOVES) return { moves: [] };
   if (method === "POST" && path === SWEEP) return answer;
@@ -22,7 +20,6 @@ const backend = serveBackend(({ method, path }) => {
 
 const { runAddressChangeSweep } = await import("./sweep");
 
-/** Every request in the order sent, by its path. */
 const calls = (): string[] => backend.sent.map(({ path }) => path);
 
 describe("the address changes' hourly pass", () => {

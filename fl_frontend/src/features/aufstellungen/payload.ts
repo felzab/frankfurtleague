@@ -8,11 +8,8 @@ import type { FLAufstellungEntry, FLAufstellungResponse, FLRefusedField } from "
 type Drafted = { readonly picked: ReadonlyArray<string>; readonly starters: ReadonlyArray<string> };
 
 /**
- * The whole line-up a save writes, from what the editor changed over the line-up as it is stored now: an editor sends
- * only the half it changed, and the write takes the line-up whole. A line-up stored since the editor was read is the
- * write's to refuse on the version the editor sends, so merging onto it writes nothing over another's save. The
- * entries stand in shirt-number order, the order the editor shows them, and the stored entries naming nobody after
- * them as stored: no editor changes one, and the write keeps them only where they are sent.
+ * The write takes the line-up whole, keeping an entry naming nobody only where it is sent, so the editor's half merges
+ * onto the line-up as stored now, and the version the editor sends refuses one stored since.
  */
 export function entriesOf(stored: Pick<FLAufstellungResponse, "spieler" | "kader" | "named">, changes: Partial<Drafted>): FLAufstellungEntry[] {
   const named = stored.spieler.flatMap(({ spieler_id, starts }) => (spieler_id === null ? [] : [{ spieler_id, starts }]));
@@ -32,12 +29,8 @@ export function entriesOf(stored: Pick<FLAufstellungResponse, "spieler" | "kader
 export const REFUSED_ROW = "picked.";
 
 /**
- * A write refusing pupils it names by entry, as the block marks them, each on their own row: `spieler_not_in_kader`
- * names each entry by its index among those `sent`, an order the editor never showed, so the save that sent them reads
- * the index back to the pupil, whose row the builder words as it words every fault, the refusal's other faults beside
- * it. Such a pupil left the squad since the page was read. Read by each fault's own kind, so a refusal naming another
- * fault first still marks its pupils. `undefined` for a refusal naming no such pupil, and for any other failure, which
- * the action words as it words every one.
+ * `spieler_not_in_kader` names an entry by its index among those `sent`, an order the editor never showed, so each
+ * fault of that kind is read back to its pupil's row.
  */
 export function refusedRows(error: unknown, sent: readonly FLAufstellungEntry[]): Faulted | undefined {
   const refusal = asRefusal(error);

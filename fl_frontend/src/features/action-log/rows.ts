@@ -16,11 +16,7 @@ const WORDS = ADMIN_COPY.actionLog;
 
 const isPass = (action: FLAction) => ownKeyOf(WORDS.passNoun, action);
 
-/**
- * What the act was about: a pass's count of what it took, an admission's of the other pending registrations it deleted
- * where it deleted any, the season and the fixture by the names every other screen gives them, or the stored label,
- * whose address an erasure may have replaced.
- */
+/** The stored label may be the marker an erasure left in place of an address. */
 function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry): Words | null {
   if (isPass(action) && count !== null) return WORDS.passCount(WORDS.passNoun[action], count);
   if (action === "registrierung.admitted" && count !== null && count > 0) return WORDS.admittedOthers(count);
