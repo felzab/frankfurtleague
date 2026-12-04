@@ -315,17 +315,14 @@ describe("the kit's dialog", () => {
   });
 
   // The harm: a refused create closing its dialog, the refusal shown nowhere.
-  it.each([["a field's message", { ok: false, fieldErrors: { created: COPY.shared.field.taken } }, COPY.shared.field.taken]] as const)(
-    "stays open on a refused act, showing %s",
-    async (_shown, refusal: ActionAnswer, words) => {
-      renderUnderNext(<CreateDialog create={async () => refusal} />);
+  it("stays open on a refused act, showing the field's message", async () => {
+    renderUnderNext(<CreateDialog create={async () => ({ ok: false, fieldErrors: { created: COPY.shared.field.taken } })} />);
 
-      await createThroughTheDialog();
+    await createThroughTheDialog();
 
-      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
-      expect(screen.getByRole("dialog")).toBeTruthy();
-    },
-  );
+    await waitFor(() => expect(screen.getByText(COPY.shared.field.taken)).toBeTruthy());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 
   it.each([
     ["opened by its own trigger", () => <CreateDialog create={async () => DONE} />],
