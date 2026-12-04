@@ -74,8 +74,12 @@ the wait decides. A `"use cache"` body may not call it, so the wait stands at it
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
 more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last
 one. A browser honouring the root layout's `expect` link, Chrome and Edge from 124 and Safari from
-18.2, paints a page opened by address once its body is parsed; Firefox paints it as it parses it
-(`fl_frontend/src/app/layout.tsx`).
+18.2, paints a page opened by address once its body is parsed (`fl_frontend/src/app/layout.tsx`);
+Firefox paints it as it parses it, so a list's columns that take their width from their rows
+(`fl_frontend/src/kit/Table.tsx`) settle as the rows arrive. Where the element the link expects
+never comes, the end of parsing lifts the block. React gives up its own form of the block past 512
+kB, where holding the paint costs more than a late shift, so a page growing towards that size needs
+the same cap.
 
 **A client navigation keeps the page it leaves until the next one is complete**
 (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). Every navigating control goes through
