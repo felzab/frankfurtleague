@@ -18,11 +18,10 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 
 ## A string lives in the catalogue and nowhere else
 
-- **One typed catalogue, German only, keyed by who reads it, with one module per audience**. The
-  frozen consent wordings stand beside it, and the association's fixed facts are in
-  `fl_frontend/src/core/brand.ts`. A bundler keeps the whole of an object that a client module
-  imports, so each audience's words are a constant of their own under `fl_frontend/src/core/copy/`,
-  and a page's bundle carries only the audiences its modules import. The five constants are:
+- **One typed catalogue, German only, keyed by who reads it, with one module per audience**, so a
+  page's bundle carries only the audiences its modules import. The frozen consent wordings stand
+  beside it, and the association's fixed facts are in `fl_frontend/src/core/brand.ts`. The five
+  constants under `fl_frontend/src/core/copy/` are:
   - `shared.ts :: COPY`, which holds what several audiences read and which any module may import;
   - `public.ts :: PUBLIC_COPY`, for the public forms, the sign-in and the landing;
   - `account.ts :: ACCOUNT_COPY`, for Konto and the mailed pages that act on it;
@@ -36,25 +35,20 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   `spielplan`, a squad row's in `kader` and a line-up's in `aufstellung`. Each other audience's
   constant holds only what that audience alone reads. A module imports `COPY` and the constants of
   the audiences whose pages it serves.
-- **`ADMIN_COPY` is imported only by the administration.** Lint refuses an import of `copy/admin`
-  outside `fl_frontend/src/app/admin`, the modules the ban's allow list names, and `SERVER_COPY`
-  (`fl_frontend/eslint.config.mjs :: importBan(ADMIN_CATALOGUE, …)`).
+- **`ADMIN_COPY` is imported only by the administration**, as lint holds.
 - **A string has one key.** No test hunts duplicate text, so review is what keeps a second
   „Gespeichert“ out.
 - **A string only the server reads stands in the server's own object**,
   `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`, so that no client bundle carries it. A mail,
   a refusal's sentence and a page's description are such strings.
-- **A group indexed by a union the backend serves names that union** in a `satisfies Record<…>` on
-  its literal, so an entry for a member the backend no longer serves fails the type check.
-- **A component's text prop takes `fl_frontend/src/core/copy.ts :: Copy`, or a record's own data as
-  `{ record }` (`Words`)**, so a string typed into a page does not compile, and lint refuses a
-  literal inside a `{ record }`. A prop holding a block, such as a door's act, takes a
-  `ReactElement`, which a bare string is not. An `as Copy` assertion outside the catalogue defeats
-  that and is never written.
+- **A group indexed by a union the backend serves names that union** in a `satisfies Record<…>`,
+  which the type check holds.
+- **A component's text prop takes `Copy`, or a record's own data as `{ record }` (`Words`)**, as the
+  type check and lint hold.
 - **A parameterised entry is a typed function** taking data or another entry, never a sentence or a
   string to pass through. The plural of an empty state is the list's own entry, a date is a stored
   `YYYY-MM-DD` day, and a year a range ends on is `{ year }`. A name that may be the catalogue's or
-  a record's is `Words`, and lint refuses an entry returning its argument as it came.
+  a record's is `Words`.
 - **Every date, time, number, amount and score goes through `fl_frontend/src/core/format.ts`, and
   every season's name through `COPY.shared.saisonName`, or `COPY.shared.saisonNameBound` inside a
   phrase binding a word to it**, and the current time is read through
