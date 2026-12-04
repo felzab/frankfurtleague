@@ -19148,7 +19148,7 @@
     },
     "/api/saisons/{saison_id}/gruppen/swap": {
       "post": {
-        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves.",
+        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.",
         "operationId": "saisons_swap_gruppen",
         "parameters": [
           {
@@ -20332,7 +20332,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/adopt": {
       "post": {
-        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot.",
+        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution\nre-fields what the pass would tell a party still asked.",
         "operationId": "spielbestaetigungen_adopt_spielbestaetigung",
         "parameters": [
           {
@@ -20627,7 +20627,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties\nafresh, each later save tells each of them what the pass would tell a party still asked about the slot the fixture\nstood at: that it moved, that it is off again, or, to a referee taken off it, that the booking is lifted. A\n`dry_run` writes nothing and answers the same report, with the parties the save would mail and the later results it\nwould delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties\nafresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them\nwhat the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off\nagain, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same\nreport, with the parties the save would mail and the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
@@ -21907,7 +21907,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is\non is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -22367,7 +22367,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party a\nlifted call-off told a fixture is on is told what the change of club means for it.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

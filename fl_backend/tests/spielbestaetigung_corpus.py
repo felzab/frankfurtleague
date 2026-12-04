@@ -232,6 +232,8 @@ class Pass:
     spiel_reinstated: list[TeamNotice] = dataclasses.field(default_factory=list)
     schiedsrichter_spiel_reinstated: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
     aufstellungen: list[AufstellungReminder] = dataclasses.field(default_factory=list)
+    # The mailbox of each exit notice an opponent's seat was sent, which names no row.
+    austritt_notices: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def closed(self) -> int:
@@ -289,6 +291,9 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
             continue
         if kind == "spiel_einteilung":
             pass_.einteilungen.append(Einteilung(address=mail.to, moved_from=data["moved_from"]))
+            continue
+        if kind == "austritt_notice":
+            pass_.austritt_notices.append(mail.to)
             continue
 
         appointment = data["appointment"]

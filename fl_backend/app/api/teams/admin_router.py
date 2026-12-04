@@ -34,7 +34,13 @@ from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
-from app.api.spielbestaetigungen.crud import owe_the_austritt_notices_in_session, pull_austritt_recipients
+from app.api.spielbestaetigungen.crud import (
+    owe_the_austritt_notices_in_session,
+    owe_the_told_notices_in_session,
+    pull_austritt_recipients,
+    pull_told_spiele,
+)
+from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.teams.crud import (
     enter_a_team,
     find_taken_name_refusal,
@@ -118,6 +124,7 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
+    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SnapshotSession,
     SpielbestaetigungenReadCollection,
@@ -356,6 +363,7 @@ async def get_team_saison_admin(
         if row_raw is None or row_raw.get("austritt") is not None
         else await pull_austritt_recipients(
             spiele_collection=spiele_collection,
+            saison_teams_collection=saison_teams_collection,
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             schiedsrichter_collection=schiedsrichter_collection,
             saison_id=saison_id,
@@ -606,6 +614,8 @@ async def put_austritt(
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     spiele_collection: SpieleCollection,
+    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
+    schiedsrichter_collection: SchiedsrichterCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -614,7 +624,8 @@ async def put_austritt(
     """Record how a team left the season, once: an exit is never lifted and never replaced.
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
-    finished season.
+    finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
+    on is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -656,6 +667,8 @@ async def put_austritt(
         await owe_the_austritt_notices_in_session(
             spiele_collection=spiele_collection,
             saison_teams_collection=saison_teams_collection,
+            spielbestaetigungen_collection=spielbestaetigungen_collection,
+            schiedsrichter_collection=schiedsrichter_collection,
             outbox_collection=outbox_collection,
             saison_id=saison_id,
             team_id=team_id,
@@ -763,12 +776,17 @@ async def replace_saison_team(
     spiele_collection: SpieleCollection,
     saison_spieler_collection: SaisonSpielerCollection,
     aufstellungen_collection: AufstellungenCollection,
+    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
+    schiedsrichter_collection: SchiedsrichterCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
-    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired.
+    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party a
+    lifted call-off told a fixture is on is told what the change of club means for it.
     """
 
     # Before any read: this one is refused whatever the season holds.
@@ -825,11 +843,11 @@ async def replace_saison_team(
             )
         )
 
-        # Every phase, because the incoming club inherits the whole schedule, a bracket slot included.
-        spiele = await pull_whole_from_db(
-            collection=spiele_collection,
+        # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each
+        # version, as the notices to the parties a lift told read them.
+        stored = await pull_told_spiele(
+            spiele_collection=spiele_collection,
             db_filter={"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
-            projection=["team1.team_id", "team2.team_id"],
             session=session,
         )
 
@@ -843,7 +861,7 @@ async def replace_saison_team(
         }
 
         await _rewrite_the_outgoing_teams_sides(
-            spiele=spiele,
+            spiele=list(stored.values()),
             outgoing_team_id=team_id,
             incoming_team_id=replacement_data.incoming_team_id,
             spiele_collection=spiele_collection,
@@ -874,6 +892,19 @@ async def replace_saison_team(
         )
         await record_act(
             collection=saison_teams_collection, action="team.replaced", record_id=team_id, label=str(updated_raw["name"]), session=session
+        )
+
+        # After the row is handed over, so each fixture is named as the incoming club; no club holds an exit before the
+        # season's start, which a replacement runs ahead of.
+        changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
+        await owe_the_told_notices_in_session(
+            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            spielbestaetigungen_collection=spielbestaetigungen_collection,
+            saison_teams_collection=saison_teams_collection,
+            schiedsrichter_collection=schiedsrichter_collection,
+            outbox_collection=outbox_collection,
+            now=germany_now,
+            session=session,
         )
 
     # One transaction over every write: a row handed over while its fixtures are not leaves the

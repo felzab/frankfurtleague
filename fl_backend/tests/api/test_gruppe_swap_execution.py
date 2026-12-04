@@ -10,6 +10,7 @@ from pymongo.errors import OperationFailure
 
 from app.api.saisons.admin_router import swap_gruppen
 from app.api.saisons.schemas import FLSwapGruppenPayload
+from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, VERSION_FIELD
@@ -130,6 +131,7 @@ async def call_swap(
         **wired(swap_gruppen, database, **replaced),
         db=client,
         today=TODAY,
+        germany_now=clock.german_instant(TODAY, "12:00:00"),
     )
 
 

@@ -10,6 +10,8 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.saisons.admin_router import swap_gruppen
+from app.api.saisons.schemas import FLSwapGruppenPayload
 from app.api.spielbestaetigungen.person_router import post_schiedsrichter_answer, post_team_answer
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungAppointment,
@@ -26,6 +28,7 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.schemas import FLPatchSpielDataResponse
 from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
+from app.api.teams.admin_router import get_team_saison_admin
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -73,7 +76,7 @@ from tests.spielbestaetigung_corpus import (
     sweep,
     the_league,
 )
-from tests.team_writes import replace_the_team
+from tests.team_writes import record_the_austritt, replace_the_team
 from tests.worker import worker_database
 
 from .address_change_harness import answer as press_the_change_link
@@ -1236,6 +1239,199 @@ class TestASaveAfterALiftTellsWhomTheLiftToldAsTheCloseWould:
         ], "the referee switched off was not told once"
         assert (switched.new_ansetzungen, switched.schiedsrichter_new_ansetzungen, switched.spiel_cancelled) == ([], [], [])
         assert sorted(party.name for party in asked.recipients or []) == ["Pfiff"]
+
+
+# Two days ahead of the fixture, so a pass asks its parties afresh only at its next run.
+LIFTED_ON = days_after(day=NEXT_WEEK, days=-2)
+
+VIERTELFINALE = ObjectId("6890a1b2c3d4e5f6077500d6")
+VIERTELFINALE_SPIELTAG = ObjectId("6890a1b2c3d4e5f6077500a3")
+
+UNSEATED_GAMMA = documents.saison_team_document(SAISON_ID, GAMMA, *NAMES[GAMMA])
+
+
+async def lifted(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
+    """Every party asked, the fixture called off and the pass telling them, then lifted with no pass since: each mailbox told."""
+
+    called_off = await a_called_off_league(database, client)
+    await move(database, client, SPIEL, sonderereignis=None, now=clock_of(LIFTED_ON))
+
+    return told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
+
+
+def stays_of(answer: Pass) -> dict[str, bool | None]:
+    """Each mailbox a pass told of a move, and whether it was told it is still the fixture's."""
+
+    teams = {recipient.address: notice.stays for notice in answer.new_ansetzungen for recipient in notice.recipients}
+    return {**teams, **{notice.address: notice.stays for notice in answer.schiedsrichter_new_ansetzungen}}
+
+
+def seats_of(team_id: ObjectId, stays: bool) -> dict[str, bool | None]:
+    return {address(team_id, seat): stays for seat in KONTAKT_SEATS}
+
+
+async def austritt_recipients(database: AsyncDatabase, team_id: ObjectId, *, today: str) -> list[tuple[str | None, list[str]]]:
+    """Whom the team editor's exit dialog names, by the day an exit reaches them from, as its read serves them."""
+
+    async with database.client.start_session(snapshot=True) as session:
+        read = await get_team_saison_admin(
+            team_id=team_id,
+            saison_id=SAISON_ID,
+            **wired(get_team_saison_admin, database),
+            session=session,
+            today=today,
+            germany_now=clock_of(today),
+        )
+
+    return [(entry.date, sorted(recipient.name for recipient in entry.recipients)) for entry in read.austritt_recipients]
+
+
+class TestAWriteChangingALiftedSpielTellsWhomTheLiftTold:
+    """Writes beside the fixture's own save change a lifted fixture too, and no close tells the parties the lift told of them."""
+
+    async def test_an_austritt_by_the_day_tells_the_referee_the_booking_is_lifted(self, mongo_replica_set_url: str):
+        """A referee the lift told the match is on would travel to a match the club's exit ended."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            await lifted(database, client)
+            named = await austritt_recipients(database, BETA, today=LIFTED_ON)
+            await record_the_austritt(
+                database,
+                {"type": "rueckzug", "reason": "Schulwechsel", "date": NEXT_WEEK},
+                team_id=BETA,
+                saison_id=SAISON_ID,
+                today=LIFTED_ON,
+                germany_now=clock_of(LIFTED_ON),
+            )
+
+            exited = await sweep(database, client, today=LIFTED_ON)
+
+        assert [(notice.address, notice.old.date, notice.old.time) for notice in exited.schiedsrichter_switched] == [
+            (SCHIEDSRICHTER_EMAIL, NEXT_WEEK, "18:00:00")
+        ], "the referee was not told once"
+        # The opponent hears of it by the exit's own notice alone.
+        assert sorted(exited.austritt_notices) == sorted(seats_of(ALPHA, True))
+        assert (exited.new_ansetzungen, exited.schiedsrichter_new_ansetzungen, exited.spiel_cancelled, exited.requests) == ([], [], [], [])
+        assert named == [(NEXT_WEEK, ["Alpha", "Pfiff"])], "the exit's dialog names other parties than it mails"
+
+    async def test_a_save_after_the_austritt_told_the_referee_tells_them_nothing_again(self, mongo_replica_set_url: str):
+        """The exit ended what the lift told, so a referee switched off afterwards would hear the booking is lifted twice."""
+
+        einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            await lifted(database, client)
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": OTHER_SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
+            await record_the_austritt(
+                database,
+                {"type": "rueckzug", "reason": "Schulwechsel", "date": NEXT_WEEK},
+                team_id=BETA,
+                saison_id=SAISON_ID,
+                today=LIFTED_ON,
+                germany_now=clock_of(LIFTED_ON),
+            )
+            asked = await move(database, client, SPIEL, schiedsrichter=booked(OTHER_SCHIEDSRICHTER), now=clock_of(LIFTED_ON))
+
+            switched = await sweep(database, client, today=LIFTED_ON)
+
+        assert [notice.address for notice in switched.schiedsrichter_switched] == [SCHIEDSRICHTER_EMAIL], "not told once"
+        assert asked.recipients == []
+
+    async def test_a_side_released_for_another_spiel_of_the_spieltag_tells_each_party(self, mongo_replica_set_url: str):
+        """A club the lift told plays would come to a match it was taken off, and the others would expect it."""
+
+        # Knockout fixtures, since a group fixture's clubs are the draw's.
+        held = a_spiel(
+            OTHER_SPIEL, 2, NEXT_WEEK, saison_phase="viertelfinale", team1=side(GAMMA), team2=None, spielort=None, schiedsrichter=None
+        )
+        lifted_spiel = a_spiel(SPIEL, 1, NEXT_WEEK, saison_phase="viertelfinale")
+        async with on_a_league(
+            mongo_replica_set_url, spiele=[lifted_spiel, held], junctions=[junction(ALPHA), junction(BETA), UNSEATED_GAMMA]
+        ) as (database, client):
+            told = await lifted(database, client)
+            asked = await move(database, client, OTHER_SPIEL, team2=side(BETA), now=clock_of(LIFTED_ON))
+
+            released = await sweep(database, client, today=LIFTED_ON)
+
+        assert asked.released_sides == [1]
+        assert told_mailboxes(released.new_ansetzungen, released.schiedsrichter_new_ansetzungen) == told, "not each told once"
+        assert stays_of(released) == {**seats_of(ALPHA, True), **seats_of(BETA, False), SCHIEDSRICHTER_EMAIL: True}
+        assert sorted(party.name for party in asked.recipients or []) == ["Alpha", "Beta", "Pfiff"], "the save's question names other parties"
+
+    async def test_a_side_the_bracket_re_fields_tells_each_party(self, mongo_replica_set_url: str):
+        """A club the lift told plays the semi-final would come to one a corrected quarter-final handed to another club."""
+
+        quarter = documents.spiel_document(
+            spiel_id=VIERTELFINALE,
+            saison_id=SAISON_ID,
+            spiel_nr=1,
+            spieltag_id=VIERTELFINALE_SPIELTAG,
+            saison_phase="viertelfinale",
+            team1=side(BETA, 3),
+            team2=side(GAMMA, 1),
+            ergebnis="3:1",
+            date=YESTERDAY,
+            time="18:00:00",
+        )
+        winner = {"type": "spiel", "spiel_nr": 1, "ausgang": "sieger"}
+        semi = a_spiel(SPIEL, 5, NEXT_WEEK, saison_phase="halbfinale", team1=side(BETA), team2=side(ALPHA), team1_quelle=winner)
+        async with on_a_league(mongo_replica_set_url, spiele=[quarter, semi], junctions=[junction(ALPHA), junction(BETA), UNSEATED_GAMMA]) as (
+            database,
+            client,
+        ):
+            await database[Collection.SPIELTAGE].insert_one(
+                documents.spieltag_document(
+                    VIERTELFINALE_SPIELTAG, SAISON_ID, 1, saison_phase="viertelfinale", start="2126-03-01", end="2126-06-30"
+                )
+            )
+            told = await lifted(database, client)
+            asked = await move(database, client, VIERTELFINALE, team1=side(BETA, 1), team2=side(GAMMA, 3), now=clock_of(LIFTED_ON))
+
+            refielded = await sweep(database, client, today=LIFTED_ON)
+
+        assert asked.advanced_to == [5]
+        assert told_mailboxes(refielded.new_ansetzungen, refielded.schiedsrichter_new_ansetzungen) == told, "not each told once"
+        assert stays_of(refielded) == {**seats_of(BETA, False), **seats_of(ALPHA, True), SCHIEDSRICHTER_EMAIL: True}
+        assert sorted(party.name for party in asked.recipients or []) == ["Alpha", "Beta", "Pfiff"], "the save's question names other parties"
+
+    async def test_a_gruppe_swap_tells_each_party(self, mongo_replica_set_url: str):
+        """A club the lift told plays would come to a match the swap handed to the club it changed groups with."""
+
+        async with on_a_league(
+            mongo_replica_set_url,
+            spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)],
+            junctions=[junction(ALPHA), junction(BETA), documents.saison_team_document(SAISON_ID, GAMMA, *NAMES[GAMMA], gruppe="B")],
+        ) as (database, client):
+            # A swap runs only before the season's start, so the season starts between the lift and the fixture.
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": days_after(day=LIFTED_ON, days=1)}})
+            told = await lifted(database, client)
+            await swap_gruppen(
+                saison_id=SAISON_ID,
+                swap_data=FLSwapGruppenPayload(team1_id=ALPHA, team2_id=GAMMA),
+                **wired(swap_gruppen, database),
+                db=client,
+                today=LIFTED_ON,
+                germany_now=clock_of(LIFTED_ON),
+            )
+
+            swapped = await sweep(database, client, today=LIFTED_ON)
+
+        assert told_mailboxes(swapped.new_ansetzungen, swapped.schiedsrichter_new_ansetzungen) == told, "not each told once"
+        assert stays_of(swapped) == {**seats_of(ALPHA, False), **seats_of(BETA, True), SCHIEDSRICHTER_EMAIL: True}
+
+    async def test_a_replacement_tells_each_party_still_on_it(self, mongo_replica_set_url: str):
+        """The opponent and the referee the lift told would expect the club that left; that club's people left with its row."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": days_after(day=LIFTED_ON, days=1)}})
+            await lifted(database, client)
+            await replace_the_team(database, team_id=ALPHA, saison_id=SAISON_ID, incoming_team_id=GAMMA, today=LIFTED_ON)
+
+            replaced = await sweep(database, client, today=LIFTED_ON)
+
+        assert told_mailboxes(replaced.new_ansetzungen, replaced.schiedsrichter_new_ansetzungen) == sorted(
+            [*seats_of(BETA, True), SCHIEDSRICHTER_EMAIL]
+        ), "not each told once"
+        assert stays_of(replaced) == {**seats_of(BETA, True), SCHIEDSRICHTER_EMAIL: True}
 
 
 # Inside the window, so a party asked already is asked about it at once.
