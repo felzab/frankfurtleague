@@ -9,20 +9,16 @@ import type { FLBewerbungEinwilligungViewAnswered, FLBewerbungEinwilligungViewSa
 import type { MailedState } from "@/kit/MailedPage";
 import type { ReactElement } from "react";
 
-/** The views these cases serve: a link opened again, and a closed row's. */
 type View = FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewSaisonPast;
 
-/** The view the backend serves for the link's token, which `stateFor` sets. */
 let view: View | undefined;
 
-/** Whether a request's body names the link's token, which the page posts rather than spells in an address. */
 const carriesToken = (body: unknown) => typeof body === "object" && body !== null && "token" in body && body.token === "tok";
 
-// The link's one read, for its own token alone: any other request goes unanswered, which fails the case.
 serveBackend(({ method, path, body }) =>
   method === "POST" && path === "/bewerbungen/confirmation/view" && carriesToken(body) ? view : undefined,
 );
-// The read runs under the trace the edge sent, read off `next/headers`, which answers only inside Next's request.
+// The read takes the edge's trace off `next/headers`, which answers only inside Next's request.
 doubleNextRequest();
 
 const { objectKontakt } = await import("./answerKontakt");
@@ -31,7 +27,6 @@ const { default: KontaktConfirmationPage } = await import("./page");
 
 const DAY = "2026-11-04";
 
-/** What the page shows for the view the backend serves, as the template is handed it. */
 async function stateFor(served: View): Promise<MailedState> {
   view = served;
   // The link as the proxy left it: its token in the page's cookie.
@@ -40,9 +35,8 @@ async function stateFor(served: View): Promise<MailedState> {
   return page.props.page;
 }
 
-// A link opened again after its answer offers no press the backend could refuse, so the end it shows is the only
-// account of what the person did: an objection shown as a confirmation, or the reverse, misleads in silence, and a
-// review of the page meets one of these states at most, each needing a link of its own.
+// The harm: a link opened again offers no press, so the end it shows is the only account of what the person did, and an
+// objection shown as a confirmation, or the reverse, misleads in silence.
 describe("a contact's link, opened again", () => {
   it("says the seat was confirmed, and when, leading to the account", async () => {
     expect(await stateFor({ state: "confirmed", answered_at: DAY })).toMatchObject({

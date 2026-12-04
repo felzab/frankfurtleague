@@ -15,10 +15,7 @@ export const SPENT: ReadonlySet<Code> = new Set<Code>(["link_invalid", "link_exp
 /** The refusal of an answer saying the entry was confirmed already, in another tab or on another device. */
 export const CONFIRMED: ReadonlySet<Code> = new Set<Code>(["confirmation_exists"]);
 
-/**
- * A confirmation link's own read, `null` for a dead link. A failed read is no state of the link's: it reaches the
- * frame's error boundary, which logs it.
- */
+/** A failed read is no state of the link's, so it reaches the frame's error boundary, which logs it. */
 export function linkViewOf<View>(read: Promise<View>): Promise<View | null> {
   return read.catch((error: unknown) => {
     if (refusedAs(error, DEAD)) return null;
@@ -26,10 +23,6 @@ export function linkViewOf<View>(read: Promise<View>): Promise<View | null> {
   });
 }
 
-/**
- * A confirmation link opened again after its answer: `end`'s title with the day, and the one place to go next, Konto
- * after a confirmation and the start page, on the danger tint, after an objection.
- */
 export function alreadyDone(answeredAt: string, kind: "confirmed" | "objected", end: EndState): { state: "end" } & EndState {
   const title = COPY.shared.end.doneOn(end.title, dayOf(answeredAt));
   return kind === "confirmed"

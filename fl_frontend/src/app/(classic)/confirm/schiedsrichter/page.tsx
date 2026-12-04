@@ -29,12 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.schiedsrichterConfirmation;
 
-/**
- * `/confirm/schiedsrichter`, the link a referee's entry mails them, on the mailed-page template: the question, with
- * „Eintrag bestätigen“ and the refusal „Widersprechen“; the done states; the link opened again after a confirmation,
- * saying on which day; and the link no longer valid, an expired, mistyped or tampered link alike, and one whose entry
- * an objection erased.
- */
 export default function SchiedsrichterConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
