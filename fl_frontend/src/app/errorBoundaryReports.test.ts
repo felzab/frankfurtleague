@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -45,10 +45,10 @@ afterEach(() => {
   cleanup();
 });
 
-/* One block per boundary, so a boundary broken beside another is named in its own right. */
-describe.each(BOUNDARIES)("the error boundary $shown", ({ file, shown }) => {
-  /* The failure this case exists for is silent by construction: a boundary reporting nothing
-     leaves no line to miss, and the segments render no component in common to hold instead. */
+/* One block per boundary, so a boundary broken beside another is named in its own right. The failure this case exists
+   for is silent by construction: a boundary reporting nothing leaves no line to miss. Today each boundary reports through
+   `RailError` or by calling the hook beside the classic card, and a new one might do neither. */
+describe.each(BOUNDARIES)("the error boundary $shown", ({ file }) => {
   it("sends its crash report to a route this app serves", async () => {
     const Boundary = await boundaryOf(file);
 
@@ -66,20 +66,30 @@ describe.each(BOUNDARIES)("the error boundary $shown", ({ file, shown }) => {
     const route = path.join(APP_DIR, ...(reports[0]?.address ?? "").split("/"), "route.ts");
     expect(existsSync(route), `reports to ${String(reports[0]?.address)}, where the app serves no route`).toBe(true);
   });
+});
 
-  /* Next passes a Client Component's throw on as it was thrown, so a boundary reading it as an
-     `Error` raises in place of its panel. A press or the router re-renders the boundary, and a report keyed
-     on an `Error` rebuilt from the value on each render would post the one crash again. */
+/* Next passes a Client Component's throw on as it was thrown, so a boundary reading it as an `Error` raises in place of
+   its panel. A press or the router re-renders the boundary, and a report keyed on an `Error` rebuilt from the value on
+   each render would post the one crash again. Every boundary hands the throw to the hook unread, so the root's holds
+   the keying for all of them. */
+describe("the root error boundary", () => {
   it("renders a thrown non-Error and reports it once across a re-render", async () => {
-    const Boundary = await boundaryOf(file);
+    const Boundary = await boundaryOf(path.join(APP_DIR, "error.tsx"));
 
     const { rerender } = renderUnderNext(h(Boundary, { error: null, retry: () => undefined }), ROUTED);
     rerender(h(Boundary, { error: null, retry: () => undefined }));
     await act(answered);
 
-    expect(sent.length, `${shown}: reports one thrown null ${String(sent.length)} times`).toBe(1);
+    expect(sent.length, `reports one thrown null ${String(sent.length)} times`).toBe(1);
   });
+});
 
+/* The boundaries drawing the classic status card. `RailError` takes `retry` as a required prop, so the type checker
+   holds the rail boundaries' press; the card's `next` takes a way on as readily as a retry, so a classic boundary
+   handing it a way on compiles. */
+const CLASSIC = BOUNDARIES.filter(({ file }) => readFileSync(file, "utf8").includes("ClassicStatusPage"));
+
+describe.each(CLASSIC)("the classic error boundary $shown", ({ file, shown }) => {
   /* A boundary that leaves the `retry` Next hands it unread draws a card whose one press does nothing, and nobody
      presses it before a page fails in earnest. */
   it("retries through the `retry` Next hands it", async () => {
