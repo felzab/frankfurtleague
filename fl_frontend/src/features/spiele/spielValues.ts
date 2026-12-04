@@ -1,4 +1,4 @@
-import { admitsShootOut, isNoShow } from "./result";
+import { admitsElfmeterschiessen, isNoShow } from "./result";
 
 import type { CalendarDay, TimeOfDay } from "@/core/format";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielJoinedAdmin } from "@/core/generated/client/types";
@@ -25,8 +25,8 @@ export type SpielValues = {
   hasResult: boolean;
   tore1: string;
   tore2: string;
-  shootOut1: string;
-  shootOut2: string;
+  elfmeterschiessen1: string;
+  elfmeterschiessen2: string;
   sonderereignis: string;
   note: string;
 };
@@ -39,7 +39,7 @@ type Figure = string | number | null;
 
 /** The match's values `requiredOf` judges, a figure as typed or as read, no event as `null` or `""`. */
 export type RequiredValues = Pick<SpielValues, "team1" | "team2" | "spielort" | "schiedsrichter" | "hasResult"> & {
-  readonly [Box in "mietpreis" | "payment" | "tore1" | "tore2" | "shootOut1" | "shootOut2"]: Figure;
+  readonly [Box in "mietpreis" | "payment" | "tore1" | "tore2" | "elfmeterschiessen1" | "elfmeterschiessen2"]: Figure;
 } & { readonly sonderereignis: FLSonderereignis | "" | null };
 
 const isBlank = (value: Figure) => value === null || value === "";
@@ -53,15 +53,20 @@ export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): 
   const scored = values.hasResult && !isNoShow(event) && !takesNoResult(event);
   const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
   // One typed before the goals moved off level is dropped, as the write drops it, so it is judged only where it stands.
-  const takesShootOut = admitsShootOut(saisonPhase, sideOf(values.team1, values.tore1), sideOf(values.team2, values.tore2), event);
-  const shootOutTyped = takesShootOut && (!isBlank(values.shootOut1) || !isBlank(values.shootOut2));
+  const takesElfmeterschiessen = admitsElfmeterschiessen(
+    saisonPhase,
+    sideOf(values.team1, values.tore1),
+    sideOf(values.team2, values.tore2),
+    event,
+  );
+  const elfmeterschiessenTyped = takesElfmeterschiessen && (!isBlank(values.elfmeterschiessen1) || !isBlank(values.elfmeterschiessen2));
   const needed: readonly [keyof RequiredValues, boolean][] = [
     ["mietpreis", values.spielort !== null && isBlank(values.mietpreis)],
     ["payment", values.schiedsrichter !== null && isBlank(values.payment)],
     ["tore1", scored && isBlank(values.tore1)],
     ["tore2", scored && isBlank(values.tore2)],
-    ["shootOut1", shootOutTyped && isBlank(values.shootOut1)],
-    ["shootOut2", shootOutTyped && isBlank(values.shootOut2)],
+    ["elfmeterschiessen1", elfmeterschiessenTyped && isBlank(values.elfmeterschiessen1)],
+    ["elfmeterschiessen2", elfmeterschiessenTyped && isBlank(values.elfmeterschiessen2)],
   ];
   return needed.flatMap(([box, empty]) => (empty ? [box] : []));
 }
@@ -101,8 +106,8 @@ export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
     hasResult,
     tore1: hasResult ? figure(spiel.team1?.tore) : "",
     tore2: hasResult ? figure(spiel.team2?.tore) : "",
-    shootOut1: figure(spiel.elfmeterschiessen?.team1),
-    shootOut2: figure(spiel.elfmeterschiessen?.team2),
+    elfmeterschiessen1: figure(spiel.elfmeterschiessen?.team1),
+    elfmeterschiessen2: figure(spiel.elfmeterschiessen?.team2),
     sonderereignis: spiel.sonderereignis ?? "",
     note: spiel.note ?? "",
   };

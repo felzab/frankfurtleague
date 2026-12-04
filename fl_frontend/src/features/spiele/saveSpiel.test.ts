@@ -214,12 +214,12 @@ describe("the match editor's save", () => {
   // The harm: a knockout's level match saved with one shoot-out figure, which the write cannot carry half of: the
   // save would send no shoot-out and drop the typed figure, leaving the match undecided with nothing said.
   it("asks for the shoot-out's other figure once one is typed, writing nothing", async () => {
-    const answer = await saveSpiel(saving({ shootOut2: "" }));
+    const answer = await saveSpiel(saving({ elfmeterschiessen2: "" }));
 
     expect(answer).toStrictEqual({
       ok: false,
-      fieldErrors: { "changes.shootOut2": COPY.shared.field.required },
-      kinds: { "changes.shootOut2": "required" },
+      fieldErrors: { "changes.elfmeterschiessen2": COPY.shared.field.required },
+      kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(state.sent).toEqual([]);
   });

@@ -91,7 +91,7 @@ const scoreRows = tv({
       tore: {
         field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-1 [&_input]:col-start-2",
       },
-      shootOut: {
+      elfmeterschiessen: {
         head: "col-start-3 ps-3",
         field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-2 [&_input]:col-start-3 [&_input]:ms-3",
       },
@@ -110,7 +110,7 @@ const SIDES = [0, 1] as const;
 export function ScoreRows({
   sides,
   tore,
-  shootOut,
+  elfmeterschiessen,
   consequence,
   outcome,
 }: {
@@ -118,7 +118,7 @@ export function ScoreRows({
   sides: readonly [ScoreSide, ScoreSide];
   tore: ScoreColumn | CountedColumn;
   /** The shoot-out's column, on a level knockout score alone. */
-  shootOut: ScoreColumn | null;
+  elfmeterschiessen: ScoreColumn | null;
   /** What the score's present value sets off beyond it, in the warn colour of a field's consequence. */
   consequence?: Copy;
   /** What the figures decide, once the figures it reads are typed. */
@@ -129,20 +129,20 @@ export function ScoreRows({
   const shown = useContext(FormClosed) ? undefined : consequence;
   const said = shown ?? outcome?.text;
   const tone = shown !== undefined ? "warn" : outcome === null ? "none" : HUE[outcome.tone];
-  const slots = scoreRows({ tone, columns: shootOut === null ? 1 : 2 });
+  const slots = scoreRows({ tone, columns: elfmeterschiessen === null ? 1 : 2 });
   const lineId = `${id}-line`;
   // A plaque on both sides or on neither, so the two names start at one edge.
   const plaques = sides[0].plaque !== null && sides[1].plaque !== null;
   // The shoot-out's column is marked at its head; the goals' column has none, so each goal field is marked after the
   // club naming its row.
-  const shootOutLock = useFieldLock(shootOut?.isLocked ?? false);
+  const elfmeterschiessenLock = useFieldLock(elfmeterschiessen?.isLocked ?? false);
   const toreLock = useFieldLock(!("counted" in tore) && tore.isLocked === true);
   // The column's head marks what its two fields ask, which their form holds them to alike.
-  const shootOutRule = useBoxRule(shootOut?.names[0]);
-  const columnHead = (column: "shootOut", shown: ScoreColumn) => (
+  const elfmeterschiessenRule = useBoxRule(elfmeterschiessen?.names[0]);
+  const columnHead = (column: "elfmeterschiessen", shown: ScoreColumn) => (
     <span className={slots.head({ column })}>
       {shown.head ?? textOf(shown.label)}
-      {shootOutLock.isMarked ? <LockMark /> : <RequiredMark isRequired={shootOutRule.required === true} />}
+      {elfmeterschiessenLock.isMarked ? <LockMark /> : <RequiredMark isRequired={elfmeterschiessenRule.required === true} />}
     </span>
   );
   const counted = (side: 0 | 1, { label, counted: figures }: CountedColumn) => (
@@ -154,7 +154,7 @@ export function ScoreRows({
       <span>{formatNumber(figures[side])}</span>
     </span>
   );
-  const field = (side: 0 | 1, column: "tore" | "shootOut", { label, names, values, onChange, isLocked }: ScoreColumn) => (
+  const field = (side: 0 | 1, column: "tore" | "elfmeterschiessen", { label, names, values, onChange, isLocked }: ScoreColumn) => (
     <div
       // Keyed by what it posts, so a column opening beside it leaves a field and its focus where they are.
       key={names[side]}
@@ -173,7 +173,7 @@ export function ScoreRows({
   );
   return (
     <div className={slots.root()}>
-      {shootOut !== null && (
+      {elfmeterschiessen !== null && (
         <span
           aria-hidden
           className={slots.rule()}
@@ -181,7 +181,7 @@ export function ScoreRows({
       )}
       {/* The goals' column stands unheaded, its fields named by their hidden label; a shoot-out's opens with its head,
           so its figure is never read as a goal. */}
-      {shootOut !== null && <div className={slots.row({ place: "head" })}>{columnHead("shootOut", shootOut)}</div>}
+      {elfmeterschiessen !== null && <div className={slots.row({ place: "head" })}>{columnHead("elfmeterschiessen", elfmeterschiessen)}</div>}
       {SIDES.map((side) => (
         <div
           key={side}
@@ -205,7 +205,7 @@ export function ScoreRows({
             </span>
           </span>
           {"counted" in tore ? counted(side, tore) : field(side, "tore", tore)}
-          {shootOut !== null && field(side, "shootOut", shootOut)}
+          {elfmeterschiessen !== null && field(side, "elfmeterschiessen", elfmeterschiessen)}
         </div>
       ))}
       {said !== undefined && (

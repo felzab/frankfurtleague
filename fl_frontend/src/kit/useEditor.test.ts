@@ -136,14 +136,14 @@ describe("an editor's list of records", () => {
 
   const OPENER: Goal = { side: "team1", minute: "12", eigentor: false };
   const EQUALISER: Goal = { side: "team2", minute: "45+1", eigentor: true };
-  const GOALS: ReadonlyArray<Goal> = [OPENER, EQUALISER];
-  const REPORT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: GOALS } };
+  const TORE: ReadonlyArray<Goal> = [OPENER, EQUALISER];
+  const REPORT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: TORE } };
 
   /** The stored rows as a control hands them back: each record a new object holding the same values. */
-  const typedBack = () => GOALS.map((goal) => ({ ...goal }));
+  const typedBack = () => TORE.map((goal) => ({ ...goal }));
 
   it.each<[string, ReadonlyArray<Goal>]>([
-    ["added", [...GOALS, { side: "team1", minute: "", eigentor: false }]],
+    ["added", [...TORE, { side: "team1", minute: "", eigentor: false }]],
     ["changed", [OPENER, { ...EQUALISER, minute: "46" }]],
     ["removed", [OPENER]],
   ])("is unsaved once a row is %s, sends the list whole, and is clean again typed back", async (_edit, edited) => {
@@ -165,7 +165,7 @@ describe("an editor's list of records", () => {
 
 // The harm: a confirmation reaching a draft it was not asked about, or a question nobody can answer.
 describe("an editor's save the server holds back for a question", () => {
-  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.shootOutMissing, confirm: "31" };
+  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.elfmeterschiessenMissing, confirm: "31" };
 
   /** A server holding every save back for its question. */
   const heldBack = () => editorOn(STORED, async () => ({ ok: false, ask: QUESTION }));

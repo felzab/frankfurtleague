@@ -16,8 +16,8 @@ const STORED: SpielValues = {
   hasResult: false,
   tore1: "",
   tore2: "",
-  shootOut1: "",
-  shootOut2: "",
+  elfmeterschiessen1: "",
+  elfmeterschiessen2: "",
   sonderereignis: "",
   note: "",
 };

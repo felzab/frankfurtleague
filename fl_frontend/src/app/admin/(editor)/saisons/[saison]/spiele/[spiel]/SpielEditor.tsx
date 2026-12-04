@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoResult } from "@/features/spiele/spielValues";
 import { createSpielort } from "@/features/spielorte/createSpielort";
@@ -52,7 +52,7 @@ type Booking = { option: Option; price: number };
 
 type Draft = SpielValues & { adopting: boolean };
 
-const goals = (text: string) => (text === "" ? null : Number(text));
+const toreCount = (text: string) => (text === "" ? null : Number(text));
 
 export function SpielEditor({
   title,
@@ -144,22 +144,23 @@ export function SpielEditor({
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
   const resultLocked = !begun;
   const locks: LockReason[] = resultLocked ? ["untilStart"] : [];
-  const shootOut = scored && admitsShootOut(phase, { tore: goals(draft.tore1) }, { tore: goals(draft.tore2) }, sonderereignis) && bothSides;
-  const shootOutTyped = draft.shootOut1 !== "" || draft.shootOut2 !== "";
+  const elfmeterschiessen =
+    scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
+  const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
     record.values.hasResult && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
           { team1: Number(record.values.tore1), team2: Number(record.values.tore2) },
-          record.values.shootOut1 === "" || record.values.shootOut2 === ""
+          record.values.elfmeterschiessen1 === "" || record.values.elfmeterschiessen2 === ""
             ? null
-            : { team1: Number(record.values.shootOut1), team2: Number(record.values.shootOut2) },
+            : { team1: Number(record.values.elfmeterschiessen1), team2: Number(record.values.elfmeterschiessen2) },
         )
       : null;
 
-  const outcomeOf = (tore: readonly [string, string], shootOutGoals: readonly [string, string] | null): ScoreOutcome | null => {
-    if (tore.includes("") || shootOutGoals?.includes("") === true) return null;
+  const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
+    if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
     const scored = { team1: Number(tore[0]), team2: Number(tore[1]) };
-    const added = shootOutGoals === null ? null : { team1: Number(shootOutGoals[0]), team2: Number(shootOutGoals[1]) };
+    const added = elfmeterschiessenTore === null ? null : { team1: Number(elfmeterschiessenTore[0]), team2: Number(elfmeterschiessenTore[1]) };
     return scoreOutcome(scored, added, sideNames);
   };
 
@@ -348,20 +349,23 @@ export function SpielEditor({
                     isLocked: resultLocked,
                   }}
                   // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
-                  shootOut={
-                    shootOut
+                  elfmeterschiessen={
+                    elfmeterschiessen
                       ? {
                           label: COPY.spielplan.elfmeterschiessen,
                           head: COPY.shared.afterElfmeterschiessen,
-                          names: ["shootOut1", "shootOut2"],
-                          values: [draft.shootOut1, draft.shootOut2],
-                          onChange: (side, value) => set(side === 0 ? "shootOut1" : "shootOut2", value),
+                          names: ["elfmeterschiessen1", "elfmeterschiessen2"],
+                          values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
+                          onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
                           isLocked: resultLocked,
                         }
                       : null
                   }
-                  outcome={outcomeOf([draft.tore1, draft.tore2], shootOut ? [draft.shootOut1, draft.shootOut2] : null)}
-                  {...(shootOut && !shootOutTyped ? { consequence: COPY.spielplan.shootOutMissing } : {})}
+                  outcome={outcomeOf(
+                    [draft.tore1, draft.tore2],
+                    elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
+                  )}
+                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: COPY.spielplan.elfmeterschiessenMissing } : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}

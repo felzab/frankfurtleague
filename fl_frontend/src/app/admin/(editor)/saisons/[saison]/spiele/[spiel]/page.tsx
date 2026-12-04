@@ -129,8 +129,8 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     hasResult: true,
     tore1: String(tore1),
     tore2: String(tore2),
-    shootOut1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
-    shootOut2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
+    elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
+    elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
   return { version: bericht.version, text: WORDS.fromReport(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
 }

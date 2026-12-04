@@ -33,7 +33,12 @@ type Side = { readonly tore: number | null } | null;
  * Whether a fixture takes a shoot-out, a knockout match with both sides' goals entered and level that no no-show decided,
  * the one case where the write keeps it, so the match editor and the referee's report offer the pair only there.
  */
-export function admitsShootOut(saisonPhase: FLSaisonPhase, team1: Side, team2: Side, sonderereignis: FLSonderereignis | null): boolean {
+export function admitsElfmeterschiessen(
+  saisonPhase: FLSaisonPhase,
+  team1: Side,
+  team2: Side,
+  sonderereignis: FLSonderereignis | null,
+): boolean {
   if (saisonPhase === "gruppenphase") return false;
 
   // A no-show's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
@@ -45,10 +50,10 @@ export function admitsShootOut(saisonPhase: FLSaisonPhase, team1: Side, team2: S
   return tore1 !== null && tore2 !== null && tore1 === tore2;
 }
 
-export function scoreOutcome(goals: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
+export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
   const words = COPY.spielplan;
-  const score = words.score(goals, added);
-  const [one, other] = [goals.team1 + (added?.team1 ?? 0), goals.team2 + (added?.team2 ?? 0)];
+  const score = words.score(tore, added);
+  const [one, other] = [tore.team1 + (added?.team1 ?? 0), tore.team2 + (added?.team2 ?? 0)];
   if (one === other) return { text: words.drawn(score), tone: "draw" };
   return { text: words.wins(one > other ? names[0] : names[1], score), tone: "win" };
 }
