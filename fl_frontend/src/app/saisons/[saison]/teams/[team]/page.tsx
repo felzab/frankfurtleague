@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTeamPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
-import { headedMatchOf, outcomeFor } from "@/features/spiele/blocks";
+import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -124,7 +124,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         kind: "timeline",
         label: COPY.page.spiele,
         items: spiele.map((spiel, index) => {
-          const headed = headedMatchOf(spiel);
+          const headed = headedSpielOf(spiel);
           return {
             id: spiel.id,
             point: { record: formatNumber(index + 1) },

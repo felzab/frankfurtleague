@@ -139,16 +139,16 @@ function SearchStatus({ count, empty }: { count: number | null; empty: EmptyStat
  * The list template's matches, each with the words a visitor may search it by, searched by the text its scope
  * holds; a search that empties the list says so.
  */
-export function ListMatches({
-  matches,
+export function ListSpiele({
+  spiele,
   empty,
 }: {
-  matches: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>;
+  spiele: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>;
   empty: EmptyStateProps;
 }) {
   const { query } = useContext(ListQuery);
   const hold = useWordsHold();
-  const { isSearching, shown } = searched(matches, query, (match) => match.words, hold);
+  const { isSearching, shown } = searched(spiele, query, (spiel) => spiel.words, hold);
   return (
     <>
       {shown.length === 0 ? (
@@ -156,7 +156,7 @@ export function ListMatches({
       ) : (
         <SpielList
           // The search lists a whole season: more cards in view than a matchday's, none of them likelier than another.
-          matches={shown.map((match) => ({ ...match.row, prefetch: false }))}
+          spiele={shown.map((spiel) => ({ ...spiel.row, prefetch: false }))}
           layout="cards"
         />
       )}

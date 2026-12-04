@@ -5,7 +5,7 @@ import { actLabel } from "./dialogAct";
 import { EmptyBox } from "./EmptyState";
 import { Filters } from "./Filters";
 import { Link } from "./Link";
-import { ListCard, ListMatches, ListQueryScope, ListSearchField, ListTable, ListTiles } from "./ListTable";
+import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { Tabs } from "./Tabs";
@@ -68,7 +68,7 @@ type CardsContent = {
 };
 
 /** Matches the filters left, each with the words the search narrows them by. */
-type SpieleContent = { matches: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>; empty: EmptyStateProps };
+type SpieleContent = { spiele: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>; empty: EmptyStateProps };
 
 /** Clubs the filters left as school tiles, each with the words the search narrows them by. */
 type TilesContent = { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>; empty: EmptyStateProps };
@@ -240,10 +240,10 @@ async function ListBody({ list }: { list: ListContent }) {
       );
     }
     case "spiele": {
-      const { matches, empty } = await list.content;
+      const { spiele, empty } = await list.content;
       return (
-        <ListMatches
-          matches={matches}
+        <ListSpiele
+          spiele={spiele}
           empty={empty}
         />
       );

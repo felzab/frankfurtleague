@@ -5,7 +5,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { matchRowOf } from "@/features/spiele/blocks";
+import { spielRowOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
@@ -67,7 +67,7 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
               label: nameOf(spieltag),
               panel: (
                 <SpielList
-                  matches={spieltag.spiele.toSorted(byAnpfiff).map(matchRowOf)}
+                  spiele={spieltag.spiele.toSorted(byAnpfiff).map(spielRowOf)}
                   layout="cards"
                 />
               ),

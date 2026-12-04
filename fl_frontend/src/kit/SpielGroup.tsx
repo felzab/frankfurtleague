@@ -35,7 +35,7 @@ export function SpielGroup({
         level={level}
       />
       <SpielList
-        matches={spiele}
+        spiele={spiele}
         bare
         columns={columns}
       />

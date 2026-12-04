@@ -321,17 +321,17 @@ function rowsBox(bare: boolean, columns: "own" | "outer") {
  * from 42 rem and the two-line card below it.
  */
 export function SpielList({
-  matches,
+  spiele,
   layout = "rows",
   bare = false,
   columns = "own",
-}: { matches: ReadonlyArray<SpielRowProps & { id: string }> } & (
+}: { spiele: ReadonlyArray<SpielRowProps & { id: string }> } & (
   { layout?: "rows"; bare?: boolean; columns?: "own" | "outer" } | { layout: "cards"; bare?: never; columns?: never }
 )) {
   if (layout === "cards") {
     return (
       <SpielPairList>
-        {matches.map(({ id, ...spiel }) => (
+        {spiele.map(({ id, ...spiel }) => (
           <div
             key={id}
             className={spielPairs().box()}>
@@ -343,7 +343,7 @@ export function SpielList({
   }
   return (
     <div className={rowsBox(bare, columns)}>
-      {matches.map(({ id, ...spiel }) => (
+      {spiele.map(({ id, ...spiel }) => (
         <SpielRow
           key={id}
           {...spiel}

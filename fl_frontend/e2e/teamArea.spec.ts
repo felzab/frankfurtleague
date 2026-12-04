@@ -35,7 +35,7 @@ async function openPage(page: Page, name: string): Promise<void> {
   await expect(titleOf(page, name)).toBeVisible();
 }
 
-test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, team, fixture, pupil } }) => {
+test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, team, spiel, pupil } }) => {
   await signInWithCode(page, address);
   // The seat is the person's one place, so the sign-in lands on its Übersicht.
   await expectLandedAt(page, TEAM_LANDING);
@@ -43,9 +43,9 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
 
   // The open work: the date to answer, the line-up it owes, and the registration waiting on the team.
   const spielbestaetigungen = box(page, "Termine");
-  const fixtureLink = page.getByRole("link", { name: fixture, exact: true });
-  await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toBeVisible();
-  await expect(box(page, "Aufstellungen").getByRole("link", { name: fixture, exact: true })).toBeVisible();
+  const spielLink = page.getByRole("link", { name: spiel, exact: true });
+  await expect(spielbestaetigungen.getByRole("link", { name: spiel, exact: true })).toBeVisible();
+  await expect(box(page, "Aufstellungen").getByRole("link", { name: spiel, exact: true })).toBeVisible();
   // The card names the pupil, and its title is the one link to the list.
   await expect(box(page, "Registrierungen").getByText(pupil, { exact: true })).toBeVisible();
 
@@ -53,13 +53,13 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // the innermost element holding both the fixture's link and a „Zusagen“, the last of them in the document's order.
   const agree = spielbestaetigungen
     .locator("*")
-    .filter({ has: fixtureLink })
+    .filter({ has: spielLink })
     .filter({ has: page.getByRole("button", { name: "Zusagen" }) })
     .last()
     .getByRole("button", { name: "Zusagen" });
   await agree.click();
   await expect(toast(page, "Zugesagt")).toBeVisible();
-  await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toHaveCount(0);
+  await expect(spielbestaetigungen.getByRole("link", { name: spiel, exact: true })).toHaveCount(0);
 
   // The registration's row opens its dialog, titled by the pupil's name, whose „Aufnehmen“ admits at once: its toast,
   // and the row leaves the list.
@@ -77,9 +77,9 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // The answered date leaves the line-up as the one thing the match still needs from the club. A match row's link is
   // named by everything it shows, its two clubs among it.
   await openPage(page, "Spiele");
-  const match = page.getByRole("main").getByRole("link", { name: new RegExp(fixture.replace(" vs. ", ".*")) });
-  await expect(match).toContainText("Aufstellung fehlt");
-  await match.click();
+  const spielRow = page.getByRole("main").getByRole("link", { name: new RegExp(spiel.replace(" vs. ", ".*")) });
+  await expect(spielRow).toContainText("Aufstellung fehlt");
+  await spielRow.click();
   // The line-up is the club's own, so its title names the club, not the pairing.
   await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 

@@ -9,7 +9,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { adminSpielChipOf, adminSpielName, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -70,7 +70,7 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-const nameOf = (spiel: FLSpielJoinedAdmin) => adminMatchName(spiel, WORDS.number);
+const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel, WORDS.number);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>

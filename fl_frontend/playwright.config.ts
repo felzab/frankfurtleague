@@ -55,7 +55,7 @@ function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): Omi
     contact: {
       address: project.contact.trainer.address,
       team: project.contact.team,
-      fixture: project.contact.fixture,
+      spiel: project.contact.fixture,
       pupil: nameOf(project.contact.pupil),
     },
     registering: { team: project.registering.team, token: project.registering.token, admitter: project.registering.admitter.address },
@@ -99,7 +99,7 @@ export default defineConfig<JourneyOptions>({
         administrator: DESKTOP.administrator,
         mover: DESKTOP.mover.address,
         leaver: DESKTOP.leaver.address,
-        departing: DESKTOP.departing,
+        departing: { team: DESKTOP.departing.team, spiel: DESKTOP.departing.fixture },
         entered: { team: DESKTOP.entered.team, colour: "Grau" },
         kaderPupil: DESKTOP.kaderPupil,
       },

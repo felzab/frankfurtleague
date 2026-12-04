@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { isPublicSaison } from "@/features/saisons/resolvers";
-import { headedMatchOf } from "@/features/spiele/blocks";
+import { headedSpielOf } from "@/features/spiele/blocks";
 import { getSpielerSaisonSelf } from "@/features/spieler/queries";
 import { rowChip } from "@/features/spieler/rowChip";
 import { ReadPage } from "@/kit/ReadPage";
@@ -64,7 +64,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
         ...SPIELE,
         spiele: spiele.map((spiel) => {
           const chip = spielChipOf(spiel, deregistered);
-          const { head, spiel: row } = headedMatchOf(spiel, isPublic);
+          const { head, spiel: row } = headedSpielOf(spiel, isPublic);
           return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }) } };
         }),
       },

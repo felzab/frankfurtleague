@@ -37,7 +37,7 @@ test("a visitor opens a match from the Spielplan, and Back returns to the matchd
   const beneath = page.getByRole("navigation", { name: "Spieltage", includeHidden: true });
   await expect(beneath).toBeVisible();
   await expect(beneath.getByRole("link", { name: "1. Spieltag", includeHidden: true })).toHaveAttribute("aria-current", "page");
-  const matchPage = page.url();
+  const spielPage = page.url();
 
   // Back closes the pop-up and leaves the Spielplan on the matchday it showed.
   await page.goBack();
@@ -55,7 +55,7 @@ test("a visitor opens a match from the Spielplan, and Back returns to the matchd
   await expectNoDialog(page);
 
   // Loaded directly, the match's address is the match's own page, with no pop-up.
-  await page.goto(matchPage);
+  await page.goto(spielPage);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: OPENED })).toBeVisible();
   await expectNoDialog(page);
 });

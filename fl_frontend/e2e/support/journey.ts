@@ -26,7 +26,7 @@ export type JourneyOptions = {
    * The club the Austritt takes out of the running season, and the fixture its one opponent with a contact is told of:
    * desktop's alone, as that journey is.
    */
-  departing: { team: string; fixture: string };
+  departing: { team: string; spiel: string };
   /**
    * The club the administration enters into the planned season, desktop's alone, and the kit colour its editor saves,
    * one the seeded planned season holds for no club nor any application wishes, since a season's colour is one team's.
@@ -38,7 +38,7 @@ export type JourneyOptions = {
    * A confirmed contact seat's address on a club of the running season, and what waits on it: the coming fixture whose
    * date it answers and whose line-up it owes, and the pupil whose confirmed registration it decides.
    */
-  contact: { address: string; team: string; fixture: string; pupil: string };
+  contact: { address: string; team: string; spiel: string; pupil: string };
   /** A club of the running season whose live registration link (`?token=…`) a pupil registers through, and the address of its confirmed contact seat, which admits them. */
   registering: { team: string; token: string; admitter: string };
   /** A confirmed referee's address, the played fixture whose report they owe, and the coming one whose booking they answer. */
@@ -74,10 +74,10 @@ export const ADMINISTRATOR_STATE = path.join(E2E_DIR, "administrator.json");
  * presses after it are client navigations the pop-up's route intercepts; called before the load, so it cannot be missed.
  */
 export function hydrated(page: Page): Promise<Request> {
-  const match = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
+  const spielPath = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
   return page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return match.test(url.pathname) && url.searchParams.has("_rsc");
+    return spielPath.test(url.pathname) && url.searchParams.has("_rsc");
   });
 }
 
@@ -124,10 +124,10 @@ export const test = base.extend<JourneyFixtures & JourneyOptions>({
   mover: ["", { option: true }],
   leaver: ["", { option: true }],
   applicants: [{ accepted: "", declined: "" }, { option: true }],
-  departing: [{ team: "", fixture: "" }, { option: true }],
+  departing: [{ team: "", spiel: "" }, { option: true }],
   entered: [{ team: "", colour: "" }, { option: true }],
   kaderPupil: ["", { option: true }],
-  contact: [{ address: "", team: "", fixture: "", pupil: "" }, { option: true }],
+  contact: [{ address: "", team: "", spiel: "", pupil: "" }, { option: true }],
   registering: [{ team: "", token: "", admitter: "" }, { option: true }],
   booked: [{ address: "", played: "", coming: "" }, { option: true }],
 

@@ -4,7 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { saisonsGetLanding } from "@/core/generated/client/sdk";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
-import { eventChipOf, flatMatchRowOf } from "@/features/spiele/blocks";
+import { eventChipOf, flatSpielRowOf } from "@/features/spiele/blocks";
 
 import type { FLLandingResponse, FLLandingSide } from "@/core/generated/client/types";
 import type { Place } from "@/kit/Podium";
@@ -56,8 +56,8 @@ export function stateOf(saison: LandingSaison): SaisonState {
     case "running":
       return {
         kind: "running",
-        last: saison.recent.map((spiel) => flatMatchRowOf(spiel)),
-        next: saison.upcoming.map((spiel) => flatMatchRowOf(spiel)),
+        last: saison.recent.map((spiel) => flatSpielRowOf(spiel)),
+        next: saison.upcoming.map((spiel) => flatSpielRowOf(spiel)),
       };
     case "decided": {
       const [first, second, third, fourth] = saison.podium;

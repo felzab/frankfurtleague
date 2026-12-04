@@ -94,19 +94,19 @@ function sideOf(team: FLSpielTeamFieldJoined | null, quelle: FLSpielQuelle | nul
 const sideName = (name: string | null): Words => (name === null ? COPY.spielplan.quelle.open : { record: name });
 
 /** A match by its two sides, as every page about one match is titled, its tab and a row leading to it alike. */
-export const matchName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
+export const spielName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
 
 /**
  * A match as the administration names it: by its two clubs, else by its number while a side is open, in the words the
  * administration's catalogue hands in, since a module a visitor's page reads may not import it.
  */
-export const adminMatchName = (
+export const adminSpielName = (
   { team1, team2, spiel_nr }: Pick<FLSpielJoined, "team1" | "team2" | "spiel_nr">,
   numbered: (nr: number) => Copy,
-): Copy => (team1 === null || team2 === null ? numbered(spiel_nr) : matchName(team1.name, team2.name));
+): Copy => (team1 === null || team2 === null ? numbered(spiel_nr) : spielName(team1.name, team2.name));
 
-/** The strip's title of a page about one match, named as `matchName` names it. */
-export const matchTitle = (team1: string | null, team2: string | null): PageTitle => ({
+/** The strip's title of a page about one match, named as `spielName` names it. */
+export const spielTitle = (team1: string | null, team2: string | null): PageTitle => ({
   route: "spiel",
   team1: sideName(team1),
   team2: sideName(team2),
@@ -190,7 +190,7 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
  * A match as a row of a matchday's list, the third-place match saying so before its date, since the final's tab holds it
  * beside the final.
  */
-export function matchRowOf(spiel: Listed): SpielRowProps & { id: string } {
+export function spielRowOf(spiel: Listed): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
   return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.saison.labelled(SERVER_COPY.saison.thirdPlace, when) : when);
 }
@@ -199,7 +199,7 @@ export function matchRowOf(spiel: Listed): SpielRowProps & { id: string } {
  * A match as a row of a flat list, which no matchday's head stands over: a knockout match names its round before its
  * date, the third-place match by its own name, and a group match names none.
  */
-export function flatMatchRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
+export function flatSpielRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
   const round = spiel.for_third_place
     ? SERVER_COPY.saison.thirdPlace
@@ -213,7 +213,7 @@ export function flatMatchRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase
  * A match under its own matchday's head, which names the third-place match; `linked` false where the public may not read
  * the season, whose match pages answer not found.
  */
-export function headedMatchOf(
+export function headedSpielOf(
   spiel: Listed & Pick<FLSpielJoined, "saison_phase"> & Spieltag,
   linked = true,
 ): {

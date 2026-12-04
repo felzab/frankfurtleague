@@ -10,7 +10,7 @@ import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
+import { eventChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
@@ -66,7 +66,7 @@ function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const due =
     marks === null || marks.stored || marks.phase === "locked" || spiel.sonderereignis !== null ? null : dayIn(new Date(marks.due_at));
   const owed = due === null ? null : marks?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  return COPY.shared.line([matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
+  return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {

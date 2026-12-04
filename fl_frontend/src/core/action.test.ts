@@ -417,7 +417,7 @@ describe("a refused field's box", () => {
 describe("a refusal naming several faults", () => {
   const { field } = COPY.shared;
   const { stale } = COPY.shared.failure;
-  const Fixture = z.object({ spielort: z.string().optional(), date: z.string().optional(), media: z.boolean().optional() });
+  const Spiel = z.object({ spielort: z.string().optional(), date: z.string().optional(), media: z.boolean().optional() });
   const at = (kind: string, path: FLRefusedField["path"], ctx: FLRefusedField["ctx"] = {}): FLRefusedField => ({ in: "body", kind, ctx, path });
 
   /** A save showing `boxes` that the backend refuses with `code`, naming `faults`. */
@@ -425,7 +425,7 @@ describe("a refusal naming several faults", () => {
     action({
       lane: "admin",
       name: "saveFixture",
-      input: Fixture,
+      input: Spiel,
       boxes,
       run: async () => {
         await sends("PUT", refusal(code, { fields: faults }));

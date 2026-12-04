@@ -68,7 +68,7 @@ const timeline = tv({
   variants: {
     // The line hands its match columns through each checkpoint to its match's box, so every score and side stands at
     // one x down the line.
-    matches: {
+    spiele: {
       true: {
         // The line is the container picking the rows' form, since a part handing columns on is never one, so a match's
         // box takes the one-line row from 39.5 rem; the gap is the rows' own, since a subgrid's cells stretch where two differ.
@@ -83,7 +83,7 @@ const timeline = tv({
 
 /** Things in their order along one dotted line, a checkpoint for each. */
 export function Timeline({ label, items }: { label: Copy; items: readonly Checkpoint[] }) {
-  const slots = timeline({ matches: items.some((item) => item.spiel !== undefined) });
+  const slots = timeline({ spiele: items.some((item) => item.spiel !== undefined) });
   return (
     <ol
       aria-label={label}
@@ -109,7 +109,7 @@ export function Timeline({ label, items }: { label: Copy; items: readonly Checkp
             </div>
             {item.spiel !== undefined && (
               <SpielList
-                matches={[item.spiel]}
+                spiele={[item.spiel]}
                 columns="outer"
               />
             )}

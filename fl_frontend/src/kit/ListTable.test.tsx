@@ -9,7 +9,7 @@ import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Filters } from "./Filters";
-import { ListMatches, ListQueryScope, ListSearchField, ListTable, ListTiles } from "./ListTable";
+import { ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 
 import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
@@ -281,7 +281,7 @@ describe("a list searched in its address", () => {
 });
 
 /** A match card of the Spielsuche: its row, and the words beyond its two clubs a visitor finds it by. */
-const match = (id: string, team1: string, team2: string, words: string) => ({
+const spiel = (id: string, team1: string, team2: string, words: string) => ({
   row: {
     id,
     href: `/saisons/2027/spiele/${id}` as const,
@@ -297,11 +297,8 @@ describe("the Spielsuche's matches", () => {
   it("finds a match by any of its words, and says so in the list's words where none holds them", async () => {
     render(
       <Searched>
-        <ListMatches
-          matches={[
-            match("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"),
-            match("s2", "Birke", "Linde", "Kunstrasen Eichenhain"),
-          ]}
+        <ListSpiele
+          spiele={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
           empty={{ kind: "none", plural: COPY.page.spiele }}
         />
       </Searched>,

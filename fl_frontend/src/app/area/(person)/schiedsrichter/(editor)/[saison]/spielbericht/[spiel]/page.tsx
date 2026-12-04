@@ -12,7 +12,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { eventChipOf, matchName, matchTitle } from "@/features/spiele/blocks";
+import { eventChipOf, spielName, spielTitle } from "@/features/spiele/blocks";
 import { spielerName } from "@/features/spieler/spielerName";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -61,12 +61,12 @@ const findIn = async (params: Props["params"]) => {
 };
 
 const titleOf = ({ spiel }: FLSpielberichtSchiedsrichterResponse): PageTitle =>
-  matchTitle(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
+  spielTitle(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findIn(params), async (found) =>
     pageMetadata(ROUTES.schiedsrichterSpielbericht, address(await params), {
-      title: found === "unbooked" ? COPY.spielplan.spielbericht : matchName(found.spiel.team1?.name ?? null, found.spiel.team2?.name ?? null),
+      title: found === "unbooked" ? COPY.spielplan.spielbericht : spielName(found.spiel.team1?.name ?? null, found.spiel.team2?.name ?? null),
     }),
   );
 }
