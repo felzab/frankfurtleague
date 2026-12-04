@@ -116,8 +116,9 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
     (`fl_frontend/src/core/emailAddress.ts :: isDeliverableAddress`, read by
     `fl_frontend/src/kit/TextField.tsx :: judgeOf` and the sign-in form's schema);
   - the code sign-in's limits (`fl_frontend/src/core/signInGate.ts :: mayReceiveSignIn`, the
-    per-address counts under `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), and a
-    right code typed in a browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
+    per-address count of mails asked under
+    `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), and a right code typed in a
+    browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
     (`fl_frontend/src/core/auth/library.ts :: askedHere`).
 - **A mailbox past the forms' bound is mailed nothing, and nobody is refused.** Once a mailbox holds
   three unanswered links of the season
@@ -197,7 +198,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       is, the transports the device reports, when each was set up and any name the holder gives one,
       never a private key (`fl_frontend/src/core/auth/library.ts` configures the store); they go
       with the grant, and within the hour of the address holding none;
-    - the per-address mail count, under a keyed hash;
+    - the per-address count of mails asked, under a keyed hash;
     - an address change's two addresses, until it ends and its sign-in account has moved.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
     owner alone, of a holder's; every holder by mail, its old address and its new one masked.
@@ -453,7 +454,7 @@ bound's conditions follow the table.
 | A sign-in account                            | An hour after no record holds it                                                          | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
 | An administrator's passkeys                  | The grant's removal or an erasure; at the latest an hour after no grant holds the address | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
 | A session                                    | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
-| A sign-in code; its address's mail count     | 10 minutes; an hour a counted mail                                                        | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
+| A sign-in code; an address's mails asked     | 10 minutes; an hour a mail asked                                                          | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
@@ -500,8 +501,8 @@ bound's conditions follow the table.
   until 1 hour unused, 24 at most, each judged on every read
   (`fl_frontend/src/core/sessionLifetimes.ts :: PERSON_LIFETIME`, `:: ADMIN_LIFETIME`). Its row goes
   later, by the TTL index on `expiresAt`.
-- **A sign-in code**'s row holds the address it was asked for in plain, and its address's mail count
-  is kept under a keyed hash.
+- **A sign-in code**'s row holds the address it was asked for in plain, and its address's count of
+  mails asked is kept under a keyed hash.
 - **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
