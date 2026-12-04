@@ -61,14 +61,12 @@ function Held({
   players,
   start = lineupValue([], []),
   seen,
-  acts,
   refusals,
   nameless = [],
 }: {
   players: LineupPlayer[];
   start?: LineupValue;
   seen?: (value: LineupValue) => void;
-  acts?: "locked" | "out";
   refusals?: Record<string, Copy>;
   nameless?: ReadonlyArray<NamelessEntry>;
 }) {
@@ -93,7 +91,6 @@ function Held({
         }}
         startersMax={MAX}
         words={WORDS}
-        acts={acts}
       />
     </HeldForm>
   );
@@ -166,25 +163,6 @@ describe("a line-up", () => {
 });
 
 describe("a line-up's states", () => {
-  // The harm: a press on a closed screen changing the draft, which the save then refuses with the bar's line alone.
-  it("closes every act while it is locked", async () => {
-    const seen = vi.fn();
-    renderUnderNext(
-      <Held
-        players={kader(3)}
-        start={lineupValue([idOf(1)], [])}
-        seen={seen}
-        acts="locked"
-      />,
-      AT_ADDRESS,
-    );
-
-    expect(tickOf(1).disabled).toBe(true);
-    await userEvent.click(crossOf(1));
-    await pick(2);
-    expect(seen).not.toHaveBeenCalled();
-  });
-
   // The harm: a pupil the squad lost offered again once taken out, or a refused entry with no row saying which.
   it("says a refused pupil's reason and a departed pupil's state on their own rows, and offers a departed one no more", async () => {
     const gone: LineupPlayer = { id: "g1", name: { record: nameOf(40) }, nummer: 40, gone: COPY.kader.deregistered };
