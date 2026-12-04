@@ -127,6 +127,17 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
       />,
     ];
   }
+  if (status === "declined") {
+    return [
+      <Link
+        key="list"
+        href={ROUTES.adminBewerbungen.path(saisonId)}
+        placement="button"
+        look="secondary"
+        label={COPY.shared.end.toBewerbungen}
+      />,
+    ];
+  }
   if (status !== "submitted") return [];
   const locked = lockedReason(saison.status, standing);
   return [
@@ -158,7 +169,8 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   ];
 }
 
-/** The acts in one scope, which an acceptance leaves holding „Zum Team“, where the focus goes once it is done. */
+/** The acts in one scope, which an acceptance leaves holding „Zum Team“ and a decline „Zu den Bewerbungen“, where the
+ * focus goes once it is done. */
 function scoped(acts: ReadonlyArray<ReactElement>) {
   return acts.length === 0 ? acts : [<ActScope key="acts">{acts}</ActScope>];
 }
