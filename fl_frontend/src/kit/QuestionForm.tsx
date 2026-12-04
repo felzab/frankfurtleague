@@ -35,22 +35,16 @@ export type AskedInput<Input> = {
 };
 
 /**
- * The act the question's final press runs on the read's input. One on the touch's fixed list, as an erasure is, asks
- * the touch and posts the address the page was drawn for as `holder`, the one account the server lets the touch answer
- * for; one off the list, as a withdrawal is, asks none.
+ * The act the question's final press runs: one on the touch's fixed list, as an erasure is, asks the touch for the one
+ * account `holder` names, and one off the list, as a withdrawal is, asks none.
  */
 type QuestionRun<Input> =
   | { touch: { holder: string }; run: (input: NoInfer<Input> & { holder: string }) => Promise<ActionAnswer> }
   | { touch?: never; run: (input: NoInfer<Input>) => Promise<ActionAnswer> };
 
 /**
- * A form that is a page's one act: its fields in a box, the act and its status line under them, no title but the page's.
- * The press sends the fields to `read`, whose answer is the question, worded from what it read, so the act is confirmed
- * over what it will reach: a question standing on data the form holds until the press. `read`'s refusal stands in the
- * form's line, no question asked. For an act on the touch's list, the question's final press closes it, asks the touch
- * and calls `run`, the form's press busy until it answers, a refusal in a toast (`ConfirmDialog`); an act off the list
- * runs inside the question instead, a refusal standing in the question's line. A done act empties the boxes and names
- * itself in the question's toast, its answer's `note`.
+ * A form that is a page's one act, whose press asks a question worded from what `read` read, so the act is confirmed
+ * over what it will reach rather than over what the form held.
  */
 export function QuestionForm<Input>(
   props: {
@@ -59,7 +53,7 @@ export function QuestionForm<Input>(
     /** The press's and the question's button alike. */
     tone: ConfirmWords["tone"];
     read: (formData: FormData) => Promise<ActionAnswer<AskedInput<Input>>>;
-    /** What the browser's pass holds the fields to: `read`'s lane's rules, read on the server (`boxRulesOf`). */
+    /** What the browser's pass holds the fields to: `read`'s lane's rules, read on the server. */
     rules: BoxRules;
     /** The form's fields, the kit's, each with its `name`. */
     children: ReactNode;
@@ -116,8 +110,8 @@ export function QuestionForm<Input>(
           />
         </FormFooter>
       </HeldForm>
-      {/* Mounted closed from the first render, the sign-in client's chunk with it (`usePasskeyTouch`): one mounted only
-          once asked would mount open, and a remount closes the question it opens (`useOpenUntilHidden`). */}
+      {/* Mounted closed from the first render, since one mounted only once asked would mount open, and a remount closes
+          the question it opens. */}
       <ConfirmDialog
         question={
           asked === null
