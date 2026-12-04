@@ -543,9 +543,9 @@ bound's conditions follow the table.
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
   (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
-  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, what is kept and how to
-  object. A lift mails nobody
-  (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
+  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, that the ban outlasts
+  an erasure of the person's other data, where to ask for a copy or a deletion, and how to object. A
+  lift mails nobody (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
 - **One deletion notice tells its person once a confirmed account or application is deleted**,
   whoever caused it, save a person's own deletion of their account, which the page that made it
   confirms (`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor` owes the notice for every
