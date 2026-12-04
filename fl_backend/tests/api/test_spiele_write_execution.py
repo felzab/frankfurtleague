@@ -8,7 +8,6 @@ import pytest
 from bson import ObjectId
 from pydantic import BaseModel
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
@@ -34,12 +33,11 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
 from app.core.exceptions import APIError
-from app.core.transactions import transaction_session
 from tests import documents
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.erasure import erased
 from tests.handles import wired
-from tests.isolation import InterleavedCollection, RowsThenTheRival, outcome_of, refused_code
+from tests.isolation import InterleavedCollection, outcome_of, refused_code
 from tests.spiel_saves import (
     ALPHA,
     BETA,
@@ -241,9 +239,8 @@ def one_spielort_twice() -> list[dict[str, Any]]:
     return [{**held, "spielort": spielort, "sonderereignis": "abgebrochen"}, {**filling, "spielort": spielort}]
 
 
-# What only one of the two answers carries: the save's count of writes, and the preview's parties the Spielbestätigung
-# pass would mail.
-SAVE_ONLY = frozenset({"version", "recipients"})
+# The save's own bookkeeping, which neither a pure model nor a preview carries: the count of writes it raises.
+SAVE_ONLY = frozenset({"version"})
 
 
 def but_its_bookkeeping(stored: Any) -> Any:
@@ -641,79 +638,6 @@ class TestTheEligibilityRefusalIsReachedThroughTheRoute:
 
 # Ahead of the group fixtures' day, so a notice about their slot is still owed.
 BEFORE_THE_GRUPPE_DAY = datetime(2026, 3, 5, 12, tzinfo=clock.GERMANY)
-
-
-class SpielbestaetigungenThenARival(InterleavedCollection):
-    """The Spielbestätigungen, a rival committing once just after their first read: before whatever the caller reads next."""
-
-    def find(self, *args: Any, **kwargs: Any) -> RowsThenTheRival:
-        return RowsThenTheRival(self._collection.find(*args, **kwargs), self.run_the_rival)
-
-
-class TestTheDryRunNamesWhomThePassWouldMail:
-    """Gamma against Delta on the group day, its referee booked, all three asked; the save moves the kick-off."""
-
-    @staticmethod
-    async def ask_every_party(database: AsyncDatabase) -> None:
-        filling = await database[Collection.SPIELE].find_one({"_id": FILLING})
-        assert filling is not None
-        parties = [
-            {"kind": "team", "team_id": GAMMA},
-            {"kind": "team", "team_id": DELTA},
-            {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
-        ]
-        await database[Collection.SPIELBESTAETIGUNGEN].insert_many(
-            [documents.spielbestaetigung_document(filling, party=party, asked_at="2026-03-01") for party in parties]
-        )
-        # Each club through a confirmed seat, as the pass mails a club: one holding none is told nothing.
-        for team_id, first_name in ((GAMMA, "Gisela"), (DELTA, "Dario")):
-            seat = documents.kontaktperson_document(first_name, confirmed_at="2026-03-01")
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"team_id": team_id}, {"$set": {"kontakte": documents.kontakte_document(trainer=seat)}}
-            )
-
-    @staticmethod
-    def spiele() -> list[dict[str, Any]]:
-        held, filling = an_unbooked_spieltag()
-        return [held, {**filling, "schiedsrichter": assignment(SCHIEDSRICHTER)}]
-
-    async def test_a_party_an_austritt_already_ends_is_not_named(self, mongo_replica_set_url: str):
-        """Gamma left before the day, so the pass told the referee of the exit, and judged on the exits this save names nobody."""
-
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=self.spiele()) as (database, client):
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"team_id": GAMMA}, {"$set": {"austritt": {**GAMMA_AUSTRITT, "date": "2026-03-10"}}}
-            )
-            await self.ask_every_party(database)
-            spiel_data = await payload_for(database, FILLING, time="19:30:00")
-
-            preview = await call_patch(database, client, FILLING, spiel_data, dry_run=True, now=BEFORE_THE_GRUPPE_DAY)
-
-        assert preview.recipients == []
-
-    async def test_a_schiedsrichter_erased_between_the_rows_and_the_names_is_named_as_the_rows_stood(self, mongo_replica_set_url: str):
-        """The erasure lands between the reads of the rows and of the names, which read at two moments would fail the dry run whole."""
-
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=self.spiele()) as (database, client):
-            await self.ask_every_party(database)
-            spiel_data = await payload_for(database, FILLING, time="19:30:00")
-
-            async def delete_both(session: AsyncClientSession) -> None:
-                await database[Collection.SPIELBESTAETIGUNGEN].delete_many({"party.schiedsrichter_id": SCHIEDSRICHTER}, session=session)
-                await database[Collection.SCHIEDSRICHTER].delete_one({"_id": SCHIEDSRICHTER}, session=session)
-
-            async def erase_the_schiedsrichter() -> None:
-                async with transaction_session(client) as session:
-                    await session.with_transaction(delete_both)
-
-            rows = SpielbestaetigungenThenARival(database[Collection.SPIELBESTAETIGUNGEN], erase_the_schiedsrichter)
-            preview = await call_patch(database, client, FILLING, spiel_data, dry_run=True, now=BEFORE_THE_GRUPPE_DAY, spielbestaetigungen=rows)
-            left = await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER})
-
-        # The erasure committed before the names were read, and the dry run still names every party its rows reached.
-        assert left == 0
-        assert preview.recipients is not None
-        assert sorted(party.name for party in preview.recipients) == ["A. Referee", "Delta", "Gamma"]
 
 
 class TestTheLogTellsAnErgebnisFromARedating:

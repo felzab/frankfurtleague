@@ -220,8 +220,8 @@ async def test_a_knockout_spiel_offers_every_team_of_the_saison_in_german_order_
     ]
 
 
-async def test_a_standing_vorschlag_serves_its_row_and_whom_each_act_mails_as_the_uebersicht_does(mongo_replica_set_url: str):
-    """An id or a recipient served otherwise than the Übersicht serves it sends an act to another row or names a mail never sent."""
+async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_replica_set_url: str):
+    """An id served otherwise than the Übersicht serves it sends an act to another row."""
 
     spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
     vorschlag = {"date": "2026-05-09", "time": "16:00:00"}
@@ -238,7 +238,6 @@ async def test_a_standing_vorschlag_serves_its_row_and_whom_each_act_mails_as_th
             spiel, party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}, deadline="2026-04-29", asked_at=ASKED
         ),
     ]
-    seat = documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))
     now = clock.german_instant("2026-04-27", "12:00:00")
 
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
@@ -247,7 +246,7 @@ async def test_a_standing_vorschlag_serves_its_row_and_whom_each_act_mails_as_th
         await database[Collection.SAISON_TEAMS].insert_many(
             [
                 documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"),
-                documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET", kontakte=seat),
+                documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET"),
             ]
         )
         await database[Collection.SCHIEDSRICHTER].insert_one(
@@ -269,16 +268,8 @@ async def test_a_standing_vorschlag_serves_its_row_and_whom_each_act_mails_as_th
     vorschlag_open = served[AWAY].vorschlag_open
 
     assert vorschlag_open is not None
-    assert (served[AWAY].id, vorschlag_open.vorschlag, vorschlag_open.adoption_recipients, vorschlag_open.discard_recipients) == (
-        uebersicht.spielbestaetigung_id,
-        uebersicht.vorschlag,
-        uebersicht.adoption_recipients,
-        uebersicht.discard_recipients,
-    )
+    assert (served[AWAY].id, vorschlag_open.vorschlag) == (uebersicht.spielbestaetigung_id, uebersicht.vorschlag)
     assert served[AWAY].id == proposing["_id"]
-    # The home club holds no confirmed seat, so an adoption reaches the proposer and the referee, and a discard the proposer.
-    assert [recipient.name for recipient in vorschlag_open.adoption_recipients] == ["Beta", "Anna Körner"]
-    assert [recipient.name for recipient in vorschlag_open.discard_recipients] == ["Beta"]
     # Both clubs have answered, so the referee's row alone takes an answer.
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {
         AWAY: (True, False),

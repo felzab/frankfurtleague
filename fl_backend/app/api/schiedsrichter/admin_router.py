@@ -27,7 +27,6 @@ from app.api.schiedsrichter.services import (
     INVITE_FIELDS,
     build_unplayed_assignment_filter,
     compose_admin,
-    compose_admin_editor,
     compose_correction_update,
     compose_entry,
     compose_mint_update,
@@ -119,7 +118,7 @@ async def get_schiedsrichter_by_id(
     schiedsrichter_raw = await pull_one_from_db(collection=schiedsrichter_collection, db_filter={"_id": schiedsrichter_id})
 
     return FLSchiedsrichterSingleResponse(
-        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin_editor(schiedsrichter_raw, today=today)),
+        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
         delivery=await delivery_of(
             outbox_collection=outbox_collection,
             reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),

@@ -814,47 +814,6 @@ class TestASaveFromAnEditorOpenedBeforeTheDecline:
         assert (outcome, stored["schiedsrichter"], stored["note"]) == (Code.VERSION_STALE, None, "Flutlicht")
 
 
-# As the dry run serves each party: by the name its own record holds, a club's season row and a referee's.
-TEAM1_PARTY, TEAM2_PARTY, OTTOS = (
-    {"kind": "team", "team_id": str(TEAM1), "name": "Adler"},
-    {"kind": "team", "team_id": str(TEAM2), "name": "Biber"},
-    {"kind": "schiedsrichter", "schiedsrichter_id": str(SCHIEDSRICHTER), "name": SCHIEDSRICHTER_NAME},
-)
-
-
-class TestTheDryRunNamesWhomTheSaveHasThePassMail:
-    """The match editor's warning reads the dry run's `recipients`: a copy of the pass's rules on the page would drift from them."""
-
-    async def test_a_move_s_dry_run_names_every_party_asked(self, mongo_replica_set_url: str):
-        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
-            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time="19:30:00"), dry_run=True, now=NOW)
-            stored = await spiel_now(database)
-
-        assert preview.recipients is not None
-        assert sorted((party.model_dump() for party in preview.recipients), key=str) == sorted([TEAM1_PARTY, TEAM2_PARTY, OTTOS], key=str)
-        assert stored["time"] == TIME, "the dry run wrote the fixture"
-
-    async def test_a_team_holding_no_confirmed_seat_is_not_named(self, mongo_replica_set_url: str):
-        """The pass mails a club through its confirmed seats alone: named here, the question would promise a mail never sent."""
-
-        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
-            await database[Collection.SAISON_TEAMS].update_one({"team_id": TEAM2}, {"$set": {"kontakte": documents.kontakte_document()}})
-            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time="19:30:00"), dry_run=True, now=NOW)
-
-        assert preview.recipients is not None
-        assert sorted((party.model_dump() for party in preview.recipients), key=str) == sorted([TEAM1_PARTY, OTTOS], key=str)
-
-    async def test_a_party_no_read_of_the_editor_holds_is_named_by_its_own_record(self, mongo_replica_set_url: str):
-        """A referee retired since their booking, whom this save takes off and mails, is named though no list of the editor holds them."""
-
-        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-20"}})
-            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, schiedsrichter=None), dry_run=True, now=NOW)
-
-        assert preview.recipients is not None
-        assert [party.model_dump() for party in preview.recipients] == [OTTOS]
-
-
 class TestARowAnswersOnlyToItsOwnSchiedsrichter:
     """Holding the referee Funktion, and answering a row it does not name."""
 

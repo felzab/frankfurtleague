@@ -10,7 +10,6 @@ from app.api.spielbestaetigungen.services import (
     compose_ansetzung,
     compose_spielbestaetigung,
     notice_owed,
-    parties_told_of_the_change,
     reason_to_close,
     request_is_due,
     team_state_of,
@@ -255,34 +254,6 @@ class TestANoticeIsAboutASlotStillToCome:
         # The premise: the close shuts the row for the referee change, not the move.
         assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=ANPFIFF) == "schiedsrichter_switched"
         assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=ANPFIFF) is False
-
-
-class TestASaveNamesOnlyThoseItsOwnChangeTells:
-    def test_a_second_move_before_the_pass_names_nobody_the_first_already_tells(self):
-        """The pass sends one notice per row, so a row the first move closes is that move's mail and a second save names it no more."""
-
-        asked = [row(TEAM, asked_at=TODAY)]
-        first, second = spiel(time="19:00:00"), spiel(time="20:00:00")
-
-        told = [
-            parties_told_of_the_change(rows=asked, stored=stored, changed=changed, stored_austritte={}, changed_austritte={}, now=NOW)
-            for stored, changed in ((spiel(), first), (first, second))
-        ]
-
-        assert told == [[TEAM], []]
-
-    def test_an_asked_move_names_the_discarded_team_its_request_tells(self):
-        """The mint asks the discarded club about the new slot, naming the slot left: a mail of the move, so the question names it."""
-
-        opponent = {"kind": "team", "team_id": BETA}
-        rows = [DISCARDED, row(opponent, asked_at=TODAY)]
-        moved = spiel(time="19:00:00")
-
-        told = parties_told_of_the_change(rows=rows, stored=spiel(), changed=moved, stored_austritte={}, changed_austritte={}, now=NOW)
-
-        # The premise: the mint asks about the new slot, so neither row is the close step's to tell.
-        assert all(asked_with_its_move(row=held, spiel=moved, austritte={}, now=NOW) for held in rows)
-        assert told == [TEAM, opponent]
 
 
 class TestATeamsPagesDropARowItsSpielDecided:
