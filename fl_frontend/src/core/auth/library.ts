@@ -141,9 +141,8 @@ const CODE_ASKED_COOKIE = "code_asked";
 const ASKED_CLAIM = "asked";
 
 /**
- * The address a code was asked for, as the cookie carries it: keyed, since an address is guessable, and over the
- * cookie's own name ahead of it, since the counters' rows key the bare address with the session cookie's own
- * construction, and handing that digest to any browser that asks would sign posted text for whoever posts it.
+ * Keyed, since an address is guessable, and over the cookie's own name, since the session cookie signs its bare token
+ * under the same key, so a bare digest handed to any browser that asks would sign a token posted as the address.
  */
 async function askedDigest(email: string, secret: string): Promise<string> {
   return makeSignature(`${CODE_ASKED_COOKIE}:${asSignInIdentifier(email)}`, secret);
