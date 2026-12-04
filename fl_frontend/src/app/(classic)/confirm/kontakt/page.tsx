@@ -55,7 +55,7 @@ const seatsOf = ({ seat, also_seat: also }: SeatView) => (also === null ? [seat]
  */
 const standsFor = (view: SeatView): Fact[] => [
   ...(view.record === "saison" ? [{ label: COPY.shared.facts.team, value: { record: view.schule } }] : []),
-  { label: COPY.shared.saison, value: COPY.shared.saisonName(view.saison_id) },
+  { label: COPY.shared.saison, value: { record: view.saison_id } },
   { label: SERVER_COPY.mail.bewerbung.registeredAs, value: COPY.team.seatsHeld(seatsOf(view)) },
 ];
 
