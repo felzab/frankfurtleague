@@ -19,13 +19,6 @@ export type PasskeyRow = {
   readonly thisDevice: boolean;
 };
 
-/** A stamp the adapter answered, a `Date` or its ISO text, or `null` where it holds none it can read. */
-function dateOf(stamp: unknown): Date | null {
-  if (!(stamp instanceof Date) && typeof stamp !== "string") return null;
-  const date = new Date(stamp);
-  return Number.isFinite(date.getTime()) ? date : null;
-}
-
 /**
  * The administrator's passkeys, oldest first, so a row keeps its place when another is added or renamed. Compared with the
  * session's credential on the server, so the credential id the session recorded never reaches the page.
@@ -36,15 +29,11 @@ export async function heldPasskeysOf(served: {
 }): Promise<PasskeyRow[]> {
   const held = await passkeysOf(served.user.id);
   return held
-    .map((row) => ({
-      row,
-      created: dateOf(row.createdAt) ?? new Date(0),
-    }))
-    .sort((a, b) => a.created.getTime() - b.created.getTime())
-    .map(({ row, created }): PasskeyRow => ({
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map((row): PasskeyRow => ({
       id: row.id,
       name: row.name ?? getAuthenticatorName(row.aaguid) ?? COPY.shared.passkey,
-      dates: ACCOUNT_COPY.passkeys.dates(created),
+      dates: ACCOUNT_COPY.passkeys.dates(row.createdAt),
       thisDevice: served.session.passkeyCredentialId === row.credentialID,
     }));
 }
