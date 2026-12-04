@@ -167,7 +167,7 @@ export const ADMIN_COPY = catalogue({
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
     replaceConsequence: (incoming: Words, outgoing: Words, gruppe: string) =>
-      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele von ${textOf(outgoing)}, der Kader von ${textOf(outgoing)} wird ausgetragen.`,
+      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele, die ${SPIELER} von ${textOf(outgoing)} werden ausgetragen.`,
 
     /** A team's registration link as its row states it. */
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
@@ -220,11 +220,8 @@ export const ADMIN_COPY = catalogue({
     notAsked: "Noch nicht angefragt",
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
-    /** A save voiding later matches' results, which it asks before. */
-    voids: (spiele: readonly number[]) =>
-      spiele.length === 1
-        ? `Das Ergebnis von ${spieleNamed(spiele)} wird gelöscht.`
-        : `Die Ergebnisse von ${spieleNamed(spiele)} werden gelöscht.`,
+    /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
+    voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
   },
 
   bewerbung: {
