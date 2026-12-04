@@ -55,11 +55,11 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 
 ## Every sentence passes the one test
 
-**If the sentence were deleted, would the reader do something wrong?** If not, delete it. Copy says
-what is so or what to expect, never why it is so, how to repair it or how the system works. A shared
-string replaces a detailed one wherever it can, and one sentence serves every place that means the
-same thing. A reason stands on its own only where the reader would not think of it and can act on
-it, in as few words as say it.
+**If the sentence were deleted, would the reader do something wrong?** If not, delete it, in the
+administration's strings most of all. Copy says what is so or what to expect, never why it is so,
+how to repair it or how the system works. A shared string replaces a detailed one wherever it can,
+and one sentence serves every place that means the same thing. A reason stands on its own only where
+the reader would not think of it and can act on it, in as few words as say it.
 
 ## The voice is plain and says du
 
