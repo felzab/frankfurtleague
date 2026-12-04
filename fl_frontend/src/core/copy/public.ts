@@ -24,7 +24,7 @@ export const PUBLIC_COPY = catalogue({
     seatCovered: "Übernimmt die Trainerin oder der Trainer.",
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",
-    trikotSetDescription: "Zum Beispiel 15\u00A0rote Trikots",
+    trikotSetDescription: "Anzahl und Farbe",
     goodSpielerDescription: "Aktiv, mindestens Verbandsliga",
     wunschgegnerDescription: `Für den ${spieltagName(1)}`,
     /** The sentence above the submit, around the privacy notice's link. */
