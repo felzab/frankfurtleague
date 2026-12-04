@@ -12,13 +12,15 @@ import { expectLandedAt, signInWithCode } from "./support/signIn";
 import type { Locator, Page } from "@playwright/test";
 
 /**
- * A booking to answer in the Übersicht's „Termine“ card, by the link its name is: the row is the kit's, which holds its
- * acts beside the link and carries no role of its own.
+ * A booking to answer in the Übersicht's „Termine“ card, by the link its name is and its „Zusagen“: the row carries no
+ * role of its own, so it is the innermost element holding both, the last of them in the document's order.
  */
 function bookingRow(page: Page, game: string): Locator {
   return box(page, "Termine")
-    .locator("[data-kit-row]")
-    .filter({ has: page.getByRole("link", { name: game, exact: true }) });
+    .locator("*")
+    .filter({ has: page.getByRole("link", { name: game, exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Zusagen", exact: true }) })
+    .last();
 }
 
 /**

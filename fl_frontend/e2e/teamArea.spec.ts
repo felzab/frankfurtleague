@@ -54,8 +54,13 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(box(page, "Registrierungen").getByText(pupil, { exact: true })).toBeVisible();
 
   // „Zusagen“ acts at once: its toast, and the answered date leaves the box. A card row carries no role, so the row is
-  // the kit's marked one holding the fixture's link.
-  const agree = spielbestaetigungen.locator("[data-kit-row]").filter({ has: fixtureLink }).getByRole("button", { name: "Zusagen" });
+  // the innermost element holding both the fixture's link and a „Zusagen“, the last of them in the document's order.
+  const agree = spielbestaetigungen
+    .locator("*")
+    .filter({ has: fixtureLink })
+    .filter({ has: page.getByRole("button", { name: "Zusagen" }) })
+    .last()
+    .getByRole("button", { name: "Zusagen" });
   await agree.click();
   await expect(toast(page, "Zugesagt")).toBeVisible();
   await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toHaveCount(0);

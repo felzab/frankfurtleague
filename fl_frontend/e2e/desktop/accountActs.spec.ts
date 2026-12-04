@@ -1,19 +1,20 @@
 /**
- * E2E · a person's account acts, under each project: the address change through its two mailed links, the address on
- * file asked first, then the new mailbox; then the deletion through its mailed link, opened signed out and carried
- * through the sign-in, its action leading to the page that needs no session. Before them „Alle anderen abmelden“ with a
- * second device, whose cookie no person would see still admitted. Konto's steps are named by the words Konto's pages
- * are built to. A person is offered no passkey, so none of these acts asks the touch.
+ * E2E · a person's account acts through their mailed links: the address change through its two, the address on file
+ * asked first, then the new mailbox; then the deletion through its own, opened signed out and carried through the
+ * sign-in, its action leading to the page that needs no session. Konto's steps are named by the words Konto's pages are
+ * built to. A person is offered no passkey, so none of these acts asks the touch. Desktop alone: the server produces the
+ * cookies, the done pages and the mail these assert whatever the engine, and a phone journey walks a question as the
+ * deletion asks one.
  *
- * Each journey signs in as a person of its own, the project's `twoDevices`, `mover` and `leaver`, whom no other journey
- * signs in as: each writes what another would read, the sessions it ends, the records it moves, the account it erases.
+ * Each journey signs in as a person of its own, `mover` and `leaver`, whom no other journey signs in as: each writes what
+ * another would read, the records it moves, the account it erases.
  */
 import { expect } from "@playwright/test";
 
-import { enteredQuestion, typeInto } from "./support/controls";
-import { test } from "./support/journey";
-import { filedMessages, mailedLink } from "./support/mailSink";
-import { expectAccountPageOf, expectLandedAt, PERSON_LANDING, sessionCookies, signInWithCode, signInWithCodeHere } from "./support/signIn";
+import { enteredQuestion, typeInto } from "../support/controls";
+import { test } from "../support/journey";
+import { filedMessages, mailedLink } from "../support/mailSink";
+import { expectAccountPageOf, expectLandedAt, PERSON_LANDING, sessionCookies, signInWithCode, signInWithCodeHere } from "../support/signIn";
 
 import type { Page } from "@playwright/test";
 
@@ -22,27 +23,6 @@ async function signIn(page: Page, address: string): Promise<void> {
   await signInWithCode(page, address);
   await expectLandedAt(page, PERSON_LANDING);
 }
-
-test("„Alle anderen abmelden“ ends a second device's session and keeps this one", async ({ page, secondDevice, baseURL, twoDevices }) => {
-  await signIn(secondDevice, twoDevices);
-  await signIn(page, twoDevices);
-
-  // „Alle anderen abmelden“ asks first, then ends the other device's session and keeps this one.
-  await page.goto("/account/security");
-  // Both sessions alive before the press, so the press is seen ending one rather than finding one already gone.
-  await expect(page.getByRole("main").getByText("Du bist auf 2 Geräten angemeldet.")).toBeVisible();
-  await page.getByRole("button", { name: "Alle anderen abmelden" }).click();
-  await (await enteredQuestion(page, "Alle anderen abmelden?")).getByRole("button", { name: "Abmelden" }).click();
-  // The press's end: the count names this device alone, where it named two before.
-  await expect(page.getByRole("main").getByText("Du bist auf 1 Gerät angemeldet.")).toBeVisible();
-  // The page's own guard sends the ended session to the sign-in. Judged on the whole path, since `/account/signin`
-  // itself ends in `/signin`.
-  await secondDevice.goto("/account/signin");
-  await expect(secondDevice).toHaveURL((url) => url.pathname === "/signin");
-  expect(await sessionCookies(secondDevice.context(), baseURL), "the other device still holds its ended session's cookie").toEqual([]);
-  await page.goto("/account/signin");
-  await expect(page).toHaveURL((url) => url.pathname === "/account/signin");
-});
 
 test("a person changes their address: the address on file confirms first, then the new mailbox", async ({ page, context, mover }) => {
   // A mailbox of their own the change moves them to.

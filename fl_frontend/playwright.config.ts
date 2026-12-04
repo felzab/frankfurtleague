@@ -33,28 +33,25 @@ const BASE_URL = "http://localhost:3000";
  * The passkey ceremonies are desktop's alone. Playwright's WebKit has no WebAuthn of its own and
  * supplies `PublicKeyCredential` as a plain object, which `@simplewebauthn/browser`'s support check
  * refuses before any ceremony starts, so a phone passkey journey would test Playwright's stand-in
- * rather than WebKit. The phone follows an administrator's mailed code as far as the passkey card, and
- * reads the Verwaltung under the session the `administrator` project below sets up in Chromium.
+ * rather than WebKit. The phone reads the Verwaltung under the session the `administrator` project
+ * below sets up in Chromium.
  */
 const EVERY_PROJECT = "e2e/*.spec.ts";
 
-/** What a project's journeys type into the forms themselves: a new school, and the kit colour the editor saves. */
-type Typed = { accepted: string; colour: string };
+/** The desktop project's people, clubs and fixtures, as the seed writes them. */
+const DESKTOP = PEOPLE.projects.desktop;
+
+/** The options the desktop project's own journeys alone read. */
+type DesktopOnly = "administrator" | "mover" | "leaver" | "departing" | "entered" | "kaderPupil";
 
 /**
- * A project's options: its people, clubs, fixtures and link as the seed writes them, beside what its journeys type. The
- * seat journey's school is the desktop project's alone, as that journey is.
+ * The options of the journeys both projects run: a project's people, clubs, fixtures and link as the seed writes them,
+ * beside the new school its applicant journey types.
  */
-function optionsOf(project: typeof PEOPLE.projects.desktop, { accepted, colour }: Typed): Omit<JourneyOptions, "objected"> {
+function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): Omit<JourneyOptions, DesktopOnly> {
   return {
-    administrator: project.administrator,
     twoDevices: project.twoDevices.address,
-    mover: project.mover.address,
-    leaver: project.leaver.address,
     applicants: { accepted, declined: project.applicants.declined },
-    departing: project.departing,
-    entered: { team: project.entered.team, colour },
-    kaderPupil: project.kaderPupil,
     contact: {
       address: project.contact.trainer.address,
       team: project.contact.team,
@@ -98,8 +95,13 @@ export default defineConfig<JourneyOptions>({
       testMatch: [EVERY_PROJECT, "desktop/**/*.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
-        ...optionsOf(PEOPLE.projects.desktop, { accepted: "Zeder", colour: "Grau" }),
-        objected: "Buche",
+        ...optionsOf(DESKTOP, "Zeder"),
+        administrator: DESKTOP.administrator,
+        mover: DESKTOP.mover.address,
+        leaver: DESKTOP.leaver.address,
+        departing: DESKTOP.departing,
+        entered: { team: DESKTOP.entered.team, colour: "Grau" },
+        kaderPupil: DESKTOP.kaderPupil,
       },
     },
     {
@@ -111,7 +113,7 @@ export default defineConfig<JourneyOptions>({
         ...devices["iPhone 17"],
         // Playwright starts Windows WebKit without accelerated compositing, under which a view transition crashes it.
         launchOptions: { ignoreDefaultArgs: ["--disable-accelerated-compositing"] },
-        ...optionsOf(PEOPLE.projects.phone, { accepted: "Tanne", colour: "Bordeaux" }),
+        ...optionsOf(PEOPLE.projects.phone, "Tanne"),
       },
     },
     // Its cases wait for the scheduler's first pass themselves, so CI's desktop leg runs it beside `desktop`.

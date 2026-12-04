@@ -16,27 +16,28 @@ import { standInForTurnstile } from "./turnstileStandIn";
 import type { Browser, BrowserContext, BrowserContextOptions, Page, Request } from "@playwright/test";
 
 export type JourneyOptions = {
-  /** An administrator's grant. */
+  /** An administrator's grant, whose passkey the desktop project sets up. */
   administrator: string;
-  /** A referee's address the account acts sign in as on two devices, and then end the other device's session. */
+  /** A referee's address that signs in on two devices, and then ends the other device's session. */
   twoDevices: string;
-  /** A referee's address the account acts move to a new mailbox. */
+  /** A referee's address the account acts move to a new mailbox: desktop's alone, as those journeys are. */
   mover: string;
-  /** A referee's address the account acts delete. */
+  /** A referee's address the account acts delete: desktop's alone, as those journeys are. */
   leaver: string;
   /** The schools the applicant's journeys apply as, one per way an application ends. `declined` is a club the form lists. */
   applicants: { accepted: string; declined: string };
-  /** The school the seat journey applies as, whose Stellvertretung objects: desktop's alone, as that journey is. */
-  objected: string;
-  /** The club the Austritt takes out of the running season, and the fixture its one opponent with a contact is told of. */
+  /**
+   * The club the Austritt takes out of the running season, and the fixture its one opponent with a contact is told of:
+   * desktop's alone, as that journey is.
+   */
   departing: { team: string; fixture: string };
   /**
-   * The club the administration enters into the planned season, and the kit colour its editor saves. A season's colour
-   * is one team's and both projects enter the one season, so each has its own, and neither is one the seed's planned
-   * season holds nor the wish the applications pick, which a colour given away would close.
+   * The club the administration enters into the planned season, and the kit colour its editor saves: desktop's alone, as
+   * that journey is. The colour is none the seed's planned season holds nor the wish the applications pick, since a
+   * season's colour is one team's and a colour given away would close.
    */
   entered: { team: string; colour: string };
-  /** The pupil the administration edits in the running season's squads. */
+  /** The pupil the administration edits in the running season's squads: desktop's alone, as that journey is. */
   kaderPupil: string;
   /**
    * A confirmed contact seat's address on a club of the running season, and what waits on it: the coming fixture whose
@@ -142,7 +143,6 @@ export const test = base.extend<JourneyFixtures & JourneyOptions>({
   mover: ["", { option: true }],
   leaver: ["", { option: true }],
   applicants: [{ accepted: "", declined: "" }, { option: true }],
-  objected: ["", { option: true }],
   departing: [{ team: "", fixture: "" }, { option: true }],
   entered: [{ team: "", colour: "" }, { option: true }],
   kaderPupil: ["", { option: true }],

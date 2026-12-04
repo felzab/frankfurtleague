@@ -1,12 +1,12 @@
 /**
- * E2E · the area on a phone: the four lists read under the shared administrator's session, an administrator's and no
- * owner's. Reads alone: every act here takes the passkey touch, which WebKit cannot answer, so the acts are desktop's.
- * Each reads rows the seed wrote and no journey changes.
+ * E2E · the area on a phone: the four lists and the Spielorte list read under the shared administrator's session, an
+ * administrator's and no owner's. Reads alone: every act on the four takes the passkey touch, which WebKit cannot answer,
+ * so the acts are desktop's. Each reads rows the seed wrote and no journey changes.
  */
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
-import { chip, enteredDialog } from "../support/controls";
+import { chip, enteredDialog, scrollsSideways } from "../support/controls";
 import { ADMINISTRATOR_STATE, test } from "../support/journey";
 import { FINISHED, PEOPLE } from "../support/madeUpLeague";
 
@@ -33,14 +33,18 @@ test("Adressänderungen reads a person's running change, and a holder's for the 
   await expect(rows.filter({ hasText: PEOPLE.administrators.moving })).toHaveCount(0);
 });
 
-// An address is what tells these rows apart, and a touch cannot reach the `title` a cut one keeps. Measured here because
-// only a browser computes a layout.
-test("a list's row shows its whole address at a phone's width", async ({ page }) => {
+// An address is what tells these rows apart, and a touch cannot reach the `title` a cut one keeps; a long venue name
+// wraps instead. Measured here because only a browser computes a layout.
+test("a list's row shows its whole address, and a long venue name pushes nothing sideways, at a phone's width", async ({ page }) => {
   const profile = page.viewportSize();
   if (profile === null) throw new Error("the phone project's profile sets a viewport");
 
   for (const width of [profile.width, 360]) {
     await page.setViewportSize({ ...profile, width });
+    await page.goto("/admin/spielorte");
+    await expect(page.getByRole("main").getByRole("cell", { name: PEOPLE.venues.longest })).toBeVisible();
+    expect(await scrollsSideways(page), `/admin/spielorte scrolls sideways at ${String(width)} px`).toBe(false);
+
     for (const [list, address] of [
       ["/admin/address-changes", PEOPLE.access.changing.address],
       ["/admin/ban-list", PEOPLE.access.ban],
@@ -60,22 +64,14 @@ test("a list's row shows its whole address at a phone's width", async ({ page })
 test("the Protokoll's filter sheet narrows to one who", async ({ page }) => {
   const main = page.getByRole("main");
   const rows = main.getByRole("row");
-  // A row of each kind of who the seed wrote, and the one the sheet chooses.
+  // A row the seed wrote for the who the sheet chooses.
   const chosen = {
     option: "Kontaktperson",
     what: `Termin beantwortet · Saison ${FINISHED}`,
     who: `Kontaktperson · ${PEOPLE.access.loggedTeam}`,
   };
-  const others = [
-    `Administrator eingetragen · ${PEOPLE.administrators.waiting}`,
-    `Spielbericht eingetragen · Saison ${FINISHED} · Spiel 1`,
-    "Nach Frist gelöscht · Kontaktpersonen: 2",
-    "Konto gelöscht",
-  ];
 
   await page.goto("/admin/log");
-  // Each other row stands before the filter, so its absence after it is the filter's work and no wording's.
-  for (const other of others) await expect(rows.filter({ hasText: other }).first()).toBeVisible();
   await main.getByRole("button", { name: "Filter" }).click();
   // A phone's selects stand in a sheet, which stays open over the list until „Fertig“.
   const sheet = await enteredDialog(page, "Filter");
@@ -85,6 +81,8 @@ test("the Protokoll's filter sheet narrows to one who", async ({ page }) => {
 
   await expect(rows.filter({ hasText: chosen.what }).filter({ hasText: chosen.who }).first()).toBeVisible();
 
-  // Every other who's row is left out: unfiltered, the page would hold them all among its newest 50.
-  for (const other of others) await expect(rows.filter({ hasText: other })).toHaveCount(0);
+  // Every listed row's „Wer“ names a contact person, by their team or alone where the act had none: the head row aside,
+  // whatever the newest 50 rows hold unfiltered.
+  const listed = rows.filter({ hasNot: page.getByRole("columnheader") });
+  await expect(listed.filter({ hasNot: page.getByRole("cell", { name: /^Kontaktperson( · |$)/ }) })).toHaveCount(0);
 });
