@@ -758,12 +758,14 @@ erases for another person. **Read the counts before the final press**: „Lösch
 passkeys among them, and names nobody
 (`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`); „Eingeteilte
 Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in the dialog that
-the account may stand means pressing „Löschen“ again, which deletes an account left standing.
+the account may stand means pressing „Löschen“ again, which deletes an account left standing. **Type
+the request's date and channel into the required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“,
+and no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched
+to the request by it later.
 
-**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
-own, which goes through their account page or the owner; and any holding a grant, to anyone but the
-owner. An address another address's pending change would move to is refused at the final press
-alone, where that address holds a grant and the administrator is not the owner
+**The page refuses three kinds of address, and says so before anyone confirms**: the administrator's
+own, which goes through their account page or the owner; any holding a grant, to anyone but the
+owner; and one that a grant holder's pending change would move to, to anyone but the owner
 (`foreign_address_change`). **A referee row whose address a hand edit emptied is reached once the
 person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
