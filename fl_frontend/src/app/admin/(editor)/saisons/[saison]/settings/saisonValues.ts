@@ -3,12 +3,6 @@ import { dayOf } from "@/core/format";
 import type { CalendarDay } from "@/core/format";
 import type { FLSaisonAdmin } from "@/core/generated/client/types";
 
-/**
- * What the season editor's fields hold: the season's two days, its rules, a no-show's award, and its two windows. A
- * count is the text typed, read as a figure by the save; a window with no day set is no window. Each box is named by
- * the path the write names its field by, dots and all, so a refusal of that path lands on it; the two pauses alone are
- * the screen's, since the write holds each window's opposite, `open`.
- */
 export type SaisonValues = {
   start_date: CalendarDay | null;
   end_date: CalendarDay | null;
@@ -56,16 +50,11 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
   };
 }
 
-/** A window's two days, as the editor names their boxes. */
 type WindowDays = Readonly<Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end">>;
 
 const isEmpty = (day: unknown) => day === null || day === "";
 
-/**
- * The boxes a save needs filled that are empty, by the editor's field names, judged on the season's values with the
- * editor's changes over them: a window with neither day is none, and one with a single day lacks the other. The
- * editor's draft holds the same values, so the browser's pass asks the same.
- */
+/** A window with neither day is none; the editor's draft holds the values the save judges, so the browser asks the same. */
 export function requiredOf(days: WindowDays): readonly (keyof WindowDays)[] {
   const start = days["bewerbung.start"];
   const end = days["bewerbung.end"];

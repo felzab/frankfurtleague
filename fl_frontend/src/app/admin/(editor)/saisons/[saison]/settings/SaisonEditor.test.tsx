@@ -23,7 +23,6 @@ vi.mock("./saisonActs", () => ({
 
 const WORDS = ADMIN_COPY.saison;
 
-/** A season begun on 1 September, drawn, its rules the league's usual ones. */
 const VALUES: SaisonValues = {
   start_date: "2027-09-01",
   end_date: "2028-06-30",
@@ -45,7 +44,6 @@ const VALUES: SaisonValues = {
   registrierungPaused: false,
 };
 
-/** The editor of the site's own season, begun and drawn, a match of it played or none yet. */
 function drawn(takenPlace: boolean) {
   renderUnderNext(
     <SaisonEditor
@@ -72,7 +70,6 @@ function drawn(takenPlace: boolean) {
   );
 }
 
-/** Whether the editor draws a box by that title. */
 const hasBox = (title: string) => screen.queryByRole("heading", { name: title }) !== null;
 
 // The harm: a played match fixes the start for good, so both boxes would offer acts the season can never run again,
