@@ -69,8 +69,6 @@ function arriveAs(cookie: string | null): void {
   arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
 
-arriveAs(null);
-
 const signIn = (email: string) => sessionByCode(auth, store, email);
 
 const removed = await signIn(REMOVED_EMAIL);
