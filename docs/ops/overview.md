@@ -89,6 +89,10 @@ visible from a configuration file in this repository.
   so there are none.
 - **Shared Dictionary Compression** deltas a file against an older version of itself, and every
   chunk here is content-hashed, so a rebuild produces a new filename instead.
+- **Speed Brain** has the browser prefetch the next page from Cloudflare's cache alone, and no page
+  here is cached at the edge ([`spec.md`](spec.md#18-the-edges-declared-state)), so each prefetch
+  would fail with a `503`
+  ([Cloudflare's Speed Brain page](https://developers.cloudflare.com/speed/optimization/content/speed-brain/)).
 
 ## Routing
 

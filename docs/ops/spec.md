@@ -550,6 +550,11 @@ deliberately off.
   (<https://developers.cloudflare.com/api/resources/bot_management/methods/update/>) does not say
   that a field the body omits keeps its value. Leave out `stale_zone_configuration` and
   `using_latest_model`, which that page marks read-only.
+- **Network Error Logging is off**, so no answer carries the `Nel` and `Report-To` headers, which
+  would have a visitor's browser report each page of the site that fails to load to Cloudflare
+  (<https://developers.cloudflare.com/network-error-logging/>). The privacy notice's list of what
+  the browser keeps does not hold them. The check is the landing page's answer, which carries no
+  `Nel` header.
 - **Automatic HTTPS Rewrites is on**, as the owner confirmed on 2026-12-02. It rewrites `http://`
   addresses to `https://` in each page's answer
   (<https://developers.cloudflare.com/ssl/edge-certificates/additional-options/automatic-https-rewrites/>).
