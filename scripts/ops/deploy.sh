@@ -18,10 +18,10 @@
 #
 # A 1 once the start has begun, of the start, of the reads after it or of nginx's test and restart,
 # prints each service's account, and its last line names the way back:
-#   - where nginx refused the configuration, did not come up after its restart, or a state read
-#     finds it or the connector failing with the frontend and the backend healthy, the start's
-#     included: docs/ops/runbooks.md section 1, Going back by hand, after the token file's row
-#     of docs/ops/spec.md section 3 where the connector fails without nginx;
+#   - where nginx refused the configuration or did not come up after its restart, or where a state
+#     read, the start's included, finds nginx or the connector failing while the frontend and the
+#     backend are healthy: docs/ops/runbooks.md section 1, Going back by hand, and before it, where
+#     the connector fails without nginx, the token file's row of docs/ops/spec.md section 3;
 #   - otherwise: the command that deploys the build pinned before, never to be run after a deploy
 #     whose migration has changed the stored data.
 # A pin that could not be written after the restart leaves the new build live, the last line naming

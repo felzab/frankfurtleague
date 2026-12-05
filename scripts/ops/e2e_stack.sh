@@ -34,7 +34,7 @@ export COMPOSE_PATH_SEPARATOR=":"
 export COMPOSE_FILE="docker-compose.yml:docker-compose.local.yml:docker-compose.e2e.yml"
 # The stack's name as docker-compose.e2e.yml gives it, which a caller's variable or a `.env` would outrank.
 export COMPOSE_PROJECT_NAME="frankfurtleague-e2e"
-# Compose demands the base file's tag before it merges the files that name this stack's own images in its place.
+# Compose demands the base file's tag before merging the files that replace its images with this stack's own.
 export TAG=e2e
 
 # Everything the stack holds on the host, at the paths docker-compose.e2e.yml names.

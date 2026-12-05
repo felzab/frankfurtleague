@@ -191,8 +191,8 @@ if (( E2E )); then
   e2e_stack --build
   ok "the end-to-end stack is healthy, the made-up league in its database"
   end_section
-  # The journeys once, as a run keeps the records it creates, and an administrator no journey signs in
-  # as, since a passkey a hand sign-in enrols on a journey's account fails that journey.
+  # An account no journey signs in as, since a hand sign-in enrols a passkey that the journey's own
+  # sign-in then fails on.
   detail "Open:               http://localhost:3000" \
          "Run the journeys:   (cd fl_frontend && pnpm run e2e), once per start of this stack" \
          "Sign in as:         admin.umzug@example.com, its code in .tmp-e2e/mail" \
