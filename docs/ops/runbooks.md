@@ -285,10 +285,12 @@ value, which can be a person's name: the same aggregate over the index's keys fi
 **Two index changes stop the deploy, and both for one reason.** `createIndexes` refuses a name
 already held at different options rather than moving it, so `apply_constraints` raises and
 `fl_backend/app/core/db.py :: lifespan` fails the boot — the old index still serving, which the
-refusal does not say. **A changed retention bound** is moved first by a migration file on the
-owner's checklist, setting the `action_log_retention` index's `expireAfterSeconds` to the new bound,
-which must equal `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS` in
-the checkout about to deploy, or the boot raises on the difference that is left.
+refusal does not say. **A changed retention bound** is moved first by the change's migration file,
+setting the `expireAfterSeconds` of the index that bound keeps to the value the checkout about to
+deploy declares, or the boot raises on the difference that is left. Each bound of
+`fl_backend/app/shared/schemas/bounds.py :: RETENTION_BOUNDS` keeps one index of
+`fl_backend/app/core/constraints.py :: TTL_INDEXES`, on `action_log`, `address_changes` and
+`mailbox_anchors`.
 
 **A uniqueness rule narrowed or widened by a `partialFilterExpression`** is a different index rather
 than a changed one, so the live index is dropped by a `dropIndex` line, and the boot that follows
