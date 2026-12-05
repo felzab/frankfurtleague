@@ -949,8 +949,8 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
-          "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name bei einem Widerruf oder der Löschung deines Kontos und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
           "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
@@ -981,6 +981,7 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
+          { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
           {
             name: "Registrierung",
             content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
@@ -1096,7 +1097,8 @@ export const SERVER_COPY = catalogue({
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
-          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben;",
+          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung über deinen Widerruf oder die Löschung deines Kontos;",
+          "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,

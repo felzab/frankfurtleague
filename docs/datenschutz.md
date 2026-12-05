@@ -84,11 +84,13 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   place, since the person read none of the league's words. It acts for the address the mail came
   from alone, and
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
-  is the procedure. One migration, run with the deploy that first serves the current wordings,
-  re-points every label stored before it to its consent's current wording. A record stamped before
-  that deploy therefore names words its person may not have been shown, which is a question put to a
-  Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label
-  stamped since names the words its person saw.
+  is the procedure. One migration, run with the deploy of 2026-11-13, re-pointed every label stored
+  before it to its consent's wording of that day. A record stamped before that deploy therefore
+  names words its person may not have been shown, which is a question put to a Datenschutzexperte
+  ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label stamped since names
+  the words its person saw. A contact seat's WhatsApp grant under `2026-11-whatsapp-1`, whose words
+  name no WhatsApp group, keeps that label and counts for the WhatsApp groups too, which is put to a
+  Datenschutzexperte as well ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
   Art. 22 is put to a Datenschutzexperte
   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). They are:
@@ -215,7 +217,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     `SECURITY.md` names first, with its reporter's GitHub account, read by those who maintain the
     repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
-    members of each WhatsApp group a person is in.
+    members of each WhatsApp group a person is in; every holder in effect, by mail, of a person's
+    own withdrawal of WhatsApp or the media consent, or own erasure ending either, naming the person
+    and, for a seat's withdrawal, its club and season.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -325,6 +329,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     erasure does not reach (section 7);
   - the access notices already delivered to other holders' private mailboxes, each naming the
     address it concerns, beyond reach as section 7 says;
+  - the holders' notices of the person's own withdrawals and of an own erasure, naming the person,
+    their facts until sent and the delivered copies beyond reach as section 7 says;
+  - their name and number in each group of the league's WhatsApp community, until an organiser
+    removes them (section 7);
+  - each request's record at the edge: the server journal's access lines for its age limit (section
+    6), and Cloudflare's own record for its period (section 7);
   - the privacy lines, which name a record's id and a seat's confirmation day and no address or
     name, for their own bound (section 6);
   - a ban's row, holding the address and a reason possibly naming the person, until its bound
@@ -397,6 +407,7 @@ bound's conditions follow the table.
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
+| A place in the WhatsApp groups               | Until the person's seat ends or they withdraw                                             | The hand of an organiser; nothing in the code reaches WhatsApp                                                                                                                           |
 | A vulnerability report at GitHub             | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
@@ -538,9 +549,9 @@ each was last read.
     (<https://cloud.google.com/terms/alternative-transfer-solution>, last modified 2026-09-29, read
     2026-11-12).
 - **Private mailboxes.**
-  - What reaches them: every access notice to a holder, at the address the grant holds. Every
-    message to a league address too, where the member of the association it is passed on to reads it
-    in one.
+  - What reaches them: every access notice to a holder, and every notice of a person's own
+    withdrawal or own erasure, at the address the grant holds. Every message to a league address
+    too, where the member of the association it is passed on to reads it in one.
   - Agreement: **none**, and no safeguard for a transfer outside an adequacy decision: a gap
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.
@@ -549,7 +560,10 @@ each was last read.
     person who allows WhatsApp may also be added to the league's WhatsApp community, in a group for
     each Gruppe of the season and in others. Each group's other members see their name and number,
     and so are recipients of them too. A withdrawal of the WhatsApp consent also takes the person
-    out of the groups. Nothing in the code reaches WhatsApp, so that is a step by hand.
+    out of the groups, and so does the end of their seat. Nothing in the code reaches WhatsApp, so
+    that is a step by hand, on the occasions
+    [`ops/runbooks.md`](ops/runbooks.md#28-taking-a-person-out-of-the-whatsapp-groups) lists. An
+    organiser learns of an own withdrawal or an own erasure by the holders' notice (section 3).
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
@@ -593,7 +607,8 @@ Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
   longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>), and this
-  account is on one of them. No erasure reaches those copies.
+  account is on one of them. No erasure of ours reaches those copies; Resend removes named messages
+  earlier on a request carrying their ids, which the erasure does not send (same page).
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
@@ -643,7 +658,8 @@ here deletes, ends by one of four triggers, each with its mechanism:
 - **A person's request**: the erasure of section 5, run at once.
 - **The purpose standing**: a confirmed referee, a grant, a club's record, deleted by a decision and
   nothing else, and a message to the league, by mail, on Instagram or on Threads, deleted by hand
-  once its matter is closed.
+  once its matter is closed. A place in the WhatsApp groups is removed by hand once its seat ends or
+  its person withdraws.
 
 Every hourly pass reports to the heartbeat monitor
 ([`ops/runbooks.md`](ops/runbooks.md#9-checking-that-the-hourly-passes-have-run)). One switch holds

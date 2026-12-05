@@ -8,32 +8,33 @@ The services, scripts and gate scopes these procedures rest on are [`spec.md`](s
 **A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
 renumbering would repoint every citation of a section, the scripts' own messages among them.
 
-| Section                                                                                                                       | Answers                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand                           |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back                              |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                                           |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                                  |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered                              |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                                  |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one                           |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's steps in a season's first weeks |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                                  |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                                  |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                                    |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                                   |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                                        |
-| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs                        |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                                            |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                                    |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                                           |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                                            |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step                            |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing                             |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold                         |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                                          |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                                      |
-| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                                      |
+| Section                                                                                                                       | Answers                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand          |
+| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back             |
+| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                          |
+| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                 |
+| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered             |
+| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                 |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one          |
+| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's one-time steps |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                 |
+| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                 |
+| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                   |
+| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                  |
+| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                       |
+| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs       |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                           |
+| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                   |
+| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                          |
+| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                           |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step           |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing            |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold        |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                         |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                     |
+| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
+| [28. Taking a person out of the WhatsApp groups](#28-taking-a-person-out-of-the-whatsapp-groups)                              | When an organiser removes a person from the groups                        |
 
 ---
 
@@ -608,10 +609,14 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. Where „WhatsApp“ is ticked, also remove the person from every group of
-the league's WhatsApp community. The entry reaches every record the address holds, and where the
-page's question says that nothing of it is granted, tell the person so. Only the person can consent
-again, on Konto's „Deine Einträge“, `/account/entries`.
+naming one ticks all three. Where „WhatsApp“ is ticked, also take the person out of the WhatsApp
+groups ([section 28](#28-taking-a-person-out-of-the-whatsapp-groups)). The entry reaches every
+record the address holds, and where the page's question says that nothing of it is granted, tell the
+person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
+
+**A mail „Widerruf: …“ to every administrator is acted on as this entry is**, with no entry made: it
+tells of a person's own withdrawal on „Deine Einträge“ or own erasure on Konto, and says what to
+remove.
 
 **„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
 „Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
@@ -694,7 +699,9 @@ kind of record the address holds, the account and its passkeys among them, and n
 the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
 standing. **Type the request's date and channel into the required „Referenz der Anfrage“**, as „Mail
 vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`, which outlives the person
-and is matched to the request by it later.
+and is matched to the request by it later. **Then take the person out of the WhatsApp groups**
+([section 28](#28-taking-a-person-out-of-the-whatsapp-groups)) **and take down any photo, video or
+interview of them** on the website or the league's Instagram.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -801,6 +808,9 @@ after it and the last setting of a key wins:
 ```bash
 printf '%s\n' '[Journal]' 'ForwardToSyslog=no' | sudo install -D -m 644 /dev/stdin /etc/systemd/journald.conf.d/syslog.conf
 ```
+
+Where a drop-in already stands, as when the deploy refuses on it, remove it first with `sudo rm` and
+its path, since `install` fails to replace a file ([section 16](#16-the-secret-files)).
 
 Apply both, then read back the settings that hold and the oldest line the journal holds:
 
@@ -914,11 +924,11 @@ them at the next pass.
 **The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
 hourly passes as the pass's deadline needs, so a long first pass then is expected.
 
-**The owner's steps in a season's first weeks:**
+**The owner's one-time steps, before and in the first season's first weeks:**
 
-- **Once, before a season's fixture confirmations first go out, the mail provider's plan is raised
+- **Once, before the site's fixture confirmations first go out, the mail provider's plan is raised
   above the Free plan's 100 mails a day.** The burst would spend a day's 100, and a sign-in code
-  refused that day is not sent again.
+  refused that day is not sent again. The line goes once the plan is raised.
 - **Once, when a referee first holds a booked fixture and a mail carrying „Widersprechen“ has gone
   out, the referee's match report and that mail's page are each opened on an iPhone and on one other
   phone**, which no automated run reaches. A page failing on either phone is a defect to fix, and
@@ -1312,6 +1322,9 @@ sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>.new && s
 sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>.new && sudo mv secrets/<an internal key>.new secrets/<an internal key>
 ```
 
+A line stopped before its Ctrl-D can leave `<file>.new` behind, which `install` then fails to
+replace: remove it with `sudo rm secrets/<file>.new` and run the line again.
+
 **Each service reads its files once, as it boots**, and Compose recreates a container for a changed
 definition or image, never for a file's new content. So a value replaced on a running stack takes
 effect only once the services reading it are recreated, which
@@ -1692,10 +1705,10 @@ that section's entries has its step.
    to whoever keeps the association's records, then delete the Workspace.** The Workspace goes after
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
-4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail in their private
-   mailbox**, which no account's deletion reaches, after removing every member but the organisers
-   from each group of the league's WhatsApp community. With the Workspace gone, nothing more is
-   forwarded.
+4. **Ask the organisers to remove every member but themselves from each group of the league's
+   WhatsApp community, then each to delete the league's WhatsApp chats and the league's mail in
+   their private mailbox**, which no account's deletion reaches. With the Workspace gone, nothing
+   more is forwarded.
 5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
@@ -1715,3 +1728,17 @@ either is an edit merged into `main` through a pull request, then deployed:
    `fl_frontend/src/core/league.ts :: ORGANISERS`.
 3. **The deploy**, as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says, once
    the merge's `publish` job has succeeded.
+
+## 28. Taking a person out of the WhatsApp groups
+
+**Nothing in the site reaches WhatsApp, so an organiser removes the person from every group of the
+league's WhatsApp community by hand** when:
+
+- a mail „Widerruf: …“ to every administrator names WhatsApp
+  ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
+- „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
+- „Löschungen“ erases the person (section 5);
+- a team's contacts editor replaces or empties their seat;
+- a season's contact seats are cleared, by the first hourly pass after the activation that ends the
+  season following theirs. Before that activation, read the seats of the season before the one it
+  ends, and remove each person there who holds no seat in a later season.
