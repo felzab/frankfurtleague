@@ -47,8 +47,8 @@ KONTAKT_NAME_MAX_LENGTH: Final = 80
 CustomKontaktName = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN)]
 
 
-# Neither member carries a rule: a stored number the phone rule was
-# narrowed past would answer 500 for the whole referee list over one row.
+# Neither member carries a rule: a read never refuses a stored value, since one number refused, such as a hand edit can
+# leave, would answer 500 for the whole referee list.
 class FLKontakt(BaseModel):
     # No empty-string coercion: a read answers the value as stored rather than a repaired copy of it.
     phone: str | None

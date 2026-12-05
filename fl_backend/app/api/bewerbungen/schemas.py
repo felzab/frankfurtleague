@@ -166,8 +166,8 @@ class FLBewerbungRecord(FLBewerbung):
 
     kontakte: FLSaisonTeamKontakteRecord
     confirmations: FLBewerbungConfirmationsRecord
-    # The submission's replay key; null on an application stored before submissions carried one.
-    idempotency_key: str | None
+    # The submission's replay key.
+    idempotency_key: str
 
     @model_validator(mode="after")
     def a_submitted_bewerbung_names_one_school(self) -> Self:

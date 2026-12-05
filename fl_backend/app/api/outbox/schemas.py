@@ -543,7 +543,7 @@ class FLOutboxHandoutResponse(BaseReadModel):
 
     lease: str | None
     mails: list[FLOutboxHandout]
-    # Rows this claim gave up, past their deadline or unreadable, which no report will count.
+    # Rows this claim gave up past their deadline, which no report will count.
     abandoned: int = Field(ge=0)
 
 

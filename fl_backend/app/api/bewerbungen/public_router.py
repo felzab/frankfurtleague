@@ -105,7 +105,6 @@ from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
-from app.shared.idempotency import build_key_filter
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
@@ -205,7 +204,7 @@ async def post_bewerbung(
 
         # Before every judgement: a replay answers what the first request did, whatever has closed since and whatever its
         # body says, as a form whose details changed since its last press sends a new key. The id alone, nothing of a person.
-        stored = await bewerbungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
+        stored = await bewerbungen_collection.find_one({"idempotency_key": key}, ["_id"], session=session)
         if stored is not None:
             return
 

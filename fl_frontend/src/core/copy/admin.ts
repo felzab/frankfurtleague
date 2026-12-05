@@ -387,7 +387,6 @@ export const ADMIN_COPY = catalogue({
       "saison.activated": "Saison umgestellt",
       "saison.gruppen_swapped": "Gruppen getauscht",
       "saison.spielplan_created": "Spielplan angelegt",
-      "saison.spielplan_recreated": "Spielplan neu angelegt",
       "saison.spielplan_deleted": "Spielplan gelöscht",
       "saison.invitations_dispatched": "Registrierungslinks gesendet",
       "spieltag.changed": "Spieltag geändert",

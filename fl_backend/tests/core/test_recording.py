@@ -11,9 +11,6 @@ from app.core.recording import FLAction
 
 SOURCE = Path(recording.__file__).parents[1]
 
-# Acts no line records, kept in the list so a stored row of them still reads.
-STORED_ONLY: frozenset[FLAction] = frozenset({"saison.spielplan_recreated"})
-
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
@@ -99,7 +96,7 @@ def _recorded() -> set[str]:
 def test_every_action_has_its_line_and_every_line_its_action():
     """pyright holds each recorded constant to the list, and only this walk holds the list to the lines."""
 
-    assert _recorded() == set(get_args(FLAction.__value__)) - STORED_ONLY
+    assert _recorded() == set(get_args(FLAction.__value__))
 
 
 @dataclass(frozen=True)
