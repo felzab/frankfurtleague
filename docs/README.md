@@ -5,7 +5,7 @@ rest up when a question needs them.
 
 ## Read first, in order
 
-1. **[`README.md`](../README.md)**: what the project is and how it is built.
+1. **[`README.md`](../README.md)**: what the project is, how it is built and how to run it.
 2. **This page**: where each answer lives.
 3. **The overview of the surface you will touch**: [frontend](frontend/overview.md),
    [backend](backend/overview.md) or [operations](ops/overview.md).
@@ -23,7 +23,7 @@ rest up when a question needs them.
 | [`logging/overview.md`](logging/overview.md)                      | How to follow one request through the logs                                                                           |
 | [`ops/spec.md`](ops/spec.md)                                      | The deployed system's services, routing, headers and gate                                                            |
 | [`ops/runbooks.md`](ops/runbooks.md)                              | A procedure to run while operating                                                                                   |
-| [`scripts/README.md`](../scripts/README.md)                       | What each script and checker does, that Git Bash runs them on Windows, and that the local stack is Windows-only      |
+| [`scripts/README.md`](../scripts/README.md)                       | What each script and checker does, and that Git Bash runs them on Windows                                            |
 | [`SECURITY.md`](../SECURITY.md)                                   | Where to report a vulnerability                                                                                      |
 | [`pull_request_template.md`](../.github/pull_request_template.md) | A pull request body's sections                                                                                       |
 
