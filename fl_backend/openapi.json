@@ -4318,9 +4318,6 @@
             "$ref": "#/components/schemas/FLWhatsappTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLWhatsappRetiredTextVersion"
-          },
-          {
             "$ref": "#/components/schemas/FLNameKaderTextVersion"
           },
           {
@@ -15831,10 +15828,6 @@
         ],
         "title": "FLVersionResponse",
         "type": "object"
-      },
-      "FLWhatsappRetiredTextVersion": {
-        "const": "2026-11-whatsapp-1",
-        "type": "string"
       },
       "FLWhatsappTextVersion": {
         "const": "2026-12-whatsapp-2",

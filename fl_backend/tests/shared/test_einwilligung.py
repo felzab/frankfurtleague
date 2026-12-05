@@ -13,7 +13,6 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, FLEinwilligungChoice, compose_mail_withdrawal, compose_renewed
 from app.shared.schemas.einwilligung import FLEinwilligungTextVersion, labels_of
 from tests.documents import (
-    RETIRED_TEXT_VERSIONS,
     SCHIEDSRICHTER_TEXT_VERSIONS,
     SEAT_TEXT_VERSIONS,
     SPIELER_TEXT_VERSIONS,
@@ -88,7 +87,7 @@ class TestARecordCitesItsKindsWordings:
         choice: FLEinwilligungChoice,
         cited_by: str,
     ):
-        others = labels_of(FLEinwilligungTextVersion) - {labels[choice]} - RETIRED_TEXT_VERSIONS.get(labels[choice], frozenset())
+        others = labels_of(FLEinwilligungTextVersion) - {labels[choice]}
         assert others, "every kind's choice shares its words with no other choice"
         for other in others:
             stored = document()
@@ -98,15 +97,13 @@ class TestARecordCitesItsKindsWordings:
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
 
     @pytest.mark.parametrize("cited_by", ["the act", "the grant it ended", "the grant a withdrawal by mail ended"])
-    def test_a_seats_whatsapp_evidence_under_a_retired_wording_reads(self, cited_by: str):
-        """A record stamped before a rewording proves what its person was shown, so the read-back takes it."""
+    def test_a_seats_whatsapp_evidence_under_the_wording_before_is_refused(self, cited_by: str):
+        """The deploy of a rewording clears the records citing the label before it, so the read-back names one it missed."""
 
-        retired = RETIRED_TEXT_VERSIONS[SEAT_TEXT_VERSIONS["scope"]]
-        assert retired, "the seat's WhatsApp wording was never reworded, so this case proves nothing"
-        for label in retired:
-            stored = kontaktperson_document("Kim", confirmed_at=STAMP)["einwilligung"]
-            _cite(stored, "scope", label, cited_by)
+        stored = kontaktperson_document("Kim", confirmed_at=STAMP)["einwilligung"]
+        _cite(stored, "scope", "2026-11-whatsapp-1", cited_by)
 
+        with pytest.raises(ValidationError):
             FLKontaktKenntnisnahme.model_validate(stored)
 
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
