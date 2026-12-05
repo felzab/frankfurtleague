@@ -53,6 +53,9 @@ different documents.
 
 ### What is held true together
 
+A boundary is the collections a rule holds true together, and a reference between documents is not
+one.
+
 **A match write is a season write.** Entering one result resolves the whole bracket in the same
 transaction and rewrites fixtures the request never named, so `PATCH /spiele/{spiel_id}` looks like
 a single-document write and is not one. The boundary is the season's entire fixture set.
@@ -82,10 +85,10 @@ however the fixture moves afterwards. The two reach each other three ways alone:
 The answer compares the row's stored `ansetzung` values against the fixture's at the press. The
 collection also holds one rule alone, one open row per party per Ansetzung.
 
-**The log names no person but an administrator**, so an erasure reaches it once, in its own
-transaction, for an administrator's address. `action_log.record_id` is a copied id that nothing
-maintains: the document it names may since have been edited, retired or removed outright, with no
-row here brought up to date.
+**The log names no person but an administrator and a grant act's grantee**, each by address, so an
+erasure reaches it once, in its own transaction, for that address. `action_log.record_id` is a
+copied id that nothing maintains: the document it names may since have been edited, retired or
+removed outright, with no row here brought up to date.
 
 ---
 
