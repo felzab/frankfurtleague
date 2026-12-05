@@ -1475,8 +1475,11 @@ repository's settings, the two packages' and his own account's, after any change
   and approve pull requests" off**, so no workflow writes beyond the job that declares it.
 - **Each package's settings, Manage Actions access: this repository alone**, so no other
   repository's workflow pushes an image under the site's name.
-- **The owner's account, Developer settings: no personal token holds `write:packages`**, since the
-  publish job pushes every image and nothing else needs to.
+- **The owner's account: no token holds `write:packages` or `delete:packages`**, neither a personal
+  token under Developer settings nor the GitHub CLI's login, whose scopes `gh auth status` lists.
+  The publish job pushes every image, and a package is deleted from its own settings page
+  ([section 26](#26-when-the-league-ends)). `gh auth refresh --remove-scopes delete:packages` takes
+  the scope off the CLI's login.
 
 ## 22. When a monitor alerts
 
