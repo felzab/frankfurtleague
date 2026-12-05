@@ -5,12 +5,6 @@ code.
 
 Translating it in your head is fine; translating it in code is not.
 
-| Section                                         | Answers                                                   |
-| ----------------------------------------------- | --------------------------------------------------------- |
-| [Core entities](#core-entities)                 | What each stored entity is                                |
-| [Attributes and values](#attributes-and-values) | What a field on one of them means                         |
-| [The website's words](#the-websites-words)      | What a word for something the website does means, in code |
-
 ---
 
 ## Core entities
