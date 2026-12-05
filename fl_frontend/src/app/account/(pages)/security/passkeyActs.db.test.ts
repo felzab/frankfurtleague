@@ -4,7 +4,7 @@ import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
 import { emptyStore } from "@/test-support/emptyStore";
-import { cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
+import { arriveWith, cacheCalls, doubleNextRequest } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -25,8 +25,6 @@ type Method = (...args: unknown[]) => unknown;
 const bound = (target: object, value: unknown): unknown => (typeof value === "function" ? (value as Method).bind(target) : value);
 
 let productionClient: unknown;
-
-let requestHeaders: Headers | undefined;
 
 const wrapCollection = (name: string, collection: object): object =>
   new Proxy(collection, {
@@ -67,15 +65,8 @@ const DB_DOUBLE = overriding(PRODUCTION_DB, {
   },
 });
 
-const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
-
-registerAuthDoubles({
-  core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: DB_DOUBLE },
-  specifiers: {
-    "next/headers": HEADERS_DOUBLE,
-    "next/cache": NEXT_CACHE_DOUBLE,
-  },
-});
+doubleNextRequest();
+registerAuthDoubles({ core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: DB_DOUBLE } });
 
 const log = captureLog();
 
@@ -155,7 +146,7 @@ describe("two removals by one administrator in turn, against a real database", (
     const { cookie, userId } = await steppedUpAdmin();
     const [first, last] = await seedPasskeys(userId, 2);
     assert.ok(first && last);
-    requestHeaders = new Headers({ ...ORIGIN, cookie });
+    arriveWith({ ...ORIGIN, cookie });
 
     const answers = [await removePasskey({ id: first, holder: ADMIN_EMAIL }), await removePasskey({ id: last, holder: ADMIN_EMAIL })];
 
@@ -186,7 +177,7 @@ describe("the sessions a removal ends, against a real database", () => {
     const byCode = cookieHeader(await signInByCode(auth, ADMIN_EMAIL));
     const [first] = await seedPasskeys(own.userId, 3, [REMOVED, KEPT]);
     assert.ok(first);
-    requestHeaders = new Headers({ ...ORIGIN, cookie: own.cookie });
+    arriveWith({ ...ORIGIN, cookie: own.cookie });
 
     cacheCalls.length = 0;
     expect(await removePasskey({ id: first, holder: ADMIN_EMAIL })).toStrictEqual({ ok: true, value: "otherDevices" });
@@ -206,7 +197,7 @@ describe("the sessions a removal ends, against a real database", () => {
     const own = await steppedUpAdmin();
     const [first] = await seedPasskeys(own.userId, 2, [REMOVED]);
     assert.ok(first);
-    requestHeaders = new Headers({ ...ORIGIN, cookie: own.cookie });
+    arriveWith({ ...ORIGIN, cookie: own.cookie });
     signingOut = async () => {
       throw new Error("planted");
     };
