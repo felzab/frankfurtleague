@@ -1480,6 +1480,9 @@ repository's settings, the two packages' and his own account's, after any change
   The publish job pushes every image, and a package is deleted from its own settings page
   ([section 26](#26-when-the-league-ends)). `gh auth refresh --remove-scopes delete:packages` takes
   the scope off the CLI's login.
+- **The same login holds no `workflow` scope**, which GitHub asks of a push changing a file under
+  `.github/workflows/`. Such a push is preceded by `gh auth refresh -s workflow` and followed by
+  `gh auth refresh --remove-scopes workflow`.
 
 ## 22. When a monitor alerts
 
