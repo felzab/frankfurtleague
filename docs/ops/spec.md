@@ -441,8 +441,8 @@ scope does not repeat, so a run without the images scope builds no Next.
 ### 1.7 Script conventions
 
 Every script sources `scripts/lib/_lib.sh`, which applies strict mode, installs the error and
-interrupt traps, and carries the guards and the output verbs below. A script resolves the repository
-root itself, so it behaves the same from any working directory, and parses its arguments before any
+interrupt traps, and carries the guards and the output verbs. A script resolves the repository root
+itself, so it behaves the same from any working directory, and parses its arguments before any
 environmental check, so a typo fails at once rather than after a Docker probe. Every script carries
 git's executable bit, which `scripts/gate/selfcheck.sh` checks first.
 
@@ -455,41 +455,12 @@ prefix names the class, the stem names the subject, and the extension names the 
 | `_`         | Sourced by another script and never run on its own                                          |
 | no prefix   | Run directly, by a person, by CI or by another script as a subprocess                       |
 | `.sh` `.py` | bash, and Python at the version `fl_backend/.python-version` pins: the backend virtualenv's |
-| `.mjs`      | node, taken only where the subject needs a parser bash and Python do not have               |
 
-Three names the scheme does not classify, so neither the `_` of a sourced script nor the bare name
-of one run directly says what each is:
+The scheme names the scripts alone: a module under `scripts/lib/` is named for what it holds, and a
+test or a configuration file as its tool looks for it.
 
-- `scripts/lib/checker_kernel.py`, which every checker imports;
-- `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test import;
-- `scripts/checks/edge_test.py`, a pytest module the ops scope runs, never a script run directly.
-
-**The output standard.** One vocabulary, one verb per meaning, and no script writes formatting of
-its own:
-
-| Verb          | Means                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| `section`     | Opens a phase group, closing the one before it, and one fold in the Actions log                       |
-| `end_section` | Closes the open group without ending the run, for a line that belongs outside every fold              |
-| `step`        | Opens a step and starts its timer                                                                     |
-| `ok`          | The step passed, with the time it took, which outside a section shows from three seconds              |
-| `info`        | Neutral detail                                                                                        |
-| `warn`        | An advisory: a problem the run is meant to survive, on stderr                                         |
-| `fail`        | A finding recorded, the run continuing, for a caller collecting several before it ends                |
-| `die`         | A finding that ends the run, on stderr                                                                |
-| `refuse`      | The check ran and its answer cannot stand as a verdict, so the run ends without one                   |
-| `detail`      | Supporting output belonging to the line above it, from arguments or from stdin                        |
-| `finish`      | Ends a run that reached its end: a table of its rows where it has several, then the closing statement |
-| `add_row`     | Adds a row with no verdict to the closing table, for a unit run as a process of its own               |
-| `end_row`     | Gives such a row its verdict, printing it as a line of the table the moment it arrives                |
-
-| Helper         | Answers                                                                                                          |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `verbose`      | True where `--verbose` was passed; called bare in a condition, where a false answer is a status `set -e` acts on |
-| `quietly`      | Runs a command with both streams captured into `QUIETLY_OUTPUT`, replayed only where the command fails           |
-| `run_contract` | Runs a program on the exit contract and ends the run as it ended, on the call site's sentence for 1 and for 2    |
-| `crash`        | Ends the run as a crash on a sentence naming the step of the script's own that could not be carried out          |
-| `usage`        | Prints the calling script's own header block as its help, so a script's help cannot drift from the script        |
+**The output standard is `_lib.sh`'s verbs and helpers**, one verb per meaning, each described at
+its function, and no script writes formatting of its own.
 
 **A run has exactly one ending, and its exit code names which.** A caller that cannot tell "the
 change needs work" from "the check never ran" acts on the wrong one.
@@ -522,7 +493,7 @@ reads it through `run_contract`. A checker that fails to import answers Python's
 with its traceback on screen, and the run is red either way. The made-up seed answers on the
 checkers' scale, and so does `docker compose exec`, which runs it and answers its own failure 1. The
 edge test answers on pytest's scale instead, whose 2 is also any module that fails to collect, so an
-import it breaks reads as a refusal, its traceback on screen (§1.6).
+import it breaks reads as a refusal, its traceback on screen.
 
 **A command run bare is plain bash under strict mode**: any status but 0 is a crash through the
 error trap, which names the line. Bash suspends `set -e` and that trap for every command a function
@@ -535,19 +506,8 @@ deciding its row and its count of findings filling the row's column alone: an in
 a finding, a refusal and a crash. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a class for the verbs
 and for that table alike.
 
-`deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, 2 a refusal and 3 or more a
-step before the start that crashed. Its steps, and what each ending leaves standing, are
-[`runbooks.md`](runbooks.md) §1's. **A deploy pins no build its last read finds with a service not
-running and healthy, and a stopped one-off container names no service**:
-`scripts/tests/test_deploy.py` holds both, running `deploy.sh` behind a stand-in engine, and no real
-engine is driven.
-
-**Colour is decided centrally, through `FL_GATE_COLOR` ahead of everything else**: the gate's own
-variable, how `verify.sh` hands each scope's run its answer without exporting one every tool would
-take as an instruction.
-
-**`--verbose` streams each tool's own output instead of capturing it**, the one thing a captured run
-cannot give back afterwards; `verify.sh` takes it.
+`scripts/ops/deploy.sh` keeps the scale's meaning for a deploy, its steps and what each ending
+leaves standing being [`runbooks.md`](runbooks.md) §1's.
 
 ### 1.8 The edge's declared state
 
