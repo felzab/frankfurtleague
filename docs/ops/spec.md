@@ -634,7 +634,7 @@ be true there, a check the owner makes in its list of monitors:
     ([`runbooks.md`](runbooks.md#9-checking-that-the-hourly-passes-have-run) §9).
 - **Every monitor alerts the owner's personal address, and nobody else.**
 - **No alert reads a log line**
-  ([`../logging/overview.md`](../logging/overview.md#where-the-logs-are-and-how-long-they-stay)).
+  ([`../logging.md`](../logging.md#where-the-logs-are-and-how-long-they-stay)).
 
 ## 3. Violation → remedy
 

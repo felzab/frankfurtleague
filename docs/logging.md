@@ -1,4 +1,4 @@
-# Logging — overview
+# Logging
 
 **Scope:** the log streams of nginx, the frontend and the backend, the trace that joins them, and
 the browser's crash reports.
@@ -72,8 +72,8 @@ a link page's location writes none at all (`nginx/shared/site.conf`).
 
 **An error code is its reason's name in lower snake case**, such as `version_stale`, and a failure
 body's code is a `fl_backend/app/core/codes.py :: Code` member's name in lower case
-([the failure body](../backend/overview.md#errors)). A line only the log carries names its event by
-its key alone, such as `db.unreachable`.
+([the failure body](backend/overview.md#errors)). A line only the log carries names its event by its
+key alone, such as `db.unreachable`.
 
 ## Where the logs are, and how long they stay
 
@@ -81,10 +81,10 @@ its key alone, such as `db.unreachable`.
   each line tagged with its container's name (`docker-compose.yml :: x-logging`). A replaced
   container's lines stay there, so a deploy loses none.
 - **The journal's age limit is the host's own setting**, which no file in this repository holds
-  ([`../ops/runbooks.md`](../ops/runbooks.md#7-the-journals-age-limit) §7).
+  ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit) §7).
 - **The backend's `journal.act` lines** stand in the journal alone, at least one per erasure,
   withdrawal and objection, naming its records: the list of what a restore undid
-  ([`../ops/runbooks.md`](../ops/runbooks.md#13-after-a-restore-from-a-snapshot) §13).
+  ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot) §13).
 - **The local and end-to-end stacks** log to Docker's `json-file` driver, capped by size
   (`docker-compose.local.yml :: x-logging`), since Docker Desktop has no journald.
 
@@ -92,7 +92,7 @@ Reading production's logs is `ssh` and then `docker compose logs <service>` in t
 `journalctl` on the host; nothing aggregates or indexes them.
 
 - **No alert reads a log line, and no hosted service receives one.** The monitors are the alerts
-  ([`../ops/spec.md`](../ops/spec.md#19-the-monitors)).
+  ([`ops/spec.md`](ops/spec.md#19-the-monitors)).
 - **A request a Cloudflare rule refused never reached nginx**, so no line here records it.
   Cloudflare's Security Events shows it, sampled, for up to the last 31 days on every plan
   (<https://developers.cloudflare.com/waf/analytics/security-events/>, read 2026-11-12).
@@ -109,5 +109,5 @@ its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_re
 
 ## Read next
 
-- [`../ops/overview.md`](../ops/overview.md) — the containers and the edge that write these streams
-- [`../backend/overview.md`](../backend/overview.md) — the failure body a code arrives in
+- [`ops/overview.md`](ops/overview.md) — the containers and the edge that write these streams
+- [`backend/overview.md`](backend/overview.md) — the failure body a code arrives in

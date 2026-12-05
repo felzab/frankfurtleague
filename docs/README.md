@@ -20,7 +20,7 @@ rest up when a question needs them.
 | [`decisions.md`](decisions.md)                                    | What is deliberately never done                                                                                      |
 | [`datenschutz.md`](datenschutz.md)                                | The record of processing under Art. 30 DSGVO, and the deletion concept                                               |
 | [`frontend/copy.md`](frontend/copy.md)                            | How a string a visitor reads is written                                                                              |
-| [`logging/overview.md`](logging/overview.md)                      | How to follow one request through the logs                                                                           |
+| [`logging.md`](logging.md)                                        | How to follow one request through the logs                                                                           |
 | [`ops/spec.md`](ops/spec.md)                                      | The deployed system's services, routing, headers and gate                                                            |
 | [`ops/runbooks.md`](ops/runbooks.md)                              | A procedure to run while operating                                                                                   |
 | [`scripts/README.md`](../scripts/README.md)                       | What each script and checker does, and that Git Bash runs them on Windows                                            |
