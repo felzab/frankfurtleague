@@ -23,7 +23,7 @@ that stores, reads, shows, mails, logs, keeps or deletes a person's data.
    does not list: a script, a mail provider, a log sink, a hosted service?
 6. Does a consent's wording, its age rule or its withdrawal differ from what the record's section on
    consent and the notice say?
-7. Does each symbol the record names as performing a statement still exist and still perform it?
+7. Does each symbol the record's retention table names still exist, under that name in that file?
 8. Where the change touches both, do the notice and the record still say the same?
 
 Name each statement the change makes false by its section and the line that falsifies it. A
