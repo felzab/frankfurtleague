@@ -42,8 +42,8 @@ renumbering would repoint every citation of a section, the scripts' own messages
 **The repository records no host and holds no credential**, so getting onto the server is outside
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
-**Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
-[section 16](#16-the-secret-files) says. A service missing one does not start.
+**Before a run, every file [`spec.md`](spec.md#12-mounts-and-secrets) §1.2's table names exists**,
+written as [section 16](#16-the-secret-files) says. A service missing one does not start.
 
 **Before the first run on a server, the journal's two drop-ins are in place**
 ([section 7](#7-the-journals-age-limit)). The run refuses where the settings that hold differ from
@@ -95,9 +95,10 @@ or 1033 and the run said live, the tunnel routes somewhere else (below).
 
 **The tunnel's two routes name `nginx:80`.** In the Cloudflare dashboard, the tunnel's published
 application routes for `frankfurtleague.de` and `www.frankfurtleague.de` each have the service type
-HTTP and the URL `nginx:80` ([`spec.md`](spec.md) §1.8). A route naming anything else fails every
-visitor while the run says live: the connector's healthcheck reads its connection to Cloudflare,
-never one to nginx. `docker compose logs cloudflared` names the origin it dialled.
+HTTP and the URL `nginx:80` ([`spec.md`](spec.md#18-the-edges-declared-state) §1.8). A route naming
+anything else fails every visitor while the run says live: the connector's healthcheck reads its
+connection to Cloudflare, never one to nginx. `docker compose logs cloudflared` names the origin it
+dialled.
 
 **The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
 `TAG` line and any `RESTORE_HOLD` line the file held
@@ -127,8 +128,8 @@ any later start of nginx, a reboot included, loads and fails on.
 1. **Read the run's last lines.** A failed start lists every service's state, then the last 60 lines
    of each service that is not running and healthy. A refused nginx configuration shows nginx's own
    line, and a crash names the command and its exit status.
-2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
-   secret file is [section 16](#16-the-secret-files)'s.
+2. **Find the line among [`spec.md`](spec.md#3-violation--remedy) §3's symptoms and do its remedy.**
+   A line naming a secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
    sooner, take the way back the last line names, never the build pinned before **after a deploy
@@ -387,8 +388,8 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
    deadline.
 
 **The bot check is what stops a script** (`fl_frontend/src/core/action.ts`). The edge's rate limit
-on the submission ([`spec.md`](spec.md) §1.3) only buys minutes against a flood spread across many
-networks.
+on the submission ([`spec.md`](spec.md#13-nginx-routing) §1.3) only buys minutes against a flood
+spread across many networks.
 
 ## 5. When somebody asks for their data, or asks us to change it
 
@@ -855,7 +856,7 @@ that reads it:
 1. In Better Stack, create a heartbeat monitor expecting a ping every hour, with a grace period of
    15 minutes, which a slow pass stays inside.
 2. Set its alerts to the owner's personal address alone, as every monitor's are
-   ([`spec.md`](spec.md) §1.9).
+   ([`spec.md`](spec.md#19-the-monitors) §1.9).
 3. Copy its address, which begins `https://`.
 4. On the server, in the checkout, write it into `secrets/betterstack_heartbeat_url` by
    [section 16](#16-the-secret-files)'s line for a frontend file.
@@ -1266,11 +1267,11 @@ nothing while the backend does not answer.
 ## 16. The secret files
 
 **Every credential is a file under `secrets/`, beside the compose file**, under one name on the host
-and at `/run/secrets/` in its container ([`spec.md`](spec.md) §1.2). Which service reads which, and
-each file's owner and mode on the server, is that section's table. **A file holds its value and
-nothing else**: no `NAME=`, no quotes, no comment. Each of the three readers, the two applications
-and the connector, drops a trailing newline and surrounding blanks, and everything else in the file
-is part of the value.
+and at `/run/secrets/` in its container ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Which
+service reads which, and each file's owner and mode on the server, is that section's table. **A file
+holds its value and nothing else**: no `NAME=`, no quotes, no comment. Each of the three readers,
+the two applications and the connector, drops a trailing newline and surrounding blanks, and
+everything else in the file is part of the value.
 
 **Each machine has its own.** The internal keys and the sign-in secret authenticate one machine's
 processes to each other, so a development machine generates fresh ones and never copies
@@ -1297,10 +1298,11 @@ which runs as root, mounts each file, and every write below runs under `sudo`. A
 no `secrets/`, since git ignores it: `mkdir -p secrets` makes it, and `sudo chmod o-rx secrets`
 closes it to other users. Each file's own mode guards its value either way.
 
-**On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
-value is written without ever existing under another owner or mode, and without passing through the
-shell's history. For a value its provider's dashboard issues, run the line for its owner, paste the
-value from the dashboard, press Enter, then Ctrl-D, which ends the input only on an empty line:
+**On the server, each file is owned by the user that reads it**
+([`spec.md`](spec.md#12-mounts-and-secrets) §1.2): a new value is written without ever existing
+under another owner or mode, and without passing through the shell's history. For a value its
+provider's dashboard issues, run the line for its owner, paste the value from the dashboard, press
+Enter, then Ctrl-D, which ends the input only on an empty line:
 
 ```bash
 sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
@@ -1311,10 +1313,11 @@ sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>
 
 **Each service reads its files once, as it boots**, and Compose recreates a container for a changed
 definition or image, never for a file's new content. So a value replaced on a running stack takes
-effect only once the services reading it are recreated, which [`spec.md`](spec.md) §1.2's table
-names. A wrong `secrets/turnstile_secret_key` fails every bot check until then. Run this in the
-checkout, naming those services. The wait judges each service once, so the second command reads them
-after it: the recreate has taken once each is listed `running` and `healthy`.
+effect only once the services reading it are recreated, which
+[`spec.md`](spec.md#12-mounts-and-secrets) §1.2's table names. A wrong
+`secrets/turnstile_secret_key` fails every bot check until then. Run this in the checkout, naming
+those services. The wait judges each service once, so the second command reads them after it: the
+recreate has taken once each is listed `running` and `healthy`.
 
 ```bash
 docker compose up -d --wait --force-recreate frontend backend
@@ -1331,8 +1334,8 @@ deploy prints them. A missing file is written, an unreadable one is given the us
 and a blank one is written again.
 
 **Where it names an `INTERNAL_API_KEY_*`, that key carries a character outside the class or holds
-another internal key's value** ([`spec.md`](spec.md) §1.2). Generate all three again on the server,
-each with
+another internal key's value** ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Generate all three
+again on the server, each with
 `openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`.
 Both containers are recreated by the command above, so the new keys never meet the old.
 
@@ -1467,7 +1470,8 @@ repository's settings, the two packages' and his own account's, after any change
 - **Rules, Rulesets: one ruleset targets the default branch, its enforcement Active.**
   - It requires a pull request, with zero approvals: a sole maintainer cannot approve his own.
   - It requires one status check, `verify`, which fails on any other job's failure
-    ([`spec.md`](spec.md) §1.6). A required check no job reports blocks every merge.
+    ([`spec.md`](spec.md#16-the-verification-gate) §1.6). A required check no job reports blocks
+    every merge.
   - It blocks force pushes and restricts deletions: every published `sha-` tag names a commit of
     `main`, which a rewrite would leave behind.
   - Its bypass list is empty, since an exemption would exempt the force push it refuses.
@@ -1505,25 +1509,26 @@ repository's settings, the two packages' and his own account's, after any change
 
 ## 22. When a monitor alerts
 
-**The alert names its monitor, and [`spec.md`](spec.md) §1.9 says what that monitor's failure
-means.** The heartbeat's alert is [section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker
-restarts a service whose process exits, never one that only reads unhealthy, so a hung service stays
-hung until it is restarted. For the other two monitors, in the checkout on the server:
+**The alert names its monitor, and [`spec.md`](spec.md#19-the-monitors) §1.9 says what that
+monitor's failure means.** The heartbeat's alert is
+[section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker restarts a service whose process
+exits, never one that only reads unhealthy, so a hung service stays hung until it is restarted. For
+the other two monitors, in the checkout on the server:
 
 1. **Find the service that is not healthy**:
    `docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'`. Each service reads `running`,
    and each with a healthcheck `healthy` beside it.
 2. **Read its lines since the alert** with [section 7](#reading-a-services-lines)'s commands, the
    `--since` set to the alert's time.
-3. **Find the line among [`spec.md`](spec.md) §3's symptoms** and do its remedy. Where the readiness
-   probe alone fails and the backend reads healthy, the backend reaches no database: read the
-   cluster's state in the Atlas console, since no restart here reaches it.
+3. **Find the line among [`spec.md`](spec.md#3-violation--remedy) §3's symptoms** and do its remedy.
+   Where the readiness probe alone fails and the backend reads healthy, the backend reaches no
+   database: read the cluster's state in the Atlas console, since no restart here reaches it.
 4. **Where no symptom fits, restart the service**: `docker compose restart <service>`. Compose reads
    the tag `.env` pins, so the restart reaches the build that runs; where no `.env` pins one,
-   [`spec.md`](spec.md) §3's row for `deploy through scripts/ops/deploy.sh` applies. The restart
-   stops the container as a deploy does, each request it accepted ending inside the service's
-   `stop_grace_period` (`docker-compose.yml`), and starts it again as it was created, so a changed
-   compose file or image waits for a deploy.
+   [`spec.md`](spec.md#3-violation--remedy) §3's row for `deploy through scripts/ops/deploy.sh`
+   applies. The restart stops the container as a deploy does, each request it accepted ending inside
+   the service's `stop_grace_period` (`docker-compose.yml`), and starts it again as it was created,
+   so a changed compose file or image waits for a deploy.
 5. **Read the services again** as step 1 does, then the monitor once it next checks. A service that
    fails again after its restart has its fault in the build: [section 1](#when-a-run-fails)'s
    step 4.
@@ -1612,7 +1617,7 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
 6. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
 7. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
-   to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the storage alert**
+   to 6), **the monitors** ([`spec.md`](spec.md#19-the-monitors) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
 8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).

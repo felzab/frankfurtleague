@@ -36,8 +36,8 @@ graph TB
 ```
 
 **The diagram is production's** — the local stack adds its own database service to the application
-network and points both application services at it ([`spec.md`](spec.md) §1.5). **nginx alone joins
-both networks**, so the connector reaches nothing else.
+network and points both application services at it ([`spec.md`](spec.md#15-the-environments) §1.5).
+**nginx alone joins both networks**, so the connector reaches nothing else.
 
 **The host publishes no port at all**: the connector dials out, so nginx's routing table is the
 whole of what the internet can address on this host, and there is no address to reach it at
@@ -59,7 +59,7 @@ visible from a configuration file in this repository.
 
 - **A visitor's TLS session terminates at Cloudflare.** The connector hands each request to nginx as
   plain HTTP over the stack's own network, so nginx holds no certificate, and an origin failure can
-  surface as a Cloudflare error code ([`spec.md`](spec.md) §1.8).
+  surface as a Cloudflare error code ([`spec.md`](spec.md#18-the-edges-declared-state) §1.8).
 - **The headers a visitor receives are whatever survives the proxy**, so they are a property to
   re-verify against `nginx/shared/security_headers.conf` rather than assume.
 - **Cloudflare encodes an HTML answer again and passes every other answer through.** Automatic HTTPS
@@ -99,13 +99,14 @@ the app with FastAPI's `openapi_url=None`, so the running app serves neither the
 
 ## Security posture
 
-**The origin is hardened even though a proxy sits above it**: the header set at [`spec.md`](spec.md)
-§1.4, and a default server answering an unknown `Host` with `421`.
+**The origin is hardened even though a proxy sits above it**: the header set at
+[`spec.md`](spec.md#14-security-headers) §1.4, and a default server answering an unknown `Host` with
+`421`.
 
 **The published unauthenticated writes are rate-limited at the edge**, and no page load but the
 sign-in's landing is. A server action, the sign-in's among them, whose id ships in a client chunk,
 is metered at whatever path it is posted to. Which location carries which zone, and what carries
-none, is [`spec.md`](spec.md) §1.3.
+none, is [`spec.md`](spec.md#13-nginx-routing) §1.3.
 
 ## Images and deployment
 

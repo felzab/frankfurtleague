@@ -630,8 +630,8 @@ be true there, a check the owner makes in its list of monitors:
     green, and asks with `GET`, a `HEAD` being answered 405
     (`fl_backend/app/api/system/router.py :: check_is_ready`). It asks no oftener than every two
     seconds, its location's zone allowing no more (§1.3).
-  - **The heartbeat** fails where an hourly pass fails or none runs ([`runbooks.md`](runbooks.md)
-    §9).
+  - **The heartbeat** fails where an hourly pass fails or none runs
+    ([`runbooks.md`](runbooks.md#9-checking-that-the-hourly-passes-have-run) §9).
 - **Every monitor alerts the owner's personal address, and nobody else.**
 - **No alert reads a log line**
   ([`../logging/overview.md`](../logging/overview.md#where-the-logs-are-and-how-long-they-stay)).
