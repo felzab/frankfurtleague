@@ -285,7 +285,7 @@ jobs:
       # The image holds no Playwright package, so the journeys run from this install.
       - uses: ./.github/actions/frontend-toolchain
       # Each leg names its projects by hand, so a project added to the config alone would run in no
-      # leg, every job green (https://playwright.dev/docs/test-reporters#json-reporter).
+      # leg, every job green.
       - name: Fail if a Playwright project runs in no leg
         if: matrix.leg == 'desktop'
         working-directory: fl_frontend

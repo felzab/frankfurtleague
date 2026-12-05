@@ -1,8 +1,6 @@
 name: Backend toolchain
 description: >-
   uv at the release the backend image copies in, and fl_backend's locked virtualenv, in one step.
-  Several jobs of the verify workflow want exactly this block, and a copy per job is a copy that can
-  drift.
 
 # The caller checks out first: a `./` action is read from the workspace, so the runner cannot find
 # this file until actions/checkout has run.
