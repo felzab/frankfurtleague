@@ -25,10 +25,10 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 
 ## 1. Responsibility and the request route
 
-- **The controller is the association**, at its address, reached at its contact address, and
-  represented by its board, as the Impressum names each. No school and no individual is the
-  controller. The league is run by its pupils as an association, and a school-law basis is
-  unavailable. No data protection officer is appointed.
+- **The controller is the association**, Frankfurt League e. V., Windmühlstraße 5, 60329 Frankfurt
+  am Main, reached at <kontakt@frankfurtleague.de> and represented by its board, as the Impressum
+  names it. No school and no individual is the controller. The league is run by its pupils as an
+  association, and a school-law basis is unavailable. No data protection officer is appointed.
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
   they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“.
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
