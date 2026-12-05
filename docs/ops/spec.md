@@ -624,8 +624,7 @@ be true there, a check the owner makes in its list of monitors:
   - **The heartbeat** fails where an hourly pass fails or none runs ([`runbooks.md`](runbooks.md)
     §9).
 - **Every monitor alerts the owner's personal address, and nobody else.**
-- **No alert reads a log line**, and no hosted service receives one: the logs stay in the host's
-  journal
+- **No alert reads a log line**
   ([`../logging/overview.md`](../logging/overview.md#where-the-logs-are-and-how-long-they-stay)).
 
 ## 3. Violation → remedy
@@ -650,7 +649,6 @@ A symptom only a development machine shows is in
 | A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block                                                                                                   |
 | A monitor alerts                                                                                         | What its monitor watches failed (§1.9)                                                                                                        | Do [`runbooks.md`](runbooks.md#22-when-a-monitor-alerts) §22                                                                                                 |
 | The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_ready` (§1.9)                                                                                                           |
-| Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the readiness probe (§1.9)                                                                                                                           |
 | Sign-in or a server action answers `429`                                                                 | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                                                                |
 | Reference data stale after a hand edit                                                                   | Working as intended: a change no save makes clears no cached entry                                                                            | Wait out the lifetime ([`runbooks.md`](runbooks.md) §20)                                                                                                     |
 | League table or fixtures stale after a season edit                                                       | Same cause: a season decides the default season and the points                                                                                | Same remedy                                                                                                                                                  |
@@ -663,35 +661,16 @@ Why a remedy is what it is, where a phrase cannot say:
   `docker network inspect` finds the other network.
 - **A refused request leaves a link's token in the address bar**, so the retry needs nothing typed
   again.
-- **A cached entry outlives a hand edit**: the first visit a minute past its fill still gets it, and
-  one nobody visits expires after an hour (`cacheLife("minutes")`).
 
 ## 4. Known-open
 
 Each gap is open, waiting on work, or accepted, with its reason.
 
-- **A deploy's verdict reads no page.** Accepted: health is each container's healthcheck, nginx's
-  included, so a site whose every page errors can pass ([`runbooks.md`](runbooks.md) §1).
-- **Going back moves the images alone.** Accepted: going back is a deploy of the earlier build's
-  tag, which leaves the compose file and `nginx/` as pulled, so the newer configuration fronts the
-  older build wherever nginx loads it: a start that recreated nginx, that deploy's restart of nginx,
-  and any later restart.
 - **A `sha-` tag can be pushed over by whoever can push to the repository**, and the deploy pulls by
-  tag. Accepted while the owner alone can push: on the day a second person can, the publish job
-  attests each image it pushes (`actions/attest-build-provenance`), and the deploy refuses an image
-  whose attestation does not name `.github/workflows/verify.yml` on `refs/heads/main` and pulls by
-  the verified digest.
-- **Revoking admin access ends no session.** Accepted: both processes read the grant on every
-  request, so a revoked one admits nothing from the next and nothing restarts.
+  tag. Accepted while the owner alone can push.
 - **Nothing announces that a season rollover is due.** Accepted: nothing in the running application
   watches the season clock. The trigger to revisit is a rollover actually missed, which serves last
   season silently.
-- **CI's Python can be another patch release than the image's.** Accepted: uv takes every CI job's
-  interpreter from the series `fl_backend/.python-version` names, while the image holds the release
-  its tag names until Dependabot moves it.
-- **A runtime's security release waits for Dependabot's schedule.** Accepted: Dependabot has no
-  base-image security updates, so a Node or Python fix waits for the weekly run and cooldown, eight
-  days at worst.
 - **A schema read only through `typeof`, or parsed only by tests, passes both knip runs.** Accepted:
   the default run refuses an exported schema nothing imports, but three shapes pass both runs: a
   module-local schema named only in `typeof`, a schema only tests parse with, and a schema imported
