@@ -81,10 +81,10 @@ its key alone, such as `db.unreachable`.
   each line tagged with its container's name (`docker-compose.yml :: x-logging`). A replaced
   container's lines stay there, so a deploy loses none.
 - **The journal's age limit is the host's own setting**, which no file in this repository holds
-  ([`../ops/runbooks.md`](../ops/runbooks.md) §7).
+  ([`../ops/runbooks.md`](../ops/runbooks.md#7-the-journals-age-limit) §7).
 - **The backend's `journal.act` lines** stand in the journal alone, at least one per erasure,
   withdrawal and objection, naming its records: the list of what a restore undid
-  ([`../ops/runbooks.md`](../ops/runbooks.md) §13).
+  ([`../ops/runbooks.md`](../ops/runbooks.md#13-after-a-restore-from-a-snapshot) §13).
 - **The local and end-to-end stacks** log to Docker's `json-file` driver, capped by size
   (`docker-compose.local.yml :: x-logging`), since Docker Desktop has no journald.
 

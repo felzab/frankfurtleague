@@ -155,7 +155,8 @@ runtime.
 A deploy pulls the build's images, lets Compose recreate each service whose image or definition
 moved, and then recreates nginx on the pulled configuration, so the connector meets no nginx while
 it restarts and a visitor meets Cloudflare's error page. How long that lasts, what each ending
-leaves running, and how to go back to an earlier build are [`runbooks.md`](runbooks.md) §1.
+leaves running, and how to go back to an earlier build are
+[`runbooks.md`](runbooks.md#1-deploying-a-build-and-going-back-to-an-earlier-one) §1.
 
 ## Read next
 
