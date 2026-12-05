@@ -562,7 +562,7 @@ const PROPERTY_BANS = [
       },
     ),
   ),
-  // A test may call `deletePasskey`, to prove the plugin's own route stays closed.
+  // A test may call `deletePasskey`, to prove the in-process call still acts while the plugin's route stays closed.
   ban(
     "no-restricted-properties",
     {

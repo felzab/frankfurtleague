@@ -177,7 +177,6 @@ fi
 
 if (( E2E )); then
   section "start"
-  # The script CI's journeys raise the stack with, its steps shown as they run.
   run_contract --summary \
     "the end-to-end stack did not come up, and the lines above name what to correct.
 Each service's own lines:  ${BY_HAND} logs <service>

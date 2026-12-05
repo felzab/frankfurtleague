@@ -1,8 +1,8 @@
 // Per language, since a workspace-wide `editor.formatOnSave` arms whatever formatter a developer
-// has for Python, shell or TOML, none of which the gate checks.
+// has for Python, shell or TOML, which need not be the one the gate runs.
 
-// The three paths the gate reads, the module named since Prettier resolves the config's plugins
-// from the working directory and the root holds no `node_modules`.
+// The gate's three paths, so the editor formats as the gate checks; the module is named because
+// Prettier resolves the config's plugins from where it runs, and the root holds no `node_modules`.
 {
   "prettier.prettierPath": "fl_frontend/node_modules/prettier",
   "prettier.configPath": ".prettierrc.json",

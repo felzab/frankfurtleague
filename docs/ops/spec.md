@@ -245,14 +245,15 @@ on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the pa
 
 ### 1.4 Security headers
 
-Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`,
-whose comments give the reasons for leaving out `preload`, for `strict-origin`, for
-`script-src-attr 'none'` and for `frame-ancestors 'none'`:
+Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`:
 
 - `Strict-Transport-Security`, two years with `includeSubDomains` and no `preload`
 - `X-Content-Type-Options`
 - `Referrer-Policy`, `strict-origin`
 - `Content-Security-Policy`
+
+The file's comments give the reasons for leaving out `preload`, for `strict-origin`, for
+`script-src-attr 'none'` and for `frame-ancestors 'none'`.
 
 **The policy is written once.** `nginx/shared/site.conf` includes the file at server level and again
 in each location adding a header of its own, because `add_header` in a location replaces the
