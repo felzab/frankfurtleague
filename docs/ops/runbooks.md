@@ -19,7 +19,6 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one    |
 | [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                       |
 | [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them           |
-| [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                     |
 | [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of           |
 | [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves             |
 | [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can            |
@@ -220,11 +219,6 @@ checkout, the files of step 3 running from the owner's machine at a sitting
    page answers an error from here until step 5 ends.
 3. **Run the change's migration files** with `mongosh --file`
    ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
-   A rename is written as a count of the rows still holding the old name, the rename, and the same
-   count again, which must read 0; an added field as a count of the rows lacking it, the write, and
-   the same count again, which must read 0. The rename's file drops any index the old name held, by
-   a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
-   nothing under a name it does not declare, so the boot would leave the old index standing forever.
 4. **The new build's read-back, from its published image**, `sha-1a2b3c4` standing for the tag of
    `main`'s head, which step 5's pull and deploy put live, so merge nothing between the two steps:
 
@@ -259,10 +253,10 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 
 **Where a file stops at step 3, boot nothing.** What it changed before stopping may be what the old
 release cannot read, so run it again once its stop is understood: a migration file is written to be
-run again, as below. Only where the stop says nothing was changed may the old release start again,
-with `docker compose start frontend backend`, nothing having been pulled yet. That starts the
-stopped containers as they were created, so the hold's line does not reach them. Delete the line
-before the next deploy, which would otherwise boot held.
+run again. Only where the stop says nothing was changed may the old release start again, with
+`docker compose start frontend backend`, nothing having been pulled yet. That starts the stopped
+containers as they were created, so the hold's line does not reach them. Delete the line before the
+next deploy, which would otherwise boot held.
 
 ### What the hold stops
 
@@ -279,19 +273,6 @@ data no read-back has judged yet. While it holds:
   passkey meanwhile.
 - **The heartbeat alerts**, no pass pinging it (§9). That alert is expected until the hold lifts.
 - **Nothing else stops**: the site serves, and every write a page or a form makes is stored.
-
-**Three things decide whether a rename file is the right one.**
-
-- **`$rename` is atomic per document**, so no row is ever seen holding both names or neither.
-- **A filter on the old name's `$exists`** skips every row already moved, which is what makes the
-  command re-runnable rather than a thing to get right once.
-- **A dotted path through a nullable block is renamed ONE PATH AT A TIME.** `$rename` refuses the
-  whole document where a segment has to traverse a null —
-  `cannot use the part (…) to traverse the element ({trainer: null})` — so one update naming the
-  three `kontakte` seats moves rows until it meets the first club holding one seat and not another
-  and then stops, the earlier rows moved and the later ones not. One update per path, each filtered
-  on its own `$exists`, cannot traverse a null at all, a document matching that filter necessarily
-  holding the segment.
 
 **A change that only adds an index has nothing for the read-back to answer**: no stored document can
 be in breach of a read index (`fl_backend/app/core/constraints.py :: SUPPORT_INDEXES`). The next
@@ -314,9 +295,8 @@ than a changed one, so the live index is dropped by a `dropIndex` line, and the 
 builds the new one from `fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`. Drop it just before
 the deploy, because the refusal above is what the new build's boot answers with while the old index
 stands; the running build serves without the rule until then, and a restart of it would build the
-old index again. A widening also lets rows the narrow rule excused fall inside the wide one, so any
-that would collide move first, by a file keyed on a state the previous statement leaves, so that one
-dying partway is repaired by running it again.
+old index again. A widening also lets rows the narrow rule excused fall inside the wide one, so the
+change's file moves any that would collide first.
 
 **Going back to an earlier build can put the narrow index back.** Where the build gone back to
 declares it, that build's own boot rebuilds it narrowed, and the retry's boot then meets the same
@@ -1004,34 +984,6 @@ renders this today; every other home is read through its own record, so a kind w
 opened shows nothing at all. **No bounce rate is aggregated anywhere**, deliberately: nothing in
 this tree sums delivery states, and at this volume the records a person already opens answer the
 same question.
-
-## 11. A contact seat's birthdate that no confirmation stamped
-
-**The state is a seat holding a date beside no `confirmed_at`**, and nothing in the product clears
-one: the date arrives with a person's own confirmation and rides with their address through every
-later edit (`fl_backend/app/api/teams/services.py :: _birth_date_held_by`), so no save reaches it,
-and no record model expresses the pairing either, so the read-back (§2) reports nothing about it.
-
-**It sits on TWO collections, three seats each, and clearing one leaves the other.** One pair of
-declarations builds the block on a `saison_teams` row and on the `bewerbungen` document the people
-were collected on ([`../glossary.md`](../glossary.md#kontakte)). An open or declined application
-holds its own seats, and its acceptance moves them to the season row, emptying the application's.
-**The clear is run by hand against the cluster, as every migration here is** (§2): a file run with
-`mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)) in a terminal, the backend image
-carrying no database shell. Four things decide whether that file is right:
-
-- **Count before clearing, per seat and per collection, on the term the clear will use** — a date
-  that is not null beside a `confirmed_at` that is null — and read the number of documents each
-  update reports as modified against its count.
-- **The `null` half matches the stored null every unconfirmed seat holds**, the key being required
-  (`fl_backend/app/api/teams/schemas.py :: FLKontaktKenntnisnahme`), and the `$ne: null` half a
-  stored value alone, so an empty seat and an already-clear one match neither.
-- **Null rather than `$unset`**, which is the shape every write path stores and every read answers
-  as none (`fl_backend/app/api/bewerbungen/services.py :: compose_kontakte`).
-- **One update per seat, each carrying its own seat's term**, for the reason §2's rename gives: a
-  dotted path cannot traverse a null, and a document the term matched necessarily holds that seat.
-
-Then the read-back (§2): exit 0.
 
 ## 13. After a restore from a snapshot
 
