@@ -285,7 +285,7 @@ value, which can be a person's name: the same aggregate over the index's keys fi
 **Two index changes stop the deploy, and both for one reason.** `createIndexes` refuses a name
 already held at different options rather than moving it, so `apply_constraints` raises and
 `fl_backend/app/core/db.py :: lifespan` fails the boot — the old index still serving, which the
-refusal does not say. **A changed RETENTION bound** is moved first by a migration file on the
+refusal does not say. **A changed retention bound** is moved first by a migration file on the
 owner's checklist, setting the `action_log_retention` index's `expireAfterSeconds` to the new bound,
 which must equal `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS` in
 the checkout about to deploy, or the boot raises on the difference that is left.
