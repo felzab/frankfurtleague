@@ -41,8 +41,8 @@ which it shares with the connector, and `frankfurtleague-app`, which it shares w
 naming `backend:8000` therefore resolves to nothing, where on one network it would publish the whole
 API past nginx.
 
-**Each service's image, restart policy, logging, init, stop grace, capabilities, resource limits and
-healthcheck are `docker-compose.yml`'s own**, each reason at its key.
+**Each service's image, logging, init, stop grace, capabilities, resource limits and healthcheck are
+`docker-compose.yml`'s own**, each reason at its key.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
@@ -214,8 +214,8 @@ prefix; order in the file decides nothing.
 **Each zone's figure and key, each location's reason and each answer the edge writes itself are
 argued at their lines in `nginx/shared/`.** What holds them:
 
-- `scripts/checks/edge_test.py` drives every zone and every body cap past the figure it reads off
-  the configuration it judges.
+- `scripts/checks/edge_test.py` drives every zone past the burst it reads off `site.conf`, and every
+  body cap at and one byte past a figure it writes itself rather than reads off that file.
 - `scripts/checks/check_compose_model.py :: trusted_connector` holds `set_real_ip_from`, in both
   edges, to the address the rendered model gives the connector, and `:: upstreams` holds each
   `proxy_pass` to a name nginx resolves as it serves.
@@ -459,8 +459,8 @@ prefix names the class, the stem names the subject, and the extension names the 
 The scheme names the scripts alone: a module under `scripts/lib/` is named for what it holds, and a
 test or a configuration file as its tool looks for it.
 
-**The output standard is `_lib.sh`'s verbs and helpers**, one verb per meaning, each described at
-its function, and no script writes formatting of its own.
+**The output standard is `_lib.sh`'s verbs and helpers**, one verb per meaning, and no script writes
+formatting of its own.
 
 **A run has exactly one ending, and its exit code names which.** A caller that cannot tell "the
 change needs work" from "the check never ran" acts on the wrong one.
