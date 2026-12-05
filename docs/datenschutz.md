@@ -496,14 +496,15 @@ each was last read.
   - What reaches it: every request, in plaintext at the edge. Turnstile's signals on three forms, in
     analytics for 7 days: the window the Turnstile dashboard shows, rather than a period Cloudflare
     states.
-  - Agreement: its standard addendum, every service included (read 2026-10-25). For Turnstile it is
-    a processor for the check and a controller of the same signals for its own bot detection (read
-    2026-10-04).
+  - Agreement: its standard addendum, every service included (read 2026-10-25); the owner holds a
+    saved copy (2026-11-04). For Turnstile it is a processor for the check and a controller of the
+    same signals for its own bot detection (read 2026-10-04).
   - Where: worldwide at the edge; the Data Privacy Framework, with standard clauses as its fallback.
 - **MongoDB Atlas.**
   - What reaches it: the league's database and the `auth` database, and the cluster's daily
     snapshots, each holding what the cluster held on its day for about 8 days.
-  - Agreement: its standard addendum, accepted with the account.
+  - Agreement: its standard addendum, accepted with the account; the owner holds a saved copy
+    (2026-11-04).
   - Where: Frankfurt am Main.
 - **Resend (Plus Five Five, Inc.).**
   - What reaches it: every address the league mails and every message in full; a link or a code in
@@ -584,11 +585,8 @@ Beside the list:
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
   It deletes what nobody can restore any longer from its systems within 180 days at most (the
   addendum's section 6.1).
-- **The agreements are on file**: Resend's executed addendum, Hetzner's Art. 28 agreement with its
-  technical and organisational measures, and Cloudflare's and MongoDB's addenda, each saved and held
-  by the owner (2026-11-04).
-- **Owed, and not yet in hand:** WhatsApp refused the contacts permission on every phone used for
-  league messages, so no organiser's address book reaches it.
+- **Owed:** WhatsApp is to be refused the contacts permission on every phone used for league
+  messages, so that no organiser's address book reaches it.
 - **WhatsApp is not a league channel**: the league writes there only to people who chose it, never
   as a requirement, e-mail always standing beside it.
 
