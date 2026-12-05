@@ -38,9 +38,9 @@ export const EINWILLIGUNG_WORDINGS = {
     ],
   },
   "2026-12-whatsapp-2": {
-    label: "Die Liga darf mich auch über WhatsApp erreichen und in die Gruppen ihrer WhatsApp-Community aufnehmen.",
+    label: "Die Liga darf mich auch über WhatsApp erreichen und in ihre WhatsApp-Gruppen aufnehmen.",
     line: [
-      "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten. In einer WhatsApp-Gruppe sehen die anderen Mitglieder deinen Namen und deine Telefonnummer. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
+      "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten; in den WhatsApp-Gruppen sehen die anderen Mitglieder deinen Namen und deine Telefonnummer. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
       { href: PRIVACY_NOTICE, label: "Datenschutz" },
       ".",
     ],
