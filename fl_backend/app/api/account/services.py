@@ -130,7 +130,7 @@ def withdrawal_line(
 
 
 def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, on_a_seat: bool) -> list[FLWithdrawalNoticeChoice]:
-    """What an own press withdrew that a holder carries out: a seat's scope is WhatsApp, a person's the name the site withholds itself."""
+    """What an own press or erasure ends that holders carry out: a seat's scope is WhatsApp, a person's the name the site withholds itself."""
 
     withdrawn: list[FLWithdrawalNoticeChoice] = []
     if on_a_seat and "scope" in moved:
