@@ -498,11 +498,7 @@ recorded, which is the period an answer gives for it.
 Send the categories, the values, where each came from, who receives them
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor list), how long
 they are kept, and the address for a complaint to the supervisory authority. Point at the published
-notice at `/datenschutz` for the standing text rather than restating it in the mail. A contact
-seat's WhatsApp evidence may be a copy made by hand from its confirmation's log row before the log
-was emptied
-([`../datenschutz.md`](../datenschutz.md#2-consent-comes-from-the-person-from-16-or-18)): say so
-where an answer sends it as the proof of that consent.
+notice at `/datenschutz` for the standing text rather than restating it in the mail.
 
 **A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
 the row's reason, its day and the last season it covers.
@@ -1746,6 +1742,7 @@ removes them from every group of the league's WhatsApp community by hand** when:
 - „Löschungen“ erases the person (section 5);
 - a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
   WhatsApp;
+- no seat holds a member of a group with WhatsApp allowed;
 - a season's contact seats are cleared, by the first hourly pass after the activation that ends the
   season following theirs. Before that activation, read the seats of the season before the one it
   ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.

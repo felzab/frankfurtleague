@@ -25,14 +25,7 @@ from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, co
 from app.shared.folding import league_address
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
-from app.shared.schemas.einwilligung import (
-    FLMediaTextVersion,
-    FLNameKaderTextVersion,
-    FLNameSpielplanTextVersion,
-    FLWhatsappRetiredTextVersion,
-    FLWhatsappTextVersion,
-    labels_of,
-)
+from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextVersion, FLNameSpielplanTextVersion, FLWhatsappTextVersion
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
@@ -75,8 +68,6 @@ SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {
     "scope": label_of(FLNameSpielplanTextVersion),
     "media": label_of(FLMediaTextVersion),
 }
-# Each current label beside the earlier labels of its wording, which no press names and a stored record still cites.
-RETIRED_TEXT_VERSIONS: Final[Mapping[str, frozenset[str]]] = {label_of(FLWhatsappTextVersion): labels_of(FLWhatsappRetiredTextVersion)}
 
 
 def confirmed_instant(tag: str) -> str:

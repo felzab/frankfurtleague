@@ -1904,12 +1904,9 @@ export interface FLDeletionNoticeData {
 
 export type FLDeliveryDeadlineDays = 2;
 
-export type FLWhatsappRetiredTextVersion = "2026-11-whatsapp-1";
-
 export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
 
-export type FLEinwilligungTextVersion =
-  FLWhatsappTextVersion | FLWhatsappRetiredTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 

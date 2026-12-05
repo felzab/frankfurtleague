@@ -8,21 +8,16 @@ from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, Text
 from app.shared.schemas.literals import FLEinwilligungScope, FLKontaktKenntnisnahmeScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each consent's current wording, which every press names; a rewording moves the old label to a retired alias and into
-# `_RETIRED`, since `cite_their_kind` reads the press fields too and every read of a record citing it would fail.
+# Each consent's current wording, which every press names; a rewording's deploy clears the records citing the old
+# label, so every label stored is a current one.
 type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
 type FLNameKaderTextVersion = Literal["2026-11-name-kader-1"]
 type FLNameSpielplanTextVersion = Literal["2026-11-name-spielplan-1"]
 
-# A wording no press names any more, which a record stamped while it was shown still cites.
-type FLWhatsappRetiredTextVersion = Literal["2026-11-whatsapp-1"]
-
 # Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
 # the published contract.
-type FLEinwilligungTextVersion = (
-    FLWhatsappTextVersion | FLWhatsappRetiredTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
-)
+type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
 
 
 def labels_of(alias: Any) -> frozenset[str]:
@@ -34,10 +29,6 @@ def labels_of(alias: Any) -> frozenset[str]:
         return frozenset(get_args(alias))
 
     return frozenset().union(*(labels_of(member) for member in get_args(alias)))
-
-
-# Each current label alias beside the labels a rewording retired from it, which its kind's records may still cite.
-_RETIRED: Final[Mapping[object, frozenset[str]]] = {FLWhatsappTextVersion: labels_of(FLWhatsappRetiredTextVersion)}
 
 
 class FLEinwilligungReceipt(BaseModel):
@@ -131,8 +122,7 @@ def cite_their_kind(evidence_set: FLEinwilligungEvidenceSet, kind: type[_TextVer
     for choice in CHOICES:
         evidence = getattr(evidence_set, choice)
         receipts = [] if evidence is None else [evidence, evidence.given_before]
-        current = kind.model_fields[choice].annotation
-        cited = labels_of(current) | _RETIRED.get(current, frozenset())
+        cited = labels_of(kind.model_fields[choice].annotation)
         if any(isinstance(receipt, FLEinwilligungReceipt) and receipt.text_version not in cited for receipt in receipts):
             raise rule_refusal("text_version_of_another_wording", "the evidence cites a wording its choice never shows", {"choice": choice})
 
