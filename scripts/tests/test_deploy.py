@@ -1,14 +1,4 @@
-"""The deploy's verdict, driven through `scripts/ops/deploy.sh` itself behind a stand-in engine
-
-No case can run the script against a real engine or host, which are the server's alone. Each copies
-it with `_lib.sh` into a fixture tree of its own, where it `cd`s and writes `.env`, and puts a
-stand-in `docker`, `uname` and `systemd-analyze` first on PATH. The stand-in answers
-`docker compose ps` as Docker documents it
-(https://docs.docker.com/reference/cli/docker/compose/ps/): only running containers by default, and
-with `--all` the stopped ones too, a one-off container `docker compose run` left among them. Its
-nginx answers each case's `nginx -t`, and its restart, an `up` naming nginx alone, answers the
-case's code and leaves the containers the case gives for after it.
-"""
+"""The deploy's verdict, driven through `scripts/ops/deploy.sh` itself in a fixture tree, behind stand-ins for the server's engine and host."""
 
 from __future__ import annotations
 
@@ -34,12 +24,8 @@ PULL_A_COMMIT: Final = (
 # What it names first where the connector fails without nginx, whose token file no commit carries.
 TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."
 
-# Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
-# containers, `service state health` a line, and prints the stopped ones and the one-offs only under
-# `--all`. `unread` names the read that fails. A `config` that fails answers 1, as Compose 5.7.0 does
-# for a service naming a secret nobody declared: its source hands such an error to the CLI's plugin
-# runner, which answers 1. nginx's restart, the `up` that names it, answers `restart` and puts
-# `restarted` in place of the containers.
+# The engine, logging each call with its tag, its `ps` answering as Docker documents it
+# (https://docs.docker.com/reference/cli/docker/compose/ps/), the stopped and one-off containers under `--all` alone.
 DOCKER: Final = r"""#!/usr/bin/env bash
 d="$FL_DEPLOY_DIR"
 printf '%s TAG=%s\n' "$*" "${TAG-}" >> "$d/calls"
@@ -99,7 +85,7 @@ d="$FL_DEPLOY_DIR"
 if [[ ! -f "$d/journal" ]]; then printf '%s\n' 'bash: systemd-analyze: command not found' >&2; exit 127; fi
 cat "$d/journal"
 """
-# The frontend's line for an index the store refused, as `fl_frontend/src/core/authIndexes.ts :: logUnbuilt` logs it.
+# The frontend's line for an index the store refused, as the frontend logs it.
 UNBUILT: Final = (
     '{"timestamp":"2026-11-28T10:00:01.000Z","level":"ERROR","service":"fl_frontend","trace_id":"SYSTEM",'
     '"message":"auth.index_unbuilt","index":"user_email_uidx","name":"MongoServerError","code":11000,"codeName":"DuplicateKey"}\n'
@@ -130,13 +116,7 @@ def deploy(
     frontend_log: str = "",
     env_lines: str = "",
 ) -> tuple[int, str, str, list[str], str | None]:
-    """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
-
-    `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
-    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`. The
-    checkout and the stand-in engine are two folders under `scratch`.
-    Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
-    """
+    """One run deploying `NEW` over a stack whose `.env` pins `pin`, answering its code, its streams, the engine's calls and the `.env` left."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     root = scratch / "checkout"
     for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh"):
@@ -176,11 +156,7 @@ def last_line(stream: str) -> str:
 
 
 def restarted_nginx(calls: list[str]) -> bool:
-    """Whether nginx was restarted on this checkout's `nginx/`.
-
-    Recreated, since Compose recreates only a service whose definition or image moved, and a mounted directory's
-    content is neither: without `--force-recreate` nginx would keep the configuration it had.
-    """
+    """Whether nginx was recreated on this checkout's `nginx/`, since Compose recreates only a service whose definition or image moved."""
     return any(call.startswith("compose up ") and "--force-recreate" in call and f" nginx TAG={NEW}" in call for call in calls)
 
 
@@ -240,7 +216,7 @@ def test_an_nginx_or_connector_the_start_leaves_failing_names_the_commit_to_pull
 
 
 def test_a_stopped_one_off_container_names_nothing(tmp_path: Path):
-    """`ps --all` lists the container a `docker compose run` left under its service's name; the read must not."""
+    """`ps --all` lists the container a `docker compose run` left under its service's name, which the read must not."""
     code, out, err, calls, pinned = deploy(tmp_path, one_offs="backend exited \n")
 
     assert code == 0, out + err
