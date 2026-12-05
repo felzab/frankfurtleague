@@ -276,7 +276,6 @@ def test_another_prefix_without_its_slash_is_the_edge_s_own_404(local: httpx2.Cl
 
 LINK_ACTIONS: Final = tuple(f"link-action {page}" for page in LINK_PAGES)
 JSON: Final = {"Content-Type": "application/json"}
-REPORTS: Final = {"Content-Type": "application/reports+json"}
 OTP: Final = "/api/auth/sign-in/email-otp"
 
 
@@ -284,7 +283,7 @@ OTP: Final = "/api/auth/sign-in/email-otp"
 # other figure, so a burst the parser cannot read stops the module at collection, which pytest ends on 2.
 BURSTS: Final = {
     zone: figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
-    for spelled, zone in (("/", "action"), ("= /api/csp-report", "cspreport"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
+    for spelled, zone in (("/", "action"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
 }
 
 
@@ -312,9 +311,6 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     send("refusal", 2, "POST", "/", ACTION | ACTION_ACCEPT, content="[]")
     send("page-load", 1, "GET", "/")
     send("asset-load", 1, "GET", "/_next/static/chunk.js")
-    # Ahead of the form zone's flood, whose key the code check would otherwise meet spent.
-    send("report-flood", BURSTS["cspreport"] + 11, "POST", "/api/csp-report", REPORTS, content="[]")
-    send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
     # on the library's prefix five times as loose, is refused once they have.
     send("form-flood", BURSTS["form"] + 6, "POST", "/api/client-error", JSON, content="{}")
@@ -338,14 +334,12 @@ def first_429(limits: dict[str, list[httpx2.Response]], label: str) -> httpx2.Re
 ACTION_ZONE: Final = ("action-flood", "multipart", "urlencoded", "static-prefix", "auth-lookalike", *LINK_ACTIONS, "refusal")
 
 
-@pytest.mark.parametrize(
-    "label", [*ACTION_ZONE, "report-flood", "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"]
-)
+@pytest.mark.parametrize("label", [*ACTION_ZONE, "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"])
 def test_a_spent_key_is_refused(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     first_429(limits, label)
 
 
-@pytest.mark.parametrize("label", ["page-load", "asset-load", "report-code"])
+@pytest.mark.parametrize("label", ["page-load", "asset-load"])
 def test_a_zone_admits_what_it_does_not_meter(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     assert [answer.status_code for answer in limits[label]] == [200]
 
@@ -373,8 +367,6 @@ BODY_CAPS: Final = {
     "/": 1024 * 1024,
     # Room for the largest report the client-error route takes, its fields bounded by the frontend's `CLIENT_ERROR_MAX`.
     "/api/client-error": 32 * 1024,
-    # A Chromium batch of policy reports: a hundred at most, the most it queues for one upload, at about a kilobyte each.
-    "/api/csp-report": 128 * 1024,
     # No application figure bounds these two: the edge's own headroom over an address and six digits, and over a
     # delivery event of about a kilobyte.
     OTP: 8 * 1024,
