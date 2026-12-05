@@ -41,19 +41,8 @@ which it shares with the connector, and `frankfurtleague-app`, which it shares w
 naming `backend:8000` therefore resolves to nothing, where on one network it would publish the whole
 API past nginx.
 
-**Each service's image, resource limits and healthcheck are `docker-compose.yml`'s own**, every
-healthcheck on one set of timings (`docker-compose.yml :: x-healthcheck-timing`):
-
-- `frontend`: Node answers a `HEAD` of `/favicon.ico`, which renders no route and reads no backend.
-- `backend`: `/api/system/is_live`, which reads no database.
-- `nginx`: `curl` asks `127.0.0.1` with a `Host` no server block names, which the catch-all block
-  answers `421` in every edge, and any answer is healthy, so the probe reaches neither upstream.
-- `cloudflared`: `cloudflared tunnel ready`, healthy while the connector holds a connection to
-  Cloudflare, so a refused token restarting in a loop is never counted healthy. It starts once nginx
-  is healthy.
-
-**The frontend and the backend run under Docker's init** (`init: true`), in both stacks, and neither
-image carries an init of its own.
+**Each service's image, restart policy, logging, init, stop grace, capabilities, resource limits and
+healthcheck are `docker-compose.yml`'s own**, each reason at its key.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
@@ -104,29 +93,14 @@ connection and holds no address between them, so only the sockets it had pooled 
 fail, once each. This was read from cloudflared's source at an earlier pin, 2026-09-07; nothing here
 observes it.
 
-**Every service restarts `unless-stopped` and logs to the host's journal**, each line tagged with
-its container's name (`docker-compose.yml :: x-logging`). The journal's age limit is a host setting
-([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull
-([`runbooks.md`](runbooks.md) §1).
-
 **A stopped application container or nginx lets every request it accepted end inside its bound**
-before the engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
-
-- the backend's, through `fl_backend/Dockerfile`'s `CMD`, which
-  `fl_backend/tests/core/test_request_deadline.py :: TestAStoppedContainerOutlastsEveryRequest`
-  holds;
-- the frontend's, and the work behind each answer but the mail drain, against
-  `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS` and `:: AFTER_RESPONSE_DEADLINE_MS`,
-  which nothing holds;
-- nginx's, against `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS`, since nginx's
-  graceful stop waits for each request it is proxying, which nothing holds.
+before the engine kills it:
+`fl_backend/tests/core/test_request_deadline.py :: TestAStoppedContainerOutlastsEveryRequest` holds
+the backend's `stop_grace_period`, and nothing holds the frontend's or nginx's against
+`fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS` and `:: AFTER_RESPONSE_DEADLINE_MS`.
 
 **Every service drops every capability and runs under `no-new-privileges:true`, and nginx alone adds
-any back**: three, each one its master, starting as root, fails to start without. `CHOWN` hands the
-workers their temp directories, and `SETUID` and `SETGID` make the workers their own user.
-`NET_BIND_SERVICE` is not among them: a container's `net.ipv4.ip_unprivileged_port_start` is 0,
-which lets every user bind below 1024 (read 2026-09-27, on engine 29.8.0).
-`scripts/checks/check_compose_model.py :: privileges` holds both stacks to this, and
+three back**: `scripts/checks/check_compose_model.py :: privileges` holds both stacks to this, and
 `scripts/checks/edge_test.py` starts nginx with what the model grants, which proves the three
 enough.
 
@@ -136,45 +110,22 @@ read it.
 
 **The frontend container also runs the background jobs, from one scheduler.**
 `fl_frontend/src/instrumentationNode.ts :: registerOnNode` arms
-`fl_frontend/src/scheduler.ts :: armScheduler` under a production build, which runs one pass a
-minute after start and then hourly, in the process that serves the site. A pass runs each job in
-turn:
+`fl_frontend/src/scheduler.ts :: armScheduler` under a production build, in the process that serves
+the site, and `:: loadJobs` lists the jobs each pass runs in order before the Postausgang's drain.
+**No switch holds one job back**: every job runs wherever a production build runs, the local stack
+included. **`RESTORE_HOLD=on` in the `.env` beside the compose file holds them all** while the data
+is not yet what the jobs may act on: after a migration until its read-back, and during a restore
+([`runbooks.md`](runbooks.md) §2, §13, which say what the hold stops).
 
-- the retention sweep over the seasons
-  (`fl_frontend/src/features/saisons/sweep.ts :: runSaisonSweep`);
-- the address changes (`fl_frontend/src/features/address-change/sweep.ts :: runAddressChangeSweep`);
-- the referee entries' lapse
-  (`fl_frontend/src/features/schiedsrichter/sweep.ts :: runSchiedsrichterSweep`);
-- the account sweep, which also deletes the passkeys of every address holding no grant, save one
-  whose account an address change still owes to carry
-  (`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`);
-- the pupils' deletion (`fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`);
-- the fixture confirmations
-  (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielbestaetigungSweep`);
-- the handover pass (`fl_frontend/src/features/grants/sweep.ts :: runHandoverPass`).
-
-Then the Postausgang's drain (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`) sends what they
-owed; a write that owes a mail drains at once besides. **No switch holds one job back**: every job
-runs wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env`
-beside the compose file holds them all**, which `docker-compose.yml` hands the frontend and a
-deploy's pin keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act
-on: after a migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2,
-§13). Read once at the boot, it arms no pass and makes a write's drain send nothing
-(`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
-
-Production declares no replicas, so one process arms one timer with no lease. Each hour runs its
-pass whether or not the previous one has finished, save the drain: one runs at a time, and a later
-pass's waits until it settles (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`). Nothing refuses
-a `deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
+Production declares no replicas, so one process arms one timer with no lease, and nothing refuses a
+`deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
 redeploy, a restart, a missed hour and a pass beside a slow one each cost nothing, and a job that
 throws stops none of the others. The deletion notice is idempotent to one floor: a crash between a
-delivery and its stamp repeats that one notice once. The backend judges each pupil of a deletion
-again in a transaction of their own, and the account sweep counts an account already gone as such.
+delivery and its stamp repeats that one notice once.
 
 **After every pass the scheduler pings Better Stack's heartbeat**, at the address
-`secrets/betterstack_heartbeat_url` holds. It appends `/fail` and names each job where a job threw,
-left owed deletions or erasures, or the drain gave a mail up. The monitor alerts on a failed ping
-and on a missing one ([`runbooks.md`](runbooks.md) §9). The ping never fails the pass.
+`secrets/betterstack_heartbeat_url` holds, and the ping never fails the pass. What a ping reports,
+and when the monitor alerts, is [`runbooks.md`](runbooks.md) §9's.
 
 ### 1.2 Mounts and secrets
 

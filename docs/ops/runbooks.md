@@ -976,7 +976,8 @@ new address beyond the hour the privacy notice gives it, and a change past its w
 until the next pass (`fl_frontend/src/features/address-change/sweep.ts :: runAddressChangeSweep`).
 Nor does the account sweep, which deletes each sign-in account no record references any longer, and
 the passkeys and sessions of every address holding no grant
-([`spec.md`](spec.md#11-service-inventory)), so a grant removed by hand loses them at the next pass.
+(`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`), so a grant removed by hand loses
+them at the next pass.
 
 **The first passes to meet a running season's unasked fixtures are a burst**: they ask about every
 dated fixture inside the answer window, every mailbox of both clubs' seats and each booked referee,
