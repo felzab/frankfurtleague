@@ -934,14 +934,15 @@ in the mail provider's console, the last one's record in the zone's DNS.
    `secrets/auth_resend_key` and reaches the frontend once it is recreated (§16). Send one mail and
    see it arrive before the old key is deleted, since a key bound to the wrong domain answers every
    send 403. The webhook's signing secret of step 3 is another secret and stays.
-6. Confirm the sending domain: its region Ireland, receiving off, the Forge sending engine active,
-   and its return-path record `mail.frankfurtleague.de`, a CNAME to `send.forge.rmta.net` that
-   Cloudflare serves DNS only. The zone's `_dmarc` TXT record reads `v=DMARC1; p=quarantine;`.
+6. Confirm the sending domain: receiving off, the Forge sending engine active, which sends from
+   `us-east-1`, its region Ireland, which serves only the provider's fallback engine, and its
+   return-path record `mail.frankfurtleague.de`, a CNAME to `send.forge.rmta.net` that Cloudflare
+   serves DNS only. The zone's `_dmarc` TXT record reads `v=DMARC1; p=quarantine;`.
 
-**The failure mode is silent and then abrupt.** About thirty-two hours of non-200 answers disables
-the endpoint and notifies the account; nothing in the product reports it, and re-enabling is done
-here by hand. A frontend that boots without the secret crash-loops rather than answering, which is
-the boot check doing its job.
+**The failure mode is silent and then abrupt.** The provider disables an endpoint that keeps failing
+and mails the account; nothing in the product reports it, and re-enabling is done here by hand. A
+frontend that boots without the secret crash-loops rather than answering, which is the boot check
+doing its job.
 
 **A disabled endpoint shows as every message sent since it went quiet standing at `sent`, with no
 delivery event after it**, while the messages before carry a delivered or refused state.
