@@ -421,83 +421,22 @@ one scope (`scripts/tests/test_gate_jobs.py`). Beside them:
   production from the published image before the deploy that puts it live and again after it
   ([`runbooks.md`](runbooks.md) §2), and the deploy keeps the build before it to go back to.
 
-**Every CI job that needs the backend virtualenv creates it through
-`.github/actions/backend-toolchain/action.yml`**, on the uv the backend image copies in (§1.1).
+**knip judges no configuration hint in production mode**, so a stale pattern of
+`fl_frontend/knip.production.json`'s own passes unseen, where the default run fails on one.
 
-**knip runs twice and refuses what nothing reads, then what only tests read**, so what a change
-leaves unused is removed in that change. The default run (`fl_frontend/knip.json`) refuses a file,
-an export or a dependency nothing imports, a test included. The production run
-(`fl_frontend/knip.production.json`) drops the tests and refuses a file or an export no production
-code reads. Each file names, beside each ignore, the reader knip cannot see. A configuration hint
-fails the default run as a finding does. knip judges no hint in production mode, so a stale pattern
-of the production file's own passes unseen.
+**eslint runs uncached**: its typed rules read other files' types, which its per-file cache never
+keys on. **Outside CI `next typegen` installs as well as writes**: handed a missing `typescript` or
+`@types/*` package, it adds it to `node_modules` rather than failing, where a runner takes the
+refusing branch, keyed off Next's own `isCI`. **A change that meets its rewrite of
+`fl_frontend/tsconfig.json` commits it**, since CI judges the file as rewritten rather than as
+committed.
 
-**An editor formats earlier still**: `.vscode/settings.json` names the module, the configuration and
-the ignore file the gate itself reads. `.editorconfig` carries the same conventions to the files
-Prettier never opens, and stays clear of every setting `.prettierrc.json` decides.
+**`scripts/checks/check_compose_model.py` holds production's model and the merged local pair to
+every rule of its `:: RULES`**, and the end-to-end stack only to where it publishes, since that
+stack sets its own settings, keys and environment on purpose.
 
-**Every untracked file a run leaves is gitignored where it lands**, the caches of `tsc` and Prettier
-among them. eslint runs uncached: its typed rules read other files' types, which its per-file cache
-never keys on. **Outside CI `next typegen` installs as well as writes**: handed a missing
-`typescript` or `@types/*` package, it adds it to `node_modules` rather than failing, where a runner
-takes the refusing branch, keyed off Next's own `isCI`.
-
-**One tracked file a gate run writes is not a formatter's doing**: `next typegen` rewrites
-`fl_frontend/tsconfig.json` where a `compilerOptions` key is absent (Next's
-`writeConfigurationDefaults`), and the change that meets the rewrite commits it, since CI judges the
-file as rewritten rather than as committed.
-
-**A manifest is compared against its lockfile once, in CI, before any scope reads the installed
-tree**: `.github/actions/backend-toolchain/action.yml` syncs with `uv sync --locked` and
-`.github/actions/frontend-toolchain/action.yml` installs from a frozen lockfile, each refusing a
-lockfile its manifest has moved past. A local run holds the virtualenv to its lockfile alone
-(`scripts/lib/_lib.sh :: require_synced_venv`).
-
-**Nothing reads the diff to choose a scope**, so only a run of every scope is sure to cover a
-change. A pull request is called ready to merge on CI's concluded checks of its last push, which run
-every scope and the journeys; a local run naming its scopes is for iterating.
-
-**The scripts scope lints and type-checks its own Python through configurations at the top of
-`scripts/`**: a root configuration would become the nearest one for `fl_backend/` too, and a copy
-inside one of the five directories would reach that directory alone. `scripts/ruff.toml` `extend`s
-the backend's configuration and empties its banned list alone, whose bans guard the backend;
-`scripts/pyrightconfig.json` pins no Python version, since the gate hands pyright the virtualenv's
-interpreter to read it from (`--pythonpath`), where pyright alone would take the first `python` on
-`PATH`. **A checker resolves `scripts/lib/` for itself**, each entry point inserting it at its own
-top; `pyrightconfig.json`'s `extraPaths` lists that fact again for the type checker, and
-`scripts/pytest.ini`'s `pythonpath` for the tests, which import a checker as the gate runs it.
-
-**The ops scope exists because the compose files and the nginx configuration have no compiler.** A
-parse sees no response, so `scripts/checks/edge_test.py`, a pytest module, starts the checkout's own
-edges as the compose files start nginx, each mounting `nginx/local` or `nginx/prod` and
-`nginx/shared` as directories, beside one stub container answering as both `frontend` and `backend`.
-It fails a configuration either edge refuses to start on with nginx's own log, and grades what each
-wrote, sent and answered:
-
-- no mailed link's query in an access line, and every access line holding its request's trace id;
-- a visitor's `traceparent` replaced;
-- each security header sent once, as the file writes it;
-- a link page writing no error line, its frontend failing included;
-- the outage page for a failing frontend, as a `503`;
-- production's block reaching the frontend by its service name;
-- every zone refusing past its figure;
-- every body cap, taking its figure and refusing a byte past it.
-
-A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): any module
-that fails to collect, a figure the parser cannot read among them, a model Compose cannot render, a
-log line a case waits for that never comes, and a failing frontend that a request never reached.
-
-`scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
-production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
-sections above name beside what each holds, and the end-to-end stack merged over that pair, held to
-where it publishes, since it sets its own settings, keys and environment on purpose. A file it
-cannot read, one that is not JSON, and an edge configuration that does not parse are each a refusal
-rather than a verdict (§1.7); a model in a shape Compose never renders is a crash.
-
-**The images scope exists because code that compiles can still fail to build inside the image**, or
-be left out of the standalone output. Its frontend image runs the gate's one `next build`, which the
-frontend scope does not repeat, so a run without the images scope builds no Next. **Both test tiers
-run**: the `db`-marked tests need a real `mongod`, so they are a scope of their own.
+**The gate's one `next build` runs inside the images scope's frontend image**, which the frontend
+scope does not repeat, so a run without the images scope builds no Next.
 
 ### 1.7 Script conventions
 
