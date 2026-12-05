@@ -9,14 +9,18 @@ from app.api.account.services import (
     changed_seat_choices,
     compose_seat_move,
     find_own_entry_refusal,
+    name_of,
     press_einwilligung,
+    tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
+    withdrawn_by_hand,
 )
 from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
+from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
@@ -127,7 +131,14 @@ async def patch_einwilligung(
     async def write(session: AsyncClientSession) -> None:
         row = await saison_teams_collection.find_one(
             {"saison_id": saison_id, "team_id": team_id},
-            {f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "birth_date", "einwilligung")},
+            {
+                "name": 1,
+                **{
+                    f"kontakte.{seat}.{field}": 1
+                    for seat in KONTAKT_SEATS
+                    for field in ("email", "birth_date", "einwilligung", "first_name", "last_name")
+                },
+            },
             session=session,
         )
         seats = [] if row is None else own_seats(row, identifier)
@@ -165,6 +176,16 @@ async def patch_einwilligung(
         choices = withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen)
         if choices is not None:
             journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(choices), seats=seats)
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=saison_teams_collection,
+                record_id=row["_id"],
+                # The first seat's, as the team's overview names a person holding two.
+                name=name_of(held[seats[0]]),
+                seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
+                withdrawn=withdrawn_by_hand(choices, on_a_seat=True),
+                now=germany_now,
+                session=session,
+            )
 
     async with journal:
         await transact(db, write)

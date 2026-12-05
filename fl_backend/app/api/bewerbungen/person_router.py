@@ -5,14 +5,19 @@ from app.api.account.services import (
     changed_seat_choices,
     compose_seat_move,
     find_own_entry_refusal,
+    name_of,
     press_withdrawal,
+    tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
+    withdrawn_by_hand,
 )
+from app.api.bewerbungen.services import pull_schule_name
 from app.api.identity.services import own_seats
+from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_past_the_version_in_db, refuse
-from app.core.dependencies import BewerbungenCollection, DBClient, GermanyNow
+from app.core.dependencies import BewerbungenCollection, DBClient, GermanyNow, TeamsReadCollection
 from app.core.journal import Journal
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -37,6 +42,7 @@ async def patch_einwilligung(
     einwilligung_data: FLSeatEinwilligungPayload,
     identifier: PersonIdentifier,
     bewerbungen_collection: BewerbungenCollection,
+    teams_collection: TeamsReadCollection,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
@@ -52,7 +58,13 @@ async def patch_einwilligung(
         # Pending alone: an accepted application's seats are its season row's, and a declined one is decided.
         bewerbung = await bewerbungen_collection.find_one(
             {"_id": bewerbung_id, "status": "submitted"},
-            {f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung")},
+            {
+                # What names the school and the season, for the holders' notice of a withdrawal.
+                "saison_id": 1,
+                "schule.team_name": 1,
+                "team_id": 1,
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
+            },
             session=session,
         )
         seats = [] if bewerbung is None else own_seats(bewerbung, identifier)
@@ -81,6 +93,16 @@ async def patch_einwilligung(
             )
         if moved := withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen):
             journal.note("withdrawal", [f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}"], choices=list(moved), seats=seats)
+            schule = await pull_schule_name(bewerbung_raw=bewerbung, teams_collection=teams_collection, session=session)
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=bewerbungen_collection,
+                record_id=bewerbung["_id"],
+                name=name_of(held[seats[0]]),
+                seat=FLWithdrawalNoticeSeat(team=schule, saison_id=str(bewerbung["saison_id"])),
+                withdrawn=withdrawn_by_hand(moved, on_a_seat=True),
+                now=germany_now,
+                session=session,
+            )
 
     async with journal:
         await transact(db, write)

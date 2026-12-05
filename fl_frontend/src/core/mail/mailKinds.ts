@@ -35,6 +35,7 @@ import {
   buildSpielRequestEmail,
   buildSpielVorschlagDiscardedEmail,
 } from "./spielEmail";
+import { buildWithdrawalNoticeEmail } from "./withdrawalEmail";
 
 import type { FLOutboxHandout } from "../generated/client/types";
 import type { Mail } from "./emailShell";
@@ -117,6 +118,7 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   kontakt_confirmation: (data, handout) => buildKontaktConfirmationEmail(data, minted(handout)),
   ban: buildBanEmail,
   grant: buildGrantEmail,
+  withdrawal_notice: buildWithdrawalNoticeEmail,
   address_change_link: (data, handout) => buildAddressChangeEmail(data, minted(handout)),
   // The stop link, minted into the change's `stop.token_hashes`.
   address_change_notice: (data, handout) => buildAddressChangeNoticeEmail(data, minted(handout)),

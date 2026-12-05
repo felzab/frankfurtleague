@@ -672,6 +672,62 @@ class TestTheSeatsWhatsAppChoice:
         assert seat[EVIDENCE]["scope"] == SEAT_WITHDRAWAL["scope"]
 
 
+async def _owed_notices(database: AsyncDatabase) -> list[tuple[str, Any]]:
+    """Every owed mail as its recipient and its facts, by recipient."""
+
+    rows = await database[Collection.OUTBOX].find({}, {"_id": 0, "to": 1, "data": 1}).to_list()
+
+    return sorted((row["to"], row["data"]) for row in rows)
+
+
+def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
+    """One notice of `data` per holder the suite's grants hold, each in effect."""
+
+    return sorted((grant["address"], {"kind": "withdrawal_notice", **data}) for grant in grants_for_the_suite())
+
+
+@pytest.mark.db
+class TestTheHoldersNotice:
+    """A person's own press withdrawing WhatsApp or media tells every holder, who takes the person out of the groups by hand."""
+
+    async def test_a_seats_whatsapp_withdrawal_tells_every_holder_naming_the_person_and_the_row(self, mongo_replica_set_url: str):
+        async with served(mongo_replica_set_url) as (http, database):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            await _whatsapp_on_every_held_seat(database)
+            body = _seat_body(media=True, state=_seated_state(1, scope="kontakt_data_whatsapp"))
+            response = await http.patch(_seat_path(TEAM_B_OID, ACTIVE_SAISON), json=body, headers=_person(IDENTIFIER))
+            owed = await _owed_notices(database)
+
+        assert response.status_code == 204, response.text
+        assert owed == _told_every_holder(
+            {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": ROW_NAME_B, "saison_id": ACTIVE_SAISON}, "withdrawn": ["whatsapp"]}
+        )
+
+    async def test_a_pending_bewerbungs_media_withdrawal_names_its_school(self, mongo_replica_set_url: str):
+        async with served(mongo_replica_set_url) as (http, database):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            await _bewerbungen(database)
+            response = await http.patch(_bewerbung_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
+            owed = await _owed_notices(database)
+
+        assert response.status_code == 204, response.text
+        assert owed == _told_every_holder(
+            {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": PENDING_SCHULE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["media"]}
+        )
+
+    async def test_a_referees_media_withdrawal_tells_every_holder_and_a_name_withdrawal_nobody(self, mongo_replica_set_url: str):
+        """The name the site withholds itself, so only the media consent reaches a holder."""
+
+        async with served(mongo_replica_set_url) as (http, database):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            body = _payload(scope="internal", state=evidence_state_of(blocks=[_einwilligung(media=True)]))
+            response = await http.patch(_schiedsrichter_path(RETIRED_OID), json=body, headers=_person(RETIRED))
+            owed = await _owed_notices(database)
+
+        assert response.status_code == 204, response.text
+        assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": None, "withdrawn": ["media"]})
+
+
 # The unanswered application sorts first by its id, so a read stopping at an application holding none of the person's
 # confirmed seats, rather than passing it, drops the pending one.
 UNANSWERED_OID = ObjectId("6890a1b2c3d4e5f607850050")

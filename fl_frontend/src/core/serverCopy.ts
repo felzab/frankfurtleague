@@ -4,7 +4,7 @@ import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_J
 import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
+import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -17,6 +17,8 @@ import type {
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
+  FLWithdrawalNoticeChoice,
+  FLWithdrawalNoticeSeat,
   Rule,
 } from "./generated/client/types";
 import type { ROUTES } from "./routes";
@@ -523,6 +525,29 @@ export const SERVER_COPY = catalogue({
       unnamedTarget: "eine nicht genannte Adresse",
       /** An erased new address, after „zu“. */
       unnamedNewAddress: "einer nicht genannten Adresse",
+    },
+
+    /**
+     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand. The
+     * lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its club and
+     * season.
+     */
+    withdrawalNotice: {
+      subject: (name: string) => `Widerruf: ${name}`,
+      lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
+        const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
+
+        return [
+          { strong: name },
+          ` hat${where} ${withdrawn.length === 1 ? "die Einwilligung" : "die Einwilligungen"} ${consents} widerrufen.`,
+        ] as const;
+      },
+      /** What the holder does, one sentence per consent withdrawn. */
+      act: {
+        whatsapp: "Entferne die Person aus allen WhatsApp-Gruppen der Liga.",
+        media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
+      } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },
 
     /**

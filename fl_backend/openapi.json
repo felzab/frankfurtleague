@@ -6104,7 +6104,8 @@
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
                 "spiel_request": "#/components/schemas/FLSpielRequestData",
-                "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData"
+                "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData",
+                "withdrawal_notice": "#/components/schemas/FLWithdrawalNoticeData"
               },
               "propertyName": "kind"
             },
@@ -6123,6 +6124,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLGrantData"
+              },
+              {
+                "$ref": "#/components/schemas/FLWithdrawalNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLAddressChangeLinkData"
@@ -15843,6 +15847,72 @@
           "media"
         ],
         "type": "string"
+      },
+      "FLWithdrawalNoticeChoice": {
+        "enum": [
+          "whatsapp",
+          "media"
+        ],
+        "type": "string"
+      },
+      "FLWithdrawalNoticeData": {
+        "description": "Every holder's word that a person withdrew WhatsApp or the media consent on their own account page.",
+        "properties": {
+          "kind": {
+            "const": "withdrawal_notice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLWithdrawalNoticeSeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "withdrawn": {
+            "items": {
+              "$ref": "#/components/schemas/FLWithdrawalNoticeChoice"
+            },
+            "minItems": 1,
+            "title": "Withdrawn",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "seat",
+          "withdrawn"
+        ],
+        "title": "FLWithdrawalNoticeData",
+        "type": "object"
+      },
+      "FLWithdrawalNoticeSeat": {
+        "description": "The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.",
+        "properties": {
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team",
+          "saison_id"
+        ],
+        "title": "FLWithdrawalNoticeSeat",
+        "type": "object"
       },
       "FieldCode": {
         "enum": [
