@@ -1412,8 +1412,7 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors),
   read 2026-12-05). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
-  branch. At the next release of `next` or `react-aria-components`, both patched, the log says
-  whether that refusal stops the whole update group or the patched package alone: read it then.
+  branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
   `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
   where a newer one is out: the image's offline install fails where the two differ.
