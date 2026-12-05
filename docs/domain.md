@@ -53,10 +53,6 @@ different documents.
 
 ### What is held true together
 
-An **aggregate** is a consistency boundary: the collections some rule holds true _together_.
-Membership never turns on whether one document points at another, since a reference is not a
-boundary. Three of the boundaries read wrong at first.
-
 **A match write is a season write.** Entering one result resolves the whole bracket in the same
 transaction and rewrites fixtures the request never named, so `PATCH /spiele/{spiel_id}` looks like
 a single-document write and is not one. The boundary is the season's entire fixture set.
@@ -66,21 +62,16 @@ its fixtures true together: its place is unique among the other matchdays of its
 expected match count comes from the season's rules rather than from the fixtures attached to it. The
 one operation that writes both, the season's draw, writes them as a season's decision.
 
-**An application, a pupil's registration and a log row are each held true against nothing, and all
-three are decisions.** Each states what was true when it was written: what one school submitted,
-what one pupil registered, that one write happened. That stays true however the season, the club or
-the document it names changes afterwards. No invariant holds any of them against another document,
-and nothing has to be rewritten to keep one true. An application's `status` is a claim of the same
-kind: it says a junction row _was written_, not that one still stands. Accepting an application does
-write outside its own boundary, creating the club and its `saison_teams` row in one transaction.
-What holds those writes to the season's rules is
+**An application, a pupil's registration and a log row are each held true against nothing.** An
+application's `status` says a junction row _was written_, not that one still stands. Accepting an
+application does write outside its own boundary, creating the club and its `saison_teams` row in one
+transaction. What holds those writes to the season's rules is
 `fl_backend/app/api/teams/services.py :: find_entry_refusal`, which belongs to the season's boundary
 and is reused rather than restated.
 
 **A fixture confirmation is held true against nothing too, and is not in the season's boundary
 however close it sits.** A row states what one party answered about one Ansetzung, which stays true
-however the fixture moves afterwards. Membership would claim an invariant holding a row and its
-fixture true together, and the design holds none on purpose:
+however the fixture moves afterwards. The two reach each other three ways alone:
 
 - an answer writes no fixture but a referee's decline, which lifts that referee's booking and
   nothing else of it;
@@ -88,12 +79,10 @@ fixture true together, and the design holds none on purpose:
   fixtures;
 - the sweep closes a row a move overtook up to an hour later.
 
-What a reader may rely on is a comparison rather than a membership: the answer compares the row's
-stored `ansetzung` values against the fixture's at the press. The collection also holds one rule
-alone, one open row per party per Ansetzung.
+The answer compares the row's stored `ansetzung` values against the fixture's at the press. The
+collection also holds one rule alone, one open row per party per Ansetzung.
 
-**A boundary is what must be true together; what must not outlive a person is a different
-question**, and the log answers it by holding no person: an erasure reaches in once, in its own
+**The log names no person but an administrator**, so an erasure reaches it once, in its own
 transaction, for an administrator's address. `action_log.record_id` is a copied id that nothing
 maintains: the document it names may since have been edited, retired or removed outright, with no
 row here brought up to date.
@@ -299,15 +288,6 @@ Nothing in the database refuses a document of another shape, so
 The pages narrow the offer and name what they cannot narrow; they never replace the refusal. The
 entry form disables a group it can see is full, and the endpoint still judges the entry, because a
 stale form and a direct request each reach it; on a public page the direct request is anyone's.
-
-A refusal is a gate or a box's fault (`fl_backend/app/core/exceptions.py`). A gate is an `APIError`,
-which stops the write ahead of the boxes it makes meaningless, and a box's fault is a `FieldFault`.
-A `find_*_refusal` function in a slice's `services.py` returns a gate or `None`, or the faults it
-finds: one or `None`, or several, empty where it finds none. It exists where it judges data, orders
-several conditions, has several callers or tells a page in advance what a press would meet. Its
-caller raises a gate through `refuse`, and every independent fault in one `refuse_faults` call,
-which names each of them in one answer. A gate that turns one boolean its one caller computed is
-raised where it is judged, `if taken: raise APIError(...)`.
 
 Every refusal reaches a client as a code and never as a message, since the frontend writes every
 word a person reads ([the failure body](backend/overview.md#errors)).

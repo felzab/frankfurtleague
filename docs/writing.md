@@ -38,13 +38,9 @@ described in the map. No document outside `.claude/` addresses an agent.
 - **A page's or a mailed link's address** follows the rule segment by segment, save `/impressum` and
   `/datenschutz`, the words German law and a visitor look for
   (`fl_frontend/src/core/routes.test.ts :: ADDRESS_WORDS`, to which that test holds each address).
-- **A stored or served name** follows it too: `saison_phase`, but `first_name`, never `vorname`. A
-  stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
-  after the old release stops and before the new one boots, and the file drops an index naming it,
-  so the boot builds it anew
-  ([the order](ops/runbooks.md#2-before-deploying-a-change-to-a-stored-shape-or-an-index)). The
-  record model (`fl_backend/app/readback.py :: RECORD_MODELS`) and the read-back change in the same
-  commit.
+- **A stored or served name** follows it too: `saison_phase`, but `first_name`, never `vorname`.
+  Renaming a stored one is a migration
+  ([the order](ops/runbooks.md#2-before-deploying-a-change-to-a-stored-shape-or-an-index)).
 - **A new field holding a calendar day ends in `_on`, and one holding an instant in `_at`.** A
   stored name already holding a day under `_at`, such as `einwilligung.confirmed_at`, keeps it,
   since its rename is a migration.
