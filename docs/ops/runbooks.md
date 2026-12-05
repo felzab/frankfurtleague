@@ -1255,8 +1255,9 @@ nothing while the backend does not answer.
 **Every credential is a file under `secrets/`, beside the compose file**, under one name on the host
 and at `/run/secrets/` in its container ([`spec.md`](spec.md) §1.2). Which service reads which, and
 each file's owner and mode on the server, is that section's table. **A file holds its value and
-nothing else**: no `NAME=`, no quotes, no comment. Both readers drop a trailing newline and
-surrounding blanks, and everything else in the file is part of the value.
+nothing else**: no `NAME=`, no quotes, no comment. Each of the three readers, the two applications
+and the connector, drops a trailing newline and surrounding blanks, and everything else in the file
+is part of the value.
 
 **Each machine has its own.** The internal keys and the sign-in secret authenticate one machine's
 processes to each other, so a development machine generates fresh ones and never copies
@@ -1279,14 +1280,14 @@ and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashb
 widget, and refuses to boot on either published test key.
 
 **On the server, `secrets/` needs no reader but its owner, the login user**: the Docker daemon,
-which runs as root, mounts each file, and every write below runs under `sudo`.
-`sudo chmod o-rx secrets` closes it to other users, and each file's own mode guards its value either
-way.
+which runs as root, mounts each file, and every write below runs under `sudo`. A new checkout holds
+no `secrets/`, since git ignores it: `mkdir -p secrets` makes it, and `sudo chmod o-rx secrets`
+closes it to other users. Each file's own mode guards its value either way.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
-shell's history. For a value its provider's dashboard issues, run the line for its owner and paste
-the value from the dashboard, then Ctrl-D:
+shell's history. For a value its provider's dashboard issues, run the line for its owner, paste the
+value from the dashboard, press Enter, then Ctrl-D, which ends the input only on an empty line:
 
 ```bash
 sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
