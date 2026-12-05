@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · put one published build live by its tag.
+# Puts one published build live by its tag.
 #
 #   ./scripts/ops/deploy.sh                  deploy the build of the checkout's HEAD, sha-<first 7 hex>
 #   ./scripts/ops/deploy.sh sha-1a2b3c4      deploy one published build, or go back to one
@@ -27,9 +27,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 # The tag CI pushes a build under: docker/metadata-action's `type=sha`, seven hex digits by default.
 TAG_RE='^sha-[0-9a-f]{7}$'
 
-# Above the start period plus three failed probes of the healthcheck timings `docker-compose.yml`
-# sets once, in `x-healthcheck-timing`, so a service is judged by its own healthcheck before the
-# wait gives up on it.
+# Above the start period plus three failed probes of the compose file's `x-healthcheck-timing`, so
+# a service's own healthcheck judges it before the wait gives up on it.
 WAIT_S=180
 
 tag=""
@@ -57,13 +56,8 @@ require_platform linux
 require_docker
 require_compose
 
-# The privacy notice gives the server's log lines nine days, which rest on journald's settings on this
-# host, docs/ops/runbooks.md section 7's drop-ins. Each value is the last assignment of its key in the
-# merged configuration, as journald reads its drop-ins in file-name order after the main file. Each is
-# compared as section 7 spells it, since no systemd command prints the values journald parsed, so an
-# equal value spelled otherwise, `false` for `no` or `8d 12h` for `204h`, is refused. A read that
-# fails refuses nothing: a check that cannot read must not stop every deploy, a security release's
-# among them.
+# The privacy notice's nine days of server logs rest on journald's settings, compared as
+# docs/ops/runbooks.md section 7 spells them, since no systemd command prints the parsed values.
 JOURNAL_SETTINGS=(MaxRetentionSec=204h MaxFileSec=12h ForwardToSyslog=no)
 step "The journal's age limit"
 if quietly systemd-analyze --no-pager cat-config systemd/journald.conf; then
@@ -85,26 +79,25 @@ ${key} is ${journal[$key]:-not set}, where docs/ops/runbooks.md section 7 sets $
 Install that section's drop-ins, restart journald, then deploy again. The stack has not changed."
   ok "MaxRetentionSec, MaxFileSec and ForwardToSyslog are as docs/ops/runbooks.md section 7 sets them"
 else
+  # A failed read refuses nothing, so it never stops a deploy, a security release's among them.
   warn "systemd-analyze could not read journald's configuration, its own account above, so the journal's
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, the way back a failing run names unless the checkout is at fault; a first run finds none.
+# The build last pinned, which a failing run names as the way back, and none on a first run.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
 # Every compose call below takes the tag from here, over any TAG the operator's shell exports.
 export TAG="$tag"
 
-# Before the pull, whose images no container references yet: `-a` removes every image but those a
-# container references, so this keeps the running build. The one this run replaces then stays on
-# this host until the next deploy, and going back to it by hand needs no registry.
+# Before the pull, whose images no container references yet for `-a` to keep, and the running build
+# stays on this host once replaced, so going back to it by hand needs no registry.
 step "Images nothing runs"
 if quietly docker image prune -af; then ok "removed"; else warn "the prune failed, and its account is above."; fi
 
-# `missing`: an image already on this host is taken as it is. A sha- tag names one commit's build as
-# the publish job pushed it, though whoever can push to the repository can push another image over
-# it, and the edge's images are pinned by digest.
+# An image already on this host is taken as it is, though whoever can push to the repository can
+# push another image over a sha- tag.
 step "Pulling every image ${tag} runs with"
 quietly docker compose pull --policy missing \
   || crash "the pull failed, and compose's own account is above: a tag CI never pushed, the registry, or this
@@ -116,22 +109,19 @@ ok "every image is on this host"
 pin() {
   local hold=""
   if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
-  # Renamed over .env whole, so a write that fails, on a full disk say, leaves the last pin and its hold.
+  # Renamed over .env whole, so a failed write leaves the last pin and its hold.
   { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next && mv -f .env.next .env
 }
 
-# Every service the compose file defines that is not running and healthy, into FAILING, a health of
-# `starting` included. `up --wait` judges each service once, so one can turn unhealthy while it waits
-# on another, and Compose 2.40.3 on the server answered 0 at the timeout with one still starting.
-# `ps` without `--all` lists the project's running containers alone, never a one-off container
-# `docker compose run` left, which `--all` lists under its service's name. Answers 0 for none, 1 for
-# some, and 2 where compose could not answer either read, which would read as none failing.
+# Every defined service not running and healthy, into FAILING, since `up --wait` judges each service
+# once and Compose 2.40.3 on the server answered 0 at the timeout with one still starting.
 FAILING=()
 read_states() {
   local defined listed service state health
   local -A running=() other=()
   FAILING=()
   defined="$(docker compose config --services)" || return 2
+  # Without `--all`, which lists a one-off container `docker compose run` left under its service.
   listed="$(docker compose ps --format '{{.Service}} {{.State}} {{.Health}}')" || return 2
   while IFS=' ' read -r service state health; do
     if [[ "$state" == running && ( -z "$health" || "$health" == healthy ) ]]; then
@@ -147,8 +137,8 @@ read_states() {
   (( ${#FAILING[@]} == 0 ))
 }
 
-# Whether nginx or the connector fails alone, each run as the checkout sets it whatever the tag; each
-# starts only once the frontend and the backend are healthy, so a failure beside them says nothing.
+# Whether nginx or the connector fails alone, each run as the checkout sets it whatever the tag,
+# since each starts only once the frontend and the backend are healthy.
 checkout_at_fault() {
   local service at_fault=0
   for service in "${FAILING[@]}"; do
@@ -173,9 +163,8 @@ connector_alone() {
   (( connector ))
 }
 
-# The services' own healthchecks decide, and their last lines say why. Each read is an account of a
-# failure already decided, so one compose cannot give is shown and passed: ending the run there would
-# lose the last line, which names the way back.
+# Each read accounts for a failure already decided, so one compose cannot give is passed over, since
+# ending the run there would lose the last line, which names the way back.
 show_failure() {
   local IFS=' '
   info "compose's own account of each service:"
@@ -191,10 +180,7 @@ show_failure() {
 up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orphans; }
 
 # Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
-# healthcheck judges whether it serves under it, read by the wait and by the state read after it.
-# `--no-deps`, since the services it waits on have just been judged. Visitors meet Cloudflare's error
-# page for the second or two nginx is down, longer by any request it is still answering as it stops,
-# up to the stop_grace_period docker-compose.yml gives it.
+# healthcheck judges whether it serves under it.
 restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
 
 # The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
@@ -211,10 +197,7 @@ read_failure() {
 # The check below reports on a build already judged live, so it warns and never ends the run.
 
 # The frontend serves over an index of the sign-in store it could not build, logging an
-# `auth.index_unbuilt` line for each, which only a reader of its log sees. Read from this run's start,
-# so a frontend this run did not boot repeats nothing. Its builds start as it boots, and a store's
-# refusal answers within moments, so by now its lines are logged; a build the store left unanswered
-# is built again on its own once the store answers, and logs again if it fails.
+# `auth.index_unbuilt` line only a reader of its log sees.
 warn_unbuilt_indexes() {
   local said unbuilt
   if ! said="$(docker compose logs --no-log-prefix --since "$STARTED" frontend 2>&1)"; then
@@ -236,11 +219,10 @@ way_back=""
 # connector runs the image its compose file pins, so a deploy of an earlier build meets them again.
 BY_HAND="Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 CONNECTOR_FIRST="Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers. Only where its lines above show the pinned image failing: ${BY_HAND}"
-# Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
-# seconds[.nanoseconds], a point whatever separator the locale gives the clock.
+# Docker's `--since` takes a Unix timestamp with a point, whatever separator the locale gives.
 STARTED="${EPOCHREALTIME/,/.}"
-# From here each step runs as a condition and none ends the run, so every failure reaches the account
-# and the last line below.
+# From here each step runs as a condition and none ends the run, so every failure reaches the
+# account and the last line below.
 if up; then
   # What `up` answered and nothing more: the read below judges each service.
   ok "compose's wait ended without a failure"
@@ -251,8 +233,8 @@ if up; then
   read_states || read_rc=$?
   if (( read_rc == 0 )); then
     ok "every service is running and healthy"
-    # A mounted configuration loads only when nginx starts. Tested first in the running container, so a
-    # refused one is named by nginx -t and the nginx serving is never stopped for it.
+    # A mounted configuration loads only as nginx starts, so it is tested in the running container
+    # first, where a refusal stops nothing.
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
     way_back="$BY_HAND"
@@ -274,8 +256,8 @@ loads and fails on."
         ok "every service is running and healthy"
         step "The frontend's index builds"
         warn_unbuilt_indexes
-        # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it
-        # on the last build that came up.
+        # Moved by a healthy verdict alone, so a run ending without one, an interrupt included,
+        # leaves the pin on the last build that came up.
         step "Pinning ${tag}"
         pin "$tag" || die "${tag} is live and healthy under this checkout's nginx configuration, but .env could not be
 written, its account above, so a later failing run would not name it as the way back. Once the cause is
@@ -286,7 +268,8 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
       # 3 is the restart's own failure, whose `failure` above says all there is.
       if (( read_rc < 3 )); then
         read_failure "nginx came up on this checkout's configuration" "$read_rc"
-        # nginx has taken the configuration, so unless the checkout is at fault the build before runs under it.
+        # nginx has taken the configuration, so the build before runs under it unless the checkout
+        # is at fault.
         if ! checkout_at_fault; then way_back=""; fi
       fi
     fi
