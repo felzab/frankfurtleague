@@ -496,9 +496,12 @@ each was last read.
   - Where: Nuremberg.
 - **Cloudflare.**
   - What reaches it: every request, in plaintext at the edge. Cloudflare keeps its own record of
-    each request for as long as Cloudflare's plan sets, rather than any setting here. Turnstile's
-    signals on three forms, in analytics for 7 days: the window the Turnstile dashboard shows,
-    rather than a period Cloudflare states.
+    each request, rather than any setting here. Its request analytics reach back at least 31 days on
+    every plan (<https://developers.cloudflare.com/analytics/graphql-api/limits/>, last modified
+    2026-11-23, read 2026-12-05). Its privacy policy names no period after which it deletes such a
+    record (section 11, <https://www.cloudflare.com/privacypolicy/>, effective 2025-11-04, read
+    2026-12-05). Turnstile's signals on three forms, in analytics for 7 days: the window the
+    Turnstile dashboard shows, rather than a period Cloudflare states.
   - Agreement: its standard addendum, every service included (read 2026-10-25); the owner holds a
     saved copy (2026-11-04). For Turnstile it is a processor for the check and a controller of the
     same signals for its own bot detection (read 2026-10-04).
