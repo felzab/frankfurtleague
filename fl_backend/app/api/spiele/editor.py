@@ -8,7 +8,6 @@ from pydantic import Field
 
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
-from app.api.saisons.overview import PARTY_NAME_FIELD, build_party_name_stages
 from app.api.saisons.services import has_started
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
@@ -20,15 +19,12 @@ from app.api.spielberichte.services import bericht_state_of
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_rows
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
-    CLOSE_FIELDS,
     AnsetzungState,
     austritte_of,
-    build_holding_filter,
     due_by_of,
     find_enter_refusal,
     holds_an_open_vorschlag,
     lapsed_on,
-    party_key,
     reason_of,
     state_of,
 )
@@ -39,7 +35,6 @@ from app.api.spiele.schemas import (
     FLSpielbestaetigungParty,
     FLSpielJoinedAdmin,
     FLSpielListAdapter,
-    FLSpielRecipient,
     FLSpielTeamFieldPayload,
 )
 from app.api.spiele.services import (
@@ -47,7 +42,6 @@ from app.api.spiele.services import (
     find_eligibility_refusal,
     judge_spieltag_occupancy,
     stored_in_slice,
-    vorschlag_recipients,
 )
 from app.core import clock
 from app.core.concurrency import concurrently
@@ -134,15 +128,9 @@ class FLSpielEditorAufstellungMarks(BaseReadModel):
 
 
 class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
-    """A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.
-
-    `adoption_recipients` are those the Spielbestätigung pass tells of the move and `discard_recipients` the club the discard
-    tells the date stands, each by the name its own record holds.
-    """
+    """A club's decline proposing another date and hour, neither adopted nor discarded."""
 
     vorschlag: FLSpielbestaetigungAppointment
-    adoption_recipients: list[FLSpielRecipient]
-    discard_recipients: list[FLSpielRecipient]
 
 
 class FLSpielbestaetigungEditorRow(BaseReadModel):
@@ -209,61 +197,6 @@ async def _junctions_of(
         db_filter={"saison_id": saison_id, "team_id": {"$in": list(team_ids)}},
         projection=JUDGED_JUNCTION_FIELDS,
     )
-
-
-async def _vorschlaege_of(
-    rows: Sequence[Mapping[str, Any]],
-    *,
-    spiel_id: CustomObjectId,
-    saison_id: str,
-    ansetzung_state: AnsetzungState,
-    austritte: Mapping[Any, str],
-    spielbestaetigungen_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    now: datetime,
-) -> dict[Any, FLSpielbestaetigungEditorVorschlag]:
-    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails."""
-
-    # A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
-    proposing = [row for row in rows if holds_an_open_vorschlag(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
-    if not proposing:
-        return {}
-
-    # Every club a row of the fixture asks: the parties an adoption may tell are among them.
-    team_ids = list({row["party"]["team_id"] for row in rows if row["party"]["kind"] == "team"})
-    held, seats = await concurrently(
-        aggregate_many_from_db(
-            collection=spielbestaetigungen_collection,
-            pipeline=[
-                {"$match": {"saison_id": saison_id, "spiel_id": spiel_id, **build_holding_filter()}},
-                {"$project": dict.fromkeys(CLOSE_FIELDS, 1)},
-                *build_party_name_stages(saison_id=saison_id),
-            ],
-        ),
-        pull_whole_from_db(
-            collection=saison_teams_collection,
-            db_filter={"saison_id": saison_id, "team_id": {"$in": team_ids}},
-            projection=["team_id", "kontakte"],
-        ),
-    )
-    names = {party_key(row["party"]): row.get(PARTY_NAME_FIELD) for row in held}
-    kontakte = {row["team_id"]: row.get("kontakte") for row in seats}
-
-    def vorschlag(row: Mapping[str, Any]) -> FLSpielbestaetigungEditorVorschlag:
-        vorschlag = FLSpielbestaetigungAppointment.model_validate(row["answer"]["vorschlag"])
-        adoption, discard = vorschlag_recipients(
-            party=row["party"],
-            vorschlag=vorschlag,
-            held=held,
-            spiel=ansetzung_state.spiel,
-            austritte=austritte,
-            kontakte=kontakte,
-            names=names,
-            now=now,
-        )
-        return FLSpielbestaetigungEditorVorschlag(vorschlag=vorschlag, adoption_recipients=adoption, discard_recipients=discard)
-
-    return {row["_id"]: vorschlag(row) for row in proposing}
 
 
 async def _none() -> None:
@@ -464,19 +397,11 @@ async def read_spiel_editor(
     junctions = await _junctions_of(spielbestaetigungen_raw, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)
     austritte = austritte_of(ansetzung_state.junctions)
-    vorschlaege = await _vorschlaege_of(
-        spielbestaetigungen_raw,
-        spiel_id=spiel_id,
-        saison_id=spiel.saison_id,
-        ansetzung_state=ansetzung_state,
-        austritte=austritte,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        saison_teams_collection=saison_teams_collection,
-        now=now,
-    )
 
     def editor_row(row: Mapping[str, Any]) -> FLSpielbestaetigungEditorRow:
         reason = reason_of(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)
+        # A proposal stands as the acts on it judge it.
+        proposing = holds_an_open_vorschlag(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)
         return FLSpielbestaetigungEditorRow.model_validate(
             {
                 **row,
@@ -484,7 +409,7 @@ async def read_spiel_editor(
                 "due_by": due_by_of(row),
                 "lapsed_on": lapsed_on(spielbestaetigung_raw=row, reason=reason, spiel=ansetzung_state.spiel, austritte=austritte, now=now),
                 "enterable": find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now) is None,
-                "vorschlag_open": vorschlaege.get(row["_id"]),
+                "vorschlag_open": {"vorschlag": row["answer"]["vorschlag"]} if proposing else None,
             }
         )
 

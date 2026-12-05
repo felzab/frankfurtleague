@@ -39,7 +39,7 @@ belongs to.\
 holds its `position` in that phase and, once somebody sets one, a date range. Its label is derived
 on read and stored nowhere.\
 **In code:** `fl_backend/app/api/spieltage/schemas.py :: FLSpieltag`; the label is
-`fl_frontend/src/features/spieltage/utils.ts :: spieltagLabel`.\
+`fl_frontend/src/features/spieltage/spieltagLabel.ts :: spieltagLabel`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Team`
@@ -228,7 +228,7 @@ is `fl_backend/app/api/saisons/schemas.py :: FLLandingOpeningSpiel`.\
 referee and Ansetzung and leading to their panel. It is not the booking, which is the match editor's
 write.\
 **In code:** `fl_backend/app/api/outbox/schemas.py :: FLSpielEinteilungData`; the mail
-`fl_frontend/src/core/spielEmail.ts :: buildSpielEinteilungEmail`.
+`fl_frontend/src/core/mail/spielEmail.ts :: buildSpielEinteilungEmail`.
 
 ### `Einsatz`
 
@@ -254,7 +254,7 @@ Ansetzung (`answer.kind` `agreed`, pressed as „Zusagen“), and the league's a
 `Bewerbung` and the mail announcing it. Neither is a `Bestätigung`, a person's own answer about
 their own record.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungAnswerKind`;
-`fl_frontend/src/core/bewerbungEmail.ts :: buildBewerbungZusageEmail`.
+`fl_frontend/src/core/mail/bewerbungEmail.ts :: buildBewerbungZusageEmail`.
 
 ### `Absage`
 
@@ -262,9 +262,9 @@ their own record.\
 code alone, a referee's decline of a booking (`answer.kind` `declined`), which on screen is
 „Ablehnen“ and reads „Abgelehnt“. A fixture called off is neither: a page names it by its
 `sonderereignis`'s own word, such as „Ausgefallen“, where the confirmation rows read `cancelled`.\
-**In code:** `fl_frontend/src/core/bewerbungEmail.ts :: buildBewerbungAbsageEmail`,
-`fl_frontend/src/core/registrierungEmail.ts :: buildRegistrierungAbsageEmail`;
-`fl_frontend/src/app/area/(person)/schiedsrichter/(list)/[saison]/answerEinteilung.ts :: declineEinteilung`.
+**In code:** `fl_frontend/src/core/mail/bewerbungEmail.ts :: buildBewerbungAbsageEmail`,
+`fl_frontend/src/core/mail/registrierungEmail.ts :: buildRegistrierungAbsageEmail`;
+`fl_frontend/src/app/area/(person)/schiedsrichter/(list)/[saison]/answerEinsatz.ts :: declineEinsatz`.
 
 ### `Quelle`
 
@@ -307,7 +307,7 @@ is a stored field of its own.\
 no boolean records the same fact.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLAustritt`; its German is
 `fl_frontend/src/core/copy/shared.ts :: COPY.shared.austritt`, read through
-`fl_frontend/src/features/teams/constants.ts :: austrittState` and `:: austrittChip`.\
+`fl_frontend/src/features/teams/team.ts :: austrittState` and `:: austrittChip`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
 ### `is_nachnominiert`
@@ -475,7 +475,8 @@ what makes a team and a player season-scoped at all. In the address
 **Is:** the screen word for one season's standings, the league table, and for the public page
 showing them, whose address segment is `tabelle`.\
 **In code:** `fl_frontend/src/core/routes.ts :: ROUTES.tabelle`; the figures are the `Statistik`
-entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`.
+entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`; a group's rows are
+drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 
 ### `Kontakt`
 
@@ -483,14 +484,14 @@ entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`.
 **In code:** `fl_frontend/src/app/(classic)/contact/page.tsx`;
 `fl_frontend/src/core/routes.ts :: ROUTES.contact` gives its address.
 
-### `Vorstand` · `vorsitz` · `amt`
+### `Vorstand` · `amt`
 
-**Is:** the four members of the Frankfurt League e. V.'s board, the two chairs (`vorsitz`) first,
-each with their office (`amt`) as the Impressum renders it, any two representing the association
-jointly; content in code, never stored. The landing's „Vorstand“ is something else, an organiser's
-role in a separate list.\
+**Is:** the four members of the Frankfurt League e. V.'s board, the two chairs first by the list's
+order, each with their office (`amt`) as the Impressum renders it, any two representing the
+association jointly; content in code, never stored. The landing lists the members first among the
+organisers, by first name and under their office.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
-`fl_frontend/src/features/meta/constants.ts :: OrganiserRole`.
+`fl_frontend/src/core/league.ts :: ORGANISERS`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 
@@ -612,7 +613,7 @@ the new mailbox confirms it by a link.\
 **Is:** one frozen consent wording a person was shown: the words of one consent under the label each
 choice's evidence stamps as `text_version`. A label's words never change: new words are a new
 label.\
-**In code:** `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`;
+**In code:** `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`;
 `fl_backend/app/shared/schemas/einwilligung.py :: FLEinwilligungTextVersion`.
 
 ### `Dublette` · `duplicate`

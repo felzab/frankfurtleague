@@ -3,9 +3,6 @@ import { RequestCookies, ResponseCookies } from "next/dist/server/web/spec-exten
 
 import { beforeEach, vi } from "vitest";
 
-// Next's request-time functions answer only inside a request Next itself is serving, which no test runs in: a suite
-// doubles them through `vi.doMock`, which reaches only the modules it imports after the call.
-
 /** One invalidation a write made through `next/cache`: the export it called, and what it handed it. */
 export type CacheCall = { name: string; args: unknown[] };
 
@@ -23,14 +20,20 @@ const recorded = (names: readonly string[]): Record<string, (...args: unknown[])
   );
 
 /**
- * `next/cache` as a server action meets it, every invalidation recorded into `cacheCalls`. `cacheLife` and `cacheTag`
- * declare a cached read rather than clear one, so they record nothing.
+ * `next/cache` as a server action meets it, every invalidation recorded into `cacheCalls` and `cacheLife` and `cacheTag`,
+ * which declare a cached read rather than clear one, recording nothing.
  */
 export const NEXT_CACHE_DOUBLE = {
   ...recorded(["updateTag", "revalidateTag", "refresh"]),
   cacheLife: (): undefined => undefined,
   cacheTag: (): undefined => undefined,
 };
+
+/**
+ * The work Next's `after` was handed in the running case, each bound to its caller's async context as Next binds it,
+ * which a case runs once its answer is in.
+ */
+export const afterTasks: (() => unknown)[] = [];
 
 /** The headers the doubled request arrived with: none, until `arriveWith` names some for the rest of the case. */
 let incomingHeaders = new Headers();
@@ -93,8 +96,8 @@ export function arriveWith(headers: HeadersInit): void {
 }
 
 /**
- * Doubles `next/headers` and `next/cache` for every module the suite imports after this call, each case arriving with
- * no headers, no cookie written and no invalidation recorded.
+ * Doubles `next/headers` and `next/cache`, whose request-time functions answer only inside a request Next serves, for every
+ * module the suite imports after this call, each case arriving with no headers, no cookie written and no invalidation.
  */
 export function doubleNextRequest(): void {
   beforeEach(() => {

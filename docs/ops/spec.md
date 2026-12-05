@@ -150,25 +150,26 @@ turn:
   (`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`);
 - the pupils' deletion (`fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`);
 - the fixture confirmations
-  (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielSweep`);
+  (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielbestaetigungSweep`);
 - the handover pass (`fl_frontend/src/features/grants/sweep.ts :: runHandoverPass`).
 
-Then the Postausgang's drain (`fl_frontend/src/core/mail.ts :: drainOutbox`) sends what they owed; a
-write that owes a mail drains at once besides. **No switch holds one job back**: every job runs
-wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env` beside
-the compose file holds them all**, which `docker-compose.yml` hands the frontend and a deploy's pin
-keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act on: after a
-migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13). Read
-once at the boot, it arms no pass and makes a write's drain send nothing
+Then the Postausgang's drain (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`) sends what they
+owed; a write that owes a mail drains at once besides. **No switch holds one job back**: every job
+runs wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env`
+beside the compose file holds them all**, which `docker-compose.yml` hands the frontend and a
+deploy's pin keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act
+on: after a migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2,
+§13). Read once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
-Production declares no replicas, so one process arms one timer with no lease, and an hour finding
-the previous pass still running is skipped with one line. Nothing refuses a `deploy.replicas`. Every
-job selects on dates, lapses or season statuses and is idempotent, so a redeploy, a restart and a
-missed hour each cost nothing, and a job that throws stops none of the others. The deletion notice
-is idempotent to one floor: a crash between a delivery and its stamp repeats that one notice once.
-The backend judges each pupil of a deletion again in a transaction of their own, and the account
-sweep counts an account already gone as such.
+Production declares no replicas, so one process arms one timer with no lease. Each hour runs its
+pass whether or not the previous one has finished, save the drain: one runs at a time, and a later
+pass's waits until it settles (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`). Nothing refuses
+a `deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
+redeploy, a restart, a missed hour and a pass beside a slow one each cost nothing, and a job that
+throws stops none of the others. The deletion notice is idempotent to one floor: a crash between a
+delivery and its stamp repeats that one notice once. The backend judges each pupil of a deletion
+again in a transaction of their own, and the account sweep counts an account already gone as such.
 
 **After every pass the scheduler pings Better Stack's heartbeat**, at the address
 `secrets/betterstack_heartbeat_url` holds. It appends `/fail` and names each job where a job threw,
@@ -895,7 +896,7 @@ A symptom only a development machine shows is in
 | The backend's `The environment could not be read: UnicodeDecodeError` then no traffic                    | A secret file holds bytes that are not UTF-8                                                                                                  | Write each secret file again as UTF-8; which one is not printed, since the error's text quotes it                                                            |
 | `docker compose` refuses: `deploy through scripts/ops/deploy.sh, which sets TAG`                         | No `.env` pins a tag in this checkout, and the shell names none                                                                               | On the server, deploy; to reach a build by hand, prefix the command with `TAG=sha-…` ([`runbooks.md`](runbooks.md) §1)                                       |
 | A deploy reports live but the site is unreachable                                                        | nginx, or the connector in front of it                                                                                                        | `docker compose logs nginx`, then `docker compose logs cloudflared`                                                                                          |
-| No tunnel registers, or the connector restarts in a loop                                                 | The token file is missing, unreadable by uid 65532 or not this tunnel's                                                                       | `docker compose logs cloudflared`, then give the file the owner and mode §1.2 names                                                                          |
+| No tunnel registers, or the connector restarts in a loop                                                 | The token file is missing, unreadable by uid 65532 or not this tunnel's, or the image the compose file pins cannot connect                    | `docker compose logs cloudflared`, then give the file the owner and mode §1.2 names, or [go back by hand](runbooks.md#going-back-by-hand)                    |
 | The tunnel is up and Cloudflare answers 502 or 1033                                                      | The dashboard routes a hostname to nothing, or to anything but `http://nginx:80` (§1.8)                                                       | Point both routes at `nginx:80` in the dashboard ([`runbooks.md`](runbooks.md) §1)                                                                           |
 | An `up` fails: `Pool overlaps with other one on this address space`                                      | Another Docker network on this host holds `172.30.0.0/24`, which `docker-compose.yml` declares so the connector's address is fixed            | Remove or re-subnet the other network, never this one                                                                                                        |
 | A deploy fails: `nginx did not come up on this checkout's configuration`                                 | nginx refused at its start a configuration `nginx -t` passed, or its health check failed                                                      | `docker compose logs nginx`, then the ending [`runbooks.md`](runbooks.md) §1 names                                                                           |

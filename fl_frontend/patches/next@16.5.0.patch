@@ -1,0 +1,48 @@
+diff --git a/dist/client/components/app-router-state.js b/dist/client/components/app-router-state.js
+index 5bde243fa6792040169309ca561f9d8289f3e824..9d3babdb216cb57366c3d221d8ff049b2ebd2212 100644
+--- a/dist/client/components/app-router-state.js
++++ b/dist/client/components/app-router-state.js
+@@ -450,7 +450,7 @@ function completeSoftNavigation(oldState, url, referringNextUrl, navigation, ren
+     const oldUrl = new URL(oldState.canonicalUrl, url);
+     const onlyHashChange = // We don't need to compare the origins, because client-driven
+     // navigations are always same-origin.
+-    url.pathname === oldUrl.pathname && url.search === oldUrl.search && url.hash !== oldUrl.hash;
++    url.pathname === oldUrl.pathname && url.search === oldUrl.search && (url.hash !== oldUrl.hash || scrollBehavior === _routerreducertypes.ScrollBehavior.Fragment);
+     // Determine whether and how the page should scroll after this
+     // navigation.
+     //
+diff --git a/dist/client/components/router-reducer/reducers/navigate-reducer.js b/dist/client/components/router-reducer/reducers/navigate-reducer.js
+index 7e7857a95f4c76c5e739f19128413ca870ad359e..df3bb70b28edd7a9fd4bd0806ddc80bcf361fe07 100644
+--- a/dist/client/components/router-reducer/reducers/navigate-reducer.js
++++ b/dist/client/components/router-reducer/reducers/navigate-reducer.js
+@@ -27,6 +27,7 @@ _export(exports, {
+ const _approuterstate = require("../../app-router-state");
+ const _cache = require("../../segment-cache/cache");
+ const _rendertree = require("../../render-tree");
++const _routerreducertypes = require("../router-reducer-types");
+ const DYNAMIC_STALETIME_MS = Number(process.env.__NEXT_CLIENT_ROUTER_DYNAMIC_STALETIME) * 1000;
+ const STATIC_STALETIME_MS = (0, _cache.getStaleTimeMs)(Number(process.env.__NEXT_CLIENT_ROUTER_STATIC_STALETIME));
+ function navigateReducer(state, action) {
+@@ -44,7 +45,9 @@ function navigateReducer(state, action) {
+     // state machine.
+     const currentUrl = new URL(state.canonicalUrl, location.origin);
+     const currentRenderedSearch = state.renderedSearch;
+-    return (0, _approuterstate.navigate)(state, url, currentUrl, currentRenderedSearch, state.root, state.tree, state.nextUrl, process.env.__NEXT_PREPARE_NAVIGATION && preparation !== null ? _rendertree.FreshnessPolicy.CommitPrepared : _rendertree.FreshnessPolicy.Default, scrollBehavior, navigateType, preparation);
++    // HTML scrolls to a fragment on every navigation to it, one the address already holds included.
++    const scroll = scrollBehavior === _routerreducertypes.ScrollBehavior.Default && url.hash !== '' ? _routerreducertypes.ScrollBehavior.Fragment : scrollBehavior;
++    return (0, _approuterstate.navigate)(state, url, currentUrl, currentRenderedSearch, state.root, state.tree, state.nextUrl, process.env.__NEXT_PREPARE_NAVIGATION && preparation !== null ? _rendertree.FreshnessPolicy.CommitPrepared : _rendertree.FreshnessPolicy.Default, scroll, navigateType, preparation);
+ }
+ 
+ if ((typeof exports.default === 'function' || (typeof exports.default === 'object' && exports.default !== null)) && typeof exports.default.__esModule === 'undefined') {
+diff --git a/dist/client/components/router-reducer/router-reducer-types.js b/dist/client/components/router-reducer/router-reducer-types.js
+index da2434d23ff8e038962ee1d124af0cdf7e1b54a6..d932150bd557efd274a3a0789e571f3d87244c88 100644
+--- a/dist/client/components/router-reducer/router-reducer-types.js
++++ b/dist/client/components/router-reducer/router-reducer-types.js
+@@ -61,6 +61,7 @@ var PrefetchKind = /*#__PURE__*/ function(PrefetchKind) {
+ var ScrollBehavior = /*#__PURE__*/ function(ScrollBehavior) {
+     /** Use per-node ScrollRef to decide whether to scroll. */ ScrollBehavior[ScrollBehavior["Default"] = 0] = "Default";
+     /** Suppress scroll entirely (e.g. scroll={false} on Link or router.push). */ ScrollBehavior[ScrollBehavior["NoScroll"] = 1] = "NoScroll";
++    /** A person's navigation to a fragment: scrolls to it even when the address holds it already. */ ScrollBehavior[ScrollBehavior["Fragment"] = 2] = "Fragment";
+     return ScrollBehavior;
+ }({});
+ 

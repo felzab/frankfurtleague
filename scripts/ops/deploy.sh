@@ -9,9 +9,10 @@
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
 # the last line names the way back: where nginx refused the configuration, did not come up after its
-# restart, or a state read finds it failing with the frontend and the backend healthy, the start's
-# included, docs/ops/runbooks.md section 1, Going back by hand, and otherwise the command that
-# deploys the build pinned before, never to be run after a deploy whose migration
+# restart, or a state read finds it or the connector failing with the frontend and the backend
+# healthy, the start's included, docs/ops/runbooks.md section 1, Going back by hand, after the token
+# file's row of docs/ops/spec.md section 3 where the connector fails without nginx, and otherwise
+# the command that deploys the build pinned before, never to be run after a deploy whose migration
 # has changed the stored data; a pin that could not be written after the restart leaves the new build
 # live, the last line naming the run that pins it; 2 refused, a wrong argument, a machine that is not
 # Linux, Docker or its Compose plugin not answering, or journald's age limit or forwarding set
@@ -88,7 +89,7 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, the way back a failing run names unless nginx is at fault; a first run finds none.
+# The build last pinned, the way back a failing run names unless the checkout is at fault; a first run finds none.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
@@ -146,17 +147,30 @@ read_states() {
   (( ${#FAILING[@]} == 0 ))
 }
 
-# nginx starts only once the frontend and the backend are healthy, so at the start its failure beside
-# either one says nothing of its configuration.
-nginx_fails_on_its_own() {
-  local service nginx=0
+# Whether nginx or the connector fails alone, each run as the checkout sets it whatever the tag; each
+# starts only once the frontend and the backend are healthy, so a failure beside them says nothing.
+checkout_at_fault() {
+  local service at_fault=0
   for service in "${FAILING[@]}"; do
     case "$service" in
-      nginx) nginx=1 ;;
+      nginx|cloudflared) at_fault=1 ;;
       frontend|backend) return 1 ;;
     esac
   done
-  (( nginx ))
+  (( at_fault ))
+}
+
+# Whether the connector fails without nginx, where the cause may be its token file, which no commit
+# carries, rather than the image the checkout pins.
+connector_alone() {
+  local service connector=0
+  for service in "${FAILING[@]}"; do
+    case "$service" in
+      cloudflared) connector=1 ;;
+      nginx) return 1 ;;
+    esac
+  done
+  (( connector ))
 }
 
 # The services' own healthchecks decide, and their last lines say why. Each read is an account of a
@@ -218,9 +232,10 @@ ${unbuilt}"
 step "Starting ${tag}"
 failure="${tag} did not come up"
 way_back=""
-# The way back wherever nginx failed on its own: nginx reads the checkout's files at any start, so a
-# deploy of an earlier build meets them again.
-BY_HAND="Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
+# The way back wherever the checkout is at fault: nginx reads its files at any start, and the
+# connector runs the image its compose file pins, so a deploy of an earlier build meets them again.
+BY_HAND="Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
+CONNECTOR_FIRST="Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers. Only where its lines above show the pinned image failing: ${BY_HAND}"
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
 # seconds[.nanoseconds], a point whatever separator the locale gives the clock.
 STARTED="${EPOCHREALTIME/,/.}"
@@ -271,8 +286,8 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
       # 3 is the restart's own failure, whose `failure` above says all there is.
       if (( read_rc < 3 )); then
         read_failure "nginx came up on this checkout's configuration" "$read_rc"
-        # nginx has taken the configuration, so unless it fails on its own the build before runs under it.
-        if ! nginx_fails_on_its_own; then way_back=""; fi
+        # nginx has taken the configuration, so unless the checkout is at fault the build before runs under it.
+        if ! checkout_at_fault; then way_back=""; fi
       fi
     fi
   else
@@ -281,7 +296,8 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
 fi
 
 show_failure
-if nginx_fails_on_its_own; then way_back="$BY_HAND"; fi
+if checkout_at_fault; then way_back="$BY_HAND"; fi
+if [[ "$way_back" == "$BY_HAND" ]] && connector_alone; then way_back="$CONNECTOR_FIRST"; fi
 if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
 # Never to the tag that has just failed.
 if [[ -z "$prev" || "$prev" == "$tag" ]]; then

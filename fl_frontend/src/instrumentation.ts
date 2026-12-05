@@ -1,9 +1,8 @@
 import type { onRequestError as logRequestErrorImpl } from "./instrumentationNode";
 
 /**
- * Guarded wrapper, not a re-export: a static re-export drags the logger's `process.stdout` write
- * into the Edge bundle. Conditional dynamic import is the documented shape
- * (https://nextjs.org/docs/app/guides/instrumentation).
+ * Not a re-export, which would drag the logger's `process.stdout` write into the Edge bundle; a conditional import is
+ * Next's documented shape (https://nextjs.org/docs/app/guides/instrumentation).
  */
 export async function onRequestError(...args: Parameters<typeof logRequestErrorImpl>) {
   if (process.env.NEXT_RUNTIME === "edge") return;
@@ -12,15 +11,10 @@ export async function onRequestError(...args: Parameters<typeof logRequestErrorI
   return logRequestError(...args);
 }
 
-/**
- * Startup environment gate. This file must stay in `src/`: only `src/` is traced into
- * `output: "standalone"`, so from the repo root it builds, is never copied, and both hooks
- * silently stop running in the container.
- */
+/** This file stays in `src/`: from the root it builds but is never traced into the standalone output, and no hook runs. */
 export async function register() {
-  // Excludes Edge rather than requiring Node, one of the two shapes Next's instrumentation reference
-  // gives; the build writes each runtime's name over the variable, so both compile alike, and this one
-  // also boots under the suite, where nothing writes it.
+  // Excludes Edge rather than requiring Node, of the two shapes Next's reference gives, so it also boots under the
+  // suite, where nothing writes the variable.
   if (process.env.NEXT_RUNTIME === "edge") return;
 
   // Every Node API stays in that module: the Edge compile still reads this file, and flags one

@@ -4,9 +4,9 @@ import { CONFIRMATION_DEADLINE_DAYS } from "@/core/bounds";
 import { INSTAGRAM_URL, KONTAKT_MAILTO, THREADS_URL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatNumber } from "@/core/format";
+import { SPONSORS } from "@/core/league";
 import { JOIN_SECTION, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { SPONSORS } from "@/features/meta/constants";
 import { Doors } from "@/kit/Doors";
 import { EmptyBox } from "@/kit/EmptyState";
 import { OrganizationJsonLd } from "@/kit/JsonLd";
@@ -19,7 +19,7 @@ import { SchoolTiles, SponsorTiles } from "@/kit/TileGrid";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { readLanding, stateOf } from "./landing";
-import { OrganisersSection, PillarsSection, SeasonSection } from "./LeagueSections";
+import { OrganisersSection, PillarsSection, SaisonSection } from "./LeagueSections";
 
 import type { FLBewerbungWindow, FLLandingResponse } from "@/core/generated/client/types";
 import type { LandingContent } from "@/kit/LandingPage";
@@ -28,19 +28,16 @@ import type { LandingSaison } from "./landing";
 
 const words = SERVER_COPY.landing;
 
-/** The form's page's words for a window that takes no application today, which the band says too. */
+/** The band words a window that takes no application today as the form's page does, so the two say one thing. */
 const FORM_END = SERVER_COPY.bewerbung.end;
 
 export const metadata = pageMetadata(ROUTES.home, { description: SERVER_COPY.description.home });
 
-/** The way to the league's own page, which stands where applying would while no window is open. */
 const ABOUT = { label: COPY.page.about, href: ROUTES.about.path() };
 
-/** What the doors say in every state, which is all they say while no window is open. */
 const DOORS = {
   eyebrow: words.doors.eyebrow,
   more: { label: COPY.page.contact, href: ROUTES.contact.path() },
-  // The question's door: the league's address and its two networks.
   question: {
     ...words.doors.question,
     email: { label: words.contact.email, href: KONTAKT_MAILTO },
@@ -55,7 +52,6 @@ async function readOnRequest(): Promise<FLLandingResponse> {
   return readLanding();
 }
 
-/** The season's card, or the one sentence that the league has none yet. */
 function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null): ReactElement {
   if (saison === null) {
     return window === null ? (
@@ -81,16 +77,14 @@ function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null)
 async function heroOf(read: Promise<FLLandingResponse>): Promise<LandingContent> {
   const { saison, bewerbung_window: window } = await read;
   return {
-    // The season's own Spielplan, the address the header's season entry takes, so the press lands in one hop;
-    // `/saisons` only while the landing names no season: its route handler redirects to the season the site is on, or
-    // to this start page while there is none.
+    // The season's own Spielplan lands the press in one hop; `/saisons` redirects to the season the site is on, or back
+    // here while there is none.
     primary: { label: COPY.page.spielplan, href: saison === null ? ROUTES.saisons.path() : ROUTES.spielplan.path(saison.id) },
     secondary: window === null ? ABOUT : { label: words.toBewerbung, href: ROUTES.bewerbungRoot.path() },
     aside: asideOf(saison, window),
   };
 }
 
-/** The band under the steps: the application window's state, in the form's page's words wherever none is open today. */
 async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof Steps>["band"] {
   const { bewerbung_window: window, bewerbung_opens_on: opensOn } = await read;
   if (window !== null) {
@@ -104,7 +98,6 @@ async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof S
   return { open: false, sentence: FORM_END.closed, act: ABOUT };
 }
 
-/** The league's figures, once a season is read by the public. */
 async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
   const { counts } = await read;
   if (counts.count_saisons === 0) return null;
@@ -115,17 +108,16 @@ async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
       <StatTiles
         layout="four"
         items={[
-          { label: words.figures.saisons, value: { record: formatNumber(counts.count_saisons) } },
-          { label: words.figures.schulen, value: { record: formatNumber(counts.count_schulen) } },
-          { label: words.figures.spiele, value: { record: formatNumber(counts.count_spiele) } },
-          { label: words.figures.tore, value: { record: formatNumber(counts.count_tore) } },
+          { label: COPY.page.adminSaisons, value: { record: formatNumber(counts.count_saisons) } },
+          { label: COPY.shared.schulen, value: { record: formatNumber(counts.count_schulen) } },
+          { label: COPY.page.spiele, value: { record: formatNumber(counts.count_spiele) } },
+          { label: COPY.shared.tore, value: { record: formatNumber(counts.count_tore) } },
         ]}
       />
     </LandingSection>
   );
 }
 
-/** The ways in: the school's door joins the question's while a window is open. */
 async function DoorsSection({ read }: { read: Promise<FLLandingResponse> }) {
   const { bewerbung_window: window } = await read;
   return (
@@ -146,7 +138,6 @@ async function DoorsSection({ read }: { read: Promise<FLLandingResponse> }) {
   );
 }
 
-/** The schools, while the league has a season on with teams in it. */
 async function SchoolsSection({ read }: { read: Promise<FLLandingResponse> }) {
   const { saison } = await read;
   if (saison === null || saison.teams.length === 0) return null;
@@ -166,7 +157,6 @@ async function SchoolsSection({ read }: { read: Promise<FLLandingResponse> }) {
   );
 }
 
-/** The sections under the hero: what the page knows, and in their places what the read decides. */
 function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
   return (
     <>
@@ -185,7 +175,7 @@ function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
           band={bandOf(read)}
         />
       </LandingSection>
-      <SeasonSection />
+      <SaisonSection />
       <FiguresSection read={read} />
       <OrganisersSection more={ABOUT} />
       <LandingSection
@@ -200,7 +190,6 @@ function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
   );
 }
 
-/** The landing: the league in one screen, then how it works, who runs it and the ways in. */
 export default function HomePage() {
   const read = readOnRequest();
   return (

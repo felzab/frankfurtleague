@@ -12,9 +12,8 @@ import type { CalendarDay } from "./format";
 export const yearsLater = (day: CalendarDay, years: number): CalendarDay => parseDate(day).add({ years }).toString() as CalendarDay;
 
 /**
- * The latest birthdate `years` old on `today`: the same day that many years back, the month's last day where that year
- * holds none. A person born on 29 February is a year older from 1 March where the year holds no 29th, as the backend's
- * `whole_years_between` counts whole years.
+ * The latest birthdate `years` old on `today`, the month's last day where that year lacks the day, so a person born on
+ * 29 February is a year older from 1 March, as the backend's `whole_years_between` counts.
  */
 export const bornBy = (today: CalendarDay, years: number): CalendarDay => yearsLater(today, -years);
 

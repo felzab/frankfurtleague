@@ -1,8 +1,7 @@
 "use client";
 
-// Imports nothing of the kit's but `tv` and `LeaveGuard`, which import no kit module: every kit module drawing a link
-// takes `NavigationLink` from here, and a kit module this one imported could close a cycle through one of them, whose
-// module would then be read before it is defined.
+// Imports no kit module but `tv` and `LeaveGuard`, which import none: every kit link comes from here, so any other kit
+// import could close a cycle, whose module would then be read before it is defined.
 import { createContext, startTransition, useContext, useEffect, useOptimistic, useState } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,10 +13,7 @@ import { tv } from "./tv";
 
 import type { ComponentProps, ReactNode } from "react";
 
-/**
- * A client navigation under way: where it goes, its address as the browser resolves it with that address's path and
- * query apart, and the address of the page it was pressed on, which a link's relative address is resolved against.
- */
+/** A client navigation under way, `from` the page it was pressed on, which a link's relative address resolves against. */
 type Pending = { href: string; path: string; search: string; from: URL };
 
 /** Next's own two options for a navigation, which every navigating control of the kit hands over as it would to Next. */
@@ -29,10 +25,7 @@ type Navigation = {
   /** Whether the pending navigation has lasted `SHOWN_AFTER`, from when the sign shows until the commit. */
   shown: boolean;
   navigate: (href: string, options?: NavigateOptions) => void;
-  /**
-   * The last page of an area, the administration's or a Funktion's, a client navigation left, its query kept: where
-   * Konto, which every area's account menu opens, leads back to. React state alone, gone after a reload.
-   */
+  /** The last page of an area a client navigation left, its query kept, where Konto leads back to; gone after a reload. */
   leftArea: string | null;
 };
 
@@ -41,13 +34,17 @@ const AREAS = [ROUTES.admin.path(), ROUTES.area.path()];
 
 const inArea = (path: string) => AREAS.some((area) => path === area || path.startsWith(`${area}/`));
 
-/**
- * How long a navigation is pending before its sign shows: the fast ones, most of them, end sooner and show nothing, as
- * Primer shows no loading state for a short wait, and a wait past it is told.
- */
+/** How long a navigation is pending before its sign shows, so the fast ones, most of them, show nothing. */
 const SHOWN_AFTER = 200;
 
 const NavigationContext = createContext<Navigation | null>(null);
+
+/** The fact `WholePages` holds, which throws outside it, where a reader would lose the pending navigation in silence. */
+function useNavigation(reader: string): Navigation {
+  const navigation = useContext(NavigationContext);
+  if (navigation === null) throw new Error(`${reader} is called outside WholePages`);
+  return navigation;
+}
 
 /** A navigation to `href` from the page it is pressed on, its address resolved as the browser resolves a link's. */
 function pendingTo(href: string): Pending {
@@ -57,23 +54,14 @@ function pendingTo(href: string): Pending {
 }
 
 /**
- * The pages under it, with no boundary above them. A page opened by address is one document, which the server sends
- * once it has rendered the whole page. The browser paints it whole once its body is parsed where it honours the root
- * layout's `expect` link, and as it parses it, perhaps in pieces, where it does not. A page that finds nothing, is
- * refused or throws while the server renders it is answered with Next's bare error document, in which the browser
- * draws the segment's not-found or error page once the page's code runs. A client navigation keeps the page it leaves
- * until the new one is complete: Next's router makes it a transition, and a transition never hides content already
- * shown. The layout placing it exports `instant = false`, which lifts Next's check that a route's prerendered shell is
- * not empty for every route.
- *
- * It also holds the one fact every navigating control feeds, the address a navigation is on its way to: set inside the
- * navigation's own transition as optimistic state, so React drops it in the very render that commits the new page, as
- * Next's own link status is held. Beside it stands the last page of an area a navigation left, which Konto's way back
- * reads, since the server rendering Konto knows only where the person's landing leads.
+ * The pages under it, with no boundary above them, so a client navigation, which Next's router makes a transition,
+ * keeps the page it leaves until the new one is complete.
  */
 export function WholePages({ children }: { children: ReactNode }) {
   const router = useRouter();
+  // Set inside the navigation's own transition, so React drops it in the very render that commits the new page.
   const [pending, setPending] = useOptimistic<Pending | null>(null);
+  // Held here, since the server rendering Konto knows only where the person's landing leads.
   const [leftArea, setLeftArea] = useState<string | null>(null);
   const shown = useShownAfterDelay(pending !== null);
   const navigate = (href: string, { replace = false, scroll = true }: NavigateOptions = {}) => {
@@ -109,12 +97,11 @@ function useShownAfterDelay(on: boolean) {
 }
 
 /**
- * Which of a list's addresses the pending navigation goes to, so the list marks it current at the press: each resolved
- * against the page it was pressed on, as the browser resolves a link's, a tab's `?tab=2` among them; one naming a query
- * only where the navigation carries that query, one naming none by its path alone.
+ * Which of a list's addresses the pending navigation goes to, so the list marks it current at the press; one naming no
+ * query matches by its path alone.
  */
 export function usePressed<Href extends string>(hrefs: ReadonlyArray<Href>): Href | undefined {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("usePressed");
   if (pending === null) return undefined;
   return hrefs.find((href) => {
     const { pathname, search } = new URL(href, pending.from);
@@ -122,9 +109,9 @@ export function usePressed<Href extends string>(hrefs: ReadonlyArray<Href>): Hre
   });
 }
 
-/** The last page of an area a client navigation left (`leftArea`): `null` before one has, and outside `WholePages`. */
+/** The last page of an area a client navigation left (`leftArea`): `null` before one has. */
 export function useLeftArea(): string | null {
-  return useContext(NavigationContext)?.leftArea ?? null;
+  return useNavigation("useLeftArea").leftArea;
 }
 
 /** Whether the pending navigation stays on the page's own path, as a filter or a tab does. */
@@ -134,9 +121,8 @@ const staysOnPath = (pending: Pending) => pending.path === pending.from.pathname
 const POP_UP = ROUTES.spiel.path("[saison]", "[spiel]").split("/");
 
 /**
- * Whether the pending navigation leaves the page it was pressed on: one neither staying on its path nor opening the
- * match pop-up, whose address the root's intercepting route catches from every page, so the page stays beneath it.
- * Decided from the address, so no caller has a flag to forget.
+ * Whether the pending navigation leaves the page: one neither staying on its path nor opening the match pop-up, which
+ * the root's intercepting route lays over every page, so the match pressed keeps its focus for the pop-up to give back.
  */
 const leavesPage = (pending: Pending) => {
   if (staysOnPath(pending)) return false;
@@ -149,7 +135,7 @@ const leavesPage = (pending: Pending) => {
 
 /** The query of a navigation pending to the page's own path, as a filter changes it; `null` while none is. */
 export function usePendingQuery(): URLSearchParams | null {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("usePendingQuery");
   return pending !== null && staysOnPath(pending) ? new URLSearchParams(pending.search) : null;
 }
 
@@ -175,7 +161,7 @@ const bar = tv({
  * themes.
  */
 export function NavigationBar({ placement }: { placement: "rail" | "classic" }) {
-  const shown = useContext(NavigationContext)?.shown ?? false;
+  const { shown } = useNavigation("NavigationBar");
   return (
     <span
       aria-hidden
@@ -187,18 +173,14 @@ export function NavigationBar({ placement }: { placement: "rail" | "classic" }) 
 }
 
 /**
- * The page's own content, which a frame places it in: `inert` while a navigation leaving the page is pending, so nothing
- * typed, pressed or selected in a page being left reaches it, and it leaves the accessibility tree; the frame around it
- * stays pressable, so a second press still wins, and the bar says what inertness alone would not. A navigation staying
- * on the path, a filter's or a tab's, leaves this wrapper live, and so does one opening the match pop-up over it, so the
- * match pressed keeps its focus for the pop-up to give back when it closes (`leavesPage`); once the pop-up stands, its
- * modal makes the page beneath it inert, as every modal dialog does. It draws no box (`display: contents`), so it
- * moves nothing and takes no picture of its own in a page's cross-fade.
+ * The page's own content, inert while a navigation leaving the page is pending, so nothing typed or pressed in a page
+ * being left reaches it, while the frame around it stays pressable, so a second press still wins.
  */
 export function PageContent({ children }: { children: ReactNode }) {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("PageContent");
   return (
     <div
+      // No box, so it moves nothing and takes no picture of its own in a page's cross-fade.
       className="contents"
       inert={pending !== null && leavesPage(pending)}>
       {children}
@@ -206,18 +188,9 @@ export function PageContent({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * A client navigation fed through the fact `WholePages` holds, for a control that navigates on its own press rather
- * than through a link, as Next's `router.push` and `router.replace` do. Outside `WholePages` it is Next's router alone.
- */
+/** A client navigation through the fact `WholePages` holds, for a control that navigates on its own press. */
 export function useNavigate(): Navigation["navigate"] {
-  const navigation = useContext(NavigationContext);
-  const router = useRouter();
-  if (navigation !== null) return navigation.navigate;
-  return (href, { replace = false, scroll = true } = {}) => {
-    if (replace) router.replace(href, { scroll });
-    else router.push(href, { scroll });
-  };
+  return useNavigation("useNavigate").navigate;
 }
 
 /**
@@ -230,14 +203,8 @@ function isSignIn(href: string) {
 }
 
 /**
- * Next's link, the kit's one, whose client navigation goes through the fact `WholePages` holds: its `onNavigate`, which
- * Next calls for a same-site press only, cancels the link's own dispatch and makes the same one there. A press with a
- * modifier key, another site's address and a download stay the browser's. Outside `WholePages` it navigates as Next's
- * link does. It prefetches as it is told, but never the sign-in (`isSignIn`).
- *
- * Under `WholePages`, while an editor holds unsaved changes, a press leaving its page asks the frame's question first
- * and goes only once the person discards them, as Next blocks a navigation for unsaved changes; one staying on the page,
- * a tab's or the match pop-up's, keeps the draft and asks nothing (`leavesPage`).
+ * Next's link, whose same-site press, the one Next hands `onNavigate`, goes through the fact `WholePages` holds, asking
+ * first where it leaves a page whose editor holds unsaved changes.
  */
 export function NavigationLink({
   href,

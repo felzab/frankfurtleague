@@ -1,10 +1,6 @@
 import type { FLSubjectSeat } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
-/**
- * One contact seat on a season that grants a panel, carrying the name and the Kürzel the club played that season
- * under and the season's first and last day.
- */
 type KontaktRole = { kind: "kontakt" } & FLSubjectSeat;
 
 type SpielerRole = { kind: "spieler"; spieler_id: string };
@@ -18,8 +14,8 @@ type AdministrationRole = { kind: "administration" };
 export type Role = KontaktRole | SpielerRole | SchiedsrichterRole | AdministrationRole;
 
 /**
- * The contact seats on exactly this team in exactly this season, the one test a team page and a
- * person's write both judge by: a seat on last season's team opens nothing in this one's.
+ * The contact seats on exactly this team in exactly this season, the test a team page opens by, while the backend
+ * judges a seat's write: a seat on last season's team opens nothing in this one's.
  */
 export function seatsAt(roles: readonly Role[], teamId: string, saisonId: string): KontaktRole[] {
   return roles.filter((role) => role.kind === "kontakt").filter((seat) => seat.team_id === teamId && seat.saison_id === saisonId);

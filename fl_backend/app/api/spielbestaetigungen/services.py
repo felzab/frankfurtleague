@@ -879,39 +879,14 @@ def closings_told_of_the_change(
     told: list[tuple[Mapping[str, Any], FLSpielbestaetigungClosedReason]] = []
     for row in rows:
         reason = reason_to_close(row=row, spiel=changed, austritte=changed_austritte, now=now)
-        # The close's own rules, so the page naming whom an act mails and the pass mailing them cannot disagree; a row the
-        # close ends as the fixture stands is no mail of the change.
+        # The close's own rules, so a write's notice and the pass's mail cannot disagree; a row the close ends as the
+        # fixture stands is no mail of the change.
         if reason is None or reason == reason_to_close(row=row, spiel=stored, austritte=stored_austritte, now=now):
             continue
         if notice_owed(row=row, reason=reason, spiel=changed, now=now):
             told.append((row, reason))
 
     return told
-
-
-def parties_told_of_the_change(
-    *,
-    rows: Iterable[Mapping[str, Any]],
-    stored: Mapping[str, Any],
-    changed: Mapping[str, Any],
-    stored_austritte: Mapping[Any, str],
-    changed_austritte: Mapping[Any, str],
-    now: datetime,
-) -> list[Mapping[str, Any]]:
-    """The party of each row `closings_told_of_the_change` finds."""
-
-    closings = closings_told_of_the_change(
-        rows=rows, stored=stored, changed=changed, stored_austritte=stored_austritte, changed_austritte=changed_austritte, now=now
-    )
-
-    return [row["party"] for row, _ in closings]
-
-
-def parties_mailed(parties: Iterable[Mapping[str, Any]], *, kontakte: Mapping[Any, Any]) -> list[Mapping[str, Any]]:
-    """Those of `parties` a notice reaches: a referee always, every record holding an address, a club only through a confirmed seat."""
-
-    # Still a forecast: the pass reads the seats as they stand when it runs.
-    return [party for party in parties if party["kind"] != "team" or confirmed_recipients(kontakte=kontakte.get(party["team_id"]))]
 
 
 def spiel_mail_appointment_of(*, spielbestaetigung_raw: Mapping[str, Any], names: tuple[str, str]) -> FLSpielMailAppointment:
@@ -1091,7 +1066,7 @@ def told_notices_of(
     for each in told:
         row, party = each.row, each.row["party"]
         # The write's own part, which no other write's is: a replay of the write owes nothing again, and every later write
-        # tells afresh. Mailboxes rather than mails, as a dry run holds no notice to send.
+        # tells afresh. Mailboxes rather than mails, as the write names the clubs off their season rows read after.
         keyed = f"{each.reason}/{change.write}"
         if party["kind"] == "team":
             mailboxes = team_mailboxes(spielbestaetigung_raw=row, kontakte=kontakte.get(party["team_id"]), occasion=keyed)
@@ -1259,45 +1234,6 @@ def _open_opponent_of(
         return None
 
     return opponent
-
-
-def austritt_recipients_of(
-    *,
-    team_id: Any,
-    spiele: Iterable[Mapping[str, Any]],
-    junctions: Mapping[Any, Mapping[str, Any]],
-    rows: Iterable[Mapping[str, Any]],
-    now: datetime,
-) -> list[tuple[str | None, Mapping[str, Any]]]:
-    """Each opponent and each party of `rows` an exit of the club would mail, beside the day an exit reaches it from: as late as that day."""
-
-    austritte = austritte_of(junctions.values())
-    held: dict[Any, list[Mapping[str, Any]]] = {}
-    for row in rows:
-        held.setdefault(row["spiel_id"], []).append(row)
-
-    reached: list[tuple[str | None, Mapping[str, Any]]] = []
-    for spiel in spiele:
-        opponent = _open_opponent_of(spiel=spiel, team_id=team_id, junctions=junctions, now=now)
-        # An opponent is mailed at the exit's write through a confirmed seat, an undated fixture reached from any day.
-        if opponent is not None and confirmed_recipients(kontakte=opponent.get("kontakte")):
-            reached.append((spiel.get("date"), {"kind": "team", "team_id": opponent["team_id"]}))
-
-        for row in held.get(spiel["_id"], []):
-            # The day `reason_to_close` judges an exit by: the fixture's, or the row's where the fixture lost its date.
-            tag = spiel.get("date") or row["ansetzung"]["date"]
-            # A referee holding their question is told by the pass's close, judged by its rules for an exit on that day.
-            told = parties_told_of_the_change(
-                rows=[row],
-                stored=spiel,
-                changed=spiel,
-                stored_austritte=austritte,
-                changed_austritte={**austritte, team_id: tag},
-                now=now,
-            )
-            reached += [(tag, party) for party in told]
-
-    return reached
 
 
 def build_saison_reasons_filter(saison_id: str) -> dict[str, Any]:

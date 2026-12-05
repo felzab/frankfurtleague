@@ -19,10 +19,7 @@ const section = tv({
   },
 });
 
-/**
- * One of the landing's sections, the page's second heading step: its eyebrow, its title, a link on to the page
- * that tells more, and its block. No intro: a section's title is its explanation.
- */
+/** One of the landing's sections at the page's second heading step, with no intro, since its title is its explanation. */
 export function LandingSection({
   eyebrow,
   title,
@@ -30,7 +27,7 @@ export function LandingSection({
   anchor,
   children,
 }: {
-  eyebrow?: Copy;
+  eyebrow: Copy;
   title: Copy;
   /** The page that tells more, such as „Über die Liga“ under the organisers. */
   more?: { label: Copy; href: Route };
@@ -46,7 +43,7 @@ export function LandingSection({
       aria-labelledby={id}
       className={slots.root()}>
       <div className={slots.head()}>
-        {eyebrow !== undefined && <p className={slots.eyebrow()}>{eyebrow}</p>}
+        <p className={slots.eyebrow()}>{eyebrow}</p>
         <h2
           id={id}
           className={slots.title()}>

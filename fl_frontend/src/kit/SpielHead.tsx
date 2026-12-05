@@ -8,7 +8,7 @@ import { CutText } from "./CutText";
 import { DialogTitle, RouteDialog, RouteDialogBody } from "./Dialog";
 import { Facts } from "./Facts";
 import { Link } from "./Link";
-import { figures, GoalSeparator, goalsOf, look, sideMarks } from "./SpielRow";
+import { figures, GoalSeparator, look, sideMarks, toreOf } from "./SpielRow";
 import { StatusCardBody } from "./StatusCard";
 import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
@@ -27,10 +27,8 @@ import type { StatusCardProps, WayOn } from "./StatusCard";
 type SpielHeadSide = SpielSide & {
   href?: Route;
   /**
-   * Its words, such as „3. Platz · Gruppe A“ or a knockout round's name, and its target, a fragment such as
-   * `…/tabelle#<anchor>`. Next's link navigates on the client and scrolls the place into view, and the block
-   * holding it, `Table` or `BracketTree`, marks it through `TargetMark`, since a client navigation never sets
-   * the browser's `:target`.
+   * Its words, such as „3. Platz · Gruppe A“ or a knockout round's name, and its target, a fragment the block holding the
+   * place marks itself, since a client navigation never sets the browser's `:target`.
    */
   standing?: { text: Copy; href: Route };
 };
@@ -58,10 +56,8 @@ const head = tv({
   },
   variants: {
     placement: {
-      // The band: the card head's fill run edge to edge across the dialog's top, the padding the box declares
-      // taken back around it, so the pairing stands on a surface of
-      // its own. Its top corners are the box's: a box whose overflow is not visible clips its content to its
-      // rounded padding edge (CSS Backgrounds 3, corner clipping).
+      // Edge to edge across the dialog's top, its top corners the box's, since a box whose overflow is not visible clips
+      // its content to its rounded padding edge.
       dialog: { root: "-mx-(--dialog-padding) -mt-(--dialog-padding)" },
       // A match's own page: the same surface as a box of the column, with the card corners and the hairline.
       page: { root: "rounded-lg border border-border" },
@@ -69,8 +65,8 @@ const head = tv({
   },
 });
 
-function Goals({ score, part }: { score: Figures; part: "team1" | "team2" }) {
-  return <span className={head(look(score, part)).goals()}>{goalsOf(score, part)}</span>;
+function Tore({ score, part }: { score: Figures; part: "team1" | "team2" }) {
+  return <span className={head(look(score, part)).tore()}>{toreOf(score, part)}</span>;
 }
 
 /**
@@ -108,14 +104,10 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
   );
 }
 
-/**
- * The match head over the pop-up's facts and over a match page's: the matchday over the pairing and its score, on a
- * surface of its own, the band across the dialog's top or a box of the page. The one block that names a match by its
- * two sides.
- */
+/** The match head over the pop-up's facts and over a match page's, the one block naming a match by its two sides. */
 export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "dialog" }: SpielHeadProps & { placement?: "dialog" | "page" }) {
   const score = figures(result);
-  const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
+  const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const style = head({ placement });
   return (
     <div className={style.root()}>
@@ -129,18 +121,18 @@ export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "
         />
         <span className="grid justify-items-center pt-0.5">
           <span className="text-3xl leading-none">
-            <Goals
+            <Tore
               score={score}
               part="team1"
             />
             <GoalSeparator score={score} />
-            <Goals
+            <Tore
               score={score}
               part="team2"
             />
           </span>
           {/* Placed under the score, and read straight after it; the line keeps its height so the sides stand still. */}
-          <span className="h-4 text-xs text-fg-muted">{shootOut}</span>
+          <span className="h-4 text-xs text-fg-muted">{elfmeterschiessen}</span>
         </span>
         <Side
           side={team2}
@@ -160,16 +152,16 @@ export type SpielPopupContent = {
   act: ReactElement;
   head: SpielHeadProps;
   facts: ReadonlyArray<Fact>;
-  sonderereignis: { title: Copy; text: Copy } | null;
+  sonderereignis: { title: Copy; text?: Copy } | null;
 };
 
 async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
-  const { title, act, head: pairing, facts, sonderereignis } = await popup;
+  const { title, act, head: paarung, facts, sonderereignis } = await popup;
   return (
     <RouteDialogBody
       title={title}
       act={act}>
-      <SpielHead {...pairing} />
+      <SpielHead {...paarung} />
       {sonderereignis !== null && (
         <Callout
           tone="danger"
@@ -185,11 +177,7 @@ async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
   );
 }
 
-/**
- * The match pop-up: the matchday and the pairing on the band across its top, under them what befell the match where
- * something did, as the match's page sets it under its head, then the facts, and the way to the match's page as the
- * dialog's act. It opens with its match read, the page it was pressed on standing until then.
- */
+/** The match pop-up, opening with its match read, the page it was pressed on standing until then. */
 export function SpielPopup({ popup }: { popup: Promise<SpielPopupContent> }) {
   return (
     <RouteDialog>

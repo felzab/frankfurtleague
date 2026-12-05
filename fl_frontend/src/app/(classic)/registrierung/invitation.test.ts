@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
 import { endOf } from "./invitation";
 
 import type { FLInvitationViewResponse } from "@/core/generated/client/types";
-
-vi.mock("server-only", () => ({}));
 
 const WORDS = SERVER_COPY.registrierung.end;
 
@@ -41,6 +40,6 @@ describe("which end stands in the form's place", () => {
   });
 
   it("says the squad is full", () => {
-    expect(endOf({ ...OPEN, kader_free: false })?.title).toBe(WORDS.kaderFull);
+    expect(endOf({ ...OPEN, kader_free: false })?.title).toBe(COPY.kader.full);
   });
 });

@@ -8,11 +8,8 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import type { FLSaisonFrameResponse } from "@/core/generated/client/types";
 import type { RouteEntry } from "@/core/routes";
 
-/** The season pages' frame as the sitemap reads it; each case sets the season the site is on. */
 const frame: FLSaisonFrameResponse = { saisons: [], active_saison_id: null };
-// The season pages' frame alone: any other read goes unanswered, which fails the case.
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? frame : undefined));
-// The frame is a cached read, which declares its tag and lifetime through `next/cache`, answering only in Next's cache scope.
 doubleNextRequest();
 
 const { default: robots } = await import("./robots");
@@ -62,8 +59,7 @@ describe("the sitemap", () => {
 });
 
 describe("the sitemap page", () => {
-  // Its lists are written by hand beside the rows, so a new listed page would be missing from it in silence. The landing
-  // and the page itself are no entries of it, and a page taking two segments is a record's, reached through its season.
+  // Its lists are written by hand beside the rows, so a new listed page would be missing in silence.
   it("lists every listed page", () => {
     const shown = new Set<string>([...SAISONLESS_PAGES.map(({ page }) => page), ...LIGA_PAGES, ...LEGAL_PAGES, "home", "sitemap"]);
     expect(ROWS.filter((row) => row.crawl === "index" && row.segments < 2 && !shown.has(row.key)).map((row) => row.key)).toStrictEqual([]);

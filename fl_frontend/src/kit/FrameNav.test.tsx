@@ -3,11 +3,12 @@ import { Suspense } from "react";
 
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { renderUnderNext } from "@/test-support/nextContexts";
+import { renderUnderNext, underNext } from "@/test-support/nextContexts";
+import { drawnOnServer } from "@/test-support/server";
 
 import { BarPlaces, MenuScope, RailEntries, SaisonScope } from "./FrameNav";
 
@@ -32,10 +33,6 @@ beforeEach(() => {
       disconnect(): void {}
     },
   );
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 const GROUPS: RailGroup[] = [
@@ -71,9 +68,8 @@ async function renderMenus(path: string, saisons: Saisons | null) {
 /** Every link marked as the page the person is on, by its name. */
 const lit = () => screen.getAllByRole("link", { current: "page" }).map((link) => link.textContent);
 
-// The entry the person is on is lit and marked: in a league or a frame holding no season every season entry leads to one
-// address, so a rule lighting each entry it leads to lights several, or the wrong one, which no look at a menu shows
-// outside that state.
+// The harm: where every season entry leads to one address, a rule lighting each entry it leads to lights several, or
+// the wrong one, which no look at a menu outside that state shows.
 describe("the entry marked as the current page", () => {
   it("is the one whose own address it is, in a league with no season, whose season pages all lead to that address", async () => {
     await renderMenus(ROUTES.adminSaisons.path(), null);
@@ -119,7 +115,7 @@ const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute(
 // to the standard would send their next press into another season's pages, which looks right on every page alone.
 describe("the season a page whose address names none works in", () => {
   it("is the one the last address named, while the frame stays mounted", async () => {
-    const seasons = Promise.resolve<Saisons>({
+    const saisons = Promise.resolve<Saisons>({
       entries: [
         { id: "2026", span: "" },
         { id: "2025", span: "" },
@@ -128,7 +124,7 @@ describe("the season a page whose address names none works in", () => {
     });
     const menus = () => (
       <Suspense fallback={null}>
-        <SaisonScope value={{ saisons: seasons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
           <RailEntries groups={GROUPS} />
         </SaisonScope>
       </Suspense>
@@ -152,7 +148,7 @@ describe("the season a page whose address names none works in", () => {
   // A role's root draws the standard season's Übersicht, so a frame keeping the season chosen before there names 2025
   // around a page showing 2026, and marks no entry for the page the person is on.
   it("is the standard at the role's root, whose Übersicht is the entry marked, whatever was chosen before", async () => {
-    const seasons = Promise.resolve<Saisons>({
+    const saisons = Promise.resolve<Saisons>({
       entries: [
         { id: "2026", span: "" },
         { id: "2025", span: "" },
@@ -161,7 +157,7 @@ describe("the season a page whose address names none works in", () => {
     });
     const menus = () => (
       <Suspense fallback={null}>
-        <SaisonScope value={{ saisons: seasons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
           <RailEntries groups={GROUPS} />
         </SaisonScope>
       </Suspense>
@@ -252,5 +248,32 @@ describe("a team frame's rail", () => {
       "/area/team/linde/2025/registrierungen",
     ]);
     expect(lit()).toEqual([ROUTES.teamKader.title]);
+  });
+});
+
+// A bar laid out by the places parsed so far moves every place sideways while the document arrives, in a browser that
+// paints a document as it parses it; the one the layout checks run in holds the paint until the page is parsed.
+describe("the phone bar's tracks", () => {
+  it("are stated as the server sends the bar, one for each place it draws, the account's among them", async () => {
+    const page = await drawnOnServer(
+      underNext(
+        <SaisonScope value={{ saisons: Promise.resolve(null), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+          <MenuScope
+            value={{
+              groups: GROUPS,
+              bar: ["overview", "saisons"],
+              extra: [],
+              account: Promise.resolve({ address: { record: "verwaltung@example.com" } }),
+            }}>
+            <BarPlaces />
+          </MenuScope>
+        </SaisonScope>,
+        { pathname: ROUTES.adminSaisons.path(), params: {} },
+      ),
+    );
+
+    const bar = page.querySelector("nav");
+    // The two places, „Mehr“ for the two entries the bar leaves out, and the account.
+    expect([bar?.style.gridTemplateColumns, bar?.children.length]).toStrictEqual(["repeat(4, minmax(0px, 1fr))", 4]);
   });
 });

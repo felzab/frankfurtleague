@@ -6,12 +6,12 @@ import { COPY } from "@/core/copy/shared";
 
 import { BracketTree } from "./BracketTree";
 
-import type { BracketMatch, BracketRound } from "./BracketTree";
+import type { BracketRound, BracketSpiel } from "./BracketTree";
 
 const { phase } = COPY.shared;
 const ROUND_NAMES = [phase.achtelfinale, phase.viertelfinale, phase.halbfinale, phase.finale];
 
-const match = (id: string): BracketMatch => ({
+const spiel = (id: string): BracketSpiel => ({
   id,
   href: `/saisons/2027/spiele/${id}`,
   when: COPY.spielplan.when(null, null),
@@ -25,7 +25,7 @@ function bracket(count: number): readonly [BracketRound, ...BracketRound[]] {
   const rounds = names.map((label, index) => ({
     id: label,
     label,
-    matches: Array.from({ length: 2 ** (names.length - 1 - index) }, (_, slot) => match(`${label}-${String(slot)}`)),
+    spiele: Array.from({ length: 2 ** (names.length - 1 - index) }, (_, slot) => spiel(`${label}-${String(slot)}`)),
   }));
   const [first, ...rest] = rounds;
   if (first === undefined) throw new Error("a bracket has a Finale");

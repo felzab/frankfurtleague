@@ -1,5 +1,6 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { COPY } from "@/core/copy/shared";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { DECLINED_CHIP } from "@/kit/stateChips";
 
 import type { FLBewerbungStatus } from "@/core/generated/client/types";
@@ -13,11 +14,15 @@ const WORDS = ADMIN_COPY.bewerbung;
 export const STANDING_CHIP: Readonly<Record<Standing, ChipProps>> = {
   incomplete: { tone: "warn", label: WORDS.incomplete },
   complete: { tone: "info", label: WORDS.complete },
-  accepted: { tone: "success", label: WORDS.accepted },
+  accepted: { tone: "success", label: COPY.shared.toast.done.accept },
   declined: DECLINED_CHIP,
 };
 
 export const TEAM_DOUBLE: ChipProps = { tone: "warn", label: WORDS.teamDouble };
+
+/** An open Dublette's „Team doppelt“ stands ahead of its standing's, so that the administrator chooses between the two. */
+export const standingChipOf = (row: { status: FLBewerbungStatus; seats_confirmed: number; duplicate: boolean }): ChipProps =>
+  row.duplicate ? TEAM_DOUBLE : STANDING_CHIP[standingOf(row)];
 
 export function standingOf({ status, seats_confirmed: confirmed }: { status: FLBewerbungStatus; seats_confirmed: number }): Standing {
   if (status === "accepted" || status === "declined") return status;

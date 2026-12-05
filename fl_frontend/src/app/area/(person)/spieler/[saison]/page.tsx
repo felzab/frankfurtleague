@@ -2,7 +2,7 @@ import { ROUTES } from "@/core/routes";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { saisonOf, SpielerOverview } from "../SpielerOverview";
+import { saisonOf, SpielerOverview } from "./SpielerOverview";
 
 import type { Metadata } from "next";
 

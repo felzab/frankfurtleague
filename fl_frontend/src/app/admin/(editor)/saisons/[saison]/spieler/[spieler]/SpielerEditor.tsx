@@ -10,9 +10,10 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
+import { saveSpieler } from "./saveSpieler";
+import { deregisterSpieler, reactivateSpieler } from "./spielerActs";
 import { requiredOf } from "./spielerValues";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -22,29 +23,18 @@ import type { DangerAct } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { SpielerValues } from "./spielerValues";
 
 const WORDS = ADMIN_COPY.spieler;
 const OBJECT = COPY.shared.spieler;
 
-/** A danger box act: a server action taking the player's id and the season, which a server page passes on as it is. */
-type Act = (input: { id: string; saison: string }) => Promise<ActionAnswer>;
-
-/**
- * The Spieler editor: the person's own facts and their squad row, saved together from the editor's bar; what the person
- * agreed to, which only they change; and the danger box taking the row out of the squad, or bringing an ausgetragen
- * one back. The team stands as a fact, since no player moves between teams, and so does the address, which only an
- * address change moves. Once the season has finished, its squad row stands locked and the danger box is left out, as
- * the writes refuse both, the lock line saying why, and the person's own facts stay open.
- */
 export function SpielerEditor({
   title,
   chip,
   record,
   saison,
   ended,
-  save,
   person,
   kader,
   einwilligung,
@@ -58,27 +48,25 @@ export function SpielerEditor({
   chip?: ChipProps;
   record: EditorRecord<SpielerValues>;
   saison: string;
-  /** The season has finished, which fixes the squad row. */
+  /** The write refuses every change to a finished season's squad row, while the person's own facts stay open. */
   ended: boolean;
-  save: (change: EditorSave<SpielerValues> & { saison: string }) => Promise<ActionAnswer<number>>;
-  /** The Person box's fact: the address. */
+  /** The address stands as a fact, since only an address change moves it. */
   person: readonly Fact[];
-  /** The Kader box's facts: the team, and the day an ausgetragen row left. */
+  /** The team stands as a fact, since no player moves between teams. */
   kader: readonly Fact[];
+  /** Facts alone, since only the person changes what they agreed to. */
   einwilligung: readonly Fact[];
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** The position's and the level's choices, each opening on the empty box. */
   positions: readonly Option[];
   stufen: readonly Option[];
-  /** Each role another live row of the squad holds, standing in its list closed. */
   takenRollen: readonly FLSpielerRolle[];
-  /** The danger box's one act; a return that takes back a role given away since is closed, the row keeping that role. */
-  danger: { kind: "deregister"; act: Act } | { kind: "reactivate"; act: Act; locked?: Copy };
+  /** A return its write would refuse is locked with the reason, such as a club gone from the season or a role taken since. */
+  danger: { kind: "deregister" } | { kind: "reactivate"; locked?: Copy };
 }) {
-  const editor = useEditor(record, (change) => save({ ...change, saison }));
+  const editor = useEditor(record, (change) => saveSpieler({ ...change, saison }));
   const { draft, set } = editor;
-  const press = (act: Act) => () => act({ id: record.id, saison });
+  const of = { id: record.id, saison };
   const locked = danger.kind === "reactivate" ? danger.locked : undefined;
 
   const dangerAct: DangerAct =
@@ -86,13 +74,11 @@ export function SpielerEditor({
       ? {
           // The player, as the deregistration's question names them, so the return asks of the one it took out.
           name: COPY.shared.withObject(OBJECT, "reactivate"),
-          consequence: WORDS.reactivateConsequence,
           confirm: {
             verb: "reactivate",
             subject: OBJECT,
-            consequence: WORDS.reactivateConsequence,
             tone: "primary",
-            onConfirm: press(danger.act),
+            onConfirm: () => reactivateSpieler(of),
           },
           ...(locked === undefined ? {} : { locked }),
         }
@@ -105,7 +91,7 @@ export function SpielerEditor({
             subject: OBJECT,
             consequence: COPY.kader.deregisterConsequence,
             tone: "danger",
-            onConfirm: press(danger.act),
+            onConfirm: () => deregisterSpieler(of),
           },
         };
 

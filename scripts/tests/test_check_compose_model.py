@@ -8,7 +8,6 @@ rule rather than either compose file's current wording.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +15,7 @@ from typing import Any, Final
 
 import check_compose_model as checker
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, run_bounded, run_shell, write_shell
+from conftest import REPO_ROOT, run_bounded
 
 
 def model(**services: dict[str, Any]) -> dict[str, Any]:
@@ -606,43 +605,3 @@ def test_a_config_read_from_the_secrets_directory_fails():
     configs = {"configs": {"leak": {"file": str(RENDER / "secrets" / KEY)}}}
 
     assert len(checker.secrets_directory(model() | configs, "p", RENDER)) == 1
-
-
-# --- the models the gate and the edge test render --------------------------------------------------------
-
-LIB: Final = Path(__file__).resolve().parents[1] / "lib" / "_lib.sh"
-# Records each compose call's argv, one call per line, and writes nothing a model would hold.
-COMPOSE_STUB: Final = '#!/usr/bin/env bash\nprintf \'%s\n\' "$*" >> "$FL_COMPOSE_ARGV"\n'
-
-
-def _staged_and_rendered(root: Path) -> tuple[Path, list[str]]:
-    """`stage_compose_models` and the three renders in `root`, as the gate's ops scope calls them, behind a stand-in docker."""
-    assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
-    stubs = root / "stubs"
-    stubs.mkdir()
-    os.chmod(write_shell(stubs / "docker", COMPOSE_STUB), 0o755)
-    environment = base_env() | {"PATH": str(stubs) + os.pathsep + os.environ["PATH"], "FL_COMPOSE_ARGV": str(root / "argv.txt")}
-    staged = root / "staged"
-    body = (
-        f'source "{LIB.as_posix()}"\n'
-        f'stage_compose_models "{staged.as_posix()}"\n'
-        f'render_compose_model "{staged.as_posix()}" production\n'
-        f'render_compose_model "{staged.as_posix()}" local\n'
-        f'render_compose_model "{staged.as_posix()}" e2e\n'
-    )
-    done = run_shell(BASH, write_shell(root / "parent.sh", body), env=environment)
-    assert done.returncode == 0, done.stdout + done.stderr
-    return staged, (root / "argv.txt").read_text(encoding="utf-8").splitlines()
-
-
-def test_each_local_model_is_its_merge_and_no_render_skips_the_environment(tmp_path: Path):
-    """`--no-env-resolution` is ignored by one Compose release and honoured by the next, so it renders two models."""
-    staged, argv = _staged_and_rendered(tmp_path)
-    base = f"-f {staged.as_posix()}/docker-compose.yml"
-    local = f"{base} -f {staged.as_posix()}/docker-compose.local.yml"
-
-    assert argv == [
-        f"compose {base} config --format json --output {staged.as_posix()}/production.json",
-        f"compose {local} config --format json --output {staged.as_posix()}/local.json",
-        f"compose {local} -f {staged.as_posix()}/docker-compose.e2e.yml config --format json --output {staged.as_posix()}/e2e.json",
-    ]

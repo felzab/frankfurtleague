@@ -13,24 +13,20 @@ from app.api.spielbestaetigungen.services import (
     SpielChange,
     ToldNotice,
     austritt_notices_of,
-    austritt_recipients_of,
     austritte_of,
     build_austritt_spiele_filter,
-    build_held_filter,
     build_saison_reasons_filter,
     junction_names_of,
     told_notice_data_of,
     told_notices_of,
     told_of_the_change,
 )
-from app.api.spiele.schemas import FLSpielRecipient
-from app.api.spiele.services import build_named_spiele_pipeline, recipients_named
+from app.api.spiele.services import build_named_spiele_pipeline
 from app.core.crud import (
     VERSION_FIELD,
     aggregate_many_from_db,
     anchor_in_db,
     patch_many_in_db,
-    pull_many_from_db,
     pull_whole_from_db,
 )
 from app.core.readonly import ReadCollection
@@ -205,7 +201,7 @@ async def pull_told_notices(
     now: datetime,
     session: AsyncClientSession,
 ) -> list[ToldNotice]:
-    """Every notice a write making `changes` owes the parties a lift told, the one read of each such write and of its dry run."""
+    """Every notice a write making `changes` owes the parties a lift told, the one read of each such write."""
 
     if not changes:
         return []
@@ -374,120 +370,3 @@ async def owe_the_austritt_notices_in_session(
         now=now,
         session=session,
     )
-
-
-# What the exit's recipients judge a fixture by, which holds no name: the notices' fields, and the ground and booked
-# referee a referee row's close compares.
-AUSTRITT_RECIPIENT_SPIEL_FIELDS: Final = [
-    "team1",
-    "team2",
-    "date",
-    "time",
-    "ergebnis",
-    "sonderereignis",
-    "spielort.spielort_id",
-    "schiedsrichter.schiedsrichter_id",
-]
-
-
-async def pull_party_names(
-    *,
-    parties: Sequence[Mapping[str, Any]],
-    team_names: Mapping[Any, str | None],
-    schiedsrichter_collection: ReadCollection,
-    session: AsyncClientSession,
-) -> dict[tuple[str, Any], str | None]:
-    """The name each of `parties` holds on its own record: a club its season row's, read by the caller, a referee their own."""
-
-    schiedsrichter_ids = list({party["schiedsrichter_id"] for party in parties if party["kind"] == "schiedsrichter"})
-    schiedsrichter = (
-        await pull_many_from_db(
-            collection=schiedsrichter_collection,
-            db_filter={"_id": {"$in": schiedsrichter_ids}},
-            projection={"name": 1},
-            # `_id` is unique, so `len(schiedsrichter_ids)` rows is the whole answer.
-            limit=len(schiedsrichter_ids),
-            session=session,
-        )
-        if schiedsrichter_ids
-        else []
-    )
-
-    return {
-        **{("team", team_id): name for team_id, name in team_names.items()},
-        **{("schiedsrichter", row["_id"]): row["name"] for row in schiedsrichter},
-    }
-
-
-async def pull_austritt_recipients(
-    *,
-    spiele_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    spielbestaetigungen_collection: ReadCollection,
-    schiedsrichter_collection: ReadCollection,
-    saison_id: str,
-    team_id: Any,
-    start_date: str,
-    junctions: Mapping[Any, Mapping[str, Any]],
-    now: datetime,
-    # A snapshot outside a transaction, so a referee erased under it is either named or reached by no row, never unnamed.
-    session: AsyncClientSession,
-) -> list[tuple[str | None, list[FLSpielRecipient]]]:
-    """Whom an exit of the club would mail, each by name beside the day an exit reaches them from."""
-
-    spiele = await pull_whole_from_db(
-        collection=spiele_collection,
-        # An exit is taken from the season's start on, so these are every fixture one can reach.
-        db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, austritt_day=start_date),
-        projection=AUSTRITT_RECIPIENT_SPIEL_FIELDS,
-        session=session,
-    )
-    rows = (
-        await pull_whole_from_db(
-            collection=spielbestaetigungen_collection,
-            db_filter={**build_held_filter(saison_id=saison_id, spiel_ids=[spiel["_id"] for spiel in spiele]), "party.kind": "schiedsrichter"},
-            projection=CLOSE_FIELDS,
-            session=session,
-        )
-        if spiele
-        else []
-    )
-    reached = austritt_recipients_of(team_id=team_id, spiele=spiele, junctions=junctions, rows=rows, now=now)
-    # And each party a lift told, whom the exit's own write tells as `owe_the_austritt_notices_in_session` does, by an exit on
-    # the fixture's day; an undated fixture holds no slot a lift told.
-    austritte = austritte_of(junctions.values())
-    changes = [
-        SpielChange(
-            spiel_id=spiel["_id"],
-            stored=spiel,
-            changed=spiel,
-            stored_austritte=austritte,
-            changed_austritte={**austritte, team_id: spiel["date"]},
-            write=str(team_id),
-        )
-        for spiel in spiele
-        if spiel.get("date") is not None
-    ]
-    told = await pull_told_notices(
-        changes=changes,
-        saison_id=saison_id,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        saison_teams_collection=saison_teams_collection,
-        schiedsrichter_collection=schiedsrichter_collection,
-        now=now,
-        session=session,
-    )
-    reached += [(notice.spiel["date"], notice.party) for notice in told]
-
-    names = await pull_party_names(
-        parties=[party for _, party in reached],
-        team_names={junction_team_id: row.get("name") for junction_team_id, row in junctions.items()},
-        schiedsrichter_collection=schiedsrichter_collection,
-        session=session,
-    )
-
-    by_day: dict[str | None, list[Mapping[str, Any]]] = {}
-    for day, party in reached:
-        by_day.setdefault(day, []).append(party)
-
-    return [(day, recipients_named(parties, names=names)) for day, parties in by_day.items()]

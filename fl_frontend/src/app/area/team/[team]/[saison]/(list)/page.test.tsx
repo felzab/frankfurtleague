@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
@@ -14,6 +15,7 @@ import type {
   FLAufstellungPhase,
   FLTeamOverviewResponse,
   FLTeamPanelAufstellung,
+  FLTeamPanelRegistrierung,
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
@@ -21,21 +23,17 @@ import type { ReactElement } from "react";
 
 const TEAM = "6af32ed4205642a3fd5ee7e1";
 
-/** The team's overview as the backend holds it, which each case sets. */
 const stored = { read: undefined as FLTeamOverviewResponse | undefined };
 
 // The league's calendar day the deadlines and the decline's proposal are judged by, set before the session is made so
 // its stamps share the clock.
 vi.setSystemTime(new Date("2026-11-10T12:00:00+01:00"));
 
-// The page's one read, the overview of the team and the season the address names, and a row's answer, whose path
-// names its confirmation row. Any other request, another club's or another season's read among them, fails the case.
 const ANSWERED = /^\/spielbestaetigungen\/[0-9a-f]{24}\/answer\/team$/u;
 const backend = serveBackend(({ method, path }) => {
   if (method === "GET" && path === `/teams/${TEAM}/saisons/2027/overview`) return stored.read;
   return method === "POST" && ANSWERED.test(path) ? new Response(null, { status: 204 }) : undefined;
 });
-// A contact seated on the team in its running season, signed in by a typed code.
 signedInRequest({ email: "pia@example.org", records: { seats: [seat({ team_id: TEAM, saison_id: "2027", saison_status: "active" })] } });
 const { default: TeamOverviewPage } = await import("./page");
 
@@ -55,7 +53,6 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   ...overrides,
 });
 
-/** One card's rows, as the page hands them to its template off a read holding `held` and nothing else open. */
 async function rowsOf(
   card: string,
   held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetigungen" | "aufstellungen" | "registrierungen">>,
@@ -76,7 +73,6 @@ async function rowsOf(
   return cards.find(({ id }) => id === card)?.rows ?? [];
 }
 
-/** The Termine card's rows. */
 const spielbestaetigungen = (...rows: readonly FLTeamPanelSpielbestaetigung[]) =>
   rowsOf("spielbestaetigungen", { spielbestaetigungen: [...rows] });
 
@@ -90,7 +86,6 @@ describe("a date's answer", () => {
     ansetzung: { date: "2026-11-21", time: "16:00:00", spielort: null, team1_name: "Ahorn", team2_name: "Linde" },
   });
 
-  /** Each answer the backend took, by the confirmation row its path names and what it answered. */
   const answers = () =>
     backend.sent.filter(({ method }) => method === "POST").map(({ path, body }) => ({ path, answer: (body as { answer: string }).answer }));
   const answerPath = `/spielbestaetigungen/${second.spielbestaetigung_id}/answer/team`;
@@ -142,9 +137,28 @@ describe("a lapsed date", () => {
 
     const when = COPY.spielplan.when("2026-11-14", "16:00:00");
     expect(rows.map(({ line }) => line)).toStrictEqual([
-      COPY.shared.line([when, COPY.shared.expiredOn("2026-11-08"), AREA_COPY.team.leagueDecides]),
+      COPY.shared.line([when, COPY.shared.onDay("2026-11-08"), AREA_COPY.team.leagueDecides]),
       COPY.shared.line([when, AREA_COPY.team.leagueDecides]),
     ]);
+  });
+});
+
+// The harm: a chip on every waiting row is noise the one row in trouble drowns in, so a chip flags trouble alone.
+describe("a registration's row", () => {
+  it("carries „Unbestätigt“ while the team may not admit the pupil yet, and no chip once it may", async () => {
+    const registrierung = (registrierung_id: string, admissible: boolean): FLTeamPanelRegistrierung => ({
+      registrierung_id,
+      first_name: "Mia",
+      last_name: "Muster",
+      position: null,
+      stufe: null,
+      admissible,
+    });
+    const rows = await rowsOf("registrierungen", {
+      registrierungen: [registrierung("000000000000000000000001", false), registrierung("000000000000000000000002", true)],
+    });
+
+    expect(rows.map(({ chip }) => chip)).toStrictEqual([UNCONFIRMED_CHIP, undefined]);
   });
 });
 

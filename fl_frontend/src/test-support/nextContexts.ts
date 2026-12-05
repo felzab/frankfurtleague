@@ -5,6 +5,8 @@ import { PAGE_SEGMENT_KEY } from "next/dist/shared/lib/segment.js";
 
 import { render, renderHook } from "@testing-library/react";
 
+import { WholePages } from "@/kit/WholePage";
+
 import type { RenderHookOptions, RenderHookResult, RenderResult } from "@testing-library/react";
 import type { Params } from "next/dist/server/request/params.js";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
@@ -12,10 +14,8 @@ import type { CacheNode, FlightRouterState } from "next/dist/shared/lib/app-rout
 import type { ContextType, ReactNode } from "react";
 
 /**
- * The router `useRouter` reads off `AppRouterContext`, every member inert unless `overrides` names it.
- *
- * Typed from Next's own interface: a member Next adds is a type error here, where a literal short of
- * one renders until a component calls it.
+ * The router `useRouter` reads, typed from Next's own interface so that a member Next adds is a type error here, where a
+ * literal short of one renders until a component calls it.
  */
 function nextRouter(overrides: Partial<AppRouterInstance> = {}): AppRouterInstance {
   return {
@@ -45,10 +45,8 @@ export type NextContexts = {
 type LayoutRouter = NonNullable<ContextType<typeof LayoutRouterContext>>;
 
 /**
- * The layout's context, holding only the members `next/navigation`'s hooks read: the route tree below the layout,
- * which `useSelectedLayoutSegments` walks to the page, and the layout's cache node's `bfcacheId`, which `useRouter`
- * reads. Its other members are Next's own cache records, whose opaque types no public function builds, so a member a
- * hook comes to read fails the case that reaches it, loudly.
+ * The layout's context holding only the route tree and the cache node's `bfcacheId` that `next/navigation`'s hooks read,
+ * since its other members are Next's opaque cache records, so a member a hook comes to read fails its case loudly.
  */
 function layoutRouter(segments: readonly string[]): LayoutRouter {
   const page: FlightRouterState = [PAGE_SEGMENT_KEY, {}];
@@ -61,8 +59,8 @@ function layoutRouter(segments: readonly string[]): LayoutRouter {
 }
 
 /**
- * A tree under the five contexts `next/navigation` reads and exports no provider for. All five
- * every time: without one, a component reading a parameter throws for the wiring.
+ * A tree under all five contexts `next/navigation` reads and exports no provider for, since a component reading a missing
+ * one throws for the wiring, and under `WholePages`, as the root layout places every page.
  */
 export function underNext(
   tree: ReactNode,
@@ -86,7 +84,7 @@ export function underNext(
         value: typeof search === "string" ? new URLSearchParams(search) : search,
         children: h(PathnameContext.Provider, {
           value: pathname,
-          children: h(PathParamsContext.Provider, { value: params, children: tree }),
+          children: h(PathParamsContext.Provider, { value: params, children: h(WholePages, { children: tree }) }),
         }),
       }),
     }),
@@ -94,9 +92,8 @@ export function underNext(
 }
 
 /**
- * Testing Library's wrapper drawing every tree under Next's contexts, its documented custom render
- * (https://testing-library.com/docs/react-testing-library/setup#custom-render): a `rerender` draws the new tree
- * under them too. Contexts handed as a function are read at each render, for a case whose address moves.
+ * Testing Library's documented custom render (https://testing-library.com/docs/react-testing-library/setup#custom-render),
+ * so a `rerender` draws under Next's contexts too, contexts handed as a function read at each render for a moving address.
  */
 const nextWrapper =
   (contexts: NextContexts | (() => NextContexts)) =>

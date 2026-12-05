@@ -220,7 +220,7 @@ class FLErasureViewResponse(BaseReadModel):
     registrierungen: int = Field(ge=0)
     # The fixtures not yet kicked off that book a referee row, each needing a new referee afterwards.
     spiele: int = Field(ge=0)
-    # The address's own live change, and each other address's naming it that this administrator may see.
+    # The address's own live change, and each other address's change naming it.
     address_change: int = Field(ge=0)
     grants: int = Field(ge=0)
 

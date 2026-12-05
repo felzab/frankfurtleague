@@ -29,11 +29,8 @@ function caretToEnd(event: SyntheticEvent<HTMLInputElement>) {
 }
 
 /**
- * The mailed sign-in code: one real input, its six boxes drawn over it, no label above, the address
- * standing in the sentence before them. One input is one field to assistive technology, under one name,
- * and the one a phone or a browser fills with the mailed code or a paste lands in whole. It takes focus as
- * it appears, since it replaces the button pressed to send the code, and the next box to fill shows the
- * field's edge. The form receives the six digits under `name`.
+ * The mailed sign-in code as one real input with its six boxes drawn over it, so that assistive technology hears one
+ * field and a phone's fill or a paste lands in it whole.
  */
 export function CodeField({
   label,

@@ -4,11 +4,7 @@ import { addressChangeSweepAddressChange } from "@/core/generated/client/sdk";
 
 import { runAddressChangeMoves } from "./moves";
 
-/**
- * Every pending change whose step lapsed, and every one whose waiting time ended, then every account's carry still
- * owed. A timer holds no session, and a lapsed change or a due one is the clock's. A failure rejects, for the heartbeat
- * to name; the pass resolves to what it did, `open` the changes it could not end.
- */
+/** A failure rejects, for the heartbeat to name, and the pass resolves to what it did, `open` the changes it could not end. */
 export async function runAddressChangeSweep() {
   const answer = await addressChangeSweepAddressChange();
 

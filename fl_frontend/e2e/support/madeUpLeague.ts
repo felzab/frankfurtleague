@@ -1,7 +1,4 @@
-/**
- * E2E · the made-up league's seasons, people, clubs, fixtures and links, read from the file the seed writes them from,
- * so a value moved in the seed moves here with it.
- */
+// The file the seed writes the made-up league from, so a value moved in the seed moves here with it.
 import PEOPLE from "../../../fl_backend/tests/made_up_people.json";
 
 export { PEOPLE };

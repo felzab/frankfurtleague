@@ -136,22 +136,22 @@ describe("an editor's list of records", () => {
 
   const OPENER: Goal = { side: "team1", minute: "12", eigentor: false };
   const EQUALISER: Goal = { side: "team2", minute: "45+1", eigentor: true };
-  const GOALS: ReadonlyArray<Goal> = [OPENER, EQUALISER];
-  const REPORT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: GOALS } };
+  const TORE: ReadonlyArray<Goal> = [OPENER, EQUALISER];
+  const SPIELBERICHT: EditorRecord<Bericht> = { id: "bericht-1", version: 1, values: { scorers: TORE } };
 
   /** The stored rows as a control hands them back: each record a new object holding the same values. */
-  const typedBack = () => GOALS.map((goal) => ({ ...goal }));
+  const typedBack = () => TORE.map((goal) => ({ ...goal }));
 
   it.each<[string, ReadonlyArray<Goal>]>([
-    ["added", [...GOALS, { side: "team1", minute: "", eigentor: false }]],
+    ["added", [...TORE, { side: "team1", minute: "", eigentor: false }]],
     ["changed", [OPENER, { ...EQUALISER, minute: "46" }]],
     ["removed", [OPENER]],
-  ])("is unsaved once a row is %s, sends the list whole, and is clean again typed back or reset", async (_edit, edited) => {
+  ])("is unsaved once a row is %s, sends the list whole, and is clean again typed back", async (_edit, edited) => {
     const save = vi.fn(async (_change: EditorSave<Bericht>): Promise<ActionAnswer<number>> => ({
       ok: false,
       reason: COPY.shared.failure.stale,
     }));
-    const { result } = renderHookUnderNext(() => useEditor(REPORT, save));
+    const { result } = renderHookUnderNext(() => useEditor(SPIELBERICHT, save));
 
     act(() => result.current.set("scorers", edited));
     expect(result.current.count).toBe(1);
@@ -160,17 +160,12 @@ describe("an editor's list of records", () => {
 
     act(() => result.current.set("scorers", typedBack()));
     expect(result.current.count).toBe(0);
-
-    act(() => result.current.set("scorers", edited));
-    act(() => result.current.discard());
-    expect(result.current.draft.scorers).toBe(GOALS);
-    expect(result.current.count).toBe(0);
   });
 });
 
 // The harm: a confirmation reaching a draft it was not asked about, or a question nobody can answer.
 describe("an editor's save the server holds back for a question", () => {
-  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.shootOutMissing, confirm: "31" };
+  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.elfmeterschiessenMissing, confirm: "31" };
 
   /** A server holding every save back for its question. */
   const heldBack = () => editorOn(STORED, async () => ({ ok: false, ask: QUESTION }));

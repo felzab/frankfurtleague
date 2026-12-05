@@ -7,6 +7,7 @@ import { COPY } from "@/core/copy/shared";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
+import { ActScope } from "./DialogOverlay";
 import { DraftUnsaved, useLocked } from "./draftUnsaved";
 import { EditorBar } from "./EditorBar";
 import { dangerConsequence } from "./fieldStyles";
@@ -26,21 +27,16 @@ import type { DialogAct } from "./dialogAct";
 import type { PageTitle } from "./RailFrame";
 import type { Editor, EditorValue } from "./useEditor";
 
-/**
- * One of an editor's sections, in the order the person's task takes them: its title, its ⓘ and its fields. A sentence
- * under a field is cut at the field's width, and a short field is narrower than one.
- */
+/** One of an editor's sections, in the order the person's task takes them. */
 export type EditorSection = {
   id: string;
   title: Copy;
-  help?: readonly [Copy, ...Copy[]];
   fields: ReactElement;
 };
 
 /**
- * A part of an editor that draws its own boxes, such as a line-up's two lists (`Lineup`): placed bare in the sections'
- * column, where a section's box around it would stand as a box in a box. It says its own state on its own lines; a
- * closed editor's reason stands in the lock line under the title, as every editor's does.
+ * A part of an editor that draws its own boxes, placed bare in the sections' column, where a section's box around it
+ * would stand as a box in a box.
  */
 type EditorBlock = { id: string; block: ReactElement };
 
@@ -52,15 +48,15 @@ export type EditorPart = EditorSection | EditorBlock;
  */
 export type DangerAct = {
   name: Copy;
-  consequence: Copy;
+  /** Under the name, the sentence of consequence its question carries, none where the question already says it. */
+  consequence?: Copy;
   /** Why the act cannot run on the record as it stands, which the page read, the button saying why. */
   locked?: Copy;
 } & (
   | {
       /**
-       * The question its button opens; the button carries the question's verb and tone. An act behind the passkey touch
-       * asks it from the question's own button: an editor is an administrator's page, and an administrator signs in by
-       * passkey alone, so the person always holds one.
+       * The question its button opens, a touched act asking from the question's own button, since an administrator
+       * signs in by passkey alone and so always holds one.
        */
       confirm: ConfirmQuestion;
       dialog?: never;
@@ -97,7 +93,7 @@ function DangerRow({ act }: { act: DangerAct }) {
     <div className={dangerRow()}>
       <div className="grid min-w-0 flex-1 text-sm">
         <span className="font-semibold">{act.name}</span>
-        <p className={dangerConsequence()}>{act.consequence}</p>
+        {act.consequence !== undefined && <p className={dangerConsequence()}>{act.consequence}</p>}
       </div>
       {button}
     </div>
@@ -105,27 +101,8 @@ function DangerRow({ act }: { act: DangerAct }) {
 }
 
 /**
- * The editor template: its sections one under another in the form column, and the record's one save in `EditorBar` at
- * the foot of the viewport. There is no „Abbrechen“: the
- * way out is the frame's „‹ Zurück“ to the record's list, which the frame's band places on every page under an
- * `(editor)` folder (`BandStart`) and which asks before it drops unsaved changes. The danger box comes last, a box of its own
- * under its own title holding the danger rows, the one place an editor's irreversible and retiring acts stand,
- * apart from the fields the bar saves as GitHub's danger zone stands apart from a repository's settings; an
- * editor with none of its acts open draws no such box. The fields are the kit's, bound to `editor`'s draft by
- * the page's own client code, which the page renders once it has read the record.
- *
- * A lock is a state, said once: one muted line under the title, after the Vorschau, names why fields stand locked,
- * each reason once (`COPY.template.lockLine`), and each locked field shows the lock at its label (`isLocked`), so the
- * line names no field and no box carries a note for it. The line's place stands in every editor, empty where nothing
- * is locked, at one line's height in every state (`lockSlot`), so nothing under the title moves as a lock comes or goes.
- * The warn hue is left to what a change being made will cause. A record its season no longer lets change opens
- * `closed`, read-only rather than open to a save the write refuses: every field read-only, its reason in the lock line,
- * no field's consequence, since nothing is changed there, and neither the danger box nor the bar, since there is
- * nothing to save. The chip after the title
- * is the record's own state, as its list and its card show it, a phase that locks the record included, such as a
- * line-up's „Gesperrt“, and the lock line says why. A danger box
- * whose acts are about more than the closed record stays (`outlivesClosed`), as a club is retired from the league and
- * not from a finished season.
+ * The editor template, with no „Abbrechen“, since the frame's „‹ Zurück“ asks before it drops unsaved changes, and a
+ * lock line whose place stands in every state, so that nothing under the title moves as a lock comes or goes.
  */
 export function EditorPage<Values extends Record<string, EditorValue>>({
   title,
@@ -142,7 +119,7 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
   locks = [],
   closed,
 }: {
-  /** What the browser's pass holds the fields to: the save's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the fields to: the save's lane's rules, read on the server. */
   rules: BoxRules;
   /**
    * The fields the draft needs filled beside those rules that stand empty, by their names, where one field asks for a
@@ -154,8 +131,8 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
   /** What that status leaves unsaid, after it. */
   flag?: ChipProps;
   /**
-   * The Vorschau: one line under the title saying a fact about the record as it is stored, such as a match's pairing,
-   * its day and its result or that none is stored yet. Never the unsaved changes, which the bar's status line counts.
+   * The Vorschau: one line under the title saying a fact about the record as it is stored, never the unsaved changes,
+   * which the bar's status line counts.
    */
   lead?: Copy;
   /** The way to the record's public page in the strip, such as a match's own page, once the record has one. */
@@ -165,10 +142,7 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
    * field it holds is `isLocked`, off the same fact.
    */
   locks?: readonly LockReason[];
-  /**
-   * The reason the record is closed read-only, such as its season having finished, which stands as the lock line;
-   * absent while it is open.
-   */
+  /** Why the record is closed, which opens it read-only rather than open to a save the write refuses. */
   closed?: Copy;
   editor: Editor<Values>;
   /** The page's own words on the bar's status line, before its count of unsaved changes. */
@@ -225,29 +199,32 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
         </div>
         <FormClosed value={closed !== undefined}>
           <DraftUnsaved value={editor.count > 0 ? COPY.template.draftUnsaved : undefined}>
-            {sections.map((section) =>
-              "block" in section ? (
-                <Fragment key={section.id}>{section.block}</Fragment>
-              ) : (
-                <Section
-                  key={section.id}
-                  title={section.title}
-                  help={section.help}>
-                  {section.fields}
-                </Section>
-              ),
-            )}
-            {(closed === undefined || danger?.outlivesClosed === true) && danger !== undefined && danger.acts.length > 0 && (
-              <Section
-                title={danger.title}
-                danger={danger.acts.map((act) => (
-                  <DangerRow
-                    key={act.name}
-                    act={act}
+            {/* An act that removes or swaps its own button leaves the focus on its section's first control, or on the
+                editor's where it took the section's last control or the section itself. */}
+            <ActScope>
+              {sections.map((section) =>
+                "block" in section ? (
+                  <Fragment key={section.id}>{section.block}</Fragment>
+                ) : (
+                  <ActScope key={section.id}>
+                    <Section title={section.title}>{section.fields}</Section>
+                  </ActScope>
+                ),
+              )}
+              {(closed === undefined || danger?.outlivesClosed === true) && danger !== undefined && danger.acts.length > 0 && (
+                <ActScope>
+                  <Section
+                    title={danger.title}
+                    danger={danger.acts.map((act) => (
+                      <DangerRow
+                        key={act.name}
+                        act={act}
+                      />
+                    ))}
                   />
-                ))}
-              />
-            )}
+                </ActScope>
+              )}
+            </ActScope>
           </DraftUnsaved>
         </FormClosed>
       </HeldForm>

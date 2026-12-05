@@ -3,8 +3,8 @@ import { getAdminHolder } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { refereeChip } from "@/features/schiedsrichter/confirmationState";
 import { getSchiedsrichter } from "@/features/schiedsrichter/queries";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -19,25 +19,20 @@ const OBJECT = COPY.shared.schiedsrichter;
 
 export const metadata = pageMetadata(ROUTES.adminSchiedsrichter);
 
-/** One referee's row, opening their editor: the name with where the entry stands, „Bestätigt“ once confirmed, the address and the phone. */
-function rowOf(referee: FLSchiedsrichterAdminRow): TableRow {
+function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
   return {
-    id: referee.id,
-    name: { record: referee.name },
-    href: ROUTES.adminSchiedsrichterRecord.path(referee.id),
-    chip: refereeChip(referee),
-    muted: referee.inactive_since !== null,
+    id: schiedsrichter.id,
+    name: { record: schiedsrichter.name },
+    href: ROUTES.adminSchiedsrichterRecord.path(schiedsrichter.id),
+    chip: schiedsrichterChip(schiedsrichter),
+    muted: schiedsrichter.inactive_since !== null,
     cells: {
-      email: { record: referee.kontakt.email },
-      phone: referee.kontakt.phone === null ? COPY.shared.noValue : { record: referee.kontakt.phone },
+      email: { record: schiedsrichter.kontakt.email },
+      phone: schiedsrichter.kontakt.phone === null ? COPY.shared.noValue : { record: schiedsrichter.kontakt.phone },
     },
   };
 }
 
-/**
- * The league's referees: searched on the page, a new one entered, and so asked, in the dialog over the list, behind the
- * passkey touch, since the entry hands the referee's area to the address it stores, as the editor's save does.
- */
 export default function SchiedsrichterPage() {
   return (
     <ListPage

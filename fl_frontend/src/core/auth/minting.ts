@@ -9,7 +9,7 @@ import { mayReceiveSignIn, signInVerdictOf } from "../signInGate";
 import { carriedEnrolmentRead } from "./enrolment";
 import { SIGN_IN_REFUSED } from "./refusalCodes";
 import { REPLACED_SESSION_FIELD } from "./sessionStamps";
-import { EVERY_ROW } from "./signInRows";
+import { NO_ROW_LIMIT } from "./signInRows";
 
 import type { AuthContext, GenericEndpointContext } from "better-auth";
 
@@ -30,9 +30,8 @@ export function lineageOf(replaced: string, secret: string): Promise<string> {
 }
 
 /**
- * Whether `row` was inserted before `minted`: by `updatedAt`, stamped at the insert where `createdAt` dates
- * the gate read, a tie in the millisecond going by id, as the Mongo adapter's `ObjectId`s rise with each
- * insert this process makes.
+ * Whether `row` was inserted before `minted`: by `updatedAt`, stamped at the insert where `createdAt` dates the gate
+ * read, a tie going by id, since the Mongo adapter's `ObjectId`s rise with each insert this process makes.
  */
 function mintedBefore(row: { id: string; updatedAt: Date | string }, minted: { id: string; updatedAt: Date | string }): boolean {
   const rowAt = new Date(row.updatedAt).getTime();
@@ -55,7 +54,7 @@ async function endEarlierSiblings(
       { field: "userId", value: minted.userId },
       { field: REPLACED_SESSION_FIELD, value: lineage },
     ],
-    limit: EVERY_ROW,
+    limit: NO_ROW_LIMIT,
   });
 
   // Every hook keeps the latest it sees and ends the rest, its own row included: the last hook to run

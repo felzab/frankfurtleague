@@ -16,11 +16,8 @@ function indicated(fragment: string): HTMLElement | null {
 }
 
 /**
- * Marks the place the address's fragment names, which the `kit-target` rule then highlights as it does
- * `:target`. The browser sets `:target` on a document load and on Back and Forward, never on the history
- * entry a client navigation pushes, after which Next's link only scrolls the place into view; this mark
- * covers that case. It marks once, when the block holding the places mounts, so a fragment changed while the
- * page stands is not marked.
+ * Marks the place the fragment names for the `kit-target` rule, since the browser sets `:target` on a load and on Back
+ * and Forward but never on the entry a client navigation pushes.
  */
 export function TargetMark() {
   useEffect(() => {

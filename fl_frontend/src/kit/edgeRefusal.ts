@@ -1,7 +1,6 @@
 /**
- * The body of every 429 the edge answers itself (its `@edge_refusal` location), which Next hands
- * a rejected action as its error's message only under a content type of exactly `text/plain`: so ASCII,
- * sent with no charset.
+ * The body of every 429 the edge answers itself, which Next hands a rejected action as its error's message only under
+ * a content type of exactly `text/plain`: so ASCII, sent with no charset.
  */
 export const EDGE_REFUSAL_BODY = "Zu viele Versuche.";
 

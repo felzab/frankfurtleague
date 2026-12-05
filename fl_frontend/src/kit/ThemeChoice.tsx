@@ -10,22 +10,17 @@ import { tv } from "./tv";
 
 import type { GlyphChoice } from "./GlyphChoices";
 
-/** The themes as next-themes names them, each by its glyph, in the order the owner set: dark, light, system. */
+/** The themes by the ids next-themes stores. */
 const THEMES: readonly GlyphChoice[] = [
   { id: "dark", glyph: "dark", label: COPY.template.theme.dark },
   { id: "light", glyph: "light", label: COPY.template.theme.light },
   { id: "system", glyph: "system", label: COPY.template.theme.system },
 ];
 
-/**
- * The theme: the three glyphs, each named by its tooltip, acting at once. A module of its own, so the classic frame,
- * whose footer sets it, brings none of the rail's menus.
- */
 export function ThemeChoice() {
   const { theme, setTheme } = useTheme();
-  // The server cannot read the theme next-themes stores in the browser, so its markup marks none, and a hydrating render
-  // marking the stored one is a mismatch React does not repair: the page opened by its address showed none chosen. The
-  // hydrating render draws what the server drew, and the render after marks the stored theme, the glyphs unmoved.
+  // The server cannot read the stored theme, and React does not repair a hydrating render that marks it, so the
+  // hydrating render marks none, as the server's markup does, and the next marks the stored theme.
   const isSSR = useIsSSR();
   return (
     <GlyphChoices
@@ -58,10 +53,7 @@ const row = tv({
   },
 });
 
-/**
- * The theme for a visitor the frame draws signed out, as the account menu's foot sets it for a person signed in: one
- * row, „Darstellung“ at its start and the three glyphs at its end.
- */
+/** The theme for a visitor the frame draws signed out, as the account menu's foot sets it for a person signed in. */
 export function ThemeRow({ place }: { place: "rail" | "sheet" | "footer" }) {
   const slots = row({ place });
   return (

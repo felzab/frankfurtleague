@@ -11,9 +11,8 @@ export async function loadAuthClient(): Promise<typeof authClient> {
 }
 
 /**
- * Fetches the client once the page stands, so a press then awaits a module already here and a passkey prompt keeps
- * the gesture that asked for it; `when` false fetches nothing. A fetch that failed here is the press's to answer,
- * which asks again.
+ * Fetches the client once the page stands, so a passkey prompt keeps the gesture that asked for it; a fetch failing
+ * here is left to the press, which asks again.
  */
 export function usePreloadedAuthClient(when = true): void {
   useEffect(() => {

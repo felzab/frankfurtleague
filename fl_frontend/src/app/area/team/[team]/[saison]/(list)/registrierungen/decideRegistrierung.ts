@@ -11,10 +11,7 @@ import {
   RegistrierungenDeclineParams,
 } from "@/core/generated/zod/inputs";
 
-/**
- * Admits one registration into the team's squad, into the person `spieler_id` names, or a new one where it names
- * nobody. The backend judges the seat against the registration's own team.
- */
+/** Admits into the person `spieler_id` names, or into a new one where it names nobody. */
 export const admitRegistrierung = action({
   lane: "person",
   claim: "record",
@@ -26,7 +23,6 @@ export const admitRegistrierung = action({
   },
 });
 
-/** Declines one registration, for the closed reason or none, the backend judging the seat against its own team. */
 export const declineRegistrierung = action({
   lane: "person",
   claim: "record",

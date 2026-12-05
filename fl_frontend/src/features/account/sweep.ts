@@ -9,12 +9,6 @@ import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/in
 import { logger } from "@/core/logging";
 import { lookUpSignIn } from "@/core/signInGate";
 
-/**
- * The most addresses one references read judges, as the contract publishes it: a larger batch is refused whole, every
- * pass alike.
- */
-export const REFERENCES_ADDRESSES_MAX = identityGetReferencesBodyIdentifiersMax;
-
 /** What one pass did, by count and never by address: the scheduler's pass line is all that records it. */
 type AccountSweepCount = {
   unreferenced: number;
@@ -23,27 +17,22 @@ type AccountSweepCount = {
   failed: number;
   /** The addresses holding no grant whose passkeys, and the sessions they made, the pass deleted. */
   passkeys_deleted: number;
-  /**
-   * The addresses holding a passkey whose grant the pass could not read, whose passkeys it could not delete, or which
-   * it could not judge for want of the owed carries' list.
-   */
+  /** Passkey holders whose grant or owed carries went unread, or whose passkeys the pass could not delete. */
   passkeys_failed: number;
 };
 
 /**
- * One pass over every sign-in account, deleting those no record references, then the passkeys of every address holding
- * no grant whose account no address change still owes to carry. The scheduler runs one pass at a time. A store that
- * lists no account rejects, for the heartbeat to name; the pass resolves to what it did, `open` the accounts and
- * passkey holders it could not judge or delete, and `error` a passkey listing that failed after the accounts' step.
+ * A store that lists no account rejects, for the heartbeat to name, while a passkey listing that fails after the
+ * accounts' step resolves as `error` beside what the pass did.
  */
 export async function runAccountSweep(): Promise<{ count: AccountSweepCount; open: number; error?: unknown }> {
   const accounts = await listAccounts();
   const count: AccountSweepCount = { unreferenced: 0, deleted: 0, already_deleted: 0, failed: 0, passkeys_deleted: 0, passkeys_failed: 0 };
 
-  // Batch by batch, each within the read's ceiling: a larger one, or an empty one, is refused whole,
-  // every pass alike, and the sweep would then delete nothing ever after.
-  for (let start = 0; start < accounts.length; start += REFERENCES_ADDRESSES_MAX) {
-    const batch = accounts.slice(start, start + REFERENCES_ADDRESSES_MAX);
+  // Batch by batch, each within the read's ceiling as the contract publishes it: a larger one, or an empty one, is
+  // refused whole, every pass alike, and the sweep would then delete nothing ever after.
+  for (let start = 0; start < accounts.length; start += identityGetReferencesBodyIdentifiersMax) {
+    const batch = accounts.slice(start, start + identityGetReferencesBodyIdentifiersMax);
     let unreferenced: readonly string[];
 
     try {
@@ -79,7 +68,6 @@ export async function runAccountSweep(): Promise<{ count: AccountSweepCount; ope
   return { count, open: count.failed + count.passkeys_failed };
 }
 
-/** Whether the grant read answers none at `address`; a read that fails answers `false`, counted and logged. */
 async function holdsNoGrant(address: string, count: AccountSweepCount): Promise<boolean> {
   try {
     // Kept on a read that fails: an unread grant says nothing about the address.
@@ -93,17 +81,14 @@ async function holdsNoGrant(address: string, count: AccountSweepCount): Promise<
 }
 
 /**
- * The passkeys of each address holding no grant, whatever left them there: a removal whose deletion failed, a grant
- * removed by hand, or a carry that brought an account to an address whose grant was removed meanwhile, since the carry
- * deletes none. An address whose account a carry still owes to leave keeps them: the effect moved its grant to the new
- * address first, and the passkeys go there with the account.
+ * An address a carry still owes to leave keeps its passkeys, since the effect moved its grant to the new address first,
+ * and the passkeys go there with the account.
  */
 async function deletePasskeysWithoutGrant(ungranted: readonly string[], count: AccountSweepCount): Promise<void> {
   let owed: ReadonlySet<string>;
   try {
-    // After the grant reads: the effect moves the grant and owes the carry in one transaction, so a carry owed since
-    // a grant read answered none is listed here. The first page alone: it holds over a thousand, and a carry is owed
-    // for seconds as a rule.
+    // After the grant reads, since the effect moves the grant and owes the carry in one transaction, and the first page
+    // alone, since it holds over a thousand and a carry is owed for seconds as a rule.
     const { moves } = await addressChangeGetAddressChangeMoves();
     owed = new Set(moves.map(({ old }) => asSignInIdentifier(old)));
   } catch (error) {

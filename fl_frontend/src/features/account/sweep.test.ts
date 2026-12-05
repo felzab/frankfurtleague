@@ -1,5 +1,6 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
+import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/inputs";
 import { answerTheLookup, faultingAdapter, GRANTED, insertOrderedAdapter, memoryStore, registerAuthDoubles } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -9,14 +10,12 @@ import type { FLAddressChangeMovesResponse, FLReferencesPayload, FLReferencesRes
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 import type { MemoryDB } from "better-auth/adapters/memory";
 
-/** The sign-in store under the real library: its own in-memory one, emptied before every case. */
 const store = memoryStore("__flAccountSweepStore");
 
 /** Set by a case to make the store fail the operations it names, as a store gone away or a failed transaction does. */
 let failing:
   ((operation: string, query: { model?: string; where?: readonly { field: string; value: unknown }[] }) => Error | undefined) | undefined;
 
-/** The address an operation reads a user row by, where it reads one so. */
 const addressOf = (query: { where?: readonly { field: string; value: unknown }[] }): unknown =>
   query.where?.find(({ field }) => field === "email")?.value;
 
@@ -28,10 +27,8 @@ const ADAPTER = {
 /** Which of `identifiers` the backend answers unreferenced, handed the batch alone or an address re-asked alone. */
 let references: (identifiers: readonly string[]) => readonly string[] | Response = () => [];
 
-/** The carries the address changes still owe, as the backend lists them: none, unless a case names some. */
 let carries: FLAddressChangeMovesResponse["moves"] | Response = [];
 
-// The references read and the owed carries' list alone: any other request, a drain's among them, fails the case.
 const backend = serveBackend(({ method, path, body }) => {
   if (method === "GET" && path === "/address_change/sweep/moves")
     return carries instanceof Response ? carries : ({ moves: carries } satisfies FLAddressChangeMovesResponse);
@@ -47,9 +44,8 @@ let grants: (address: string) => LookupFixture | null = () => ({ ...NO_RECORDS, 
 answerTheLookup((address) => grants(address));
 
 const { auth } = await import("@/core/auth/library");
-const { REFERENCES_ADDRESSES_MAX, runAccountSweep } = await import("./sweep");
+const { runAccountSweep } = await import("./sweep");
 
-/** Opens an account at each address, as a sign-in leaves one. */
 async function seed(addresses: readonly string[]): Promise<void> {
   const { adapter } = await auth.$context;
   for (const email of addresses) {
@@ -57,30 +53,24 @@ async function seed(addresses: readonly string[]): Promise<void> {
   }
 }
 
-/** The addresses the store still holds an account at, in the order opened. */
 const standing = (): string[] => store.user.map(({ email }) => email);
 
-/** The addresses each references read asked about, in the order sent. */
 const asked = (): string[][] => backend.sent.map(({ body }) => (body as FLReferencesPayload).identifiers);
 
-/** `count` distinct addresses, as the store folds them. */
 const addresses = (count: number, prefix = "person"): string[] =>
   Array.from({ length: count }, (_, at) => `${prefix}${String(at)}@schule.example.org`);
 
-/** Every address but those in `referenced` answered unreferenced, wherever it is asked. */
 const unreferencedBut =
   (...referenced: string[]) =>
   (identifiers: readonly string[]): readonly string[] =>
     identifiers.filter((identifier) => !referenced.includes(identifier));
 
-/** Each ERROR line's event and its fields. */
 const errorFields = () =>
   log
     .lines()
     .filter(({ level }) => level === "ERROR")
     .map(({ message, fields }) => ({ message, fields }));
 
-/** Every ERROR line as the logger wrote it, its time, service and level set aside, its error where it has one. */
 const failures = (): Record<string, unknown>[] =>
   log
     .lines()
@@ -131,28 +121,28 @@ describe("the batches a pass asks in", () => {
   /* The read refuses a batch past its ceiling whole, every pass alike, so a pass sending one would
      delete nothing ever after behind one failure line an hour. */
   it("asks one more account than the ceiling in two batches, none past it, each address once", async () => {
-    const accounts = addresses(REFERENCES_ADDRESSES_MAX + 1);
+    const accounts = addresses(identityGetReferencesBodyIdentifiersMax + 1);
     await seed(accounts);
 
     await runAccountSweep();
 
-    expect(asked().map((batch) => batch.length)).toStrictEqual([REFERENCES_ADDRESSES_MAX, 1]);
+    expect(asked().map((batch) => batch.length)).toStrictEqual([identityGetReferencesBodyIdentifiersMax, 1]);
     expect(asked().flat(), "an address was asked twice, or not at all").toStrictEqual(accounts);
   });
 });
 
 describe("a pass meeting a failure", () => {
   it("deletes nothing a failed batch asked about, still deletes from the next, and writes one failure line", async () => {
-    const accounts = addresses(REFERENCES_ADDRESSES_MAX + 2);
+    const accounts = addresses(identityGetReferencesBodyIdentifiersMax + 2);
     await seed(accounts);
-    references = (identifiers) => (identifiers.length === REFERENCES_ADDRESSES_MAX ? networkFailure() : identifiers);
+    references = (identifiers) => (identifiers.length === identityGetReferencesBodyIdentifiersMax ? networkFailure() : identifiers);
 
     // The batch it could not judge is what the pass left, which the heartbeat names.
-    expect((await runAccountSweep()).open).toBe(REFERENCES_ADDRESSES_MAX);
+    expect((await runAccountSweep()).open).toBe(identityGetReferencesBodyIdentifiersMax);
 
-    expect(standing()).toStrictEqual(accounts.slice(0, REFERENCES_ADDRESSES_MAX));
+    expect(standing()).toStrictEqual(accounts.slice(0, identityGetReferencesBodyIdentifiersMax));
     expect(errorFields()).toStrictEqual([
-      { message: "account.references_failed", fields: { name: "APINetworkError", count: REFERENCES_ADDRESSES_MAX } },
+      { message: "account.references_failed", fields: { name: "APINetworkError", count: identityGetReferencesBodyIdentifiersMax } },
     ]);
   });
 
@@ -204,8 +194,8 @@ describe("a pass meeting a failure", () => {
 
     // The account whose delete failed stands; the ones past it went.
     expect(standing()).toStrictEqual(["b@schule.example.org"]);
-    // No `error` on the line at all: the failure's message and cause name the address.
-    expect(failures()).toStrictEqual([{ trace_id: "SYSTEM", message: "account.delete_failed", name: "RolledBackError" }]);
+    // No `error` on the line at all: the failure's message names the address.
+    expect(failures()).toStrictEqual([{ trace_id: "SYSTEM", message: "account.delete_failed", name: "TypeError" }]);
   });
 
   /* The backend refuses the read whole where the grants it reads hold no live owner: an empty or wrong
@@ -232,14 +222,16 @@ describe("a pass meeting a failure", () => {
     ]);
   });
 
-  /* Every kind of line a pass writes, each failure carrying an address in its error the way a real one does: an
-     account's address is what this pass must never put on a line. The pass owes the deletion notice of each account it
-     deleted, as every deletion of an account does, and nothing else; the Postausgang's drain is the scheduler's, after
-     every job. */
+  /* Every kind of line a pass writes, each failure carrying an address in its error as a real one does, since an
+     account's address is what this pass must never put on a line. */
   it("names no address on any line, and owes no mail but each deleted account's notice", async () => {
-    const accounts = [...addresses(REFERENCES_ADDRESSES_MAX + 1, "batch"), "geloescht@schule.example.org", "fehler@schule.example.org"];
+    const accounts = [
+      ...addresses(identityGetReferencesBodyIdentifiersMax + 1, "batch"),
+      "geloescht@schule.example.org",
+      "fehler@schule.example.org",
+    ];
     await seed(accounts);
-    references = (identifiers) => (identifiers.length === REFERENCES_ADDRESSES_MAX ? networkFailure() : identifiers);
+    references = (identifiers) => (identifiers.length === identityGetReferencesBodyIdentifiersMax ? networkFailure() : identifiers);
     failing = readFailingAt("fehler@schule.example.org");
 
     await runAccountSweep();
@@ -251,7 +243,7 @@ describe("a pass meeting a failure", () => {
       assert.ok(!raw.includes("@") && !raw.includes("[address]"), `a line carries an address: ${raw}`);
     }
     expect(owed.map(({ to, data }) => ({ to, data }))).toStrictEqual(
-      [`batch${String(REFERENCES_ADDRESSES_MAX)}@schule.example.org`, "geloescht@schule.example.org"].map((to) => ({
+      [`batch${String(identityGetReferencesBodyIdentifiersMax)}@schule.example.org`, "geloescht@schule.example.org"].map((to) => ({
         to,
         data: { kind: "deletion_notice", saison_id: null },
       })),
@@ -279,7 +271,6 @@ async function holdsPasskey(address: string): Promise<void> {
   }
 }
 
-/** Each passkey, and each session, by the address of the account holding it. */
 const heldBy = () => {
   const addressOf = (userId: unknown) => store.user.find(({ id }) => id === userId)?.email;
   return {

@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { SEAT_TEXT_VERSIONS } from "@/core/consentWordings";
+import { COPY } from "@/core/copy/shared";
+import { SEAT_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
+import { END } from "../ends";
+
 import type { FLBewerbungEinwilligungViewAnsweredState } from "@/core/generated/client/types";
 
-// The answer's one write, answered with the empty body the backend sends; any other request goes unanswered and fails its case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/bewerbungen/confirmation" ? new Response(null, { status: 204 }) : undefined,
 );
@@ -21,7 +23,8 @@ const TOKEN = "not-a-real-token";
 
 const DONE = ROUTES.kontaktConfirmationDone.path();
 
-/** The confirmation's press, with the labels the page carries beside its boxes. */
+const ANSWERED_ON = "2026-11-20";
+
 const CONFIRMATION = {
   act: "primary",
   token: TOKEN,
@@ -30,18 +33,15 @@ const CONFIRMATION = {
   "text_versions.media": SEAT_TEXT_VERSIONS.media,
 };
 
-/** Where a press led, Next's redirect thrown past the action naming the done page. */
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-/** The link's cookie as the presses left it: deleted on the page's own path, the path it was set on. */
 const FORGOTTEN = [{ value: undefined, path: ROUTES.kontaktConfirmation.path() }];
 
-/** A seat its person answered in another tab: the write refuses, and the link's view names the answer and its day. */
 const answeredAs = (state: FLBewerbungEinwilligungViewAnsweredState) =>
   backend.answerWith(({ method, path }) => {
     if (method !== "POST") return undefined;
     if (path === "/bewerbungen/confirmation") return refusal("bewerbung_seat_already_answered");
-    return path === "/bewerbungen/confirmation/view" ? { state, answered_at: "2026-11-20" } : undefined;
+    return path === "/bewerbungen/confirmation/view" ? { state, answered_at: ANSWERED_ON } : undefined;
   });
 
 describe("a contact person's answer", () => {
@@ -89,12 +89,12 @@ describe("a contact person's press on a seat answered since the page opened", ()
     answeredAs("declined");
     expect(await answerKontakt(posted(CONFIRMATION))).toMatchObject({
       ok: true,
-      value: { tone: "danger", title: "Widersprochen am 20. November 2026" },
+      value: { tone: "danger", title: COPY.shared.end.doneOn(END.objected.title, ANSWERED_ON) },
     });
     answeredAs("confirmed");
     expect(await answerKontakt(posted({ act: "secondary", token: TOKEN }))).toMatchObject({
       ok: true,
-      value: { tone: "info", title: "Eintrag bestätigt am 20. November 2026" },
+      value: { tone: "info", title: COPY.shared.end.doneOn(END.confirmed.title, ANSWERED_ON) },
     });
 
     expect(forgottenLinks()).toStrictEqual(FORGOTTEN);

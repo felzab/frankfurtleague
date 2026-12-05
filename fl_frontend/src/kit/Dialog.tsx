@@ -1,10 +1,11 @@
 "use client";
 
-import { startTransition, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Dialog as AriaDialog, DialogTrigger, Heading } from "react-aria-components/Dialog";
 import { FormContext } from "react-aria-components/Form";
+import { flushSync } from "react-dom";
 
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
@@ -12,30 +13,26 @@ import { COPY } from "@/core/copy/shared";
 import { Button } from "./Button";
 import { ConfirmDialog, TriggerButton } from "./ConfirmDialog";
 import { actLabel } from "./dialogAct";
-import { DialogOverlay } from "./DialogOverlay";
+import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
 import { Facts } from "./Facts";
 import { FieldStack } from "./FieldStack";
 import { dangerConsequence } from "./fieldStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { toastAnswer } from "./Toast";
 import { tv } from "./tv";
-import { statusOf, useFormAction } from "./useFormAction";
+import { answering, statusOf, useFormAction } from "./useFormAction";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 import { usePasskeyTouch } from "./usePasskeyTouch";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactElement, ReactNode } from "react";
-import type { Tone, Trigger } from "./ConfirmDialog";
+import type { HeldAct, Tone, Trigger } from "./ConfirmDialog";
 import type { DialogAct, DialogDanger } from "./dialogAct";
 import type { HeldOpen } from "./useOpenUntilHidden";
 
-/**
- * A route dialog's title, in the dialog's title slot, which names the dialog; `className` is its look. A server template
- * places it through this export, since React Aria's heading is a client module alone.
- */
+/** A route dialog's title, exported so that a server template can place React Aria's heading, a client module alone. */
 export function DialogTitle({ text, className }: { text: Copy; className: string }) {
   return (
     <Heading
@@ -75,11 +72,8 @@ export function RouteDialogBody({
 }
 
 /**
- * A page shown over the page it was opened from, through Next's intercepting route in a parallel slot: centred, the
- * closing button in its corner, over its `RouteDialogBody`. It stands open while its route does; the closing button,
- * Escape or a press outside it goes Back, which closes it and leaves the page beneath as it was. Always open: Next
- * keeps a departed route in a hidden `Activity`, which hides the overlay's portal with it and runs its effects'
- * cleanup, the scroll lock's included.
+ * A page shown over the page it was opened from through Next's intercepting route, always open, since Next keeps a
+ * departed route in a hidden `Activity`, which hides the overlay's portal and runs its effects' cleanup.
  */
 export function RouteDialog({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -89,10 +83,8 @@ export function RouteDialog({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const box = dialog.current;
     return () => {
-      // Next hides a departed intercepted route rather than unmounting it, and the browser moves focus off a hidden
-      // element only later, so the focus is released here as an unmount releases it, and React Aria gives it back to
-      // the element that opened the dialog, which held it while the pop-up's page was read, the page beneath staying
-      // live for that navigation (`PageContent`).
+      // Next hides a departed route rather than unmounting it, and the browser moves focus off a hidden element only
+      // later, so the focus is released here for React Aria to give back to the element that opened the dialog.
       const focused = box?.ownerDocument.activeElement;
       if (focused instanceof HTMLElement && box?.contains(focused)) focused.blur();
     };
@@ -109,8 +101,7 @@ export function RouteDialog({ children }: { children: ReactNode }) {
         ref={dialog}
         data-kit-focus
         className="relative grid gap-6">
-        {/* In the box's corner, over whatever the first block draws there: Primer's dialog requires the close button
-            and forbids hiding it. */}
+        {/* Over whatever the first block draws in the box's corner. */}
         <div className="absolute -end-3 -top-3 z-10">
           <Button
             icon="close"
@@ -133,10 +124,8 @@ const dialogDangerPart = tv({
 });
 
 /**
- * The act ending the record a dialog edits, asked before it runs as every destructive act is: its button opens the
- * question over the dialog, which React Aria's modal makes inert under it, so the dialog's own act cannot be sent while
- * the question stands, and `isClosed` closes the button while the dialog's own act runs. The question shows its act's
- * refusal and stays open with it; a done act closes it and, through `onDone`, the dialog.
+ * The act ending the record a dialog edits, whose question makes the dialog inert beneath it, while `isClosed` closes
+ * its button as the dialog's own act runs.
  */
 function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClosed: boolean; onDone: () => void }) {
   const { onConfirm, ...question } = danger.confirm;
@@ -144,7 +133,7 @@ function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClose
     <div className={dialogDangerPart()}>
       <div className="grid min-w-0 flex-1 text-sm">
         <span className="font-semibold">{danger.name}</span>
-        <p className={dangerConsequence()}>{danger.consequence}</p>
+        {question.consequence !== undefined && <p className={dangerConsequence()}>{question.consequence}</p>}
       </div>
       {/* Its button says the verb alone, as an editor's danger row's does, so the part's name says what it acts on. */}
       <ConfirmDialog
@@ -170,23 +159,15 @@ function changedSince(opened: FormData | null, form: HTMLFormElement | null) {
 }
 
 /**
- * The dialog and its form, mounted anew at each opening, so a refusal it showed goes with the dialog and never greets
- * the next opening. A done act closes the dialog and says itself in a toast, `done` or the note its answer brings on
- * what else the write moved; a refused one stays with its input kept, each field's message under its field and the
- * reason in the status line beside the acts, as a Konto box shows it. A press outside never closes it; Escape and
- * „Zurück“ ask before they drop typed input, and are both closed while the act runs, as a question's are, because a
- * refusal is the dialog's to show and nowhere else stands to show it. An act behind the passkey touch steps the dialog
- * aside while the browser's prompt stands (`isAside`), and the answer finds it standing again. The act ending the
- * record, where the dialog has one, stands as its own part after the inputs and above the footer (`DangerRow`), apart
- * from „Zurück“ and the save, and before the sentence and the facts of the dialog's own act, which stay directly over
- * its two buttons.
+ * The dialog and its form, mounted anew at each opening so that a refusal never greets the next one, Escape and
+ * „Zurück“ asking before they drop typed input and closed while the act runs, whose refusal is the dialog's to show.
  */
 function ActDialog({
   title,
   label,
   done,
   run,
-  isAside,
+  send,
   opened,
   carry = {},
   lead,
@@ -202,16 +183,17 @@ function ActDialog({
   /** The done act's toast where its answer brings no note: its verb's done word. */
   done: Copy;
   opened: HeldOpen;
-  /** The act's `run`, behind its dry run and the passkey touch for an act on the touch's list (`usePasskeyTouch`). */
+  /** The act's `run`, or for an act behind the passkey touch its dry run alone. */
   run: (formData: FormData) => Promise<ActionAnswer>;
-  /** The dialog stands aside while the passkey prompt does (`DialogOverlay`). */
-  isAside: boolean;
+  /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch. */
+  send: ((formData: FormData) => void) | null;
 }) {
   const close = () => opened.onOpenChange(false);
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
     async (formData: FormData) => {
       const answered = await run(formData);
-      if (answered.ok) {
+      if (answered.ok && send !== null) send(formData);
+      else if (answered.ok) {
         // A form's action runs in a transition, and an update after its `await` commits outside it.
         startTransition(close);
         toastAnswer(answered, done);
@@ -246,7 +228,6 @@ function ActDialog({
   return (
     <DialogOverlay
       width="form"
-      isAside={isAside}
       // A press outside never closes it: on a phone the dim is most of the screen, and a stray press would drop the input.
       isDismissable={false}
       isKeyboardDismissDisabled={isPending}
@@ -317,34 +298,40 @@ type Opening<T extends Tone> =
   | {
       trigger: Trigger<T>;
       open?: never;
+      transition?: never;
     }
-  | {
+  | ({
       /** The open state, held by the control that opens the dialog, such as a combo box's create entry. */
       open: HeldOpen;
       trigger?: never;
-    };
+    } & HeldAct);
 
 /**
- * One act done where its record shows, in a centred dialog: its title, its few inputs, „Zurück“ and its
- * verb. A record's creation opens it over its list, or from the create entry of a field choosing among its
- * records. The verb sends the inputs to `run` through the one form wrapper: a done act closes the dialog and says
- * itself in a toast, its verb's done word or the note its answer brings, in the warn tone where the answer marks it
- * `warn`, and a refused one leaves it open with the input kept and the refusal shown.
- *
- * An act behind the passkey touch (`DialogAct`'s `touch`) asks it from the same press, once the browser's own check
- * has passed and then the act's dry run, with the dialog standing and a refusal on its field: the dialog steps aside
- * while the prompt stands, since React Aria's modal makes the rest of the page inert and a password manager draws its
- * prompt in the page, and stands again with its input for the act's answer. A refused touch or act shows there as any
- * refusal, a sheet the person closed says nothing, and only a done act closes it.
+ * One act done where its record shows, in a centred dialog, a touched act's passing dry run closing it before the
+ * touch, since its modal makes the page inert and a password manager draws its prompt in the page.
  */
 export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening<T>) {
-  const { act, trigger, open, touch, run, ...form } = props;
+  const { act, trigger, open, touch, run, transition, ...form } = props;
+  const router = useRouter();
   const [isOpen, setOpen] = useOpenUntilHidden(open);
-  const [isAside, setAside] = useState(false);
-  const touched = usePasskeyTouch(touch !== undefined, touch?.holder, setAside);
-  // The touch's slot takes its act's dry run alone (`DialogAct`), so every touched dialog judges its input first.
-  const judgedRun = touch === undefined ? run : touched(run, { dryRunFirst: true });
+  const ownRun = useTransition();
+  const [isRunning, startRun] = transition ?? ownRun;
+  const touched = usePasskeyTouch(touch !== undefined);
+  const touchSent = useFocusAfterTouch();
   const done = COPY.shared.toast.done[act.verb];
+  // The touch's slot takes its act's dry run alone, so every touched dialog judges its input first, with the dialog
+  // standing.
+  const judgedRun = touch === undefined ? run : (formData: FormData) => run(formData, true);
+  const sent = answering(touched(run), router.refresh);
+  const send =
+    touch === undefined
+      ? null
+      : (formData: FormData) => {
+          // Closed at once, past the dry run's `await`, so React Aria lifts the modal's `inert` before the browser asks.
+          flushSync(() => setOpen(false));
+          touchSent();
+          startRun(async () => toastAnswer(await sent(formData), done));
+        };
   const label = actLabel(act);
   // Counted while rendering, as React's guide adjusts state to a changed prop: the count keys `ActDialog`.
   const [opening, setOpening] = useState(0);
@@ -363,30 +350,24 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
       done={done}
       opened={{ isOpen, onOpenChange: setOpen }}
       run={judgedRun}
-      isAside={isAside}
+      send={send}
     />
   );
   if (trigger === undefined) return overlay;
-  // A locked act's button stands alone: inside the trigger, its press would open the dialog behind the reason.
-  if (trigger.locked !== undefined)
-    return (
+  return (
+    <DialogTrigger
+      isOpen={isOpen}
+      // A locked act's press answers with its reason alone, its button kept one element as the lock comes and goes, so
+      // the focus it holds stays on it.
+      onOpenChange={(next) => {
+        if (trigger.locked === undefined) setOpen(next);
+      }}>
       <TriggerButton
-        trigger={trigger}
+        // A touched act runs after its dialog closed, so its trigger is where it shows busy.
+        trigger={isRunning ? { ...trigger, isBusy: true } : trigger}
         tone={form.tone ?? "primary"}
       />
-    );
-  return (
-    // A done act can drop the row its trigger stands on, which leaves React Aria no trigger to give the focus back to.
-    <FocusOnLeave>
-      <DialogTrigger
-        isOpen={isOpen}
-        onOpenChange={setOpen}>
-        <TriggerButton
-          trigger={trigger}
-          tone={form.tone ?? "primary"}
-        />
-        {overlay}
-      </DialogTrigger>
-    </FocusOnLeave>
+      {overlay}
+    </DialogTrigger>
   );
 }

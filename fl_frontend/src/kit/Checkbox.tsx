@@ -12,10 +12,6 @@ import { tv } from "./tv";
 import type { Copy, Words } from "@/core/copy";
 import type { CheckboxFieldProps } from "react-aria-components/Checkbox";
 
-/**
- * The field either box stands in, React Aria's, waiting for the page's code (`useFieldWait`), and read-only in a closed
- * form (`useFieldLock`).
- */
 function BoxField(field: Omit<CheckboxFieldProps, "isReadOnly">) {
   const lock = useFieldLock(false);
   return (
@@ -27,7 +23,7 @@ function BoxField(field: Omit<CheckboxFieldProps, "isReadOnly">) {
   );
 }
 
-/** The drawn box. The ring goes around the box alone, so the box is its button's direct child. */
+/** The ring goes around the box alone, so the box is its button's direct child. */
 function Box({ selected, invalid, alone = false }: { selected: boolean; invalid: boolean; alone?: boolean }) {
   return (
     <span
@@ -44,7 +40,7 @@ function Box({ selected, invalid, alone = false }: { selected: boolean; invalid:
   );
 }
 
-// A box alone is its own press target, the kit's control size by the touch rule, the box centred in it.
+// A box alone is its own press target at the kit's control size, the box centred in it.
 const tick = tv({
   slots: {
     root: "flex justify-center",
@@ -58,9 +54,8 @@ const tick = tv({
 });
 
 /**
- * A yes or no standing alone in a column whose head says what it is, such as „Startelf“ in a line-up's table: the
- * drawn box with no words beside it. `aria-labelledby` names it for assistive technology by the ids of the column's
- * head and of its row's name, in that order (React Aria's Checkbox page, API, `CheckboxField`).
+ * A yes or no alone in a column whose head says what it is, such as „Startelf“, named by the ids of the column's head
+ * and of its row's name, in that order.
  */
 export function Tick({
   name,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
@@ -20,13 +20,8 @@ const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const ACT = { verb: "save" } as const;
 
 /**
- * A seat row's acts, on an application and on a club alike: „Link senden“ while its person owes an answer, and „Sitz
- * bearbeiten“, whose dialog replaces the person, or fills a seat emptied, each box posting under the name both writes
- * read. The seat's write hands the team's panel to the address it stores, so it is behind the passkey touch, which its
- * dialog's press asks. An act inside an editor waits for an unsaved draft, since the write raises the count the draft's
- * save sends.
- * Both are the row's side acts (`SideActs`), in the form the list decides: their labelled buttons in a wide box and the
- * entries of one „⋯“ in a narrow one, a locked one saying why either way, the fresh link first.
+ * A seat row's acts, „Link senden“ while its person owes an answer and „Sitz bearbeiten“, whose write is behind the
+ * passkey touch since it hands the team's panel to the address it stores.
  */
 export function SeatActs<Key>({
   seats,
@@ -42,7 +37,7 @@ export function SeatActs<Key>({
   seats: readonly FLKontaktSeat[];
   /** `null` on an emptied seat. */
   person: Pick<FLKontaktpersonAdmin, "first_name" | "last_name" | "email" | "phone"> | null;
-  /** What the browser's pass holds the boxes to: the write's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the boxes to: the write's lane's rules, read on the server. */
   rules: BoxRules;
   /** The seat's write, whose dry run its dialog's press sends before the touch. */
   write: DryRunAction<FormData>;
@@ -55,9 +50,13 @@ export function SeatActs<Key>({
   /** The boxes this record's seat holds beside the person's. */
   children?: ReactNode;
 }) {
+  // Both acts wait for an unsaved draft, since the seat's write raises the count the draft's save sends.
   const unsaved = useLocked(undefined);
   const sending = usePressAct(COPY.shared.toast.linkSent);
   const [isEditing, setEditing] = useState(false);
+  // The seat's write runs after its dialog closed, so the edit's button or the row's „⋯“ shows it running.
+  const writing = useTransition();
+  const [isWriting] = writing;
 
   const send: SideAct | null =
     link === null
@@ -70,6 +69,7 @@ export function SeatActs<Key>({
         };
   const edit: SideAct = {
     label: EDIT,
+    isBusy: isWriting,
     ...(unsaved === undefined ? {} : { locked: unsaved }),
     onPress: () => setEditing(true),
   };
@@ -85,7 +85,8 @@ export function SeatActs<Key>({
         rules={rules}
         carry={carry}
         touch={{ holder }}
-        open={{ isOpen: isEditing, onOpenChange: setEditing }}>
+        open={{ isOpen: isEditing, onOpenChange: setEditing }}
+        transition={writing}>
         <TextField
           label={COPY.shared.firstName}
           name="first_name"

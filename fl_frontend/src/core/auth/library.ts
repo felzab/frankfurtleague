@@ -17,31 +17,27 @@ import { authSecret, frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import { signInStore } from "../db";
 import { asSignInIdentifier } from "../emailAddress";
-import { ERASURE_LINK_VALID_HOURS } from "../erasureEmail";
 import { identityPostAccountErasure } from "../generated/client/sdk";
 import { logger } from "../logging";
-import { declaredCredentialId, PASSKEY_ASSERTION_PATH } from "../passkeyCeremony";
+import { ERASURE_LINK_VALID_HOURS } from "../mail/erasureEmail";
 import { getRequestActor } from "../requestScope";
 import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
-import {
-  CODE_ATTEMPTS,
-  CODE_FAILURE_LIMIT,
-  CODE_FAILURE_WINDOW_HOURS,
-  CODE_MAIL_LIMIT,
-  CODE_MAIL_WINDOW_HOURS,
-  CODE_VALIDITY_MINUTES,
-  SIGN_IN_CODE_LENGTH,
-} from "../signInCode";
+import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
 import { mayReceiveSignIn } from "../signInGate";
-import { HOUR_MS } from "../timeUnits";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
-import { assertionAnswer } from "./assertionAnswer";
-import { ceremonyCredentialId, challengeIssuedAt, isDuplicateCredential, refuseAnotherAccountsPasskey } from "./ceremony";
+import {
+  ceremonyCredentialId,
+  challengeIssuedAt,
+  declaredCredentialId,
+  isDuplicateCredential,
+  PASSKEY_CHALLENGE_COOKIE,
+  refuseAnotherAccountsPasskey,
+} from "./ceremony";
 import { ENROLMENT_READ, refuseBarred, refuseEnrolment, refuseWithoutGrant } from "./enrolment";
 import { enrolmentSignIn } from "./gateReads";
 import { notifyPasskey, oweSignInMail, sendDeletionLink } from "./mails";
 import { endReplacedSession, lineageOf, refuseUnadmitted, replacedToken } from "./minting";
-import { ADDRESS_ATTEMPTS_EXHAUSTED, CODE_NOT_ASKED_HERE } from "./refusalCodes";
+import { CODE_NOT_ASKED_HERE, SIGN_IN_REFUSED } from "./refusalCodes";
 import {
   CODE_FACTOR,
   endedByItsAccount,
@@ -52,21 +48,7 @@ import {
   stampsOf,
   withinLifetime,
 } from "./sessionStamps";
-import {
-  attemptRows,
-  boundIdentifier,
-  clearCodeFailures,
-  CODE_ROW_PREFIX,
-  deleteSignInRowsOf,
-  deletionLinkCapped,
-  FAILURE_ROW_PREFIX,
-  MAIL_ROW_PREFIX,
-  nextCodeStamp,
-  refusedAtMint,
-  settleCodeAttempt,
-  unlessUnsettled,
-  withinBound,
-} from "./signInRows";
+import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "./signInRows";
 
 import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
 import type { MongoClient } from "mongodb";
@@ -75,9 +57,8 @@ import type { AuthFactor } from "./sessionStamps";
 
 const SESSION_EXPIRES_IN_SECONDS = SESSION_EXPIRES_IN_DAYS * 24 * 60 * 60;
 
-// A pause shorter than the administrator's idle hour can still be refused once it and this reach the
-// hour together: kept under the seventh of a window Better Auth's documented example slides at.
-// Global, so persons' rows slide as often.
+// Kept under the seventh of a window Better Auth's documented example slides at: a pause shorter than the
+// administrator's idle hour can still be refused once it and this reach the hour together.
 const SESSION_UPDATE_AGE_SECONDS = 5 * 60;
 
 const CODE_VALIDITY_SECONDS = CODE_VALIDITY_MINUTES * 60;
@@ -97,22 +78,25 @@ const DELETION_LINK_SENT = "Verification email sent";
 
 const PASSKEY_REGISTRATION_PATH = "/passkey/verify-registration";
 
+/**
+ * The assertion's session-creating path in `@better-auth/passkey`, whose `signIn.passkey` is a client helper over
+ * two endpoints rather than a route.
+ */
+const PASSKEY_ASSERTION_PATH = "/passkey/verify-authentication";
+
 // Both halves of an enrolment, which the plugin gates on `freshAge` and on nothing else -- so the
 // hook below is the whole of what a code-borne session meets on either.
 const ENROLMENT_PATHS: ReadonlySet<string> = new Set(["/passkey/generate-register-options", PASSKEY_REGISTRATION_PATH]);
 
-// A field the plugin's schemas take and this league's client never sends: it titles the row on the
-// surface built to spot a planted one. `createSession` stays open, so setting a passkey up signs in with it.
+// A field this league's client never sends, refused because the plugin bounds a set-up's name's length nowhere;
+// `createSession` stays open, so setting a passkey up signs in with it.
 const ENROLMENT_FIELDS_REFUSED: readonly string[] = ["name"];
 
 // The library answers each of these with the session row it minted, or its `token` -- the cookie's own
 // value -- beside the user.
 const SESSION_ANSWER_PATHS: ReadonlySet<string> = new Set([PASSKEY_REGISTRATION_PATH, PASSKEY_ASSERTION_PATH, CODE_SIGN_IN_PATH]);
 
-/**
- * What every finished sign-in answers instead: the plugin's own shape for a call that carries no record back. The
- * passkey assertion adds the address it signed in.
- */
+/** What every finished sign-in answers instead: the plugin's own shape for a call that carries no record back. */
 const SIGNED_IN = { status: true };
 
 // Every endpoint that mints a session, with the factor it proves. A path missing here mints nothing,
@@ -157,18 +141,16 @@ const CODE_ASKED_COOKIE = "code_asked";
 const ASKED_CLAIM = "asked";
 
 /**
- * The address a code was asked for, as the cookie carries it: keyed, since an address is guessable, and over the
- * cookie's own name ahead of it, since the counters' rows key the bare address with the session cookie's own
- * construction, and handing that digest to any browser that asks would sign posted text for whoever posts it.
+ * Keyed, since an address is guessable, and over the cookie's own name, since the session cookie signs its bare token
+ * under the same key, so a bare digest handed to any browser that asks would sign a token posted as the address.
  */
 async function askedDigest(email: string, secret: string): Promise<string> {
   return makeSignature(`${CODE_ASKED_COOKIE}:${asSignInIdentifier(email)}`, secret);
 }
 
 /**
- * Whether the request carries the cookie of an ask for `address`, inside the code's lifetime. The token carries its
- * own expiry, since a value copied out of the browser outlives the cookie's: each round of tries costs a new ask,
- * which mails the address and spends its hour.
+ * Whether the request carries the cookie of an ask for `address`, its token carrying its own expiry, since a value
+ * copied out of the browser outlives the cookie's and each round of tries must cost a new ask.
  */
 async function askedHere(ctx: GenericEndpointContext, address: string | null): Promise<boolean> {
   const token = ctx.getCookie(ctx.context.createAuthCookie(CODE_ASKED_COOKIE).name);
@@ -179,12 +161,14 @@ async function askedHere(ctx: GenericEndpointContext, address: string | null): P
   return claims !== null && claims[ASKED_CLAIM] === (await askedDigest(address, ctx.context.secret));
 }
 
-// The library mounts far more endpoints than a browser here calls, and an upgrade adds more, so the
-// surface is closed from two sides: the documented switch below, and the default-deny hook that also
-// covers what it cannot. These are what a browser of this league calls: the two passkey ceremonies'
-// four paths, the code check and the sign-out; the code's send and every guard run in process instead.
-// The spellings come from the constants the stamp, the enrolment refusal, the assertion's ask and the code's
-// bounds compare, so a release that renamed one would 404 the real call rather than let it through unjudged.
+/** `refuseUnadmitted`'s answers, which a code sign-in meets only once its code has verified: none of them is a guess. */
+function refusedAtMint(returned: APIError): boolean {
+  const code: unknown = returned.body?.code;
+  return code === SIGN_IN_REFUSED || returned.status === "SERVICE_UNAVAILABLE";
+}
+
+// The paths the default-deny hook lets a browser reach, spelled by the constants the guards compare, so a release
+// renaming one 404s the real call rather than letting it through unjudged.
 const BROWSER_PATHS: ReadonlySet<string> = new Set([
   ...ENROLMENT_PATHS,
   PASSKEY_ASSERTION_OPTIONS_PATH,
@@ -195,9 +179,8 @@ const BROWSER_PATHS: ReadonlySet<string> = new Set([
   "/sign-out",
 ]);
 
-// The library's own switch, which refuses before a route is matched or a body read. It compares a
-// path derived from the URL, so neither parameterised route can be named here at all and the hook is
-// what refuses those two.
+// The library's own switch, refusing before a route is matched or a body read; it compares a path derived from the
+// URL, so the hook refuses the two parameterised routes, which cannot be named here.
 const DISABLED_PATHS: readonly string[] = [
   "/account-info",
   "/change-email",
@@ -239,23 +222,6 @@ const DISABLED_PATHS: readonly string[] = [
   "/verify-password",
 ];
 
-// Matched on the OPENING of the library's own message, because each of these ends in the value it
-// rejected. The events are this repository's, so an upgrade that rewords one falls to the entry below
-// rather than putting the reworded message on the stream.
-const LIBRARY_EVENTS: readonly (readonly [string, string])[] = [
-  ["Invalid origin", "auth.origin_refused"],
-  ["Invalid callbackURL", "auth.callback_refused"],
-  ["Invalid redirectURL", "auth.callback_refused"],
-  ["Invalid errorCallbackURL", "auth.callback_refused"],
-  ["Invalid newUserCallbackURL", "auth.callback_refused"],
-  ["Blocked cross-site navigation login attempt", "auth.cross_site_login_blocked"],
-  // The adapter's line for an abort after a failed commit that failed too, which leaves the transaction
-  // open on the server.
-  ["Failed to abort a MongoDB transaction", "auth.transaction_left_open"],
-];
-
-const LIBRARY_EVENT_UNKNOWN = "auth.library_failed";
-
 /** The passkey plugin's line for a registration that failed past its verifier, which its error names. */
 const REGISTRATION_FAILED = "Failed to verify registration";
 
@@ -289,9 +255,8 @@ const userOptions = {
     // `input: false`, so no session writes it for itself.
     [SESSIONS_ENDED_FIELD]: { type: "date", required: false, input: false },
   },
-  // Both halves run in process alone, `DISABLED_PATHS` refusing `/delete-user` and its callback over HTTP. Nothing
-  // is mailed once it has deleted: this deletion is the person's own press, whose done page tells them it went, and
-  // the deletion notice is for a deletion they did not press.
+  // Both halves run in process alone, and nothing is mailed once it has deleted: the person pressed it, and the
+  // deletion notice is for a deletion they did not press.
   deleteUser: {
     enabled: true,
     deleteTokenExpiresIn: ERASURE_LINK_VALID_HOURS * 60 * 60,
@@ -339,9 +304,8 @@ async function eraseBeforeTheAccount(user: { id: string; email: string }): Promi
 }
 
 /**
- * Host-bound over https. Through the prefix and never a cookie name: the
- * library puts `__Secure-` ahead of any name while `useSecureCookies` is on, and a `__Secure-__Host-` cookie
- * is bound to no host.
+ * Host-bound over https, through the prefix: the library puts `__Secure-` ahead of any name while `useSecureCookies` is
+ * on, and a `__Secure-__Host-` cookie is bound to no host.
  */
 const cookieNaming = (origin: URL): { useSecureCookies?: false; cookiePrefix?: string } =>
   origin.protocol === "https:" ? { useSecureCookies: false, cookiePrefix: `__Host-${MONGO_DB_NAME}` } : {};
@@ -379,9 +343,8 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // The session and its user in one `$lookup` rather than a second query: every guard reads the
       // session on every request, cookie caching being off above.
       database: { joins: true },
-      // Left to its default, the library would store the caller's address on every session row, which
-      // nothing here would read, the limiter that would being off. The edge's own access line already
-      // carries the address, under its retention bound.
+      // Left on, the library stores the caller's address on every session row, which nothing reads with the limiter
+      // off; the edge's own access line already carries it, under its retention bound.
       ipAddress: { disableIpTracking: true },
       // The library turns its origin check, and the CSRF checks riding on it, off wherever `NODE_ENV` is
       // `test` or `TEST` is set, so the check is pinned on whatever the environment says.
@@ -452,7 +415,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           after: async (session, ctx) => {
             if (!ctx) return;
             await endReplacedSession(ctx, session);
-            await unlessUnsettled(() => clearCodeFailures(ctx.context, session.userId));
             // Every factor's sign-in passes here, and the line names the account by its id alone, never its address.
             logger.info("auth.signed_in", {
               user_id: session.userId,
@@ -462,9 +424,8 @@ const authOptions = (origin: URL, client: MongoClient) =>
           },
         },
         update: {
-          // The refresh moves `updatedAt` to now, erasing the idle gap every later read judges: the row as
-          // read before this write is judged instead, so a session the administrator's window refused stays
-          // refused.
+          // The refresh moves `updatedAt` to now, erasing the idle gap later reads judge, so the row as read before
+          // this write is judged and a session the administrator's window refused stays refused.
           before: async (data, ctx) => {
             // Only a write moving `updatedAt` erases the gap; any other leaves the stamp to judge by.
             if (data.updatedAt === undefined) return;
@@ -477,27 +438,20 @@ const authOptions = (origin: URL, client: MongoClient) =>
       },
     },
 
-    // Off everywhere: the edge meters these paths per network, the code check on a tighter budget, and
-    // the library's own rules key on a network address it does not store and reach no in-process call;
-    // `withinBound` stands in for them per address.
+    // Off: the edge meters these paths per network, and the library's rules key on an address it does not store and
+    // reach no in-process call; `mailCapped` bounds each address instead.
     rateLimit: { enabled: false },
 
     disabledPaths: [...DISABLED_PATHS],
 
     // Shaped rather than left to the library's default, which prints whole error objects and a
-    // rejected `callbackURL` or `origin` VALUE, both of them submitted.
+    // rejected `callbackURL` or `origin` value, both of them submitted.
     logger: {
       // Below this the library has only static boot notes, and a line this handler may not quote is
       // a line with nothing in it.
       level: "error",
       log: (_level, message, ...args: unknown[]) => {
-        // Matched to an event of this repository's own and never forwarded, because the library
-        // interpolates the rejected value into the message itself.
-        const event = LIBRARY_EVENTS.find(([opening]) => message.startsWith(opening))?.[1] ?? LIBRARY_EVENT_UNKNOWN;
-
-        // `args` is dropped whole: it carries the error object itself, which the logger writes with its
-        // message and stack. The error's name is all the line keeps, so an error this league throws inside
-        // the library is a class naming itself.
+        // The message is dropped because the library writes the rejected value into it.
         const raised = args.find((argument) => argument instanceof Error);
 
         // A second row for a credential the index holds: one authenticator enrolled twice at once, or a credential
@@ -507,57 +461,35 @@ const authOptions = (origin: URL, client: MongoClient) =>
           return;
         }
 
-        logger.error(event, undefined, { name: raised?.name ?? "unknown" });
+        logger.error("auth.library_failed", undefined, { name: raised?.name ?? "unknown" });
       },
     },
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // First, ahead of every count and every session read below: an arrival over HTTP at a path the browser never
-        // calls writes no row before it is refused. The switch above is a denylist, so an endpoint the next upgrade
-        // mounts arrives open; this is the default-deny net behind it, over `ctx.path`, the endpoint's own declared
-        // route rather than a string derived from the URL a caller sent. An absent `ctx.request` is the library's own
-        // test for a call that did not arrive over HTTP, taken by `originCheckMiddleware` and by
-        // `requestOnlySessionMiddleware`; nothing in process is filtered, those callers being this repository's own code.
+        // The default-deny net behind the denylist above, first so a refused arrival writes no row: it reads `ctx.path`,
+        // the endpoint's declared route, and spares in-process calls, which the library marks by an absent `ctx.request`.
         if (ctx.request !== undefined && !BROWSER_PATHS.has(ctx.path)) throw APIError.fromStatus("NOT_FOUND");
 
         // The library types a request's body `any`: read here as what it is, a value nothing has checked yet.
         const body: unknown = ctx.body;
-        // Refused ahead of the count, and rather than dropped, as an enrolment's `name` is: the library
-        // writes a name and an image it is handed onto a first sign-in's account.
+        // Refused rather than dropped, as an enrolment's `name` is: the library writes a name and an image it is
+        // handed onto a first sign-in's account.
         if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
           if (Object.keys(body).some((field) => !CODE_SIGN_IN_FIELDS.has(field))) throw APIError.fromStatus("BAD_REQUEST");
         }
-        // Over HTTP, ahead of the count: a code is checked only in the browser that asked for its address, so a
-        // stranger's guesses spend an address's day only after asking for its code, which mails the person. In
-        // process there is no browser, every caller being this
-        // repository's own code, as the deny above reads it.
+        // Over HTTP a code is checked only in the browser that asked for its address, so each round of a stranger's
+        // guesses costs an ask, which mails the person and spends one of the address's hour.
         if (ctx.path === CODE_SIGN_IN_PATH && ctx.request !== undefined && !(await askedHere(ctx, codeSignInAddress(body)))) {
           logger.info("auth.code_not_asked_here", { trace_id: signInTrace(ctx) });
           throw new APIError("BAD_REQUEST", { code: CODE_NOT_ASKED_HERE, message: "No code was asked for this address in this browser." });
         }
-        // On both arms, ahead of the in-process return below. Counted whatever the address holds: a
-        // lock only members met would be a membership oracle.
-        const address = ctx.path === CODE_SIGN_IN_PATH ? codeSignInAddress(body) : null;
-        if (address !== null) {
-          const own = await withinBound(
-            ctx.context,
-            await boundIdentifier(FAILURE_ROW_PREFIX, address, ctx.context.secret),
-            CODE_FAILURE_LIMIT,
-            CODE_FAILURE_WINDOW_HOURS * HOUR_MS,
-          );
-          if (own === null) {
-            logger.info("auth.code_attempts_exhausted");
-            throw new APIError("TOO_MANY_REQUESTS", { code: ADDRESS_ATTEMPTS_EXHAUSTED, message: "Too many failed codes for this address." });
-          }
-          if (typeof body === "object" && body !== null) attemptRows.set(body, own);
-        }
 
         // Ahead of the library, which mints the token row before its sender runs: capped, nothing is minted or
-        // mailed and the answer reads as mailed. No session is the library's to refuse.
+        // mailed and the answer reads as mailed, never saying whether the address is known.
         if (ctx.path === DELETE_USER_PATH && asksForDeletionLink(body)) {
           const asking = await getSessionFromCtx(ctx);
-          if (asking !== null && (await deletionLinkCapped(ctx.context, asking.user.email))) {
+          if (asking !== null && (await mailCapped(ctx.context, asking.user.email, "auth.deletion_link_capped"))) {
             return ctx.json({ success: true, message: DELETION_LINK_SENT });
           }
         }
@@ -567,11 +499,8 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
         if (!ENROLMENT_PATHS.has(ctx.path)) return undefined;
 
-        // The one judgement of an enrolment, on both arms, an `auth.api` call among them: the plugin gates its two
-        // registration endpoints on its `freshAge` alone, and `registration.afterVerification` judges nothing but the
-        // posted id. A second judgement there would read the same session, the same gate answer and the same rows a
-        // moment later, closing no race the hook leaves open, a transaction around it included: two enrolments of
-        // different authenticators at once may both stand, and one authenticator's twice meets the unique index.
+        // The one judgement of an enrolment, on both arms: a second in `registration.afterVerification` would read the
+        // same session, gate answer and rows a moment later, closing no race this leaves open.
 
         // Refused rather than dropped: a caller who read the plugin's own body schema is answered,
         // and a request reshaped behind its back is how the next reader believes the field works.
@@ -584,9 +513,8 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
         const caller = await getSessionFromCtx(ctx);
 
-        // Refused rather than left to the plugin's `freshSessionMiddleware`, which is mounted only
-        // while `registration.requireSession` keeps its default: this judges nothing about a session
-        // it cannot read.
+        // Refused rather than left to the plugin's `freshSessionMiddleware`, which is mounted only while
+        // `registration.requireSession` keeps its default: this judges nothing about a session it cannot read.
         if (caller === null || endedByItsAccount(caller)) throw APIError.fromStatus("NOT_FOUND");
 
         // Taken before the read is sent: the session a set-up mints is dated by it.
@@ -614,16 +542,9 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // The `Set-Cookie` the endpoint wrote is untouched: `runAfterHooks` merges this hook's own
       // headers into the response's rather than replacing them, so the credential still travels.
       after: createAuthMiddleware(async (ctx) => {
-        const body: unknown = ctx.body;
-        // Logged and left on a failure: by now the rotation has ended the browser's old session, so a
-        // throw here would answer a right code with a 500 and no cookie.
-        if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
-          const own = attemptRows.get(body);
-          await unlessUnsettled(() => settleCodeAttempt(ctx.context, own, ctx.context.returned));
-          // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
-          if (isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
-            logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
-          }
+        // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
+        if (ctx.path === CODE_SIGN_IN_PATH && isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
+          logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
         }
 
         if (!SESSION_ANSWER_PATHS.has(ctx.path)) return undefined;
@@ -637,11 +558,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           const enrolled = await getSessionFromCtx(ctx);
           if (enrolled !== null) await notifyPasskey("passkey_added", enrolled.user.email);
         }
-
-        // The touch reads whom the assertion signed in, to refuse another account's passkey before the act it guards; the
-        // documented `newSession` names that account, and the answer carries its address alone, never the row's token.
-        const signedIn = ctx.context.newSession;
-        if (ctx.path === PASSKEY_ASSERTION_PATH && signedIn !== null) return ctx.json(assertionAnswer(signedIn.user.email));
 
         // Neither the pages nor the passkey plugin's client read anything off these bodies but whether
         // one is there.
@@ -661,8 +577,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // Encrypted under the secret rather than hashed: an unkeyed hash of six digits is undone by
         // trying all million of them.
         storeOTP: "encrypted",
-        // Every send mints a new code, valid ten minutes from its own mail, and voids the one before.
-        // "reuse" moves a live code's expiry on every send, so a code asked for again every few minutes
+        // Not "reuse", which moves a live code's expiry on every send, so a code asked for again every few minutes
         // never lapses.
         resendStrategy: "rotate",
         async sendVerificationOTP({ email, otp, type }) {
@@ -698,11 +613,10 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // Unset, this is the caller's own `Origin` header -- a ceremony checked against the value its
         // own sender chose.
         origin: origin.origin,
-        // The user verification is the whole of that requirement: the plugin asks it in both ceremonies'
-        // options and refuses a response whose authenticator did not verify the user, before anything is
-        // written. Set to "preferred" and both halves relax together, which is what WebAuthn Level 3 §7.2
-        // conditions the check on.
+        // Required, so the plugin refuses a response whose authenticator did not verify the user before anything is
+        // written; "preferred" relaxes both ceremonies together, as WebAuthn Level 3 §7.2 conditions the check on it.
         authenticatorSelection: { userVerification: "required", residentKey: "required" },
+        advanced: { webAuthnChallengeCookie: PASSKEY_CHALLENGE_COOKIE },
         // The callback runs before the plugin writes the passkey row, so a refusal here leaves the store
         // as it found it. The enrolment itself is judged in the before hook, once.
         registration: {
@@ -714,9 +628,8 @@ const authOptions = (origin: URL, client: MongoClient) =>
         },
       }),
 
-      // No `customSession`: it reshapes `/get-session`, which `DISABLED_PATHS` closes to every browser, so
-      // `readLibrarySession` would be its one reader, and `projected` already builds that reader's copy over
-      // the library's own read.
+      // No `customSession`: it reshapes `/get-session`, which no browser reaches, for one in-process reader whose copy
+      // `projected` already builds over the library's own read.
 
       // Last, which the library warns about: it copies a response's `set-cookie` into Next's store.
       nextCookies(),
@@ -728,10 +641,8 @@ const build = () => betterAuth(authOptions(new URL(frontend_config.AUTH_URL), si
 let built: ReturnType<typeof build> | undefined;
 
 /**
- * Built on first use rather than at import: `next build` loads this module in every page-data worker holding no
- * environment, where neither the URL nor the client can be built and constructing the library starts a check that
- * rejects with nobody awaiting it. Its options and context both carry the session key: the library's own route handler
- * and the modules beside this one import it, and every other module calls a narrow function one of them exports.
+ * Built on first use rather than at import: `next build` loads this module in page-data workers holding no environment,
+ * where constructing the library starts a check that rejects with nobody awaiting it.
  */
 export const auth = new Proxy({} as ReturnType<typeof build>, {
   // `Reflect.get` answers `any`: the proxy's own type, the instance's, is what every caller reads.
@@ -744,24 +655,16 @@ export const sendSignInCode = (email: string, requestHeaders: Headers) =>
   auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: requestHeaders });
 
 /**
- * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour, this ask counted whatever
- * the address holds. Asked ahead of the gate, so the store's rows never tell a member from a stranger, and on the rows
- * the deletion link counts on, so the two mails a visitor can ask for share one bound. A store that cannot count
- * throws.
+ * Whether a sign-in code asked for `email` would take its address past `CODE_MAIL_LIMIT`, asked ahead of the gate so the
+ * store's rows never tell a member from a stranger.
  */
 export async function codeMailCapped(email: string): Promise<boolean> {
-  const context = await auth.$context;
-  const perAddress = await boundIdentifier(MAIL_ROW_PREFIX, email, context.secret);
-  if ((await withinBound(context, perAddress, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS * HOUR_MS)) !== null) return false;
-
-  logger.info("auth.code_mail_capped");
-  return true;
+  return mailCapped(await auth.$context, email, "auth.code_mail_capped");
 }
 
 /**
- * The cookie the sign-in action sets on every ask for a code, which the code check reads: a token naming the address,
- * living as long as the code it asked for, and nothing the gate decided, so a member's and a stranger's are alike.
- * `Lax` and host-bound as the session's: a post from another site carries none.
+ * The cookie set on every ask for a code: a token naming the address for the code's lifetime and nothing the gate
+ * decided, so a member's and a stranger's are alike.
  */
 export async function codeAskedCookie(email: string) {
   const { createAuthCookie, secret } = await auth.$context;

@@ -14,7 +14,6 @@ import { clientRefusal, describeCeremonyRefusal, refusalCode, SESSION_NOT_FRESH 
 
 import type { Copy } from "@/core/copy";
 
-/** The landing's `PasskeyStep` verdict, which the page hands over. */
 type Step = "enrol" | "assert";
 
 /** One set of words per step, so a heading and its control cannot drift apart. */
@@ -26,9 +25,8 @@ type Held = { readonly sentence: Copy | null; readonly stale: boolean };
 async function ceremonyHeld(step: Step): Promise<Held | null> {
   const enrolling = step === "enrol";
 
-  // The library's own client both ways: it holds the WebAuthn call beside the two endpoints that
-  // frame it, and a hand-rolled ceremony would own that pairing without owning the endpoints.
-  // `createSession`: setting the passkey up signs in with it, ending the code's session in the same step.
+  // The library's own client both ways, since it pairs the WebAuthn call with the endpoints framing it, and
+  // `createSession` because setting the passkey up signs in with it, ending the code's session in the same step.
   const refusal = await clientRefusal((authClient) =>
     enrolling ? authClient.passkey.addPasskey({ createSession: true }) : authClient.signIn.passkey(),
   );
@@ -42,11 +40,6 @@ async function ceremonyHeld(step: Step): Promise<Held | null> {
 
   return { sentence: describeCeremonyRefusal(refusal), stale: false };
 }
-
-// No control here lists or removes a passkey: this page is reached by the mailed code alone, and a
-// session that could remove one would let a stolen mailbox swap the administrator's own out.
-
-// Removal lives behind a fresh sign-in, and the plugin's own three management paths stay refused to the browser.
 
 /** The requirement and the assertion have no way past them: the administration admits no session without the passkey. */
 type Props = { readonly step: Step; readonly address: string; readonly next: string };
@@ -73,9 +66,8 @@ export function PasskeyStep({ step, address, next }: Props) {
       return;
     }
 
-    // Never `router.refresh()` beside a soft navigation here: either ceremony replaced the session, so this
-    // page's own guard redirects to the landing while the navigation redirects past it, and the two left the
-    // reader on the landing for good.
+    // Never `router.refresh()` beside a soft navigation, since the ceremony replaced the session, so the page's guard
+    // would redirect to the landing while the navigation redirects past it, leaving the reader there for good.
     leaveDocumentFor(withReturnAddress(next, asked));
   };
 

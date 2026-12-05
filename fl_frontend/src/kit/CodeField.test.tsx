@@ -39,21 +39,9 @@ describe("the code field", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: code }));
   });
 
-  it("draws each digit in its box and keeps only digits, six at most", async () => {
-    const { container } = render(
-      <CodeField
-        label={code}
-        name="code"
-      />,
-    );
-    await userEvent.type(screen.getByRole("textbox", { name: code }), "12a 3456789");
-    expect(screen.getByRole("textbox", { name: code })).toHaveProperty("value", "123456");
-    expect(boxes(container).map((box) => box.textContent)).toStrictEqual(["1", "2", "3", "4", "5", "6"]);
-  });
-
-  it("takes a pasted code whole, its spaces dropped", async () => {
+  it("takes a pasted code whole, keeping only its digits, six at most, each drawn in its box", async () => {
     const done = vi.fn();
-    render(
+    const { container } = render(
       <CodeField
         label={code}
         name="code"
@@ -61,8 +49,9 @@ describe("the code field", () => {
       />,
     );
     await userEvent.click(screen.getByRole("textbox", { name: code }));
-    await userEvent.paste("123 456");
+    await userEvent.paste("12a 3456789");
     expect(done).toHaveBeenCalledExactlyOnceWith("123456");
+    expect(boxes(container).map((box) => box.textContent)).toStrictEqual(["1", "2", "3", "4", "5", "6"]);
   });
 
   // The harm: between the sixth digit and the landing the view only dims its boxes, the one wait on the site that shows
@@ -82,21 +71,5 @@ describe("the code field", () => {
     rerender(field(false));
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByRole("textbox", { name: code })).toHaveProperty("disabled", false);
-  });
-
-  it("calls back once the sixth digit is in, and not before", async () => {
-    const done = vi.fn();
-    render(
-      <CodeField
-        label={code}
-        name="code"
-        onComplete={done}
-      />,
-    );
-    const input = screen.getByRole("textbox", { name: code });
-    await userEvent.type(input, "12345");
-    expect(done).not.toHaveBeenCalled();
-    await userEvent.type(input, "6");
-    expect(done).toHaveBeenCalledExactlyOnceWith("123456");
   });
 });

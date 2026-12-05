@@ -41,8 +41,7 @@ const STATES = ["", "data-hovered:", "data-pressed:", "hover:", "active:"];
 const MEASURED = new Set(PAIRS.map(([ink, ground]) => `${ink} on ${ground}`));
 
 /*
- * The rule measures the pairs it lists, not the button that wears them: a look moved onto another fill, as
- * the destructive button onto `--danger` (3.09:1 under white in the dark theme), would pass every check
+ * The rule measures the pairs it lists, not the buttons wearing them, so a look moved onto another fill would pass it
  * while its label lost its contrast.
  */
 describe("a button's label on its fill", () => {

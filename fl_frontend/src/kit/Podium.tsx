@@ -12,47 +12,41 @@ import type { RecordText } from "@/core/copy";
 type Placed = { name: RecordText; plaque: RecordText };
 
 /** A decided place: its club, or `null` where the place is vacant, its club having left the season by then. */
-export type Place = Placed | null;
+export type Platz = Placed | null;
 
 const podium = tv({
   slots: {
-    // From `lg` the card it stands in is stretched to the hero's height: the steps take the spare height and place 4
-    // keeps the card's foot. Below it the card is as tall as its content and has none to share.
+    // From `lg` the card is stretched to the hero's height, and the steps take the spare height while place 4 keeps its foot.
     root: "grid lg:grid-rows-[1fr_auto]",
     steps: "grid grid-cols-3 items-end gap-2 px-4 pt-4 lg:items-stretch",
-    // Read in its place's order, drawn 2 · 1 · 3: the winner in the middle, second at the left, third at the right.
-    // From `lg` each place is as tall as the steps' row, and an empty first row above its plaque and name shares the
-    // height they leave with its step in the steps' ratio 26 : 18 : 13, so a taller row grows every step by
-    // its own share and the order of heights stays. With no spare height and names of one height, each `fr` comes to
-    // 4 px, which gives the steps their heights below `lg`.
-    place: "grid min-w-0 justify-items-center gap-2 text-center lg:before:content-['']",
-    // The name fills its step's column rather than shrinking to its content: a centred item is as wide as its
-    // longest word, so a one-word name such as „Elisabethenschule“ would run into the next column on a phone.
-    // At the column's width it wraps between words, then at a hyphenation point, and only past that anywhere.
+    // From `lg` an empty first row shares the spare height with its step at 26 : 18 : 13, so a taller row grows every step
+    // by its own share and the order of heights stays.
+    platzCell: "grid min-w-0 justify-items-center gap-2 text-center lg:before:content-['']",
+    // The name fills its step's column, since a centred item is as wide as its longest word, and a one-word name such as
+    // „Elisabethenschule“ would run into the next column on a phone.
     who: "grid w-full min-w-0 justify-items-center gap-1",
     name: "w-full min-w-0 text-sm font-semibold break-words hyphens-auto",
     step: "flex w-full justify-center rounded-t-lg pt-2 font-heading text-2xl tracking-display",
     fourth: "flex items-center gap-3 border-t border-border px-4 py-3 text-sm",
-    fourthPlace: "shrink-0 text-fg-muted",
+    platz4: "shrink-0 text-fg-muted",
   },
   variants: {
     platz: {
       1: {
-        place: "col-start-2 row-start-1 lg:grid-rows-[0fr_auto_26fr]",
+        platzCell: "col-start-2 row-start-1 lg:grid-rows-[0fr_auto_26fr]",
         step: "h-26 bg-brand-solid text-on-brand lg:h-auto lg:min-h-26",
       },
-      2: { place: "col-start-1 row-start-1 lg:grid-rows-[8fr_auto_18fr]", step: "h-18 bg-bg-muted text-fg lg:h-auto lg:min-h-18" },
-      3: { place: "col-start-3 row-start-1 lg:grid-rows-[13fr_auto_13fr]", step: "h-13 bg-bg-muted text-fg lg:h-auto lg:min-h-13" },
+      2: { platzCell: "col-start-1 row-start-1 lg:grid-rows-[8fr_auto_18fr]", step: "h-18 bg-bg-muted text-fg lg:h-auto lg:min-h-18" },
+      3: { platzCell: "col-start-3 row-start-1 lg:grid-rows-[13fr_auto_13fr]", step: "h-13 bg-bg-muted text-fg lg:h-auto lg:min-h-13" },
     },
   },
 });
 
 /**
- * A place's plaque and name. A vacant place draws the dashed open plaque holding the dash, which already says no
- * club stands there, and its label one rung under a name, muted, so it says why without standing where a club's
- * name would; the label alone is what a screen reader reads for it.
+ * A place's plaque and name, a vacant place's label muted one rung under a name, so it says why without standing where
+ * a club's name would.
  */
-function Who({ team, nameClass }: { team: Place; nameClass: string }) {
+function Who({ team, nameClass }: { team: Platz; nameClass: string }) {
   return team === null ? (
     <>
       <span aria-hidden>
@@ -69,12 +63,11 @@ function Who({ team, nameClass }: { team: Place; nameClass: string }) {
 }
 
 /**
- * The decided season's places 1 to 3 on a three-step podium, and place 4 as a row under it; any place may be vacant.
- * It has no box of its own: it stands in the season card's body, whose box holds it, and fills the card where the
- * card's grid stretches it.
+ * The decided season's places 1 to 3 on a three-step podium and place 4 under it, with no box of its own, since the
+ * season card's body holds it.
  */
-export function Podium({ places }: { places: readonly [Place, Place, Place, Place] }) {
-  const [first, second, third, fourth] = places;
+export function Podium({ plaetze }: { plaetze: readonly [Platz, Platz, Platz, Platz] }) {
+  const [first, second, third, fourth] = plaetze;
   const slots = podium();
   return (
     <div className={slots.root()}>
@@ -86,7 +79,7 @@ export function Podium({ places }: { places: readonly [Place, Place, Place, Plac
             // The list's own order tells a screen reader the place, so the step's figure is hidden from it.
             <li
               key={platz}
-              className={look.place()}>
+              className={look.platzCell()}>
               <span className={look.who()}>
                 <Who
                   team={team}
@@ -103,7 +96,7 @@ export function Podium({ places }: { places: readonly [Place, Place, Place, Plac
         })}
       </ol>
       <p className={slots.fourth()}>
-        <span className={slots.fourthPlace()}>{SERVER_COPY.landing.saison.place(4)}</span>
+        <span className={slots.platz4()}>{SERVER_COPY.landing.saison.platz(4)}</span>
         <Who
           team={fourth}
           nameClass="min-w-0 font-medium"

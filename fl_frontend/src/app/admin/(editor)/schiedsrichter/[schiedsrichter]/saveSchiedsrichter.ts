@@ -16,10 +16,7 @@ import type { LaneAnswer } from "@/core/action";
 const { shape } = SchiedsrichterPatchSchiedsrichterBody;
 const kontakt = shape.kontakt.shape;
 
-/**
- * What the editor's boxes send, each held to the referee write's own published rule for it: an empty box but the
- * name's is no value.
- */
+/** An empty box but the name's is no value. */
 const SaveSchiedsrichter = z.object({
   id: SchiedsrichterPatchSchiedsrichterParams.shape.schiedsrichter_id,
   version: shape.version,
@@ -36,13 +33,8 @@ const SaveSchiedsrichter = z.object({
 });
 
 /**
- * Saves the referee editor's changes on the version the editor was read at, answering the version stored, behind the
- * passkey touch, since a save can hand the referee area to the address it stores. The write replaces the whole record,
- * so every field left alone is sent as stored, read again here. A corrected address of a person who has not confirmed
- * retires their link and mails a fresh one, which the status line says beside the save, naming the address it went
- * to. A name another referee holds, a retired one's included, is refused on the name's box, by the save's dry run
- * before the touch; a confirmed person's address is the editor's to show, never to change, as only an address change
- * moves it.
+ * Behind the passkey touch, since a save can hand the referee area to the address it stores; every field left alone is
+ * read again and sent as stored, since the write replaces the whole record.
  */
 export const saveSchiedsrichter = action({
   lane: "admin",
@@ -52,7 +44,7 @@ export const saveSchiedsrichter = action({
   input: SaveSchiedsrichter,
   // The write nests the address under its contact, where the editor's box is the address alone.
   paths: { "kontakt.email": "changes.email" },
-  examples: { "changes.name": COPY.shared.field.exampleName, "changes.phone": COPY.shared.field.examplePhone },
+  examples: { "changes.name": COPY.shared.field.exampleName },
   // The holder is the touch's to judge, and no field of the referee's body, so the run reads none.
   run: async ({ id, version, changes }, { dryRun }): Promise<LaneAnswer<number>> => {
     const read = await getSchiedsrichterById(id);
@@ -77,8 +69,6 @@ export const saveSchiedsrichter = action({
     // editor's touch reads past the answer to the save.
     if (!written) return { ok: true, value: version };
     const value = written.version;
-    return written.confirmation === null
-      ? { ok: true, value }
-      : { ok: true, value, note: ADMIN_COPY.schiedsrichter.sentTo(written.confirmation.email) };
+    return written.confirmation === null ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.sentTo(written.confirmation.email) };
   },
 });

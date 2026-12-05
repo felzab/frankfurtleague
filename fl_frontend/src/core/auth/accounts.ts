@@ -7,12 +7,12 @@ import { MongoServerError } from "mongodb";
 
 import { now } from "../clock";
 import { asSignInIdentifier } from "../emailAddress";
-import { asRefusal, RolledBackError } from "../errors";
+import { asRefusal } from "../errors";
 import { deleteEndedSessions } from "./accountSessions";
 import { auth, ownErasure } from "./library";
 import { notifyAccountDeleted } from "./mails";
 import { SESSIONS_ENDED_FIELD } from "./sessionStamps";
-import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, EVERY_ROW, RemovalOutsideTransaction } from "./signInRows";
+import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, NO_ROW_LIMIT } from "./signInRows";
 
 import type { User } from "better-auth";
 import type { DeletionPress } from "./library";
@@ -61,9 +61,8 @@ export async function carryAccount(previous: string, next: string): Promise<Acco
     await deleteEndedSessions(adapter, account.id);
     return "moved";
   } catch (failed) {
-    // `user_email_uidx` refusing a second account: the new address signs in to its own, the old one waits for the account sweep.
-    // The tool's start and re-send and the link's confirmation each refuse such an address (`accountStandsAt`), so only
-    // an account opened there since reaches this.
+    // `user_email_uidx` refusing an account opened at the new address since the change began: the new address signs in
+    // to its own, the old one waits for the account sweep.
     if (failed instanceof MongoServerError && failed.code === DUPLICATE_KEY && "email" in (failed.keyPattern ?? {})) return "taken";
     throw failed;
   }
@@ -76,9 +75,8 @@ export async function carryAccount(previous: string, next: string): Promise<Acco
 export const requestAccountDeletion = (requestHeaders: Headers) => auth.api.deleteUser({ body: {}, headers: requestHeaders });
 
 /**
- * What a mailed deletion link came to short of a throw: the account gone; the link refused by the library, nothing
- * erased; or the link spent by a press the backend's erasure then refused, nothing erased, which only a fresh link
- * repairs.
+ * What a mailed deletion link came to short of a throw: the account gone; the link refused, nothing erased; or the link
+ * spent and the backend's erasure refused, nothing erased, which only a fresh link repairs.
  */
 export type OwnAccountDeletion = "deleted" | "linkRefused" | "spentUnerased";
 
@@ -109,17 +107,13 @@ export async function erasureLinkStands(token: string): Promise<boolean> {
 
 /**
  * Completes a mailed deletion link for the session `requestHeaders` names, the library's hook erasing that person's
- * league records first. A failure before the library spends the link comes back as thrown; one after it
- * as `spentUnerased` or `DeletionOutcomeUnknown`.
+ * league records first.
  */
 export async function deleteOwnAccount(token: string, requestHeaders: Headers): Promise<OwnAccountDeletion> {
   const press: DeletionPress = { linkSpent: false };
   try {
-    // The completing endpoint itself, the one the library's own link reaches: it expires the session's cookie on
-    // its own answer, which `nextCookies` carries onto the action's. Not `deleteUser` with the token: it reads an
-    // empty one as a request for a new link, which it mints and mails, where this endpoint refuses it as unknown.
-    // A call that returns deleted the account: the library's one other end, a redirect, comes only for a
-    // `callbackURL`, which no press passes.
+    // The completing endpoint, not `deleteUser` with the token: its own answer expires the session's cookie, which
+    // `nextCookies` carries onto the action's, and a call that returns has deleted, no press passing a `callbackURL`.
     await ownErasure.run(press, () => auth.api.deleteUserCallback({ query: { token }, headers: requestHeaders }));
     return "deleted";
   } catch (failed) {
@@ -137,52 +131,28 @@ export async function deleteOwnAccount(token: string, requestHeaders: Headers): 
 }
 
 /**
- * Every sign-in-store row of the account `identifier` names, in one transaction, and the address's pending
- * rows; answers whether an account was there, whose person is told once it has gone. Its callers first establish
- * the league holds nothing of the address, erased or unreferenced.
+ * Deletes the sign-in-store rows of `identifier`'s account and address in one transaction, telling the person where an
+ * account went; a caller first establishes the league holds nothing of the address, erased or unreferenced.
  */
 export async function deleteAccountFor(identifier: string): Promise<boolean> {
-  // Set once the callback has returned: a throw after it came from the commit, whose outcome may be unknown. Typed
-  // `boolean`, since TypeScript's narrowing does not follow the callback's writes.
-  let committing = false as boolean;
-  let deleted: boolean;
+  const folded = asSignInIdentifier(identifier);
+  const { adapter, secret } = await auth.$context;
 
-  try {
-    // Inside the `try`: a failure reading the store's context comes before any write, and its caller tells a
-    // deletion that never ran apart from a commit that may have landed only by the error this throws.
-    const folded = asSignInIdentifier(identifier);
-    const { adapter, secret } = await auth.$context;
+  const deleted = await adapter.transaction(async (held) => {
+    const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
+    if (account !== null) await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
+    await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);
+    if (account !== null) await held.delete({ model: "user", where: [{ field: "id", value: account.id }] });
 
-    deleted = await adapter.transaction(async (held) => {
-      // Cleared on every run: the adapter runs this again after a transient
-      // commit failure, and a throw from that run rolled back like the first run's would.
-      committing = false;
+    return account !== null;
+  });
 
-      // A store opening no transaction hands the adapter back, and a failure part-way would leave an
-      // account missing its sessions or its passkeys: refused rather than run piecemeal.
-      if (held === adapter) throw new RemovalOutsideTransaction();
-
-      const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
-      if (account !== null) {
-        await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
-        await held.deleteMany({ model: "account", where: [{ field: "userId", value: account.id }] });
-      }
-      await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);
-      if (account !== null) await held.delete({ model: "user", where: [{ field: "id", value: account.id }] });
-
-      committing = true;
-      return account !== null;
-    });
-  } catch (failed) {
-    throw committing ? failed : new RolledBackError(failed);
-  }
-
-  if (deleted) await notifyAccountDeleted(asSignInIdentifier(identifier));
+  if (deleted) await notifyAccountDeleted(folded);
   return deleted;
 }
 
 /** Every account's folded address, past the library's default page of 100. */
 export async function listAccounts(): Promise<string[]> {
   const { internalAdapter } = await auth.$context;
-  return (await internalAdapter.listUsers(EVERY_ROW)).map((account) => asSignInIdentifier(account.email));
+  return (await internalAdapter.listUsers(NO_ROW_LIMIT)).map((account) => asSignInIdentifier(account.email));
 }

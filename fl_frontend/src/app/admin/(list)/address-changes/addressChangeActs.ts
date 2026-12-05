@@ -8,13 +8,11 @@ import { addressChangePostAddressChangeAdmin, addressChangeResendConfirmation } 
 import { AddressChangeResendConfirmationParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { accountAtNewAddress } from "@/features/address-change/account";
-import { SignInAddressSchema, SignInPayloadSchema } from "@/features/auth/schemas";
+import { AddressSchema, SignInAddressSchema } from "@/features/auth/schemas";
 
 /**
- * A change started for a person who says they cannot sign in: the address on file, and the new one, held as an address
- * the person will sign in at. An account standing at the new address is refused on its box before the mint, which
- * writes, and before its dry run asks the touch: the backend cannot see the sign-in store. The address's running change
- * ends replaced, which the dialog says as the address is typed.
+ * An account standing at the new address is refused on its box here, before the dry run and the touch, since the
+ * backend cannot see the sign-in store.
  */
 export const startLostMailboxChange = action({
   lane: "admin",
@@ -22,7 +20,7 @@ export const startLostMailboxChange = action({
   dryRun: true,
   name: "startLostMailboxChange",
   input: z.object({
-    address: SignInPayloadSchema.shape.email,
+    address: AddressSchema,
     email: SignInAddressSchema,
     ...PAGE_HOLDER,
   }),
@@ -35,9 +33,8 @@ export const startLostMailboxChange = action({
 });
 
 /**
- * A fresh link to the change the row shows, and to no later one: the earlier link is dead either way, and the address on
- * file is mailed nothing again. Refused before the re-mint, which kills the earlier link, where an account has come to
- * stand at the new address: a fresh link would be refused at its press.
+ * Refused before the re-mint, which kills the earlier link, where an account has come to stand at the new address,
+ * since a fresh link would be refused at its press.
  */
 export const resendChangeLink = action({
   lane: "admin",

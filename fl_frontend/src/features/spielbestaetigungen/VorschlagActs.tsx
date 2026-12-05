@@ -15,10 +15,8 @@ type Question = { consequence: Copy; facts: ReadonlyArray<Fact> };
 const SUBJECT = COPY.spielplan.vorschlag;
 
 /**
- * A club's proposed date on its row: „Übernehmen“ moves the fixture there and „Verwerfen“ keeps the date, each asked
- * once, its question naming the move or the date kept and whom each mails, since neither is undone. In the match
- * editor both stand locked while its draft holds unsaved changes, as every act inside an editor does (`useLocked`):
- * moved by „Übernehmen“, the match would turn the draft's save away as stale.
+ * A club's proposed date on its row, „Übernehmen“ and „Verwerfen“ each asked once since neither is undone, both locked in
+ * the match editor while its draft holds unsaved changes, which a move would turn away as stale.
  */
 export function VorschlagActs({
   id,

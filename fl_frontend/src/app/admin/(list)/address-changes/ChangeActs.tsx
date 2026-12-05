@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 import { discardChange } from "@/features/address-change/actions";
@@ -15,15 +15,8 @@ import type { Fact } from "@/kit/Facts";
 import type { SideAct } from "@/kit/SideActs";
 
 /**
- * What a running change's row does, each act behind the passkey touch, the last step of its press: „Link senden“ where
- * the change waits on the new mailbox, the one step a fresh link serves, its answer a toast, the row holding no status
- * line; and its ending, asked once, naming both addresses and whom it mails: „Zurückziehen“ in the wait, as Administratoren
- * says of the same record, and „Verwerfen“ before it, in the danger hue of every destroying act.
- *
- * Both are side acts of the row (`SideActs`), the fresh link first, in the form the list decides: their labelled
- * buttons in a wide box, and the entries of one „⋯“ in a narrow one. The fresh link runs from its entry's own
- * press, which is the press the touch is asked from; the ending's question is held here and opened by its entry or its
- * button, and its own final press asks the touch.
+ * Each act asks the passkey touch from its own final press: the fresh link from its entry's or button's, the ending from
+ * its question's, held here so that the entry and the button open one dialog.
  */
 export function ChangeActs({
   id,
@@ -36,22 +29,27 @@ export function ChangeActs({
   resends: boolean;
   verb: "discard" | "withdraw";
   facts: ReadonlyArray<Fact>;
-  /** The address the page was drawn for, which the touch and each act post. */
+  /** The address the page was drawn for, which each act posts. */
   holder: string;
 }) {
-  const touched = usePasskeyTouch(true, holder);
+  const touched = usePasskeyTouch(true);
   const resend = usePressAct(COPY.shared.toast.linkSent);
   const [isAsking, setAsking] = useState(false);
+  // The ending runs after its question closed, so its button or the row's „⋯“ shows it running.
+  const ending = useTransition();
+  const [isEnding] = ending;
 
   const send: SideAct = {
     label: COPY.shared.withObject(COPY.shared.link, "send"),
     isBusy: resend.isBusy,
     onPress: () => resend.press(() => touched(resendChangeLink)({ address_change_id: id, holder })),
   };
-  const end: SideAct = { label: COPY.shared.verb[verb], tone: "danger", onPress: () => setAsking(true) };
+  const end: SideAct = { label: COPY.shared.verb[verb], tone: "danger", isBusy: isEnding, onPress: () => setAsking(true) };
 
   return (
-    <SideActs acts={resends ? [send, end] : [end]}>
+    <SideActs
+      acts={resends ? [send, end] : [end]}
+      wide>
       <ConfirmDialog
         question={{
           verb,
@@ -60,9 +58,10 @@ export function ChangeActs({
           facts,
           tone: "danger",
         }}
-        touch={{ holder }}
+        touch
         onConfirm={() => discardChange({ id, holder })}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        transition={ending}
       />
     </SideActs>
   );

@@ -1,14 +1,10 @@
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
 import { SpielPopupEnd } from "@/kit/SpielHead";
+import { TO_HOME } from "@/kit/StatusCard";
 
 /**
- * A pop-up whose match is not there, its id malformed or its season withheld: a match row pressed after its match was
- * deleted reaches it, as a crafted address does. A segment's not-found boundary wraps its `children` alone, so the
- * root's not-found page never catches a throw inside this slot; this file is the slot's own boundary, and draws the
- * root not-found's card, its words and its way on, in the pop-up's dialog over the page the row was pressed on, so a
- * missing match opens where a found one does. A reload of the address renders the season route, whose own not-found
- * page answers.
+ * A segment's not-found boundary wraps its `children` alone, so the root's never catches a throw inside this slot, and a
+ * match deleted after its row was drawn would otherwise open no pop-up.
  */
 export default function NoPopupFound() {
   return (

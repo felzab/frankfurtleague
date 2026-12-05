@@ -2,14 +2,16 @@ import { Card } from "./Card";
 import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
+import { ActScope } from "./DialogOverlay";
 import { EmptyBox } from "./EmptyState";
 import { Filters } from "./Filters";
 import { Link } from "./Link";
-import { ListCard, ListMatches, ListQueryScope, ListSearchField, ListTable, ListTiles } from "./ListTable";
+import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { Tabs } from "./Tabs";
 import { TeamHead } from "./TeamHead";
+import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { Route } from "next";
@@ -25,7 +27,7 @@ import type { SpielRowProps } from "./SpielRow";
 import type { TableBody, TableHead } from "./Table";
 import type { SchoolTile } from "./TileGrid";
 
-/** The matchday tabs, each with its matches, and the tab the server chose by `chosenTab`. */
+/** The matchday tabs, each with its matches, and the tab the server chose. */
 type SpieltagTabs = {
   label: Copy;
   selectedKey: string;
@@ -33,8 +35,8 @@ type SpieltagTabs = {
 };
 
 /**
- * A table's rows, and how a list past one read's cap reaches the rest; its head is the list's, stated before the read.
- * Or the table a client page draws, `ListTable` with its head, where its rows open a dialog of the page (`onOpen`).
+ * A table's rows and how a list past one read's cap reaches the rest, or the table a client page draws where its rows
+ * open a dialog of the page.
  */
 type TableContent = { table: TableBody; more?: ListMore } | { drawn: ReactElement };
 
@@ -45,13 +47,9 @@ export type SpieltageContent = {
   empty: EmptyStateProps;
 };
 
-/**
- * Open work, one card per kind in its order of reading, such as the administrator's Übersicht: each card's title and
- * count over its records, the first five of a longer card's rows and the rest a press away (`CappedRows`), every card
- * drawn every day, one with nothing waiting saying so.
- */
+/** Open work, one card per kind in its order of reading, every card drawn every day, one with nothing waiting saying so. */
 type CardsContent = {
-  /** The team whose own Übersicht this is, heading the cards: its plaque and its full name (`TeamHead`). */
+  /** The team whose own Übersicht this is, heading the cards. */
   team?: ComponentProps<typeof TeamHead>;
   cards: ReadonlyArray<{
     id: string;
@@ -71,7 +69,7 @@ type CardsContent = {
 };
 
 /** Matches the filters left, each with the words the search narrows them by. */
-type SpieleContent = { matches: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>; empty: EmptyStateProps };
+type SpieleContent = { spiele: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>; empty: EmptyStateProps };
 
 /** Clubs the filters left as school tiles, each with the words the search narrows them by. */
 type TilesContent = { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>; empty: EmptyStateProps };
@@ -79,17 +77,13 @@ type TilesContent = { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>;
 type ListContent =
   | {
       kind: "table";
-      /** The search field's name, where the list holds about 20 rows or more. */ search?: ListSearch;
+      /** The search field's name, where the list is long enough that typing beats scrolling. */ search?: ListSearch;
       head: TableHead;
       content: Promise<TableContent>;
     }
   | {
       kind: "drawn";
-      /**
-       * What the page draws from its read, its own empty state included where it reads nothing to show, such as the
-       * Tabelle's group cards, the K.-o.-Baum or Administratoren's folded cards: a page drawing no client block ships
-       * none of its code.
-       */
+      /** What the page draws from its read, its empty state included, so a page drawing no client block ships none of its code. */
       content: Promise<ReactElement>;
     }
   | {
@@ -136,9 +130,8 @@ async function FiltersOnceRead({ filters }: { filters: Promise<ReadonlyArray<Fil
 }
 
 /**
- * A record created where its list shows: the dialog's act, and why it cannot run on the list as it stands, which the
- * page read, the button saying why. The lock is the trigger's, never the dialog's own send, which `DialogAct`'s
- * `locked` would be. Omitted from each of `DialogAct`'s two shapes, so a touched act still demands its dry run.
+ * A record created where its list shows, locked on its trigger rather than the dialog's send, the lock omitted from each
+ * of `DialogAct`'s two shapes so a touched act still demands its dry run.
  */
 export type ListCreate = DialogAct extends infer Act ? (Act extends DialogAct ? Omit<Act, "locked"> & { locked?: Copy } : never) : never;
 
@@ -160,10 +153,7 @@ function ToolbarAct({ act: { locked, ...act }, side = false }: { act: ListCreate
   );
 }
 
-/**
- * A toolbar act as stated, or as the read words it: its words, and `locked` while the list as read, or the reader's
- * role, shuts it. Awaiting a stated act yields it as it is.
- */
+/** A toolbar act as stated or as the read words it, `locked` while the list as read, or the reader's role, shuts it. */
 async function ToolbarActOnceRead({ act, side = false }: { act: ListCreate | Promise<ListCreate>; side?: boolean }) {
   return (
     <ToolbarAct
@@ -174,11 +164,10 @@ async function ToolbarActOnceRead({ act, side = false }: { act: ListCreate | Pro
 }
 
 /**
- * The toolbar's row: the fields from its start, and at its end the group of acts or the link. Its parts stand on their
- * feet: a filter's label stands over its field, where the search field's magnifier names it, so the fields and the
- * buttons line up by their bottoms, and centring them would lift the search field by half the label's line.
+ * The toolbar's row, its parts lined up by their bottoms, since a filter's label stands over its field and centring
+ * would lift the search field by half the label's line.
  */
-const TOOLBAR_CLASSES = "flex flex-wrap items-end gap-3";
+const toolbarRow = tv({ base: "flex flex-wrap items-end gap-3" });
 
 function ToolbarActs({ children }: { children: ReactNode }) {
   return <div className="ms-auto flex flex-wrap items-center justify-end gap-3">{children}</div>;
@@ -188,7 +177,7 @@ function ToolbarActs({ children }: { children: ReactNode }) {
  * A page acting on the list as a whole, such as the Sammel-Zusage: a secondary link at the toolbar row's end, its words
  * stated with the list and its address read with it, `null` where the list holds nothing it could act on.
  */
-export type ListLink = { label: Copy; href: Promise<Route | null> };
+type ListLink = { label: Copy; href: Promise<Route | null> };
 
 async function LinkOnceRead({ link }: { link: ListLink }) {
   const href = await link.href;
@@ -252,10 +241,10 @@ async function ListBody({ list }: { list: ListContent }) {
       );
     }
     case "spiele": {
-      const { matches, empty } = await list.content;
+      const { spiele, empty } = await list.content;
       return (
-        <ListMatches
-          matches={matches}
+        <ListSpiele
+          spiele={spiele}
           empty={empty}
         />
       );
@@ -272,15 +261,7 @@ async function ListBody({ list }: { list: ListContent }) {
   }
 }
 
-/**
- * The list template: the page's title in the strip; one toolbar row holding the search field where the list
- * is long enough to need one, the filter block, its values in the address, and at the row's end the act
- * creating a record over the list, a second act before it where the list holds one; then the list, drawn by its kind.
- * A list with nothing in it shows its empty state in its place.
- *
- * The page arrives whole: every part it reads, the list and whatever its read decides around it, holds the page until
- * it is rendered, and the page is sent as one document.
- */
+/** The list template: one toolbar row of search, filters and acts over the list, drawn by its kind. */
 export function ListPage({
   head,
   filters,
@@ -292,10 +273,7 @@ export function ListPage({
   head: RailPageHead;
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;
-  /**
-   * A record created where its list shows: the dialog's title, its act, its fields and the action. Read with the list
-   * where what it makes is the list's to say, as the Saisons list names the next season, or whether it stands at all.
-   */
+  /** A record created where its list shows, read with the list where what it makes, or whether it stands, is the list's to say. */
   create?: ListCreate | Promise<ListCreate>;
   /**
    * A second act on the list as a whole, a secondary button before the create act, such as Administratoren's handover:
@@ -312,31 +290,34 @@ export function ListPage({
     <RailPage {...head}>
       {/* A list searched on the server opens on the search its address holds. */}
       <ListQueryScope initial={search?.address?.value}>
-        {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
+        {/* A row's act that removes its row leaves the focus on the list's first control, the toolbar's where it has one. */}
+        <ActScope>
+          {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
             end; on a phone the search keeps the width and the buttons share the next line. */}
-        {hasToolbar && (
-          <div className={TOOLBAR_CLASSES}>
-            {search !== undefined && <ListSearchField {...search} />}
-            {filters !== undefined && <FiltersOnceRead filters={filters} />}
-            {(side !== undefined || create !== undefined) && (
-              <ToolbarActs>
-                {side !== undefined && (
-                  <ToolbarActOnceRead
-                    act={side}
-                    side
-                  />
-                )}
-                {create !== undefined && <ToolbarActOnceRead act={create} />}
-              </ToolbarActs>
-            )}
-            {link !== undefined && (
-              <div className="ms-auto">
-                <LinkOnceRead link={link} />
-              </div>
-            )}
-          </div>
-        )}
-        <ListBody list={list} />
+          {hasToolbar && (
+            <div className={toolbarRow()}>
+              {search !== undefined && <ListSearchField {...search} />}
+              {filters !== undefined && <FiltersOnceRead filters={filters} />}
+              {(side !== undefined || create !== undefined) && (
+                <ToolbarActs>
+                  {side !== undefined && (
+                    <ToolbarActOnceRead
+                      act={side}
+                      side
+                    />
+                  )}
+                  {create !== undefined && <ToolbarActOnceRead act={create} />}
+                </ToolbarActs>
+              )}
+              {link !== undefined && (
+                <div className="ms-auto">
+                  <LinkOnceRead link={link} />
+                </div>
+              )}
+            </div>
+          )}
+          <ListBody list={list} />
+        </ActScope>
       </ListQueryScope>
     </RailPage>
   );

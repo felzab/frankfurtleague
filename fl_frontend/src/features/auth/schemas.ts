@@ -17,26 +17,25 @@ function isSignInLibraryAddress(value: string): boolean {
 }
 
 /**
- * The address the send and the code step both take: one rule, so a code is never typed for an address the send
- * refused. It carries no message of its own, so the action builder words every refusal on the box through the German
- * map: a schema's own message is past the map, and answers the unexpected line. The browser's `type=email` takes
- * addresses this refuses, a host with no dot among them, so this answer is the one such an address meets.
+ * No message of its own, since the action builder words every refusal on the box through the German map, and a
+ * schema's own message answers the unexpected line.
  */
-export const SignInPayloadSchema = z.object({
-  email: z
-    .string()
-    // Pydantic strips before it validates, so a pasted trailing space is an address the API takes.
-    .trim()
-    // Ahead and ending the judgement: the ceiling is a line of its own.
-    .max(KONTAKT_EMAIL_MAX_LENGTH, { abort: true })
-    // The ASCII local part and the special-use domains are in this predicate too, each worded alike here.
-    .refine(isDeliverableAddress),
-});
+export const AddressSchema = z
+  .string()
+  // Pydantic strips before it validates, so a pasted trailing space is an address the API takes.
+  .trim()
+  // Ahead and ending the judgement: the ceiling is a line of its own.
+  .max(KONTAKT_EMAIL_MAX_LENGTH, { abort: true })
+  // The ASCII local part and the special-use domains are in this predicate too, each worded alike here.
+  .refine(isDeliverableAddress)
+  // Zod's metadata, which `z.toJSONSchema` copies into the box's shape, since a refine states no format and its refusal
+  // would otherwise name no example.
+  .meta({ format: "email" });
 
 /**
- * An address a person will sign in at: the box's rule and the sign-in library's own. The API takes addresses the library
- * refuses, and at such an address the sign-in answers as sent and no code ever comes, so a grant there admits nobody and
- * a change onto it locks its person out. A ban and an erasure name an address that may already stand on file, and keep
- * the box's rule.
+ * The library mails no code to an address it refuses though the API takes it, so a sign-in, a grant or a change onto
+ * such an address is refused here, while a ban and an erasure, naming one that may stand on file, keep the box's rule.
  */
-export const SignInAddressSchema = SignInPayloadSchema.shape.email.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email)));
+export const SignInAddressSchema = AddressSchema.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email))).meta({
+  format: "email",
+});

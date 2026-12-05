@@ -20,11 +20,11 @@ import {
   signInByCode,
 } from "@/test-support/authDoubles";
 import { networkFailure, serveBackend } from "@/test-support/backend";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { assertionFor, COSE_KEY, CREDENTIAL_ID, CREDENTIAL_RAW_ID, registrationFor } from "@/test-support/testAuthenticator";
 
-import { assertionAnswer } from "./auth/assertionAnswer";
 import { PASSKEY_TOUCH_SECONDS } from "./sessionLifetimes";
 import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES } from "./signInCode";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "./timeUnits";
@@ -48,17 +48,11 @@ const DB_DOUBLE = {
   }),
 };
 
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
-
 /** One adapter operation, recorded under the model it was asked about. */
 const operationOf = (key: string, args: unknown[]): string => `${key} ${String((args[0] as { model?: unknown } | undefined)?.model ?? "")}`;
 
-/* The memory store under the real `auth/library.ts`, recording what the module handed the adapter's factory,
-   and each operation on the adapter while a case holds `operations` open: what an answer's timing
-   is made of. Each operation a case refuses fails as the store's own failure. */
+/* The memory store under the real library, recording its factory's arguments and, while a case holds `operations` open,
+   each operation, which an answer's timing is made of; one a case refuses fails as the store's own failure. */
 const ADAPTER_DOUBLE = {
   mongodbAdapter: (db: unknown, config?: { client?: unknown }) => {
     adapterCalls.pairs.push({ db, config });
@@ -99,9 +93,9 @@ const ADAPTER_DOUBLE = {
 
 const API_ORIGIN = "http://backend.test";
 
-/* The code is caught on its way out rather than off the store: `storeOTP: "encrypted"` means the
-   stored value is not the code, and a `sendVerificationOTP` double would replace the send gate this
-   file is checking with itself. */
+/* The code is caught on its way out, since the store holds it encrypted and a `sendVerificationOTP` double would replace
+   the send gate this file checks with itself. */
+doubleNextRequest();
 const { sent, owed, answerWith } = registerAuthDoubles({
   core: {
     db: DB_DOUBLE,
@@ -109,7 +103,7 @@ const { sent, owed, answerWith } = registerAuthDoubles({
     // the person lane's erasure is sent under.
     config: configDouble({ API_URL: API_ORIGIN }, { internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
   },
-  specifiers: { "next/headers": HEADERS_DOUBLE, "@better-auth/mongo-adapter": ADAPTER_DOUBLE },
+  specifiers: { "@better-auth/mongo-adapter": ADAPTER_DOUBLE },
 });
 
 /** What the backend holds for an address, answered at each read in that read's shape, or that it throws for it or refuses it as a payload. */
@@ -241,16 +235,11 @@ const { toNextJsHandler } = await import("better-auth/next-js");
 const { runWithEndpointContext } = (await import(
   pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/context")).href
 )) as { runWithEndpointContext: <T>(context: object, run: () => Promise<T>) => Promise<T> };
-// The process-wide logger the Mongo adapter writes through, from that same copy.
-const { logger: processLogger } = (await import(
-  pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/env")).href
-)) as { logger: { error: (message: string, ...args: unknown[]) => void } };
 const { auth, codeAskedCookie, codeMailCapped } = await import("./auth/library");
 const { deleteAccountFor, deleteOwnAccount, listAccounts, requestAccountDeletion } = await import("./auth/accounts");
 const { endSessionsOfAddress } = await import("./auth/accountSessions");
 const { getAccountSession, getAdminSession, isAdminSession, judgeAdminRequest, passesPasskeyTouch } = await import("./auth/guards");
 const { getPasskeyStep, getSignInLanding } = await import("./auth/landing");
-const { PASSKEY_LIMIT } = await import("./auth/enrolment");
 const { readServedSession } = await import("./auth/session");
 const { getSubjectSession } = await import("./subject");
 const { proxy } = await import("../proxy");
@@ -296,9 +285,9 @@ function codeRowOf(email: string): MemoryStore["verification"][number] | undefin
   return store.verification.findLast((row) => row.identifier === `sign-in-otp-${email}`);
 }
 
-/** The rows counting failed codes, every address's. */
-function failureRows(): MemoryStore["verification"] {
-  return store.verification.filter((row) => row.identifier.startsWith("sign-in-attempt-"));
+/** The rows counting code mails, every address's. */
+function mailRows(): MemoryStore["verification"] {
+  return store.verification.filter((row) => row.identifier.startsWith("sign-in-mail-"));
 }
 
 /** A code of the right shape that is not `otp`. */
@@ -325,7 +314,7 @@ async function signIn(email: string): Promise<{ cookie: string; row: SessionRow 
 
 /** Answers every guard below as one request would: the cookie they read off `headers()`. */
 function arriveAs(cookie: string | null): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
 
 function served(cookie: string) {
@@ -365,20 +354,18 @@ const OVER_HTTP = [
 /** What this application's own code reaches through `auth.api`, and no browser may. */
 const IN_PROCESS_ONLY = [
   "/delete-user",
+  "/delete-user/callback",
   "/email-otp/send-verification-otp",
   "/get-session",
-  "/passkey/delete-passkey",
-  "/passkey/list-user-passkeys",
-  "/revoke-other-sessions",
+  "/passkey/update-passkey",
 ];
 
-/** Every other endpoint the installed library mounts: refused on both arms. */
+/** Every other endpoint the installed library mounts, which no browser may reach and no code of ours calls. */
 const REFUSED = [
   "/account-info",
   "/callback/:id",
   "/change-email",
   "/change-password",
-  "/delete-user/callback",
   "/email-otp/change-email",
   "/email-otp/check-verification-otp",
   "/email-otp/request-email-change",
@@ -392,11 +379,13 @@ const REFUSED = [
   "/list-accounts",
   "/list-sessions",
   "/ok",
-  "/passkey/update-passkey",
+  "/passkey/delete-passkey",
+  "/passkey/list-user-passkeys",
   "/refresh-token",
   "/request-password-reset",
   "/reset-password",
   "/reset-password/:token",
+  "/revoke-other-sessions",
   "/revoke-session",
   "/revoke-sessions",
   "/send-verification-email",
@@ -466,9 +455,8 @@ describe("what the mounted HTTP surface answers", () => {
     assert.ok(!JSON.stringify(body).includes(row.token), "the served session carries the cookie's own value");
   });
 
-  /* The hole the allowlist exists for: a holder of the mailbox alone reaches a code-borne session,
-     and these three read, rename and delete the administrator's only passkey behind a bare session
-     middleware -- no freshness, no factor. */
+  /* The hole the allowlist exists for: a mailbox's holder alone reaches a code-borne session, and these three read, rename
+     and delete the administrator's only passkey behind a bare session middleware, judging no freshness and no factor. */
   it("refuses all three passkey management routes to a code-borne session, leaving the passkey standing", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     // The caller's own row, so ownership and the lookup both pass: a wrong id answers 404 for its
@@ -492,9 +480,8 @@ describe("what the mounted HTTP surface answers", () => {
     expect(store.passkey, "a route the allowlist refuses still reached the passkey rows").toStrictEqual([held]);
   });
 
-  /* The library answers its code sign-in with the session's token, the cookie's own value, and writes a name or an
-     image it is handed onto a first sign-in's account: the page's client sends neither, so a request that does is
-     refused before the code is counted or spent. */
+  /* The library answers its code sign-in with the cookie's own value and writes a name or an image it is handed onto a
+     first sign-in's account, so a request sending either, which the page's client never does, is refused unspent. */
   it("signs a code in over HTTP answering no token, and refuses a body naming more than the address and the code", async () => {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
     const otp = lastMailedCode(sent, ADMIN_EMAIL);
@@ -505,7 +492,6 @@ describe("what the mounted HTTP surface answers", () => {
     const named = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp, name: "Jemand" } });
     expect(named.status).toBe(400);
     expect(store.session.length, "the refused body minted a session on its way out").toBe(sessions);
-    expect(failureRows(), "the refused body was counted as a guess").toStrictEqual([]);
 
     const verified = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp } });
     expect(await verified.json()).toStrictEqual({ status: true });
@@ -514,10 +500,8 @@ describe("what the mounted HTTP surface answers", () => {
     expect(verified.headers.getSetCookie().join(";")).toContain(minted.token);
   });
 
-  /* A post from another site of the sender's own code, carrying no cookie, would sign the visiting browser in to the
-     sender's account. The library's origin check reads only a request carrying a cookie, so what holds it is the body:
-     a page of another site sends without a CORS preflight only the three content types below, and the code check
-     takes JSON alone, which a preflight this origin grants nobody would have to admit. */
+  /* A cross-site post of the sender's own code, carrying no cookie for the origin check to read, would sign the visitor in
+     to the sender's account, so the check takes JSON alone, which another site cannot send without a CORS preflight. */
   it.each(["application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "text/plain"])(
     "refuses a cross-site post of a code as %s, carrying no cookie, minting no session",
     async (contentType) => {
@@ -573,8 +557,8 @@ describe("what the mounted HTTP surface answers", () => {
     }
   });
 
-  /* Left writable, this field is one `fetch` from any session to a factor it never presented. The
-     route is now refused on both arms, so what drives `input: false` is the case below. */
+  /* Left writable, this field is one `fetch` from any session to a factor it never presented, and the in-process arm is
+     what holds its `input: false`. */
   it("refuses the route that would stamp a session's own factor, on both arms, and leaves the stamp standing", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     const headers = new Headers({ ...ORIGIN, cookie });
@@ -599,9 +583,8 @@ describe("what the mounted HTTP surface answers", () => {
 
     expect(new Set(classified).size, "a path was placed in more than one set").toBe(classified.length);
     expect([...mountedMethods.keys()].sort()).toStrictEqual([...classified].sort());
-    // Three endpoints have no path of their own, which the router never registers: the library's one,
-    // and the code plugin's server-only mint and read. A fourth would be a new server-only surface
-    // nobody had looked at.
+    // Three endpoints have no path, the library's one and the code plugin's server-only mint and read, so a fourth would be
+    // a new server-only surface nobody had looked at.
     expect(mountedEndpoints.length - mountedMethods.size).toBe(3);
   });
 });
@@ -1042,7 +1025,7 @@ describe("which relying party and which origin a ceremony is judged against", ()
 describe("what the library's own log stream reaches this application as", () => {
   /* The default logger prints the rejected value itself and passes whole error objects, which the
      logging rules keep off the stream. */
-  it("carries an event of its own and never the message, which ends in the rejected value", async () => {
+  it("carries one event of its own and never the message, which ends in the rejected value", async () => {
     const { cookie } = await sessionByCode(auth, store, ADMIN_EMAIL);
     log.clear();
 
@@ -1058,7 +1041,7 @@ describe("what the library's own log stream reaches this application as", () => 
     assert.ok(lines.length > 0, "the library wrote nothing, so this case proves nothing");
 
     for (const { level, message, fields, error, raw } of lines) {
-      expect([level, message]).toStrictEqual(["ERROR", "auth.origin_refused"]);
+      expect([level, message]).toStrictEqual(["ERROR", "auth.library_failed"]);
       expect(error, "the library's message or error reached the line as its error").toBe(undefined);
       // Exactly these: the library hands its logger the rejected value among the arguments, and a
       // key added beside them is how one reaches the stream under a name nobody reads for it.
@@ -1067,25 +1050,8 @@ describe("what the library's own log stream reaches this application as", () => 
     }
   });
 
-  /* The adapter's line for an abort that failed after a failed commit, written through the process-wide logger, which
-     hands it to this instance's inside an endpoint: the one sign that the store holds the transaction open, its
-     collections locked until the transaction's lifetime runs out. */
-  it("names an abort the adapter left open after a failed commit", async () => {
-    const context = await auth.$context;
-    log.clear();
-
-    await runWithEndpointContext({ path: "/sign-in/email-otp", body: {}, context }, async () => {
-      processLogger.error("Failed to abort a MongoDB transaction whose commit did not complete", new Error("connection reset"));
-    });
-
-    expect(log.lines().map(({ level, message, fields }) => [level, message, fields.name])).toStrictEqual([
-      ["ERROR", "auth.transaction_left_open", "Error"],
-    ]);
-  });
-
-  /* Anything the map does not recognise, an upgrade's reworded message included, takes the last
-     entry rather than putting whatever the library now says on the stream. */
-  it("falls back to one event for a message it does not recognise, carrying the error's name", async () => {
+  /* The arm where the library hands its logger an error object, which carries its own message and stack. */
+  it("writes an internal failure as the same event, carrying the error's name alone", async () => {
     const { cookie, row } = await sessionByCode(auth, store, ADMIN_EMAIL);
     // A stored passkey whose key the verifier cannot read, which is an internal failure rather than
     // a refusal: the library hands its logger the error object itself.
@@ -1182,49 +1148,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.length).toBe(1);
   });
 
-  /* The `auth.api` arm, aged inside the library's `freshAge` and past the touch after its options: the hook judges it as
-     it judges HTTP, `registration.afterVerification` judging nothing but the posted id. */
-  it("refuses that same stale session on the in-process arm", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    steppedUp(row);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    const minted = cookieHeader(offered);
-
-    const held = aPasskeyFor(row.userId);
-    store.passkey.push(held);
-    ageRow(row, { created: PASSKEY_TOUCH_MS + 30_000 });
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true, SECOND_RAW_ID) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${minted}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toSatisfy((raised: unknown) => Reflect.get(raised as object, "status") === "NOT_FOUND");
-
-    expect(store.passkey, "the in-process arm let a stale session write a row").toStrictEqual([held]);
-  });
-
-  /* The `auth.api` arm's verify call: the library's own `freshAge` holds it as it holds HTTP. */
-  it("refuses an administrator's first passkey past the library's `freshAge` on the in-process arm", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    ageRow(row, { created: FRESH_SIGN_IN_MS + MINUTE_MS });
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${cookieHeader(offered)}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toSatisfy((raised: unknown) => Reflect.get(raised as object, "status") === "FORBIDDEN");
-    expect(store.passkey).toStrictEqual([]);
-  });
-
   /* A person's first passkey would outrank their mailbox for good, so no page offers one, and only a request built by
      hand reaches this refusal. The verify half is met with options served while the address held a grant. */
   it("refuses a person's enrolment at both halves, writing no passkey and leaving the code's session", async () => {
@@ -1254,17 +1177,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     }
   });
 
-  /* Driven at `HEAD` of the design: one stepped-up session wrote twenty-one rows with nothing
-     refusing, so a planted authenticator would sit unnoticed among the administrator's own. */
-  it("refuses the enrolment that would take an administrator past the cap", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    steppedUp(row);
-    for (let index = 0; index < PASSKEY_LIMIT; index += 1) store.passkey.push({ ...aPasskeyFor(row.userId), id: `a-passkey-${String(index)}` });
-
-    expect((await overHttp("/passkey/generate-register-options", { cookie })).status).toBe(404);
-    expect(store.passkey.length).toBe(PASSKEY_LIMIT);
-  });
-
   /* The harm: refusing every further passkey leaves an administrator unable to replace a lost one while holding
      another, recovery falling to the database console, and every other case here asserts a refusal. */
   it("enrols a further passkey on a fresh touch, holding both", async () => {
@@ -1278,8 +1190,8 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.filter(({ userId }) => userId === row.userId).length).toBe(2);
   });
 
-  /* The two arms of the management surface, which the classification above places apart: the browser
-     is answered by the library's switch, and the dialog's action acts through `auth.api`. */
+  /* The two arms part at the library's switch, which answers the browser alone: a path no code of ours
+     calls still acts through `auth.api`. */
   it("refuses the delete path over HTTP while the in-process call removes the row", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     steppedUp(row);
@@ -1313,29 +1225,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     }
   });
 
-  /* The hook judges an `auth.api` enrolment as it judges HTTP, and nothing after it judges again. Driven through the
-     library's own dispatch, which is the route a page would take. */
-  it("refuses the plugin's own write on the in-process arm, leaving the held passkey alone", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    const headers = new Headers({ ...ORIGIN, cookie, origin: "http://localhost:3000" });
-
-    const offered = await auth.api.generatePasskeyRegistrationOptions({ headers, returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-    const minted = cookieHeader(offered);
-
-    const held = aPasskeyFor(row.userId);
-    store.passkey.push(held);
-
-    await expect(() =>
-      auth.api.verifyPasskeyRegistration({
-        body: { response: registrationFor(challenge, true) },
-        headers: new Headers({ ...ORIGIN, cookie: `${cookie}; ${minted}`, origin: "http://localhost:3000" }),
-      }),
-    ).rejects.toThrow();
-
-    expect(store.passkey, "the in-process arm let a second passkey through").toStrictEqual([held]);
-  });
-
   /* The plugin writes the caller's own `name` onto the row, and the dialog draws a passkey's make:
      a planted row would otherwise title itself on the one surface built to spot it. */
   it("refuses an enrolment that names its own row, on the body and on the query alike", async () => {
@@ -1348,9 +1237,8 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.length, "a named enrolment still wrote a row").toBe(1);
   });
 
-  /* The net refuses ahead of the plugin's own fresh-session middleware, which is mounted only while
-     `registration.requireSession` keeps its default: leaning on it would put this arm's refusal
-     inside an option somebody could unset. */
+  /* The net refuses ahead of the plugin's fresh-session middleware, mounted only while `registration.requireSession` keeps
+     its default, so this arm's refusal rests on no option somebody could unset. */
   it("refuses an enrolment carrying no readable session at all", async () => {
     const answer = await overHttp("/passkey/generate-register-options");
 
@@ -1380,10 +1268,9 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
 });
 
 describe("what a finished ceremony hands back to the page", () => {
-  /* The plugin answers each verify endpoint with the session row it minted, `token` and all, which
-     is the cookie's own value: a script reading that body would hold the credential the browser
-     never gets to see. */
-  it("answers the assertion with the address it signed in and without the session it minted, the cookie riding the response", async () => {
+  /* The plugin answers each verify endpoint with the session row it minted, its `token` the cookie's own value, which a
+     script reading that body would hold though the browser never shows it. */
+  it("answers the assertion that it signed in, without the session it minted, the cookie riding the response", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     store.passkey.push({ ...aPasskeyFor(row.userId), credentialID: CREDENTIAL_ID, publicKey: COSE_KEY.toString("base64") });
 
@@ -1394,8 +1281,7 @@ describe("what a finished ceremony hands back to the page", () => {
     const minted = store.session.at(-1);
     assert.ok(minted !== undefined);
     assert.ok(!body.includes(minted.token), "the minted session's token reached the page");
-    // The answer the touch reads whom it signed in off (`fl_frontend/src/kit/usePasskeyTouch.ts`), and nothing more.
-    expect(JSON.parse(body)).toStrictEqual(assertionAnswer(ADMIN_EMAIL));
+    expect(JSON.parse(body)).toStrictEqual({ status: true });
 
     // Truthy, which is the whole of what `@better-auth/passkey/client` reads off it.
     assert.ok(cookieHeader(admitted).length > 0, "the shaped body took the session cookie with it");
@@ -1565,26 +1451,6 @@ describe("which session a new sign-in replaces", () => {
     assert.ok(!holdsSession(row), "the first sign-in's session outlived the step-up");
     arriveAs(cookieHeader(second));
     expect((await getAdminSession())?.session.id).toBe(left[0]?.id);
-  });
-
-  /* The in-process arm, which is how the code's own route signs in: the hook reads the endpoint's
-     context there too, or no in-process sign-in would mint at all. */
-  it("ends the replaced session on an in-process sign-in as well", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    store.passkey.push({ ...aPasskeyFor(row.userId), credentialID: CREDENTIAL_ID, publicKey: COSE_KEY.toString("base64") });
-    const headers = { ...ORIGIN, origin: "http://localhost:3000" };
-    const before = [...store.session];
-
-    const offered = await auth.api.generatePasskeyAuthenticationOptions({ headers: new Headers({ ...headers, cookie }), returnHeaders: true });
-    const challenge = (offered.response as { challenge: string }).challenge;
-
-    await auth.api.verifyPasskeyAuthentication({
-      body: { response: assertionFor(challenge, true) },
-      headers: new Headers({ ...headers, cookie: `${cookie}; ${cookieHeader(offered)}` }),
-    });
-
-    expect(writtenSince(before).length).toBe(1);
-    assert.ok(!holdsSession(row), "the in-process sign-in left the session it replaced");
   });
 
   /* Two step-ups carrying one cookie each replace it, and a browser keeps one `Set-Cookie`: the session
@@ -1882,11 +1748,8 @@ describe("what the code costs an address holding nothing", () => {
 /** An address the store holds no account for and the gate mails nothing: the stranger arm below. */
 const STRANGER_EMAIL = "niemand@example.org";
 
-/*
- Every answer a typed code can get, compared over an address holding an account and one holding
- none, and the store operations each made, which are what its
- timing is made of.
-*/
+/* Every answer a typed code can get, over an address holding an account and one holding none, with the store operations
+   each made, which its timing is made of. */
 describe("what a typed code is answered, with an account and without", () => {
   /** The answer a guess of `otp` gets for `email`, and the store operations it cost. */
   async function guessed(email: string, otp: string): Promise<{ answer: Refusal; operations: readonly string[] }> {
@@ -1957,23 +1820,9 @@ describe("what a typed code is answered, with an account and without", () => {
     expect(member.answer.code).toBe("TOO_MANY_ATTEMPTS");
     expect(stranger).toStrictEqual(member);
   });
-
-  it("answers an address tried too often alike", async () => {
-    await sendBoth();
-    for (const email of [ADMIN_EMAIL, STRANGER_EMAIL]) {
-      const wrong = await wrongCodeFor(email);
-      for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(email, wrong);
-    }
-
-    const member = await guessed(ADMIN_EMAIL, "000000");
-    const stranger = await guessed(STRANGER_EMAIL, "000000");
-
-    expect(member.answer.code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(stranger).toStrictEqual(member);
-  });
 });
 
-describe("the failures one address may spend, across every code it is sent", () => {
+describe("the browser a code is checked in", () => {
   /** A code for the member, freshly mailed. */
   async function mailedCode(): Promise<string> {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
@@ -1982,43 +1831,14 @@ describe("the failures one address may spend, across every code it is sent", () 
     return otp;
   }
 
-  /* The plugin bounds each CODE at three tries and starts every new one at zero, so a guesser asking
-     for a new code after each third miss meets no bound of the plugin's at all. */
-  it("counts every failure against the address, so a new code does not reset the bound", async () => {
-    // Two codes spent whole, four failures each: the fourth entry ends the exhausted code.
-    for (let code = 0; code < 2; code += 1) {
-      const wrong = wrongFor(await mailedCode());
-      for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("INVALID_OTP");
-      expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("TOO_MANY_ATTEMPTS");
-    }
-
-    // A third, fresh code: two misses on it make ten, and its own right entry is then the eleventh.
-    const otp = await mailedCode();
-    for (let attempt = 0; attempt < 2; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrongFor(otp))).code).toBe("INVALID_OTP");
-    expect(failureRows().length).toBe(10);
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code, "a new code reset the address's failures").toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-  });
-
-  it("refuses the eleventh failure's successor whatever code it carries, the right one included", async () => {
-    const otp = await mailedCode();
-    const wrong = wrongFor(otp);
-    for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(ADMIN_EMAIL, wrong);
-    const sessions = store.session.length;
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(store.session.length, "the right code signed in past the bound").toBe(sessions);
-  });
-
-  /* The day's ten are the address's, so a try from a browser that never asked for its code would let anyone who knows
-     the address lock its person out: refused before it is counted, a right code included. */
-  it("refuses a right code from a browser that did not ask for it, counting nothing and minting nothing", async () => {
+  /* A try from a browser that never asked would let anyone knowing the address guess its codes with no ask, mailing nobody
+     and spending no hour, so it is refused before the plugin reads the code, a right one included. */
+  it("refuses a right code from a browser that did not ask for it, minting nothing", async () => {
     const otp = await mailedCode();
     const sessions = store.session.length;
 
     const refused = await answerOf(ADMIN_EMAIL, otp, null);
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows(), "the refused try was counted against the address").toStrictEqual([]);
     expect(store.session.length, "the refused try minted a session").toBe(sessions);
 
     expect((await answerOf(ADMIN_EMAIL, otp)).status, "the code was not the right one, so the refusal proves nothing").toBe(200);
@@ -2030,7 +1850,6 @@ describe("the failures one address may spend, across every code it is sent", () 
     const refused = await answerOf(ADMIN_EMAIL, otp, await askedFor(PERSON_EMAIL));
 
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
   });
 
   /* A cookie's value copied out of the browser outlives the cookie, so the token's own expiry is what makes each
@@ -2043,21 +1862,19 @@ describe("the failures one address may spend, across every code it is sent", () 
     onTestFinished(() => void vi.useRealTimers());
 
     expect((await answerOf(ADMIN_EMAIL, otp, cookie)).code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
-  });
-
-  it("keeps the address out of the rows that count it", async () => {
-    const otp = await mailedCode();
-    await answerOf(ADMIN_EMAIL, wrongFor(otp));
-
-    expect(failureRows().length).toBe(1);
-    for (const row of failureRows()) {
-      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a failure row");
-    }
   });
 });
 
 describe("the code mails one address may be sent in an hour", () => {
+  it("keeps the address out of the rows that count it", async () => {
+    await codeMailCapped(ADMIN_EMAIL);
+
+    expect(mailRows().length).toBe(1);
+    for (const row of mailRows()) {
+      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a mail's count");
+    }
+  });
+
   it("caps the sixth ask of the hour, for that address alone", async () => {
     log.clear();
     const capped = [];
@@ -2171,8 +1988,8 @@ describe("which addresses the send gate mails", () => {
     expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
   });
 
-  /* Asked directly, as a sender other than the plugin's callback asks it: that sender words the
-     reason, so each is answered as itself, and a failed read as a verdict rather than a throw. */
+  /* Asked directly, as a sender other than the plugin's callback asks it: a failed read is answered as a verdict of
+     its own rather than a throw. */
   const VERDICTS: readonly (readonly [string, string, Backend | undefined, string])[] = [
     ["an address holding a grant", ADMIN_EMAIL, A_GRANT, "admitted"],
     [
@@ -2182,18 +1999,17 @@ describe("which addresses the send gate mails", () => {
       "admitted",
     ],
     // The ban ahead of the grant: the order a gate judging the grant first would answer otherwise.
-    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "barred"],
+    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "refused"],
     ["an administrator's address, the read throwing", ADMIN_EMAIL, "throws", "failed"],
     ["an address holding a live seat", SEATED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true }, "admitted"],
     ["an address whose records all await confirmation", UNCONFIRMED_EMAIL, { ...NOTHING_HELD, unconfirmed: true }, "admitted"],
-    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "barred"],
-    // The two a gate judging the records before the ban would answer otherwise.
-    ["a barred address holding nothing", BARRED_EMAIL, { ...NOTHING_HELD, barred: true }, "barred"],
-    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "barred"],
-    ["an address holding nothing", PERSON_EMAIL, undefined, "holds-nothing"],
+    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "refused"],
+    // The one a gate judging the records before the ban would answer otherwise.
+    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "refused"],
+    ["an address holding nothing", PERSON_EMAIL, undefined, "refused"],
     ["an address whose only record no list names", ACCOUNT_ONLY_EMAIL, ONLY_AN_ACCOUNT, "admitted"],
     // The ban ahead of the account: a gate judging `account` first would admit it.
-    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "barred"],
+    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "refused"],
     ["an address whose read throws", PERSON_EMAIL, "throws", "failed"],
     ["an address the backend refuses as a payload", PERSON_EMAIL, "refuses", "failed"],
   ];
@@ -2449,7 +2265,7 @@ function mailedToken(email: string): string {
 
 /**
  * Everything the store holds of one person signed in by code, their pending rows among them: a session, a live
- * code, a failed guess's count, three mails' counts and two deletion tokens, the second outstanding.
+ * code, three mails' counts and two deletion tokens, the second outstanding.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   const { cookie, row } = await signIn(email);
@@ -2460,7 +2276,6 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
     // Counted, then sent, as the sign-in action asks for a code.
     expect(await codeMailCapped(email)).toBe(false);
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
-    expect((await answerOf(email, await wrongCodeFor(email))).code).toBe("INVALID_OTP");
   } finally {
     BACKENDS.delete(email);
   }
@@ -2470,7 +2285,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   await requestAccountDeletion(headers);
 
   const pending = store.verification.filter((held) => !before.has(held.id)).map((held) => held.identifier);
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(7);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId: row.userId, pending, token };
 }

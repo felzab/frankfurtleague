@@ -1,4 +1,4 @@
-import { KONTAKT_EMAIL, KONTAKT_MAILTO, SOURCE_URL, VORSTAND } from "@/core/brand";
+import { KONTAKT_LINK, SOURCE_URL, VORSTAND } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -10,10 +10,7 @@ const words = SERVER_COPY.legal.legalNotice;
 
 export const metadata = pageMetadata(ROUTES.legalNotice, { description: SERVER_COPY.description.legalNotice });
 
-/**
- * The Impressum under § 5 DDG: who provides the site, who represents it, how to reach it, its register entry and its
- * licence. A plain centred page, five short sections needing no contents list.
- */
+/** The Impressum § 5 DDG requires, five short sections that need no contents list. */
 export default function LegalNoticePage() {
   const { provider, representation, contact, register, licence } = words;
   return (
@@ -37,7 +34,7 @@ export default function LegalNoticePage() {
           },
           {
             heading: contact.heading,
-            blocks: [{ kind: "paragraph", text: [contact.lead, { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } }] }],
+            blocks: [{ kind: "paragraph", text: [contact.lead, KONTAKT_LINK] }],
           },
           { heading: register.heading, blocks: [{ kind: "paragraph", text: [register.entry] }] },
           { heading: licence.heading, blocks: [{ kind: "paragraph", text: [licence.lead, { href: SOURCE_URL, label: licence.link }] }] },

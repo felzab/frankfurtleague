@@ -15,11 +15,13 @@ import { useEditor } from "./useEditor";
 
 import type { ActionAnswer } from "@/core/action";
 import type { NextContexts } from "@/test-support/nextContexts";
+import type { ConfirmQuestion } from "./ConfirmDialog";
 import type { EditorSave } from "./useEditor";
 
 type Spielort = { name: string };
 
 const NAME = COPY.page.adminSpielorte;
+const DONE: ActionAnswer = { ok: true, value: undefined };
 
 const AT_ADDRESS: NextContexts = { pathname: "/admin/spielorte/ort-1", params: { spielort: "ort-1" } };
 
@@ -72,11 +74,10 @@ function Served({ save }: { save: (change: EditorSave<Spielort>) => Promise<Acti
 }
 
 describe("the editor template's save", () => {
-  // Each half is held alone, the hook's answers and the server's gate; joined, the bar's own dialog closing after its
-  // act calls the decline too, so a question dropped or confirmed wrongly here leaves a save that can never complete,
-  // the bar counting the changes and saying nothing.
+  // The harm: the bar's own dialog, closing after its act, calls the decline too, so a question dropped or confirmed
+  // wrongly leaves a save that never completes, the bar counting the changes and saying nothing.
   it("asks the question a held-back save answers, and sends it again with its token once confirmed", async () => {
-    const consequence = COPY.spielplan.shootOutMissing;
+    const consequence = COPY.spielplan.elfmeterschiessenMissing;
     const save = vi
       .fn<(change: EditorSave<Spielort>) => Promise<ActionAnswer<number>>>()
       .mockResolvedValueOnce({ ok: false, ask: { subject: COPY.spielplan.ergebnis, consequence, confirm: "5" } })
@@ -144,6 +145,58 @@ function ActingEditor({ act }: { act: () => Promise<ActionAnswer> }) {
     />
   );
 }
+
+/** An editor whose danger box holds one act, which takes the box away with its button once done. */
+function LeavingEditor() {
+  const editor = useEditor({ id: "ort-1", version: 1, values: { name: "Riedberg" } }, saved);
+  const [shown, setShown] = useState(true);
+  const confirm: ConfirmQuestion = {
+    verb: "deregister",
+    subject: COPY.kader.fromKader,
+    tone: "danger",
+    onConfirm: async () => {
+      setShown(false);
+      return DONE;
+    },
+  };
+  return (
+    <EditorPage
+      rules={{}}
+      title={{ record: "Riedberg" }}
+      editor={editor}
+      sections={[
+        {
+          id: "ort",
+          title: NAME,
+          fields: (
+            <TextField
+              label={NAME}
+              name="name"
+              kind="text"
+              value={editor.draft.name}
+              onChange={(name) => editor.set("name", name)}
+            />
+          ),
+        },
+      ]}
+      danger={{
+        title: COPY.kader.fromKader,
+        acts: shown ? [{ name: COPY.shared.withObject(COPY.kader.fromKader, "deregister"), confirm }] : [],
+      }}
+    />
+  );
+}
+
+// The harm: a keyboard user whose act took its part away with its button starts again at the page's top.
+describe("the focus once an editor's act takes its own part away", () => {
+  it("lands on the editor's first control", async () => {
+    renderUnderNext(<LeavingEditor />, AT_ADDRESS);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.deregister }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.deregister }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox")));
+  });
+});
 
 // An act raises the record's version and runs on the stored values: pressed under a draft, it would act on values the
 // boxes show changed, and the draft's save would then be refused as stale.

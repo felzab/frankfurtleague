@@ -11,28 +11,21 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/). */
 const BOT_CHECK_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
-/**
- * Cloudflare's verdict, asked over the network by the real bot check: it passes the token the form posts and answers
- * nothing else, which fails the case.
- */
 const siteverify = serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
   method === "POST" && url.pathname === "/turnstile/v0/siteverify" && (body as { response?: string }).response === BOT_CHECK_TOKEN
     ? { success: true, "error-codes": [] }
     : undefined,
 );
-// The registration's one write, answered as the backend stores it.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/registrierungen" ? new Response(null, { status: 204 }) : undefined,
 );
 doubleNextRequest();
 
-// After the doubles: the action reads the link's view through the generated client.
 const { submitRegistrierung } = await import("./submitRegistrierung");
 
 const KEY = "3f2b8c1e-7a4d-4e6f-9b1a-2c3d4e5f6a7b";
 const TOKEN = "not-a-real-token";
 
-/** The form as the browser posts it, the optional boxes left untouched. */
 const BOXES: Readonly<Record<string, string>> = {
   act: "primary",
   token: TOKEN,
@@ -50,7 +43,6 @@ describe("the registration a press sends", () => {
   // The harm: a press whose answer was lost, sent again under another key, is a second registration and a second mail;
   // an untouched optional box sent as "" is refused by the write's pattern, on a box the pupil never filled in.
   it("sends the form's replay key and the boxes as the write spells them, forgets the link once done, and leads on", async () => {
-    // Next's redirect, thrown past the action, names the done page; the link's own page would read the forgotten link.
     expect((await thrownRedirect(submitRegistrierung(posted(BOXES)))).address).toBe(ROUTES.registrierungDone.path());
 
     expect(siteverify).toHaveLength(1);

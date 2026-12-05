@@ -3,6 +3,9 @@ export const KONTAKT_EMAIL = "kontakt@frankfurtleague.de";
 /** The mail link to it, a literal as the two profiles' addresses are, so a link takes each as it stands. */
 export const KONTAKT_MAILTO = `mailto:${KONTAKT_EMAIL}` as const;
 
+/** The address as a link in a sentence, worded as the address itself. */
+export const KONTAKT_LINK = { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } } as const;
+
 /**
  * The association's name as its register entry spells it, plain spaces throughout: the form data a machine reads
  * carries.
@@ -15,16 +18,12 @@ export const VEREIN_NAME = "Frankfurt League e.\u00A0V.";
 
 export const VEREIN_ADDRESS = "Windmühlstraße 5, 60329 Frankfurt am Main";
 
-/**
- * All four, the two chairs first: any `VORSTAND_JOINTLY` of them represent the association jointly, so a single name
- * would misstate who binds it. Selected on `vorsitz` rather than on the word rendered, one office carrying two gendered
- * spellings.
- */
+/** All four, the two chairs first, since any `VORSTAND_JOINTLY` of them bind the association and one name would misstate it. */
 export const VORSTAND = [
-  { name: "David Daniel Wilbers", amt: "Vorsitzender", vorsitz: true },
-  { name: "Maria-Lucia Uribe Pacheco", amt: "Vorsitzende", vorsitz: true },
-  { name: "Janosch Weiß", amt: "Schatzmeister", vorsitz: false },
-  { name: "Matteo Müller", amt: "Stellvertretender Vorsitzender", vorsitz: false },
+  { name: "David Daniel Wilbers", firstName: "David", amt: "Vorsitzender" },
+  { name: "Maria-Lucia Uribe Pacheco", firstName: "Maria-Lucia", amt: "Vorsitzende" },
+  { name: "Janosch Weiß", firstName: "Janosch", amt: "Schatzmeister" },
+  { name: "Matteo Müller", firstName: "Matteo", amt: "Stellvertretender Vorsitzender" },
 ] as const;
 
 /** How many members of `VORSTAND` act together to bind the association, as its register entry states. */
@@ -35,8 +34,8 @@ export const VEREINSREGISTER = "Vereinsregister des Amtsgerichts Frankfurt am Ma
 export const SOURCE_URL = "https://github.com/felzab/frankfurtleague";
 
 /**
- * The brand's solid green, `--brand-solid` in `tokens.css`, copied once into TypeScript because neither the web app's
- * manifest nor a mail can resolve a CSS token.
+ * The brand's solid green, the `--brand-solid` token copied once into TypeScript because neither the web app's manifest
+ * nor a mail can resolve a CSS token.
  */
 export const BRAND_SOLID = "#033f11";
 

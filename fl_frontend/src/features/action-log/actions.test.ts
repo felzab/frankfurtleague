@@ -12,7 +12,6 @@ import type { FLActionLogListResponse } from "@/core/generated/client/types";
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/action_log/view" ? ({ action_log: [], cursor: null } satisfies FLActionLogListResponse) : undefined,
 );
-// An administrator's session, made by passkey, which the act's guard admits.
 signedInRequest();
 
 const { loadActionLog } = await import("./actions");

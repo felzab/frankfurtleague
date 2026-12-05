@@ -27,10 +27,12 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
-# Its way back where nginx is at fault, which the script's help states whole.
+# Its way back where nginx or the connector is at fault, which the script's help states whole.
 PULL_A_COMMIT: Final = (
-    "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
+    "Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
+# What it names first where the connector fails without nginx, whose token file no commit carries.
+TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."
 
 # Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
 # containers, `service state health` a line, and prints the stopped ones and the one-offs only under
@@ -203,30 +205,37 @@ def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(n
 
 
 @pytest.mark.parametrize(
-    ("new_up", "new", "said"),
+    ("new_up", "new", "said", "logged"),
     [
-        pytest.param(1, containers(nginx="exited"), f"{NEW} did not come up.", id="the-start-fails"),
+        pytest.param(1, containers(nginx="exited"), f"{NEW} did not come up.", "nginx", id="the-start-fails"),
         pytest.param(
-            0, containers(nginx=None), f"{NEW} came up, but the last read finds nginx not running", id="the-read-after-it-names-nginx"
+            0,
+            containers(nginx=None),
+            f"{NEW} came up, but the last read finds nginx not running",
+            "nginx",
+            id="the-read-after-it-names-nginx",
         ),
         # Read as a list, since the repository's IFS joins a list's words with a newline.
         pytest.param(
             0,
             containers(nginx=None, cloudflared=None),
             f"{NEW} came up, but the last read finds nginx, cloudflared not running",
-            id="beside-another-service",
+            "nginx cloudflared",
+            id="beside-the-connector",
         ),
+        pytest.param(1, containers(cloudflared="running unhealthy"), f"{NEW} did not come up.", "cloudflared", id="the-connector-alone"),
     ],
 )
-def test_an_nginx_the_start_leaves_failing_names_the_commit_to_pull(new_up: int, new: str, said: str, tmp_path: Path):
-    """A start that recreated nginx has loaded the checkout's configuration, which the build before would meet again."""
+def test_an_nginx_or_connector_the_start_leaves_failing_names_the_commit_to_pull(new_up: int, new: str, said: str, logged: str, tmp_path: Path):
+    """nginx loads the checkout's configuration and the connector runs the image its compose file pins, either met again by the build before."""
     code, out, err, calls, pinned = deploy(tmp_path, new_up=new_up, new=new)
 
     assert code == 1, out + err
-    assert any(call.startswith("compose logs --tail=60 nginx") for call in calls), calls
+    assert f"compose logs --tail=60 {logged} TAG={NEW}" in calls, calls
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert (TOKEN_FILE_FIRST in last_line(err)) == ("nginx" not in logged), err
     assert GO_BACK not in err, err
 
 

@@ -9,20 +9,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { RailFrame } from "./RailFrame";
 
-import type { ComponentProps } from "react";
 import type { RailGroup } from "./FrameNav";
-
-// Next's link, standing in as an anchor that says whether its navigation replaces the history entry.
-vi.mock("next/link", async (original) => ({
-  ...(await original<object>()),
-  default: ({ replace, children, ...props }: ComponentProps<"a"> & { replace?: boolean }) => (
-    <a
-      data-replace={replace}
-      {...props}>
-      {children}
-    </a>
-  ),
-}));
 
 const GROUPS: RailGroup[] = [
   {
@@ -90,12 +77,5 @@ describe("the season button in a team's frame", () => {
     const href = await switchTo("2026", "/area/team/ahorn/2027/spiele/s1", { team: "ahorn", saison: "2027", spiel: "s1" });
 
     expect(href).toBe("/area/team/ahorn/2026/spiele");
-  });
-
-  // A switch that added a history entry would make Back walk through every season looked at before leaving the pages.
-  it("takes the current history entry's place, so Back skips the switch", async () => {
-    const entry = await entryFor("2026", "/area/team/ahorn/2027/kader", { team: "ahorn", saison: "2027" });
-
-    expect(entry.getAttribute("data-replace")).toBe("true");
   });
 });

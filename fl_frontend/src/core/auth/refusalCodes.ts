@@ -1,12 +1,3 @@
-/**
- * The sign-in's refusal codes: those its server modules raise and its browser modules word, the passkey ceremony's
- * for a sheet the reader closed, and the edge's status for its limit on requests. This module imports nothing, so a
- * browser module may read it without the library's instance or the store.
- */
-
-/** The code check's refusal of an address that has spent its tries, whatever code the request carried. */
-export const ADDRESS_ATTEMPTS_EXHAUSTED = "ADDRESS_ATTEMPTS_EXHAUSTED";
-
 /** The code check's refusal of a code this browser did not ask for that address, raised before any try is counted. */
 export const CODE_NOT_ASKED_HERE = "CODE_NOT_ASKED_HERE";
 
@@ -20,9 +11,8 @@ export const SIGN_IN_REFUSED = "SIGN_IN_REFUSED";
 const CEREMONY_ABORTED = "ERROR_CEREMONY_ABORTED";
 
 /**
- * The browser's `NotAllowedError`, passed through by `@simplewebauthn/browser` under this code: a sheet the reader
- * closed, which is no failure either, and with it a browser's timeout and an authenticator refusing to verify, which
- * the library cannot tell apart from it.
+ * The browser's `NotAllowedError`, passed through by `@simplewebauthn/browser`: a sheet the reader closed, no failure
+ * either, or a timeout or an authenticator refusing to verify, which the library cannot tell apart from it.
  */
 const PASSED_THROUGH = "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY";
 

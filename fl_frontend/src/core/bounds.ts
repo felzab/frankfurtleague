@@ -11,8 +11,8 @@ import type {
 } from "./generated/client/types";
 
 /**
- * The age from which a person may switch the media consent on, pupils, referees and contact seats alike. Each bound
- * here `satisfies` the one the backend publishes, so the backend moving it fails the type check here.
+ * The age from which a person may switch the media consent on, pupils, referees and contact seats alike, held by
+ * `satisfies` to the backend's published bound, as every bound here is, so the backend moving one fails the type check.
  */
 export const MEDIA_MIN_AGE = 18 satisfies FLMediaMinAgeYears;
 

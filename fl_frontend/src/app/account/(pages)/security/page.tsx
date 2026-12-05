@@ -1,27 +1,23 @@
 import { boxRulesOf } from "@/core/action";
-import { PASSKEY_LIMIT } from "@/core/auth/enrolment";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
-import { devicesOf } from "@/features/account/security";
-import { heldPasskeysOf } from "@/features/passkeys/held";
+import { devicesOf, heldPasskeysOf } from "@/features/account/security";
 import { AccountPage } from "@/kit/AccountPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { renamePasskeyAction } from "./passkeyActs";
+import { renamePasskey } from "./passkeyActs";
 import { SecurityBoxes } from "./SecurityBoxes";
 
-import type { HeldPasskeys } from "@/features/passkeys/held";
+import type { PasskeyRow } from "@/features/account/security";
 import type { Passkeys } from "./SecurityBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSecurity);
 
-/** An administrator's passkey box: the rows, the set-up closed at the cap, and the last row's removal locked. */
-const passkeyBoxOf = (held: HeldPasskeys): Passkeys => ({
-  rows: held.rows,
-  setUpClosed: held.canAdd ? undefined : ACCOUNT_COPY.passkeys.limit(PASSKEY_LIMIT),
+const passkeyBoxOf = (rows: readonly PasskeyRow[]): Passkeys => ({
+  rows,
   // An administrator's last passkey is their only way into the administration, which the removal refuses.
-  lastKept: held.rows.length === 1 ? ACCOUNT_COPY.passkeys.lastKeptLocked : undefined,
+  lastKept: rows.length === 1 ? ACCOUNT_COPY.passkeys.lastKeptLocked : undefined,
 });
 
 async function SecurityContent() {
@@ -32,13 +28,12 @@ async function SecurityContent() {
     <SecurityBoxes
       holder={subject.email}
       passkeys={held === undefined ? undefined : passkeyBoxOf(held)}
-      devices={ACCOUNT_COPY.devices.description(devices)}
-      renameRules={boxRulesOf(renamePasskeyAction)}
+      devices={devices}
+      renameRules={boxRulesOf(renamePasskey)}
     />
   );
 }
 
-/** Sicherheit: an administrator's passkeys, and „Alle anderen abmelden“. */
 export default function AccountSecurityPage() {
   return (
     <AccountPage route="accountSecurity">

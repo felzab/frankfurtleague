@@ -8,17 +8,12 @@ import type { FLBewerbungFormResponse, FLLandingResponse } from "@/core/generate
 import type { MailedState } from "@/kit/MailedPage";
 import type { ReactElement } from "react";
 
-/** The season whose window runs while one does. */
 const SAISON = "2028";
 
-/** That season's form, its window running. */
 const FORM: FLBewerbungFormResponse = { schulen: [], taken: [], window: { start: "2027-12-01", state: "running" } };
 
-/** The landing's window each case serves. */
 let running: FLLandingResponse["bewerbung_window"] = null;
 
-// The landing's read and the one season's form alone: a form asked of any other season goes unanswered, which fails
-// the case.
 serveBackend(({ method, path }) =>
   method !== "GET"
     ? undefined
@@ -33,13 +28,11 @@ serveBackend(({ method, path }) =>
         ? FORM
         : undefined,
 );
-// The landing's read is cached, declaring its tag and lifetime through `next/cache`, and the form's read runs under the
-// request's trace, read off `next/headers`.
+// The landing's read calls `next/cache`, and the form's read takes the request's trace off `next/headers`.
 doubleNextRequest();
 
 const { default: BewerbungRootPage } = await import("./page");
 
-/** What the page shows, as the template is handed it. */
 async function state(): Promise<MailedState> {
   return (BewerbungRootPage() as ReactElement<{ page: Promise<MailedState> }>).props.page;
 }

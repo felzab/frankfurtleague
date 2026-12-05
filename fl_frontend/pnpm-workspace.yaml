@@ -32,21 +32,18 @@ minimumReleaseAge: 1440
 patchedDependencies:
   # https://github.com/vercel/next.js/issues/88986 -- a link to the fragment the address already
   # holds never scrolls; patched, it scrolls as HTML's does, while a refresh or a server action
-  # leaves the page where it is.
-  # https://github.com/vercel/next.js/issues/101168 -- a page loaded with a fragment doubles it on
-  # its next fragment link (`#a#b`); patched, its route cache entry stores none, as
-  # vercel/next.js#96737 proposes. A release fixing an issue removes its hunks.
+  # leaves the page where it is. A release fixing the issue removes this.
   # Only `dist/client/`, the copy the browser's bundle takes, is patched; the server runtimes carry
   # their own and run no client navigation. Read which copy a bumped release's build takes before
   # moving the key.
   # A security release of Next moves without this patch; the entry and its file go, and come back
   # re-read and re-keyed.
-  next@16.4.6: patches/next@16.4.6.patch
+  next@16.5.0: patches/next@16.5.0.patch
   # https://github.com/adobe/react-spectrum/issues/10937 -- an enter frame at the viewport's edge
   # reports ratio 0 while intersecting, so a sheet resting below ratio 1 never counts as entered.
   # A release no longer reading `intersectionRatio > 0` there removes this. Patched, a sheet as
-  # tall as the viewport never finishes its exit, so the kit's sheet stops at 92%. Before moving
-  # the key, read whether `skipOffscreenTravel` (adobe/react-spectrum#10815), which jumps onto that
-  # frame, makes the defect more frequent.
+  # tall as the viewport never finishes its exit, so the kit's sheet stops at 92%.
+  # `skipOffscreenTravel` (adobe/react-spectrum#10815) jumps an animated sheet's leading edge onto
+  # the observer's edge before its rise, so every such opening meets that frame first.
   # Never dropped: without it the sheet does not open.
-  react-aria-components@1.22.1: patches/react-aria-components@1.22.1.patch
+  react-aria-components@1.23.0: patches/react-aria-components@1.23.0.patch

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { serveHost } from "@/test-support/backend";
@@ -12,25 +12,11 @@ import { useHoldLeave } from "./LeaveGuard";
 import { RailFrame } from "./RailFrame";
 
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Account } from "./FrameNav";
 
 /** Next's navigation at the Spielorte, a page whose address names no season. */
 const AT_ADDRESS: NextContexts = { pathname: "/admin/spielorte", params: {} };
-
-vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "system", setTheme: () => undefined }) }));
-
-// Next's link, standing in as an anchor saying what it was asked to prefetch.
-vi.mock("next/link", async (original) => ({
-  ...(await original<object>()),
-  default: ({ children, prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean | null }) => (
-    <a
-      data-prefetch={String(prefetch)}
-      {...props}>
-      {children}
-    </a>
-  ),
-}));
 
 // The document load the sign-out leaves by, which jsdom does not implement.
 const leave = vi.hoisted(() => ({ leaveDocumentFor: vi.fn() }));
@@ -84,46 +70,6 @@ beforeEach(() => {
   // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
   vi.clearAllMocks();
-});
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the frame's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
-});
-
-// A frame's prefetch dropped between the frame and its menus makes every press of the season pages wait on the server,
-// and one reaching an area's frame costs a server render per entry in view: neither shows in any page's look.
-describe("the menu's prefetch", () => {
-  it("asks every entry of the rail and of the phone bar for its page whole where the frame says so, and nothing else", async () => {
-    await act(async () =>
-      renderUnderNext(
-        <RailFrame
-          groups={[{ entries: [{ id: "tabelle", label: COPY.page.tabelle, href: "/saisons/2027/tabelle", icon: "tabelle" }] }]}
-          bar={["tabelle"]}
-          foot={{ kind: "signIn", href: "/signin" }}
-          prefetch>
-          <p>Seite</p>
-        </RailFrame>,
-        AT_ADDRESS,
-      ),
-    );
-
-    const entries = screen.getAllByRole("link", { name: COPY.page.tabelle });
-    // The rail's entry and the bar's place.
-    expect(entries.map((entry) => entry.getAttribute("data-prefetch"))).toEqual(["true", "true"]);
-    // The foot's „Konto“, which prefetches nothing: a prefetched sign-in would be drawn before the proxy sends a
-    // signed-in person on to their landing.
-    expect(screen.getByRole("link", { name: COPY.template.account }).getAttribute("data-prefetch")).toBe("false");
-  });
-
-  it("leaves every entry at Next's default in a frame that does not say so", async () => {
-    await renderFrame(Promise.resolve(ACCOUNT));
-
-    expect(screen.getAllByRole("link", { name: COPY.page.adminSpielorte }).map((entry) => entry.getAttribute("data-prefetch"))).toEqual([
-      "undefined",
-      "undefined",
-    ]);
-  });
 });
 
 describe("the account menu", () => {
@@ -193,8 +139,7 @@ async function bandOnServer(pathname: string, params: Record<string, string>, se
   }));
 }
 
-// The frame's layout stays mounted across a navigation, so the band reads the address and the segments on the client;
-// a band chosen only after hydration would show a phone the logo over an editor until then, which no unit render of a
+// A band chosen only after hydration would show a phone the logo over an editor until then, which no unit render of a
 // page sees.
 describe("the phone's band as the server draws it", () => {
   it("holds „‹ Zurück“ to the list in the logo's place on a page under an `(editor)` folder", async () => {

@@ -22,7 +22,7 @@ import {
   textOf,
   waitWords,
 } from "../copy";
-import { formatDate, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -33,25 +33,17 @@ const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
 const BANS = "Sperren";
 const VALID_UNTIL = "Gültig bis";
-const ENTERED_ON = "Eingetragen am";
 const SINCE = "Seit";
-// One word for every retention pass, its noun saying what it took.
 const DELETED_BY_PASS = "Nach Frist gelöscht";
-// One word for every person's objection through their own link, a seat's and a referee's alike: the act's question was
-// „Eintrag widersprechen?“.
 const ENTRY_OBJECTED = "Eintrag widersprochen";
-// One word for every withdrawal an administrator entered from a person's mail, on any kind of record.
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
-// One word for every address change started, one the administration starts for an address and a holder's own alike.
 const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
-// One word for every seat an administrator changed, on a team's season and in an application alike.
 const SEAT_CHANGED = "Sitz geändert";
 const NAME_ON_SITE = "Name auf der Website";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
-const SENT_ON = "Gesendet am";
-// A person's confirmation's day, as a player's fact labels it and a referee's Bestätigung states it.
-const CONFIRMED_ON = "Bestätigt am";
+// A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
+const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 
 /** The administration's own words, which no page outside it reads. */
@@ -66,29 +58,20 @@ export const ADMIN_COPY = catalogue({
     zusage: "Zusage",
     /** Which of the row's open parties agreed: one segment each. */
     zusageFrom: "Zusage von",
-    /**
-     * Why a fixture's save did not run, on the match editor, an Übersicht row's act or the Termin dialog alike: it
-     * would delete a later match's result it was not asked about, a question only the match editor asks.
-     */
+    /** A fixture's save that would delete a later match's result, a question only the match editor asks. */
     voidsLater: "Das löscht ein späteres Ergebnis.",
   },
 
   spielort: {
-    object: "Spielort",
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
     mietpreis: "Mietpreis",
-    mietpreisExample: "60",
   },
 
-  /**
-   * Why a choice waits for the season's start: the team editor's exit, whose route before the start is the replacement,
-   * and the match editor's events that record the match, offered disabled until then. In the lock line's own words, as
-   * the match editor's line says the same lock above them.
-   */
+  /** A choice waiting for the season's start, in the lock line's own words. */
   untilStart: `Gesperrt ${LOCK.untilStart}`,
-  /** „2 von 3“, a figure under its column's or its fact's name, where `SERVER_COPY.overview.seatsConfirmed` is a whole line. */
+  /** „2 von 3“, a figure under its column's or its fact's name. */
   seatsOf: (confirmed: number, seats: number) => `${formatNumber(confirmed)} von ${formatNumber(seats)}`,
   /** A seat's or a link's chip where its last mail met trouble. */
   delivery: {
@@ -103,38 +86,41 @@ export const ADMIN_COPY = catalogue({
 
   facts: {
     fromNow: "Ab sofort",
-    mailTo: "E-Mail an",
-    enteredOn: ENTERED_ON,
+    enteredOn: labelOnDay(COPY.shared.toast.done.enter),
   },
   /** The place of an address the log's erasure step replaced. */
   erasedActor: "Gelöschte Person",
-  mailTo: {
-    holders: "Alle Administratoren",
-    holdersAndPerson: "Alle Administratoren und die Person",
-    bothAddresses: "Beide Adressen",
-  },
   retirement: RETIREMENT,
-  /**
-   * A danger box's consequence of retiring a record and of bringing it back, by the record as a noun phrase with its
-   * article („Der Spielort“), and for retiring the records it is no longer picked for.
-   */
+  /** By the record with its article („Der Spielort“) and the records it is no longer picked for. */
   retireConsequence: (subject: Copy, what: Copy) => `${subject} steht für neue ${what} nicht mehr zur Auswahl.`,
-  reactivateConsequence: (subject: Copy) => `${subject} steht wieder zur Auswahl.`,
 
-  /**
-   * What waits on two clubs while one is still open, in the form the season editor's other waits take: the swap and
-   * the replacement until both their clubs are chosen, and a match's no-show until both its sides are known.
-   */
+  publicOnTeamPage: "Steht öffentlich auf der Teamseite",
+  /** A new school's acceptance, which publishes the address it posts. */
+  addressPublicOnZusage: "Die Adresse steht nach der Zusage öffentlich auf der Teamseite.",
+
+  /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
+
+  kind: "Art",
+  dates: { period: "Zeitraum", start: "Beginn", end: "Ende" },
+  confirmations: CONFIRMATIONS,
+  /** The day a link's last mail went. */
+  sentOn: labelOnDay(COPY.shared.state.linkSent),
+  /** A save's note where it mailed a person their link. */
+  sentTo: (address: string) => `An ${address} gesendet`,
+  onlyPlanned: "Nur in einer geplanten Saison",
+  departed: "Aus der Saison ausgeschieden",
+  /** Why a squad row cannot return: a replacement took its club out of the season. */
+  teamNotInSaison: "Team nicht in der Saison",
+  /** A school the league holds no club of. */
+  newSchool: "Neue Schule",
 
   schiedsrichter: {
     search: COPY.shared.search(COPY.page.adminSchiedsrichter),
     withArticle: "Die Person",
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
-    /** Where a confirmed entry's Bestätigung stands, by the day of its confirmation. */
-    confirmedOn: (day: CalendarDay) => `${CONFIRMED_ON} ${formatDate(day)}`,
-    sentTo: (address: string) => `An ${address} gesendet`,
+    confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
   },
 
   saison: {
@@ -144,14 +130,6 @@ export const ADMIN_COPY = catalogue({
      */
     bracketImpossible: `Aus diesen Zahlen entsteht keine ${K_O_RUNDE}.`,
 
-    period: "Zeitraum",
-    start: "Beginn",
-    end: "Ende",
-
-    /**
-     * The editor's boxes, in the order of a season's life: its dates, its rules one box per what they govern (its
-     * scoring, its groups and knockout stage, its squads), its windows, then what happens in it.
-     */
     scoring: "Wertung",
     gruppenAndKoRunde: `Gruppen und ${K_O_RUNDE}`,
     forfeit: "Wertung bei Nichtantreten",
@@ -160,13 +138,10 @@ export const ADMIN_COPY = catalogue({
     gruppentausch: "Gruppentausch",
     replacement: "Ersatz",
     invitations: "Registrierungslinks",
-    /**
-     * By what its rows do, as the team's box is titled: the draw's removal, the switch, or both; never „Spielplan“,
-     * which already titles the box of the draw's facts above it.
-     */
-    dangerBox: (draw: boolean, activation: boolean) => (draw && activation ? "Löschung und Umstellung" : draw ? "Löschung" : "Umstellung"),
+    /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
+    dangerBox: (spielplan: boolean, activation: boolean) =>
+      spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
-    punkte: "Punkte",
     winPoints: "Sieg",
     drawPoints: "Unentschieden",
     lossPoints: "Niederlage",
@@ -187,22 +162,15 @@ export const ADMIN_COPY = catalogue({
     /** The application form paused: the window stands, and the form reads closed until the box is cleared. */
     bewerbungPaused: "Bewerbung pausiert",
 
-    drawnOn: "Angelegt",
     deleteConsequence: "Alle Spieltage und Spiele werden gelöscht.",
 
-    /** The replacement's two clubs: the one leaving the season, and the one taking over its row. */
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
-    /** What the replacement does: the incoming club takes the outgoing one's group and every match of it. */
     replaceConsequence: (incoming: Words, outgoing: Words, gruppe: string) =>
-      `${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele von ${textOf(outgoing)}.`,
+      `Die ${SPIELER} von ${textOf(outgoing)} werden ausgetragen, ${textOf(incoming)} übernimmt ${GRUPPE(gruppe)} und alle Spiele.`,
 
-    /**
-     * Each team's registration link as its row states it, by what the press would do with it; a sent one's day also on
-     * the links table's line on a phone, whose box leaves the „Gesendet am“ column out.
-     */
-    linkSentOn: (day: CalendarDay) => `${SENT_ON} ${formatDate(day)}`,
-    sentOn: SENT_ON,
+    /** A team's registration link as its row states it. */
+    linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
     addressBarred: "Adresse auf der Sperrliste",
@@ -213,27 +181,17 @@ export const ADMIN_COPY = catalogue({
     dispatchConsequence: (count: number) =>
       count === 1 ? "1\u00A0Team bekommt seinen Link per E-Mail." : `${boundBy(formatNumber(count), "Teams")} bekommen ihren Link per E-Mail.`,
 
-    /** The activation's subject, and the season the site shows from then on. */
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     activateConsequence: (saison: string) => `Die Website zeigt ab sofort die ${saisonNameBound(saison)}.`,
-    activateQuestion: "Die Website wechselt die Saison.",
 
-    /**
-     * Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves:
-     * the activation while the season holds no draw or an undated matchday, or the season the site shows owes results;
-     * the draw while a group holds more or fewer clubs than the rules give it, or a club stands in a group the rules do
-     * not run; its removal once reports stand, or once the planning window shuts, by whether the
-     * season is still planned, a match of it holding something entered since the draw beyond its date, or went live;
-     * and the list's create while a planned season stands, a league planning one season at a time.
-     */
+    /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {
       activate_target_undrawn: "Erst mit Spielplan",
       activate_spieltage_undated: "Noch Spieltage ohne Datum",
       activate_saison_unfinished: "Erst mit allen Ergebnissen",
       spielplan_berichte_submitted: "Spielberichte liegen vor",
       spielplan_gruppen_off_rules: "Gruppen weichen von Regeln ab",
-      // The planning window's lock, by whether the season is still planned.
-      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Gesperrt seit der Umstellung"),
+      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
       create_saison_future_stands: "Eine Saison ist schon geplant",
     } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
     /** A season's act locked by a refusal `locks` holds no phrase for, which only a page older than the API meets. */
@@ -241,7 +199,6 @@ export const ADMIN_COPY = catalogue({
   },
 
   spiel: {
-    /** A match named by its number: the editor of one whose two teams are not both known yet, and a Protokoll row's. */
     number: (nr: number) => spieleNamed([nr]),
     ansetzung: "Ansetzung",
     note: "Notiz",
@@ -251,73 +208,54 @@ export const ADMIN_COPY = catalogue({
     alsoChanged: (spiele: readonly number[]) => `Auch ${spieleNamed(spiele)} geändert`,
 
     begegnung: "Begegnung",
-    /** Until a matchday is dated, what is still to settle. */
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
 
-    confirmations: CONFIRMATIONS,
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
-    /** Why a club cannot take a side: it stands on another match of the matchday, or has left the season. */
     onSpieltag: "Spielt schon an diesem Spieltag",
-    departed: "Aus der Saison ausgeschieden",
     /** An event after which the match carries no result, chosen over a stored one. */
-    resultDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
-    fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
+    ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
+    fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",
-    /** A save voiding later matches' results, which it asks before. */
-    voids: (spiele: readonly number[]) =>
-      spiele.length === 1
-        ? `Das Ergebnis von ${spieleNamed(spiele)} wird gelöscht.`
-        : `Die Ergebnisse von ${spieleNamed(spiele)} werden gelöscht.`,
+    /** An answer's line in a day's place, where an administrator entered it for its party. */
+    enteredByLeague: "Von der Verwaltung eingetragen",
+    /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
+    voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
   },
 
   bewerbung: {
     search: COPY.shared.search(COPY.page.adminBewerbungen),
     incomplete: "Unvollständig",
     complete: "Vollständig",
-    accepted: "Angenommen",
     /** An undecided application's `Dublette`. */
     teamDouble: "Team doppelt",
-    /** The origin filter, whose options are `newSchool` and `existingTeam`. */
     origin: "Herkunft",
     existingTeam: "Bestehendes Team",
-    newSchool: "Neue Schule",
     /** By the colour's `trikotFarbeName`. */
     wish: (farbe: string) => `Wunsch: ${farbe}`,
-    /** The acceptance of a new school, whose address the created team's page then shows. */
-    addressPublic: "Die Adresse der Schule steht danach öffentlich auf der Teamseite.",
-    /** „E-Mail an“'s value in the acceptance: it waits on every seat's answer, so every seat holds a person to mail. */
-    allSeats: "Alle Kontaktpersonen",
-    /** „E-Mail an“'s value in the decline: a seat past the mailbox bound has heard of no application, so it hears of no decline. */
-    mailedSeats: "Angeschriebene Kontaktpersonen",
     cardOf: (position: number, total: number) => `Bewerbung ${formatNumber(position)} von ${formatNumber(total)}`,
     count: (count: number) => (count === 1 ? "1\u00A0Bewerbung" : boundBy(formatNumber(count), "Bewerbungen")),
     acceptManyConsequence: (saison: string) => `Die Teams werden endgültig Teil der ${saisonNameBound(saison)}.`,
-    /** „E-Mail an“'s value in the bulk's question. An application names at least two people, so the count is never 1. */
-    kontaktCount: (count: number) => boundBy(formatNumber(count), "Kontaktpersonen"),
     shorthandTaken: "Kürzel vergeben",
     acceptedCount: (count: number) =>
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
-    acceptedOn: "Angenommen am",
-    declinedOn: "Abgelehnt am",
+    acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
+    declinedOn: labelOnDay(COPY.shared.state.declined),
+    toBewerbungen: "Zu den Bewerbungen",
+    toTeams: "Zu den Teams",
   },
 
   team: {
     search: COPY.shared.search(COPY.page.teams),
     withArticle: "Das Team",
-    /** The state filter's default, the season's clubs, where its option „Stillgelegt“ reads past them to every retired club. */
     ofSaison: "Alle Teams der Saison",
     gruppeFull: "Voll",
-    /** „Team eintragen“'s reason while locked, and „Annehmen“'s in a running or finished season: either enters a club. */
-    onlyPlanned: "Nur in einer geplanten Saison",
     enterDescription: "Ein bekanntes Team oder eine neue Schule",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
     description: "Beschreibung",
-    descriptionNote: "Steht auf der Teamseite",
-    austrittType: "Art",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
@@ -325,25 +263,16 @@ export const ADMIN_COPY = catalogue({
     copyLink: "Link kopieren",
     linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
-    /** By what its rows are about: the exit, the retiring, or both. */
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
-    /** What the exit row is for; what the exit ends, `austrittLine` says under the dialog's date. */
-    austrittRowLine: "Das Team scheidet aus der Saison aus.",
     austrittReasonDescription: "Steht ohne Namen auf der Website",
-    /**
-     * Under the exit's date: the write calls no fixture off, so the line says only what it ends, the club's requests,
-     * and that its seats lose the line-up's page and its reminders, so the league alone enters a line-up from then.
-     */
+    /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
     retireLocked: "Team spielt noch eine Saison",
   },
 
-  /**
-   * A person's consent answers as facts, a pupil's, a referee's and a contact seat's alike, each choice by its name: the
-   * name's answer in the words of the option chosen, WhatsApp's and the photographs' as yes or no.
-   */
+  /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
   einwilligung: {
     nameOnSite: NAME_ON_SITE,
     whatsapp: WHATSAPP,
@@ -354,32 +283,27 @@ export const ADMIN_COPY = catalogue({
 
   spieler: {
     person: "Person",
-    deregisteredOn: "Ausgetragen am",
+    deregisteredOn: labelOnDay(COPY.shared.toast.done.deregister),
     einwilligung: "Einwilligung",
-    confirmedOn: CONFIRMED_ON,
+    confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
-    reactivateConsequence: "Die Person steht wieder im Kader.",
   },
 
   administrators: {
     object: "Administrator",
-    /** The column holding each row's tier, „Leitung“ or „Verwaltung“: which access the address holds. */
     tier: GRANT,
     pending: "Angekündigt",
     since: SINCE,
     pendingKind: { addition: "Neuer Administrator", handover: `Übergabe der ${OWNER_TIER}` },
-    /** A waiting row's one muted line: what waits, a new address where one does, and its date. */
     pendingLine: (kind: Copy, address: string | null, moment: string) =>
       lineOf([kind, address, `${EFFECTIVE_FROM} ${formatInstantShort(moment)}`]),
     additionConsequence: (wait: Wait) => `Der Zugang gilt ${waitWords(wait).after}.`,
     removeConsequence: "Der Zugang endet sofort.",
     handoverConsequence: (wait: Wait) => `Die ${OWNER_TIER} geht ${waitWords(wait).after} über, und du bleibst in der Verwaltung.`,
-    /** Why the handover is locked: one runs, or no administrator holds access to take it over. */
     handoverRunning: "Übergabe läuft schon",
     noAdministrator: "Noch kein Administrator",
-    /** Why the owner's acts, on the toolbar and on every row, are locked for an administrator, who reads the page. */
     ownerOnly: `Nur für die ${OWNER_TIER}`,
-    /** A withdrawal's sentence, by what waited; an address change's is `shared.addressChange.previousStays`. */
+    /** A withdrawal's sentence, by what waited. */
     withdrawConsequence: {
       addition: "Die Adresse bekommt keinen Zugang.",
       handover: `Die ${OWNER_TIER} bleibt bei dir.`,
@@ -389,10 +313,8 @@ export const ADMIN_COPY = catalogue({
   banList: {
     plural: BANS,
     search: searchLabel(BANS),
-    /** After the ban's own notice, which `mailTo` names: the ban bars the hand-out of every later mail. */
+    /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
-    /** „E-Mail an“'s value: the notice goes only where an account stands, which the press reads once the address is typed. */
-    mailTo: "Die Adresse, falls sie ein Konto hat",
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
@@ -415,7 +337,6 @@ export const ADMIN_COPY = catalogue({
   withdrawal: {
     object: "Widerruf",
     choice: { name: NAME_ON_SITE, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
-    /** A fact's value: the kinds of record the entry ends one choice on. */
     ended: (kinds: readonly Copy[]) => formatList(kinds),
     /** What no press of the administration undoes: no administrative write grants a consent. */
     consequence: "Nur die Person kann wieder einwilligen.",
@@ -426,15 +347,12 @@ export const ADMIN_COPY = catalogue({
       FLAddressChangeWaitsOn,
       string
     >,
-    /** A row's muted line, the moment its step ends: while a link is open, and in the wait. */
     until: (moment: string) => `bis ${formatInstantShort(moment)}`,
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
-    startConsequence: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie bestätigt ist.`,
     /** The typed address matching a listed row. */
     replaces: "Eine laufende Änderung wird ersetzt.",
   },
 
-  /** Composed from the stored action. */
   actionLog: {
     /** The log's rows, apart from Konto's entries of the same word. */
     plural: LOG_ENTRIES,
@@ -447,12 +365,11 @@ export const ADMIN_COPY = catalogue({
     time: {
       days: (count: number) => `Letzte ${boundBy(formatNumber(count), "Tage")}`,
     },
-    actor: { contact: (team: Words) => lineOf(["Kontaktperson", textOf(team)]), contactNoTeam: "Kontaktperson" },
+    actor: { kontaktperson: (team: Words) => lineOf(["Kontaktperson", textOf(team)]), kontaktpersonNoTeam: "Kontaktperson" },
     /** A pass's label: one form, so a count of 1 needs no singular. */
     passCount: (noun: Copy, count: number) => `${noun}: ${formatNumber(count)}`,
     /** An admission's label: the address's other pending registrations it deleted, in `passCount`'s one form. */
     admittedOthers: (count: number) => `Weitere Registrierungen gelöscht: ${formatNumber(count)}`,
-    /** What a pass deleted, the noun of `passCount`, by the pass's stored action. */
     passNoun: {
       "retention.bewerbungen": BEWERBUNGEN,
       "retention.kontakte": KONTAKTPERSONEN,

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import { startTransition, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
@@ -13,6 +13,7 @@ import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { formColumn } from "./RailFrame";
 import { boxHead } from "./Section";
+import { tv } from "./tv";
 import { statusOf, useFormAction } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
@@ -25,9 +26,7 @@ import type { DoneVerb } from "./dialogAct";
  * One box as wide as the sign-in's column from `lg`, its fields filling it, a page that is one question reading as that
  * page does; its act in the box's strip, as a Konto box's.
  */
-const BOX_CLASSES = formColumn({ class: cardSurface({ class: "gap-0 overflow-hidden lg:max-w-signin" }) });
-
-const CONTENT_CLASSES = boxHead().content();
+const questionBox = tv({ base: formColumn({ class: cardSurface({ class: "gap-0 overflow-hidden lg:max-w-signin" }) }) });
 
 /** What the press read: the question's words, and the input the final press sends as the read held it to its rules. */
 export type AskedInput<Input> = {
@@ -36,21 +35,16 @@ export type AskedInput<Input> = {
 };
 
 /**
- * The act the question's final press runs on the read's input. One on the touch's fixed list, as an erasure is, asks
- * the touch for the address the page was drawn for, the one account it may answer for, and posts that address as
- * `holder`; one off the list, as a withdrawal is, asks none.
+ * The act the question's final press runs: one on the touch's fixed list, as an erasure is, asks the touch for the one
+ * account `holder` names, and one off the list, as a withdrawal is, asks none.
  */
 type QuestionRun<Input> =
   | { touch: { holder: string }; run: (input: NoInfer<Input> & { holder: string }) => Promise<ActionAnswer> }
   | { touch?: never; run: (input: NoInfer<Input>) => Promise<ActionAnswer> };
 
 /**
- * A form that is a page's one act: its fields in a box, the act and its status line under them, no title but the page's.
- * The press sends the fields to `read`, whose answer is the question, worded from what it read, so the act is confirmed
- * over what it will reach: a question standing on data the form holds until the press. `read`'s refusal stands in the
- * form's line, no question asked. The question's final press asks the touch, for an act on its list, and calls `run`,
- * a refusal standing in the question's line (`ConfirmDialog`). A done act empties the boxes and names itself in the
- * question's toast, its answer's `note`.
+ * A form that is a page's one act, whose press asks a question worded from what `read` read, so the act is confirmed
+ * over what it will reach rather than over what the form held.
  */
 export function QuestionForm<Input>(
   props: {
@@ -59,7 +53,7 @@ export function QuestionForm<Input>(
     /** The press's and the question's button alike. */
     tone: ConfirmWords["tone"];
     read: (formData: FormData) => Promise<ActionAnswer<AskedInput<Input>>>;
-    /** What the browser's pass holds the fields to: `read`'s lane's rules, read on the server (`boxRulesOf`). */
+    /** What the browser's pass holds the fields to: `read`'s lane's rules, read on the server. */
     rules: BoxRules;
     /** The form's fields, the kit's, each with its `name`. */
     children: ReactNode;
@@ -68,6 +62,9 @@ export function QuestionForm<Input>(
   const { verb, tone, read, rules, children } = props;
   const [asked, setAsked] = useState<AskedInput<Input> | null>(null);
   const [isAsking, setAsking] = useState(false);
+  // A touched act runs after its question closed, so the form's press shows it running and sends nothing while it does.
+  const acting = useTransition();
+  const [isActing] = acting;
   // Raised to draw the boxes anew, as `HeldForm` refuses a form's reset.
   const [emptied, setEmptied] = useState(0);
 
@@ -95,10 +92,10 @@ export function QuestionForm<Input>(
         fieldErrors={refused?.fieldErrors}
         rules={rules}
         onBlock={block}
-        isBusy={isPending}
+        isBusy={isPending || isActing}
         onSend={submit}
-        className={BOX_CLASSES}>
-        <div className={CONTENT_CLASSES}>
+        className={questionBox()}>
+        <div className={boxHead().content()}>
           <FieldStack key={emptied}>{children}</FieldStack>
         </div>
         <FormFooter
@@ -109,12 +106,12 @@ export function QuestionForm<Input>(
             variant={tone === "danger" ? askingLook(tone) : tone}
             type="submit"
             label={COPY.shared.verb[verb]}
-            isBusy={isPending}
+            isBusy={isPending || isActing}
           />
         </FormFooter>
       </HeldForm>
-      {/* Mounted closed from the first render, the sign-in client's chunk with it (`usePasskeyTouch`): one mounted only
-          once asked would mount open, and a remount closes the question it opens (`useOpenUntilHidden`). */}
+      {/* Mounted closed from the first render, since one mounted only once asked would mount open, and a remount closes
+          the question it opens. */}
       <ConfirmDialog
         question={
           asked === null
@@ -128,7 +125,8 @@ export function QuestionForm<Input>(
               }
         }
         open={open}
-        {...(props.touch === undefined ? {} : { touch: props.touch })}
+        transition={acting}
+        {...(props.touch === undefined ? {} : { touch: true })}
         onConfirm={
           // Unasked, the question shows no button to press.
           asked === null

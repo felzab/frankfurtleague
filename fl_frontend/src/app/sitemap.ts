@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 
 import { SITE_URL } from "@/core/brand";
+import { DATENSCHUTZ_AS_OF } from "@/core/league";
 import { addressOf, ROUTES, segmentCount } from "@/core/routes";
-import { DATENSCHUTZ_AS_OF } from "@/features/meta/constants";
 import { getSaisonFrame } from "@/features/saisons/queries";
 
 import type { RouteEntry } from "@/core/routes";
@@ -17,9 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 
 /**
- * Every page `ROUTES` lists: a row with no segment once, a row under one season once per season passed. A
- * page named by its record is reached through its season's pages, so no record is read for it. No
- * `changeFrequency` or `priority`, which would be guesses, and a date only where the page shows one: a crawler
+ * No `changeFrequency` or `priority`, which would be guesses, and a date only where the page shows one, since a crawler
  * meeting one wrong date trusts none.
  */
 function listed(saisons: readonly string[]): MetadataRoute.Sitemap {
@@ -27,7 +25,7 @@ function listed(saisons: readonly string[]): MetadataRoute.Sitemap {
   return rows
     .filter((row) => row.crawl === "index")
     .flatMap((row) => {
-      // A row taking a single segment takes the season.
+      // A row taking a single segment takes the season; one named by its record is reached through its season's pages.
       const segments = segmentCount(row);
       if (segments === 0) return [addressOf(row, "")];
       return segments === 1 ? saisons.map((saison) => addressOf(row, saison)) : [];

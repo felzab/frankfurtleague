@@ -11,10 +11,7 @@ import { SchiedsrichterPostSchiedsrichterBody } from "@/core/generated/zod/input
 const { shape } = SchiedsrichterPostSchiedsrichterBody;
 const kontakt = shape.kontakt.shape;
 
-/**
- * The create dialog's boxes, by the names they post under, each held to the create's own published rule: an empty box
- * but the name's is no value.
- */
+/** An empty box but the name's is no value. */
 const SchiedsrichterForm = z.object({
   name: shape.name,
   email: blankIsNull(kontakt.email),
@@ -25,11 +22,8 @@ const SchiedsrichterForm = z.object({
 });
 
 /**
- * Enters a referee from the create dialog over the list, which is asking them, behind its dry run and the passkey
- * touch: the backend owes the person their confirmation link at once, through the outbox, and the answer names the
- * address it goes to. A name another referee holds, a retired one's included, is refused on the name's box, and an
- * address the backend cannot mail on the address's, by the dry run before the touch, the dialog staying open with its
- * input kept.
+ * Behind the passkey touch, since the entry hands the referee's area to the address it stores; the dry run refuses a
+ * name another referee holds, or an address the backend cannot mail, on its box before the touch.
  */
 export const createSchiedsrichter = action({
   lane: "admin",
@@ -39,12 +33,12 @@ export const createSchiedsrichter = action({
   input: SchiedsrichterForm,
   boxes: ["name"],
   paths: { "kontakt.email": "email" },
-  examples: { name: COPY.shared.field.exampleName, phone: COPY.shared.field.examplePhone },
+  examples: { name: COPY.shared.field.exampleName },
   run: async ({ name, email, phone, schule, default_payment }, { dryRun }) => {
     const created = await schiedsrichterPostSchiedsrichter({ name, kontakt: { email, phone }, schule, default_payment }, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was created to name.
     if (!created) return { ok: true, value: undefined };
     // The mailbox as the backend stores and mails it, so the note spells it as the editor later shows it.
-    return { ok: true, value: undefined, note: ADMIN_COPY.schiedsrichter.sentTo(created.confirmation.email) };
+    return { ok: true, value: undefined, note: ADMIN_COPY.sentTo(created.confirmation.email) };
   },
 });

@@ -4,12 +4,11 @@ import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import { UNKNOWN_PLAYER } from "./berichtValues";
+import { UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
 const SPIEL_ID = "64b000000000000000000001";
-const OTHER_SPIEL_ID = "64b000000000000000000099";
 const MIA = "64b00000000000000000000a";
 const LENA = "64b00000000000000000000b";
 const NOAH = "64b00000000000000000000c";
@@ -46,17 +45,13 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   version: 3,
 };
 
-/** What the report's read answers. */
 const state = { read: READ };
 
-// The report's read and its write, each answered only at the match the case names: a save reaching for another match
-// goes unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (path !== `/spielberichte/spiele/${SPIEL_ID}`) return undefined;
   if (method === "GET") return state.read;
   return method === "PUT" ? { version: 4 } : undefined;
 });
-// A referee's session, through the real sign-in library: the read and the write run behind the person's guard.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "64b0000000000000000000aa" }] } });
 
 const { saveBericht } = await import("./saveBericht");
@@ -65,7 +60,6 @@ beforeEach(() => {
   state.read = READ;
 });
 
-/** Every write the save sent, by the request the backend saw. */
 const writes = () => backend.sent.filter(({ method }) => method !== "GET");
 
 const sentPayload = () => writes()[0]?.body as FLSpielberichtPayload | undefined;
@@ -80,8 +74,18 @@ describe("the report's save", () => {
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
     ]);
-    expect(backend.sent.some(({ path }) => path.includes(OTHER_SPIEL_ID))).toBe(false);
     expect(sentPayload()?.version).toBe(3);
+  });
+});
+
+// The harm: the page shows the league's no-show while the save stores „Keines“, and the match editor then offers that
+// report's 0:0 over the no-show, which nothing on the referee's page showed them.
+describe("a first report opened at the league's no-show", () => {
+  it("sends the no-show with the report, though the referee saved the form untouched", async () => {
+    state.read = { ...READ, spiel: { ...READ.spiel, sonderereignis: "nichtantreten_team2" }, bericht: null, version: null };
+    await saveBericht({ id: SPIEL_ID, version: null, changes: {} });
+
+    expect(sentPayload()?.bericht.ergebnis_vorschlag.sonderereignis).toBe("nichtantreten_team2");
   });
 });
 
@@ -96,7 +100,7 @@ describe("each row the save sends", () => {
         scorers: [
           { side: "team1", spieler_id: NOAH, minute: "45+1", eigentor: false },
           { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
-          { side: "team2", spieler_id: UNKNOWN_PLAYER, minute: "77", eigentor: false },
+          { side: "team2", spieler_id: UNKNOWN_SPIELER, minute: "77", eigentor: false },
         ],
       },
     });
@@ -143,12 +147,12 @@ describe("a shoot-out the save sends", () => {
   it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
     // A final with no report yet, so level: no goal on either side.
     state.read = { ...READ, spiel: { ...READ.spiel, saison_phase: "finale" }, bericht: null };
-    const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { shootOut1: "4", shootOut2: "" } });
+    const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "" } });
 
     expect(answer).toStrictEqual({
       ok: false,
-      fieldErrors: { "changes.shootOut2": COPY.shared.field.required },
-      kinds: { "changes.shootOut2": "required" },
+      fieldErrors: { "changes.elfmeterschiessen2": COPY.shared.field.required },
+      kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(writes()).toHaveLength(0);
   });

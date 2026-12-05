@@ -4,18 +4,17 @@ import { symmetricEncrypt } from "better-auth/crypto";
 
 import { now } from "../clock";
 import { authSecret } from "../config";
-import { ERASURE_LINK_VALID_HOURS } from "../erasureEmail";
 import { outboxPostSignIn } from "../generated/client/sdk";
 import { logger } from "../logging";
+import { ERASURE_LINK_VALID_HOURS } from "../mail/erasureEmail";
 import { HOUR_MS } from "../timeUnits";
 
 import type { FLOutboxSignInPayload, FLPasskeyDataKind } from "../generated/client/types";
 
 /**
- * Owes one mail of the sign-in library through the Postausgang, which the write drains at once. A secret -- the code, the
- * deletion token -- leaves sealed under this frontend's own secret by the library's own cipher, so no backend row holds
- * it readable; the drain opens it. The backend tries a code and a deletion link once, a failed send's repair being
- * the library's, a fresh code or link; every notice, which nothing repairs, it tries again until its deadline.
+ * Owes one mail of the sign-in library through the Postausgang, its secret sealed under this frontend's own secret by
+ * the library's cipher, so no backend row holds a code or a deletion token readable. The backend tries a code or a
+ * deletion link once, its repair being a fresh one, and a notice, which nothing repairs, until its deadline.
  */
 export async function oweSignInMail(
   to: string,
@@ -32,13 +31,13 @@ export async function oweSignInMail(
 
 /**
  * A failed notice leaves the change standing: a passkey row rolled back for an unreachable backend is a lockout the
- * reader never asked for. The account page is spelled on the serving origin by the drain, never `SITE_URL`.
+ * reader never asked for.
  */
 export async function notifyPasskey(kind: FLPasskeyDataKind, email: string): Promise<void> {
   try {
     await oweSignInMail(email, { kind, instant: now().toISOString() });
   } catch (failed) {
-    // Name only, as the code's own send writes one: a failure here routinely carries the address.
+    // Name only: a failure here routinely carries the address.
     logger.error("auth.passkey_notice_failed", undefined, {
       name: failed instanceof Error ? failed.name : "unknown",
     });
@@ -61,9 +60,8 @@ export async function notifyAccountDeleted(email: string): Promise<void> {
 }
 
 /**
- * Owes the interstitial's link, which the drain spells from the token: the library's own `url` deletes on a GET. The
- * token is the library's verification token and completes the deletion, so it travels sealed, as the code does. The
- * library swallows a throw from here, logging it.
+ * Owes the interstitial's link, which the drain spells from the token, since the library's own `url` deletes on a GET;
+ * the library swallows a throw from here, logging it.
  */
 export async function sendDeletionLink({ user, token }: { user: { email: string }; token: string }): Promise<void> {
   await oweSignInMail(user.email, { kind: "account_erasure" }, { value: token, validMs: ERASURE_LINK_VALID_HOURS * HOUR_MS });

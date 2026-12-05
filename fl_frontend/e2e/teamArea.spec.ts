@@ -1,7 +1,3 @@
-/**
- * E2E · a contact's team area, under each project, where no lower tier sees a date's answer, an admission or a line-up
- * lost between the page and the server, or the frame's menu on a phone fail to reach the team's pages.
- */
 import { expect } from "@playwright/test";
 
 import { box, enteredDialog, labelOf, save, saveBar, toast } from "./support/controls";
@@ -39,7 +35,7 @@ async function openPage(page: Page, name: string): Promise<void> {
   await expect(titleOf(page, name)).toBeVisible();
 }
 
-test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, team, fixture, pupil } }) => {
+test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, team, spiel, pupil } }) => {
   await signInWithCode(page, address);
   // The seat is the person's one place, so the sign-in lands on its Übersicht.
   await expectLandedAt(page, TEAM_LANDING);
@@ -47,27 +43,32 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
 
   // The open work: the date to answer, the line-up it owes, and the registration waiting on the team.
   const spielbestaetigungen = box(page, "Termine");
-  const fixtureLink = page.getByRole("link", { name: fixture, exact: true });
-  await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toBeVisible();
-  await expect(box(page, "Aufstellungen").getByRole("link", { name: fixture, exact: true })).toBeVisible();
+  const spielLink = page.getByRole("link", { name: spiel, exact: true });
+  await expect(spielbestaetigungen.getByRole("link", { name: spiel, exact: true })).toBeVisible();
+  await expect(box(page, "Aufstellungen").getByRole("link", { name: spiel, exact: true })).toBeVisible();
   // The card names the pupil, and its title is the one link to the list.
   await expect(box(page, "Registrierungen").getByText(pupil, { exact: true })).toBeVisible();
 
   // „Zusagen“ acts at once: its toast, and the answered date leaves the box. A card row carries no role, so the row is
-  // the kit's marked one holding the fixture's link.
-  const agree = spielbestaetigungen.locator("[data-kit-row]").filter({ has: fixtureLink }).getByRole("button", { name: "Zusagen" });
+  // the innermost element holding both the fixture's link and a „Zusagen“, the last of them in the document's order.
+  const agree = spielbestaetigungen
+    .locator("*")
+    .filter({ has: spielLink })
+    .filter({ has: page.getByRole("button", { name: "Zusagen" }) })
+    .last()
+    .getByRole("button", { name: "Zusagen" });
   await agree.click();
   await expect(toast(page, "Zugesagt")).toBeVisible();
-  await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toHaveCount(0);
+  await expect(spielbestaetigungen.getByRole("link", { name: spiel, exact: true })).toHaveCount(0);
 
   // The registration's row opens its dialog, titled by the pupil's name, whose „Aufnehmen“ admits at once: its toast,
   // and the row leaves the list.
   await openPage(page, "Registrierungen");
-  const registration = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
-  await registration.getByRole("button", { name: pupil, exact: true }).click();
+  const registrierung = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
+  await registrierung.getByRole("button", { name: pupil, exact: true }).click();
   await (await enteredDialog(page, pupil)).getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await expect(toast(page, "Aufgenommen")).toBeVisible();
-  await expect(registration).toHaveCount(0);
+  await expect(registrierung).toHaveCount(0);
 
   // The pupil stands in the Kader, a nominee, since the registration window had closed.
   await openPage(page, "Kader");
@@ -76,15 +77,15 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // The answered date leaves the line-up as the one thing the match still needs from the club. A match row's link is
   // named by everything it shows, its two clubs among it.
   await openPage(page, "Spiele");
-  const match = page.getByRole("main").getByRole("link", { name: new RegExp(fixture.replace(" vs. ", ".*")) });
-  await expect(match).toContainText("Aufstellung fehlt");
-  await match.click();
+  const spielRow = page.getByRole("main").getByRole("link", { name: new RegExp(spiel.replace(" vs. ", ".*")) });
+  await expect(spielRow).toContainText("Aufstellung fehlt");
+  await spielRow.click();
   // The line-up is the club's own, so its title names the club, not the pairing.
   await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 
   const main = page.getByRole("main");
-  const lineUp = main.getByRole("table", { name: "Aufstellung" });
-  const named = lineUp.getByRole("checkbox");
+  const aufstellung = main.getByRole("table", { name: "Aufstellung" });
+  const named = aufstellung.getByRole("checkbox");
   const rest = main.getByRole("table", { name: "Nicht aufgestellt" });
   // The squad's first pupils by shirt number, each moving up into the named list before the next is pressed: a press
   // landing before the move would name the same pupil twice.
@@ -94,7 +95,7 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   }
   // Each tick on its label, one label to a named pupil's row.
   for (let index = 0; index < STARTING; index++) {
-    await labelOf(lineUp, "checkbox").nth(index).click();
+    await labelOf(aufstellung, "checkbox").nth(index).click();
     await expect(named.nth(index)).toBeChecked();
   }
 
@@ -105,6 +106,6 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // Read back from the server: everyone named, the Startelf ticked.
   await page.reload();
   await expect(named).toHaveCount(NAMED);
-  await expect(lineUp.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
+  await expect(aufstellung.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
   await expect(bar.getByText("Startelf 11 von 11", { exact: true })).toBeVisible();
 });

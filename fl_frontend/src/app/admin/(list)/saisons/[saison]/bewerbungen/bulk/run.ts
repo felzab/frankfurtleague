@@ -5,26 +5,19 @@ import type { FLBewerbungGruppeOffer, FLBewerbungListRow } from "@/core/generate
 /** What a card's boxes hold once „Weiter“ took them. */
 export type Draft = { gruppe: string; trikot_farbe: string; shorthand: string };
 
-/** How one application's write ended: entered, or turned away with what its row and its card say. */
 export type Outcome =
   { kind: "accepted" } | { kind: "refused"; taken: boolean; line: Copy | undefined; fieldErrors: Readonly<Record<string, Copy>> | undefined };
 
-/** Where a run stands: the choices made, the applications left out of it and each write's end, by application. */
 export type Run = {
   drafts: Readonly<Record<string, Draft>>;
   skipped: ReadonlySet<string>;
   outcomes: Readonly<Record<string, Outcome>>;
 };
 
-/** The applications the run still has to enter, in their order: every one but those skipped or entered. */
 export const openRows = (rows: readonly FLBewerbungListRow[], { skipped, outcomes }: Run): readonly FLBewerbungListRow[] =>
   rows.filter((row) => !skipped.has(row.id) && outcomes[row.id]?.kind !== "accepted");
 
-/**
- * Which card a run stands at: the one the address names unless it is entered, else the first still to be chosen, else
- * none, and the run stands at its check page. A row sent back from there opens its card by name, and Back a card by
- * its address, a skipped one included.
- */
+/** `null` where the address names no card left to enter and every open card is chosen: the run is at its check page. */
 export function cardOf(rows: readonly FLBewerbungListRow[], run: Run, named: string | null): FLBewerbungListRow | null {
   return (
     rows.find((row) => row.id === named && run.outcomes[row.id]?.kind !== "accepted") ??
@@ -50,7 +43,6 @@ export function gruppenFor(
   }));
 }
 
-/** The colours a card may not take: the season's, and each the run's other open applications chose, as `gruppenFor` counts a group. */
 export function takenFor(taken: readonly string[], rows: readonly FLBewerbungListRow[], run: Run, own: string): readonly string[] {
   const picks = openRows(rows, run)
     .filter((row) => row.id !== own)
@@ -59,8 +51,8 @@ export function takenFor(taken: readonly string[], rows: readonly FLBewerbungLis
 }
 
 /**
- * One write's answer as its row keeps it. A code another club took is the one refusal its row names by a chip, read off
- * the Kürzel's own fault, since a refusal naming several faults carries its first one's code, whichever that is.
+ * A code another club took is read off the Kürzel's own fault, since a refusal naming several faults carries its first
+ * one's code, whichever that is.
  */
 export function outcomeOf(answer: ActionAnswer): Outcome {
   if (answer.ok) return { kind: "accepted" };

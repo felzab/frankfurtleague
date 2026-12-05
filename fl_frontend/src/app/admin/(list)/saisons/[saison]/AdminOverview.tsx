@@ -8,8 +8,9 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
+import { adminSpielName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { ListPage } from "@/kit/ListPage";
 import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 
@@ -25,12 +26,6 @@ import type { ReactElement } from "react";
 const WORDS = SERVER_COPY.overview;
 const SPIEL = ADMIN_COPY.spiel;
 
-/** A fixture by its two clubs, as the match editor names it, and by its number while a side is still open. */
-const nameOf = (spiel: FLSpielJoinedAdmin): Copy =>
-  spiel.team1 === null || spiel.team2 === null
-    ? SPIEL.number(spiel.spiel_nr)
-    : ROUTES.adminSpiel.title({ record: spiel.team1.name }, { record: spiel.team2.name });
-
 /** A club of the fixture by its id, `null` where the fixture no longer fields it. */
 function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
   const side = [spiel.team1, spiel.team2].find((team) => team?.team_id === teamId);
@@ -39,9 +34,8 @@ function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
 
 const appointmentOf = (date: string | null, time: string | null) => ({ day: dayOf(date), time: timeOf(time) });
 
-const BOOKED = { spielort: ADMIN_COPY.spielort.object, schiedsrichter: COPY.shared.schiedsrichter } as const;
+const BOOKED = { spielort: COPY.spielplan.fact.spielort, schiedsrichter: COPY.shared.schiedsrichter } as const;
 
-/** A fault of the bracket or of the fixture's bookings, in one line. */
 function faultLine(fault: FLOverviewFault): Copy {
   const words = WORDS.fault;
   switch (fault.reason) {
@@ -64,20 +58,13 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/**
- * A fixture's answers still due, by the party owing first, as the match editor words that party's row: by the day it is
- * due by, a club's deadline and a referee's kick-off day, and a club whose request was never mailed as not asked.
- */
+/** The party owing first, worded as the match editor words its row, so that both pages say the same of one fixture. */
 function dueLine(parties: readonly FLOverviewParty[]): Copy {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
   return owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by));
 }
 
-/**
- * What is open on a fixture's row, the chip of the trouble it is in where it is in some, and the act done there where
- * the row offers one.
- */
 function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
   switch (row.kind) {
@@ -98,12 +85,12 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
       const proposed = appointmentOf(row.vorschlag.date, row.vorschlag.time);
       return {
         chip: DECLINED_CHIP,
-        line: WORDS.proposal(COPY.spielplan.when(proposed.day, proposed.time), team),
+        line: WORDS.vorschlag(COPY.spielplan.when(proposed.day, proposed.time), team),
         acts: vorschlagActs(row.spielbestaetigung_id, spiel, row),
       };
     }
     case "spielbericht_open":
-      return { line: WORDS.report[row.state] };
+      return { line: WORDS.spielbericht[row.state] };
     case "bracket_fault":
       return { line: faultLine(row.fault) };
     case "appointment_missing":
@@ -122,7 +109,7 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
     case "ergebnis_missing":
       return { line: WORDS.missing(COPY.spielplan.ergebnis) };
     case "spielort_missing":
-      return { line: WORDS.missing(ADMIN_COPY.spielort.object) };
+      return { line: WORDS.missing(COPY.spielplan.fact.spielort) };
     case "schiedsrichter_missing":
       return { line: WORDS.missing(COPY.shared.schiedsrichter) };
     case "team_missing":
@@ -130,7 +117,6 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
   }
 }
 
-/** One row of a card: an application opens its own page, every other row its fixture's editor. */
 function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
   if (row.kind === "bewerbung") {
     return {
@@ -145,17 +131,14 @@ function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: stri
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
-    name: nameOf(row.spiel),
+    name: adminSpielName(row.spiel, SPIEL.number),
     ...(chip === undefined ? {} : { chip }),
     line,
     ...(acts === undefined ? {} : { acts }),
   };
 }
 
-/**
- * The season's open work, read once: not-found for a season the league does not hold, and the season list, where the
- * first is created, while the league holds none.
- */
+/** With no season held, the season list is where the first one is created. */
 async function readOverview(of: Promise<string | null>) {
   const saison = await of;
   if (saison === null) redirect(ROUTES.adminSaisons.path());
@@ -170,12 +153,6 @@ async function readOverview(of: Promise<string | null>) {
   };
 }
 
-/**
- * The administrator's Übersicht of one season: its open work on four cards in the order of urgency, every card drawn
- * every day, a fixture once on each, for its first open kind. A slot still to set, a club's Zusage heard elsewhere and
- * a club's proposed date are each done on their row; everything else opens the fixture's editor, or the application's
- * page. Drawn for the season the address names, and at `/admin` for the season the administration works in by standard.
- */
 export function AdminOverview({ saison }: { saison: Promise<string | null> }) {
   return (
     <ListPage

@@ -9,10 +9,8 @@ import type { Copy, TextLink, Words } from "@/core/copy";
 import type { IconName } from "./Icon";
 
 /**
- * An empty list's cause, apart from its wording: `kind` says what emptied it, a search, the filters, nothing there
- * yet, a person who left every row out of a run, as the Sammel-Zusage's check table does where each card was
- * skipped, or a closed record holding none, which takes no more; the catalogue words each cause with the list's own
- * plural, so a search can empty any list and still be said.
+ * An empty list's cause apart from its wording, so that the catalogue words each cause in the list's own plural and a
+ * search can empty any list and still be said.
  */
 export type EmptyStateProps = {
   kind: "search" | "filter" | "none" | "skipped" | "unrecorded";
@@ -22,9 +20,8 @@ export type EmptyStateProps = {
    */
   plural: Copy;
   /**
-   * The list is one record named by a masculine or neuter noun rather than a plural, as a team's „Kader“, so
-   * nothing there yet reads „Noch kein Kader.“ and none in a closed record „Kein Kader eingetragen.“; a feminine one,
-   * „Tabelle“, reads as a plural does.
+   * The list is one record named by a masculine or neuter noun, so that it reads „Noch kein Kader.“, while a feminine
+   * one, „Tabelle“, reads as a plural does.
    */
   one?: true;
   /**
@@ -37,15 +34,11 @@ export type EmptyStateProps = {
    * catalogue's words around one link, such as the league's address a team's registration link comes from.
    */
   line?: readonly [Copy, TextLink<Words>, Copy];
-  /** The mark over a list with nothing in it yet: the list's own rail mark, ⓘ where it names none. */
+  /** The mark over a list with nothing in it yet or nothing recorded: the list's own rail mark, ⓘ where it names none. */
   glyph?: IconName;
 };
 
-/**
- * A list of open work with nothing waiting, such as an Übersicht card or Administratoren's „Angekündigt“: „Nichts
- * offen.“ No search or filter narrows
- * such a list, so it names no plural.
- */
+/** A list of open work with nothing waiting, which no search or filter narrows, so it names no plural. */
 export type Clear = { kind: "clear" };
 
 const slate = tv({
@@ -57,14 +50,30 @@ const slate = tv({
   },
 });
 
+/** The sentence an empty list says, worded by what emptied it in the list's own plural, its box's and its search's. */
+export function sentenceOf(props: EmptyStateProps | Clear): Copy {
+  switch (props.kind) {
+    case "clear":
+      return COPY.shared.empty.nothingOpen;
+    case "none":
+      return props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural);
+    case "search":
+      return COPY.shared.empty.search(props.searchPlural ?? props.plural);
+    case "skipped":
+      return COPY.shared.empty.skipped(props.plural);
+    case "unrecorded":
+      return props.one === true ? COPY.shared.empty.unrecordedOne(props.plural) : COPY.shared.empty.unrecorded(props.plural);
+    case "filter":
+      return COPY.shared.empty.filter(props.plural);
+  }
+}
+
 /**
- * The empty state, standing inside the list's box, which its caller draws. A list with nothing in it yet
- * shows the blank slate: its muted mark over the sentence, and the line saying where its records come from, centred.
- * A list a search, the filters or a run's skips emptied keeps one row, its sentence, and so does a list of open work
- * with nothing waiting.
+ * The empty state inside the list's box, a list with nothing in it yet or nothing recorded showing the blank slate and
+ * every other emptied list one row.
  */
 export function EmptyState(props: EmptyStateProps | Clear) {
-  if (props.kind === "none") {
+  if (props.kind === "none" || props.kind === "unrecorded") {
     const s = slate();
     return (
       <div className={s.root()}>
@@ -74,7 +83,7 @@ export function EmptyState(props: EmptyStateProps | Clear) {
             size={18}
           />
         </span>
-        <p className={s.sentence()}>{props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural)}</p>
+        <p className={s.sentence()}>{sentenceOf(props)}</p>
         {props.line !== undefined && (
           <p className="text-sm text-fg-muted">
             {props.line[0]}
@@ -89,31 +98,14 @@ export function EmptyState(props: EmptyStateProps | Clear) {
       </div>
     );
   }
-  const sentence =
-    props.kind === "clear"
-      ? COPY.shared.empty.nothingOpen
-      : props.kind === "search"
-        ? COPY.shared.empty.search(props.searchPlural ?? props.plural)
-        : props.kind === "skipped"
-          ? COPY.shared.empty.skipped(props.plural)
-          : props.kind === "unrecorded"
-            ? props.one === true
-              ? COPY.shared.empty.unrecordedOne(props.plural)
-              : COPY.shared.empty.unrecorded(props.plural)
-            : COPY.shared.empty.filter(props.plural);
   return (
     <div className={`grid ${rowHeight()} grid-cols-1 items-center px-4 py-3 text-base text-fg-muted lg:py-0 lg:text-sm`}>
-      <p>{sentence}</p>
+      <p>{sentenceOf(props)}</p>
     </div>
   );
 }
 
-/**
- * The empty state in the list's own box, where nothing else draws the box: a list of cards, matches or tiles, a group or
- * a season holding none, or a list card a search emptied, whose place the box takes as `Table`'s box stays when its rows
- * go. Every page's empty list so stands in its list's box, or its section's where an editor section holds the list, whoever
- * reads it.
- */
+/** The empty state in a box of its own, where nothing else draws one, so every page's empty list stands in a box. */
 export function EmptyBox(props: EmptyStateProps) {
   return (
     <div className={cardSurface({ class: "overflow-hidden" })}>

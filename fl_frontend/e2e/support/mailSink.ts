@@ -1,11 +1,3 @@
-/**
- * E2E · the sign-in code, read where the stack files the mail it does not send.
- *
- * `APP_ENV=local` writes every message to the frontend's sink instead of sending it
- * (`fl_frontend/src/core/mail.ts :: writeToSink`), and docker-compose.e2e.yml mounts that sink in the stack's folder,
- * so a journey reads its code as a person reads theirs: from the message. No route, flag or store exists for the
- * journeys alone.
- */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -13,9 +5,13 @@ import { expect } from "@playwright/test";
 
 import { E2E_DIR } from "./journey";
 
+/**
+ * Where the local stack files every message in place of sending it, so a journey reads a mail as a person does, through
+ * no route, flag or store of its own.
+ */
 const MAIL_SINK = path.join(E2E_DIR, "mail");
 
-/** `fl_frontend/src/core/authEmail.ts :: buildCodeEmail`'s subject, up to the brand. */
+/** The sign-in code mail's subject, up to the brand. */
 const CODE_SUBJECT = "Dein Anmeldecode";
 
 /** The messages filed so far, taken before a send so the code read after it is that send's. */
@@ -54,9 +50,8 @@ export async function mailedLink(address: string, subject: string, before: Reado
 export const MAIL_WAIT_MS = 20_000;
 
 /**
- * The envelope and plain-text lines of a message filed after `before` to `address`, waited for as the send is, or for
- * `timeout` where no press sends it. `subject` is the subject's start, as far as a journey can spell it: a day it cannot
- * know ends some.
+ * The envelope and plain-text lines of a message filed after `before` to `address`, found by the subject's start, since
+ * some subjects end on a day a journey cannot know.
  */
 export async function mailedMessage(
   address: string,
@@ -88,7 +83,7 @@ async function messageAmong(address: string, subject: string, before: ReadonlySe
 
 /** Each message filed after `before`, newest first, as its envelope's and plain-text part's lines. */
 async function headersAmong(before: ReadonlySet<string>): Promise<string[][]> {
-  // Newest first: a name opens with the moment it was filed (`fl_frontend/src/core/mail.ts :: sinkFileStem`).
+  // Newest first: a name opens with the moment it was filed.
   const filed = (await readdir(MAIL_SINK))
     .filter((name) => name.endsWith(".html") && !before.has(name))
     .sort()
@@ -97,7 +92,7 @@ async function headersAmong(before: ReadonlySet<string>): Promise<string[][]> {
   const headers: string[][] = [];
   for (const name of filed) {
     const document = await readFile(path.join(MAIL_SINK, name), "utf8");
-    // The comment heading the file carries the envelope and the plain-text part (`fl_frontend/src/core/mail.ts :: sinkDocument`).
+    // The comment heading the file carries the envelope and the plain-text part.
     headers.push(document.slice(document.indexOf("<!--") + "<!--".length, document.indexOf("-->")).split("\n"));
   }
   return headers;

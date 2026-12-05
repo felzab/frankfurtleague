@@ -1,15 +1,10 @@
-/**
- * E2E · the site's controls as a person works them, one way each, whatever page holds them.
- */
 import { expect } from "@playwright/test";
 
 import type { Locator, Page } from "@playwright/test";
 
 /**
- * Types into a box, tapped first as a person reaches it: once the page's code runs, React hydrates what a press lands
- * on during the press itself (https://github.com/reactwg/react-18/discussions/37), so a press after it finds its
- * handler. Before that, every kit field stands `inert`, which Playwright's click and fill wait out as they wait for
- * any control to be actionable.
+ * Types into a box tapped first, since React hydrates what a press lands on during the press, and the click waits out
+ * the `inert` every kit field stands in until the page's code runs.
  */
 export async function typeInto(box: Locator, value: string): Promise<void> {
   await box.click();
@@ -33,18 +28,16 @@ async function settled(overlay: Locator): Promise<void> {
 }
 
 /**
- * Waits until `dialog` has entered and holds the focus, the dialog itself or a child of it, which React Aria moves there
- * once it has entered: a dialog's own focus waits for the overlay's entry (`UNSTABLE_deferUntilEntered`, which the kit's
- * sheet sets), but a child taking focus as it mounts takes it at once, as a menu does (`useMenuTrigger` hands it
- * `autoFocus`), so the focus alone never says the dialog has entered.
+ * Waits until `dialog` has entered and holds the focus, the two apart: a dialog's own focus waits for its entry, but a
+ * child focused as it mounts, as a menu is, takes it at once.
  */
 async function entered(dialog: Locator): Promise<void> {
   await settled(dialog.and(dialog.page().locator(":focus-within")));
 }
 
 /**
- * A dialog named `name`, or the one dialog standing, once it has entered: a centred one, a phone's sheet, or a pop-over
- * React Aria makes a dialog. The locator returned is the dialog's alone, so it also says when the dialog has gone.
+ * A dialog named `name`, or the one dialog standing, once it has entered, by a locator of the dialog's alone, so it also
+ * says when the dialog has gone.
  */
 export async function enteredDialog(page: Page, name?: string): Promise<Locator> {
   const dialog = page.getByRole("dialog", name === undefined ? {} : { name });
@@ -53,8 +46,8 @@ export async function enteredDialog(page: Page, name?: string): Promise<Locator>
 }
 
 /**
- * The question `name` asks before an act runs, once it has entered. A question is found by its name: the toast an act
- * answers in is an `alertdialog` too, though it never takes the focus.
+ * The question `name` asks before an act runs, once it has entered, found by its name since the toast an act answers in
+ * is an `alertdialog` too.
  */
 export async function enteredQuestion(page: Page, name: string): Promise<Locator> {
   const question = page.getByRole("alertdialog", { name });
@@ -67,16 +60,13 @@ export function toast(page: Page, title: string): Locator {
   return page.getByRole("alertdialog", { name: title });
 }
 
-/** That no dialog stands on the page. */
 export async function expectNoDialog(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 /**
- * The options of the combo box's list standing open, those named `name` where it is given, once its pop-over has
- * entered. A combo box's pop-over is non-modal (React Aria's `ComboBox` sets `isNonModal`), so it is no dialog
- * (`Popover` makes only a modal one a dialog) and never takes the focus, which stays in the box: only its entry is
- * waited on.
+ * The open combo box's options, those named `name` where it is given, once its pop-over has entered, which React Aria
+ * makes non-modal: no dialog, and never holding the focus, which stays in the box.
  */
 export async function comboOptions(page: Page, name?: string): Promise<Locator> {
   const list = page.getByRole("listbox");
@@ -85,10 +75,8 @@ export async function comboOptions(page: Page, name?: string): Promise<Locator> 
 }
 
 /**
- * Opens the select `label` names inside `scope` and presses `option`, which its list shows in a pop-over of the page's,
- * as far as the pop-over gone: it lies over what stands under it until its exit has run, and a press covered by it would
- * be retried behind a scroll. A select's button is named by its value, then its label (`useSelect`), so only a select
- * holding no value starts on its label.
+ * Presses `option` in the select `label` names inside `scope`, as far as its pop-over gone, which covers the page until
+ * then; the select's name is its value, then its label, so it starts on the label only while it holds no value.
  */
 export async function choose(page: Page, scope: Locator, label: RegExp, option: string | RegExp): Promise<void> {
   await scope.getByRole("button", { name: label }).click();
@@ -99,10 +87,8 @@ export async function choose(page: Page, scope: Locator, label: RegExp, option: 
 }
 
 /**
- * Presses a row's act by its name, as a person finds it: the row's own button where the row shows one, else the row's
- * „Mehr“ and then the menu's entry of that name. A row's acts have these two homes: a decision's are buttons at every
- * width, and side acts are buttons where the list's box is 42 rem wide or more and each row's one „⋯“ where it is
- * narrower. It fails where the row shows neither.
+ * Presses a row's act by its name: a decision's act is a button at every width, and a side act a button where the list's
+ * box is 42 rem wide or more and an entry of the row's „Mehr“ menu where it is narrower.
  */
 export async function pressRowAct(row: Locator, name: string): Promise<void> {
   const button = row.getByRole("button", { name, exact: true });
@@ -126,9 +112,8 @@ export function box(page: Page, title: string): Locator {
 }
 
 /**
- * The label holding a control of `role`, by the control's name where one is given. A radio or a tick is pressed on its
- * label, as a person presses it: React Aria clips the control's own input to nothing, so a press aimed at the input
- * lands on the label over it. `has` is queried inside each label, so its locator starts at the page, never at `scope`.
+ * The label holding a control of `role`, the place to press since React Aria clips the input to nothing; `has` is
+ * queried inside each label, so its locator starts at the page, never at `scope`.
  */
 export function labelOf(scope: Locator, role: "radio" | "checkbox", name?: string): Locator {
   return scope.locator("label").filter({ has: scope.page().getByRole(role, name === undefined ? {} : { name, exact: true }) });
@@ -143,9 +128,8 @@ export function chip(row: Locator, words: string): Locator {
 }
 
 /**
- * Whether the document, or the box any table scrolls in, scrolls sideways, which no page may. The kit's `Table` stands
- * in a box of its own that scrolls sideways, so a name that stops wrapping widens that box's content and never the
- * document's.
+ * Whether the document, or the box any table scrolls in, scrolls sideways, which no page may: the kit's `Table` scrolls
+ * in a box of its own, which a name that stops wrapping widens rather than the document.
  */
 export function scrollsSideways(page: Page): Promise<boolean> {
   return page.evaluate(() =>
@@ -155,10 +139,7 @@ export function scrollsSideways(page: Page): Promise<boolean> {
   );
 }
 
-/**
- * A fact's value: the definition after its term. ARIA prohibits naming a `term` or a `definition`, so neither is found by
- * a name; a screen reader reads the two in order.
- */
+/** A fact's value, the definition after its term, found by place since ARIA prohibits naming either. */
 export function valueOf(scope: Locator, term: string): Locator {
   return scope
     .getByRole("term")

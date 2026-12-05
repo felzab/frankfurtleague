@@ -1,3 +1,4 @@
+// Each from its own module, so a test loading the kit loads these icons, not the whole set.
 import Ban from "lucide-react/icons/ban";
 import Calendar from "lucide-react/icons/calendar";
 import CalendarDays from "lucide-react/icons/calendar-days";
@@ -30,7 +31,6 @@ import Menu from "lucide-react/icons/menu";
 import Monitor from "lucide-react/icons/monitor";
 import Moon from "lucide-react/icons/moon";
 import PanelLeft from "lucide-react/icons/panel-left";
-import Pencil from "lucide-react/icons/pencil";
 import Plus from "lucide-react/icons/plus";
 import ScrollText from "lucide-react/icons/scroll-text";
 import Search from "lucide-react/icons/search";
@@ -51,15 +51,15 @@ import { tv } from "./tv";
 type GlyphProps = { className?: string; strokeWidth?: number; "aria-hidden"?: boolean };
 
 /**
- * Instagram's and Threads' marks, which Lucide does not draw: each file under `public/icons/footer/` as a
+ * Instagram's and Threads' marks, which Lucide does not draw: each one's file under `public/icons/` as a
  * mask over the text colour, so the mark takes the theme's colour as a Lucide glyph does.
  */
 const network = tv({
   base: "inline-block bg-current mask-contain mask-center mask-no-repeat",
   variants: {
     mark: {
-      instagram: "mask-[url('/icons/footer/instagram/instagram_logo_black.svg')]",
-      threads: "mask-[url('/icons/footer/threads/threads_logo_black.svg')]",
+      instagram: "mask-[url('/icons/instagram.svg')]",
+      threads: "mask-[url('/icons/threads.svg')]",
     },
   },
 });
@@ -79,12 +79,8 @@ const Threads = ({ className }: GlyphProps) => (
 );
 
 /**
- * Every glyph the site draws, by what it means rather than by its drawing, so a glyph changes here and
- * nowhere else: one name per meaning, and no drawing under two names, so a reader learns each mark once.
- * Each is imported from its own module, so a test loading the kit loads these icons, not the whole set.
- * The second group names what each page of a frame's menu holds, one glyph per page, so no two entries of a
- * rail or a phone bar share a mark; the same glyph marks that thing wherever else it stands, as a venue's pin
- * leads the pop-up's „Ort“ and a referee's whistle its „Schiedsrichter“.
+ * Every glyph by what it means rather than by its drawing, one name per meaning and no drawing under two names, so a
+ * reader learns each mark once.
  */
 const GLYPHS = {
   // A record created where its list shows, before the act's label.
@@ -109,8 +105,7 @@ const GLYPHS = {
   // apart from the plain range of `saisons`, the page listing them.
   saison: CalendarSync,
   close: X,
-  // The strip's toggle folding the rail: one glyph in both states, as shadcn/ui's sidebar trigger draws
-  // it; the tooltip and `aria-expanded` say which way the next press goes.
+  // One glyph in both states of the rail, the tooltip and `aria-expanded` saying which way the next press goes.
   sidebar: PanelLeft,
   search: Search,
   system: Monitor,
@@ -119,17 +114,13 @@ const GLYPHS = {
   forward: ChevronRight,
   warning: TriangleAlert,
   back: ChevronLeft,
-  // A record renamed in its row, as a passkey is.
-  rename: Pencil,
-  // A field its record holds fixed, beside its label (`FieldLabel`); the editor's lock line says why. Konto's
-  // „Sicherheit“ too, the sign-in's devices and an administrator's passkeys: the administration's shield names the
-  // administrators, whose rail every administrator sees beside Konto's.
+  // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
 
+  // A frame's menu pages, one glyph each, so no two entries of a rail or a phone bar share a mark.
   overview: LayoutDashboard,
   saisons: CalendarRange,
-  // A season's matches, in the public frame and the administration's alike. A calendar with its days
-  // marked reads as dated fixtures, and leaves the bare calendar to `calendar`, picking a date.
+  // A season's matches, a calendar with its days marked reading as dated fixtures, the bare one left to `calendar`.
   spielplan: CalendarDays,
   // The standing as a numbered list, and the knockout round as the cup it is played for.
   tabelle: ListOrdered,
@@ -164,8 +155,8 @@ const GLYPHS = {
 export type IconName = keyof typeof GLYPHS;
 
 /**
- * Each size in rem, so a glyph grows with the reader's font size as the text beside it does; Lucide's own
- * `size` would write fixed pixels. The names are the pixels at the default 16-px root.
+ * Each size in rem, named by its pixels at a 16-px root, so a glyph grows with the reader's font size where Lucide's own
+ * `size` would write fixed pixels.
  */
 const glyph = tv({
   base: "shrink-0",
@@ -183,15 +174,12 @@ const glyph = tv({
 });
 
 /**
- * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, the tick inside a checkbox, takes a
- * 3-unit stroke so it keeps its weight at half the size.
+ * Lucide draws on a 24-unit grid at a 2-unit stroke; the 12-px glyph, a checkbox's tick or a field's lock, takes a
+ * 3-unit stroke so it keeps its weight at the smaller size.
  */
 const STROKE = { 12: 3, 16: 2, 18: 2 } as const;
 
-/**
- * A glyph at one of the three sizes: 18 px in the rail, 12 px as a checkbox's tick, 16 px everywhere else.
- * Always hidden from assistive technology, since the control carrying it is named by its label.
- */
+/** A glyph hidden from assistive technology, since the control carrying it is named by its label. */
 export function Icon({ glyph: name, size, spinning = false }: { glyph: IconName; size: 12 | 16 | 18; spinning?: boolean }) {
   const Glyph = GLYPHS[name];
   return (

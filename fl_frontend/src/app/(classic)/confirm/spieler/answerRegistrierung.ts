@@ -12,14 +12,13 @@ import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
 import { entryDoneAt, LINK_INVALID } from "../ends";
+import { CONFIRMED, SPENT } from "../linkView";
 
-import type { Code } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";
 import type { RegistrierungEnd } from "../ends";
 
 const { shape } = RegistrierungenPostConfirmationBody;
 
-/** What the one act posts, under the payload's own names, and the labels of the wordings the page showed. */
 const Answer = z.preprocess(
   withPostedLabels,
   z.object({
@@ -31,22 +30,6 @@ const Answer = z.preprocess(
   }),
 );
 
-/** The refusals that say the link holds no more since the page opened: lapsed or mistyped. */
-const SPENT: ReadonlySet<Code> = new Set<Code>(["link_invalid", "link_expired"]);
-
-/** The refusal saying the pupil confirmed already, in another tab or on another device: the one answer the link takes. */
-const CONFIRMED: ReadonlySet<Code> = new Set<Code>(["confirmation_exists"]);
-
-/**
- * A pupil's answer through their link: the birthdate, what of their name the site may show and the media consent,
- * under the labels of the wordings the page showed. A link that holds no more at the press ends as the link no longer
- * valid, one message for every cause; one confirmed since the page opened reaches the done page, saying that the
- * earlier choices stand.
- *
- * Done, the page forgets the link, as the privacy notice says of a mailed link once it is used, and leads on to the
- * confirmation's done page: the link's page, rendered again on the forgotten link, would title the tab and a reload as
- * a link no longer valid.
- */
 export const answerRegistrierung = action({
   lane: "public",
   name: "answerRegistrierung",

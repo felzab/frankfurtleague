@@ -1,14 +1,14 @@
-/**
- * E2E · an administrator's passkey, where no lower tier sees a passkey set up after the mailed code fail to sign in
- * alone. Desktop alone: Playwright's WebKit has no WebAuthn of its own, so a phone ceremony would test its stand-in.
- */
 import { expect } from "@playwright/test";
 
 import { test } from "../support/journey";
+import { PEOPLE } from "../support/madeUpLeague";
 import { ADMINISTRATION_LANDING, enrolPasskey, expectAccountPageOf, signInWithCode } from "../support/signIn";
 
-test("an administrator sets up a passkey after the mailed code, and signs in again with it alone", async ({ page, context, administrator }) => {
-  await signInWithCode(page, administrator);
+/** An administrator's grant, whose passkey this journey sets up. */
+const ADMINISTRATOR = PEOPLE.projects.desktop.administrator;
+
+test("an administrator sets up a passkey after the mailed code, and signs in again with it alone", async ({ page, context }) => {
+  await signInWithCode(page, ADMINISTRATOR);
   await enrolPasskey(page, context);
 
   // The session goes and the authenticator stays, as a person signing in again on the same device holds it.
@@ -22,5 +22,5 @@ test("an administrator sets up a passkey after the mailed code, and signs in aga
   // The Übersicht, where `enrolPasskey` lands the code-borne sign-in too.
   await expect(page).toHaveURL((url) => url.pathname === ADMINISTRATION_LANDING);
 
-  await expectAccountPageOf(page, administrator);
+  await expectAccountPageOf(page, ADMINISTRATOR);
 });

@@ -14,9 +14,8 @@ async function compiledGlobals(): Promise<Root> {
 }
 
 /**
- * A rule's selectors with every ancestor folded in: Tailwind emits nested CSS verbatim, a variant as a nested
- * `&[data-…]`. Split by postcss's `selectors`, since a comma inside `:is(…)` or escaped in a class name, as
- * `var(…,1)` is, is no separator.
+ * Ancestors fold in, since Tailwind emits a variant as a nested `&[data-…]`, and postcss's `selectors` splits, since a
+ * comma inside `:is(…)` or escaped in a class name, as `var(…,1)` is, is no separator.
  */
 function selectorsOf(rule: Rule): string[] {
   const chain: Rule[] = [];
@@ -33,7 +32,6 @@ function selectorsOf(rule: Rule): string[] {
   );
 }
 
-/** What `root` declares for one class, each declaration with the selector it stands under. */
 function declared(root: Root, name: string, prop: string): { selector: string; value: string }[] {
   const found: { selector: string; value: string }[] = [];
   root.walkRules((rule) => {

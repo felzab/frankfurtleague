@@ -1,3 +1,6 @@
+import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
+
 import { cardSurface } from "./cardStyles";
 import { ClassicPage, ClassicTitle } from "./ClassicPage";
 import { Icon } from "./Icon";
@@ -12,9 +15,8 @@ import type { ChipProps } from "./Chip";
 import type { IconName } from "./Icon";
 import type { RailPageHead } from "./RailFrame";
 
-// The status card in both frames and its classic page, apart from the rail page in `StatusPage.tsx`: what imports this
-// module never reaches the rail frame, and the root error and not-found boundaries, which every route loads, and a
-// client run that ends inside a rail page import it.
+// This module never imports the rail page, since the root error and not-found boundaries, which every route loads,
+// import it and would ship the rail frame's client code everywhere.
 
 /**
  * What the end says at a glance, in the hues a chip names: done, a fact, a link or a page that is no more, a failure
@@ -29,6 +31,12 @@ const GLYPH: Readonly<Record<StatusTone, IconName>> = { success: "done", info: "
  * words may carry, since a retry is a function, which React cannot send from the server.
  */
 export type WayOn = { label: Copy; href: Route };
+
+/** The start page's way on. */
+export const TO_HOME = { label: COPY.shared.end.toHome, href: ROUTES.home.path() } as const satisfies WayOn;
+
+/** The way on from a mailed page to Konto's Anmeldung, where a change is started again and the deletion asked for. */
+export const TO_ACCOUNT = { label: COPY.shared.end.toAccount, href: ROUTES.accountSignIn.path() } as const satisfies WayOn;
 
 /**
  * An error card's act: the `retry` Next hands its boundary, which draws the failed part again in place. Its label is
@@ -129,11 +137,10 @@ export function StatusCardBody({
 }
 
 /**
- * A rail frame's card. A page with a name of its own keeps that name in the strip and its card carries the end's
- * title, as the referee's Spielbericht for a match with no date says „Termin offen“; a boundary with no page of its
- * own, the not-found and the error page, has its title in the strip, and its card holds no second one.
+ * A rail frame's card, carrying the end's title where the page keeps a name of its own in the strip, and none where
+ * the strip says it.
  */
-export type RailCard = Omit<StatusCardProps, "title"> & { title?: Copy };
+export type RailCard = Omit<StatusCardProps, "title" | "sentence"> & { title?: Copy };
 
 /** The card in a rail page, under the strip's title: the end's own title where the strip names the page instead. */
 export function RailCardBody({ card: { tone, next, quiet, title }, scope }: { card: RailCard; scope: RailPageHead["scope"] }) {
@@ -147,10 +154,7 @@ export function RailCardBody({ card: { tone, next, quiet, title }, scope }: { ca
   );
 }
 
-/**
- * The status template in the classic frame: not found, an error, and the end of every process a link or a form
- * finishes, plainly said, the card carrying the page's title. The rail frames' form is `StatusPage`.
- */
+/** The status template in the classic frame, the card carrying the page's title. */
 export function ClassicStatusPage({ tone, title, sentence, next, quiet }: StatusCardProps) {
   return (
     <ClassicPage width="card">

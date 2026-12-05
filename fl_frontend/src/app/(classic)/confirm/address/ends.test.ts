@@ -9,15 +9,11 @@ import type { FLAddressChangeWay } from "@/core/generated/client/types";
 
 const WORDS = SERVER_COPY.addressChange;
 
-/** The query the done page is handed for `address`, as Next hands it. */
 const queryOf = (address: string) => Promise.resolve(Object.fromEntries(new URL(address, "http://localhost:3000").searchParams));
 
 const WAYS: FLAddressChangeWay[] = ["account", "waiting_period"];
 
-/**
- * Every done address an answer or the stop leads to, with the title its end reads. Only a change that waits carries its
- * way in the address, so only that row is drawn for each.
- */
+/** Only a change that waits carries its way in the address, so only that row is drawn for each way. */
 const ADDRESSES = [
   { address: doneAt("previous", "confirmed", null, "account"), title: WORDS.previous.confirmed },
   { address: doneAt("previous", "declined", null, "account"), title: WORDS.declined },

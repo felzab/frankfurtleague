@@ -14,7 +14,7 @@ import type {
 } from "@/core/generated/client/types";
 
 /**
- * `null` where no season holds the id. Each filter is an argument of its own, so one render pass's three readers of the
+ * `null` where no season holds the id, each filter an argument of its own so one render pass's three readers of the
  * page share the read.
  */
 export const getTeamsAdmin = cache(
@@ -35,5 +35,7 @@ export const getTeamSaisonAdmin = cache(async (teamId: string, saisonId: string)
   runAdminRead(() => orMissing(teamsGetTeamSaisonAdmin(teamId, saisonId))),
 );
 
-export const getTeamOverview = (teamId: string, saisonId: string): Promise<FLTeamOverviewResponse> =>
-  runPersonRead(() => teamsGetTeamOverview(teamId, saisonId));
+/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
+export const getTeamOverview = cache(async (teamId: string, saisonId: string): Promise<FLTeamOverviewResponse> =>
+  runPersonRead(() => teamsGetTeamOverview(teamId, saisonId)),
+);

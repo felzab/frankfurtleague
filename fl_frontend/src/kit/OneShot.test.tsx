@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { IDEMPOTENCY_KEY_FIELD } from "@/core/idempotencyKey";
@@ -38,10 +38,6 @@ beforeEach(() => {
     reset: () => undefined,
     remove: () => undefined,
   });
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 const REFUSED: ActionAnswer<EndState> = { ok: false, reason: COPY.shared.failure.tooManyAttempts };
@@ -177,5 +173,7 @@ describe("a one-shot form's end", () => {
 
     const title = await screen.findByRole("heading", { name: end.title });
     expect(document.activeElement).toBe(title);
+    // Out of the tab order, and under the kit's focus look rather than the browser's own ring.
+    expect([title.tabIndex, title.getAttribute("data-kit-focus")]).toStrictEqual([-1, ""]);
   });
 });

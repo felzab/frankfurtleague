@@ -9,21 +9,17 @@ import type { FLActionLogByOptionsResponse, FLActionLogFilterPayload, FLActionLo
 import type { ListMore, ListSearch } from "@/kit/ListTable";
 import type { TableBody } from "@/kit/Table";
 
-/** What the backend answers the log's read with: a page of it, or a failure. */
 const state = { answer: null as unknown };
 
 // A server function, which the page hands the list's „Mehr laden“ and a client reaches over the network: no case presses it.
 vi.mock("@/features/action-log/actions", () => ({ loadActionLog: () => Promise.resolve({ ok: true, value: { rows: [], cursor: null } }) }));
 
-/** Who the log holds, which the „Wer“ filter offers. */
 const HELD: FLActionLogByOptionsResponse = { by_options: ["anna@example.net", "system"] };
 
-// The log's read and its options', through the real guard, query and generated call.
 const backend = serveBackend(({ method, path }) => {
   if (method === "GET" && path === "/action_log/by_options") return HELD;
   return method === "POST" && path === "/action_log/view" ? state.answer : undefined;
 });
-// An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
 const { default: ActionLogPage } = await import("./page");
@@ -53,7 +49,6 @@ async function read(searchParams: Record<string, string | string[]>) {
   return { ...content, search: page.props.list.search };
 }
 
-/** The filters each read of the log posted, in the order the page sent them. */
 const askedFor = () => backend.sent.flatMap(({ path, body }) => (path === "/action_log/view" ? [body as FLActionLogFilterPayload] : []));
 
 describe("the Protokoll's reads", () => {

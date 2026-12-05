@@ -1115,7 +1115,7 @@ export const getIdentityGetErasureViewUrl = () => {
 /**
  * Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.
  *
- * It is refused as that erasure is, and leaves out of `address_change` a grant holder's change this administrator may not see.
+ * It is refused as that erasure is, a grant holder's pending change naming the address included.
  * @summary Count what an erasure of an address would remove
  */
 export const identityGetErasureView = async (
@@ -1555,7 +1555,7 @@ export const getSaisonsGetSaisonsAdminUrl = () => {
 };
 
 /**
- * Every season, the `future` ones included, each with its start, play and decision states and its counts.
+ * Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
  *
  * `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
  * now, or null.
@@ -2462,8 +2462,7 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
  * afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
  * what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
  * again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
- * report, with every party the change would mail about any fixture it writes, at the save or at the next pass, and
- * the later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * report, with the later results it would delete, which the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (

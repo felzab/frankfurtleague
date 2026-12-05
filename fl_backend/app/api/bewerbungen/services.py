@@ -1151,7 +1151,6 @@ def bewerbung_list_row(
         "expected_kader": row["kader"]["expected_size"],
         "wunschgegner": row.get("wunschgegner"),
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
-        "people": len(KONTAKT_SEATS) - (1 if row["kontakte"].get("trainer_is_also") else 0),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
     }

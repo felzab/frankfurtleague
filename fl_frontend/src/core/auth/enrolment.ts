@@ -8,10 +8,6 @@ import type { DBTransactionAdapter } from "better-auth";
 import type { SignInRecords } from "../signInGate";
 import type { SessionStamps } from "./sessionStamps";
 
-// A ceiling nothing else supplies: one session that passed the assertion can enrol without limit. Five, because an
-// administrator carries several devices, and a second passkey enrolled in advance keeps recovery off the Atlas console.
-export const PASSKEY_LIMIT = 5;
-
 /**
  * A barred address enrols nothing, whatever it holds: its session is one a ban's ending missed or a
  * mint raced, and a passkey would outlive both.
@@ -29,9 +25,8 @@ export function refuseWithoutGrant(signIn: SignInRecords): void {
 }
 
 /**
- * The gate's answer for the caller, read in the registration's before hook and when that read was sent, carried on
- * the endpoint's context into its transaction, where the mint of a set-up that signs in asks the gate of it rather
- * than make a backend round trip holding the transaction open.
+ * The gate's answer read in the registration's before hook, and when it was sent, carried into the transaction so the
+ * mint asks it rather than hold the transaction open over a backend round trip.
  */
 export type EnrolmentRead = {
   readonly userId: string;
@@ -50,13 +45,8 @@ export function carriedEnrolmentRead(ctx: object | undefined, userId: string): E
 }
 
 /**
- * Every condition an enrolment meets past the library's `freshAge`, on both arms: the plugin gates its two
- * registration endpoints on that and on nothing else. The touch is judged as of `touchAt`, now where it is
- * `undefined`: the options request judges it now, and the verify call as of that ceremony's options, so the browser's
- * own prompt, a cross-device one by QR code among them, never runs the touch's window down. What bounds the prompt is
- * the library's `freshAge`, which holds the verify call to the session's creation (`FRESH_SIGN_IN_SECONDS`): after a
- * touch, whose options fall inside `PASSKEY_TOUCH_SECONDS`, that leaves the prompt the difference of the two at least,
- * and a prompt running past it is refused as a sign-in too old.
+ * Every condition an enrolment meets past the library's `freshAge`, which alone bounds the browser's prompt: the touch is
+ * judged as of `touchAt`, when the ceremony's options were issued, so a slow prompt never runs its window down.
  */
 export async function refuseEnrolment(
   adapter: DBTransactionAdapter,
@@ -73,5 +63,4 @@ export async function refuseEnrolment(
   // An administrator's first passkey is added on a fresh sign-in by either factor, their mailed code among them; every
   // later one by the passkey touch alone, or a stolen mailbox would put its own authenticator beside the holder's.
   if (held > 0 && !isPasskeyTouch(caller, touchAt)) throw APIError.fromStatus("NOT_FOUND");
-  if (held >= PASSKEY_LIMIT) throw APIError.fromStatus("NOT_FOUND");
 }

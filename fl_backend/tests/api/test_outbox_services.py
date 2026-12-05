@@ -49,7 +49,7 @@ MAIL = OwedMail(
 SAISON_ID = "2026"
 OWN, OPPONENT = ObjectId("6890a1b2c3d4e5f607f40001"), ObjectId("6890a1b2c3d4e5f607f40002")
 SEATED = {"trainer": {"email": "theo@beispielschule.example.org", "einwilligung": {"confirmed_at": "2026-03-01"}}}
-# Ahead of the fixtures below, so an exit read then still owes their notices.
+# Ahead of the first fixture below, so an exit read then still owes its notice, and past the second's kick-off.
 AUSTRITT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
 
 
@@ -82,6 +82,18 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
     assert [mail.team for mail in owed] == [FLOutboxTeam(saison_id=SAISON_ID, team_id=OWN)] * 2
     # The Austritt notice names the opponent it goes to, never the departed club its reference names.
     assert notice.team == FLOutboxTeam(saison_id=SAISON_ID, team_id=OPPONENT)
+
+
+def test_an_austritt_after_kick_off_tells_the_opponent_nothing_of_that_spiel():
+    """A match kicked off, its result not yet in, is no slot to come: the opponent would be told of a match already played."""
+
+    spiel = {"team1": {"team_id": OWN}, "team2": {"team_id": OPPONENT}, "date": "2026-04-18", "time": "10:00:00", "ergebnis": None}
+    junctions = {
+        OWN: {"_id": ObjectId(), "team_id": OWN, "name": "Adler", "kontakte": SEATED},
+        OPPONENT: {"_id": ObjectId(), "team_id": OPPONENT, "name": "Bieber", "kontakte": SEATED},
+    }
+
+    assert austritt_notices_of(saison_id=SAISON_ID, team_id=OWN, spiele=[spiel], junctions=junctions, now=AUSTRITT_READ) == {}
 
 
 def run_for(instant: datetime) -> timedelta:

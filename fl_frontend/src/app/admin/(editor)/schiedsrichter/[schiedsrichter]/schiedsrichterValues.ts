@@ -1,9 +1,6 @@
 import type { FLSchiedsrichterAdmin } from "@/core/generated/client/types";
 
-/**
- * What the referee editor's fields hold: the name and the school, the address and the phone, and the fee, each as
- * the text typed, an absent value an empty box, which the save reads as the write's own types.
- */
+/** Each box's text, an absent value an empty string, which the save reads back as the write's own types. */
 export type SchiedsrichterValues = {
   name: string;
   schule: string;
@@ -12,12 +9,12 @@ export type SchiedsrichterValues = {
   default_payment: string;
 };
 
-export function valuesOf(referee: FLSchiedsrichterAdmin): SchiedsrichterValues {
+export function valuesOf(schiedsrichter: FLSchiedsrichterAdmin): SchiedsrichterValues {
   return {
-    name: referee.name,
-    schule: referee.schule ?? "",
-    email: referee.kontakt.email,
-    phone: referee.kontakt.phone ?? "",
-    default_payment: String(referee.default_payment),
+    name: schiedsrichter.name,
+    schule: schiedsrichter.schule ?? "",
+    email: schiedsrichter.kontakt.email,
+    phone: schiedsrichter.kontakt.phone ?? "",
+    default_payment: String(schiedsrichter.default_payment),
   };
 }

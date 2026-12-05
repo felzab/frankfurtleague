@@ -5,298 +5,165 @@
 A Next.js application on the App Router, with React and Tailwind. It is both the website and, in
 effect, the system's application server: **no browser reaches FastAPI for application data**. Every
 application read is a server-side fetch made from this container, which is why the page caching and
-its invalidation live here rather than in the backend.
+its invalidation live here rather than in the backend. This page maps the folders and the rules that
+cut across them, each beside the file or the lint that holds it.
 
 ## How it is organised
 
-| Folder                   | Holds                                                                                                                                                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`               | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                                                                     |
-| `src/kit/`               | The design system's components, built on React Aria Components                                                                                                                                              |
-| `src/core/`              | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module                                                 |
-| `src/shared/`            | What a rendered page is built from beside the kit: hooks and utilities                                                                                                                                      |
-| `src/features/<domain>/` | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                                                                             |
-| `src/proxy.ts`           | The request proxy in front of every signed-in area                                                                                                                                                          |
-| `src/test-support/`      | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                                                                            |
-| `e2e/`                   | The Playwright journeys against the end-to-end stack, both browser projects' at its top and one project's under `desktop/`, `phone/` or `first-pass/`; and `support/`, the fixtures and helpers they import |
+| Folder                                                                     | Holds                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                                 | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                     |
+| `src/kit/`                                                                 | The design system's components, built on React Aria Components                                                                                              |
+| `src/core/`                                                                | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module |
+| `src/shared/`                                                              | What a rendered page is built from beside the kit: hooks and utilities                                                                                      |
+| `src/features/<domain>/`                                                   | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                             |
+| `src/proxy.ts`                                                             | The request proxy in front of every signed-in area                                                                                                          |
+| `src/instrumentation.ts`, `src/instrumentationNode.ts`, `src/scheduler.ts` | The server's start: the environment's gate and the background passes                                                                                        |
+| `src/test-support/`                                                        | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                            |
+| `e2e/`                                                                     | The Playwright journeys: both browser projects' at its top, one project's under `desktop/`, `phone/` or `first-pass/`, and `support/`, what they import     |
 
 **Routes are thin**: a page fetches, then hands off. A write with a single page sits beside that
-page's route, in one module per act or per record's acts (`saveSpieler.ts` beside its editor,
-`kaderRowActs.ts` beside a team's Kader). A write with callers in more than one route folder lives
-in its slice, since no route folder is its home, and the boxes its form posts move with it
-(`features/spielorte/SpielortFields.tsx` beside `createSpielort.ts`). Every administration and
-person read lives in a slice's `queries.ts`, even where one route alone calls it. A slice holds only
-the modules it needs:
+page's route (`saveSpieler.ts` beside its editor), and one with callers in more than one route
+folder in its slice, with the boxes its form posts (`features/spielorte/`). Every administration and
+person read lives in a slice's `queries.ts`. A slice holds only the modules it needs:
 
 - `queries.ts` for reads;
-- `mutations.ts` for a write that shapes its arguments before the generated client sends them, where
-  a write passing them through calls the generated client itself;
-- `actions.ts` or an act's own module for its server actions, such as
-  `features/spiele/saveSpiel.ts`, which the match editor and a season Übersicht's appointment dialog
-  call;
-- `personActions.ts` for those a signed-in person's own pages call;
-- `schemas.ts` for its Zod schemas.
+- `actions.ts` or an act's own module, such as `features/spiele/saveSpiel.ts`, for its actions;
+- `schemas.ts` for its Zod schemas;
+- `sweep.ts` for its hourly pass.
 
-No module states what a form's boxes take. Each box's rule is read off the input its action's lane
-declares: whether it may stay empty, its length, the patterns its text meets and its figure's bounds
-(`fl_frontend/src/core/boxRules.ts`). `boxRulesOf(action)` hands the rules to the form as plain data
-on the server, so no schema reaches a client bundle. The form holds them, and each kit field reads
-its own by its `name`; an editor adds the boxes its draft needs filled once another holds a value,
-by the `requiredOf` its save judges the draft with. A form outside an editor posts such a box under
-its `name` only while it is asked, and its lane judges it absent or valid rather than empty or
-valid, so the derived rule requires it wherever it stands
-(`fl_frontend/src/features/bewerbungen/acceptBewerbung.ts`).
-
-**Imports run one way.** `src/core/` imports neither `src/shared/` nor `src/features/`,
-`src/shared/` does not import `src/features/`, and `src/kit/` imports neither `src/features/` nor
-`src/app/`; ESLint refuses all three (`fl_frontend/eslint.config.mjs`). Which of the two folders a
-module belongs in, that rule does not decide: `src/core/` is what the server process is and what
-every surface needs before a page exists, and `src/shared/` is what a rendered page is built from. A
-module some `src/core/` module imports belongs in `src/core/`, and one importing anything from
-`src/shared/` cannot sit there. Exports are named and no folder has a barrel file.
+**Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports
+neither `src/shared/` nor `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
+`src/features/` nor `src/app/`. A module some `src/core/` module imports belongs in `src/core/`.
+Exports are named and no folder has a barrel file.
 
 ## Data flow
 
-**Reads are cached with `"use cache"`, and a write is a server action.** Every server action is
-built by `fl_frontend/src/core/action.ts :: action`. It runs its lane's guard (the administrator's,
-a person's record or account, or the bot check), strips and parses the input against the generated
-schema, and answers the kit's `ActionAnswer`, the backend's refusal code with it. The lint rule
-`fl/server-action` (`fl_frontend/eslint-rules/server-action.mjs`) refuses an action built any other
-way. Every cached scope carries one tag, `fl_frontend/src/core/siteCache.ts :: SITE_CACHE_TAG`, so
-no write names the reads it moves. The builder clears it at the end of an action exactly when the
-action's body sent a backend write that may have landed, on every lane. A clean answer, and every
-answer on a person's lane or the administrator's, clears it with `updateTag`, which renders the page
-again in the same response, so a failed save shows whether it landed. A public form whose answer
-failed expires the tag with `revalidateTag` and an `expire` of a few seconds, which renders nothing
-again: the form keeps its typed values and its replay key, so a second press repeats the first
-rather than writing again. `{ expire: 0 }` would render the page again as `updateTag` does. The
-builder reads the count `fl_frontend/src/core/api.ts :: dispatchRequest` keeps: each write is
-counted before it is sent, since a write whose answer is lost may have landed, and taken back once
-its answer is a 4xx carrying a code, the backend's refusal of it. A 5xx keeps the count, since the
-server may fail after its commit, and a write that may stand answers one, `unknown_outcome` with
-a 500. An action whose body sent no such write carries only its answer and renders no page again;
-one that changes state outside the cache, the sign-in store's, calls `refresh()` itself. A write
-behind the response clears nothing, so no league write moves there. The league's reads keep Next's
-`minutes` lifetime. **The administration's reads are not cached**: each runs through
+**Reads are cached with `"use cache"`, and a write is a server action** built by
+`fl_frontend/src/core/action.ts :: action`, as `fl_frontend/eslint-rules/server-action.mjs` holds.
+Every cached scope carries the one tag `fl_frontend/src/core/siteCache.ts :: SITE_CACHE_TAG`, so no
+write names the reads it moves, and the builder clears it after an action whose body sent a backend
+write that may have landed. **The administration's reads are not cached**: each runs through
 `fl_frontend/src/shared/utils/adminRead.ts :: runAdminRead`, which judges the session first.
 
 **A change no save makes, a background pass's or an edit made straight in MongoDB, is served stale
 for at most the `minutes` lifetime**: the clear lives in the spines, and nothing clears the tag from
 outside a request ([`../ops/runbooks.md`](../ops/runbooks.md#20-after-a-hand-edit-in-mongodb)).
 
-**The backend's contract is generated** into `fl_frontend/src/core/generated/` from
-`fl_backend/openapi.json` by `fl_frontend/orval.config.ts`: the wire types, one SDK function per
-operation sent through `fl_frontend/src/core/transport.ts` with the key tier its `security` names,
-and Zod schemas for request bodies and path parameters alone. The Zod module opens with
-`import 'server-only'`, and the SDK is server-only through the transport it imports, so no client
-component can send a call. The types module holds only the document's types and value lists, which a
-client component imports like any other module. A change to the backend's routes or models
-regenerates both with `pnpm run contract` in `fl_frontend`, which exports the document and then runs
-Orval, and what moves is committed. The gate's db scope generates both into a scratch folder beside
-the tree and fails a tree where either is stale. Each path parameter is percent-encoded where its
-generated URL is built (Orval's `urlEncodeParameters`), so no call site encodes its own. An answer
-is typed by the generated types and parsed nowhere. A form's action judges its input on the server
-through `fl_frontend/src/core/action.ts` with the generated Zod schema, or a draft built from its
-fields. A value list in any slice is the generated value, as in `z.enum(FLSaisonStatus)` or
-`Object.values(FLSpielerStufe)`, never a copy.
+**The backend's contract is generated** from `fl_backend/openapi.json` by
+`fl_frontend/orval.config.ts`, its client server-only. `pnpm run contract` in `fl_frontend`
+regenerates it after a change to the backend's routes or models, and the gate's db scope fails a
+tree where it is stale. A value list is the generated value, never a copy.
 
-**Every form a person sends is `fl_frontend/src/kit/HeldForm.tsx`**, a dialog's included, and both
-passes end there alike. The browser's pass judges every box on the press and shows every fault at
-once, sending nothing while one stands. The server's answer stands on each box by the box's `name`,
-through React Aria's `validationErrors`, until that box changes or the next press. A press ends
-every served fault still standing, so none holds a press back and the server judges what each press
-sends. After either, the focus goes to the first faulted box by React Aria's own report, which
-reaches a date's segments and a select's button. An answer judges only the boxes it names, once, and
-a fault no box holds, such as a list's own, stands on the part that shows it, the focus staying on
-the press. ESLint holds it (`fl_frontend/eslint.config.mjs`).
+**Every form a person sends is `fl_frontend/src/kit/HeldForm.tsx`**, a dialog's included, which
+ESLint holds. Each box's rule is read off the input its action's lane declares and handed to the
+form as plain data (`fl_frontend/src/core/boxRules.ts`), so no schema reaches a client bundle.
+
+**A page a mail opens answers a refusal naming an end with one of its end states, never
+`failure.stale`** (`fl_frontend/src/kit/MailedPage.tsx :: MailedState`). Where an answer stands, the
+first press forgot the link in that browser, so the page read again would show the link no longer
+valid rather than the end. Its action catches each such code, and what the code says decides the
+end:
+
+- the link spent or lapsed: the link no longer valid, whatever stands behind it, since the code is
+  about the link;
+- the end the press asked already holds: that end's done page, a confirmation's adding that the
+  earlier choices stand, since the record keeps the first press's choices;
+- another end stands: the link opened again, naming that end;
+- some end stands, without naming which: the link's view, read after the refusal, decides, as the
+  end asked where it shows that end, as another end where it shows another, and as the link no
+  longer valid where it shows none.
+
+The address change's answer reaches the link no longer valid on every refusal, so its link tells its
+holder nothing of who holds an address. A press reaching its own act's end, or the link opened
+again, forgets the link in that browser, as the privacy notice says of a link once used; one
+reaching any other end leaves the link's cookie to lapse within its hour, since that press used
+nothing the link holds.
 
 ## Rendering
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
-share**, never in a page. They are the session reads
-(`fl_frontend/src/core/auth/session.ts :: readRequestSession` and the sign-in landing's),
-`fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which every admin, person and uncached
-public read passes, and each component that reaches a `"use cache"` read or the clock before the URL
-or any of those. This looks like it defeats static rendering and is deliberate. The Docker builder
-stage has no reachable backend or sign-in store, so a page that tried to prerender its data would
-fail the image build, and a prefetched shell carries nothing a read past the wait decides. A
-`"use cache"` body may not call it, so the wait stands at its caller.
+share**. They are the session reads (`fl_frontend/src/core/auth/session.ts :: readRequestSession`
+and the sign-in landing's), `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which
+every admin, person and uncached public read passes, and each component that reaches a `"use cache"`
+read or the clock before the URL or any of those. This looks like it defeats static rendering and is
+deliberate. The Docker builder stage has no reachable backend or sign-in store, so a page that tried
+to prerender its data would fail the image build, and a prefetched shell carries nothing a read past
+the wait decides. A `"use cache"` body may not call it, so the wait stands at its caller.
 
-**Every page arrives whole**: no `Suspense` boundary stands anywhere in the tree, so no part of a
-page waits behind a placeholder of its own. A placeholder costs more than the read it stands for,
-since React holds a boundary's reveal for 300 ms after the last one, and a page fade holds every
-commit until it ends.
+**Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
+`next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
+more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last
+one (`FALLBACK_THROTTLE_MS` in `react-reconciler`'s work loop). A browser honouring the root
+layout's `expect` link paints a page opened by address once its body is parsed
+(`fl_frontend/src/app/layout.tsx`). By
+[MDN's compatibility data](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel#expect),
+those are Chrome and Edge from 124, Safari from 18.2 and Firefox from 162. An older browser paints
+the page as it parses it, so a list's columns that take their width from their rows
+(`fl_frontend/src/kit/Table.tsx`) settle as the rows arrive. Where the element the link expects
+never comes, the end of parsing lifts the block.
 
-- Lint refuses `Suspense`, `next/dynamic` and any route's `loading.tsx` in production code.
-- A page opened by address, by a reload or by a typed address, is one document, which the server
-  sends once the whole page is rendered and the browser paints once its body is parsed. The root
-  layout's `rel="expect"` link holds that paint, and its `instant = false` lifts the build's check
-  of an empty prerendered shell (`fl_frontend/src/app/layout.tsx`).
-- A page that finds nothing, is refused or throws while the server renders it arrives as Next's bare
-  error document, whose body is empty until the page's code draws the segment's not-found or error
-  page. Its ground follows the device's colour scheme rather than the chosen theme, so a visitor who
-  chose the dark theme on a light device sees a white ground first
-  (`fl_frontend/src/app/layout.tsx :: viewport`).
-- A failure above every boundary draws `fl_frontend/src/app/global-error.tsx` in place of the root
-  layout.
-- A client navigation keeps the page it leaves until the next one is complete
-  (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). The page fade runs once, between two finished
-  pages.
+**A client navigation keeps the page it leaves until the next one is complete**
+(`fl_frontend/src/kit/WholePage.tsx :: WholePages`). Every navigating control goes through
+`WholePage.tsx :: NavigationLink`, the one reader of `next/link`, which lint holds, or
+`useNavigate`, so the address a navigation goes to is one fact every pending sign reads.
 
-**One fact says a navigation is under way**: the address it goes to, which
-`fl_frontend/src/kit/WholePage.tsx :: WholePages`, placed around every route by the root layout,
-sets as optimistic state inside the navigation's own transition, so it ends in the render that
-commits the page. Every navigating control feeds it through `WholePage.tsx :: NavigationLink`, the
-one reader of `next/link`, which lint holds, or `useNavigate` for a control navigating on its own
-press.
-
-- Each frame places one `NavigationBar` at the top of its page area. It shows once a navigation has
-  been pending 200 ms and goes at the commit; it is a visual sign alone.
-- At the press, every list of links marks the entry the navigation goes to (`usePressed`), and a
-  filter shows its new choice (`usePendingQuery`).
-- While a navigation to another path is pending, the page's content, inside each frame's
-  `PageContent`, is `inert`; the frame stays pressable, and a navigation staying on the path leaves
-  the page live.
-- `NavigationLink` never prefetches the sign-in, which the proxy's matcher skips on a prefetch.
-- While an editor holds unsaved changes (`fl_frontend/src/kit/LeaveGuard.tsx :: useHoldLeave`), a
-  press of a `NavigationLink` leaving its page asks the rail frame's one discard question first, and
-  navigates only once the person discards them. A press with a modifier key never reaches
-  `onNavigate`, so a new tab is never asked; the browser's own back is not asked either, and the
-  draft it leaves stays only while Next keeps the page.
-- Which forms ask before typed input is dropped follows the form. An editor's draft asks on each of
-  its frame's ways out and on a reload or a closed tab (`useUnsavedChangesWarning`). An open dialog
-  asks on its own ways out, Escape and „Zurück“, and not on unload. A long public form, the
-  Bewerbung, asks the browser on unload alone. A short form asks nothing.
+**Whether a form asks before its typed input is dropped follows the form.** An editor's draft asks
+on each of its frame's ways out (`fl_frontend/src/kit/LeaveGuard.tsx`) and on a reload or a closed
+tab (`fl_frontend/src/kit/useUnsavedChangesWarning.ts`). An open dialog asks on Escape and „Zurück“
+(`fl_frontend/src/kit/Dialog.tsx`). The Bewerbung asks on unload alone, a short form never.
 
 **A frame's part that differs by page reads the address on the client**, never a route group's
-layout. A layout stays mounted across a navigation, so only a client component reading `usePathname`
-draws the page it now stands over. The server renders that component with the request's path, so the
-part stands right before the page hydrates.
-
-- The phone's band holds „‹ Zurück“ in the logo's place where the page's route declares the page it
-  belongs to (`fl_frontend/src/core/routes.ts :: RouteEntry`), or where the page stands under an
-  `(editor)` folder below the frame's layout, a route group `useSelectedLayoutSegments` names
-  (`fl_frontend/src/kit/FrameNav.tsx :: BandStart`).
-- The lint allows the editor template under an `(editor)` folder alone, so every editor's band leads
-  back to its list (`fl_frontend/eslint.config.mjs`).
+layout, since a layout stays mounted across a navigation (`fl_frontend/src/kit/FrameNav.tsx`). The
+lint allows the editor template under an `(editor)` folder alone, so every editor's band leads back
+to its list.
 
 ## Styling and copy
 
-Tailwind v4, configured in CSS: `src/app/globals.css` and the design tokens in `src/app/tokens.css`.
-`browserslist` in `fl_frontend/package.json` is Tailwind's own support matrix, since the stylesheet
-uses `oklch()`, `color-mix()` and `@property`; it does not govern Next's own polyfills. An act
-behind the passkey touch sets a floor of its own, Safari 17.4 and iOS and iPadOS 17.4, and older
-versions are not supported for it. Those are the first WebKit releases whose WebAuthn asks for no
-user activation (WebKit 271656@main), and an older one may lose a touch's prompt once a dry run's
-round trip has spent the press's activation (`fl_frontend/src/kit/usePasskeyTouch.ts`).
+Tailwind v4, configured in CSS (`src/app/globals.css`). `browserslist` in `fl_frontend/package.json`
+is Tailwind's own support matrix and does not govern Next's polyfills.
 
 **Consistency breaks a tie between two designs**: one value, declared once as a token in
-`src/app/tokens.css` and used everywhere, wins over a value that looks better in one place alone,
-since a value that changes from place to place reads as drift rather than as one design. An
-exception is allowed by name where the check holding the scale is, as the lint allows the one
-spacing class off it (`fl_frontend/eslint.config.mjs :: TOGGLE_OFFSET`), with its reason at the
-class that uses it.
+`src/app/tokens.css`, wins over a value that looks better in one place alone, which reads as drift.
+An exception is allowed by name where the check holding the scale is
+(`fl_frontend/eslint.config.mjs :: TOGGLE_OFFSET`).
 
 **A block chooses its form by a container query on its own box, never by the screen's width**,
-because the rail opens and closes under one viewport, so only the box says how much room a block
-has. Lists, tables and bordered boxes, match rows, card grids and folds among them, stack below
-`@2xl` and spread from it. A list of records is a table from `@2xl`, and below it each row stacks:
-the name with its chips, at most one `narrow` column beside them, one muted line under the name, and
-its side acts folded into one „⋯“ at the row's end. A column the stacked row leaves out keeps its
-fact where [a recurring job's pattern](copy.md#a-recurring-job-takes-its-fixed-pattern) says. A few
-blocks keep a form or a width of their own, each set in its file:
+because the rail opens and closes under one viewport. Lists, tables and bordered boxes stack below
+`@2xl` (`fl_frontend/src/kit/Table.tsx`), and a block keeping a form of its own sets it in its file.
+A frame, a classic page's own layout and a part answering a phone's touch switch by the screen at
+`lg` instead (`fl_frontend/src/kit/ClassicPage.tsx`).
 
-- the Tabelle, a `stack` table and a `prose` table (`fl_frontend/src/kit/Table.tsx`);
-- a card's act row, `Facts` and `LinkRows` (`fl_frontend/src/kit/cardStyles.ts`,
-  `fl_frontend/src/kit/Facts.tsx`, `fl_frontend/src/kit/LinkRows.tsx`);
-- the five match tiles, in one row from the form column's width
-  (`fl_frontend/src/kit/StatTiles.tsx`);
-- the K.-o.-Baum, whose cards hold plaques alone on a narrow tree and each side's name and the date
-  line on a wide one, by the tree's box, since a card's own width is the form's result
-  (`fl_frontend/src/kit/BracketTree.tsx`);
-- the organisers, in three columns where three entries fit, their longest name whole
-  (`fl_frontend/src/kit/Organisers.tsx`).
+**On a phone, a control is 40 px tall**, set by the coarse pointer (`pointer-coarse:h-10`, as in
+`fl_frontend/src/kit/Tabs.tsx`). That is less than Apple's 44 pt and Android's 48 dp, since the
+league's visitors are mostly young and a larger control reads as bulky.
 
-Two kinds of part switch by the screen at `lg` instead:
-
-- **A frame, and a classic page's own layout, which no block's box holds**: the frames' bands, rail
-  and footer, a classic page's spacing, the landing's hero beside the season card, the gaps between
-  the landing's sections, and a reading page's contents list beside its text
-  (`fl_frontend/src/kit/ClassicPage.tsx`, `fl_frontend/src/kit/LandingPage.tsx`,
-  `fl_frontend/src/kit/Prose.tsx`). Every block inside a landing section reads its own box, as on a
-  rail page.
-- **A part that answers a phone's touch rather than the room**: a form footer's acts stacking across
-  the width, the filters folding into a sheet, and a read page's acts. The screen tells the device,
-  and a box does not.
-
-A new block takes the box's rule unless it is one of these.
-
-**On a phone, a button or another control is 40 px tall**, set by the coarse pointer
-(`pointer-coarse:h-10`, as in `fl_frontend/src/kit/Tabs.tsx`). That is less than Apple's 44 pt and
-Android's 48 dp, since the league's visitors are mostly young and a larger control reads as bulky. A
-link the kit draws as a control (`fl_frontend/src/kit/Link.tsx :: frameLink`, a menu's entries) is
-40 px like one; a small text link, such as the footer's, keeps the height of its text. A list row
-answers the pointer the same way, 52 px tall with a mouse and 56 on a touch screen
-(`fl_frontend/src/kit/cardStyles.ts :: rowHeight`), and a school's tile 44 and 48.
-
-**Every string a visitor reads comes from the catalogue**, and the kit's text props refuse one typed
-into a page: [`copy.md`](copy.md) says where each string, date and number comes from and how it is
-written.
+**Every string a visitor reads comes from the catalogue**, and the lint refuses one typed into a
+page: [`copy.md`](copy.md) says where each string, date and number comes from and how it is written.
 
 ## Authentication and authorization
 
 Better Auth, with a six-digit code mailed to sign in and a passkey, which only an administrator sets
-up; the administration admits only a session a passkey signed in. **This is the one place the
-frontend touches MongoDB directly**: a separate `auth` database holding sessions and passkeys and no
-league data (`fl_frontend/src/core/authIndexes.ts :: MONGO_DB_NAME`, reached through
-`fl_frontend/src/core/db.ts :: signInStore`), because the library's adapter has no HTTP transport
-and sits on every authorization check. Application data goes through FastAPI without exception.
+up. **This is the one place the frontend touches MongoDB directly**: a separate `auth` database
+holding sessions and passkeys and no league data (`fl_frontend/src/core/db.ts :: signInStore`),
+because the library's adapter has no HTTP transport and sits on every authorization check.
 
-**Administration is a stored grant, read on every request.** A row of `grants` (`Berechtigung`)
-makes an address an administrator; the frontend reads it in the subject lookup
-(`fl_frontend/src/core/signInGate.ts :: lookUpSubject`), and the backend checks it again on every
-administration request. A backend that cannot answer admits nobody, and a revoked grant admits
-nothing from the next request on. Every admin server action opens on
-`fl_frontend/src/core/auth/guards.ts :: judgeAdminRequest`, through the builder's admin lane.
+**Administration is a stored grant, read on every request**, and admits only a session a passkey
+signed in (`fl_frontend/src/core/auth/guards.ts :: isAdminSession`); the backend checks the grant
+again on every administration request. An act on the passkey touch's fixed list runs for an
+administrator only on a passkey sign-in made seconds before
+(`fl_frontend/src/core/action.ts :: Touched`).
 
-**Route protection is layered.** `src/proxy.ts` turns away a page request to `/area`, `/admin` or
-`/account` carrying no session cookie before any read, as Next's and Better Auth's guidance has a
-proxy check. A server action posted there meets its own lane's guard instead, which answers on the
-form that the sign-in has ended, so the person keeps what they typed. The proxy sends a page load of
-`/signin` whose cookie names a stored session on to the sign-in's landing, which decides where that
-session goes. It sends a page load of `/signin/passkey` on to the landing too where the request
-holds no passkey step, asking `fl_frontend/src/core/auth/landing.ts :: getRequestPasskeyStep`, the
-page's own judgement, so the page never paints its frame only to redirect. Both carry the return
-address through the allowlist and judge nothing further. The session, its sign-in factor and the
-grant are judged where the data is read: no layout turns a session away, because Next renders a page
-whatever its layout decides.
-
-**A person's sign-in is managed on Konto, `/account` and its three pages**, whichever area they
-hold, and every frame's account menu links it. An act on the passkey touch's fixed list, a passkey's
-removal and the address change's start among them, runs for an administrator only on a passkey
-sign-in made seconds before (`fl_frontend/src/core/action.ts`, a lane's `passkey`); an address
-holding no grant passes it. The touch is always such an act's last step. The administrator presses
-the act, answers any dialog and presses the final button. That press runs the act's dry run where
-its lane declares one, asks the touch once the dry run passed, and then runs the act
-(`fl_frontend/src/kit/usePasskeyTouch.ts`). A lane whose typed input the server judges declares one
-(`fl_frontend/src/core/action.ts`, a lane's `dryRun`), so a refusal of that input stands on its
-field before any touch is asked, and nothing typed runs against the minute a touch lasts.
+**Route protection is layered**: `src/proxy.ts` turns away a page request to a signed-in area
+carrying no session cookie, and no layout turns a session away, because Next renders a page whatever
+its layout decides, so the session and the grant are judged where the data is read.
 
 ## Configuration and tests
 
-`fl_frontend/src/core/config.ts` validates the environment at startup with one Zod schema and hands
-each secret to the one module that may read it; a failure names the variables, never their values,
-and the process exits. Tests sit beside the module they test as `*.test.ts`, a `*.db.test.ts`
-needing the sign-in store's MongoDB; the scripts in `fl_frontend/package.json` run them.
-
-A unit test runs the real modules of `fl_frontend/src/` and fakes only the edges beneath them,
-through the helpers of `fl_frontend/src/test-support/`. The backend and every other host answer on a
-stub of the global `fetch` that sends nothing, the sign-in store is the library's own memory
-adapter, and Next's request-time functions are faked too. The lint
-(`fl_frontend/eslint-rules/no-own-module-double.mjs`) refuses a test's stand-in of any other module
-of ours, save the few that are nothing but their edge and a server function as a client calls it. A
-`*.production.test.ts` file runs under the `NODE_ENV` that `next build` inlines, so its cases run
-the branches a production build takes, such as the scheduler's start.
+`fl_frontend/src/core/config.ts` validates the environment at startup and hands each secret to the
+one module that may read it. A test sits beside its module as `*.test.ts`, or `*.db.test.ts` where
+it needs the sign-in store's MongoDB, and fakes only the edges beneath our modules
+(`fl_frontend/eslint-rules/no-own-module-double.mjs`).
 
 ## Read next
 

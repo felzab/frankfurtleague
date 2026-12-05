@@ -37,7 +37,6 @@ from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import (
     owe_the_austritt_notices_in_session,
     owe_the_told_notices_in_session,
-    pull_austritt_recipients,
     pull_told_spiele,
 )
 from app.api.spielbestaetigungen.services import changes_keyed_by_version
@@ -50,7 +49,7 @@ from app.api.teams.crud import (
     refuse_a_gruppe_move,
     write_the_team,
 )
-from app.api.teams.panel import FLAustrittRecipients, FLTeamSaisonAdminResponse
+from app.api.teams.panel import FLTeamSaisonAdminResponse
 from app.api.teams.schemas import (
     FLAustrittPayload,
     FLKontaktMint,
@@ -125,7 +124,6 @@ from app.core.dependencies import (
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
     SchiedsrichterCollection,
-    SchiedsrichterReadCollection,
     SnapshotSession,
     SpielbestaetigungenReadCollection,
     SpieleCollection,
@@ -306,11 +304,7 @@ async def get_team_saison_admin(
     spiele_collection: SpieleReadCollection,
     invitations_collection: InvitationsReadCollection,
     outbox_collection: OutboxReadCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    session: SnapshotSession,
     today: GermanDay,
-    germany_now: GermanyNow,
 ) -> FLTeamSaisonAdminResponse:
     """What the team editor shows in one read: the club, its row of the season, and what each act of the page would meet.
 
@@ -335,8 +329,7 @@ async def get_team_saison_admin(
         pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            # The seats, exits and names too, which judge and name whom an exit would mail.
-            projection=["team_id", "gruppe", "trikot_farbe", "name", "kontakte", "austritt"],
+            projection=["team_id", "gruppe", "trikot_farbe"],
         ),
         pull_whole_from_db(collection=saisons_collection, db_filter={"_id": {"$in": held_saison_ids}}, projection=["status"]),
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
@@ -358,23 +351,6 @@ async def get_team_saison_admin(
             ).skipped,
         )
 
-    austritt_recipients = (
-        []
-        if row_raw is None or row_raw.get("austritt") is not None
-        else await pull_austritt_recipients(
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            schiedsrichter_collection=schiedsrichter_collection,
-            saison_id=saison_id,
-            team_id=team_id,
-            start_date=str(saison_raw["start_date"]),
-            junctions={row["team_id"]: row for row in junctions},
-            now=germany_now,
-            session=session,
-        )
-    )
-
     return FLTeamSaisonAdminResponse(
         version=composite_version(team_raw, *([] if row_raw is None else [row_raw])),
         team=FLTeamRecord.model_validate(team_raw),
@@ -391,7 +367,6 @@ async def get_team_saison_admin(
         taken_trikot_farben=assigned_trikot_farben(stored=[row.get("trikot_farbe") for row in junctions if row["team_id"] != team_id]),
         retire_blocked_by=saison_blocking_retirement(held_saisons),
         link=link,
-        austritt_recipients=[FLAustrittRecipients(date=day, recipients=recipients) for day, recipients in austritt_recipients],
     )
 
 

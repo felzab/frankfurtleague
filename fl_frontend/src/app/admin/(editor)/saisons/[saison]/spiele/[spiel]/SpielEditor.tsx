@@ -4,8 +4,10 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
-import { adoptsBerichtOf, requiredOf, takesNoResult } from "@/features/spiele/spielValues";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
+import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
+import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -24,11 +26,10 @@ import { TextField } from "@/kit/TextField";
 import { TimeField } from "@/kit/TimeField";
 import { useEditor } from "@/kit/useEditor";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
-import type { Proposal, SpielValues } from "@/features/spiele/spielValues";
+import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
 import type { AnswerRow } from "@/kit/AnswerRows";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -37,44 +38,27 @@ import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { ScoreOutcome, ScoreSide } from "@/kit/ScoreRows";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { Route } from "next";
 
 const WORDS = ADMIN_COPY.spiel;
 const ORT = ADMIN_COPY.spielort;
 
-/** A club a knockout match's side may be given by hand, with its Kürzel; one the write would not field carries why. */
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
-/** The referee's proposal with the line saying it, „Laut Spielbericht 3:1“, beside „Übernehmen“. */
-export type Adoption = Proposal & { text: Copy };
+export type Adoption = ErgebnisVorschlag & { text: Copy };
 
-/** A record to book, a venue or a referee, and what the match pays them unless set otherwise. */
 type Booking = { option: Option; price: number };
 
-/** What the editor holds: the match's fields, and whether „Übernehmen“ was pressed. */
 type Draft = SpielValues & { adopting: boolean };
 
-/** What a save sends: the changes, and the report's version where the result was carried over from it. */
-type Sent = EditorSave<SpielValues> & { adoptsBericht: number | null };
+const toreCount = (text: string) => (text === "" ? null : Number(text));
 
-const goals = (text: string) => (text === "" ? null : Number(text));
-
-/**
- * The match editor: a knockout match's two clubs; the Ansetzung's day, time, venue and price, referee and fee; the
- * result, entered by a switch, a side per row, a shoot-out's column appearing by itself on level
- * knockout goals, and the referee's proposal carried over by „Übernehmen“; the note; the Sonderereignis, in a box of
- * its own; the report's goals and every party's answer, read-only; and last a link to each side's line-up, which its
- * own page saves. Saved together from the editor's bar; a save that would delete a later match's result the server
- * holds back with its question, which the bar asks. Until the season's start the result's switch and figures stand
- * locked and „Übernehmen“ is not offered, the write taking no result before it.
- */
 export function SpielEditor({
   title,
   chip,
   preview,
   record,
-  save,
   phase,
   begun,
   sides,
@@ -84,60 +68,48 @@ export function SpielEditor({
   schiedsrichter,
   sonderereignisse,
   rules,
-  report,
+  spielbericht,
   adoption,
   answers,
   aufstellungen,
-  createSpielort,
   spielortRules,
   closed,
   spielPage,
 }: {
   title: PageTitle;
-  /** The match's state after the title, as the league's „Spiele“ list shows it; absent for a match simply set. */
   chip?: ChipProps;
-  /** The line under the title: the match as it is stored, read on the server. */
   preview: Copy;
   record: EditorRecord<SpielValues>;
-  save: (sent: Sent) => Promise<ActionAnswer<number>>;
   phase: FLSaisonPhase;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;
-  /** Each side's club as stored, by its name and its plaque, `null` while the side is open. */
   sides: { team1: ScoreSide | null; team2: ScoreSide | null };
-  /** Where each side comes from in the bracket, in full, `null` where it follows nothing. */
   quellen: { team1: Copy | null; team2: Copy | null };
-  /** A knockout match's clubs to pick its sides from; `null` on a group match, whose sides the draw sets. */
+  /** `null` on a group match, whose sides the draw sets. */
   teams: readonly Team[] | null;
   spielorte: readonly Booking[];
   schiedsrichter: readonly Booking[];
-  /** „Keines“ first, then each event, an event this fixture cannot take disabled with its reason. */
   sonderereignisse: readonly Option[];
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** The report's goals as rows, read-only, none while no report stands. */
-  report: { head: TableHead; rows: readonly TableRow[] };
+  spielbericht: { head: TableHead; rows: readonly TableRow[] };
   adoption: Adoption | null;
-  /** Each party's answer about the match as it stands. */
   answers: readonly AnswerRow[];
-  /** A row per side whose line-up the match owes, leading to it, „Fehlt“ under it where none is stored, with its chip. */
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
-  createSpielort: (formData: FormData) => Promise<ActionAnswer>;
-  /** What the venue's create asks of its boxes, read on the server. */
+  /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
-  /** Why the match is closed read-only: its season has finished, and the write refuses every change to it. */
   closed?: Copy;
-  /** The match's public page, where the public may read its season: the strip's way there. */
+  /** Only where the public may read the match's season. */
   spielPage?: Route;
 }) {
   // A finished season's match takes no more goals or answers, so its empty lists say none was recorded, not „Noch keine“.
   const emptyKind = closed === undefined ? "none" : "unrecorded";
   // „Übernehmen“ pressed is one of the draft's changes, so it counts, holds the way back and goes with a discard like any
-  // field, even where the fields already hold the proposal; the save stamps the report with it.
+  // field, even where the fields already hold the proposal; the save stamps the report with it, by its version.
   const editor = useEditor<Draft>(
     { ...record, values: { ...record.values, adopting: false } },
     ({ changes: { adopting, ...changes }, ...change }) =>
-      save({ ...change, changes, adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }) }),
+      saveSpiel({ ...change, changes, adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }) }),
   );
   const { draft } = editor;
   const set = <Key extends keyof SpielValues & string>(key: Key, value: Draft[Key]) => {
@@ -166,31 +138,28 @@ export function SpielEditor({
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a no-show's is composed, and a match
   // called off or struck out carries none.
-  const resultShown = !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
-  const scored = resultShown && draft.hasResult;
+  const ergebnisShown = !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const scored = ergebnisShown && draft.hasErgebnis;
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
-  const resultLocked = !begun;
-  const locks: LockReason[] = resultLocked ? ["untilStart"] : [];
-  const shootOut = scored && admitsShootOut(phase, { tore: goals(draft.tore1) }, { tore: goals(draft.tore2) }, sonderereignis) && bothSides;
-  const shootOutTyped = draft.shootOut1 !== "" || draft.shootOut2 !== "";
+  const ergebnisLocked = !begun;
+  const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
+  const elfmeterschiessen =
+    scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
+  const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
-    record.values.hasResult && record.values.tore1 !== "" && record.values.tore2 !== ""
+    record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
           { team1: Number(record.values.tore1), team2: Number(record.values.tore2) },
-          record.values.shootOut1 === "" || record.values.shootOut2 === ""
+          record.values.elfmeterschiessen1 === "" || record.values.elfmeterschiessen2 === ""
             ? null
-            : { team1: Number(record.values.shootOut1), team2: Number(record.values.shootOut2) },
+            : { team1: Number(record.values.elfmeterschiessen1), team2: Number(record.values.elfmeterschiessen2) },
         )
       : null;
 
-  /**
-   * What the typed goals decide, after a shoot-out with its goals added: who wins and by what, or a draw; nothing
-   * while a figure the decision reads is missing.
-   */
-  const outcomeOf = (tore: readonly [string, string], shootOutGoals: readonly [string, string] | null): ScoreOutcome | null => {
-    if (tore.includes("") || shootOutGoals?.includes("") === true) return null;
+  const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
+    if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
     const scored = { team1: Number(tore[0]), team2: Number(tore[1]) };
-    const added = shootOutGoals === null ? null : { team1: Number(shootOutGoals[0]), team2: Number(shootOutGoals[1]) };
+    const added = elfmeterschiessenTore === null ? null : { team1: Number(elfmeterschiessenTore[0]), team2: Number(elfmeterschiessenTore[1]) };
     return scoreOutcome(scored, added, sideNames);
   };
 
@@ -226,7 +195,7 @@ export function SpielEditor({
           ),
         };
   // Last, each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
-  const lineups =
+  const aufstellungSection =
     aufstellungen.length === 0
       ? []
       : [
@@ -246,7 +215,7 @@ export function SpielEditor({
           },
         ];
   const framed = (rest: readonly [EditorPart, ...EditorPart[]]): readonly [EditorPart, ...EditorPart[]] =>
-    begegnung === null ? [...rest, ...lineups] : [begegnung, ...rest, ...lineups];
+    begegnung === null ? [...rest, ...aufstellungSection] : [begegnung, ...rest, ...aufstellungSection];
 
   return (
     <EditorPage
@@ -255,8 +224,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      // A booking's money beside it, an entered result's goals, and a shoot-out's two figures once either is typed.
-      requiredOf={(values) => requiredOf({ ...values, hasResult: draft.hasResult, sonderereignis }, phase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -282,7 +250,7 @@ export function SpielEditor({
                 />
               </FieldPair>
               <ComboBox
-                label={ORT.object}
+                label={COPY.spielplan.fact.spielort}
                 name="spielort"
                 options={spielorte.map((spielort) => spielort.option)}
                 value={draft.spielort}
@@ -293,7 +261,7 @@ export function SpielEditor({
                   if (chosen !== undefined) set("mietpreis", String(chosen.price));
                 }}
                 create={{
-                  label: COPY.shared.withObject(ORT.object, "create"),
+                  label: COPY.shared.withObject(COPY.spielplan.fact.spielort, "create"),
                   onCreate: (typed) => {
                     setNewName(typed);
                     setCreating(true);
@@ -338,8 +306,8 @@ export function SpielEditor({
                 />
               )}
               <Dialog
-                title={COPY.shared.withObject(ORT.object, "create")}
-                act={{ verb: "create", object: ORT.object }}
+                title={COPY.shared.withObject(COPY.spielplan.fact.spielort, "create")}
+                act={{ verb: "create", object: COPY.spielplan.fact.spielort }}
                 run={createSpielort}
                 rules={spielortRules}
                 open={{ isOpen: creating, onOpenChange: setCreating }}>
@@ -353,19 +321,18 @@ export function SpielEditor({
           title: COPY.spielplan.ergebnis,
           fields: (
             <>
-              {/* Revealing the result states the fact: on once a result is stored, and only once both sides stand. A
-                  Sonderereignis composing the result, or leaving the match without one, closes it with that reason. */}
+              {/* Open only once both sides stand, and closed by a Sonderereignis composing the result or leaving none. */}
               <Switch
                 label={COPY.shared.withObject(COPY.spielplan.ergebnis, "enter")}
-                name="hasResult"
-                isSelected={resultShown && draft.hasResult}
-                isDisabled={!bothSides || !resultShown}
-                isLocked={resultLocked}
-                onChange={(on) => set("hasResult", on)}
-                {...(resultLocked
+                name="hasErgebnis"
+                isSelected={ergebnisShown && draft.hasErgebnis}
+                isDisabled={!bothSides || !ergebnisShown}
+                isLocked={ergebnisLocked}
+                onChange={(on) => set("hasErgebnis", on)}
+                {...(ergebnisLocked
                   ? {}
-                  : !resultShown
-                    ? { description: COPY.spielplan.byEvent }
+                  : !ergebnisShown
+                    ? { description: COPY.spielplan.bySonderereignis }
                     : bothSides
                       ? {}
                       : { description: ADMIN_COPY.bothTeamsLocked })}
@@ -378,27 +345,30 @@ export function SpielEditor({
                     names: ["tore1", "tore2"],
                     values: [draft.tore1, draft.tore2],
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
-                    isLocked: resultLocked,
+                    isLocked: ergebnisLocked,
                   }}
                   // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
-                  shootOut={
-                    shootOut
+                  elfmeterschiessen={
+                    elfmeterschiessen
                       ? {
                           label: COPY.spielplan.elfmeterschiessen,
                           head: COPY.shared.afterElfmeterschiessen,
-                          names: ["shootOut1", "shootOut2"],
-                          values: [draft.shootOut1, draft.shootOut2],
-                          onChange: (side, value) => set(side === 0 ? "shootOut1" : "shootOut2", value),
-                          isLocked: resultLocked,
+                          names: ["elfmeterschiessen1", "elfmeterschiessen2"],
+                          values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
+                          onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
+                          isLocked: ergebnisLocked,
                         }
                       : null
                   }
-                  outcome={outcomeOf([draft.tore1, draft.tore2], shootOut ? [draft.shootOut1, draft.shootOut2] : null)}
-                  {...(shootOut && !shootOutTyped ? { consequence: COPY.spielplan.shootOutMissing } : {})}
+                  outcome={outcomeOf(
+                    [draft.tore1, draft.tore2],
+                    elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
+                  )}
+                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: COPY.spielplan.elfmeterschiessenMissing } : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}
-              {adoption !== null && !resultLocked && !draft.adopting && (
+              {adoption !== null && !ergebnisLocked && !draft.adopting && (
                 <AdoptLine
                   text={adoption.text}
                   onAdopt={() => {
@@ -441,7 +411,7 @@ export function SpielEditor({
               onChange={(id) => {
                 if (id !== null) set("sonderereignis", id);
               }}
-              {...(storedScore !== null && !resultShown ? { consequence: WORDS.resultDropped(storedScore) } : {})}
+              {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
             />
           ),
         },
@@ -454,8 +424,8 @@ export function SpielEditor({
               list={
                 <Table
                   label={COPY.spielplan.spielbericht}
-                  {...report.head}
-                  rows={report.rows}
+                  {...spielbericht.head}
+                  rows={spielbericht.rows}
                   empty={{ kind: emptyKind, plural: COPY.shared.tore }}
                   bare
                   stack
@@ -466,12 +436,12 @@ export function SpielEditor({
         },
         {
           id: "confirmations",
-          title: WORDS.confirmations,
+          title: ADMIN_COPY.confirmations,
           fields: (
             <AnswerRows
-              label={WORDS.confirmations}
+              label={ADMIN_COPY.confirmations}
               rows={answers}
-              empty={{ kind: emptyKind, plural: WORDS.confirmations }}
+              empty={{ kind: emptyKind, plural: ADMIN_COPY.confirmations }}
             />
           ),
         },

@@ -35,10 +35,10 @@ type AddressView = Head & {
      * own record, one per refusal, each of which moves the focus to the field.
      */
     error?: FieldFaults;
-    /** What the browser's pass holds the address to: the sign-in's lane's rules, read on the server (`boxRulesOf`). */
+    /** What the browser's pass holds the address to: the sign-in's lane's rules, read on the server. */
     rules: BoxRules;
   };
-  /** The bot check guarding the send, standing before it as Cloudflare's example places it. */
+  /** The bot check guarding the send, standing before it. */
   check: ReactNode;
   /** The send, handed the address the press left in the field. */
   send: Omit<Press, "onPress"> & { onPress: (address: string) => void };
@@ -74,11 +74,11 @@ type PasskeyView = Head & {
   go: Press;
 };
 
-export type SignInView = AddressView | CodeView | PasskeyView;
+type SignInView = AddressView | CodeView | PasskeyView;
 
 const look = tv({
   slots: {
-    // 16 px between the blocks, as Vercel's measured sign-in sets them, so the column reads as one piece.
+    // 16 px between the blocks, so the column reads as one piece.
     column: "flex flex-col gap-4 text-center",
     head: "grid justify-items-center gap-3",
     sentence: "text-base text-fg",
@@ -91,11 +91,7 @@ const look = tv({
   },
 });
 
-/**
- * The sign-in template: the heading, the sentences, the address and the code boxes centred, every button full width in
- * the column. Each view is one step of a sign-in; the page holding its state passes the view it is on. A refusal
- * stands in the one line under the acts, the address's and the typed code's in their field's own line.
- */
+/** The sign-in template, each view one step of a sign-in, which the page holding its state passes. */
 export function SignInPage(props: SignInView) {
   const slots = look();
   return (
@@ -183,9 +179,8 @@ function Body(props: SignInView) {
 }
 
 /**
- * The address view, whose field takes the focus on either pass's refusal (`HeldForm`), so a screen reader reads it with
- * its phrase, which nothing else announces: the status line says nothing then, since it would only point at the field
- * in focus.
+ * The address view, whose field takes the focus on either pass's refusal, so a screen reader reads its phrase and the
+ * status line says nothing.
  */
 function AddressBody({ title, address, check, send: { onPress: send, ...button }, or, passkey }: AddressView) {
   const slots = look();

@@ -1,6 +1,5 @@
 # Anchored to this directory: a `node_modules` or `.next` deeper in the tree would be someone's
-# source, not an artifact. The standalone output next.config.ts asks for is written inside .next/,
-# so it needs no rule of its own.
+# source, not an artifact. Next's standalone output is written inside .next/, so it needs no rule.
 /node_modules
 /.next/
 
@@ -8,6 +7,5 @@
 next-env.d.ts
 
 
-# eslint's default cache, which a hand-run `eslint --cache` writes. The gate's lint runs uncached
-# (`fl_frontend/eslint.config.mjs`, the typed-linting block).
+# eslint's default cache, which a hand-run `eslint --cache` writes.
 /.eslintcache

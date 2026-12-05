@@ -9,13 +9,12 @@ import { ownKeyOf } from "@/core/ownKeyOf";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSaison, getAdminSaisons } from "@/features/saisons/queries";
-import { saisonChipOf } from "@/features/saisons/saisonState";
-import { adminTeamChip } from "@/features/teams/constants";
+import { saisonChipOf } from "@/features/saisons/saisonChipOf";
+import { adminTeamChip } from "@/features/teams/team";
 import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -31,15 +30,12 @@ type Props = PageProps<"/admin/saisons/[saison]/settings">;
 const WORDS = ADMIN_COPY.saison;
 const TEAM = COPY.shared.facts.team;
 
-/**
- * The registration links' head. The rows open nothing, so on a phone a sent row's line says the day the „Gesendet am“
- * column would.
- */
+/** The rows open nothing, so on a phone a sent row's line says the day the „Gesendet am“ column would. */
 const LINKS_HEAD: TableHead = {
   nameLabel: TEAM,
   state: { label: COPY.shared.facts.state },
   // Secondary, as every list's day column: on a phone the row keeps its name and its chip.
-  columns: [{ key: "sentOn", label: WORDS.sentOn, hideOnPhone: true, onLine: "labelled", width: "date" }],
+  columns: [{ key: "sentOn", label: ADMIN_COPY.sentOn, hideOnPhone: true, onLine: "labelled", width: "date" }],
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -61,11 +57,7 @@ function lockedOf(code: Code | null, status: FLSaisonStatus): Copy | undefined {
   return typeof lock === "function" ? lock(status === "future") : lock;
 }
 
-/**
- * A team's registration link as its row's chip states it, the record's own state whatever the season's: the club out of
- * the season in its exit's red, else what the link waits on, else sent. A finished season's press is shut, so nothing a
- * link waits on can follow there: its waiting states draw grey, as every state out of play does.
- */
+/** A finished season's press is shut, so nothing a link waits on can follow there, and its waiting states draw grey. */
 function linkOf(row: FLInvitationLinkRow, team: FLSaisonAdminTeam | undefined, status: FLSaisonStatus): ChipProps {
   const out = team?.austritt == null ? undefined : adminTeamChip(null, team.austritt.type);
   if (out !== undefined) return out;
@@ -74,10 +66,6 @@ function linkOf(row: FLInvitationLinkRow, team: FLSaisonAdminTeam | undefined, s
   return status === "past" ? outOfPlayChip(waiting) : waiting;
 }
 
-/**
- * What a team's link waits on, each amber as a state waiting on a person or a press: the press passing it over for want
- * of a confirmed address, no link minted yet, or its mail; null once it is mailed.
- */
 function waitingOf(row: FLInvitationLinkRow): ChipProps | null {
   if (row.skipped === "no_kontakt_block" || row.skipped === "no_confirmed_kontaktperson") {
     return { tone: "warn", label: WORDS.noConfirmedAddress };
@@ -88,7 +76,7 @@ function waitingOf(row: FLInvitationLinkRow): ChipProps | null {
 
 export default async function SaisonSettingsPage({ params }: Props) {
   const { saison: id } = await params;
-  // The frame's own season list, which the switch's question names the season the site leaves from, beside the view read.
+  // The frame's season list names the season the switch's question leaves from.
   const [read, { saisons }, holder] = await Promise.all([getAdminSaison(id), getAdminSaisons(), getAdminHolder()]);
   if (read === null) notFound();
   const { saison, teams, incoming_teams, shapes, spielplan, refusals, invitations } = read;
@@ -101,7 +89,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
       title={COPY.shared.saisonName(saison.id)}
       chip={saisonChipOf(saison)}
       record={{ id: saison.id, version: saison.version, values: valuesOf(saison) }}
-      save={saveSaison}
       rules={boxRulesOf(saveSaison)}
       facts={{
         begun: saison.begun,
@@ -137,14 +124,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
         mailed: mailed.length,
       }}
       holder={holder}
-      acts={{
-        draw: drawSpielplan,
-        undraw: deleteSpielplan,
-        activate: activateSaison,
-        swap: swapGruppen,
-        replace: replaceTeam,
-        sendLinks: sendInvitations,
-      }}
       // A finished season takes no change of its rules, its draw or its clubs, so the editor opens on it read-only.
       {...(saison.status === "past" ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
     />

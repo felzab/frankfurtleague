@@ -1,6 +1,5 @@
 import type { Code, FLRefusedField } from "./generated/client/types";
 
-/** A call as `mayHaveWritten` judges it: its method, and whether its operation's contract marks it read-only. */
 export type SentRequest = {
   method: string;
   /** A call changing nothing whatever its method says, as its operation's contract states. */
@@ -15,18 +14,6 @@ const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function mayHaveWritten({ method, readOnly }: SentRequest): boolean {
   return !SAFE_METHODS.has(method) && !readOnly;
-}
-
-/**
- * A failure its own code proves wrote nothing: thrown before a transaction's commit, inside it or before it
- * opened. A write request answers it as failed rather than as of unknown outcome.
- */
-export class RolledBackError extends Error {
-  override name = "RolledBackError";
-
-  constructor(cause: unknown) {
-    super("Rolled back before its commit.", { cause });
-  }
 }
 
 /**
@@ -71,16 +58,13 @@ export class APIBadStatusError extends Error {
 }
 
 /**
- * The API's refusal of the request, which every mapper but the action's reads before the code, `null` for any other
- * error: a 4xx, at whatever status the code's rule answers with. Never a 5xx, after which a write may have landed. The
- * action's mapper judges by the code alone, whatever its status, since it words a 5xx's code too, on the shared
- * failure line.
+ * The API's refusal of the request, a 4xx at whatever status the code's rule answers with, `null` for any other error:
+ * never a 5xx, after which a write may have landed.
  */
 export function asRefusal(error: unknown): APIBadStatusError | null {
   return error instanceof APIBadStatusError && error.statusCode >= 400 && error.statusCode < 500 ? error : null;
 }
 
-/** Whether the API refused the request, as `asRefusal` reads a refusal, with one of `codes`. */
 export function refusedAs(error: unknown, codes: ReadonlySet<Code>): boolean {
   const code = asRefusal(error)?.serverErrorCode;
   return code !== undefined && codes.has(code);
@@ -106,11 +90,8 @@ export const orMissing = <Read>(read: Promise<Read>): Promise<Read | null> =>
   });
 
 /**
- * The backend answering against what this frontend was built for, such as a registry running no label
- * on a page this frontend serves, or a sweep answering a place not past the one it was sent. Named,
- * because a job's or a drain's failure line records an error's name alone, never its message: the name
- * is what tells a broken contract from a crash. Only a deploy repairs it, so no page renders it as a
- * failed read.
+ * The backend answering against what this frontend was built for, named because a job's failure line records an
+ * error's name alone; only a deploy repairs it, so no page renders it as a failed read.
  */
 export class ContractBreakError extends Error {
   override name = "ContractBreakError";

@@ -1,35 +1,29 @@
 import { COPY } from "./copy/shared";
 
 import type { Copy } from "./copy";
+import type { MailedLinkRoute } from "./mailedLink";
 
 /**
- * What a search engine may do with a page: list it (`index`, which puts it in the sitemap); fetch it without
- * listing it (`noindex`, which the page says itself, so the engine must be let in to read that); or never
- * fetch it (`disallow`, which the robots file says before any fetch, by the address's first segment).
+ * List it in the sitemap (`index`); fetch it unlisted (`noindex`, which the page says itself, so the engine must be let
+ * in to read it); or never fetch it (`disallow`, which the robots file says by the address's first segment).
  */
 type Crawl = "index" | "noindex" | "disallow";
 
 /**
- * One page: the address it answers at, built from its segments, the name its tab and its strip show,
- * and what a search engine may do with it. A link takes its address from here, so each address is spelled
- * once. Next's typed routes are off, so the compiler does not hold a row to a page; a test holds the rows a mail
- * names. A page named by its record, such as a club's, holds `null`: the page hands its record's name as a title of
- * its own (`{ record }`); so does an address that renders nothing, a route handler sending the request on.
+ * Next's typed routes are off, so the compiler holds no row to a page. A `null` title marks a page named by its record,
+ * which hands that name as a title of its own, or an address that renders nothing.
  */
 export type RouteEntry = {
   readonly path: (...segments: never) => `/${string}`;
   readonly title: Copy | ((...names: never) => Copy) | null;
   readonly crawl: Crawl;
   /**
-   * The page the page belongs to, where its address lies under another entry's: a frame leads back to it, and marks it
-   * where it is an entry of the menu, else the entry the address lies under. `entry` is that page's row, whose address
-   * takes the page's dynamic segments in their order, as many as it names; `pattern` is the address the page answers
-   * at as its route folder writes it, each dynamic segment `[name]`.
+   * The page this one belongs to where its address lies under another's, which the frame leads back to and marks:
+   * `entry` is its row, taking this page's dynamic segments in order, and `pattern` this page's folder path.
    */
   readonly place?: { readonly entry: string; readonly pattern: `/${string}` };
 };
 
-/** How many segments a row's address takes. */
 export const segmentCount = (row: RouteEntry): number => row.path.length;
 
 /** A row's address with each of its segments `filler`, for a reader walking every row rather than linking one. */
@@ -40,10 +34,8 @@ export function addressOf(row: RouteEntry, filler: string): `/${string}` {
 }
 
 /**
- * Every page whose name is settled. Each segment is a league word or an English word its test lists; a page under a season
- * carries the season in its address.
- * Signed-in pages, sign-in pages and pages a mail opens are never indexed, and a signed-in page or one
- * a mail opens, whose link carries a token, is never fetched.
+ * Signed-in pages, sign-in pages and pages a mail opens are never indexed, and a signed-in page or one a mail opens,
+ * whose link carries a token, is never fetched.
  */
 export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
@@ -142,7 +134,6 @@ export const ROUTES = {
   /**
    * Where each confirmation's answer lands, a page needing no link: the answer forgets the link's cookie, so its action
    * leads here rather than rendering the link's page again, which would read the forgotten link as no longer valid.
-   * Each is titled by the end it draws.
    */
   addressChangeDone: { path: () => "/confirm/address/done" as const, title: COPY.page.addressChangeConfirmation, crawl: "disallow" },
   kontaktConfirmationDone: { path: () => "/confirm/kontakt/done" as const, title: COPY.page.entryConfirmation, crawl: "disallow" },
@@ -202,9 +193,8 @@ export const ROUTES = {
   /** The chooser between every Funktion a person holds, each its card. */
   areaRoles: { path: () => "/area/roles" as const, title: COPY.shared.overview, crawl: "disallow" },
   /**
-   * A pupil's and a referee's own pages, each a season's. The address without the season is the place itself, which
-   * „Funktion wechseln“ and a mail lead to, neither knowing the season: it draws the Übersicht of the season the
-   * frame's season button stands on by standard, as `/admin` draws an administrator's (`ROLE_ROOTS`).
+   * A pupil's and a referee's own pages, each a season's; the address without the season, which „Funktion wechseln“ and
+   * a mail lead to knowing no season, draws the Übersicht of the frame's standard season.
    */
   areaSpieler: { path: () => "/area/spieler" as const, title: COPY.shared.overview, crawl: "disallow" },
   spielerOverview: {
@@ -292,9 +282,8 @@ export const ROUTES = {
     crawl: "disallow",
   },
   /**
-   * One club's line-up for a match as the league enters it, named by the club as the match editor's link to it is, and
-   * the team's own is. It belongs to the match editor it is opened from, which leads back there, and the rail marks
-   * the Spiele list, which the match editor belongs to.
+   * One club's line-up for a match as the league enters it, named by the club; it belongs to the match editor, which it
+   * leads back to, while the rail marks the Spiele list.
    */
   adminAufstellung: {
     path: (saison: string, spiel: string, team: string) => `/admin/saisons/${saison}/spiele/${spiel}/aufstellung/${team}` as const,
@@ -393,16 +382,12 @@ export const ROUTES = {
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
 } as const satisfies Record<string, RouteEntry>;
 
-/**
- * A season's public pages in the one order every frame lists them, the rail and the phone bar on a season page.
- * Each is named by its route's title.
- */
+/** A season's public pages in the one order every frame lists them, the rail and the phone bar on a season page. */
 export const SAISON_PAGES = ["spielplan", "kORunde", "tabelle", "teams"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**
- * Each address naming no season, with the page of the season the site is on it leads to: the classic footer's „Saison“
- * group, which reads nothing, so it never waits and never goes stale. `page` is also what the sitemap page lists of
- * each season.
+ * Each address naming no season, with the page of the season the site is on it leads to, so the classic footer's
+ * „Saison“ group reads nothing and never waits or goes stale.
  */
 export const SAISONLESS_PAGES = [
   { route: "saisons", page: "spielplan" },
@@ -413,18 +398,23 @@ export const SAISONLESS_PAGES = [
 ] as const satisfies ReadonlyArray<{ route: keyof typeof ROUTES; page: keyof typeof ROUTES }>;
 
 /**
- * Each role's Übersicht with its root, the address naming no season where it stands in the season its frame takes by
- * standard: drawn in place there rather than sent on, so every link to a root is already the page. At a root the frame
- * marks the Übersicht's entry and works in the standard season, whatever season an address named before.
+ * Each role's Übersicht with its seasonless root, drawn in place in the frame's standard season rather than sent on, so
+ * every link to a root is already the page, whatever season an address named before.
  */
-export const ROLE_ROOTS: Partial<Record<keyof typeof ROUTES, `/${string}`>> = {
+const ROOTS = {
   adminOverview: ROUTES.admin.path(),
   spielerOverview: ROUTES.areaSpieler.path(),
   schiedsrichterOverview: ROUTES.areaSchiedsrichter.path(),
-};
+} as const;
+// Each root named by its Übersicht for a reader that knows the role, and none for any other page's key.
+export const ROLE_ROOTS: typeof ROOTS & Partial<Record<keyof typeof ROUTES, `/${string}`>> = ROOTS;
 
 /** The league's own pages and its legal pages, in the order the classic footer lists them. */
 export const LIGA_PAGES = ["about", "contact", "sponsors"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+/**
+ * Opened rarely, the legal pages are prefetched by no link that stands on every page: a prefetch would load each one's
+ * shell on every view, and a press on one waits a server round trip instead.
+ */
 export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**
@@ -441,8 +431,8 @@ export const TOKEN_PARAMETER = "token";
 
 /**
  * The one spelling of a mailed link: `route`'s page on `origin`, the token in the query, never in the path the edge
- * logs.
+ * logs. `route` is a row of the mailed-link table, or the page would read its token from a cookie the proxy never set.
  */
-export function mailedLinkTo(origin: string, route: { readonly path: () => `/${string}` }, token: string): string {
+export function mailedLinkTo(origin: string, route: MailedLinkRoute, token: string): string {
   return `${origin}${route.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;
 }

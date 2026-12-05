@@ -30,7 +30,7 @@ tester.run("fl/no-own-module-double", noOwnModuleDouble, {
     valid('vi.mock("./db", () => ({}));'),
     valid('vi.mock("@/features/auth/actions", () => ({}));'),
     // A file that is no script, whose import Next's loader makes.
-    valid('vi.mock("./share-image.png", () => ({ default: {} }));', "src/app/rootMetadata.test.ts"),
+    valid('vi.mock("./share-image.png", () => ({ default: {} }));', "src/app/layout.test.ts"),
     // The helper's maps: an edge by its `core` key, a library by its specifier.
     valid(HELPER + 'registerAuthDoubles({ core: { config: {}, db: {} }, specifiers: { "next/headers": {} } });'),
   ],

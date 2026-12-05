@@ -8,13 +8,14 @@ import { CutText } from "./CutText";
 import { HelpPopover } from "./HelpPopover";
 import { Link } from "./Link";
 import { RowEnd } from "./RowEnd";
+import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
 import type { ChipProps } from "./Chip";
 
-export type CardProps = {
+type CardProps = {
   /** Catalogue text such as the kind of open work, or a record's own name, such as a club's. */
   title: Words;
   body?: "rows" | "fields";
@@ -22,8 +23,8 @@ export type CardProps = {
   /** The one line under the title: catalogue text such as a figure's meaning, or a record's own detail. */
   line?: Words;
   /**
-   * The card's help behind the ⓘ after its title, as a section's (`Section`): a few short declarative lines, one
-   * statement each, such as what the marks of a group's standing mean.
+   * The card's help behind the ⓘ after its title: a few short declarative lines, one statement each, such as what the
+   * marks of a group's standing mean.
    */
   help?: readonly [Copy, ...Copy[]];
   /**
@@ -50,11 +51,7 @@ export type CardProps = {
     }
 );
 
-/**
- * One kind of open work, its count beside its title, its records as rows or its inputs as fields. A card whose
- * body folds behind its head is `CardFold`, a module of its own, so a page placing only plain cards ships none
- * of the fold's client code.
- */
+/** One kind of open work, its count beside its title, its records as rows or its inputs as fields. */
 export function Card({ title, count, chip, href, body = "rows", children, line, help, fill = false }: CardProps) {
   const s = card({ body });
   const heading = (
@@ -80,7 +77,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
           heading
         ) : (
           // The ⓘ stands beside the heading, not in it, so the heading is named by its title alone, and reaches into the
-          // head's padding rather than raising the head, as a section's does.
+          // head's padding rather than raising the head.
           <div className="flex items-center gap-2">
             {heading}
             <span className="-my-1 flex pointer-coarse:-my-2">
@@ -95,8 +92,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
             </span>
           </div>
         )}
-        {/* At the head's end, where a count stands, in the card's every state: the one exception to a chip standing
-            right after its name, ruled for the landing's season card, whose state is the card's, not its title's. */}
+        {/* At the head's end rather than after the title, since the chip states the card's state, not its title's. */}
         {chip !== undefined && (
           <span className={s.end()}>
             <Chip {...chip} />
@@ -119,11 +115,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
   );
 }
 
-/**
- * One choice of a chooser: its title, a record's own name such as a club's or the catalogue's for a place that is
- * no record's, the line under it where the choice has one to name, and where it leads.
- */
-export type CardLinkProps = { href: Route; title: Words; line?: Words };
+type CardLinkProps = { href: Route; title: Words; line?: Words };
 
 export function CardLink({ href, title, line }: CardLinkProps) {
   return (
@@ -143,9 +135,8 @@ export function CardLink({ href, title, line }: CardLinkProps) {
   );
 }
 
-// A card's act row is the container its parts read (`actRow`): it spans its card, so its width is the
-// card's and every row of one card takes one form.
-const CARD_ROW_CLASSES = `@container relative ${stacked()} text-sm`;
+// A card's act row is the container its parts read: it spans its card, so every row of one card takes one form.
+const cardRow = tv({ base: `@container relative ${stacked()} text-sm` });
 
 export type CardActRowProps = {
   /**
@@ -161,18 +152,14 @@ export type CardActRowProps = {
 };
 
 /**
- * One record in a card's rows whose open work is done where it shows, its acts one or two kit buttons: a decision, such
- * as „Zusagen“ and „Ablehnen“, or the row's one act, labelled at every width. The card's width picks where the acts
- * stand, for every row of the card alike: beside the words on a wide card, and on one line under them on a narrower
- * one, a phone's and each of two beside the rail.
+ * One record in a card's rows whose open work is done where it shows, its one or two acts beside the words on a wide
+ * card and under them on a narrow one.
  */
 export function CardActRow({ href, name, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined });
   const words = nameWithChips({ card: true });
   return (
-    <div
-      data-kit-row
-      className={href === undefined ? CARD_ROW_CLASSES : `${CARD_ROW_CLASSES} ${cardHover()}`}>
+    <div className={cardRow({ class: href === undefined ? undefined : cardHover() })}>
       <span className={s.frame()}>
         <span className={s.words()}>
           <span className={words.line()}>

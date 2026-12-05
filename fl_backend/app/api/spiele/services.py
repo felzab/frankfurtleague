@@ -7,13 +7,9 @@ from http import HTTPStatus
 from typing import Any, Final, Literal
 
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
 from app.api.spielbestaetigungen.services import (
     ANSETZUNG_QUELLEN,
     build_closable_filter,
-    parties_mailed,
-    parties_told_of_the_change,
-    party_key,
 )
 from app.api.spiele.schemas import (
     PHASE_RANK,
@@ -40,8 +36,6 @@ from app.api.spiele.schemas import (
     FLSpielQuelle,
     FLSpielQuelleGruppe,
     FLSpielQuelleSpiel,
-    FLSpielRecipient,
-    FLSpielRecipientListAdapter,
     FLSpielSchiedsrichterFieldPayload,
     FLSpielSchiedsrichterFieldRecord,
     FLSpielSlotHolder,
@@ -1645,37 +1639,3 @@ def find_wiring_refusal(
             return _wiring_refusal()
 
     return None
-
-
-def recipients_named(parties: Sequence[Mapping[str, Any]], *, names: Mapping[tuple[str, Any], str | None]) -> list[FLSpielRecipient]:
-    """Each party an act mails by the name its own record holds, a party `names` lacks raising as a broken reference, never dropped."""
-
-    unnamed = [party for party in parties if names.get(party_key(party)) is None]
-    if unnamed:
-        raise ValueError(f"no record names the parties {unnamed}")
-
-    return FLSpielRecipientListAdapter.validate_python([{**party, "name": names[party_key(party)]} for party in parties])
-
-
-def vorschlag_recipients(
-    *,
-    party: Mapping[str, Any],
-    vorschlag: FLSpielbestaetigungAppointment,
-    held: Iterable[Mapping[str, Any]],
-    spiel: Mapping[str, Any],
-    austritte: Mapping[Any, str],
-    kontakte: Mapping[Any, Any],
-    names: Mapping[tuple[str, Any], str | None],
-    now: datetime,
-) -> tuple[list[FLSpielRecipient], list[FLSpielRecipient]]:
-    """Whom each act on a club's standing proposal mails, by the name its record holds: the adoption's, then the discard's."""
-
-    adopted = {**spiel, "date": vorschlag.date, "time": vorschlag.time}
-    told = parties_told_of_the_change(
-        rows=held, stored=spiel, changed=adopted, stored_austritte=austritte, changed_austritte=austritte, now=now
-    )
-
-    return (
-        recipients_named(parties_mailed(told, kontakte=kontakte), names=names),
-        recipients_named(parties_mailed([party], kontakte=kontakte), names=names),
-    )

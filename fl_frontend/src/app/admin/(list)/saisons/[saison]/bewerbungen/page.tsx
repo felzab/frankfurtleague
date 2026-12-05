@@ -6,8 +6,8 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
-import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { NOT_SENT_CHIP, outOfPlayChip } from "@/kit/stateChips";
@@ -25,20 +25,19 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/saisons/[saison]/bewerbungen">;
 
 const WORDS = ADMIN_COPY.bewerbung;
-const ALL = SERVER_COPY.season.filter.all;
+const ALL = SERVER_COPY.saison.filter.all;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { saison } = await params;
   return metadataFor(getBewerbungenOfSaison(saison), () => pageMetadata(ROUTES.adminBewerbungen, ROUTES.adminBewerbungen.path(saison)));
 }
 
-/** The table's head: a phone keeps the name and its chip. */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.facts.school,
   state: { label: COPY.shared.facts.state },
   columns: [
     { key: "received", label: COPY.shared.facts.received, hideOnPhone: true, width: "date" },
-    { key: "seats", label: ADMIN_COPY.spiel.confirmations, hideOnPhone: true, width: "word" },
+    { key: "seats", label: ADMIN_COPY.confirmations, hideOnPhone: true, width: "word" },
   ],
 };
 
@@ -47,20 +46,16 @@ const STANDINGS: readonly Standing[] = ["incomplete", "complete", "accepted", "d
 const STATE_OPTIONS: ReadonlyArray<{ id: Standing; label: Copy }> = STANDINGS.map((id) => ({ id, label: STANDING_CHIP[id].label }));
 
 const ORIGIN_OPTIONS = [
-  { id: "new", label: WORDS.newSchool },
+  { id: "new", label: ADMIN_COPY.newSchool },
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 
-/**
- * The row's one chip in its standing's place: a seat never mailed first, the application going on its day unless a link
- * is sent, out of play once the season is finished; then an open Dublette.
- */
+/** A seat never mailed comes first, since the application goes on its day unless a link is sent. */
 function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
   if (row.unmailed) return past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
-  return row.duplicate ? TEAM_DOUBLE : STANDING_CHIP[standingOf(row)];
+  return standingChipOf(row);
 }
 
-/** One application's row, opening its review page. */
 function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow {
   return {
     id: row.id,
@@ -75,8 +70,8 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
 }
 
 /**
- * The season's applications, read together, and what the address narrows them to: where an application stands has no
- * field a read could narrow on, and the Sammel-Zusage counts every row served, whatever the filters leave.
+ * Narrowed here rather than by the read, since where an application stands has no field a read could narrow on, and the
+ * Sammel-Zusage counts every row served, whatever the filters leave.
  */
 async function readList(params: Props["params"], searchParams: Props["searchParams"]) {
   const { saison } = await params;
@@ -100,7 +95,8 @@ async function readList(params: Props["params"], searchParams: Props["searchPara
       label: ROUTES.adminBewerbungen.title,
       rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
       empty: {
-        kind: state === null && origin === null ? "none" : "filter",
+        // A finished season takes no more applications, so one holding none never had any.
+        kind: state !== null || origin !== null ? "filter" : read.saison.status === "past" ? "unrecorded" : "none",
         plural: ROUTES.adminBewerbungen.title,
         glyph: "bewerbungen",
       } as const,
@@ -108,11 +104,6 @@ async function readList(params: Props["params"], searchParams: Props["searchPara
   };
 }
 
-/**
- * The season's applications as a table, a row opening the application's page, which holds its two verbs: on a desk when
- * each came in and how many seats confirmed, on a phone the name and its chip. Searched on the page, narrowed in the
- * address, and the Sammel-Zusage a link beside them while a complete, undecided application stands.
- */
 export default function BewerbungenPage({ params, searchParams }: Props) {
   const list = readList(params, searchParams);
   return (

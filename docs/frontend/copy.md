@@ -6,7 +6,6 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 | Section                                                                   | Answers                                                                      |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | [Where a string lives](#a-string-lives-in-the-catalogue-and-nowhere-else) | Which file a string, a date or the current time comes from                   |
-| [Who decides](#every-string-ships-under-this-page)                        | How a string ships                                                           |
 | [The one test](#every-sentence-passes-the-one-test)                       | Whether a sentence is written at all                                         |
 | [Voice](#the-voice-is-plain-and-says-du)                                  | Address, who speaks, gendering, how a message reads                          |
 | [Lengths](#each-kind-of-string-has-a-ceiling)                             | How long a label, a button, a message or a mail may be, and what may explain |
@@ -18,11 +17,10 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 
 ## A string lives in the catalogue and nowhere else
 
-- **One typed catalogue, German only, keyed by who reads it, with one module per audience**. The
-  frozen consent wordings stand beside it, and the association's fixed facts are in
-  `fl_frontend/src/core/brand.ts`. A bundler keeps the whole of an object that a client module
-  imports, so each audience's words are a constant of their own under `fl_frontend/src/core/copy/`,
-  and a page's bundle carries only the audiences its modules import. The five constants are:
+- **One typed catalogue, German only, keyed by who reads it, with one module per audience**, so a
+  page's bundle carries only the audiences its modules import. The frozen consent wordings stand
+  beside it, and the association's fixed facts are in `fl_frontend/src/core/brand.ts`. The five
+  constants under `fl_frontend/src/core/copy/` are:
   - `shared.ts :: COPY`, which holds what several audiences read and which any module may import;
   - `public.ts :: PUBLIC_COPY`, for the public forms, the sign-in and the landing;
   - `account.ts :: ACCOUNT_COPY`, for Konto and the mailed pages that act on it;
@@ -36,42 +34,34 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   `spielplan`, a squad row's in `kader` and a line-up's in `aufstellung`. Each other audience's
   constant holds only what that audience alone reads. A module imports `COPY` and the constants of
   the audiences whose pages it serves.
-- **`ADMIN_COPY` is imported only by the administration.** Lint refuses an import of `copy/admin`
-  outside `fl_frontend/src/app/admin`, the modules the ban's allow list names, and `SERVER_COPY`
-  (`fl_frontend/eslint.config.mjs :: importBan(ADMIN_CATALOGUE, …)`).
-- **A string has one key.** No test hunts duplicate text, so review is what keeps a second
-  „Gespeichert“ out.
+- **`ADMIN_COPY` is imported only by the administration**, as lint holds outside the modules its ban
+  allows; `fl_frontend/eslint.config.mjs :: ADMIN_CATALOGUE` says what keeps each of those.
+- **A text is typed once.** A key needing words another key holds reads that key's constant, so one
+  text may stand under a key for each place that looks it up, as „Gespeichert“ does.
 - **A string only the server reads stands in the server's own object**,
   `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`, so that no client bundle carries it. A mail,
   a refusal's sentence and a page's description are such strings.
-- **A group indexed by a union the backend serves names that union** in a `satisfies Record<…>` on
-  its literal, so an entry for a member the backend no longer serves fails the type check.
-- **A component's text prop takes `fl_frontend/src/core/copy.ts :: Copy`, or a record's own data as
-  `{ record }` (`Words`)**, so a string typed into a page does not compile, and lint refuses a
-  literal inside a `{ record }`. A prop holding a block, such as a door's act, takes a
-  `ReactElement`, which a bare string is not. An `as Copy` assertion outside the catalogue defeats
-  that and is never written.
+- **A group indexed by a union the backend serves names that union** in a `satisfies Record<…>`,
+  which the type check holds.
+- **A component's text prop takes `Copy`, or a record's own data as `{ record }` (`Words`)**, as the
+  type check and lint hold.
 - **A parameterised entry is a typed function** taking data or another entry, never a sentence or a
   string to pass through. The plural of an empty state is the list's own entry, a date is a stored
   `YYYY-MM-DD` day, and a year a range ends on is `{ year }`. A name that may be the catalogue's or
-  a record's is `Words`, and lint refuses an entry returning its argument as it came.
+  a record's is `Words`.
 - **Every date, time, number, amount and score goes through `fl_frontend/src/core/format.ts`, and
   every season's name through `COPY.shared.saisonName`, or `COPY.shared.saisonNameBound` inside a
-  phrase binding a word to it**, and the current time is read through
-  `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the clock.
-
-## Every string ships under this page
-
-A string a visitor navigates by, such as a menu entry, a page title or an address, ships like any
-other. The owner flags what they dislike on the screen it sits on.
+  phrase binding a word to it**, save the year under a „Saison“ label, and the current time is read
+  through `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the
+  clock.
 
 ## Every sentence passes the one test
 
-**If the sentence were deleted, would the reader do something wrong?** If not, delete it. Copy says
-what is so or what to expect, never why it is so, how to repair it or how the system works. A shared
-string replaces a detailed one wherever it can, and one sentence serves every place that means the
-same thing. A reason stands on its own only where the reader would not think of it and can act on
-it, in as few words as say it.
+**If the sentence were deleted, would the reader do something wrong?** If not, delete it, in the
+administration's strings most of all. Copy says what is so or what to expect, never why it is so,
+how to repair it or how the system works. A shared string replaces a detailed one wherever it can,
+and one sentence serves every place that means the same thing. A reason stands on its own only where
+the reader would not think of it and can act on it, in as few words as say it.
 
 ## The voice is plain and says du
 
@@ -98,12 +88,12 @@ wraps and takes a second line, which moves what stands below it.
 | Navigation label        | 1 to 2 words                                                    | a noun                                                                                                                            |
 | Page or section heading | 4 words                                                         | a noun phrase, or the one act a page exists for („Anmelden“), no full stop; a sentence is a status or a consequence               |
 | Field label             | 3 words                                                         | a noun, no colon                                                                                                                  |
-| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Team anlegen“)                                              |
+| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
 | Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
 | Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
 | Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
 | Tooltip                 | 5 words                                                         | names an icon-only control, or says why a locked act cannot run                                                                   |
-| Section info tip (ⓘ)    | 2 sentences, or a key of short lines; about 200 characters      | one per section, after its title, only where a named question needs it; a key, „Mark: meaning“                                    |
+| Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
 | Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
 | Form refusal            | 1 short sentence, the status line's two lines on a phone        | a plain fact about the whole form, or about a field no pattern words, naming that field                                           |
 | Failure line            | 1 short sentence, the status line's two lines on a phone        | what happened, never the repair; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`                        |
@@ -118,21 +108,31 @@ wraps and takes a second line, which moves what stands below it.
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
 
-Help text is a field description, a box description, one ⓘ per section or a callout, and text the
+A button says „anlegen“ where its act makes a thing that then has a page of its own, such as a
+season, a venue, a referee, a Spielplan or a link, and „eintragen“ where it writes an entry into
+something that exists, such as a club into a season, a ban onto the Sperrliste, a Zusage into a
+fixture or a goal into a report. A control that only opens, folds out or leads on, such as „Filter“,
+„Mehr“, „Fertig“, „Alle anzeigen“ or „Weitere 50 laden“, takes a plain word and no verb of the
+catalogue's set.
+
+Help text is a field description, a box description, one ⓘ per card or a callout, and text the
 reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
 title, since Konto's boxes are one shape whatever each holds. No ⓘ stands on a page title or a side
 panel, and no menu carries a hint.
 
 ## A recurring job takes its fixed pattern
 
-Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it applies.
+Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it applies. Where the
+kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.tsx`,
+`fl_frontend/src/kit/PressAct.tsx`, `fl_frontend/src/kit/useFormAction.ts`,
+`fl_frontend/src/kit/EditorBar.tsx`, `fl_frontend/src/kit/StatusCard.tsx`).
 
 - **A field message** is one of `field`'s patterns, whether the form's own check or the backend's
   rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
   box), with no full stop, no leading article and no field name. A new pattern joins `field` only
   where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
   the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“,
-  „Ausgetragen“ or „Erst ab 16 Jahren“ do, the box shows that entry, so one state reads one way on
+  „Ausgetragen“ or „Erst ab 18 Jahren“ do, the box shows that entry, so one state reads one way on
   every screen, the administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“
   among them. Every code the backend raises on a box has its phrase in
   `fl_frontend/src/core/ruleMessage.ts :: PATTERNED`, which the type check holds to the backend's
@@ -141,36 +141,34 @@ Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it 
 - **A refusal is worded wherever the catalogue has words for it**, on every screen that can place
   them, each fault it names by its own kind. One that a pattern of `field` words shows on its
   field's box, and the status line says `COPY.template.checkFields`, save on the sign-in's address
-  view: a page of one field, whose box takes the focus on a refusal so that a screen reader reads it
-  with its phrase, and whose status line stays empty, since it would only point at the box already
-  in focus. One about the whole form, about a field no pattern words, or about a field the screen
-  shows no box for, takes the status line: one short sentence that fits its two lines on a phone,
-  naming its field where it has one. A field phrase never stands on the status line, since it has no
-  subject there, so a code that reaches a screen without its box keeps a sentence in
-  `SERVER_COPY.refusalLine` beside its phrase. A fault with neither reads `failure.stale` on the
-  status line, beside the boxes its refusal's other faults mark. A catalogue sentence states the
-  fact and never why it holds or how to repair it.
+  view (`fl_frontend/src/kit/SignInPage.tsx :: AddressBody`). One about the whole form, about a
+  field no pattern words, or about a field the screen shows no box for, takes the status line: one
+  short sentence that fits its two lines on a phone, naming its field where it has one. A field
+  phrase never stands on the status line, since it has no subject there, so a code that reaches a
+  screen without its box keeps a sentence in `SERVER_COPY.refusalLine` beside its phrase. A fault
+  with neither reads `failure.stale` on the status line, beside the boxes its refusal's other faults
+  mark. A catalogue sentence states the fact and never why it holds or how to repair it. A refusal
+  only a page read before its lock can meet holds no words of its own and reads `failure.stale`,
+  since the page read again shows the lock.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.
-  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, and a
-  request the API does not serve, such as one missing its credential.
+  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, a passkey
+  touch refused or never given, and a request the API does not serve, such as one missing its
+  credential.
 - **An editor's save** shows its note, else `saved`, on its save bar, beside the save button, never
-  as a toast. The save bar is the one place a done act stays on a line, since its line is a fixed
-  row that moves nothing as it speaks.
+  as a toast.
 - **A toast** answers every other done act: a closed question, a closed dialog with fields, a
   section's act in an editor, a Konto box, a page that is one question, and an act that leaves
   nothing on the page to change. Its title is the act's note, else its verb's past participle from
-  `toast.done` or another of `toast`'s titles, in the warn tone where the act partly happened
-  (`fl_frontend/src/kit/Toast.tsx :: toastAnswer`). A done act's toast leaves by itself unless it
-  brings a note; a note, a refusal or a partial outcome stands until it is closed.
+  `toast.done` or another of `toast`'s titles. A done act's toast leaves by itself unless it brings
+  a note, which stands until it is closed.
 - **A refusal** keeps its line beside what it names: the question's, the dialog's, the box's or the
   section's, never a toast, since only a done act closes its question or its dialog. An act holding
-  no line of its own answers a refusal or a failure in a toast that stands until it is closed: one
-  done at once on a press (`fl_frontend/src/kit/PressAct.tsx :: usePressAct`), the address change's
-  touched „Link senden“ among them, a frame's sign-out and the copy of a team's registration link. A
-  dialog behind the passkey touch stands aside for the browser's prompt alone and stands again for
-  the answer, so a field's refusal takes its box's phrase there as anywhere.
+  no line of its own, such as one done at once on a press, answers a refusal or a failure in a
+  toast. A question or a dialog behind the passkey touch closes before the browser's prompt, a
+  dialog with fields once its check before the touch held each field's refusal on its box, so the
+  touch's answer and the act's, a refusal too, is a toast.
 - **A busy button** keeps its label and shows a spinner named `loading`; no „Speichert …“.
 - **An empty list** says `empty.search`, `empty.filter`, `empty.none`, `empty.skipped` or
   `empty.unrecorded` with its own plural; `empty.filter` only where the list keeps a filter,
@@ -179,34 +177,29 @@ Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it 
   one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
   noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
   waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural.
-- **A confirmation** asks `question` with the verb, says one short sentence of consequence, carries
-  that verb on its button and `back` as the way back; never „Ja“. `back` stays where a way back
-  opened the question, as the discard question an editor's or a dialog's „Zurück“ raises over
-  unsaved changes: there „Zurück“ keeps the person where they are, beside „Verwerfen“, so a
-  question's way back is one word on every screen. What the sentence rests on stands under it as
-  facts rows, never inside it: a move's old and new slot, the season a switch leaves and takes, the
-  counts an act removes, and whom the act mails.
+- **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
+  question does not already say it, carries that verb on its button and `back` as the way back;
+  never „Ja“. `back` stays where a way back opened the question, as the discard question an editor's
+  or a dialog's „Zurück“ raises over unsaved changes: there „Zurück“ keeps the person where they
+  are, beside „Verwerfen“, so a question's way back is one word on every screen. What the act rests
+  on stands under the sentence, or under the question where it has none, as facts rows, never inside
+  it: a move's old and new slot, the season a switch leaves and takes, and the counts an act
+  removes. Neither a row nor the sentence names whom the act mails as a side effect; an act whose
+  effect is the mail itself, such as sending a link, says so in its sentence. An editor's or a
+  dialog's danger row carries the same sentence under its name, and none where the question already
+  says it.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
-  opens. An error card's way on is `verb.retry`, which draws the failed page again in place; where
-  no frame stands around the card, `end.toHome` stands beneath it as the quieter way. In a rail
-  frame the title stands once. A page with a name of its own keeps that name in the strip, and its
-  card carries the end's title, as the referee's Spielbericht for a match with no date says „Termin
-  offen“. A boundary with no page of its own, the not-found and the error page, has its title in the
-  strip, and its card holds no second one.
+  opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`
+  stands beneath it as the quieter way.
 - **A page a mail opens** ends in a status card: done, already done titled with what the person did
   and the day (`end.doneOn`), or `template.linkInvalid`, one title for an expired, mistyped or
   tampered link alike. Each ends in one button to the logical next step: `verb.signIn` after a
   confirmed seat or address change, `end.toAccount` where Konto is the one place to change what was
   done and for an address change's or a deletion's link that no longer holds, `end.toHome` after
-  anything else. The deletion's done page adds the privacy notice beneath it as a quieter link. A
-  contact's, a referee's or a pupil's confirmation pressed again on one already standing adds one
-  line under the title, saying that the earlier choices stand and Konto changes them
-  (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
-- **A column a narrow box leaves out** holds no fact the row shows nowhere else: where the row
-  itself opens no page or dialog holding it, the row's phone line carries it, after its column's
-  label where the value alone would not say what it is („Gültig bis Saison 2027“). An act's question
-  is no such place, since nobody opens a removal to read a date.
+  anything else. A contact's, a referee's or a pupil's confirmation pressed again on one already
+  standing adds one line under the title, saying that the earlier choices stand and Konto changes
+  them (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
 - **A Vorschau line** says a fact about the record as it is stored, such as a match's pairing, its
   day and its result or „Noch kein Ergebnis“; never the unsaved changes, which the save bar counts.
 - **A lock is said once, in an editor's lock line**, muted under its title: the reasons alone, each
@@ -220,11 +213,12 @@ Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it 
 `fl_frontend/src/core/format.ts` holds each form beside the function writing it: a date in a list or
 a field message, a date in a sentence or a mail, a time, a moment, a range, a number, an amount and
 a score. A season's name is the catalogue's `COPY.shared.saisonName`, since its id is its year and
-needs no formatting. Inside a phrase binding a word to it, such as „Gültig bis Saison 2027“, it is
-`COPY.shared.saisonNameBound`, whose space is a no-break space, so a line never parts the word from
-its year; a mail's subject, a tab's title and words a person matches as typed keep the plain space.
-A moment in a list's form, „07.11.2026, 18:04“, is one fact the same way: `formatInstantShort` binds
-its date to its time. Two rules no function states:
+needs no formatting. A facts row labelled „Saison“ shows the year alone, „2028“, since its label
+already names the season. Inside a phrase binding a word to it, such as „Gültig bis Saison 2027“, it
+is `COPY.shared.saisonNameBound`, whose space is a no-break space, so a line never parts the word
+from its year; a mail's subject, a tab's title and words a person matches as typed keep the plain
+space. A moment in a list's form, „07.11.2026, 18:04“, is one fact the same way:
+`formatInstantShort` binds its date to its time. Two rules no function states:
 
 - **A dash appears in three places**: a range's, which the locale writes, dropping what both ends
   share; a value not there yet, `noValue`; and between a pairing's two sides where no score stands,
@@ -257,8 +251,8 @@ both, and the kit sets the date's letters in capitals
   repeats the subject and the hidden preview is the first sentence, so neither is written twice.
 - **The greeting is „Hallo,“** on every mail, and the paragraph after it begins small (Duden, D
   132): the catalogue writes each opening as the sentence it is, and
-  `fl_frontend/src/core/emailShell.ts` lower-cases its first letter unless the mail's `opensOnNoun`
-  says it opens on a noun, a record's value run never being re-cased.
+  `fl_frontend/src/core/mail/emailShell.ts` lower-cases its first letter unless the mail's
+  `opensOnNoun` says it opens on a noun, a record's value run never being re-cased.
 - **A „not you?“ line only on a sign-in, security or first-contact mail**; the objection line only
   on a first contact, in its one wording. The ban's notice is a first communication without the
   first-contact „not you?“, which would promise a deletion a ban does not make, so its builder sets
@@ -272,6 +266,6 @@ both, and the kit sets the date's letters in capitals
 - **A consent's label is its whole sentence**, past a field label's 3 words, because the sentence is
   what the person agrees to.
 - **A consent wording stays as it was shown**, because a stored record cites its words by label: it
-  lives outside the catalogue, in `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`,
-  where new words are a new label beside it
-  ([the `Fassung` entry](../glossary.md#fassung--wording)).
+  lives outside the catalogue, in
+  `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`, where new words are a new
+  label beside it ([the `Fassung` entry](../glossary.md#fassung--wording)).

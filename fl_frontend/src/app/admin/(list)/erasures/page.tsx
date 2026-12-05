@@ -12,10 +12,7 @@ import { eraseAddress, readErasureCounts } from "./erasureActs";
 
 export const metadata = pageMetadata(ROUTES.adminErasures);
 
-/**
- * The erasure of an address on its person's request. No league read stands on this page, so the session's own judgement
- * turns a refused one away.
- */
+/** No league read stands on this page, so the session's own judgement turns a refused reader away. */
 export default function ErasuresPage() {
   return (
     <QuestionPage

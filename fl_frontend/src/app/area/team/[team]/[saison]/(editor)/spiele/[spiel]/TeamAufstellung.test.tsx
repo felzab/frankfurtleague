@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lineOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
-import { LINEUP_WORDS } from "@/features/aufstellungen/players";
+import { AUFSTELLUNG_WORDS } from "@/features/aufstellungen/spieler";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { TeamAufstellung } from "./TeamAufstellung";
 
-import type { LineupPlayer } from "@/kit/Lineup";
+import type { AufstellungSpieler } from "@/kit/Aufstellung";
 import type { NextContexts } from "@/test-support/nextContexts";
 
 const TEAM = "6890a1b2c3d4e5f607250011";
@@ -26,13 +26,12 @@ vi.mock("./saveAufstellung", () => ({
   },
 }));
 
-const player = (nummer: number): LineupPlayer => ({ id: `p${String(nummer)}`, name: { record: `Spieler ${String(nummer)}` }, nummer });
+const spieler = (nummer: number): AufstellungSpieler => ({ id: `p${String(nummer)}`, name: { record: `Spieler ${String(nummer)}` }, nummer });
 
 beforeEach(() => {
   state.sent = [];
 });
 
-/** The editor at the team's address over a stored line-up naming pupils 1 to 3, the first two starting. */
 function renderEditor() {
   renderUnderNext(
     <TeamAufstellung
@@ -51,14 +50,14 @@ function renderEditor() {
           { spieler_id: null, starts: true },
         ],
       }}
-      players={[player(1), player(2), player(3), player(4)]}
-      words={LINEUP_WORDS}
+      spieler={[spieler(1), spieler(2), spieler(3), spieler(4)]}
+      words={AUFSTELLUNG_WORDS}
     />,
     AT_ADDRESS,
   );
 }
 
-const tickOf = (nummer: number) => screen.getByRole("checkbox", { name: `${LINEUP_WORDS.starts} Spieler ${String(nummer)}` });
+const tickOf = (nummer: number) => screen.getByRole("checkbox", { name: `${AUFSTELLUNG_WORDS.starts} Spieler ${String(nummer)}` });
 const bar = () => screen.getByRole("region", { name: COPY.shared.verb.save });
 
 describe("the line-up's editor at the team's address", () => {

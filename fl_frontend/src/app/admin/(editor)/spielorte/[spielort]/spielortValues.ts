@@ -1,9 +1,6 @@
 import type { FLSpielort } from "@/core/generated/client/types";
 
-/**
- * What the venue editor's fields hold: its name, the address's five lines and its price, each as the text typed,
- * which the save reads as the write's own types.
- */
+/** Each box's text, which the save reads back as the write's own types. */
 export type SpielortValues = {
   name: string;
   street: string;

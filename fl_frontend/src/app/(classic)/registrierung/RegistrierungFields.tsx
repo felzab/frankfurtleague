@@ -1,37 +1,29 @@
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { positionChoices, stufeChoices } from "@/features/spieler/options";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 
-import type { ConsentLine as Line } from "@/core/consentWordings";
+import type { EinwilligungLine as Line } from "@/core/einwilligungWordings";
 import type { FLSpielerStufe } from "@/core/generated/client/types";
 
 const WORDS = PUBLIC_COPY.registrierung;
 const KADER = COPY.kader;
 
-/**
- * The pupil's one box, „Deine Angaben“, under the objection, read before anything is typed, as the application form
- * boxes its fields: the name and the address the confirmation link goes to, then the squad's three optional answers,
- * the Stufe offered from the season's own list. The sentence the send rests on stands in the form's footer, beside it.
- */
+/** The objection stands over the box, so it is read before anything is typed. */
 export function RegistrierungFields({
   stufen,
   objection,
 }: {
-  /** The season's Stufen in the league's order: a choice the write refuses is never offered. */
+  /** The season's own Stufen, since a choice the write refuses is never offered. */
   stufen: readonly FLSpielerStufe[];
-  /**
-   * The line over the box: the Art. 21 objection with the league's address as its link, in the server catalogue's one
-   * wording.
-   */
   objection: Line;
 }) {
   return (
     <>
-      <ConsentLine line={objection} />
+      <EinwilligungLine line={objection} />
       <Section title={WORDS.box}>
         <TextField
           label={COPY.shared.firstName}

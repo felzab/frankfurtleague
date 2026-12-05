@@ -6,9 +6,9 @@ import { COPY } from "@/core/copy/shared";
 import { FLGruppenNames, FLTeamListState } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { adminTeamChip, trikotFarbeLabel } from "@/features/teams/constants";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamsAdmin } from "@/features/teams/queries";
+import { adminTeamChip, trikotFarbeLabel } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -54,10 +54,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return metadataFor(read({ params, searchParams }), () => pageMetadata(ROUTES.adminTeams, ROUTES.adminTeams.path(saison)));
 }
 
-/**
- * One club's row, opening its editor in this season: its Kürzel, its name with its state, „Aktiv“ while it plays on
- * and muted once out, its group and its colour.
- */
 function rowOf(saison: string, team: FLTeamsAdminRow): TableRow {
   return {
     id: team.id,
@@ -67,7 +63,7 @@ function rowOf(saison: string, team: FLTeamsAdminRow): TableRow {
     chip: adminTeamChip(team.inactive_since, team.austritt_type),
     muted: team.inactive_since !== null || team.austritt_type !== null,
     cells: {
-      gruppe: team.gruppe === null ? COPY.shared.noValue : COPY.shared.season.gruppe(team.gruppe),
+      gruppe: team.gruppe === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(team.gruppe),
       trikotFarbe: team.trikot_farbe === null ? COPY.shared.noValue : trikotFarbeLabel(team.trikot_farbe),
     },
   };
@@ -82,11 +78,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/**
- * A season's Teams: its clubs, searched on the page and narrowed by group and by state, the state „Stillgelegt“ the one
- * way to a retired club, which reads past the season's rows; a club entered from the dialog over the list while the
- * season is planned, one the league knows or a new one.
- */
+/** The state „Stillgelegt“ is the one way to a retired club, which the read finds past the season's rows. */
 export default function AdminTeamsPage({ params, searchParams }: Props) {
   const list = readOrNotFound({ params, searchParams });
   return (
@@ -110,8 +102,8 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
     {
       name: "gruppe",
       label: COPY.team.gruppe,
-      all: SERVER_COPY.season.filter.all,
-      options: entry.gruppen.map((offer) => ({ id: offer.gruppe, label: COPY.shared.season.gruppe(offer.gruppe) })),
+      all: SERVER_COPY.saison.filter.all,
+      options: entry.gruppen.map((offer) => ({ id: offer.gruppe, label: COPY.shared.saisonPages.gruppe(offer.gruppe) })),
       value: gruppe,
     },
     {
@@ -120,7 +112,7 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
       all: ADMIN_COPY.team.ofSaison,
       options: [
         { id: FLTeamListState.active, label: COPY.shared.state.active },
-        { id: FLTeamListState.departed, label: ADMIN_COPY.spiel.departed },
+        { id: FLTeamListState.departed, label: ADMIN_COPY.departed },
         { id: FLTeamListState.retired, label: COPY.shared.retired },
       ],
       value: state,
@@ -128,7 +120,6 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
   ];
 }
 
-/** The entry's act, closed while the read says the season takes none. */
 async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props["params"]): Promise<ListCreate> {
   const [{ entry }, { saison }] = await Promise.all([list, params]);
   return {
@@ -145,7 +136,7 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         colours={trikotOptions(entry.taken)}
       />
     ),
-    ...(entry.closed ? { locked: WORDS.onlyPlanned } : {}),
+    ...(entry.closed ? { locked: ADMIN_COPY.onlyPlanned } : {}),
   };
 }
 

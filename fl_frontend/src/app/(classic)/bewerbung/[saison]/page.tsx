@@ -25,11 +25,6 @@ async function readState(params: Props["params"]): Promise<MailedState> {
   return formStateOf(saison, form);
 }
 
-/**
- * `/bewerbung/<saison>`, the public application form: one page of five boxes sent once through the one-shot submit, its
- * outcome replacing the form. Where no form stands, the page is its status card: not yet open, closed or paused, the
- * season over, no window.
- */
 export default function BewerbungPage({ params }: Props) {
   return <MailedPage page={readState(params)} />;
 }

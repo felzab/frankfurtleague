@@ -19,19 +19,17 @@ const WORDS = ADMIN_COPY.actionLog;
 
 export const metadata = pageMetadata(ROUTES.adminActionLog);
 
-/** The address parameter the search stands in, beside the filters'. */
 const SEARCH = "q";
 
 /**
- * The search the address names, trimmed, the first where it is repeated; none for one past the bound the read takes,
- * which only a hand-typed address holds, as a filter's hand-typed value narrows nothing.
+ * None for a search past the bound the read takes, which only a hand-typed address holds, as a filter's hand-typed
+ * value narrows nothing.
  */
 function searchOf(named: string | string[] | undefined): string {
   const value = (Array.isArray(named) ? named[0] : named)?.trim() ?? "";
   return value.length > actionLogGetActionLogBodyQOneMax ? "" : value;
 }
 
-/** The first page inside the address's search and filters, and the filters as the toolbar and every later read take them. */
 async function readLog(named: Awaited<Props["searchParams"]>, q: string) {
   const type = filterValue(named.type, TYPE_OPTIONS);
   const time = filterValue(named.time, PERIOD_OPTIONS);
@@ -48,14 +46,13 @@ async function readLog(named: Awaited<Props["searchParams"]>, q: string) {
   const by = byOf(held, who);
   const page = unfiltered ?? (await getActionLog({ ...logParams({ by, type, time }), ...searched }));
   const filters: readonly Filter[] = [
-    { name: "by", label: WORDS.who, all: SERVER_COPY.season.filter.all, options, value: who },
-    { name: "type", label: ADMIN_COPY.team.austrittType, all: SERVER_COPY.season.filter.all, options: TYPE_OPTIONS, value: type },
-    { name: "time", label: ADMIN_COPY.saison.period, all: SERVER_COPY.season.filter.all, options: PERIOD_OPTIONS, value: time },
+    { name: "by", label: WORDS.who, all: SERVER_COPY.saison.filter.all, options, value: who },
+    { name: "type", label: ADMIN_COPY.kind, all: SERVER_COPY.saison.filter.all, options: TYPE_OPTIONS, value: type },
+    { name: "time", label: ADMIN_COPY.dates.period, all: SERVER_COPY.saison.filter.all, options: PERIOD_OPTIONS, value: time },
   ];
   return { filters, page, by };
 }
 
-/** The table's head. Its rows stack on a phone and open nothing. */
 const HEAD: TableHead = {
   nameLabel: WORDS.what,
   stack: true,
@@ -65,11 +62,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/**
- * The Protokoll: the newest 50 acts, the next 50 read on request, searched on the server over the stored words and
- * narrowed by who, type and time, the search and the filters standing in the address, so a reload and a shared link
- * keep them and each change reads the list anew.
- */
+/** The search and the filters stand in the address, so a reload and a shared link keep them. */
 export default async function ActionLogPage({ searchParams }: Props) {
   const named = await searchParams;
   const q = searchOf(named[SEARCH]);

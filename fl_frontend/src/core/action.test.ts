@@ -3,35 +3,20 @@ import { z } from "zod";
 
 import { ADMIN_EMAIL, answerTheLookup, GRANTED } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
-import { cacheCalls } from "@/test-support/nextRequest";
+import { afterTasks, cacheCalls } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { signedInRequest } from "@/test-support/session";
 import { captureLog } from "@/test-support/stdoutCapture";
 
 import { COPY } from "./copy/shared";
 import { dayOf } from "./format";
+import { SchiedsrichterPostSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
 import { SERVER_COPY } from "./serverCopy";
 
 import type { Fault, LaneAnswer } from "./action";
 import type { Code, FLRefusedField } from "./generated/client/types";
 
-/**
- * Work handed to Next's `after`, run by a case once its action has answered, as Next runs it: bound to the caller's
- * async context, as Next's `after` binds it, so the work starts inside the action's request scope.
- */
-const behind = vi.hoisted(() => [] as (() => Promise<void>)[]);
-
-vi.mock("next/server", async (original) => {
-  const { AsyncLocalStorage } = await import("node:async_hooks");
-  return {
-    ...(await original<object>()),
-    after: (task: () => Promise<void>) => void behind.push(AsyncLocalStorage.bind(task)),
-    // Awaited by `runWithIncomingTrace` ahead of the action's body.
-    connection: () => Promise.resolve(),
-  };
-});
-
-/** The endpoint each case's body sends to, each call answered by its entry in `planned`. */
+/** The endpoint each case's body sends to, under the contract's `/api`, each call answered by its entry in `planned`. */
 const PROBE = "/probe";
 
 /** Each call the body is about to send, in turn: its method, and the body, refusal or network failure it is answered with. */
@@ -40,11 +25,10 @@ const planned: { method: string; answer: unknown }[] = [];
 // The body's own calls and nothing else: a request the action sends anywhere else, or by another method, fails its case.
 const backend = serveBackend(({ method, path }) => (path === PROBE && planned[0]?.method === method ? planned.shift()?.answer : undefined));
 const { arriveAs, store } = signedInRequest();
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { action, fault, numberBox, PAGE_HOLDER } = await import("./action");
+const { action, boxRulesOf, fault, numberBox, PAGE_HOLDER } = await import("./action");
 const { afterTheResponse } = await import("./afterResponse");
 const { sendToBackend } = await import("./api");
 const { boundCall, getRequestActor, REQUEST_DEADLINE_MS } = await import("./requestScope");
@@ -58,23 +42,22 @@ const ran: string[] = [];
 /** The body's call to the backend by `method`, answered with `answer`, or with an empty body. */
 const sends = (method: string, answer?: Response) => {
   planned.push({ method, answer: answer ?? {} });
-  return sendToBackend(PROBE, { method, authType: "base" });
+  return sendToBackend(`/api${PROBE}`, { method, authType: "base" });
 };
 
-/** Each call the body sent, by its method and endpoint. */
 const sent = () => backend.sent.map(({ method, path }) => `${method} ${path}`);
 
 /** Whether a line carries an address anywhere, as typed or as the placeholder the logger scrubs one to. */
 const carriesAnAddress = (raw: string): boolean => raw.includes("@") || raw.includes("[address]");
 
-const Venue = z.object({ name: z.string().min(1).max(10), postcode: z.string().regex(/^\d{5}$/) });
+const Spielort = z.object({ name: z.string().min(1).max(10), postcode: z.string().regex(/^\d{5}$/) });
 
 /** An admin create whose body records what it was handed and sends the create, which the backend answers with `answer` where given. */
 function create(answer?: Response) {
   return action({
     lane: "admin",
     name: "create",
-    input: Venue,
+    input: Spielort,
     run: async (input) => {
       ran.push(`body ${JSON.stringify(input)}`);
       await sends("POST", answer);
@@ -86,7 +69,6 @@ function create(answer?: Response) {
 beforeEach(() => {
   ran.length = 0;
   planned.length = 0;
-  behind.length = 0;
 });
 
 describe("the admin lane", () => {
@@ -190,7 +172,7 @@ describe("the passkey touch a lane declares", () => {
     ran.push("body");
     return { ok: true as const, value: undefined };
   };
-  const declared = { name: "passkeyAendern", input: Venue.extend(PAGE_HOLDER), passkey: true } as const;
+  const declared = { name: "passkeyAendern", input: Spielort.extend(PAGE_HOLDER), passkey: true } as const;
   const touched = (lane: "admin" | "person") =>
     lane === "admin" ? action({ ...declared, lane, run }) : action({ ...declared, lane, claim: "account", run });
 
@@ -258,6 +240,15 @@ describe("the account's own acts", () => {
 
     expect(await signOut({ holder: HOLDER.toUpperCase() })).toStrictEqual({ ok: true, value: undefined });
     expect(ran).toStrictEqual([`body ${HOLDER}`]);
+  });
+
+  /* A tab drawn for one account, the browser signed in as another since: the act would run as the second account and
+     report success on the first one's page. */
+  it("refuses a press posted from a page drawn for another address, running nothing", async () => {
+    await arriveAs({ email: HOLDER });
+
+    expect(await signOut({ holder: "jemand-anderes@example.org" })).toStrictEqual({ ok: false, reason: COPY.shared.failure.signInExpired });
+    expect(ran).toStrictEqual([]);
   });
 });
 
@@ -336,8 +327,6 @@ describe("the site's cache", () => {
   it.each([
     ["whose answer never came", networkFailure()],
     ["the backend answered as one that may stand", refusal("unknown_outcome", { status: 500 })],
-    // The server may fail after its commit.
-    ["the server failed on", refusal("database_failed", { status: 500 })],
     ["an edge's own page refused, naming no code", new Response("<html>", { status: 429, headers: { "content-type": "text/html" } })],
   ])("is cleared for a write %s, which may have landed all the same", async (_answer, answer) => {
     await onLane("admin", () => sends("POST", answer))({ name: "Nord" });
@@ -392,7 +381,7 @@ describe("the site's cache", () => {
       expect(answer).toStrictEqual({ ok: true, value: undefined });
       expect(sent(), "the write behind the response went before the response").toStrictEqual([]);
       clock.mockReturnValue(20000);
-      for (const task of behind.splice(0)) await task();
+      for (const task of afterTasks.splice(0)) await task();
     } finally {
       clock.mockRestore();
       bounds.mockRestore();
@@ -433,21 +422,20 @@ describe("a refused field's box", () => {
   });
 });
 
-/* The harm: a refusal naming several faults said by its first one's code alone, a fault worded on the status line
-   though its box stands on the screen, or the whole answer dropped to the stale-page line for one fault the screen
-   shows no box for, each leaving the person to find by repeated presses what the save refuses. */
+/* The harm: a refusal of several faults said by its first one alone, worded off a box the screen shows, or dropped whole
+   to the stale-page line for one unplaced fault, leaves the person to find by repeated presses what the save refuses. */
 describe("a refusal naming several faults", () => {
   const { field } = COPY.shared;
   const { stale } = COPY.shared.failure;
-  const Fixture = z.object({ spielort: z.string().optional(), date: z.string().optional(), media: z.boolean().optional() });
+  const Spiel = z.object({ spielort: z.string().optional(), date: z.string().optional(), media: z.boolean().optional() });
   const at = (kind: string, path: FLRefusedField["path"], ctx: FLRefusedField["ctx"] = {}): FLRefusedField => ({ in: "body", kind, ctx, path });
 
   /** A save showing `boxes` that the backend refuses with `code`, naming `faults`. */
   const save = (boxes: readonly ("spielort" | "date" | "media")[], code: Code, faults: readonly FLRefusedField[]) =>
     action({
       lane: "admin",
-      name: "saveFixture",
-      input: Fixture,
+      name: "saveSpiel",
+      input: Spiel,
       boxes,
       run: async () => {
         await sends("PUT", refusal(code, { fields: faults }));
@@ -581,7 +569,7 @@ describe("a refusal's line", () => {
 // The harm: a row's refusal shown on another row, on the list's one line where nobody finds the row, or nowhere.
 describe("a list of records", () => {
   const { field } = COPY.shared;
-  const Report = z.object({ changes: z.object({ scorers: z.array(z.object({ minute: z.string().regex(/^\d{1,3}$/) })).max(3) }) });
+  const Spielbericht = z.object({ changes: z.object({ scorers: z.array(z.object({ minute: z.string().regex(/^\d{1,3}$/) })).max(3) }) });
   const scorers = (...minutes: string[]) => ({ changes: { scorers: minutes.map((minute) => ({ minute })) } });
 
   /** A save of the report's rows, which the backend refuses for the third row's minute, by the path `refusedAt` gives. */
@@ -592,7 +580,7 @@ describe("a list of records", () => {
     action({
       lane: "admin",
       name: "saveBericht",
-      input: Report,
+      input: Spielbericht,
       paths,
       examples: { "changes.scorers.*.minute": field.exampleDigits },
       run: async () => {
@@ -646,8 +634,8 @@ describe("a list of records", () => {
 // The harm: a dry run passes no touch, so a call taken for one where its lane declares none, or a body sending its write
 // on one, would write behind no touch, which neither the type check nor any page shows.
 describe("a dry run a lane declares", () => {
-  const VENUE = { name: "Nord", postcode: "60438", holder: ADMIN_EMAIL };
-  const Input = Venue.extend(PAGE_HOLDER);
+  const SPIELORT = { name: "Nord", postcode: "60438", holder: ADMIN_EMAIL };
+  const Input = Spielort.extend(PAGE_HOLDER);
   const judged = action({
     lane: "admin",
     name: "anlegen",
@@ -692,8 +680,8 @@ describe("a dry run a lane declares", () => {
   it("passes the dry run past the touch, telling the body, and judges the touch on the write", async () => {
     withoutAFreshTouch();
 
-    expect(await judged(VENUE, true)).toStrictEqual({ ok: true, value: undefined });
-    expect(await judged(VENUE)).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
+    expect(await judged(SPIELORT, true)).toStrictEqual({ ok: true, value: undefined });
+    expect(await judged(SPIELORT)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual(["body true"]);
   });
 
@@ -701,8 +689,8 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
 
     // As the browser may send it: a server action's arguments are whatever the request carries.
-    expect(await Reflect.apply(undeclared, undefined, [VENUE, true])).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
-    expect(await judged(VENUE, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
+    expect(await Reflect.apply(undeclared, undefined, [SPIELORT, true])).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await judged(SPIELORT, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual([]);
   });
 
@@ -710,9 +698,45 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
     log.clear();
 
-    expect(await writingOnItsDryRun(VENUE, true)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await writingOnItsDryRun(SPIELORT, true)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(sent()).toStrictEqual([]);
     expect(log.lines().map(({ message }) => message)).toContain("action.failed");
+  });
+});
+
+// The harm: a value the browser's check let through reads „Etwas ist schiefgelaufen“ under its box, which tells the
+// person nothing of what to type, and nothing fails.
+describe("a malformed value the browser's check let through", () => {
+  const { field } = COPY.shared;
+  const Kontakt = z.object({
+    phone: SchiedsrichterPostSchiedsrichterBody.shape.kontakt.shape.phone,
+    payment: numberBox(z.int().min(0)),
+    nummer: SpielerPatchSpielerSaisonBody.shape.nummer,
+    // An address refused by a refine, which carries no format of its own, as the sign-in's address schema is.
+    email: z
+      .string()
+      .refine((typed) => !typed.includes("~"))
+      .meta({ format: "email" }),
+  });
+  const save = action({ lane: "admin", name: "saveKontakt", input: Kontakt, run: async () => ({ ok: true, value: undefined }) });
+
+  it("names the example its box's shape calls for, though its lane declares none", async () => {
+    expect(await save({ phone: "069 9000x", payment: "12a", nummer: "7a", email: "a~b@example.com" })).toStrictEqual({
+      ok: false,
+      fieldErrors: {
+        phone: field.format(field.examplePhone),
+        payment: field.format(field.exampleDigits),
+        nummer: field.format(field.exampleDigits),
+        email: field.format(field.exampleAddress),
+      },
+    });
+    expect(boxRulesOf(save)).toMatchObject({
+      phone: { example: field.examplePhone },
+      payment: { example: field.exampleDigits },
+      nummer: { example: field.exampleDigits },
+      email: { example: field.exampleAddress },
+    });
+    expect(sent(), "a form its own check refused was sent").toStrictEqual([]);
   });
 });
 

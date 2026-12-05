@@ -30,14 +30,8 @@ const contents = tv({
 });
 
 /**
- * The section the reader is in, by Bootstrap 4's scrollspy (`_process` in its `js/src/scrollspy.js`): at the page's end
- * the last section, since a short last section never reaches the top; otherwise the last whose top has reached the band
- * line, as GitHub's docs read their headings on each scroll event (`useActiveSection` in `github/docs`). The line is the
- * band's height, read from the root's scroll padding, which is where a jump to it lands.
- *
- * A section a link names, clicked or opened by its address, is marked at once and stays marked while it stands where
- * the jump left it: its top on the line, or, at the page's end, below it, which a section too near the end stops at.
- * The reader's first scroll moves it off, and the scroll rule marks again.
+ * The section the reader is in: the last at the page's end, since a short last section never reaches the band, and a
+ * section a link names marked at once and held while it stands where the jump left it.
  */
 function useCurrentSection(entries: readonly ContentsEntry[]): string | undefined {
   const [current, setCurrent] = useState(entries[0]?.id);
@@ -91,13 +85,12 @@ function Entries({ entries, current }: { entries: readonly ContentsEntry[]; curr
 }
 
 /**
- * Closes the fold when one of its entries is pressed, as Starlight's phone contents closes its `<details>` on a link's
- * click. It closes inside the press and so before the jump the press starts: the jump lands in the closed layout, which
- * is the one a reload draws, so the offset the reload restores still stands on the section. Opening the fold from the
- * address instead would move every page opened at a section by the list's height once the script ran. It is attached
- * by a ref callback rather than a click handler on the disclosure, which would mark the disclosure as a control.
+ * Closes the fold inside an entry's press, before the jump, so the jump lands in the closed layout a reload draws,
+ * and by a ref rather than a click handler, which would mark the disclosure as a control.
  */
 function closeOnEntry(details: HTMLDetailsElement) {
+  // Opening the fold from the address instead would move every page opened at a section by the list's height once the
+  // script ran.
   const close = (event: MouseEvent) => {
     if (event.target instanceof Element && event.target.closest("a") !== null) details.open = false;
   };
@@ -107,11 +100,7 @@ function closeOnEntry(details: HTMLDetailsElement) {
   };
 }
 
-/**
- * A reading page's contents list: from `lg` a rail beside the text, its label over a link to each section, as Carbon's
- * table of contents for IBM.com stands; below it one row over the text, which opens on the same links, as Carbon's turns
- * compact on small screens. Both mark the section the reader is in; one shows at a time.
- */
+/** A reading page's contents list: a rail beside the text from `lg`, and one folded row over the text below it. */
 export function Contents({ entries }: { entries: readonly ContentsEntry[] }) {
   const slots = contents();
   const labelId = useId();

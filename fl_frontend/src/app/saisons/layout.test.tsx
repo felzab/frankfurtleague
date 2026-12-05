@@ -12,7 +12,6 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import type { FLSaisonFrameResponse } from "@/core/generated/client/types";
 import type { NextContexts } from "@/test-support/nextContexts";
 
-/** The season the address names; a case naming one the frame does not hold sets it. */
 const address = vi.hoisted(() => ({ saison: "2027" }));
 const atAddress = (): NextContexts => ({ pathname: `/saisons/${address.saison}`, params: { saison: address.saison } });
 // Typed whole, so a field the frame stops serving fails the compile rather than standing in the fixture.
@@ -24,9 +23,7 @@ const FRAME = {
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-// The season pages' frame alone: any other read goes unanswered, which fails the case.
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));
-// The frame is a cached read, which declares its tag and lifetime through `next/cache`, answering only in Next's cache scope.
 doubleNextRequest();
 
 const { default: SaisonsLayout } = await import("./layout");
@@ -38,10 +35,8 @@ describe("the public season pages' frame", () => {
     onTestFinished(() => {
       address.saison = "2027";
     });
-    // The layout is a server component the server renders once, so it is called once here and its read begins once:
-    // drawn as a component by the browser's React, each retry would begin it anew, and a read answered over the network
-    // would never settle before the next retry. The render stands in a boundary of its own, where the suspended read
-    // settles.
+    // Called once, as the server calls it, since drawn as a component each retry by the browser's React would begin its
+    // read anew, and a read answered over the network would never settle.
     const frame = SaisonsLayout({ children: <p>Seite</p> });
     await act(async () => renderUnderNext(<Suspense>{frame}</Suspense>, atAddress));
 

@@ -1,16 +1,9 @@
-/**
- * E2E · Cloudflare's bot check as a journey meets it: this script in place of Cloudflare's widget, since a journey tests
- * what the league's stack does rather than a page Cloudflare serves (https://playwright.dev/docs/best-practices#avoid-testing-third-party-dependencies).
- * The check's server half is the real one: the frontend asks Cloudflare to judge the token under the published test
- * secret, which passes it.
- *
- * It answers the three calls `fl_frontend/src/kit/useBotCheck.tsx` makes of `window.turnstile`, and a widget
- * mints as the published test site keys do (https://developers.cloudflare.com/turnstile/troubleshooting/testing/): on
- * render and on each reset, after the call has returned, the one dummy token. The browser still takes the script from
- * Cloudflare's address, under the edge's Content-Security-Policy. Nothing in the application knows a journey is running.
- */
 import type { BrowserContext } from "@playwright/test";
 
+/**
+ * Cloudflare's widget as its published test site keys behave, the one dummy token minted after each render and reset
+ * returns, which the real server half passes under the published test secret.
+ */
 const STAND_IN = `
 const widgets = new Map();
 const mint = (id) => setTimeout(() => widgets.get(id)?.callback("XXXX.DUMMY.TOKEN.XXXX"));

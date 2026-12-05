@@ -8,9 +8,8 @@ from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.invitations.schemas import FLTeamLinkState
 from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState, FLSpielbestaetigungViewAnsetzung
-from app.api.spiele.schemas import FLSpielRecipient
 from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRecord, FLTeamSaisonFacts, FLTeamSeat
-from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
+from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId
 from app.shared.schemas.literals import FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BaseReadModel
 
@@ -95,15 +94,6 @@ class FLTeamSpieleResponse(BaseReadModel):
     spiele: list[FLTeamPanelSpiel]
 
 
-class FLAustrittRecipients(BaseReadModel):
-    """Whom an exit of the club mails, by the day it reaches them from: an exit dated on or before `date` mails them."""
-
-    # Null where an exit of any day reaches them, as it reaches an undated fixture.
-    date: CustomOptionalDateString
-    # Each by the name its own record holds: an opponent through a confirmed seat, and a referee the pass tells.
-    recipients: list[FLSpielRecipient]
-
-
 class FLTeamSaisonAdminResponse(BaseReadModel):
     """What the team editor shows in one read: the club, its row of the season, and what each of its acts would meet."""
 
@@ -122,6 +112,3 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     retire_blocked_by: str | None
     # Null with `membership`.
     link: FLTeamLinkState | None
-    # Whom an exit would mail, as its write and the next pass would; empty for a club holding no row of the season, and
-    # once it has left, an exit being recorded once.
-    austritt_recipients: list[FLAustrittRecipients]

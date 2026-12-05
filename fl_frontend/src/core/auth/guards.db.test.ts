@@ -3,6 +3,7 @@ import { assert, beforeEach, describe, expect, it } from "vitest";
 import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
 import { beginRenderPass, serveServerReact } from "@/test-support/cacheScope";
 import { emptyStore } from "@/test-support/emptyStore";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 
@@ -10,22 +11,15 @@ import type { MongoClient } from "mongodb";
 
 const { mongod, closing } = await startReplicaSet();
 
-/** What the request a case arrives as carries. */
-let requestHeaders: Headers | undefined;
-
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real database module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
+doubleNextRequest();
 registerAuthDoubles({
   core: {
-    config: configDouble({}, { mongodbUri: () => replicaSetUrl(mongod) }),
+    // Command monitoring through the address, the driver's own option, so every command below is counted.
+    config: configDouble({}, { mongodbUri: () => `${replicaSetUrl(mongod)}&monitorCommands=true` }),
     db: overriding(PRODUCTION_DB, {}),
-  },
-  specifiers: {
-    "next/headers": { headers: () => Promise.resolve(requestHeaders) },
-    // Called by no case here.
-    "next/cache": { refresh: () => undefined },
   },
 });
 
@@ -43,17 +37,13 @@ const { getPasskeyStep } = await import("@/core/auth/landing");
 const authIndexes = await import("@/core/authIndexes");
 const { MONGO_DB_NAME } = authIndexes;
 const { getSubjectSession } = await import("@/core/subject");
-const { devicesOf } = await import("@/features/account/security");
-const { heldPasskeysOf } = await import("@/features/passkeys/held");
+const { devicesOf, heldPasskeysOf } = await import("@/features/account/security");
 
 signInIndexesForTheFile(authIndexes, mongod);
 
 // Each case signs the administrator in afresh.
 beforeEach(() => emptyStore(client.db(MONGO_DB_NAME)));
 
-// Set before the first operation opens a connection, which is when the pool reads it; the option is
-// the client's own, left out of its published type.
-Reflect.set(client, "monitorCommands", true);
 /** Every command sent to the sign-in store, by its name and the collection it names. */
 const sent: string[] = [];
 client.on("commandStarted", (event) => {
@@ -82,7 +72,6 @@ async function sentBy(read: () => Promise<unknown>): Promise<string[]> {
   return sent.slice(before);
 }
 
-/** The passkey the administrator signs in with. */
 const CREDENTIAL_ID = "fl-admin-session-db";
 
 /**
@@ -126,12 +115,11 @@ async function dueForRefresh(): Promise<() => Promise<unknown[]>> {
   return async () => (await sessions.find({}).toArray()).map(({ updatedAt, expiresAt }) => [updatedAt, expiresAt]);
 }
 
-/* A render cannot write the cookie, so a read that refreshes the row from one carries it past the
-   cookie the browser holds: the library's own passkey list reads the
-   session that way. */
+/* A render cannot write the cookie, so a read that refreshes the row from one carries it past the cookie the browser
+   holds: the library's own passkey list reads the session that way. */
 describe("the account and passkey pages, each across one render pass", () => {
   it("reads the account page's session once for its three guards and writes no row", async () => {
-    requestHeaders = await signInAsAdministrator();
+    arriveWith(await signInAsAdministrator());
     const stamps = await dueForRefresh();
     const due = await stamps();
 
@@ -140,6 +128,7 @@ describe("the account and passkey pages, each across one render pass", () => {
       assert.ok(await getSubjectSession(), "the person guard refused the administrator");
       const served = await getAccountSession();
       assert.ok(served, "the account page's guard refused the administrator, so the count below counts a refusal");
+      assert.ok(await getAdminSession(), "the administrator's guard refused the administrator");
       await Promise.all([heldPasskeysOf(served), devicesOf(served)]);
     });
 
@@ -150,7 +139,7 @@ describe("the account and passkey pages, each across one render pass", () => {
 
   it("reads the passkey page's session once and writes no row", async () => {
     // A code's session, which the page offers the administrator's enrolment.
-    requestHeaders = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
+    arriveWith({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
     const stamps = await dueForRefresh();
     const due = await stamps();
 
@@ -193,20 +182,20 @@ async function aSecondAccountsPasskey(): Promise<void> {
 describe("the holder's passkeys, with another account's beside them in the store", () => {
   it("lists the holder's passkey alone on the account page", async () => {
     // After the holder's sign-in, which takes the passkey it makes to the first account row it finds.
-    requestHeaders = await signInAsAdministrator();
+    arriveWith(await signInAsAdministrator());
     await aSecondAccountsPasskey();
 
     beginRenderPass();
     const served = await getAccountSession();
     assert.ok(served, "the account page's guard refused the administrator");
-    const { rows } = await heldPasskeysOf(served);
+    const rows = await heldPasskeysOf(served);
 
     expect(rows.length, "the account page listed another account's passkey").toBe(1);
   });
 
   it("offers a holder of no passkey the enrolment, not the sign-in by another account's", async () => {
     await aSecondAccountsPasskey();
-    requestHeaders = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
+    arriveWith({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
 
     beginRenderPass();
 
@@ -214,13 +203,13 @@ describe("the holder's passkeys, with another account's beside them in the store
   });
 });
 
-/* The account row reaches the guards through the session read's own `$lookup`, which the unit tier's
-   memory adapter implements apart: a stamp or a row lost in that join serves a session the ending
-   ended. */
+/* The account row reaches the guards through the session read's own `$lookup`, which the unit tier's memory adapter
+   implements apart: a stamp or a row lost in that join serves a session the ending ended. */
 describe("the account row the session read joins, against a real store", () => {
   it("refuses a session its account's ending stamp postdates, at every guard", async () => {
     const { readServedSession } = await import("@/core/auth/session");
-    requestHeaders = await signInAsAdministrator();
+    const requestHeaders = await signInAsAdministrator();
+    arriveWith(requestHeaders);
     beginRenderPass();
     assert.ok(await getAdminSession(), "the administrator was refused before the stamp, so the refusals below prove nothing");
 
@@ -236,7 +225,8 @@ describe("the account row the session read joins, against a real store", () => {
 
   it("serves no session whose account row is gone, the session row standing", async () => {
     const { readServedSession } = await import("@/core/auth/session");
-    requestHeaders = await signInAsAdministrator();
+    const requestHeaders = await signInAsAdministrator();
+    arriveWith(requestHeaders);
     await client.db(MONGO_DB_NAME).collection("user").deleteMany({});
     expect(await client.db(MONGO_DB_NAME).collection("session").countDocuments({}), "the session row went with the account's").toBe(1);
 

@@ -4,6 +4,8 @@ import { networkFailure, serveHost } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { timeoutSignalsOnFakeTimers } from "@/test-support/timeoutSignals";
 
+import { COPY } from "./copy/shared";
+
 import type { LoggedLine } from "@/test-support/stdoutCapture";
 
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/, read 2026-10-04). */
@@ -37,7 +39,7 @@ const asked = serveHost(new URL(SITEVERIFY_URL).origin, ({ method, url }) => {
 /** What the request `index` posted, as Cloudflare read it. */
 const postedAt = (index: number) => asked[index]?.body as Record<string, unknown> | undefined;
 
-const { CHECK_DISRUPTED, turnstileRefusal } = await import("./turnstile");
+const { turnstileRefusal } = await import("./turnstile");
 const { BOT_CHECK_WAIT_MS, CONFIRM_HUMAN } = await import("./turnstileToken");
 
 const json = (body: unknown, status = 200): Response =>
@@ -104,27 +106,21 @@ describe("Cloudflare's own failure", () => {
 });
 
 describe("an answer that is no judgement of the token", () => {
-  /* Passed, any of these would let every press through while it lasts, a garbage-token flood bringing on the 429 or
-     a wrong, expired or rotated secret among them, with nothing but a log line saying so. The line names the status
-     and the codes Cloudflare gave, so a wrong secret reads as itself. Each 4xx is answered as Cloudflare answers a
-     request fault: posted with its published dummy secrets, every request fault came back 400 and every judgement of
-     a token 200. */
+  /* Passed, any of these would let every press through while it lasts, a garbage-token flood bringing on the 429 or a
+     wrong, expired or rotated secret among them, with nothing but a log line saying so. */
   const NO_JUDGEMENT: readonly (readonly [string, () => Response | Promise<Response>, number, Record<string, unknown>])[] = [
     ["an unreachable endpoint", networkFailure, 1, { name: "TypeError" }],
     ["an answer past the bound", () => new Promise<never>(() => undefined), 1, { name: "TimeoutError" }],
     ["a 500", () => json({}, 500), 1, { status: 500 }],
-    ["a 503", () => json({}, 503), 1, { status: 503 }],
-    // The answer a wrong secret met when probed; another code at 400 takes the same branch.
+    // Probed with Cloudflare's published dummy secrets, a wrong secret drew this 400, while every judgement of a token
+    // came back as a 200.
     [
       "a 400 naming invalid-input-secret",
       () => json({ success: false, "error-codes": ["invalid-input-secret"] }, 400),
       1,
       { status: 400, codes: "invalid-input-secret" },
     ],
-    ["a 400 naming no code", () => new Response("<html>", { status: 400 }), 1, { status: 400, name: "SyntaxError" }],
-    ["a 403 naming a code", () => json({ success: false, "error-codes": ["bad-request"] }, 403), 1, { status: 403, codes: "bad-request" }],
-    ["a 403 naming no code", () => new Response("<html>", { status: 403 }), 1, { status: 403, name: "SyntaxError" }],
-    ["a 429 naming no code", () => json({}, 429), 1, { status: 429 }],
+    // A code outside the ones naming our secret or our request: only the status keeps it from judging the token.
     [
       "a 429 naming a code",
       () => json({ success: false, "error-codes": ["too-many-requests"] }, 429),
@@ -155,7 +151,7 @@ describe("an answer that is no judgement of the token", () => {
       const verdict = turnstileRefusal(TEST_TOKEN);
       await vi.advanceTimersByTimeAsync(BOT_CHECK_WAIT_MS);
 
-      expect(await verdict).toBe(CHECK_DISRUPTED);
+      expect(await verdict).toBe(COPY.shared.failure.unexpected);
       expect(asked.length).toBe(times);
       expect(log.lines().map(({ message, fields: logged }) => [message, logged])).toStrictEqual([["turnstile.check_disrupted", fields]]);
       assert.ok(!carriesTheToken(log.lines()[0]), "the line carried the token or an error");

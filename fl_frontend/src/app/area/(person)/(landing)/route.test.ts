@@ -6,10 +6,10 @@ import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
-// No answer of its own: the route reads nothing beyond the session's lookup, so any other request fails the case.
+// No answer of its own, since the route reads nothing beyond the session's lookup.
 const backend = serveBackend();
-// A granted address signed in by a typed code, which holds the grant and is no administrator's session: the lane
-// asks a passkey's (`fl_frontend/src/core/auth/guards.ts :: isAdminSession`).
+// A granted address signed in by a typed code holds the grant but is no administrator's session, which takes a
+// passkey's sign-in.
 const GRANTED_BY_CODE = {
   email: "vorstand@example.org",
   records: { admin_tier: "administration", granted_since: "2026-01-01T00:00:00Z" },
@@ -17,13 +17,11 @@ const GRANTED_BY_CODE = {
 signedInRequest(GRANTED_BY_CODE);
 const { GET } = await import("./route");
 
-/** Where `/area` sends the request, as Next's redirect names it in what it throws. */
 const sentTo = async (): Promise<string> => (await thrownRedirect(GET())).address;
 
-/** What the route's session read posted to the lookup, as the backend took it. */
 const lookedUp = () => backend.served.filter(({ path }) => path === "/identity/subject").map(({ body }) => body);
 
-// What `/area` decides beyond `landingTargetOf` and `owesSignInStep`, whose own cases are `features/roles/utils.test.ts`'s.
+// What `/area` decides beyond `landingTargetOf` and `owesSignInStep`, which hold their own cases.
 describe("/area", () => {
   // Sent on to its places, the session would open a person's pages while it owes the administrator's step: the one case
   // holding that the route asks `owesSignInStep` at all.

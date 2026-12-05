@@ -26,8 +26,7 @@ export type AnswerRow = {
   acts?: ReactElement;
 };
 
-// The name's and the line's sizes are a `Card` row's, so a party reads alike on the Übersicht and here. The list is the
-// container its rows' acts read, as a card's rows read the card (`actRow`).
+// The list is the container its rows' acts read, as a card's rows read the card.
 const answerRows = tv({
   slots: {
     root: "@container grid w-full text-sm",
@@ -37,11 +36,11 @@ const answerRows = tv({
   },
 });
 
-const PARTY_CLASSES = "flex min-w-0 items-center gap-2";
+const party = tv({ base: "flex min-w-0 items-center gap-2" });
 
 // A card row's frame without its padding and its least height: the box's body and the row's own `py-3` already space
 // the rows, and a row stands as tall as its lines, as it does without acts.
-const FRAME_IN_BOX_CLASSES = "min-h-0 p-0 pointer-coarse:min-h-0";
+const frameInBox = tv({ base: "min-h-0 p-0 pointer-coarse:min-h-0" });
 
 export function PartyHead({
   name,
@@ -57,7 +56,7 @@ export function PartyHead({
 }) {
   const s = nameWithChips({ card: true, led: true });
   return (
-    <span className={PARTY_CLASSES}>
+    <span className={party()}>
       {plaque !== undefined && <TeamPlaque plaque={plaque} />}
       <span className={s.line()}>
         <span className={s.head()}>
@@ -81,11 +80,7 @@ export function PartyHead({
   );
 }
 
-/**
- * The parties' answers about a record inside a box's body, each with the acts the league takes on it, where it takes
- * any. The box's width places the acts for every row alike, as a card's does (`actRow`): beside the words from 32 rem,
- * and on one line under them in a narrower box.
- */
+/** The parties' answers about a record inside a box's body, each with the acts the league takes on it. */
 export function AnswerRows({ label, rows, empty }: { label: Copy; rows: ReadonlyArray<AnswerRow>; empty: EmptyStateProps }) {
   const s = answerRows();
   const act = actRow({ opens: false });
@@ -99,7 +94,7 @@ export function AnswerRows({ label, rows, empty }: { label: Copy; rows: Readonly
           key={row.id}
           className={s.row()}>
           {/* Blocks, since the words hold the reason's paragraph. */}
-          <div className={act.frame({ class: FRAME_IN_BOX_CLASSES })}>
+          <div className={act.frame({ class: frameInBox() })}>
             <div className={act.words({ class: "gap-1" })}>
               <PartyHead
                 name={row.name}

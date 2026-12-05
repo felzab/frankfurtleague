@@ -1,13 +1,12 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
-import { adminSpielChipOf, matchRowOf } from "@/features/spiele/blocks";
+import { adminSpielChipOf, spielRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
-import { spieltagNamer } from "@/features/spieltage/utils";
+import { spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
 import { ListPage } from "@/kit/ListPage";
@@ -25,32 +24,21 @@ type Props = PageProps<"/admin/saisons/[saison]/spiele">;
 
 const WORDS = ADMIN_COPY.spiel;
 
-/** The season's fixtures by matchday, `null` for a season the league does not hold. */
-const read = cache(getAdminSpielplan);
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { saison } = await params;
-  return metadataFor(read(saison), () => pageMetadata(ROUTES.adminSpiele, ROUTES.adminSpiele.path(saison)));
+  return metadataFor(getAdminSpielplan(saison), () => pageMetadata(ROUTES.adminSpiele, ROUTES.adminSpiele.path(saison)));
 }
 
-/**
- * One match's card, opening its editor: as the Spielplan shows it, the pairing with each side's goals, and beside
- * when it is played its chip. A side the draw has not settled shows where it comes from.
- */
 function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id: string } {
   const chip = adminSpielChipOf(spiel);
   return {
-    ...matchRowOf(spiel),
+    ...spielRowOf(spiel),
     href: ROUTES.adminSpiel.path(saison, spiel.id),
     ...(chip === undefined ? {} : { chip }),
   };
 }
 
-/**
- * The season's one „Spiele“ list: its matchdays as tabs, one at a time, opening on the matchday the address names
- * (`?tab=<phase>-<position>`, as the Spielplan's), else on the one still to be played; over each matchday's matches its
- * dates and its „Bearbeiten“, leading to the matchday's editor.
- */
+/** Opens on the matchday the address names (`?tab=<phase>-<position>`, as the Spielplan's), else on the one to be played. */
 export default function SpielePage({ params, searchParams }: Props) {
   return (
     <ListPage
@@ -62,7 +50,7 @@ export default function SpielePage({ params, searchParams }: Props) {
 
 async function readSpieltage(params: Props["params"], searchParams: Props["searchParams"]): Promise<SpieltageContent> {
   const { saison } = await params;
-  const spielplan = await read(saison);
+  const spielplan = await getAdminSpielplan(saison);
   if (spielplan === null) notFound();
   const { spieltage, current_spieltag_id: current } = spielplan;
   const nameOf = spieltagNamer(spieltage);
@@ -93,7 +81,7 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
                     }
                   />
                   <SpielList
-                    matches={spieltag.spiele.map((spiel) => cardOf(saison, spiel))}
+                    spiele={spieltag.spiele.map((spiel) => cardOf(saison, spiel))}
                     layout="cards"
                   />
                 </>

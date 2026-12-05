@@ -15,19 +15,14 @@ const webhookSecret = `whsec_${randomBytes(24).toString("base64")}`;
 // Read by the route on every event, so a case can take the key away and put it back.
 let heldSecret: string | undefined = webhookSecret;
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
-/** What the backend answers a forwarded event; a case names another for itself. */
 let answer: () => unknown = () => ({ applied: true });
 
-// The Postausgang's event endpoint and nothing else: a request the route sends anywhere else fails its case.
 const backend = serveBackend(({ method, path }) => (method === "POST" && path === "/outbox/event" ? answer() : undefined));
 
-/** Every event the route handed the Postausgang, this case. */
 const forwarded = (): FLOutboxEventPayload[] => backend.sent.map(({ body }) => body as FLOutboxEventPayload);
 
-// Varied per case: whether the deployment holds the webhook's key.
 vi.doMock("@/core/config", () => configDouble({}, { resendWebhookSecret: () => heldSecret }));
 // The request's headers, which the real trace scope reads.
 doubleNextRequest();
@@ -76,7 +71,6 @@ async function statusFor(event: Record<string, unknown>): Promise<number> {
   return (await POST(signed(JSON.stringify(event)))).status;
 }
 
-/** The state the route forwarded for one event, or `undefined` where it forwarded nothing. */
 async function forwardedFor(event: Record<string, unknown>): Promise<FLOutboxEventPayload["state"] | undefined> {
   const before = backend.sent.length;
   await statusFor(event);
@@ -96,7 +90,7 @@ describe("what one delivery event leaves on its Postausgang row", () => {
       signed(
         JSON.stringify(
           eventFor("email.bounced", {
-            tags: { outbox_id: ROW_ID, bewerbung_id: `${"a".repeat(23)}1`, rollen: "ansprechperson" },
+            tags: { outbox_id: ROW_ID, bewerbung_id: `${"a".repeat(23)}1` },
             bounce: { type: "Permanent", subType: "Suppressed" },
           }),
         ),

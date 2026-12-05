@@ -1,16 +1,12 @@
 /**
- * The one way to a server action and the few route handlers, read off syntax. A `"use server"` module exports
- * nothing but `const` calls of the builder imported from `@/core/action`; what each call declares is the builder's
- * type's to hold (`fl_frontend/src/core/action.ts :: action`): the admin lane, the person lane with its claim, and the
- * public lane behind the bot check or under one of the exemptions it names. A function-level `"use server"` is an
- * action no builder made, and a route handler stands only in the files the options keep. Whatever the rule cannot read
- * as one of these fails, so a new shape is refused rather than waved through.
+ * A `"use server"` module exports nothing but `const` calls of the builder from `@/core/action`, whose type holds each
+ * call's lane, and a route handler stands only in the kept files; a shape the rule cannot read fails rather than passes.
  */
 
 import path from "node:path";
 
 const BUILDER = "@/core/action";
-// Next routes `.ts` and `.tsx` files alone (`next.config.ts :: pageExtensions`), the two this rule's files reach.
+// Next's `pageExtensions` routes `.ts` and `.tsx` files alone, the two this rule's files reach.
 const ROUTE = /(?:^|\/)src\/app\/(?:.*\/)?route\.tsx?$/;
 /** `fl_frontend`, read off this file's place rather than the directory ESLint was started in. */
 const ROOT = path.resolve(import.meta.dirname, "..");

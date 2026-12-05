@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
@@ -12,11 +12,8 @@ import type { Copy } from "@/core/copy";
 import type { Fact } from "./Facts";
 
 /**
- * A row's act ending what the row shows, its one side act (`SideActs`), in the form its list decides: its labelled
- * button in the outlined danger look, or its entry in the row's „⋯“, either opening its question over the facts, then
- * the passkey touch from the question's final press. Where it cannot run on the row as it stands, it is listed all the
- * same, locked with its reason. A client module because a server page cannot hand the question a closure binding its
- * record: the page hands the server action and the record, and this binds them.
+ * A row's one side act ending what the row shows; a client module, since a server page cannot hand the question a
+ * closure binding its record.
  */
 export function RowAct({
   verb,
@@ -40,21 +37,26 @@ export function RowAct({
   locked?: Copy;
 }) {
   const [isAsking, setAsking] = useState(false);
+  // The act runs after its question closed, so its button or its „⋯“ shows it running.
+  const acting = useTransition();
+  const [isActing] = acting;
   return (
     <SideActs
       acts={[
         {
           label: COPY.shared.verb[verb],
           tone: "danger",
+          isBusy: isActing,
           ...(locked === undefined ? {} : { locked }),
           onPress: () => setAsking(true),
         },
       ]}>
       <ConfirmDialog
         question={{ verb, subject, consequence, facts, tone: "danger" }}
-        touch={{ holder }}
+        touch
         onConfirm={() => run({ id, holder })}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        transition={acting}
       />
     </SideActs>
   );

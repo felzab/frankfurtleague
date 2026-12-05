@@ -15,13 +15,11 @@ const { field } = COPY.shared;
 type Context = FLRefusedField["ctx"];
 type Path = FLRefusedField["path"];
 
-/** One fault as the catalogue words it: its kind, the bounds it carries, and the path naming its field. */
 type Fault = Pick<FLRefusedField, "kind" | "ctx" | "path">;
 
 /**
- * An age the write refused, by its range in whole years: the latest birthdate the floor admits on Berlin's day, the
- * box's own latest day, which the field's own check names first. A date past the ceiling the box's earliest day catches
- * before the send.
+ * The latest birthdate the age floor admits on Berlin's day, as the box's own latest day reads; a date past the ceiling
+ * the box's earliest day catches before the send.
  */
 const ageRange = ({ min }: Context) => (typeof min === "number" ? field.latest(bornBy(dayIn(now()), min)) : undefined);
 
@@ -39,6 +37,9 @@ const notAfter = ({ latest }: Context) => (typeof latest === "string" ? field.la
 
 /** A day held to the first day the server names, `earliest`: the earliest day the box takes now. */
 const notBefore = ({ earliest }: Context) => (typeof earliest === "string" ? field.earliest(dayOf(earliest)) : undefined);
+
+/** A day held inside a span: its first day where the server names one, else its last. */
+const withinSpan = (context: Context) => notBefore(context) ?? notAfter(context);
 
 const taken = () => field.taken;
 const barred = () => field.barred;
@@ -84,7 +85,7 @@ const PATTERNED = {
   // A pupil a report or a line-up names who left the squad since, as the line-up's row marks one.
   spieler_not_in_kader: () => COPY.kader.deregistered,
   // The administration's own phrases for a club out of the season and a no-show picked before both sides are known.
-  eligibility_disqualified: () => ADMIN_COPY.spiel.departed,
+  eligibility_disqualified: () => ADMIN_COPY.departed,
   state_nichtantreten_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
@@ -114,7 +115,7 @@ const PATTERNED = {
   // The confirmation pages' birthdate, refused for an age outside the range the write names.
   confirmation_age: ageRange,
   // A fixture's date outside its matchday, by the side of the span it falls past.
-  spiel_outside_spieltag: (context) => notBefore(context) ?? notAfter(context),
+  spiel_outside_spieltag: withinSpan,
   // One mapping for both dates, the span the dated matchdays need, named on each side that falls short: the start no
   // later than the first matchday's start, the end no earlier than the last one's end.
   saison_span_below_spieltage: ({ start, end }, [side]) =>
@@ -125,10 +126,10 @@ const PATTERNED = {
         : undefined,
   // A matchday's day outside its season, short of the fixtures it holds, or out of the matchdays' order, by the side of
   // the bound it falls past; and a season's start moved once a match of it has taken place, by the stored start.
-  spieltag_outside_saison: (context) => notBefore(context) ?? notAfter(context),
-  spieltag_span_below_spiele: (context) => notBefore(context) ?? notAfter(context),
-  spieltag_start_out_of_order: (context) => notBefore(context) ?? notAfter(context),
-  saison_start_taken_place: (context) => notBefore(context) ?? notAfter(context),
+  spieltag_outside_saison: withinSpan,
+  spieltag_span_below_spiele: withinSpan,
+  spieltag_start_out_of_order: withinSpan,
+  saison_start_taken_place: withinSpan,
   saison_ends_before_start: notBeforeStart,
   bewerbung_window_ends_before_start: notBeforeStart,
   spieltag_ends_before_start: notBeforeStart,
@@ -165,9 +166,8 @@ function sentenceIn(entry: LineEntry, { ctx, path }: Pick<Fault, "ctx" | "path">
 }
 
 /**
- * A fault's sentence for the status line, by its kind: a code's (`SERVER_COPY.refusalLine`), keyed by its path's first
- * name where one code is about several fields, or a rule's (`SERVER_COPY.ruleLine`). `undefined` where the catalogue
- * holds none for it, which reads as every refusal the catalogue does not word.
+ * A fault's sentence for the status line, keyed by its path's first name where one code is about several fields;
+ * `undefined` where the catalogue holds none, which reads as every refusal the catalogue does not word.
  */
 export function sentenceOf(fault: Pick<Fault, "kind" | "ctx" | "path">): Copy | undefined {
   const { kind } = fault;

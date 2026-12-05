@@ -11,10 +11,7 @@ import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 import type { RailGroup, Saisons } from "@/kit/FrameNav";
 import type { ReactNode } from "react";
 
-/**
- * The administration's menu: the Übersicht with no heading, then its three groups. A season's
- * page takes the season the page works in, which the frame reads from the address.
- */
+/** A season's page takes the season the page works in, which the frame reads from the address. */
 const RAIL_GROUPS: RailGroup[] = [
   {
     entries: [{ id: "overview", label: ROUTES.adminOverview.title, saison: "adminOverview", icon: "overview" }],
@@ -68,25 +65,19 @@ const RAIL_GROUPS: RailGroup[] = [
 const BAR = ["overview", "spiele", "teams"] as const;
 
 /**
- * The administration's one frame, around its league-wide pages and its season pages alike. The account and the
- * seasons it shows are handed down as reads still running, so they run beside the page's own, and the frame arrives
- * with the page. Nothing here judges a page: every admin read and record id passes `runAdminRead`, which names the
- * request's actor, sends a session turned away to the sign-in and throws an unread grant to the error page, each
- * inside the page, since a redirect thrown in a frame unmounts it whole. A session turned away is shown no account and
- * no season. One frame stands around every page of the area, so moving between a list and an editor, or between
- * seasons, keeps it.
+ * Nothing here judges a page, since a redirect thrown in a frame unmounts it whole; the account and the seasons are
+ * handed down unawaited, so they run beside the page's own reads.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   // One judgement for both reads.
   const session = getAdminSession();
 
   return (
-    // A failed read of the frame's own is answered in the rail frame: the area's `error.tsx` stands inside this layout.
     <GuardedRailFrame
       groups={RAIL_GROUPS}
       bar={BAR}
       // A league-wide page has no counterpart in another season, so a switch there lands on the season's Übersicht.
-      saison={{ saisons: readSeasons(session), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path() }}
+      saison={{ saisons: readSaisons(session), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path() }}
       foot={{
         kind: "account",
         account: session.then((served) => (served === null ? null : readAccount(COPY.shared.administration))),
@@ -99,19 +90,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 type Session = Promise<{ user: { email: string } } | null>;
 
 /**
- * Every season, the newest first as the public frame lists them, and the one a page whose address names none
- * works in, chosen from the list as the admin pages choose it; `null` for a league holding none, and for a
- * session turned away, which the list's read would redirect from inside the frame.
+ * `null` for a league holding none, and for a session turned away, which the list's read would redirect from inside the
+ * frame.
  */
-async function readSeasons(session: Session): Promise<Saisons | null> {
+async function readSaisons(session: Session): Promise<Saisons | null> {
   if ((await session) === null) return null;
   const { saisons } = await getAdminSaisons();
   const standard = selectSaison(saisons);
   if (standard === undefined) return null;
   return {
-    entries: saisons
-      .map((entry) => ({ id: entry.id, span: formatPeriod(dayOf(entry.start_date), dayOf(entry.end_date)) }))
-      .sort((one, other) => other.id.localeCompare(one.id)),
+    entries: saisons.map((entry) => ({ id: entry.id, span: formatPeriod(dayOf(entry.start_date), dayOf(entry.end_date)) })),
     standard: standard.id,
   };
 }

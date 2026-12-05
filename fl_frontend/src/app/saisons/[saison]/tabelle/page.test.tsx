@@ -8,7 +8,7 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import { drawnOnServer } from "@/test-support/server";
 
 import type { FLSaisonFrameResponse, FLTabelleResponse, FLTabelleRow } from "@/core/generated/client/types";
-import type { TableStandingRow } from "@/kit/TableStanding";
+import type { TabelleTableRow } from "@/kit/TabelleTable";
 
 const STATISTIK = {
   count_cancelled_spiele: 0,
@@ -21,7 +21,6 @@ const STATISTIK = {
   punkte: 4,
 };
 
-/** A club of group A at the place a case gives it. */
 const row = (id: string, platz: number | null): FLTabelleRow => ({
   id: id.repeat(24),
   name: `Schule ${id}`,
@@ -31,27 +30,22 @@ const row = (id: string, platz: number | null): FLTabelleRow => ({
   statistik: STATISTIK,
 });
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-/** The Tabelle each case serves: group A's rows, two qualifying. */
 let tabelle: FLTabelleResponse | undefined;
 
-// The frame and 2027's Tabelle; any other read goes unanswered, which fails the case.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/saisons/frame") return FRAME;
   return path === "/saisons/2027/tabelle" ? tabelle : undefined;
 });
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: TabellePage } = await import("./page");
 
-/** The page as it lands for `gruppen`, two qualifying in each group. */
 async function landed(gruppen: FLTabelleResponse["gruppen"]) {
   tabelle = { gruppen, qualifiers_per_gruppe: 2 };
   return drawnOnServer(
@@ -65,24 +59,21 @@ async function landed(gruppen: FLTabelleResponse["gruppen"]) {
   );
 }
 
-/** The rank cell of a club's row, found by its fragment, the club's id. */
-const rankOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${id}"] td`)?.textContent ?? "";
+const platzOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${id}"] td`)?.textContent ?? "";
 
-/** Each row's bar as its rank cell says it to a screen reader, by the club's id. */
-async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TableStandingRow["qualifies"]>> {
+async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TabelleTableRow["qualifies"]>> {
   const page = await landed({ A: rows });
-  const { qualifies } = COPY.shared.season;
+  const { qualifies } = COPY.shared.saisonPages;
   return Object.fromEntries(
     rows.map(({ id }) => {
-      const rank = rankOf(page, id);
-      return [id, rank.includes(qualifies.settled) ? "settled" : rank.includes(qualifies.level) ? "level" : undefined];
+      const platzCell = platzOf(page, id);
+      return [id, platzCell.includes(qualifies.settled) ? "settled" : platzCell.includes(qualifies.level) ? "level" : undefined];
     }),
   );
 }
 
-// The mark tells a visitor which clubs go on to the K.-o.-Runde: one place off, or a level pair said as settled, names
-// the wrong qualifiers with nothing failing. These cases hear it as a screen reader does; the coloured edge a sighted
-// visitor sees beside it is the page's look, which no case here reads.
+// The mark tells a visitor which clubs go on to the K.-o.-Runde, so one place off, or a level pair said as settled,
+// names the wrong qualifiers with nothing failing, heard here as a screen reader hears it.
 describe("the Tabelle's spoken qualification mark", () => {
   it("marks the places up to the qualifier count, and none below it", async () => {
     expect(await barsOf([row("a", 1), row("b", 2), row("c", 3), row("d", 4)])).toStrictEqual({
@@ -117,8 +108,8 @@ describe("the Tabelle's groups", () => {
   it("judges a shared place within its own group", async () => {
     const page = await landed({ A: [row("a", 1), row("b", 2), row("c", 2)], B: [row("d", 1), row("e", 3)] });
 
-    expect(rankOf(page, "a".repeat(24))).toContain(COPY.shared.season.qualifies.settled);
-    expect(rankOf(page, "d".repeat(24))).toContain(COPY.shared.season.qualifies.settled);
-    expect(rankOf(page, "b".repeat(24))).toContain(COPY.shared.season.qualifies.level);
+    expect(platzOf(page, "a".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(platzOf(page, "d".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(platzOf(page, "b".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.level);
   });
 });

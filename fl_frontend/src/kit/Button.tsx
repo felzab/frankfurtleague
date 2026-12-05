@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button as AriaButton } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
@@ -25,11 +25,8 @@ type Act = {
   /** `close` closes the dialog, the sheet or the toast the button stands in, through React Aria's slot for it. */
   slot?: "close";
   /**
-   * Why the act cannot run on the record as it stands: dimmed but reachable, its reason shown by `LockedReason`, and
-   * `onPress` never called. It stands instead of a dialog's trigger, never as one: React Aria's press responders
-   * merge, so a press would open the dialog as well as the reason. Wins over `isDisabled`, since it can say why.
-   * `true` locks it with no reason of its own, where the editor's lock line already says it once: the same look and
-   * the same reach, and a press that answers with nothing.
+   * Why the act cannot run, on a dialog's trigger only where the trigger refuses to open while it stands, as the kit's
+   * dialogs do, since the press opens the dialog too; `true` locks it with no reason where the lock line says one.
    */
   locked?: Copy | true;
   /** The edge the reason opens from: an act's at a row's end unless it stands at a column's start. */
@@ -49,10 +46,8 @@ type ButtonProps =
       "aria-describedby"?: string;
     })
   /**
-   * An icon alone: `label` is its name, which the tooltip shows. One folding a region, such as the rail,
-   * says whether that region stands open and names it by its id. It closes by
-   * `locked` alone: a disabled trigger's tooltip never opens, React Aria's `useFocusable` dropping what the trigger
-   * hands it, and an icon without its tooltip says nothing.
+   * An icon alone, its `label` shown by the tooltip, closed by `locked` alone, since a disabled trigger's tooltip never
+   * opens and an icon without it says nothing.
    */
   | (Act & {
       icon: IconName;
@@ -83,33 +78,38 @@ export function Spinner() {
 type ReasonPress = { ref: RefObject<HTMLButtonElement | null>; onPress: () => void };
 
 /**
- * A locked act's reason, the one tooltip every way it opens: the pointer resting on the button or the keys' focus, as
- * any tooltip opens, and a press or a tap, which React Aria's tooltip leaves to its holder since a touch raises none. A
- * press opens it at once, or keeps the one the pointer raised, and a second press, Escape or leaving closes it; a tap
- * has no leaving of its own, so a press outside stands for it. A tooltip's description lasts only while it is open, so
- * the sentence also stands unseen for the button's `aria-describedby`, read on every visit.
+ * A locked act's reason, opened by a press as well, since a touch raises no tooltip, and standing unseen for
+ * `aria-describedby` too, since a tooltip describes its button only while it is open.
  */
 function LockedReason({
   reason,
   reasonId,
   edge,
+  name,
   children,
 }: {
-  reason: Copy;
+  reason: Copy | undefined;
   reasonId: string;
   edge: "start" | "end";
-  children: (press: ReasonPress) => ReactElement;
+  /** The button's label, which the tooltip is handed until a first reason, since it asks for words even while off. */
+  name: Copy;
+  children: (press?: ReasonPress) => ReactElement;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useOpenUntilHidden();
-  const isHeld = useRef(false);
+  const [isHeld, setHeld] = useState(false);
+  // The last reason, which the tooltip keeps while it fades as the lock lifts.
+  const [said, setSaid] = useState(reason ?? name);
+  if (reason !== undefined && reason !== said) setSaid(reason);
   const onOpenChange = (open: boolean) => {
-    if (!open) isHeld.current = false;
+    if (!open) setHeld(false);
     setOpen(open);
   };
+  // A lifted lock closes its reason, which no blur does while the tooltip is off, so a later lock never shows it unasked.
+  if (reason === undefined && isOpen) onOpenChange(false);
   const onPress = () => {
-    isHeld.current = !isHeld.current;
-    setOpen(isHeld.current);
+    setHeld(!isHeld);
+    setOpen(!isHeld);
   };
   const close = () => onOpenChange(false);
   // At the press's start too: the hook's own end waits on a click, which a phone's tap on nothing need not send.
@@ -117,16 +117,19 @@ function LockedReason({
   return (
     <>
       <Tooltip
-        label={reason}
+        label={said}
         placement={`top ${edge}`}
+        isDisabled={reason === undefined}
         held={{ isOpen, onOpenChange }}>
-        {children({ ref, onPress })}
+        {children(reason === undefined ? undefined : { ref, onPress })}
       </Tooltip>
-      <span
-        id={reasonId}
-        hidden>
-        {reason}
-      </span>
+      {reason !== undefined && (
+        <span
+          id={reasonId}
+          hidden>
+          {reason}
+        </span>
+      )}
     </>
   );
 }
@@ -137,9 +140,8 @@ export function Button(props: ButtonProps) {
   const reasonId = useId();
   const isLocked = locked !== undefined;
   const reason = locked === true ? undefined : locked;
-  // `aria-disabled` rather than `isDisabled`: a native `disabled` takes the focus and the hover the reason opens on, and
-  // an icon's name opens on them too. A submit button is a plain one while locked, or the form's Enter and the press
-  // would send it.
+  // `aria-disabled` rather than `isDisabled`, which takes the focus and the hover the reason opens on, and a locked
+  // submit button is a plain one, or the form's Enter would send it.
   const act = {
     type: isLocked ? "button" : type,
     slot,
@@ -191,14 +193,16 @@ export function Button(props: ButtonProps) {
       </AriaButton>
     );
 
-  if (reason !== undefined)
-    return (
-      <LockedReason
-        reason={reason}
-        reasonId={reasonId}
-        edge={lockedEdge}>
-        {draw}
-      </LockedReason>
-    );
-  return props.icon !== undefined ? <Tooltip label={label}>{draw()}</Tooltip> : draw();
+  // An icon's name closes on a press, which a held tooltip cannot, so an icon alone is drawn anew as a reason comes.
+  if (props.icon !== undefined && reason === undefined) return <Tooltip label={label}>{draw()}</Tooltip>;
+  // One tree whether locked or not, so that a button its own act locks or frees stays one element and keeps the focus.
+  return (
+    <LockedReason
+      reason={reason}
+      reasonId={reasonId}
+      edge={lockedEdge}
+      name={label}>
+      {draw}
+    </LockedReason>
+  );
 }

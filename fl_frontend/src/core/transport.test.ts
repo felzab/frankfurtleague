@@ -20,9 +20,8 @@ const SPIEL = {} as Parameters<typeof sdk.spielePatchSpiel>[1];
 /** An administrator the request acts for, which the backend refuses an admin-tier call without. */
 const ACTOR = { email: "vorstand@example.org", lane: "admin", authTime: 0, factor: "passkey" } as const;
 
-/* What the contract states of a call reaches the write test through the transport the generator picked, and nothing
-   fails where it does not: a read sent as a write clears the site's cache, and the fixture editor's dry run runs on
-   every keystroke. Read where the action builder reads it, off the request's scope once the answer has landed. */
+/* Nothing else fails where the contract's word on a call misses the write test: a read sent as a write clears the
+   site's cache, and the fixture editor's dry run runs on every keystroke. */
 it.each([
   ["a write", () => sdk.spielePatchSpiel(SPIEL_ID, SPIEL, {}), true],
   ["the save's dry run", () => sdk.spielePatchSpiel(SPIEL_ID, SPIEL, { dry_run: true }), false],

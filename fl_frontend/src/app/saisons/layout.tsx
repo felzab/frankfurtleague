@@ -11,11 +11,10 @@ import type { ReactNode } from "react";
 const GROUPS = [{ entries: SAISON_PAGES.map((page) => ({ id: page, label: ROUTES[page].title, saison: page, icon: page })) }];
 
 /**
- * The season button's seasons: every season the public may read, the newest first, and the one the site is on
- * as the standard; `null` while the league has none. Read at request time, so the frame's prerendered shell holds
- * none: the image's build reaches no backend.
+ * `null` while the league has no season. Read at request time, so the frame's prerendered shell holds none: the image's
+ * build reaches no backend.
  */
-async function readSeasons(): Promise<Saisons | null> {
+async function readSaisons(): Promise<Saisons | null> {
   await connection();
   const { saisons, active_saison_id: active } = await getSaisonFrame();
   if (active === null) return null;
@@ -26,9 +25,8 @@ async function readSeasons(): Promise<Saisons | null> {
 }
 
 /**
- * The public season pages' frame. It stands above the `[saison]` segment, whose subtree Next keys on the
- * season, so a season switch remounts the page alone and keeps the frame; the frame reads the season from
- * the address on the client, so nothing here waits.
+ * The frame stands above the `[saison]` segment, so a season switch remounts the page alone, and it reads the season
+ * from the address on the client, so nothing here waits.
  */
 export default function SaisonsLayout({ children }: { children: ReactNode }) {
   return (
@@ -36,10 +34,8 @@ export default function SaisonsLayout({ children }: { children: ReactNode }) {
     <GuardedRailFrame
       groups={GROUPS}
       bar={SAISON_PAGES}
-      saison={{ saisons: readSeasons(), home: "spielplan" }}
-      foot={{ kind: "signIn", href: ROUTES.signIn.path() }}
-      // Four pages, each read from caches every visitor shares, so a press lands on the page whole.
-      prefetch>
+      saison={{ saisons: readSaisons(), home: "spielplan" }}
+      foot={{ kind: "signIn", href: ROUTES.signIn.path() }}>
       {children}
     </GuardedRailFrame>
   );

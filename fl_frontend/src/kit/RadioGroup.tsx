@@ -23,10 +23,7 @@ type ListChoice = { id: string; label: Words; isDisabled?: boolean };
  */
 type DescribedChoice = Choice & { line?: Copy };
 
-/**
- * The circle drawn for an answer, the ring's target, so it stays its answer's button's direct child. Left empty in a
- * required group at the send, it takes the red edge a checkbox and every other field show.
- */
+/** The circle drawn for an answer, the focus ring's target, so it stays its answer's button's direct child. */
 function Circle({ isSelected, invalid }: { isSelected: boolean; invalid: boolean }) {
   return (
     <span
@@ -37,10 +34,7 @@ function Circle({ isSelected, invalid }: { isSelected: boolean; invalid: boolean
   );
 }
 
-/**
- * One required choice of two to four, one drawn circle per answer. Where each answer needs describing, the answers are
- * selectable cards.
- */
+/** One required choice of two to four, drawn as selectable cards where each answer needs describing. */
 export function RadioGroup({
   label,
   name,

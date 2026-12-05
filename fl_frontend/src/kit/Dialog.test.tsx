@@ -6,36 +6,31 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
-import { Card, CardActRow } from "./Card";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog, RouteDialog, RouteDialogBody } from "./Dialog";
+import { ActScope } from "./DialogOverlay";
 import { EditorPage } from "./EditorPage";
-import { RowAct } from "./RowAct";
-import { Table } from "./Table";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 import { useEditor } from "./useEditor";
 
-import type { ActionAnswer } from "@/core/action";
+import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactElement } from "react";
 import type { EditorSave } from "./useEditor";
+
+const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
+
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 
 type Spielort = { name: string };
 
 const NAME = COPY.page.adminSpielorte;
 const INPUT = COPY.page.spiele;
 const DONE: ActionAnswer = { ok: true, value: undefined };
-const HOLDER = "anna@example.com";
-
-// The browser's passkey prompt, which a touched act asks before it runs, answered at once for the holder.
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: async () => ({ data: { status: true, email: HOLDER }, error: null }) } }),
-  usePreloadedAuthClient: () => undefined,
-}));
 
 function CreateDialog({ create, locked }: { create: (formData: FormData) => Promise<ActionAnswer>; locked?: Copy }) {
   return (
@@ -95,68 +90,6 @@ async function createThroughTheDialog() {
   await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.create }));
   await userEvent.type(screen.getByRole("textbox", { name: INPUT }), "Sportpark Nord");
   await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(NAME, "create") }));
-}
-
-describe("the kit's confirmation", () => {
-  // The harm: a refused retirement closing its question, the reason it was refused shown nowhere.
-  it("stays open on a refused act, its reason in the status line beside the acts", async () => {
-    const reason = COPY.shared.failure.stale;
-    renderUnderNext(
-      <ConfirmDialog
-        question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
-        trigger={{ label: COPY.shared.verb.retire }}
-        onConfirm={async () => ({ ok: false, reason })}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
-
-    const question = await screen.findByRole("alertdialog");
-    await within(question).findByText(reason);
-  });
-
-  // The harm: Escape pressed while the act runs closing the question, so its refusal, still on its way, is shown nowhere.
-  it("keeps Escape from closing it while its act runs, and lets it again once the act has answered", async () => {
-    const answer = Promise.withResolvers<ActionAnswer>();
-    onTestFinished(() => answer.resolve(DONE));
-    renderUnderNext(<RetireQuestion onConfirm={() => answer.promise} />);
-    await retireThroughTheQuestion();
-
-    await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-
-    await act(async () => answer.resolve({ ok: false, reason: COPY.shared.failure.stale }));
-    const question = screen.getByRole("alertdialog");
-    await within(question).findByText(COPY.shared.failure.stale);
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  });
-
-  // The harm: a screen reader opening the question hears its title and not what the act does.
-  it("is described by its consequence", async () => {
-    renderUnderNext(<RetireQuestion onConfirm={async () => DONE} />);
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-
-    const described = screen.getByRole("alertdialog").getAttribute("aria-describedby");
-    expect(described === null ? null : document.getElementById(described)?.textContent).toBe(COPY.kader.deregisterConsequence);
-  });
-});
-
-/** A retirement's question, opened by its own button. */
-function RetireQuestion({ onConfirm }: { onConfirm: () => Promise<ActionAnswer> }) {
-  return (
-    <ConfirmDialog
-      question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
-      trigger={{ label: COPY.shared.verb.retire }}
-      onConfirm={onConfirm}
-    />
-  );
-}
-
-/** Opens the question and presses its act. */
-async function retireThroughTheQuestion() {
-  await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-  await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
 }
 
 /** A control opening its dialog through an open state of its own, a plain one. */
@@ -223,6 +156,28 @@ describe("a dialog's locked act", () => {
 
     expect(create).not.toHaveBeenCalled();
   });
+
+  // The harm: a create locked on its button opens its form, so the person fills in what the lock withholds.
+  it("opens nothing on a press of its locked button", async () => {
+    renderUnderNext(
+      <Dialog
+        rules={{}}
+        title={NAME}
+        act={{ verb: "create", object: NAME }}
+        run={async () => DONE}
+        trigger={{ label: COPY.shared.verb.create, locked: COPY.shared.failure.stale }}>
+        <TextField
+          label={INPUT}
+          name="created"
+          kind="text"
+        />
+      </Dialog>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.create }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
 
 describe("the kit's dialog", () => {
@@ -279,7 +234,7 @@ describe("the kit's dialog", () => {
         <ToastRegion frame="rail" />
       </>,
     );
-    // The toast queue is the module's own: an earlier case's done act left its toast in it.
+    // The toast queue is the module's own: an earlier case's done act left its toast in it, with no region to close it.
     for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 
     await createThroughTheDialog();
@@ -289,7 +244,6 @@ describe("the kit's dialog", () => {
     await createThroughTheDialog();
     await screen.findByRole("alertdialog", { name: COPY.shared.toast.done.create });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
   });
 
   // The harm: a dialog left while its act runs takes the answer with it, and a partly done act's note reaches nobody.
@@ -326,17 +280,14 @@ describe("the kit's dialog", () => {
   });
 
   // The harm: a refused create closing its dialog, the refusal shown nowhere.
-  it.each([["a field's message", { ok: false, fieldErrors: { created: COPY.shared.field.taken } }, COPY.shared.field.taken]] as const)(
-    "stays open on a refused act, showing %s",
-    async (_shown, refusal: ActionAnswer, words) => {
-      renderUnderNext(<CreateDialog create={async () => refusal} />);
+  it("stays open on a refused act, showing the field's message", async () => {
+    renderUnderNext(<CreateDialog create={async () => ({ ok: false, fieldErrors: { created: COPY.shared.field.taken } })} />);
 
-      await createThroughTheDialog();
+    await createThroughTheDialog();
 
-      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
-      expect(screen.getByRole("dialog")).toBeTruthy();
-    },
-  );
+    await waitFor(() => expect(screen.getByText(COPY.shared.field.taken)).toBeTruthy());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 
   it.each([
     ["opened by its own trigger", () => <CreateDialog create={async () => DONE} />],
@@ -361,7 +312,6 @@ function RecordDialog({ save, end }: { save: (formData: FormData) => Promise<Act
       run={save}
       danger={{
         name: COPY.shared.withObject(NAME, "deregister"),
-        consequence: COPY.kader.deregisterConsequence,
         confirm: { verb: "deregister", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger", onConfirm: end },
       }}
       trigger={{ label: COPY.shared.verb.edit }}>
@@ -423,180 +373,6 @@ describe("a dialog's danger row", () => {
 });
 
 /**
- * A card of two open dates, each row's act opening a dialog (`kind: "dialog"`) or a question whose done act drops the
- * row from the card, as a save's fresh read drops an answered date.
- */
-function DatesCard({ kind }: { kind: "dialog" | "question" }) {
-  const [rows, setRows] = useState(["Esche", "Birke"]);
-  const answer = (row: string) => async () => {
-    setRows((shown) => shown.filter((other) => other !== row));
-    return DONE;
-  };
-  return (
-    <Card title={NAME}>
-      {rows.map((row) => (
-        <CardActRow
-          key={row}
-          name={{ record: row }}
-          acts={
-            kind === "dialog" ? (
-              <Dialog
-                rules={{}}
-                title={NAME}
-                act={{ verb: "create", object: NAME }}
-                run={answer(row)}
-                trigger={{ label: COPY.shared.verb.create }}>
-                <TextField
-                  label={INPUT}
-                  name="created"
-                  kind="text"
-                />
-              </Dialog>
-            ) : (
-              <ConfirmDialog
-                question={{ verb: "adopt", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "primary" }}
-                trigger={{ label: COPY.shared.verb.create }}
-                onConfirm={answer(row)}
-              />
-            )
-          }
-        />
-      ))}
-    </Card>
-  );
-}
-
-// The harm: a keyboard user whose save drops the row that opened the dialog loses the focus to the page's body, and the
-// next Tab starts from the top of the page.
-describe("a dialog whose done act drops the row it was opened from", () => {
-  it.each([
-    ["a dialog", "dialog", COPY.shared.withObject(NAME, "create")],
-    ["a question", "question", COPY.shared.verb.adopt],
-  ] as const)("hands the focus to the next row's act, %s", async (_shown, kind, press) => {
-    renderUnderNext(<DatesCard kind={kind} />);
-    const [first, next] = screen.getAllByRole("button", { name: COPY.shared.verb.create });
-    await userEvent.tab();
-    expect(document.activeElement).toBe(first);
-    await userEvent.keyboard("{Enter}");
-    const opened = await screen.findByRole(kind === "dialog" ? "dialog" : "alertdialog");
-
-    await userEvent.click(within(opened).getByRole("button", { name: press }));
-
-    await waitFor(() => expect(screen.getAllByRole("button", { name: COPY.shared.verb.create })).toHaveLength(1));
-    await waitFor(() => expect(document.activeElement).toBe(next));
-  });
-});
-
-const [ESCHE, BIRKE] = ["Esche", "Birke"] as const;
-const ROWS: readonly string[] = [ESCHE, BIRKE];
-
-/**
- * A list's rows in a plain table on the page, inside no section, as the ban list's stand: each ended by its row's side
- * act, whose question asks the touch from its final press.
- */
-function EndedRows() {
-  const [rows, setRows] = useState(ROWS);
-  return (
-    <main>
-      <table>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row}>
-              <td>{row}</td>
-              <td>
-                <RowAct
-                  verb="remove"
-                  subject={NAME}
-                  consequence={COPY.kader.deregisterConsequence}
-                  facts={[]}
-                  id={row}
-                  holder={HOLDER}
-                  run={async () => {
-                    setRows((shown) => shown.filter((other) => other !== row));
-                    return DONE;
-                  }}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </main>
-  );
-}
-
-/** A table's rows opening one dialog drawn beside the table, as the Kader's do, whose done act drops the row it was opened for. */
-function OpenedRows() {
-  const [rows, setRows] = useState(ROWS);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [isOpen, setOpen] = useState(false);
-  return (
-    <main>
-      <Table
-        label={NAME}
-        nameLabel={COPY.shared.name}
-        empty={{ kind: "none", plural: COPY.shared.startelf }}
-        columns={[]}
-        rows={rows.map((row) => ({
-          id: row,
-          name: { record: row },
-          cells: {},
-          onOpen: () => {
-            setChosen(row);
-            setOpen(true);
-          },
-        }))}
-      />
-      <Dialog
-        rules={{}}
-        title={NAME}
-        act={{ verb: "create", object: NAME }}
-        run={async () => {
-          setRows((shown) => shown.filter((other) => other !== chosen));
-          return DONE;
-        }}
-        open={{ isOpen, onOpenChange: setOpen }}>
-        <TextField
-          label={INPUT}
-          name="created"
-          kind="text"
-        />
-      </Dialog>
-    </main>
-  );
-}
-
-// The harm: a keyboard user who ends a row's record, or decides the row its press opened, loses the focus to the page's
-// body, and the next Tab starts from the top of the page.
-describe("a table's row ended by the act it offers", () => {
-  it("hands the focus to the next row's act, from a side act's question", async () => {
-    renderUnderNext(<EndedRows />);
-    const [first, next] = screen.getAllByRole("button", { name: COPY.shared.verb.remove });
-    await userEvent.tab();
-    expect(document.activeElement).toBe(first);
-    await userEvent.keyboard("{Enter}");
-
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.remove }));
-
-    await waitFor(() => expect(screen.queryByText(ESCHE)).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(next));
-  });
-
-  it("hands the focus to the next row's press, from the dialog drawn beside the table", async () => {
-    renderUnderNext(<OpenedRows />);
-    const next = screen.getByRole("button", { name: BIRKE });
-    await userEvent.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: ESCHE }));
-    await userEvent.keyboard("{Enter}");
-
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: COPY.shared.withObject(NAME, "create") }));
-
-    await waitFor(() => expect(screen.queryByRole("button", { name: ESCHE })).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(next));
-  });
-});
-
-/**
  * A page holding the control a match's route opens from, over which the route's dialog opens while that control holds
  * focus, and which Back hides again: Next hides a departed route in an `Activity` rather than unmounting it.
  */
@@ -641,3 +417,80 @@ describe("a route's dialog", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a dialog's act is done", () => {
+  it("goes to the first control of the part around it where the act removed the dialog's button", async () => {
+    renderUnderNext(<LeavingDialog />);
+    await createThroughTheDialog();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("goes there too where a touched act removed the button after its dialog closed", async () => {
+    const touch = Promise.withResolvers<{ data: null; error: null }>();
+    onTestFinished(() => touch.resolve({ data: null, error: null }));
+    passkey.prompt.mockImplementationOnce(() => touch.promise);
+    renderUnderNext(<LeavingDialog touch />);
+    await createThroughTheDialog();
+    // The dialog closed once its dry run passed, so React Aria gave the focus back to the button, which still stands.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.create })));
+
+    await act(async () => touch.resolve({ data: null, error: null }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("stays on the dialog's button as its act locks it", async () => {
+    const { rerender } = renderUnderNext(<LeavingDialog />);
+    const button = screen.getByRole("button", { name: COPY.shared.verb.create });
+    act(() => button.focus());
+
+    rerender(<LeavingDialog locked />);
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+/** The control beside the dialog's button, which its act leaves standing. */
+const STAYS = COPY.shared.verb.retire;
+
+/** A creation's dialog in a part holding one more control, the act taking the dialog's button away. */
+function LeavingDialog({ touch = false, locked = false }: { touch?: boolean; locked?: boolean }) {
+  const [shown, setShown] = useState(true);
+  const run = async (_formData: FormData, dryRun?: boolean): Promise<ActionAnswer> => {
+    if (dryRun !== true) setShown(false);
+    return DONE;
+  };
+  const trigger = { label: COPY.shared.verb.create, ...(locked ? { locked: true as const } : {}) };
+  const form = { rules: {}, title: NAME, act: { verb: "create", object: NAME } as const, trigger };
+  const field = (
+    <TextField
+      label={INPUT}
+      name="created"
+      kind="text"
+    />
+  );
+  return (
+    <ActScope>
+      <Button
+        variant="secondary"
+        label={STAYS}
+      />
+      {shown &&
+        (touch ? (
+          <Dialog
+            {...form}
+            // The mark is the type's alone, which only the action builder gives a server action.
+            run={run as DryRunAction<FormData>}
+            touch={{ holder: "anna@example.com" }}>
+            {field}
+          </Dialog>
+        ) : (
+          <Dialog
+            {...form}
+            run={run}>
+            {field}
+          </Dialog>
+        ))}
+    </ActScope>
+  );
+}

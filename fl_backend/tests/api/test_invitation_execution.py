@@ -17,7 +17,6 @@ from app.api.invitations.services import (
 from app.api.outbox.services import enqueue_mails, final_update
 from app.api.saisons.admin_router import post_invitations_mail
 from app.api.teams.admin_router import delete_invitation, get_team_saison_admin, post_invitation, post_invitation_mail
-from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import DocumentNotFoundError
@@ -178,15 +177,7 @@ async def revoke(database: AsyncDatabase, team_id: ObjectId) -> None:
 async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
     """The team editor's read, whose `link` serves the live invitation."""
 
-    async with database.client.start_session(snapshot=True) as session:
-        return await get_team_saison_admin(
-            team_id=team_id,
-            saison_id=SAISON_ID,
-            **wired(get_team_saison_admin, database),
-            session=session,
-            today=TODAY,
-            germany_now=clock.german_instant(TODAY, "12:00:00"),
-        )
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
 
 
 async def press(database: AsyncDatabase, **replaced: Any) -> Any:

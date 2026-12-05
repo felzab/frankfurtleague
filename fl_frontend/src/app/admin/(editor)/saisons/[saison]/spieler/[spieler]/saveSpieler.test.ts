@@ -8,7 +8,6 @@ import type { FLSpielerSaisonAdminResponse, FLVersionResponse } from "@/core/gen
 const SPIELER_ID = "64b000000000000000000002";
 const SAISON = "2027";
 
-/** The one address the editor's read and the save's write share. */
 const ENDPOINT = `/spieler/${SPIELER_ID}/saisons/${SAISON}`;
 
 /** The player read again at a count newer than the editor's: someone saved since. */
@@ -18,13 +17,10 @@ const STORED = {
   kader: { nummer: "7", position: "Abwehr", stufe: "Q2", rolle: "kapitaen" },
 } as FLSpielerSaisonAdminResponse;
 
-/** The editor's read, behind the stored player. */
 const EDITOR_VERSION = 8;
 
 const WRITTEN: FLVersionResponse = { version: 11 };
 
-// The save reads the player again and writes it at the same address, so the real guard, query, generated call and
-// dispatch all run; anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (path !== ENDPOINT) return undefined;
   if (method === "GET") return STORED;
@@ -36,12 +32,11 @@ signedInRequest();
 
 const { saveSpieler } = await import("./saveSpieler");
 
-/** The bodies of every write the save sent. */
 const written = () => backend.sent.filter(({ method }) => method === "PATCH").map(({ body }) => body);
 
 describe("a player's save", () => {
-  // The write replaces both documents whole: a field left alone sent as anything but stored erases it, and the save
-  // still answers „Gespeichert“. The stored count in the editor's place would write over someone else's save.
+  // The write replaces both documents whole, so a field left alone sent as anything but stored erases it, and the stored
+  // count in the editor's place writes over someone else's save, each answered „Gespeichert“.
   it("sends what it changes with the rest as stored, on the count the editor read", async () => {
     const answer = await saveSpieler({ id: SPIELER_ID, saison: SAISON, version: EDITOR_VERSION, changes: { first_name: "Maximilian" } });
 

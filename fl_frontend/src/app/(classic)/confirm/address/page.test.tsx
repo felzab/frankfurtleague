@@ -12,17 +12,14 @@ import type { ReactElement } from "react";
 
 type View = FLAddressChangeViewNew | FLAddressChangeViewPrevious | FLAddressChangeViewEnded;
 
-/** The view the backend serves for the link's token, which `stateFor` sets. */
 let view: View | undefined;
 
-/** Whether a request's body names the link's token, which the page posts rather than spells in an address. */
 const carriesToken = (body: unknown) => typeof body === "object" && body !== null && "token" in body && body.token === "tok";
 
-// The link's one read, for its own token alone: any other request goes unanswered, which fails the case.
 serveBackend(({ method, path, body }) =>
   method === "POST" && path === "/address_change/confirmation/view" && carriesToken(body) && view !== undefined ? view : undefined,
 );
-// The read runs under the trace the edge sent, read off `next/headers`, which answers only inside Next's request.
+// The read takes the edge's trace off `next/headers`, which answers only inside Next's request.
 doubleNextRequest();
 
 const { default: AddressChangeConfirmationPage } = await import("./page");
@@ -30,7 +27,6 @@ const { default: AddressChangeConfirmationPage } = await import("./page");
 const WORDS = SERVER_COPY.addressChange;
 const DAY = "2026-11-04";
 
-/** What the page shows for the view the backend serves, as the template is handed it. */
 async function stateFor(served: View): Promise<MailedState> {
   view = served;
   // The link as the proxy left it: its token in the page's cookie.
@@ -94,7 +90,7 @@ describe("the address on file's link", () => {
 
     expect(state).toMatchObject({ state: "question", title: ACCOUNT_COPY.address.stop });
     expect(state.state === "question" ? state.facts?.map(({ label }) => label) : []).toStrictEqual([
-      WORDS.newAddress,
+      COPY.shared.addressChange.new,
       COPY.shared.facts.effectiveFrom,
     ]);
   });

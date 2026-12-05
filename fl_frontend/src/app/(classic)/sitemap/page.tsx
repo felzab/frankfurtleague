@@ -8,23 +8,19 @@ import { ClassicPage, PageHead } from "@/kit/ClassicPage";
 import { ProseOnceRead } from "@/kit/Prose";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { LEGAL_LINKS, LIGA_LINKS } from "../frame";
+import { LEGAL_LINKS, LIGA_LINKS } from "../Classic";
 
 import type { ProseSection } from "@/kit/Prose";
 
 export const metadata = pageMetadata(ROUTES.sitemap, { description: SERVER_COPY.description.sitemap });
 
-/** The footer's groups, which stand under the seasons. */
 const FRAME_GROUPS: ReadonlyArray<ProseSection> = [
   { heading: COPY.template.liga, blocks: [{ kind: "links", links: LIGA_LINKS }] },
   { heading: COPY.template.legal, blocks: [{ kind: "links", links: LEGAL_LINKS }] },
 ];
 
-/**
- * Every season the public may read, the newest first, each with its pages, over the footer's groups. Read on a
- * request: the build reaches no backend.
- */
 async function readGroups(): Promise<ReadonlyArray<ProseSection>> {
+  // On a request, so the build reaches no backend.
   await connection();
   const { saisons } = await getSaisonFrame();
   return [
@@ -36,7 +32,6 @@ async function readGroups(): Promise<ReadonlyArray<ProseSection>> {
   ];
 }
 
-/** Every public page in the footer's groups, for a person looking for one. */
 export default function SitemapPage() {
   return (
     <ClassicPage width="form">

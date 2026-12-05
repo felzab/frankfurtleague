@@ -16,8 +16,8 @@ const TOM = "64b00000000000000000000d";
 const pupil = (spieler_id: string, nummer: string, first_name: string) => ({ spieler_id, nummer, first_name, last_name: "Muster" });
 
 /**
- * A played fixture whose report was written before the knockout correction put Birke on side 1 in Ahorn's place: its
- * goal names Ahorn's Mia. On side 2, the club unchanged, its card names Lena, who has since left the squad.
+ * A played fixture whose report predates the knockout correction that put Birke on side 1 in Ahorn's place, its goal
+ * naming Ahorn's Mia and its card on the unchanged side 2 naming Lena, who has since left the squad.
  */
 const READ: FLSpielberichtSchiedsrichterResponse = {
   spiel: {
@@ -48,8 +48,7 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   version: 3,
 };
 
-// The page's two reads: the referee's own report of the fixture the address names, and the public frame's seasons,
-// which withhold 2027. Any other read, another fixture's report among them, fails the case.
+// The public frame's seasons withhold 2027, so the page links no public match page.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === `/spielberichte/spiele/${SPIEL_ID}`) return READ;
@@ -60,7 +59,6 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "64b0000000000000000000ee" }] } });
 const { default: SpielberichtPage } = await import("./page");
 
-/** The pupils each side's player lists offer, each by id and whether it can be picked. */
 async function offered() {
   const page = (await SpielberichtPage({ params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }) } as Parameters<
     typeof SpielberichtPage

@@ -3,9 +3,9 @@ import { cache } from "react";
 import { boxRulesOf } from "@/core/action";
 import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
+import { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { schiedsrichterGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { END, LINK_INVALID } from "../ends";
+import { END, LINK_INVALID_PAGE } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerSchiedsrichter } from "./answerSchiedsrichter";
 
@@ -29,32 +29,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.schiedsrichterConfirmation;
 
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
-
-/**
- * `/confirm/schiedsrichter`, the link a referee's entry mails them, on the mailed-page template: the question, with
- * „Eintrag bestätigen“ and the refusal „Widersprechen“; the done states; the link opened again after a confirmation,
- * saying on which day; and the link no longer valid, an expired, mistyped or tampered link alike, and one whose entry
- * an objection erased.
- */
 export default function SchiedsrichterConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
 
-/** The link's own read; `null` for a token no referee holds or one the backend will not parse, a dead link either way. */
-const readView = cache(async (token: string) => runWithIncomingTrace(() => linkViewOf(schiedsrichterGetConfirmationView({ token }))));
-
-async function readState(): Promise<MailedState> {
+const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
-  const view = await readView(token);
-  if (view === null) return INVALID;
+  const view = await runWithIncomingTrace(() => linkViewOf(schiedsrichterGetConfirmationView({ token })));
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     // The entry goes when its link lapses, so an expired one stands only until the hourly pass next erases.
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", END.confirmed);
     case "valid": {
@@ -77,7 +66,7 @@ async function readState(): Promise<MailedState> {
         carry: { token, "text_versions.scope": SCHIEDSRICHTER_TEXT_VERSIONS.scope, "text_versions.media": SCHIEDSRICHTER_TEXT_VERSIONS.media },
         children: (
           <ConfirmationFields
-            consent={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
+            einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
             media={SCHIEDSRICHTER_WORDINGS.media}
             // The range the write judges, as the link's view serves it.
             earliestBirth={bornAfter(today, view.maximum_age)}
@@ -88,4 +77,4 @@ async function readState(): Promise<MailedState> {
       };
     }
   }
-}
+});

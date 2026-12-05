@@ -121,9 +121,11 @@ from tests.documents import (
 )
 
 # The seasons, people, clubs, fixtures and links the journeys type, read by them too.
-# Its `team` and `kaderPupil` keys are the journeys' option names, so they follow the frontend's names.
+# Its `team` and `kaderPupil` keys are the names the journeys read, so they follow the frontend's.
 PEOPLE: Final[Mapping[str, Any]] = json.loads(Path(__file__).with_name("made_up_people.json").read_text(encoding="utf-8"))
 PROJECTS: Final[Sequence[Mapping[str, Any]]] = (PEOPLE["projects"]["desktop"], PEOPLE["projects"]["phone"])
+# The desktop project's people, among them those only the journeys it alone runs read.
+DESKTOP: Final[Mapping[str, Any]] = PEOPLE["projects"]["desktop"]
 FINISHED: Final[str] = PEOPLE["seasons"]["finished"]
 RUNNING: Final[str] = PEOPLE["seasons"]["running"]
 PLANNED: Final[str] = PEOPLE["seasons"]["planned"]
@@ -235,7 +237,7 @@ AHORN_KADER: Final = (
 )
 
 # Ulme's squad at the cap, the phone's contact seat's line-up to enter, and Kastanie's beside Lena for match 10; no name
-# holds a `kaderPupil` pupil's, whom the administration's journey opens by a link whose name holds theirs.
+# holds the desktop's `kaderPupil`, whom the administration's journey opens by a link whose name holds theirs.
 ULME_KADER: Final = (
     ("Anton", "Umbach"),
     ("Clara", "Unger"),
@@ -264,6 +266,7 @@ KASTANIE_KADER: Final = (
     ("Frida", "Kiefer"),
     ("Mats", "Kordes"),
 )
+LENA: Final = ("Lena", "Kastner")
 
 
 @dataclass
@@ -443,9 +446,10 @@ class MadeUpLeague:
             # After the four the seasons book by a fixture's number (`booked`), so none of those bookings changes.
             unanswered("Elif Engin", "Weide-Gymnasium", 20, "elif.engin@example.com"),
             *self.booked_schiedsrichter,
-            # The journeys' own: each project's account journeys in their order, then the access journeys' (banned, moved by
-            # the administrator, erased, and the one whose change stands on the list).
-            *(person(project[role]) for project in PROJECTS for role in ("twoDevices", "mover", "leaver")),
+            # The journeys' own: each project's „Alle anderen abmelden“ person, the desktop's account journeys' in their order,
+            # then the access journeys' (banned, moved by the administrator, erased, and the one whose change stands on the list).
+            *(person(project["twoDevices"]) for project in PROJECTS),
+            *(person(DESKTOP[role]) for role in ("mover", "leaver")),
             *(person(PEOPLE["access"][role]) for role in ("banned", "mover", "erased", "changing")),
         ]
 
@@ -458,7 +462,7 @@ class MadeUpLeague:
         administrators = PEOPLE["administrators"]
         self.grants = [
             grant_document(PEOPLE["owner"], "owner", effective_from=self.in_effect),
-            *(grant_document(project["administrator"], "administration", effective_from=self.in_effect) for project in PROJECTS),
+            grant_document(DESKTOP["administrator"], "administration", effective_from=self.in_effect),
             grant_document(administrators["editor"], "administration", effective_from=self.in_effect),
             grant_document(administrators["setup"], "administration", effective_from=self.in_effect),
             grant_document(administrators["waiting"], "administration", effective_from=self.waiting),
@@ -466,7 +470,6 @@ class MadeUpLeague:
             # The holder whose own address change waits (`holder_change`).
             grant_document(administrators["moving"], "administration", effective_from=self.in_effect),
             grant_document(administrators["banning"], "administration", effective_from=self.in_effect),
-            grant_document(administrators["seat"], "administration", effective_from=self.in_effect),
             grant_document(administrators["access"], "administration", effective_from=self.in_effect),
         ]
 
@@ -610,8 +613,7 @@ class MadeUpLeague:
                     return {"date": self.day(-1), "time": "09:30:00", "booking": self.booked(2, phone), "tore": (1, 2)}
                 case 6:
                     return {"date": self.day(0), "time": "16:00:00", "booking": booking}
-                # The phone's departing fixture, on a day still to come, so the exit tells Birke of it whatever hour the
-                # seed is loaded at: a notice lists only a fixture before its kick-off (`austritt_notices_of`).
+                # Tomorrow's, so Birke's expired request on it stands until its kick-off whatever hour the seed is loaded at.
                 case 7:
                     return {"date": self.day(1), "time": "17:30:00", "booking": booking}
                 case 8:
@@ -654,19 +656,19 @@ class MadeUpLeague:
         # nominee (`entry_is_a_nominee`).
         self.running.saison["registrierung"] = {"open": True, "end": self.day(-36)}
 
-        # Each journey's departing fixture still to play on a later day: a notice lists only a fixture before its kick-off,
-        # so one dated today would drop off it once the seed is loaded past that hour.
         for project, played, coming in zip(PROJECTS, (2, 5), (9, 10), strict=True):
             self.expect_spiel(project["booked"]["played"], played)
             self.expect_spiel(project["booked"]["coming"], coming)
-            self.expect_spiel(project["contact"]["fixture"], coming)
-            departing = self.running.number_of(project["departing"]["fixture"])
-            spiel = None if departing is None else self.running.spiel(departing)
-            if spiel is None or spiel["ergebnis"] is not None or (spiel["date"] is not None and spiel["date"] <= self.today):
-                raise ValueError(
-                    f"the journeys' departing fixture {project['departing']['fixture']} is no fixture of the running season, is played,"
-                    " or is dated today or earlier"
-                )
+            self.expect_spiel(project["contact"]["spiel"], coming)
+        # The Austritt's departing fixture still to play on a later day: a notice lists only a fixture before its kick-off,
+        # so one dated today would drop off it once the seed is loaded past that hour.
+        departing = self.running.number_of(DESKTOP["departing"]["spiel"])
+        spiel = None if departing is None else self.running.spiel(departing)
+        if spiel is None or spiel["ergebnis"] is not None or (spiel["date"] is not None and spiel["date"] <= self.today):
+            raise ValueError(
+                f"the journeys' departing fixture {DESKTOP['departing']['spiel']} is no fixture of the running season, is played,"
+                " or is dated today or earlier"
+            )
         # The Spielplan's journey reads match 1's result, the match editor moves today's match alone at its venue, and the
         # first pass lifts the booking of the disqualified club's fixture still to play.
         self.expect_spiel(PEOPLE["spielplan"]["opened"], 1)
@@ -761,7 +763,7 @@ class MadeUpLeague:
     def journey_seat(self, team_name: str, trainer: Mapping[str, str], ansprechperson: SeatState | None = None) -> None:
         """One Trainer seated a month ago on `team_name`'s running season, confirmed next day, never a departing club's."""
 
-        if team_name in {project["departing"]["team"] for project in PROJECTS}:
+        if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
         self.running.row(team_name).update(
             self.row_seats(
@@ -917,10 +919,10 @@ class MadeUpLeague:
         )
 
     def _kader_rows(self) -> None:
-        mia, desktop, phone = PEOPLE["others"]["pupil"], *(project["kaderPupil"] for project in PROJECTS)
+        mia, kader_pupil = PEOPLE["others"]["pupil"], DESKTOP["kaderPupil"]
         self.mia = self.pupil(mia["first_name"], mia["last_name"], email=mia["address"])
-        self.jonas = self.pupil(desktop, "Ahornberg")
-        self.lena = self.pupil(phone, "Kastner")
+        self.jonas = self.pupil(kader_pupil, "Ahornberg")
+        self.lena = self.pupil(*LENA)
         self.ahorn = [self.pupil(*name) for name in AHORN_KADER]
         nominee = self.pupil("Karl", "Quast")
         retired_nominee = self.pupil("Rosa", "Reiter")
@@ -930,8 +932,8 @@ class MadeUpLeague:
         self.kastanie = [self.pupil(*name) for name in KASTANIE_KADER]
         ulme = [self.pupil(*name) for name in ULME_KADER]
         for kader in (AHORN_KADER, KASTANIE_KADER, ULME_KADER):
-            if any(pupil in f"{first} {last}" for first, last in kader for pupil in (desktop, phone)):
-                raise ValueError(f"a squad name holds {desktop} or {phone}, whom the administration's journey opens by a name holding theirs")
+            if any(kader_pupil in f"{first} {last}" for first, last in kader):
+                raise ValueError(f"a squad name holds {kader_pupil}, whom the administration's journey opens by a name holding theirs")
         self.spieler = [self.mia, self.jonas, self.lena, *self.ahorn, nominee, retired_nominee, saison_after, *self.kastanie, *ulme]
 
         def positioned(people: Sequence[Mapping[str, Any]], team_name: str, first: int) -> list[dict[str, Any]]:
@@ -1292,10 +1294,9 @@ class MadeUpLeague:
             ),
         ]
         entered = {row["name"] for row in self.planned_rows}
-        for project in PROJECTS:
-            for team_name in (project["applicants"]["declined"], project["entered"]["team"]):
-                if team_name in entered:
-                    raise ValueError(f"a journey enters {team_name} into the planned season, which the seed has entered already")
+        for team_name in (*(project["applicants"]["declined"] for project in PROJECTS), DESKTOP["entered"]["team"]):
+            if team_name in entered:
+                raise ValueError(f"a journey enters {team_name} into the planned season, which the seed has entered already")
 
     def _access(self) -> None:
         # The last mail owed `bounced`'s Ansprechperson, as its final state leaves the row (`final_update`): it owes nothing

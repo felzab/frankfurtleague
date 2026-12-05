@@ -1,20 +1,29 @@
-import { vi } from "vitest";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { beforeEach, vi } from "vitest";
 
 import { serveTheNetwork } from "@/test-support/backend";
+import { afterTasks } from "@/test-support/nextRequest";
 
-// Before any test file's own code, so no request of a file is sent past this machine: a request no case answers fails
-// the case it was sent in (`fl_frontend/src/test-support/backend.ts`).
+// Before any test file's own code, so a request a file sends while it loads is answered too and none leaves this machine.
 serveTheNetwork();
 
-// `server-only` throws unless the bundler resolves it under React's `react-server` condition, which
-// Next's server build sets and a test never does. Empty here, as the server build gets it.
+// `server-only` throws unless resolved under React's `react-server` condition, which Next's server build sets and a test
+// never does, so it is empty here, as the server build gets it.
 vi.mock("server-only", () => ({}));
 
-// `connection()` throws outside the request Next's server opens around a render or an action, which no
-// test runs inside. Resolved here, as it resolves inside every request. `after()` throws there too, and
-// schedules nothing here: a suite running the work behind an answer doubles it itself.
-vi.mock("next/server", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  connection: () => Promise.resolve(),
-  after: () => undefined,
-}));
+// `connection()` and `after()` throw outside a request Next's server opens, so `connection()` resolves as inside every
+// request and `after()` queues its work for the case to run, bound to the caller's async context as Next binds it.
+vi.mock("next/server", async (importOriginal) => {
+  const { afterTasks: queue } = await import("@/test-support/nextRequest");
+  return {
+    ...(await importOriginal<object>()),
+    connection: () => Promise.resolve(),
+    after: (task: () => unknown) => void queue.push(AsyncLocalStorage.bind(task)),
+  };
+});
+
+// Work an earlier case queued never runs in the next one.
+beforeEach(() => {
+  afterTasks.length = 0;
+});

@@ -1,7 +1,5 @@
 import { afterAll, afterEach, aroundEach } from "vitest";
 
-/** Test-only: every export below replaces `process.stdout.write` for the length of a call or a file. */
-
 /**
  * Where the application's logger stands in a stack: a chunk is the logger's when the logger's own frame
  * wrote it, so a library's line, however it is shaped, passes on to the stream untouched.
@@ -9,9 +7,8 @@ import { afterAll, afterEach, aroundEach } from "vitest";
 const LOGGER_FRAME = /[\\/]src[\\/]core[\\/]logging\.ts:\d+/;
 
 /**
- * Whether the write in progress is the logger's: its frame stands right below the replaced `write`, the first frame
- * Node's `Error.captureStackTrace` keeps once it leaves out `write` and every frame above it. A chunk written by
- * anything the logger calls is not the logger's.
+ * Whether the logger's frame stands right below the replaced `write`, the first frame `Error.captureStackTrace` keeps, so
+ * that a chunk written by anything the logger calls is not the logger's.
  */
 function writtenByTheLogger(write: typeof process.stdout.write): boolean {
   const call = new Error("the write's caller");
@@ -20,12 +17,11 @@ function writtenByTheLogger(write: typeof process.stdout.write): boolean {
   return LOGGER_FRAME.test(call.stack?.split("\n")[1] ?? "");
 }
 
-/** The stream's own `write`, bound, for every chunk a capture passes on. */
 type Write = (chunk: unknown, ...rest: unknown[]) => boolean;
 
 /**
- * Replaces `process.stdout.write` with one handing each of the logger's chunks to `read` and every other chunk to
- * the stream, which `passOn` writes to. A chunk `read` cannot parse throws into the logger's call that wrote it.
+ * Replaces `process.stdout.write`, handing each of the logger's chunks to `read`, which throws into the logger's call on
+ * one it cannot parse, and every other chunk, whatever its shape, to the stream untouched.
  */
 function beginCapture(read: (raw: string) => void): { restore: () => void; passOn: Write } {
   const original = process.stdout.write;
@@ -74,10 +70,7 @@ export type LoggedLine = {
   readonly stack: string | undefined;
   /** The line's trace, `SYSTEM` outside every request. */
   readonly traceId: string;
-  /**
-   * The error as written: an `Error` as its name, message and stack, any other value as itself, scrubbed. Absent where
-   * the call passed none.
-   */
+  /** The error as written, an `Error` as its name, message and stack and any other value as itself, scrubbed, or absent. */
   readonly error?: unknown;
   /** The chunk as written: what a case proving that a value never reached the stream searches. */
   readonly raw: string;
@@ -108,31 +101,27 @@ function readDocument(raw: string): LoggedLine {
 }
 
 /**
- * Every line the application's logger writes from this call to the end of the file: a case reads the stream the
- * logger really writes rather than a double of the logger. Called at module level, before the subject's import, so a
- * line written while the subject loads is caught too.
- * - Each case begins with no line, so it reads only what its run wrote, its `beforeEach` hooks' lines among them;
- *   `clear` empties the lines mid-case.
- * - A chunk the logger did not write goes on to the runner's reporter untouched, whatever its shape.
- * - A line is its case's from the case's start, ahead of every `beforeEach` (Vitest's `aroundEach`), to the capture's
- *   `afterEach`. Any other line, a `beforeAll`'s or an after-hook's, is read too, and goes on to the reporter as well,
- *   since no case may read it. Vitest marks no point between a case's body and its first after-hook, so an `afterEach`
- *   registered after this call, or inside a `describe`, writes inside the case's window.
+ * Every line the application's logger really writes from this call to the end of the file, called at module level
+ * before the subject's import, so a line written while the subject loads is caught too.
  */
 export function captureLog(): { lines(): readonly LoggedLine[]; clear(): void } {
   const lines: LoggedLine[] = [];
   /** Whether a case's window is open, from the case's start to the capture's `afterEach`. */
   let inCase = false;
   const { restore, passOn } = beginCapture((raw) => {
+    // A line outside every case's window, which no case may read, goes on to the reporter as well.
     if (!inCase) passOn(raw);
     lines.push(readDocument(raw));
   });
 
+  // Ahead of every `beforeEach`, so a case reads its own hooks' lines and none of the case before it.
   aroundEach(async (runTest) => {
     lines.length = 0;
     inCase = true;
     await runTest();
   });
+  // Vitest marks no point between a case's body and its first after-hook, so an `afterEach` registered after this call,
+  // or inside a `describe`, writes inside the case's window.
   afterEach(() => {
     inCase = false;
   });

@@ -60,15 +60,12 @@ const VIEW: FLSpieleAdminSingleResponse = {
 
 let served = VIEW;
 
-// The page's one read, the editor's whole view of the match its address names, through the real guard, query and
-// generated call.
 serveBackend(({ method, path }) => (method === "GET" && path === `/spiele/${SPIEL_ID}` ? served : undefined));
 // An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
 const { default: SpielEditorPage } = await import("./page");
 
-/** The editor the page draws over `view`. */
 async function editorOver(view: FLSpieleAdminSingleResponse) {
   served = view;
   return (await SpielEditorPage({
@@ -111,9 +108,8 @@ describe("the match editor's links to the line-ups", () => {
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
   });
 
-  // The harm: a match that owes no line-up any more, called off, struck out, abandoned or not turned up to, drawn with
-  // „Überfällig“ beside „Fehlt“, so the league chases a club for a line-up the club's own pages say nobody needs; or
-  // drawn with no row, so the league loses the way to the line-up it still enters and the counts it stored.
+  // The harm: a match an event ended drawn with „Überfällig“ beside „Fehlt“, so the league chases a line-up nobody needs;
+  // or drawn with no row, so the league loses the way to the line-up it still enters and the counts it stored.
   it("keeps each side's row on a match carrying any event, saying nothing is owed", async () => {
     for (const sonderereignis of Object.values(FLSonderereignis)) {
       const editor = await editorOver({ ...VIEW, spiel: { ...VIEW.spiel, sonderereignis } });
@@ -159,7 +155,6 @@ describe("the match editor before its season's start", () => {
 
 describe("the match editor's answers", () => {
   const ansetzung = { date: "2026-11-14", time: "16:00:00" };
-  /** The first club's row reading as `state`, unanswered and open unless `fields` say otherwise. */
   const row = (
     state: FLSpielbestaetigungEditorRow["state"],
     fields: Partial<FLSpielbestaetigungEditorRow> = {},
@@ -229,7 +224,7 @@ describe("the match editor's answers", () => {
       // Moved since it agreed: the answer is about its old slot alone, which „not asked“ would hide.
       reads: "answered about a slot the match has left",
       rows: [row("invalid", { ansetzung: { ...ansetzung, date: "2026-11-07", time: "15:00:00" }, answer: agreement })],
-      shown: { chip: agreed, line: SERVER_COPY.season.labelled(COPY.shared.facts.before, COPY.spielplan.when("2026-11-07", "15:00:00")) },
+      shown: { chip: agreed, line: SERVER_COPY.saison.labelled(COPY.shared.facts.before, COPY.spielplan.when("2026-11-07", "15:00:00")) },
     },
     {
       reads: "about a call-off since undone",
@@ -255,11 +250,13 @@ describe("the match editor's answers", () => {
       line: COPY.shared.onDay("2026-11-14"),
     },
   ])("dates the referee's answer $reads by the slot's day", async ({ fields, line }) => {
-    const referee = "64b000000000000000000005";
+    const schiedsrichterId = "64b000000000000000000005";
     const editor = await editorOver({
       ...VIEW,
-      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: referee, name: "Kiefer", payment: 25 } },
-      spielbestaetigungen: [row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: referee }, due_by: "2026-11-14", ...fields })],
+      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+      spielbestaetigungen: [
+        row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, due_by: "2026-11-14", ...fields }),
+      ],
     });
 
     expect(editor.props.answers.find(({ id }) => id === "schiedsrichter")?.line).toStrictEqual(line);
@@ -268,16 +265,16 @@ describe("the match editor's answers", () => {
   // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer a party gave
   // dropped with it, so the league loses what a club said of the match.
   it("keeps only the answers given on a match carrying any event", async () => {
-    const referee = "64b000000000000000000005";
+    const schiedsrichterId = "64b000000000000000000005";
     const rows = [
       row("expired"),
       row("declined", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined" } }),
-      row("agreed", { party: { kind: "schiedsrichter", schiedsrichter_id: referee }, answer: agreement }),
+      row("agreed", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, answer: agreement }),
     ];
     for (const sonderereignis of Object.values(FLSonderereignis)) {
       const editor = await editorOver({
         ...VIEW,
-        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: referee, name: "Kiefer", payment: 25 } },
+        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
         spielbestaetigungen: rows,
       });
 
@@ -297,7 +294,6 @@ describe("the match editor's answers", () => {
     expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(["team1"]);
   });
 
-  /** The first club's decline proposing 21 November, still standing, and the second club's row, lapsed unanswered. */
   const vorschlag = { date: "2026-11-21", time: "16:00:00" };
   const actRows = [
     row("declined", {
@@ -305,32 +301,28 @@ describe("the match editor's answers", () => {
       answer: { ...agreement, kind: "declined", vorschlag },
       vorschlag_open: {
         vorschlag,
-        adoption_recipients: [{ kind: "team", team_id: TEAM1, name: "Ahorn" }],
-        discard_recipients: [{ kind: "team", team_id: TEAM1, name: "Ahorn" }],
       },
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
   ];
 
-  /** The editor's answer rows over those rows, drawn by the kit's answer list as the editor draws them, its draft `unsaved` or not. */
   const drawnActs = async (unsaved = false) => {
     const editor = await editorOver({ ...VIEW, spielbestaetigungen: actRows });
     renderUnderNext(
       // The editor's own lock, which it provides while its draft holds a change.
       <DraftUnsaved value={unsaved ? COPY.template.draftUnsaved : undefined}>
         <AnswerRows
-          label={ADMIN_COPY.spiel.confirmations}
+          label={ADMIN_COPY.confirmations}
           rows={editor.props.answers}
-          empty={{ kind: "none", plural: ADMIN_COPY.spiel.confirmations }}
+          empty={{ kind: "none", plural: ADMIN_COPY.confirmations }}
         />
       </DraftUnsaved>,
     );
     return { editor, buttons: screen.getAllByRole("button") };
   };
 
-  // The harm: an act offered on the Übersicht's row and missing here goes unseen, so the league, opening the match from
-  // its list, cannot enter a club's Zusage or decide its proposal; or one offered on a finished season, which the backend
-  // refuses only once pressed.
+  // The harm: an act offered on the Übersicht and missing here leaves the league unable to answer from the match, and one
+  // offered on a finished season is refused only once pressed.
   it("offers a club's proposal „Übernehmen“ and „Verwerfen“ and a lapsed party „Zusage eintragen“, and a finished season's match neither", async () => {
     const { editor, buttons } = await drawnActs();
 

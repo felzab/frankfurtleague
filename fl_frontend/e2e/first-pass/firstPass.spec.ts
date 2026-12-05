@@ -1,14 +1,7 @@
-/**
- * E2E · what only the scheduler does, which no lower tier sees run in the built image: its first pass deletes the
- * planned season's application whose 14 days lapsed and tells its one confirmed seat, tells the referee booked on a
- * disqualified club's fixture still to play that the booking is lifted, and deletes a pupil in no squad since the
- * finished season. The pass runs a minute after the frontend boots and the next an hour later, so the case reads what
- * the made-up seed left it, once: the seed holds one of each.
- */
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
-import { SUBJECT } from "../support/application";
+import { SUBJECT } from "../support/bewerbung";
 import { ADMINISTRATOR_STATE, test } from "../support/journey";
 import { PEOPLE, PLANNED } from "../support/madeUpLeague";
 import { MAIL_WAIT_MS, mailedMessage } from "../support/mailSink";
@@ -28,15 +21,15 @@ const FIRST_PASS_WAIT_MS = FIRST_PASS_DELAY_MS + MAIL_WAIT_MS;
 const SINCE_THE_START = new Set<string>();
 
 /** The referee the pass tells, and the start of the notice's subject. */
-const REFEREE = PEOPLE.firstPass.referee.address;
+const SCHIEDSRICHTER = PEOPLE.firstPass.referee.address;
 const NOTICE = "Nicht mehr eingeteilt: Spiel am";
 
 test("the first pass deletes what lapsed, tells whom it owes, and logs each deletion", async ({ page }, testInfo) => {
-  // The pass itself, whichever project ran before it. The referee's notice comes of the job after those that delete, so
-  // every deletion stands once it is filed. The test's own budget grows by the wait, so the wait ends first and reports
-  // what it waited for.
+  // The first pass runs a minute after the boot and the next an hour later, so the case reads what the seed left, once,
+  // whichever project ran before it; the budget grows by the wait, so the wait ends first and reports what it awaited.
   testInfo.setTimeout(testInfo.timeout + FIRST_PASS_WAIT_MS);
-  const notice = await mailedMessage(REFEREE, NOTICE, SINCE_THE_START, { timeout: FIRST_PASS_WAIT_MS });
+  // The referee's notice comes of the job after those that delete, so every deletion stands once it is filed.
+  const notice = await mailedMessage(SCHIEDSRICHTER, NOTICE, SINCE_THE_START, { timeout: FIRST_PASS_WAIT_MS });
 
   await test.step("an application whose 14 days lapsed is deleted, and the seat that confirmed told", async () => {
     await mailedMessage(PEOPLE.firstPass.erased.address, SUBJECT.deleted, SINCE_THE_START);

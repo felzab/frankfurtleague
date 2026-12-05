@@ -31,19 +31,17 @@ import type {
 } from "@/core/generated/client/types";
 
 /**
- * Every season, the planned ones every base-tier read withholds included, newest first by id. A club is entered into a
- * season only while it is still planned, so an admin surface that cannot see one cannot run the league.
+ * Every season, newest first by id, the planned ones a base-tier read withholds included, since a club is entered into a
+ * season only while it is planned.
  */
 export const getAdminSaisons = cache(async (): Promise<FLSaisonsAdminListResponse> => runAdminRead(() => saisonsGetSaisonsAdmin()));
 
 /** `null` where no season holds the id. */
-// `cache` memoizes per render pass, so the tab's title and the page read it once.
 export const getAdminSaison = cache(async (saisonId: string): Promise<FLSaisonAdminResponse | null> =>
   runAdminRead(() => orMissing(saisonsGetSaisonAdmin(saisonId))),
 );
 
 /** The season's open work, `null` where no season holds the id. */
-// `cache` memoizes per render pass, so the tab's title and the page read it once.
 export const getSaisonOverview = cache(async (saisonId: string): Promise<FLSaisonOverviewResponse | null> =>
   runAdminRead(() => orMissing(saisonsGetSaisonOverview(saisonId))),
 );

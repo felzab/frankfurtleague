@@ -1,29 +1,23 @@
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
-import { requestErasure, startAddressChange, withdrawAddressChange } from "@/features/account/personActions";
 import { AccountBox, AccountSentence } from "@/kit/AccountBox";
 import { Callout } from "@/kit/Callout";
 import { Facts } from "@/kit/Facts";
 import { TextField } from "@/kit/TextField";
 
+import { requestErasure, startAddressChange, withdrawAddressChange } from "./signInActs";
+
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText } from "@/core/copy";
 
-/** A change pending on the address, as the server words it: its sentence's runs, around its new address. */
 export type Pending = {
   readonly sentence: readonly [Copy, RecordText, Copy];
-  /** Said where the step it waits on lapsed. */
   readonly lapsed: boolean;
   /** The person's own change, which this page withdraws; an administrator's the old address's stop link ends. */
   readonly own: boolean;
 };
 
-/**
- * Anmeldung's two boxes: the address the person signs in with, its change started, or pending and withdrawn; and
- * „Konto löschen“, the press mailing the link the deletion waits on. `touch` says the page is an administrator's, whose
- * passkey touch the start's press asks; `lastOwner` closes the deletion for the league's last owner. Drawn on the server: each
- * box's act is a server action's reference, which a Client Component takes as a prop, and nothing here is a closure.
- */
+/** Drawn on the server: each box's act is a server action's reference, which a Client Component takes as a prop, never a closure. */
 export function SignInBoxes({
   email,
   pending,
@@ -32,7 +26,7 @@ export function SignInBoxes({
   addressRules,
 }: {
   email: string;
-  /** What the change's start asks of the new address, read on the server. */
+  /** Read on the server, where the start's lane is. */
   addressRules: BoxRules;
   pending: Pending | null;
   touch: boolean;

@@ -5,7 +5,7 @@ import { requestOf } from "./errors";
 import { logger } from "./logging";
 // A cycle, the drain sending through the client whose writes call `drainSoon`: each module reads the other's exports
 // only when called, never as it loads.
-import { drainOutbox } from "./mail";
+import { drainOutbox } from "./mail/mail";
 import { getRequestTraceId, runBehindTheResponse, runInBackground } from "./requestScope";
 import { mintTraceId } from "./trace";
 
@@ -23,13 +23,11 @@ export function afterTheResponse(work: () => Promise<void>): void {
 }
 
 /**
- * The Postausgang drained behind the response after every write: a mail the write owed leaves at once rather than at
- * the next hourly pass, which retries whatever this drain could not send. A background pass rather than the request's
- * half, so no 30-second cut ends a page of sends: each send and report is bounded by its own bound, and a drain a stop
- * cuts leaves its rows to the next once their lease lapses. Concurrent calls coalesce in the drain itself. A restore's
- * hold sends nothing, the owed mail waiting in the Postausgang for the first drain after it.
+ * The Postausgang drained behind the response after every write, as a background pass so no request's 30-second cut
+ * ends a page of sends, each send bounded by its own and a drain a stop cuts leaving its rows to their lease.
  */
 export function drainSoon(): void {
+  // A restore's hold sends nothing, the owed mail waiting in the Postausgang for the first drain after it.
   if (frontend_config.RESTORE_HOLD === "on") return;
 
   const traceId = getRequestTraceId() ?? mintTraceId();

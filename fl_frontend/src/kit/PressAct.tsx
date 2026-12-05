@@ -7,7 +7,6 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { actLabel } from "./dialogAct";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { toastAnswer } from "./Toast";
 import { answering } from "./useFormAction";
 
@@ -16,11 +15,8 @@ import type { Copy } from "@/core/copy";
 import type { ActWords, DoneVerb } from "./dialogAct";
 
 /**
- * An act done at once on a press, with no question and no form, for whatever control the press stands on: whether it
- * runs, and the press, which runs the act it is handed, bound to what it posts. Its answer is a toast, `done` where it
- * was done, the answer's own line where it partly happened, in the warn tone, or where it was refused, and a throw
- * answered as every act of the kit's answers one, the page read again only where the frontend answered (`answering`),
- * so a lost answer never reaches the error boundary.
+ * An act done at once on a press, with no question and no form, answered in a toast, a throw answered as every act of
+ * the kit's is, so a lost answer never reaches the error boundary.
  */
 export function usePressAct(done: Copy) {
   const router = useRouter();
@@ -33,9 +29,8 @@ export function usePressAct(done: Copy) {
 }
 
 /**
- * An act done at once on a press, drawn as its own primary button, busy while it runs (`usePressAct`): its verb names
- * the button and words the toast once it is done, as a dialog's act does. The act and what it posts come as two, so a
- * server page hands a server action and its record's id straight in.
+ * An act done at once on a press of its own primary button, the act and what it posts coming as two, so a server page
+ * hands a server action and its record's id straight in.
  */
 export function PressAct<Payload, Value>({
   act,
@@ -48,14 +43,11 @@ export function PressAct<Payload, Value>({
 }) {
   const { isBusy, press } = usePressAct(COPY.shared.toast.done[act.verb]);
   return (
-    // The answer can drop the act's row, the focus with it (`FocusOnLeave`).
-    <FocusOnLeave>
-      <Button
-        variant="primary"
-        label={actLabel(act)}
-        isBusy={isBusy}
-        onPress={() => press(() => run(payload))}
-      />
-    </FocusOnLeave>
+    <Button
+      variant="primary"
+      label={actLabel(act)}
+      isBusy={isBusy}
+      onPress={() => press(() => run(payload))}
+    />
   );
 }

@@ -16,17 +16,13 @@ const [known, founded] = shape.team.options;
 const team = founded.shape.team.shape;
 const address = team.address.shape;
 
-/** What every entry posts: the season its dialog stands over, and the club's group and colour in it. */
 const ENTRY = {
   saison_id: TeamsPostTeamEntryParams.shape.saison_id,
   gruppe: shape.gruppe,
   trikot_farbe: blankIsNull(shape.trikot_farbe),
 };
 
-/**
- * The dialog's boxes by the names they post under, a new school's held to the entry's own published rules for each: the
- * club's select says which of the two forms it posted, `kind` read off its value as the write's own union names them.
- */
+/** The club's select says which of the write's two forms it posted, so `kind` is read off its value. */
 const EnterTeam = z.preprocess(
   (raw) => (typeof raw === "object" && raw !== null && "team" in raw ? { ...raw, kind: raw.team === NEW_TEAM ? "new" : "known" } : raw),
   z.discriminatedUnion("kind", [
@@ -50,7 +46,7 @@ const EnterTeam = z.preprocess(
 
 type Entered = z.output<typeof EnterTeam>;
 
-/** The write's club: the one picked, or the one the entry founds, its description left for its editor. */
+/** A new club's description is left for its editor. */
 function teamOf(entered: Entered): FLPostTeamEntryPayload["team"] {
   if (entered.kind === "known") return { kind: "known", team_id: entered.team };
   const { name, shorthand, full_name, schulform, website_url, street, house_number, postcode, district, city } = entered;
@@ -68,10 +64,7 @@ function teamOf(entered: Entered): FLPostTeamEntryPayload["team"] {
   };
 }
 
-/**
- * Enters a club into a planned season from the dialog over its list, founding it first where it is new, in one
- * transaction, so a refused entry leaves no new club behind.
- */
+/** A new club is founded in the entry's own transaction, so a refused entry leaves no new club behind. */
 export const enterTeam = action({
   lane: "admin",
   name: "enterTeam",

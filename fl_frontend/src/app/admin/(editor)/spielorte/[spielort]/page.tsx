@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -9,7 +8,6 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import { saveSpielort } from "./saveSpielort";
-import { reactivateSpielort, retireSpielort } from "./spielortActs";
 import { SpielortEditor } from "./SpielortEditor";
 import { valuesOf } from "./spielortValues";
 
@@ -17,12 +15,10 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/spielorte/[spielort]">;
 
-const read = cache(getSpielort);
-
 /** The venue the address names, retired or not: `null` for a malformed id and for one no venue holds. */
 async function findSpielort(params: Props["params"]) {
   const id = await adminIdParamOf(params, "spielort");
-  return id === null ? null : read(id);
+  return id === null ? null : getSpielort(id);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -38,11 +34,8 @@ export default async function SpielortEditorPage({ params }: Props) {
     <SpielortEditor
       title={{ record: spielort.name }}
       record={{ id: spielort.id, version: spielort.version, values: valuesOf(spielort) }}
-      save={saveSpielort}
       rules={boxRulesOf(saveSpielort)}
       retired={spielort.inactive_since !== null}
-      retire={retireSpielort}
-      reactivate={reactivateSpielort}
     />
   );
 }

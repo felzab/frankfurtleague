@@ -25,13 +25,10 @@ export function TeamAufstellung({
   ...editing
 }: Omit<AufstellungEditing, "save"> & {
   team: string;
-  /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   title: PageTitle;
   chip?: ChipProps;
-  /** The fixture as the line under the title states it: its pairing, when it is played, and when the line-up is due. */
   lead: Copy;
-  /** Why the line-up is closed read-only to the team: the lock one hour before kick-off, from when the league alone writes it. */
   closed?: Copy;
 }) {
   const { editor, barText, block } = useAufstellungEditor({

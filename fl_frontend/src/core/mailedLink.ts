@@ -9,20 +9,25 @@ import { HOUR_MS } from "./timeUnits";
 
 import type { NextRequest } from "next/server";
 
+const MAILED_LINK_ROUTES = [
+  ROUTES.accountErasure,
+  ROUTES.registrierung,
+  ROUTES.addressChangeConfirmation,
+  ROUTES.kontaktConfirmation,
+  ROUTES.schiedsrichterConfirmation,
+  ROUTES.registrierungConfirmation,
+] as const;
+
+/** A row of the table above, the only page `mailedLinkTo` builds a link to. */
+export type MailedLinkRoute = (typeof MAILED_LINK_ROUTES)[number];
+
 /**
  * Every page whose address carries a token, a mailed link's or a team's registration link handed on. Each carries a
  * live token that the browser's history, a referrer, the sign-in's return address or Turnstile's script would otherwise
  * keep or pass on. The proxy swaps the token for a cookie on the first request, so no address such a page renders
  * under holds it. The proxy's `config` spells the same paths in its matcher, which takes literals alone.
  */
-export const MAILED_LINK_PAGES: readonly string[] = [
-  ROUTES.accountErasure.path(),
-  ROUTES.registrierung.path(),
-  ROUTES.addressChangeConfirmation.path(),
-  ROUTES.kontaktConfirmation.path(),
-  ROUTES.schiedsrichterConfirmation.path(),
-  ROUTES.registrierungConfirmation.path(),
-];
+export const MAILED_LINK_PAGES: readonly string[] = MAILED_LINK_ROUTES.map((route) => route.path());
 
 /** One name for every page: each page's cookie is bound to that page's path, so no page reads another's token. */
 const MAILED_LINK_COOKIE = "mailed_link";
@@ -34,11 +39,8 @@ const MAILED_LINK_COOKIE = "mailed_link";
 export const MAILED_LINK_HOURS = 1;
 
 /**
- * The proxy's answer to a mailed link's first request: a redirect to `page`'s plain address, its token held in
- * `page`'s cookie, or `null` where the request carries no token. A repeated parameter is no link at all, so it
- * deletes a cookie an earlier link left rather than keeping that link alive. A single empty one never reaches here:
- * Next's matcher reads an empty query value as absent, so the page renders on the cookie it holds, as its plain
- * address does, and no mail sends that spelling.
+ * A redirect to `page` with the token moved into its cookie, `null` where none came. A repeated parameter is no link and
+ * deletes an earlier link's cookie; an empty one never arrives, since Next's matcher reads an empty value as absent.
  */
 export function swapMailedLinkToken(req: NextRequest, page: string): NextResponse | null {
   const tokens = req.nextUrl.searchParams.getAll(TOKEN_PARAMETER);
@@ -72,10 +74,8 @@ export async function mailedLinkToken(): Promise<string | null> {
 }
 
 /**
- * Deletes `page`'s cookie once its link has done its work, as the privacy notice promises, so a later visitor of a
- * shared browser opening the plain address meets no earlier person's link. Only a server action or a route handler may
- * write a cookie, so the act completing the link calls this, never the page; the path is the one the proxy set, which
- * a browser matches the deletion on.
+ * Called by the act completing the link, never the page, since only an action may write a cookie: a later visitor of a
+ * shared browser meets no earlier person's link, as the privacy notice promises.
  */
 export async function forgetMailedLink(page: string): Promise<void> {
   (await cookies()).delete({ name: MAILED_LINK_COOKIE, path: page });

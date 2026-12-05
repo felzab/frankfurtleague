@@ -5,7 +5,7 @@ import { cardSurface } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutText } from "./CutText";
 import { Link } from "./Link";
-import { figures, goalsOf, look, sideMarks } from "./SpielRow";
+import { figures, look, sideMarks, toreOf } from "./SpielRow";
 import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
@@ -25,7 +25,7 @@ const card = tv({
     side: "flex min-w-0 items-center gap-2",
     // The narrow card draws the plaque alone, the name still the link's words for a screen reader.
     name: "min-w-0 truncate @max-2xl:sr-only",
-    goals: "whitespace-nowrap",
+    tore: "whitespace-nowrap",
     // One column the card's width and no wider, so a long name, or a date beside a chip, is cut rather than pushing the
     // figures out of the card.
     body: "grid grid-cols-[minmax(0,1fr)] gap-1 p-2 @2xl:px-3 @2xl:py-3",
@@ -46,7 +46,7 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
   const struck = absent === part;
   // A card sets both figures bold whatever the outcome, a shoot-out loser's included, where a match row sets
   // that loser's goals regular: with the shoot-out's goals added, the higher figure is the winner's.
-  const style = card({ ...marks, goals: marks.goals === "lost" ? "counted" : marks.goals, muted, struck });
+  const style = card({ ...marks, tore: marks.tore === "lost" ? "counted" : marks.tore, muted, struck });
   const name = textOf(side.name);
   return (
     <span className={style.line()}>
@@ -61,18 +61,14 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
           className={style.name()}
         />
       </span>
-      <span className={style.goals()}>{goalsOf(score, part)}</span>
+      <span className={style.tore()}>{toreOf(score, part)}</span>
     </span>
   );
 }
 
 /**
- * A knockout match in the bracket, the whole card a link to it, or opening nothing where it has no `href`. Every card
- * is the same size, one figure per side with a shoot-out's goals added and „n. E.“ at the date line's end. A match
- * something befell draws as a match row does (`SpielRow`): both sides muted, the side that did not turn up struck, and
- * on the wide card the event's chip at the date line's end. The narrow card, of plaques alone, has no room for a chip,
- * so its plaques carry the muting and the strike, and its date line, chip and „n. E.“ included, is heard by a screen
- * reader alone.
+ * A knockout match in the bracket, every card one size, the narrow card's plaques carrying the muting and the strike
+ * of a match something befell, since it has no room for the chip.
  */
 export function BracketCard({
   href,
@@ -93,31 +89,31 @@ export function BracketCard({
   team2: SpielSide;
 } & Pick<SpielRowProps, "result" | "chip" | "muted" | "absent">) {
   const score = figures(result);
-  const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
+  const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const style = card();
-  const event = { muted, absent };
+  const sonderereignisMarks = { muted, absent };
   const body = (
     <span className={style.body()}>
       <Line
         side={team1}
         score={score}
         part="team1"
-        {...event}
+        {...sonderereignisMarks}
       />
       <Line
         side={team2}
         score={score}
         part="team2"
-        {...event}
+        {...sonderereignisMarks}
       />
       <span className={style.when()}>
         <span className={style.whenLine()}>
           <span className={style.date()}>{when}</span>
           {/* „n. E.“ last, as on a match row's card, nearest the figures it qualifies. */}
-          {(chip !== undefined || shootOut !== null) && (
+          {(chip !== undefined || elfmeterschiessen !== null) && (
             <span className={style.end()}>
               {chip !== undefined && <Chip {...chip} />}
-              {shootOut}
+              {elfmeterschiessen}
             </span>
           )}
         </span>

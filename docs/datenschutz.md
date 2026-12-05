@@ -33,7 +33,7 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
   they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“
   (`fl_frontend/src/app/account/(pages)/entries/EntriesBoxes.tsx :: EntriesBoxes`, every box saved
-  by `fl_frontend/src/features/account/personActions.ts :: saveConsent`).
+  by `fl_frontend/src/app/account/(pages)/entries/saveEinwilligung.ts :: saveEinwilligung`).
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
   a withdrawal by mail.
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
@@ -91,9 +91,9 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
   (`fl_backend/app/shared/einwilligung.py :: find_self_media_refusal`).
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended (`fl_backend/app/shared/einwilligung_evidence.py`).
-  The labels are `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`' keys, each frozen
-  with its words. Only the person's own act grants a choice or stamps evidence under a label. An
-  administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“
+  The labels are `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`' keys, each
+  frozen with its words. Only the person's own act grants a choice or stamps evidence under a label.
+  An administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“
   (`fl_backend/app/api/account/services.py :: withdraw_at_address`), withholds the named choices on
   every record the address holds and marks its evidence `via` `mail` in a label's place, since the
   person read none of the league's words. It acts for the address the mail came from alone, and
@@ -116,8 +116,11 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
     (`fl_frontend/src/core/emailAddress.ts :: isDeliverableAddress`, read by
     `fl_frontend/src/kit/TextField.tsx :: judgeOf` and the sign-in form's schema);
   - the code sign-in's limits (`fl_frontend/src/core/signInGate.ts :: mayReceiveSignIn`, the
-    per-address counts under `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), and a
-    right code typed in a browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
+    per-address count of mails asked under
+    `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), which an account's deletion link
+    shares: past it the link is neither minted nor mailed and the answer reads as sent
+    (`fl_frontend/src/core/auth/library.ts`, `auth.deletion_link_capped`), and a right code typed in
+    a browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
     (`fl_frontend/src/core/auth/library.ts :: askedHere`).
 - **A mailbox past the forms' bound is mailed nothing, and nobody is refused.** Once a mailbox holds
   three unanswered links of the season
@@ -197,7 +200,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       is, the transports the device reports, when each was set up and any name the holder gives one,
       never a private key (`fl_frontend/src/core/auth/library.ts` configures the store); they go
       with the grant, and within the hour of the address holding none;
-    - the per-address code counts, under a keyed hash;
+    - the per-address count of mails asked, under a keyed hash;
     - an address change's two addresses, until it ends and its sign-in account has moved.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
     owner alone, of a holder's; every holder by mail, its old address and its new one masked.
@@ -208,8 +211,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     among them; a ban's barred address, in plain, its free-text reason and the last season it
     covers.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
-    named, by mail, of each change of access. That mail names the address it concerns and nobody who
-    acted (`fl_frontend/src/core/grantEmail.ts :: buildGrantEmail`).
+    named, by mail, of each change of access. That mail names the address it concerns, save an
+    erasure's, which names none, and it names nobody who acted
+    (`fl_frontend/src/core/mail/grantEmail.ts :: buildGrantEmail`).
 - **The action log and the privacy lines** (`action_log`; the `journal.act` lines).
   - Purpose and basis: who did what, and repeating what a restore would undo; Art. 6(1)(f).
   - Data:
@@ -272,8 +276,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: showing the league; consent, from 18 for media.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
-    - the organisers' first names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`). Each
-      organiser is a member of the association and agreed by word, and no agreement is written down;
+    - the organisers' first names (`fl_frontend/src/core/league.ts :: ORGANISERS`). Each organiser
+      is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
   - Recipients: the public; Meta, of the media, and GitHub, of the source code and the published
@@ -353,10 +357,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     telling them of it, and every access notice still owed about them
     (`fl_backend/app/api/identity/crud.py :: erase_the_mails_in_session`);
   - a pending address change of theirs, and another address's change naming theirs as its new one;
-    the holders are told where that other address's holder had confirmed one
-    (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`);
-  - every grant the address holds
-    (`fl_backend/app/api/grants/erasure.py :: erase_grants_in_session`);
+    the holders are told of such a change where the new mailbox had confirmed it and the other
+    address holds a grant, in a mail naming the other address alone
+    (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`,
+    `:: its_end_tells_the_holders`);
+  - every grant the address holds, every holder who remains told that a grant ended in a mail naming
+    no address (`fl_backend/app/api/grants/erasure.py :: erase_grants_in_session`);
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
 - **What outlives an erasure:**
@@ -401,7 +407,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - an erasure's typed reference;
   - the deletion link's Postausgang row, until its secret lapses with the link, 24 hours after it
     was minted (`fl_backend/app/api/outbox/services.py :: row_of`,
-    `fl_frontend/src/core/erasureEmail.ts :: ERASURE_LINK_VALID_HOURS`);
+    `fl_frontend/src/core/mail/erasureEmail.ts :: ERASURE_LINK_VALID_HOURS`);
   - the row of the deletion notice, and of the notice to an address a change replaced, until the
     row's two-day deadline;
   - a mail telling of a passkey added or removed, still owed to an address an address change
@@ -447,7 +453,7 @@ bound's conditions follow the table.
 | A sign-in account                            | An hour after no record holds it                                                          | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
 | An administrator's passkeys                  | The grant's removal or an erasure; at the latest an hour after no grant holds the address | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
 | A session                                    | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
-| A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
+| A sign-in code; an address's mails asked     | 10 minutes; an hour a mail asked                                                          | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
@@ -494,8 +500,8 @@ bound's conditions follow the table.
   until 1 hour unused, 24 at most, each judged on every read
   (`fl_frontend/src/core/sessionLifetimes.ts :: PERSON_LIFETIME`, `:: ADMIN_LIFETIME`). Its row goes
   later, by the TTL index on `expiresAt`.
-- **A sign-in code**'s row holds the address it was asked for in plain, and the code counts are kept
-  under a keyed hash.
+- **A sign-in code**'s row holds the address it was asked for in plain, and its address's count of
+  mails asked is kept under a keyed hash.
 - **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
@@ -543,13 +549,14 @@ bound's conditions follow the table.
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
   (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
-  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, what is kept and how to
+  `fl_frontend/src/core/mail/banListEmail.ts`), and names its season, its reason, that the ban
+  outlasts an erasure of the person's other data, where to ask for a copy or a deletion, and how to
   object. A lift mails nobody
   (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
 - **One deletion notice tells its person once a confirmed account or application is deleted**,
   whoever caused it, save a person's own deletion of their account, which the page that made it
   confirms (`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor` owes the notice for every
-  other). It never holds the deletion up (`fl_frontend/src/core/bewerbungEmail.ts`).
+  other). It never holds the deletion up (`fl_frontend/src/core/mail/bewerbungEmail.ts`).
 
 ## 7. Processors and third parties
 
@@ -620,7 +627,7 @@ the host's, which rests on its signed agreement.
   - What reaches it: the repository, its public history with it (section 4); the two public image
     packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
     `ghcr.io/felzab/frankfurtleague-backend`, each frontend build in them carrying the organisers'
-    first names and the board's names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`,
+    first names and the board's names (`fl_frontend/src/core/league.ts :: ORGANISERS`,
     `fl_frontend/src/core/brand.ts :: VORSTAND`); and each private vulnerability report sent through
     its form, with the reporter's GitHub account. Those who maintain the repository are notified of
     a report, and GitHub adds its reporter to the advisory it proposes

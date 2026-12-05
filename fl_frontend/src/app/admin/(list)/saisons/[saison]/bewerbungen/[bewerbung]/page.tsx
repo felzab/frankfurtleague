@@ -10,10 +10,11 @@ import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
 import { getBewerbungById } from "@/features/bewerbungen/queries";
 import { seatsOf } from "@/features/bewerbungen/seats";
 import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
-import { trikotFarbeLabel } from "@/features/teams/constants";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { seatRow } from "@/features/teams/seatRow";
+import { trikotFarbeLabel } from "@/features/teams/team";
 import { Button } from "@/kit/Button";
+import { ActScope } from "@/kit/DialogOverlay";
 import { Link } from "@/kit/Link";
 import { ReadPage } from "@/kit/ReadPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
@@ -30,6 +31,7 @@ import type { Fact } from "@/kit/Facts";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { SeatRow } from "@/kit/SeatRows";
 import type { Metadata } from "next";
+import type { ReactElement } from "react";
 
 type Props = PageProps<"/admin/saisons/[saison]/bewerbungen/[bewerbung]">;
 
@@ -50,14 +52,11 @@ async function findBewerbung(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(findBewerbung(params), ({ bewerbung }) =>
-    pageMetadata(ROUTES.adminBewerbung, ROUTES.adminBewerbung.path(bewerbung.saison_id, bewerbung.id), {
-      title: COPY.page.bewerbung(bewerbung.saison_id),
-    }),
+  return metadataFor(findBewerbung(params), ({ bewerbung, name }) =>
+    pageMetadata(ROUTES.adminBewerbung, ROUTES.adminBewerbung.path(bewerbung.saison_id, bewerbung.id), { title: { record: name } }),
   );
 }
 
-/** The decision's facts: an accepted club's place in the season, a declined application's reason. */
 function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSingleResponse): readonly Fact[] {
   if (decision === null) return [];
   const day = { record: formatDate(dayOf(decision.made_at)) };
@@ -70,13 +69,12 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
   const farbe = entry?.trikot_farbe ?? null;
   return [
     { label: WORDS.acceptedOn, value: day },
-    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.season.gruppe(entry.gruppe) },
+    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(entry.gruppe) },
     { label: COPY.team.trikotFarbe, value: orDash(farbe === null ? null : trikotFarbeLabel(farbe)) },
   ];
 }
 
-/** The group the decision reads, first as a read page's first group is. */
-function applicationFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
+function bewerbungFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
   const { bewerbung, name } = read;
   return [
     { label: FACTS.school, value: { record: bewerbung.schule?.full_name ?? name } },
@@ -111,12 +109,10 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
  * acceptance enters its club, which the write does in a planned season alone.
  */
 function lockedReason(status: FLBewerbungSingleResponse["saison"]["status"], standing: Standing): Copy | undefined {
-  // A running season and a finished one alike, as „Team eintragen“ is locked on the Teams page.
-  if (status !== "future") return ADMIN_COPY.team.onlyPlanned;
+  if (status !== "future") return ADMIN_COPY.onlyPlanned;
   return standing === "complete" ? undefined : COPY.shared.afterConfirmation;
 }
 
-/** The decision's verbs under the facts they decide on, while the application stands undecided, and an accepted one's way to its team. */
 function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   const { bewerbung, shorthand, saison } = read;
   const { id, version, status, saison_id: saisonId, team_id: teamId } = bewerbung;
@@ -128,6 +124,17 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
         placement="button"
         look="secondary"
         label={COPY.shared.toTeam}
+      />,
+    ];
+  }
+  if (status === "declined") {
+    return [
+      <Link
+        key="list"
+        href={ROUTES.adminBewerbungen.path(saisonId)}
+        placement="button"
+        look="secondary"
+        label={WORDS.toBewerbungen}
       />,
     ];
   }
@@ -162,10 +169,13 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   ];
 }
 
-/**
- * A person's row: nobody's on an emptied seat, and its acts while the application stands undecided, its season not yet
- * finished, and the seat can take them. A finished season's application takes no seat write and mails no link.
- */
+/** The acts in one scope, which an acceptance leaves holding „Zum Team“ and a decline „Zu den Bewerbungen“, where the
+ * focus goes once it is done. */
+function scoped(acts: ReadonlyArray<ReactElement>) {
+  return acts.length === 0 ? acts : [<ActScope key="acts">{acts}</ActScope>];
+}
+
+/** A finished season's application takes no seat write and mails no link, so its rows offer no act. */
 function seatRowsOf(bewerbung: FLBewerbung, finished: boolean, holder: string): SeatRow[] {
   return seatsOf(bewerbung, finished).map(({ seat, seats, person, state, chips, day }) => {
     const row = { id: seat, ...seatRow(seats, person, day), chips };
@@ -198,7 +208,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     chip: STANDING_CHIP[standing],
     flag: read.duplicate ? TEAM_DOUBLE : undefined,
     groups: [
-      { title: COPY.shared.bewerbung, kind: "facts", facts: applicationFacts(read) },
+      { title: COPY.shared.bewerbung, kind: "facts", facts: bewerbungFacts(read) },
       // An accepted application's people are its team's, whose page its act leads to: the acceptance emptied its seats.
       ...(bewerbung.status === "accepted"
         ? []
@@ -212,15 +222,10 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
           ]),
       ...(bewerbung.schule === null ? [] : [{ title: FACTS.school, kind: "facts" as const, facts: schoolFacts(bewerbung.schule) }]),
     ],
-    acts: actsOf(read, standing),
+    acts: scoped(actsOf(read, standing)),
   };
 }
 
-/**
- * One application: what the decision reads, its two verbs under those facts, its seats until its acceptance moves them to
- * its team, each edited in its dialog, and a new school's own details. Nothing here waits on a save bar: each act
- * writes on its own press.
- */
 export default function BewerbungPage({ params }: Props) {
   return (
     <ReadPage

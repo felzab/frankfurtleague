@@ -16,10 +16,7 @@ export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
   | { kind: "list"; items: ReadonlyArray<ProseText> }
   | { kind: "links"; links: ReadonlyArray<{ href: Route; label: Copy }> }
-  /**
-   * The kit's `Table` with `prose`, which the page places, so a text holding no table ships none of the table's client
-   * code.
-   */
+  /** The kit's `Table` with `prose`, placed by the page, so a text holding no table ships none of the table's client code. */
   | { kind: "table"; table: ReactElement }
   | { kind: "callout"; callout: CalloutProps };
 
@@ -88,8 +85,7 @@ function Block({ block }: { block: ProseBlock }) {
     case "table":
       return block.table;
     case "callout":
-      // In a box of the text's own size, so the measure counts the text's characters, as a paragraph's does; its
-      // sentence at the size of the text around it.
+      // In a box of the text's own size, so the measure counts the text's characters, as a paragraph's does.
       return (
         <div className={slots.paragraph()}>
           <Callout
@@ -102,9 +98,8 @@ function Block({ block }: { block: ProseBlock }) {
 }
 
 /**
- * Each section with its id, which a contents entry and an address's fragment reach it by: its heading's words, its
- * umlauts written out as German writes them without them, „Löschung“ as `loeschung`; a second heading of the same words
- * takes its place's number.
+ * Each section with the id a contents entry and an address's fragment reach it by, its umlauts written out as German
+ * writes them without them, „Löschung“ as `loeschung`.
  */
 function identified(sections: ReadonlyArray<ProseSection>) {
   const taken = new Set<string>();
@@ -153,11 +148,8 @@ export function Prose({ sections }: { sections: ReadonlyArray<ProseSection> }) {
 }
 
 /**
- * A long legal text's page, which a page opts into: its head, then its sections in a 43.5-rem column hanging from the
- * logo's edge, with the contents list beside them from `lg` and folded over them below. The column is past the
- * 39.25-rem line of running text, since the retention table takes its table form only from 42 rem of its box: the
- * text keeps its measure and the table the whole column, as GOV.UK's layout keeps running text to two thirds and lets
- * a table take the column.
+ * A long legal text's page, its column of 43.5 rem past the 39.25-rem line of running text, since the retention table
+ * takes its table form only from 42 rem of its box.
  */
 export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<ProseSection> } & ComponentProps<typeof PageHead>) {
   const text = identified(sections);

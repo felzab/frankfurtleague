@@ -5,8 +5,8 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { matchRowOf } from "@/features/spiele/blocks";
-import { byKickOff, spieltagNamer } from "@/features/spieltage/utils";
+import { spielRowOf } from "@/features/spiele/blocks";
+import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
 import { ListPage } from "@/kit/ListPage";
@@ -25,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** The way to the Spielsuche beside the Spielplan's title: the magnifier, which its tooltip names. */
 async function SearchLink({ params }: Pick<Props, "params">) {
   const { saison } = await params;
   return (
@@ -38,11 +37,6 @@ async function SearchLink({ params }: Pick<Props, "params">) {
   );
 }
 
-/**
- * The Spielplan: the season's matchdays as tabs, one at a time, each match a card by kick-off, two a row from 42 rem
- * of the list, opening on the matchday the address names (`?tab=<phase>-<position>`, such as `gruppenphase-3`), else
- * on the one the backend names current.
- */
 export default function SpielplanPage({ params, searchParams }: Props) {
   return (
     <ListPage
@@ -73,7 +67,7 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
               label: nameOf(spieltag),
               panel: (
                 <SpielList
-                  matches={spieltag.spiele.toSorted(byKickOff).map(matchRowOf)}
+                  spiele={spieltag.spiele.toSorted(byAnpfiff).map(spielRowOf)}
                   layout="cards"
                 />
               ),

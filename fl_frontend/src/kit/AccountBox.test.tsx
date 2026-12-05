@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
+import { useState } from "react";
+
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { AccountBox, AccountRows } from "./AccountBox";
@@ -15,10 +18,7 @@ import type { ActionAnswer, DryRunAction } from "@/core/action";
 
 const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: passkey.prompt } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 
 const PASSKEY = COPY.shared.passkeys;
 const REFUSAL = COPY.shared.failure.stale;
@@ -32,15 +32,8 @@ const QUESTION = COPY.shared.question(PASSKEY, "delete");
 const confirmIn = (question: HTMLElement, verb: keyof typeof COPY.shared.verb) =>
   within(question).getByRole("button", { name: COPY.shared.verb[verb] });
 
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
-});
-
-// A Konto box's act asking first answers in its question as every question does: a refusal closing the question would
-// leave the reason shown nowhere, and a done act, once the question has gone, says itself in the box's one toast, in
-// the box's own word rather than its verb's: „Konto löschen“ has only sent a link when it is done, and „Gelöscht“
-// would tell the person the account is gone, the mailed link left unopened.
+// The harm: a refusal closing the question shows its reason nowhere, and „Gelöscht“ after „Konto löschen“, which has
+// only sent a link, tells the person the account is gone.
 describe("a Konto box's act behind a question", () => {
   it("keeps the question open with a refusal, and once done says the box's own word in one toast", async () => {
     const run = vi
@@ -89,7 +82,7 @@ describe("a Konto box's act behind the passkey touch, its dry run declared", () 
     };
     passkey.prompt.mockImplementationOnce(async () => {
       order.push("touch");
-      return { data: { status: true, email: HOLDER }, error: null };
+      return { data: { status: true }, error: null };
     });
     renderUnderNext(
       <>
@@ -129,6 +122,101 @@ describe("a Konto box's act behind the passkey touch, its dry run declared", () 
   });
 });
 
+/** A person's devices box, whose one act signs the other devices out and so takes itself away. */
+function DevicesBox() {
+  const [devices, setDevices] = useState(2);
+  return (
+    <AccountBox
+      title={ACCOUNT_COPY.devices.title}
+      description={ACCOUNT_COPY.devices.description(devices)}
+      act={
+        devices > 1
+          ? {
+              run: async () => {
+                setDevices(1);
+                return { ok: true, value: undefined };
+              },
+              button: { confirm: { verb: "signOut", subject: ACCOUNT_COPY.devices.allOthers, tone: "primary" } },
+              done: COPY.shared.toast.othersSignedOut,
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/** A box of passkeys and no act of its own, each row's removal taking its own row away, behind the touch where `touch`. */
+function PasskeyRows({ kept = ["Laptop", "Handy"], touch = false }: { kept?: string[]; touch?: boolean }) {
+  const [names, setNames] = useState(kept);
+  return (
+    <AccountBox
+      title={PASSKEY}
+      description={ACCOUNT_COPY.passkeys.description}
+      act={undefined}>
+      <AccountRows
+        rows={names.map((name) => ({
+          id: name,
+          name: { record: name },
+          detail: COPY.shared.passkey,
+          remove: {
+            verb: "delete",
+            subject: COPY.shared.passkey,
+            consequence: CONSEQUENCE,
+            ...(touch ? { touch: true } : {}),
+            run: async () => {
+              setNames((left) => left.filter((shown) => shown !== name));
+              return { ok: true, value: undefined };
+            },
+          },
+        }))}
+      />
+    </AccountBox>
+  );
+}
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a Konto box's row act takes its own row away", () => {
+  it("lands on the box's first control", async () => {
+    renderUnderNext(<PasskeyRows />);
+    const [first] = screen.getAllByRole("button", { name: COPY.shared.verb.delete });
+    if (first === undefined) throw new Error("no row drawn");
+    await userEvent.click(first);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.delete }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.delete })));
+  });
+});
+
+// The harm: a keyboard or screen-reader user whose act took the page's last control starts again at the page's top.
+describe("the focus once a Konto box's act takes the box's last control", () => {
+  it("lands on the box's title", async () => {
+    renderUnderNext(<DevicesBox />);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(ACCOUNT_COPY.devices.allOthers, "signOut") }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.signOut }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: ACCOUNT_COPY.devices.title })));
+  });
+
+  it("lands on the box's title too where a touched row act took it after its question closed", async () => {
+    const touch = Promise.withResolvers<{ data: null; error: null }>();
+    onTestFinished(() => touch.resolve({ data: null, error: null }));
+    passkey.prompt.mockImplementationOnce(() => touch.promise);
+    renderUnderNext(
+      <PasskeyRows
+        kept={["Laptop"]}
+        touch
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.delete }));
+    // The question closed before the touch, so React Aria gave the focus back to the row's button, which still stands.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.delete })));
+
+    await act(async () => touch.resolve({ data: null, error: null }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: PASSKEY })));
+  });
+});
+
 describe("a locked Konto box", () => {
   const reason = COPY.template.draftUnsaved;
 
@@ -149,57 +237,5 @@ describe("a locked Konto box", () => {
 
     await userEvent.type(screen.getByRole("textbox"), "Laptop{Enter}");
     expect(run).not.toHaveBeenCalled();
-  });
-
-  // The harm: a dialog's trigger around the locked button would open the question behind the reason.
-  it("answers a press with its reason, never the question", async () => {
-    renderUnderNext(
-      <AccountBox
-        title={PASSKEY}
-        description={ACCOUNT_COPY.passkeys.description}
-        act={{
-          run: vi.fn<() => Promise<ActionAnswer<unknown>>>(),
-          button: { confirm: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, tone: "danger" } },
-          done: COPY.shared.toast.done.delete,
-          locked: reason,
-        }}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(PASSKEY, "delete") }));
-    expect((await screen.findByRole("tooltip")).textContent).toBe(reason);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-});
-
-// A row's removal hands its act straight to the question: a refusal must stand in the question, not close it.
-describe("a Konto row's removal", () => {
-  it("asks first, keeps the question open with a refusal, and closes once the removal is done", async () => {
-    const run = vi
-      .fn<() => Promise<ActionAnswer<unknown>>>()
-      .mockResolvedValueOnce({ ok: false, reason: REFUSAL })
-      .mockResolvedValueOnce({ ok: true, value: undefined });
-    renderUnderNext(
-      <AccountRows
-        rows={[
-          {
-            id: "passkey-1",
-            name: { record: "Laptop" },
-            detail: PASSKEY,
-            remove: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, run },
-          },
-        ]}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
-    const question = await screen.findByRole("alertdialog");
-    expect(run).not.toHaveBeenCalled();
-    await userEvent.click(confirmIn(question, "delete"));
-    await within(question).findByText(REFUSAL);
-
-    await userEvent.click(confirmIn(question, "delete"));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(run).toHaveBeenCalledTimes(2);
   });
 });

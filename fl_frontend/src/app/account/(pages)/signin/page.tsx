@@ -3,11 +3,11 @@ import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
-import { startAddressChange } from "@/features/account/personActions";
 import { getAccountAddressChange } from "@/features/account/queries";
 import { AccountPage } from "@/kit/AccountPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
+import { startAddressChange } from "./signInActs";
 import { SignInBoxes } from "./SignInBoxes";
 
 import type { FLAccountAddressChangeOpen } from "@/core/generated/client/types";
@@ -15,7 +15,7 @@ import type { Pending } from "./SignInBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSignIn);
 
-/** The change pending on the address, worded on the server, where its deadline is written in the league's time zone. */
+/** Worded on the server, where the deadline is written in the league's time zone. */
 function pendingOf(open: FLAccountAddressChangeOpen): Pending {
   const { pending } = ACCOUNT_COPY.address;
   const address = { record: open.email };
@@ -46,7 +46,6 @@ async function SignInContent() {
   );
 }
 
-/** Anmeldung: the address the person signs in with, and „Konto löschen“. */
 export default function AccountSignInPage() {
   return (
     <AccountPage route="accountSignIn">

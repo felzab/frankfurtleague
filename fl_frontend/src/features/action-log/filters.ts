@@ -34,10 +34,7 @@ const TYPES = {
 
 export type ActionTypeChoice = keyof typeof TYPES;
 
-/**
- * The „Art“ option each published category reads under, so a category the API adds fails `tsc` here rather than
- * falling out of every option. „Art: Löschungen“ holds a person's or an administrator's deletion and a pass's alike.
- */
+/** A whole record, so that a category the API adds fails `tsc` here rather than falling out of every option. */
 const CHOICE_OF: Record<FLActionType, ActionTypeChoice> = {
   saison: "saison",
   spieltag: "spiel",
@@ -73,9 +70,8 @@ export const PERIOD_CHOICES = Object.keys(PERIODS) as [PeriodChoice, ...PeriodCh
 
 export const PERIOD_OPTIONS = PERIOD_CHOICES.map((id) => ({ id, label: PERIODS[id].label }));
 
-/** What `by` holds where it holds no administrator's address, each a value the backend publishes. */
 const ROLE_WORDS = {
-  kontakt: WORDS.actor.contactNoTeam,
+  kontakt: WORDS.actor.kontaktpersonNoTeam,
   schiedsrichter: COPY.shared.schiedsrichter,
   system: WORDS.automatic,
   person: ADMIN_COPY.spieler.person,
@@ -85,9 +81,8 @@ const ROLE_WORDS = {
 export const actorWords = (by: string): Words => (ownKeyOf(ROLE_WORDS, by) ? ROLE_WORDS[by] : { record: by });
 
 /**
- * A „Wer“ option's id, opaque because it stands in the page's URL, which the edge's log and Cloudflare's log keep, and
- * an address reaches neither of them. A digest rather than a position, so a shared link goes on naming the same actor
- * as the log grows.
+ * Opaque, since it stands in the URL the edge's and Cloudflare's logs keep, and a digest rather than a position, so a
+ * shared link goes on naming the same actor as the log grows.
  */
 const optionId = (by: string) => createHash("sha256").update(by).digest("hex").slice(0, 16);
 
@@ -102,10 +97,8 @@ export const byOf = (held: readonly string[], id: string | null) => held.find((b
 const folded = (text: string) => text.trim().replaceAll(/\s+/gu, " ").toLocaleLowerCase("de");
 
 /**
- * The search as the read asks it. A part typed as a row words a season or a fixture, „Saison 2026“ or „Spiel 1“, alone
- * or joined as the row joins them, filters on the season's id or the fixture's number the row stores, since the store
- * holds no German. Each other part matches the team, the season and the label as typed, and a search naming neither
- * is sent whole.
+ * A part worded as a row words a season or a fixture filters on the id or the number the row stores, since the store
+ * holds no German, and a search naming neither is sent whole.
  */
 export function searchParams(typed: string | null | undefined): Pick<FLActionLogFilterPayload, "q" | "saison_id" | "spiel_nr"> {
   let saison_id: string | null = null;

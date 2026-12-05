@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { SPIELER_TEXT_VERSIONS } from "@/core/consentWordings";
+import { SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
-// The answer's one write, answered with the empty body the backend sends; any other request goes unanswered and fails its case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/registrierungen/confirmation" ? new Response(null, { status: 204 }) : undefined,
 );
@@ -17,10 +16,8 @@ const { answerRegistrierung } = await import("./answerRegistrierung");
 
 const TOKEN = "not-a-real-token";
 
-/** Where a press led, Next's redirect thrown past the action naming the done page. */
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-/** The confirmation's press, with the labels the page carries beside its boxes. */
 const confirmation = (media?: "on") =>
   posted({
     act: "primary",
@@ -45,8 +42,7 @@ describe("the pupil's answer", () => {
         body: { token: TOKEN, birth_date: "2008-03-14", scope: "internal", media, text_versions: SPIELER_TEXT_VERSIONS },
       })),
     );
-    // The next person at a shared browser opening the plain address meets no earlier pupil's link: its cookie is deleted
-    // on the page's own path, the path it was set on.
+    // The next person at a shared browser opening the plain address meets no earlier pupil's link.
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.registrierungConfirmation.path() }]);
   });
 

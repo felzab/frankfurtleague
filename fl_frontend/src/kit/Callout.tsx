@@ -14,13 +14,11 @@ const box = tv({
     // The chip's opaque tint, so the box paints the same on the page, a card or a dialog, and its title and its
     // sentence are pairs the contrast rule measures.
     tone: {
-      success: { root: "bg-success-tint", heading: "text-success" },
       info: { root: "bg-info-tint", heading: "text-info" },
       warn: { root: "bg-warn-tint", heading: "text-warn" },
       danger: { root: "bg-danger-tint", heading: "text-danger" },
     },
-    // A box inside running text says its sentence at the text's own size, as GOV.UK's inset text and Primer's flash do;
-    // beside fields and rows it keeps the smaller size of the words around it.
+    // Inside running text the box takes the text's size, and beside fields and rows the smaller size of their words.
     size: {
       small: {},
       text: { root: "text-base" },
@@ -30,11 +28,11 @@ const box = tv({
 });
 
 export type CalloutProps = {
-  tone: "success" | "info" | "warn" | "danger";
-  /** A short head in the hue, where the sentence needs one. */
+  tone: "info" | "warn" | "danger";
+  /** A short head in the hue, where the sentence needs one, or the whole box where the head says all there is. */
   title?: Copy;
   /** A sentence of the catalogue's, or a record's own text, shown as it was stored. */
-  text: Words;
+  text?: Words;
   size?: "small" | "text";
 };
 
@@ -44,7 +42,7 @@ export function Callout({ tone, title, text, size }: CalloutProps) {
   return (
     <div className={root()}>
       {title !== undefined && <p className={heading()}>{title}</p>}
-      <p>{textOf(text)}</p>
+      {text !== undefined && <p>{textOf(text)}</p>}
     </div>
   );
 }

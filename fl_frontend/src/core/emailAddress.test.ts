@@ -24,7 +24,7 @@ describe("the host alphabet an address is held to", () => {
   });
 });
 
-/** One table both suites run their own rule and fold over; `fl_backend/tests/shared/test_email_address.py` holds the API's half. */
+/** One table the API's suite and this one each run their own rule and fold over. */
 const ROWS = z
   .array(z.object({ case: z.string(), typed: z.string(), stored: z.string().nullable(), folded: z.string() }))
   .parse(JSON.parse(readFileSync(path.resolve(REPO_ROOT, "fl_backend", "tests", "shared", "email_addresses.json"), "utf8")));
@@ -42,8 +42,8 @@ describe("the address table the API is held to as well", () => {
 });
 
 describe("one bare mailbox, the only recipient the mailer takes", () => {
-  /* Each a spelling the ban list's keying answers unbarred where a provider may still find a mailbox
-     in it: handed on, it reached a barred person past the gate. */
+  /* Each a spelling the ban list's keying answers unbarred where a provider may still find a mailbox in it, so handed on
+     it would reach a barred person past the gate. */
   const AROUND_A_MAILBOX: readonly (readonly [string, string])[] = [
     ["a display name", "Gerda <gerda.gesperrt@schule.example.org>"],
     ["angle brackets", "<gerda.gesperrt@schule.example.org>"],

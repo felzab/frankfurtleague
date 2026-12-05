@@ -6,12 +6,13 @@ import { getAccountSession } from "@/core/auth/guards";
 import { withReturnAddress } from "@/core/auth/returnAddress";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
-import { landingTargetOf, placeOf, placesOf } from "@/features/roles/utils";
+import { requireSubjectSession } from "@/features/roles/personGuards";
+import { landingTargetOf, placeOf, placesOf } from "@/features/roles/places";
 
 import type { JudgedSession } from "@/core/auth/guards";
 import type { Copy } from "@/core/copy";
 import type { SubjectSession } from "@/core/subject";
-import type { RoleTarget } from "@/features/roles/utils";
+import type { RoleTarget } from "@/features/roles/places";
 import type { Account } from "@/kit/FrameNav";
 import type { Route } from "next";
 
@@ -39,9 +40,8 @@ export async function readAccount(role?: Copy): Promise<Account | null> {
 }
 
 /**
- * Where Konto's „‹ Zurück“ leads when no area's page it was opened from is known, as after a reload: where the
- * person's landing would send them, so the way back takes no second redirect. `null` for a person holding no Funktion,
- * whom the landing sends to Konto, so a way back there would lead straight back here.
+ * Where the person's landing would send them, so the way back takes no second redirect; `null` for a person holding no
+ * Funktion, whom the landing sends to Konto, so a way back there would lead straight back here.
  */
 export async function readAreaBack(): Promise<Route | null> {
   const subject = await getSubjectSession();
@@ -51,13 +51,11 @@ export async function readAreaBack(): Promise<Route | null> {
 }
 
 /**
- * Redirects with `path` carried back, as the proxy's turn-away does: to sign in for no session, and to the landing for
- * an address holding a grant whose session the administrator's lane refuses, which owes a fresh sign-in or its passkey
- * step before its account's acts, the landing sending it there.
+ * A grant's holder whose session the administrator's lane refuses goes to the landing, which sends it on to the fresh
+ * sign-in or the passkey step it owes before its account's acts.
  */
 export async function requireAccountSession(path: string): Promise<{ subject: SubjectSession; served: JudgedSession }> {
-  const subject = await getSubjectSession();
-  if (subject === null) redirect(withReturnAddress(ROUTES.signIn.path(), path));
+  const subject = await requireSubjectSession(path);
   const served = await getAccountSession();
   if (served === null) redirect(withReturnAddress(ROUTES.signInLanding.path(), path));
   return { subject, served };

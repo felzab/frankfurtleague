@@ -21,8 +21,8 @@ const HTTPS_ORIGIN = "https://liga.example";
 
 memoryStore(STORE);
 
-/* Its own process: over http the configured prefix and the library's default are one name, so no case in
-   `fl_frontend/src/proxy.test.ts` can tell the proxy's check reads the configured one. */
+/* Its own process: over http the configured prefix and the library's default are one name, so no case of the proxy's own
+   suite can tell its check reads the configured one. */
 registerAuthDoubles({
   core: { config: configDouble({ AUTH_URL: HTTPS_ORIGIN }) },
   specifiers: { "@better-auth/mongo-adapter": memoryAdapterDouble(STORE) },

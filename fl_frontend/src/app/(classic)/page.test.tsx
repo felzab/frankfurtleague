@@ -9,29 +9,23 @@ import { drawnOnServer } from "@/test-support/server";
 
 import type { FLLandingResponse } from "@/core/generated/client/types";
 
-/** The landing's figures: none yet. */
 const COUNTS: FLLandingResponse["counts"] = { count_saisons: 0, count_schulen: 0, count_spiele: 0, count_tore: 0 };
 
-/** The landing's read each case serves, which `rendered` sets. */
 let landing: FLLandingResponse | undefined;
 
-// The landing's one read alone: any other request goes unanswered, which fails the case.
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/landing" ? landing : undefined));
-// The landing's read is cached, and declares its tag and lifetime through `next/cache`, answering only in Next's cache scope.
+// The landing's read declares its tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: HomePage } = await import("./page");
 
-/** The landing's whole server render for the window given: the document a browser shows before hydrating. */
 async function rendered(window: FLLandingResponse["bewerbung_window"], opensOn: FLLandingResponse["bewerbung_opens_on"] = null) {
   landing = { saison: null, bewerbung_window: window, bewerbung_opens_on: opensOn, counts: COUNTS };
   return drawnOnServer(<HomePage />);
 }
 
-/** Every address the render links, by its `href`. */
 const hrefs = (page: HTMLElement): (string | null)[] => [...page.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
 
-/** Every paragraph's words. */
 const paragraphs = (page: HTMLElement): (string | null)[] => [...page.querySelectorAll("p")].map((paragraph) => paragraph.textContent);
 
 // A door to the application form hidden while a window is open loses applications in silence.

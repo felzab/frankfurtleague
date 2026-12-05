@@ -21,9 +21,10 @@ import { Table } from "@/kit/Table";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
+import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { requiredOf } from "./saisonValues";
+import { saveSaison } from "./saveSaison";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -33,7 +34,7 @@ import type { DangerAct, EditorPart } from "@/kit/EditorPage";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { SaisonValues } from "./saisonValues";
 
 const WORDS = ADMIN_COPY.saison;
@@ -47,55 +48,33 @@ const TIEBREAK: readonly Option[] = [
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
 
-/** One club of the season as the swap and the replacement list it. */
 export type SaisonTeam = { id: string; name: string; gruppe: string };
 
-/** What the season holds beyond its fields: where it stands, its draw, and what the editor's acts read. */
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
   begun: boolean;
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
-  /** The site shows this season. */
   isCurrent: boolean;
-  /** The season the site shows, which the switch onto this one leaves; `null` before the league's first. */
+  /** `null` before the league's first season. */
   siteShows: string | null;
-  /** The Spielplan the season holds, counted off its stored matchdays and fixtures as the draw's writes judge them. */
+  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
   spielplan: { spieltage: number; spiele: number; drawnOn: CalendarDay } | null;
   /** Why the draw and each danger act cannot run now, by the refusal its write would answer, which the read serves. */
   locked: { activate?: Copy; create?: Copy; undraw?: Copy };
 };
 
-/** The registration links: their table's head and each team's row, and how many teams the press would mail. */
 export type SaisonLinks = { head: TableHead; rows: readonly TableRow[]; mailed: number };
 
-/** The acts the editor's sections and its danger rows press, each a server action naming its season. */
-export type SaisonActs = {
-  draw: (input: { saison_id: string }) => Promise<ActionAnswer>;
-  undraw: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
-  activate: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
-  swap: (input: { saison_id: string; team1_id: string; team2_id: string }) => Promise<ActionAnswer>;
-  replace: (input: { saison_id: string; team_id: string; incoming_team_id: string }) => Promise<ActionAnswer>;
-  sendLinks: (input: { saison_id: string }) => Promise<ActionAnswer>;
-};
-
-/** An act's closing, where its read names a reason. */
-const lockedBy = (reason: Copy | undefined) => (reason === undefined ? {} : { locked: reason });
-
-/** A club as a picker lists it, „Lessing · Gruppe A“. */
 const optionOf = (team: SaisonTeam): Option => ({
   id: team.id,
-  label: COPY.shared.line([{ record: team.name }, COPY.shared.season.gruppe(team.gruppe)]),
+  label: COPY.shared.line([{ record: team.name }, COPY.shared.saisonPages.gruppe(team.gruppe)]),
 });
 
-/**
- * What the swap and the replacement are handed of the season: whether it has begun, which locks both, their lock line
- * saying so once.
- */
-type SeasonState = { begun: boolean };
+/** The start locks both the swap and the replacement, and the editor's lock line says so once. */
+type SaisonState = { begun: boolean };
 
-/** The group swap: two clubs of different groups. */
-function Swap({ saison, teams, swap, begun }: { saison: string; teams: readonly SaisonTeam[]; swap: SaisonActs["swap"] } & SeasonState) {
+function Swap({ saison, teams, begun }: { saison: string; teams: readonly SaisonTeam[] } & SaisonState) {
   const [first, setFirst] = useState<string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
   const chosen = teams.find((team) => team.id === first);
@@ -109,7 +88,8 @@ function Swap({ saison, teams, swap, begun }: { saison: string; teams: readonly 
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
-          run: async () => (first === null || second === null ? { ok: false } : swap({ saison_id: saison, team1_id: first, team2_id: second })),
+          run: async () =>
+            first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
         },
       ]}>
       <ComboBox
@@ -135,19 +115,16 @@ function Swap({ saison, teams, swap, begun }: { saison: string; teams: readonly 
   );
 }
 
-/** The replacement: a club leaving the season, and the club taking over. */
 function Replacement({
   saison,
   teams,
   incoming,
-  replace,
   begun,
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
   incoming: readonly { id: string; name: string }[];
-  replace: SaisonActs["replace"];
-} & SeasonState) {
+} & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
   const leaving = teams.find((team) => team.id === out);
@@ -166,7 +143,7 @@ function Replacement({
           // Asked only once both clubs are chosen, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
           run: async () =>
-            out === null || into === null ? { ok: false } : replace({ saison_id: saison, team_id: out, incoming_team_id: into }),
+            out === null || into === null ? { ok: false } : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into }),
         },
       ]}>
       <ComboBox
@@ -190,19 +167,11 @@ function Replacement({
   );
 }
 
-/**
- * The season editor: its dates, its rules and its two windows, saved together from the editor's bar; then its draw,
- * its group swap, its replacement and its registration links, each an act of its own box, which a finished season's
- * page leaves out, a box holding nothing else going with its act; its irreversible acts, the
- * draw's removal and the switch of the site onto it, in the danger rows behind the passkey touch, each
- * closed with its reason where its write would refuse it now.
- */
 export function SaisonEditor({
   saison,
   title,
   chip,
   record,
-  save,
   rules,
   facts,
   shapes,
@@ -210,29 +179,26 @@ export function SaisonEditor({
   incoming,
   links,
   holder,
-  acts,
   closed,
 }: {
   saison: string;
   title: PageTitle;
   chip: ChipProps;
   record: EditorRecord<SaisonValues>;
-  save: (change: EditorSave<SaisonValues>) => Promise<ActionAnswer<number>>;
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
   facts: SaisonFacts;
-  /** Every shape the draw admits beside the season's other rules, which the qualifiers are offered from. */
+  /** Every shape the draw admits, which the qualifiers are offered from. */
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly { id: string; name: string }[];
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
-  acts: SaisonActs;
   /** Why the season is closed read-only: it has finished. */
   closed?: Copy;
 }) {
-  const editor = useEditor(record, save);
+  const editor = useEditor(record, saveSaison);
   const { draft, set } = editor;
   const isClosed = closed !== undefined;
   const drawn = facts.spielplan !== null;
@@ -251,29 +217,36 @@ export function SaisonEditor({
     .toSorted((one, other) => Number(one) - Number(other))
     .map((value): Option => ({ id: value, label: { record: value } }));
 
-  const touch = { holder };
   const of = { saison_id: saison, holder };
 
   // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
   // replacement; a draw the three counts it was drawn from; a stored result the start date, which no match holds before
   // the start, so the start's reason covers it.
-  const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["byDraw"] as const) : [])];
+  const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["bySpielplan"] as const) : [])];
+
+  const spielplanCounts =
+    facts.spielplan === null
+      ? []
+      : [
+          { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
+          { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
+        ];
 
   const sections: [EditorPart, ...EditorPart[]] = [
     {
       id: "period",
-      title: WORDS.period,
+      title: ADMIN_COPY.dates.period,
       fields: (
         <FieldRows>
           <DateField
-            label={WORDS.start}
+            label={ADMIN_COPY.dates.start}
             name="start_date"
             isLocked={facts.takenPlace}
             value={draft.start_date}
             onChange={(day) => set("start_date", day)}
           />
           <DateField
-            label={WORDS.end}
+            label={ADMIN_COPY.dates.end}
             name="end_date"
             value={draft.end_date}
             onChange={(day) => set("end_date", day)}
@@ -289,7 +262,7 @@ export function SaisonEditor({
       // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
       fields: (
         <>
-          <FieldRows label={WORDS.punkte}>
+          <FieldRows label={COPY.shared.punkte}>
             <TextField
               label={WORDS.winPoints}
               name="rules.win_points"
@@ -418,13 +391,13 @@ export function SaisonEditor({
         <>
           <FieldRows>
             <DateField
-              label={WORDS.start}
+              label={ADMIN_COPY.dates.start}
               name="bewerbung.start"
               value={draft["bewerbung.start"]}
               onChange={(day) => set("bewerbung.start", day)}
             />
             <DateField
-              label={WORDS.end}
+              label={ADMIN_COPY.dates.end}
               name="bewerbung.end"
               value={draft["bewerbung.end"]}
               onChange={(day) => set("bewerbung.end", day)}
@@ -447,7 +420,7 @@ export function SaisonEditor({
       fields: (
         <>
           <DateField
-            label={WORDS.end}
+            label={ADMIN_COPY.dates.end}
             name="registrierung.end"
             value={draft["registrierung.end"]}
             onChange={(day) => set("registrierung.end", day)}
@@ -476,17 +449,16 @@ export function SaisonEditor({
                     {
                       act: { verb: "create", object: SPIELPLAN },
                       locked: facts.locked.create,
-                      run: () => acts.draw({ saison_id: saison }),
+                      run: () => drawSpielplan({ saison_id: saison }),
                     },
                   ]}
                 />
               ) : (
                 <Facts
                   facts={[
-                    { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
-                    { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
+                    ...spielplanCounts,
                     {
-                      label: WORDS.drawnOn,
+                      label: COPY.shared.toast.done.create,
                       value: { record: formatDate(facts.spielplan.drawnOn) },
                       figures: true,
                     },
@@ -495,8 +467,9 @@ export function SaisonEditor({
               ),
           },
         ]),
-    // A finished season's swap and replacement are acts it cannot run, and their pickers hold no record, so both boxes go.
-    ...(isClosed
+    // The swap and the replacement run only before the start, which a played match fixes for good, so once one has taken
+    // place, as on a finished season's page, both are acts the season can never run again and both boxes go.
+    ...(isClosed || facts.takenPlace
       ? []
       : [
           {
@@ -506,7 +479,6 @@ export function SaisonEditor({
               <Swap
                 saison={saison}
                 teams={teams}
-                swap={acts.swap}
                 begun={facts.begun}
               />
             ),
@@ -519,7 +491,6 @@ export function SaisonEditor({
                 saison={saison}
                 teams={teams}
                 incoming={incoming}
-                replace={acts.replace}
                 begun={facts.begun}
               />
             ),
@@ -540,21 +511,20 @@ export function SaisonEditor({
               bare
             />
           }>
-          {/* Left out on a finished season's page, the table standing alone as the box's facts. */}
           {isClosed ? undefined : (
             <SectionAct
               acts={[
                 {
                   act: { verb: "send", object: WORDS.invitations },
                   // The press's own plan reaches nobody: every team is passed over or already mailed.
-                  ...lockedBy(links.mailed === 0 ? WORDS.dispatchLocked : undefined),
+                  locked: links.mailed === 0 ? WORDS.dispatchLocked : undefined,
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,
                     consequence: WORDS.dispatchConsequence(links.mailed),
                     tone: "primary",
                   },
-                  run: () => acts.sendLinks({ saison_id: saison }),
+                  run: () => sendInvitations({ saison_id: saison }),
                 },
               ]}
             />
@@ -564,35 +534,25 @@ export function SaisonEditor({
     },
   ];
 
-  // What the draw's removal deletes, which its question counts under its sentence.
-  const drawCounts =
-    facts.spielplan === null
-      ? []
-      : [
-          { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
-          { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
-        ];
-
   const danger: DangerAct[] = [
     ...(drawn
       ? [
           {
             name: COPY.shared.withObject(SPIELPLAN, "delete"),
             consequence: WORDS.deleteConsequence,
-            ...lockedBy(facts.locked.undraw),
+            locked: facts.locked.undraw,
             confirm: {
               verb: "delete",
               subject: SPIELPLAN,
               consequence: WORDS.deleteConsequence,
-              facts: drawCounts,
+              facts: spielplanCounts,
               tone: "danger",
-              onConfirm: () => acts.undraw(of),
-              touch,
+              onConfirm: () => deleteSpielplan(of),
+              touch: true,
             },
           } satisfies DangerAct,
         ]
       : []),
-    // The site's own season has no switch onto it.
     ...(facts.isCurrent
       ? []
       : [
@@ -600,11 +560,10 @@ export function SaisonEditor({
             // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
             name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
             consequence: WORDS.activateConsequence(saison),
-            ...lockedBy(facts.locked.activate),
+            locked: facts.locked.activate,
             confirm: {
               verb: "activate",
               subject: WORDS.onto(saison),
-              consequence: WORDS.activateQuestion,
               facts: [
                 {
                   label: COPY.shared.facts.before,
@@ -613,8 +572,8 @@ export function SaisonEditor({
                 { label: ADMIN_COPY.facts.fromNow, value: COPY.shared.saisonName(saison) },
               ],
               tone: "primary",
-              onConfirm: () => acts.activate(of),
-              touch,
+              onConfirm: () => activateSaison(of),
+              touch: true,
             },
           } satisfies DangerAct,
         ]),

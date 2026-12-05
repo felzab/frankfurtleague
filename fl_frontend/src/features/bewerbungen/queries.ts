@@ -6,8 +6,7 @@ import { runAdminRead } from "@/shared/utils/adminRead";
 
 import type { FLBewerbungenAdminListResponse, FLBewerbungSingleResponse } from "@/core/generated/client/types";
 
-/** One read serves the list and its Sammel-Zusage; `null` for a season the league does not hold. */
-// `cache` memoizes per render pass, for the tab's title and the page.
+/** `null` for a season the league does not hold. */
 export const getBewerbungenOfSaison = cache(async (saison: string): Promise<FLBewerbungenAdminListResponse | null> =>
   runAdminRead(() => orMissing(bewerbungenGetBewerbungenAdmin({ saison_id: saison }))),
 );

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
@@ -57,7 +59,6 @@ const NOTHING_MOVED: FLPatchSpielDataResponse = {
   advanced_to: [],
   released_sides: [],
   version: 4,
-  recipients: null,
   voided_ergebnisse: [],
 };
 
@@ -69,6 +70,8 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
  */
 const state = {
   read: null as unknown,
+  // The later fixtures the dry run names, by id, which the question's rows read.
+  later: {} as Record<string, FLSpielJoinedAdmin>,
   sent: [] as unknown[],
   answer: null as unknown,
   dryRun: null as unknown,
@@ -84,16 +87,19 @@ const calls: { endpoint: string; method: string }[] = [];
 function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
   const report = state.dryRun as FLPatchSpielDataResponse;
   if (dryRun) return report;
-  if (JSON.stringify(body.voided_ergebnisse ?? []) !== JSON.stringify(report.voided_ergebnisse)) return refusal("voided_results_stale");
+  if (!isDeepStrictEqual(body.voided_ergebnisse ?? [], report.voided_ergebnisse)) return refusal("voided_results_stale");
   state.sent.push(body);
   return state.answer;
 }
 
-// The backend answers the editor's read with the fixture, the dry run with its report and the write with its answer,
-// so the save runs through the real guard, read, generated call and dispatch, which counts the write. A write naming
-// other results to delete than those its dry run reports is refused, as the backend refuses it, and writes nothing.
+// The backend answers the reads, the dry run and the write, refusing a write that names other results to delete than its
+// dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
   if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read };
+  if (method === "GET" && path.startsWith("/spiele/")) {
+    const later = state.later[path.slice("/spiele/".length)];
+    return later === undefined ? refusal("document_not_found") : { spiel: later };
+  }
   if (method !== "PATCH" || path !== `/spiele/${SPIEL_ID}`) return undefined;
 
   const endpoint = search.size > 0 ? `${path}?${search.toString()}` : path;
@@ -112,6 +118,7 @@ const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 beforeEach(() => {
   calls.length = 0;
   state.read = STORED;
+  state.later = {};
   state.sent = [];
   state.answer = NOTHING_MOVED;
   state.dryRun = NOTHING_MOVED;
@@ -138,10 +145,11 @@ describe("the match editor's save", () => {
 
   // The harm: a report agreeing with a result typed in by hand, never adopted, so its cards never reach the public page.
   it("sends a save changing no field that adopts the report to the write, stamping that report's version", async () => {
-    const answer = await saveSpiel({ ...saving({}), adoptsBericht: 2 });
+    // A report a referee entered fresh stands at version 0.
+    const answer = await saveSpiel({ ...saving({}), adoptsBericht: 0 });
 
     expect(answer).toEqual({ ok: true, value: 4 });
-    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=2`]);
+    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=0`]);
     expect(state.sent).toEqual([SENT_AS_STORED]);
   });
 
@@ -215,12 +223,12 @@ describe("the match editor's save", () => {
   // The harm: a knockout's level match saved with one shoot-out figure, which the write cannot carry half of: the
   // save would send no shoot-out and drop the typed figure, leaving the match undecided with nothing said.
   it("asks for the shoot-out's other figure once one is typed, writing nothing", async () => {
-    const answer = await saveSpiel(saving({ shootOut2: "" }));
+    const answer = await saveSpiel(saving({ elfmeterschiessen2: "" }));
 
     expect(answer).toStrictEqual({
       ok: false,
-      fieldErrors: { "changes.shootOut2": COPY.shared.field.required },
-      kinds: { "changes.shootOut2": "required" },
+      fieldErrors: { "changes.elfmeterschiessen2": COPY.shared.field.required },
+      kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(state.sent).toEqual([]);
   });
@@ -242,7 +250,7 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.spiel.departed },
+      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
       kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
   });
@@ -250,10 +258,39 @@ describe("the match editor's save", () => {
 
 // The harm: a save deleting later matches' stored results unasked, which only its done line names afterwards.
 describe("the match editor's question before it deletes a later result", () => {
-  const VOIDED_33 = { spiel_id: "64b000000000000000000007", spiel_nr: 33, ...VOIDED_NONE, voided_ergebnis: "1:0" };
+  const VOIDED_33 = {
+    spiel_id: "64b000000000000000000007",
+    spiel_nr: 33,
+    ...VOIDED_NONE,
+    voided_ergebnis: "1:1",
+    voided_elfmeterschiessen: { team1: 5, team2: 4 },
+  };
   const VOIDED_31 = { spiel_id: "64b000000000000000000009", spiel_nr: 31, ...VOIDED_NONE, voided_ergebnis: "2:0" };
 
+  /** A later fixture as the admin read serves it, by its two clubs, which the „Spiele“ list names it by. */
+  const laterSpiel = (id: string, spiel_nr: number, team1: string, team2: string): FLSpielJoinedAdmin => ({
+    ...STORED,
+    id,
+    spiel_nr,
+    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", tore: 1 },
+    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", tore: 1 },
+  });
+
+  // Each match the save would delete a result of, by its two clubs, with that result as its row shows it.
+  const ROW_31 = {
+    label: COPY.page.spiel({ record: "Goethe-Gymnasium" }, { record: "Schiller-Schule" }),
+    value: COPY.spielplan.score({ team1: 2, team2: 0 }, null),
+  };
+  const ROW_33 = {
+    label: COPY.page.spiel({ record: "Carl-Schurz-Schule" }, { record: "Bettina-Schule" }),
+    value: COPY.spielplan.score({ team1: 1, team2: 1 }, { team1: 5, team2: 4 }),
+  };
+
   beforeEach(() => {
+    state.later = {
+      [VOIDED_31.spiel_id]: laterSpiel(VOIDED_31.spiel_id, 31, "Goethe-Gymnasium", "Schiller-Schule"),
+      [VOIDED_33.spiel_id]: laterSpiel(VOIDED_33.spiel_id, 33, "Carl-Schurz-Schule", "Bettina-Schule"),
+    };
     state.dryRun = {
       ...NOTHING_MOVED,
       // An occupant moved into match 32, not yet played, deletes nothing there.
@@ -270,11 +307,12 @@ describe("the match editor's question before it deletes a later result", () => {
     return answer.ask;
   };
 
-  it("holds the save back with its question, naming the matches the write's own dry run would delete, and writes nothing", async () => {
+  // Neither the „Spiele“ list nor the match editor shows a match's number, so a question naming numbers alone names no
+  // match the person can find.
+  it("holds the save back with its question, a row for each match the write's own dry run would delete a result of, and writes nothing", async () => {
     const question = await asked({ tore1: "3", tore2: "1" });
 
-    expect(question).toMatchObject({ subject: COPY.spielplan.ergebnis, consequence: ADMIN_COPY.spiel.voids([31, 33]) });
-    expect(question).not.toHaveProperty("facts");
+    expect(question).toMatchObject({ subject: COPY.spielplan.ergebnis, consequence: ADMIN_COPY.spiel.voids(2), facts: [ROW_31, ROW_33] });
     // The write, refused for the results it would delete unasked, and then the dry run that words the question.
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
@@ -286,67 +324,39 @@ describe("the match editor's question before it deletes a later result", () => {
     const answer = await saveSpiel({ ...saving({ tore1: "3", tore2: "1" }), confirm });
 
     expect(answer).toMatchObject({ ok: true, value: 4 });
-    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN, DRY_RUN, `/spiele/${SPIEL_ID}`]);
+    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN, `/spiele/${SPIEL_ID}`]);
     // The write is the gate: it deletes these and refuses where its own transaction would delete others.
     expect(state.sent).toMatchObject([{ voided_ergebnisse: [VOIDED_31, VOIDED_33] }]);
   });
 
-  it("names under its question whom the save mails, by the dry run's names in their order, and asks again where they change", async () => {
-    state.dryRun = {
-      ...(state.dryRun as FLPatchSpielDataResponse),
-      recipients: [
-        { kind: "schiedsrichter", schiedsrichter_id: "64b000000000000000000006", name: "Lena Brandt" },
-        { kind: "team", team_id: PICKED, name: "Lessing-Gymnasium" },
-        { kind: "team", team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule" },
-      ],
-    };
-    const question = await asked({ team1: PICKED });
-
-    expect(question.facts).toEqual([
-      { label: ADMIN_COPY.facts.mailTo, value: { record: "Ernst-Reuter-Schule, Lena Brandt und Lessing-Gymnasium" } },
-    ]);
-
-    // The same parties served in another order are the same question.
-    const served = state.dryRun as FLPatchSpielDataResponse;
-    state.dryRun = { ...served, recipients: (served.recipients ?? []).toReversed() };
-    expect(await saveSpiel({ ...saving({ team1: PICKED }), confirm: question.confirm })).toMatchObject({ ok: true });
-
-    // A confirmation covers no mail it was not shown.
-    state.sent = [];
-    state.dryRun = { ...served, recipients: [{ kind: "team", team_id: PICKED, name: "Lessing-Gymnasium" }] };
-    expect(await saveSpiel({ ...saving({ team1: PICKED }), confirm: question.confirm })).toMatchObject({ ok: false, ask: {} });
-    expect(state.sent).toEqual([]);
-  });
-
-  it("asks again where the save would now delete other results than those confirmed, or another value of one", async () => {
+  it("asks again, from the write's refusal, where the save would now delete other results than those confirmed, or another value of one", async () => {
     const { confirm } = await asked({ tore1: "3", tore2: "1" });
+    const VOIDED_35 = { spiel_id: "64b00000000000000000000b", spiel_nr: 35, ...VOIDED_NONE, voided_ergebnis: "0:1" };
+    state.later[VOIDED_35.spiel_id] = laterSpiel(VOIDED_35.spiel_id, 35, "Ziehenschule", "Liebigschule");
+    const ROW_35 = {
+      label: COPY.page.spiel({ record: "Ziehenschule" }, { record: "Liebigschule" }),
+      value: COPY.spielplan.score({ team1: 0, team2: 1 }, null),
+    };
     const since = [
-      [VOIDED_33],
+      { voided: [VOIDED_33], rows: [ROW_33] },
       // Match 31's 2:0 corrected to 3:0 since the question: a confirmation given while 2:0 stood covers no other.
-      [{ ...VOIDED_31, voided_ergebnis: "3:0" }, VOIDED_33],
+      {
+        voided: [{ ...VOIDED_31, voided_ergebnis: "3:0" }, VOIDED_33],
+        rows: [{ ...ROW_31, value: COPY.spielplan.score({ team1: 3, team2: 0 }, null) }, ROW_33],
+      },
+      // Match 35's result entered since the question.
+      { voided: [VOIDED_31, VOIDED_33, VOIDED_35], rows: [ROW_31, ROW_33, ROW_35] },
     ];
 
-    for (const voided_ergebnisse of since) {
-      state.dryRun = { ...(state.dryRun as FLPatchSpielDataResponse), voided_ergebnisse };
-      expect(await saveSpiel({ ...saving({ tore1: "3", tore2: "1" }), confirm })).toMatchObject({ ok: false, ask: {} });
+    for (const { voided, rows } of since) {
+      calls.length = 0;
+      state.dryRun = { ...(state.dryRun as FLPatchSpielDataResponse), voided_ergebnisse: voided };
+      const answer = await saveSpiel({ ...saving({ tore1: "3", tore2: "1" }), confirm });
+
+      expect(answer).toMatchObject({ ok: false, ask: { consequence: ADMIN_COPY.spiel.voids(rows.length), facts: rows } });
+      // The write, refused for the results the token no longer names, and the dry run that words the question again.
+      expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     }
-    expect(state.sent).toEqual([]);
-  });
-
-  it("asks again, from one more dry run, where a result entered after the confirmed dry run has the write refuse", async () => {
-    const { confirm } = await asked({ tore1: "3", tore2: "1" });
-    calls.length = 0;
-    const VOIDED_35 = { spiel_id: "64b00000000000000000000b", spiel_nr: 35, ...VOIDED_NONE, voided_ergebnis: "0:1" };
-    const confirmed = state.dryRun as FLPatchSpielDataResponse;
-    // Match 35's result entered once the confirming press's dry run has answered, so its write names one result too few.
-    state.answered = (endpoint) => {
-      if (endpoint === DRY_RUN) state.dryRun = { ...confirmed, voided_ergebnisse: [...confirmed.voided_ergebnisse, VOIDED_35] };
-    };
-
-    const answer = await saveSpiel({ ...saving({ tore1: "3", tore2: "1" }), confirm });
-
-    expect(answer).toMatchObject({ ok: false, ask: { consequence: ADMIN_COPY.spiel.voids([31, 33, 35]) } });
-    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([DRY_RUN, `/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
   });
 

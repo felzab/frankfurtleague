@@ -12,7 +12,6 @@ import { Sheet } from "./Sheet";
 import { useNavigate, usePendingQuery } from "./WholePage";
 
 import type { Copy } from "@/core/copy";
-import type { Route } from "next";
 import type { Option } from "./OptionList";
 
 export type Filter = {
@@ -41,7 +40,7 @@ function addressWith(pathname: string, held: URLSearchParams, filters: ReadonlyA
     else query.delete(filter.name);
   }
   const search = query.toString();
-  return (search === "" ? pathname : `${pathname}?${search}`) as Route;
+  return search === "" ? pathname : `${pathname}?${search}`;
 }
 
 /**
@@ -73,10 +72,8 @@ function FilterSelects({ filters }: { filters: ReadonlyArray<Filter> }) {
 }
 
 /**
- * Narrowing a list: selects in a row above it on desktop, and on a phone a „Filter“ button opening a
- * sheet of the same selects, the button leading with the filter glyph and naming how many filters are
- * chosen, since the phone shows no select's value outside the sheet. Each choice replaces the page's
- * address, which the page reads its list from, keeping a search the address holds.
+ * Narrowing a list, on a phone through a sheet whose button names how many filters are chosen, since the phone shows
+ * no select's value outside the sheet.
  */
 export function Filters({ filters }: { filters: ReadonlyArray<Filter> }) {
   const count = useChosen(filters).filter((value) => value !== null).length;

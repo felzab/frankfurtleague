@@ -3,10 +3,15 @@ import "server-only";
 import { APIError } from "better-auth/api";
 import { MongoServerError } from "mongodb";
 
-import { declaredCredentialId } from "../passkeyCeremony";
 import { DUPLICATE_KEY } from "./signInRows";
 
 import type { GenericEndpointContext } from "better-auth";
+
+/** `body.response.id` read without trusting the body's shape, which is whatever the caller posted. */
+export function declaredCredentialId(ctx: { readonly body?: unknown }): unknown {
+  const response: unknown = typeof ctx.body === "object" && ctx.body !== null ? Reflect.get(ctx.body, "response") : undefined;
+  return typeof response === "object" && response !== null ? Reflect.get(response, "id") : undefined;
+}
 
 /** A second row for a credential the unique index already holds one of. */
 export function isDuplicateCredential(failed: unknown): boolean {
@@ -18,9 +23,8 @@ class CeremonyNamedNoCredential extends Error {
 }
 
 /**
- * The credential a finished passkey ceremony proved. The assertion looked its row up by this id and
- * verified the signature against that row's key; the registration's is held to the attested id in
- * `registration.afterVerification`, the verifier comparing the two nowhere.
+ * The credential a finished passkey ceremony proved: the assertion verified its signature against this id's row, and
+ * `registration.afterVerification` holds the registration's to the attested id, which the verifier never compares.
  */
 export function ceremonyCredentialId(ctx: Pick<GenericEndpointContext, "body">): string {
   const declared = declaredCredentialId(ctx);
@@ -29,8 +33,11 @@ export function ceremonyCredentialId(ctx: Pick<GenericEndpointContext, "body">):
   return declared;
 }
 
-/** The plugin's own name for its challenge cookie, which its options leave at the default here. */
-const PASSKEY_CHALLENGE_COOKIE = "better-auth-passkey";
+/**
+ * The passkey plugin's challenge cookie, named in its options from here: the cookie it writes is the one the reads
+ * below take, whatever its default becomes.
+ */
+export const PASSKEY_CHALLENGE_COOKIE = "better-auth-passkey";
 
 /**
  * The challenge row the ceremony's cookie names, as the options request stored it, or `null` where there is none to

@@ -12,7 +12,6 @@ const ID = "64b000000000000000000002";
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === `/bewerbungen/${ID}/accept` ? new Response(null, { status: 204 }) : undefined,
 );
-// An administrator's session, made by passkey, which the act's guard admits.
 signedInRequest();
 
 const { acceptBewerbung } = await import("./acceptBewerbung");

@@ -8,9 +8,9 @@ import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { adminTeamChip } from "@/features/teams/constants";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
+import { adminTeamChip } from "@/features/teams/team";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -51,29 +51,27 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     saisonTitle: COPY.shared.saisonName(saison.id),
     gruppen: gruppeOptions(gruppen, membership.gruppe),
     // The exit fixes the group whether or not a draw stands too, so the lock says the one reason for both fields.
-    gruppeLocked: austritt !== null ? "departed" : drawn ? "byDraw" : null,
+    gruppeLocked: austritt !== null ? "departed" : drawn ? "bySpielplan" : null,
     colours: trikotOptions(taken),
     colourLocked: austritt !== null ? "departed" : null,
     austritt:
       austritt === null || stands === null
         ? null
         : [
-            { label: WORDS.austrittType, value: stands.label },
+            { label: ADMIN_COPY.kind, value: stands.label },
             { label: WORDS.austrittFrom, value: { record: formatDate(dayOf(austritt.date)) }, figures: true },
             { label: COPY.shared.reason, value: { record: austritt.reason } },
           ],
     version: membership.version,
     seats: seatsOf(membership),
     invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
-    // An exit is never lifted, so its link acts are left out, the lock line naming the exit once.
     ...(austritt === null ? {} : { departed: true }),
-    exit:
+    austrittSetup:
       austritt !== null
         ? null
         : {
             earliest: dayOf(saison.start_date),
             today: dayIn(now()),
-            recipients: read.austritt_recipients,
             ...(saison.begun ? {} : { locked: ADMIN_COPY.untilStart }),
           },
   };
@@ -86,7 +84,6 @@ export default async function TeamEditorPage({ params }: Props) {
   const { team, saison, membership, link, retire_blocked_by: blocked } = read;
   const retired = team.inactive_since !== null;
   const row = membership === null || link === null ? null : rowOf(read, membership, link);
-  // A finished season's rows are its table's and its podium's, and a retired club's page exists for its return.
   const closed = retired ? SERVER_COPY.refusalLine.team_retired : saison.status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
   const chip = adminTeamChip(team.inactive_since, membership?.austritt?.type ?? null);
 
@@ -98,7 +95,6 @@ export default async function TeamEditorPage({ params }: Props) {
       chip={chip}
       {...(closed === undefined ? {} : { closed })}
       record={{ id: team.id, version: read.version, values: valuesOf(team, membership) }}
-      save={saveTeam}
       rules={boxRulesOf(saveTeam)}
       seatRules={boxRulesOf(writeSeat)}
       holder={holder}

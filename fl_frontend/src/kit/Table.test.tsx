@@ -40,9 +40,8 @@ describe("a stacked row's line", () => {
     expect(line).toContain(lineOf(["Beleidigungen", boundBy(COPY.shared.facts.received, "12.11.2026")]));
   });
 
-  // Below 20 rem the narrow column leaves too, and a line-up's row opens nothing, so its shirt number stood nowhere.
-  // Declared after a hidden column, its part still leads: last, it would stand hidden between 20 and 42 rem and
-  // leave the hidden column's „·“ trailing.
+  // Declared after a hidden column, a narrow column's part still leads: last, it would stand hidden between 20 and
+  // 42 rem and leave the hidden column's „·“ trailing.
   it("holds a narrow column's value before the hidden columns'", () => {
     const line = nameCellOf({
       columns: [

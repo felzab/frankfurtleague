@@ -12,10 +12,10 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { ComponentProps, ReactNode } from "react";
 
-export type BracketMatch = ComponentProps<typeof BracketCard> & { id: string };
+export type BracketSpiel = ComponentProps<typeof BracketCard> & { id: string };
 
 /** One round, its matches in the bracket's order, so a match stands under the two that feed it. */
-export type BracketRound = { id: string; label: Copy; matches: ReadonlyArray<BracketMatch> };
+export type BracketRound = { id: string; label: Copy; spiele: ReadonlyArray<BracketSpiel> };
 
 /** How many matches the first round holds, and so how many columns the tree has: the draw allows 2 to 16 qualifiers. */
 type Width = 1 | 2 | 4 | 8;
@@ -33,9 +33,8 @@ const tree = tv({
     head: smallCaps({ class: "flex h-(--bracket-head) items-center justify-center" }),
     row: "grid",
     cell: "flex justify-center",
-    // One column wide whatever its match spans, so every card of the tree is the same size. In the narrow form the
-    // card is as wide as its token alone, the room between two cards what the round's equal columns leave over, so
-    // four across fit a 360-px phone inside the page's gutters; in the wide form it keeps 8 px of room on each side.
+    // One column wide whatever its match spans, so every card is one size, the narrow card as wide as its token alone
+    // so that four across fit a 360-px phone inside the page's gutters.
     card: "w-bracket-narrow @2xl:max-w-bracket @2xl:px-2",
     gap: "block h-(--bracket-gap)",
     feed: "relative h-(--bracket-gap)",
@@ -80,15 +79,12 @@ const tree = tv({
   },
 });
 
-/**
- * One round: its name over its cards in one row, each card centred over the span its match takes of the first round's
- * columns. The heading names the list too, so the round's name has one source.
- */
-function Row({ label, matches, width, fed }: { label: Copy; matches: ReadonlyArray<BracketMatch>; width: Width; fed: boolean }) {
+/** One round, its heading naming the list too, so that the round's name has one source. */
+function Row({ label, spiele, width, fed }: { label: Copy; spiele: ReadonlyArray<BracketSpiel>; width: Width; fed: boolean }) {
   const name = useId();
-  const span = width / matches.length;
+  const span = width / spiele.length;
   if (!isWidth(span)) return null;
-  const { head, row, cell, card } = tree({ columns: key(width), span: key(span), fed: fed && matches.length > 1 });
+  const { head, row, cell, card } = tree({ columns: key(width), span: key(span), fed: fed && spiele.length > 1 });
   return (
     <>
       <h2
@@ -99,12 +95,12 @@ function Row({ label, matches, width, fed }: { label: Copy; matches: ReadonlyArr
       <ol
         aria-labelledby={name}
         className={row()}>
-        {matches.map(({ id, ...match }) => (
+        {spiele.map(({ id, ...spiel }) => (
           <li
             key={id}
             className={cell()}>
             <div className={card()}>
-              <BracketCard {...match} />
+              <BracketCard {...spiel} />
             </div>
           </li>
         ))}
@@ -135,11 +131,10 @@ function Feeds({ into, width }: { into: number; width: Width }) {
 }
 
 /**
- * The row for third place between the semi-finals and the Finale, its card centred. The Finale's solid lines run down
- * past it from the semi-finals' centres; its own dashed lines leave the semi-finals' bottoms further in and meet on a
- * bus just above its card.
+ * The row for third place between the semi-finals and the Finale, whose solid lines run down past it while its own
+ * dashed lines meet on a bus just above its card.
  */
-function ThirdPlace({ children }: { children: ReactNode }) {
+function Platz3({ children }: { children: ReactNode }) {
   const style = tree();
   return (
     <div className="relative">
@@ -166,19 +161,14 @@ function ThirdPlace({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The K.-o.-Baum, upright: the first round on top and the Finale at the bottom, each match's card under the two
- * that feed it, joined by hairlines, every card the same size, each round's name over its row at every width. The match
- * for third place stands on its own row above the Finale. Where the first round is wider than the tree's box the tree
- * scrolls sideways inside it.
- */
-export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound, ...BracketRound[]]; third?: BracketMatch }) {
-  const width = rounds[0].matches.length;
+/** The K.-o.-Baum, upright, scrolling sideways inside its box where the first round is wider than the box. */
+export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound, ...BracketRound[]]; third?: BracketSpiel }) {
+  const width = rounds[0].spiele.length;
   if (!isWidth(width)) return null;
   // The Finale's index: the third place stands between the round before it, the semi-finals, and it.
   const finale = rounds.length - 1;
-  const anchored = [...rounds.flatMap((round) => round.matches), ...(third === undefined ? [] : [third])].some(
-    (match) => match.anchor !== undefined,
+  const anchored = [...rounds.flatMap((round) => round.spiele), ...(third === undefined ? [] : [third])].some(
+    (spiel) => spiel.anchor !== undefined,
   );
   const style = tree();
   return (
@@ -191,23 +181,23 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
           <div key={round.id}>
             {index > 0 &&
               (third !== undefined && index === finale ? (
-                <ThirdPlace>
+                <Platz3>
                   <Row
-                    label={SERVER_COPY.season.thirdPlace}
-                    matches={[third]}
+                    label={SERVER_COPY.saison.platz3}
+                    spiele={[third]}
                     width={width}
                     fed
                   />
-                </ThirdPlace>
+                </Platz3>
               ) : (
                 <Feeds
-                  into={round.matches.length}
+                  into={round.spiele.length}
                   width={width}
                 />
               ))}
             <Row
               label={round.label}
-              matches={round.matches}
+              spiele={round.spiele}
               width={width}
               fed={index > 0}
             />

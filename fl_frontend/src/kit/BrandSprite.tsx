@@ -54,10 +54,8 @@ function Paths({ paths }: { paths: readonly TrophyPath[] }) {
 const MARK_HALF = `${MARK_ID}-half`;
 
 /**
- * The mark's drawing, once in a document, in the root layout, and a module of its own so no client chunk carries it. A
- * Server Component's `path` elements are serialised into the page's Flight payload, each `d` as a text row, once per
- * logo. A `<use>` is a few bytes there, needs no request, as a file's would, and paints with the document. Hidden by CSS, `hidden` being an HTML
- * attribute no `svg` honours; a `<use>` still draws what stands under `display: none`.
+ * Drawn once in the root layout, so each logo is a `<use>` rather than its paths serialised into the Flight payload,
+ * and hidden by CSS, since no `svg` honours the `hidden` attribute.
  */
 export function BrandSprite() {
   return (
@@ -69,8 +67,8 @@ export function BrandSprite() {
           <g id={MARK_HALF}>
             <Paths paths={HALF} />
           </g>
-          {/* 512, not the logo's `viewBox` width: the coordinates are a 512 tile's, so the mirror axis is x = 256. The half
-              overlaps that axis by half a unit, or a seam shows down the middle. */}
+          {/* 512, not the logo's `viewBox` width, since the coordinates are a 512 tile's, and the half overlaps the
+              axis by half a unit, or a seam shows down the middle. */}
           <use
             href={`#${MARK_HALF}`}
             transform="matrix(-1 0 0 1 512 0)"

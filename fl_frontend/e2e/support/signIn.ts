@@ -1,9 +1,3 @@
-/**
- * E2E · signing in as a person does: the address, the code from the stack's mail sink, and a passkey
- * held by Playwright's virtual authenticator (https://playwright.dev/docs/api/class-credentials),
- * which answers the page's own WebAuthn calls with the user-verified flag and a discoverable
- * credential, as the site's settings require. Nothing in the application knows a journey is running.
- */
 import { expect } from "@playwright/test";
 
 import { typeInto } from "./controls";
@@ -61,10 +55,8 @@ export const PERSON_LANDING = "/area/schiedsrichter";
 export const ADMINISTRATION_LANDING = "/admin";
 
 /**
- * Waits until a person's code sign-in has landed at `landing`, the pathname the landing's rule sends this person to, or
- * a pattern of it where the pathname holds a record's id the seed mints anew on every run, as a team's Übersicht does.
- * The sign-in's navigation may pass through `/area` on its way there, and an address asked for before it arrives
- * aborts one of the two, so a journey goes on from here alone.
+ * Waits until a code sign-in has landed at `landing`, a pattern where the path holds an id the seed mints anew, since the
+ * navigation may pass through `/area` and an address asked for before it lands aborts one of the two.
  */
 export async function expectLandedAt(page: Page, landing: string | RegExp): Promise<void> {
   await expect(page).toHaveURL((url) => (typeof landing === "string" ? url.pathname === landing : landing.test(url.pathname)));
@@ -91,15 +83,17 @@ export async function expectAccountPageOf(page: Page, address: string): Promise<
 const RELYING_PARTY = "localhost";
 
 /**
- * The assertions the browser's authenticator has signed for the site: its signature counter rises by one on each
- * (https://playwright.dev/docs/api/class-credentials#credentials-create-option-sign-count), so a press behind the touch
- * moves it by exactly one, and an act whose end shows ran past the touch that moved it.
+ * The assertions the browser's authenticator has signed for the site, its counter rising by one on each, so a press
+ * behind the touch moves it by exactly one.
  */
 export async function assertionsSigned(context: BrowserContext): Promise<number> {
   return (await context.credentials.get({ rpId: RELYING_PARTY })).reduce((signed, passkey) => signed + passkey.signCount, 0);
 }
 
-/** An administrator's first passkey, set up where a code-borne sign-in lands. */
+/**
+ * An administrator's first passkey, set up where a code-borne sign-in lands, in Playwright's virtual authenticator, which
+ * answers with the user-verified flag and a discoverable credential as the site requires.
+ */
 export async function enrolPasskey(page: Page, context: BrowserContext): Promise<void> {
   // The code alone does not open the Verwaltung: an administrator's first sign-in sets up a passkey.
   await expect(page).toHaveURL((url) => url.pathname === "/signin/passkey");

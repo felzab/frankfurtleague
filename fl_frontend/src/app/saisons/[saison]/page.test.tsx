@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { serveBackend } from "@/test-support/backend";
+import { underNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLSaisonFrameResponse, FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
@@ -10,7 +11,6 @@ import type { ListPage } from "@/kit/ListPage";
 import type { SpielList } from "@/kit/SpielRow";
 import type { ComponentProps, ReactElement } from "react";
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
@@ -25,7 +25,6 @@ const team = (id: string, name: string) => ({
 
 const idOf = (nr: number) => String(nr).repeat(24);
 
-/** Match `nr` of the first matchday, kicking off on `date`. */
 const spiel = (nr: number, date: string): FLSpielJoined => ({
   id: idOf(nr),
   saison_id: "2027",
@@ -65,15 +64,12 @@ const SPIELPLAN = {
   ],
 } as FLSpielplanResponse;
 
-// The frame and 2027's Spielplan alone are answered: another season's read is a request nothing answers, which fails
-// the case by itself.
 const backend = serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/saisons/frame") return FRAME;
   if (path === "/saisons/2027/spielplan") return SPIELPLAN;
   return undefined;
 });
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: SpielplanPage, generateMetadata } = await import("./page");
@@ -89,7 +85,7 @@ describe("a matchday's tab", () => {
     if (list.kind !== "spieltage") throw new Error("the Spielplan lists matchdays");
     const panel = (await list.content).tabs?.tabs[0]?.panel as ReactElement<ComponentProps<typeof SpielList>>;
 
-    expect(panel.props.matches.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
+    expect(panel.props.spiele.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
   });
 });
 
@@ -103,10 +99,12 @@ describe("a season the public cannot read", () => {
     // The page has no boundary of its own, so its not-found ends the render before any read.
     await expect(
       renderToReadableStream(
-        <SpielplanPage
-          params={params}
-          searchParams={Promise.resolve({})}
-        />,
+        underNext(
+          <SpielplanPage
+            params={params}
+            searchParams={Promise.resolve({})}
+          />,
+        ),
         { onError: () => undefined },
       ),
     ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");

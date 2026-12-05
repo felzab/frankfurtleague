@@ -51,7 +51,6 @@ function drawn() {
   );
 }
 
-/** The dialog a row's press opened. */
 async function openRow(name: string) {
   // Found rather than got: the page stays hidden from the tree until a closing dialog has left.
   await userEvent.click(await screen.findByRole("button", { name }));

@@ -1,22 +1,20 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
-import { SCHIEDSRICHTER_WORDINGS } from "@/core/consentWordings";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
-import { deliveryChip } from "@/features/bewerbungen/deliveryState";
-import { refereeChip } from "@/features/schiedsrichter/confirmationState";
+import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import { saveSchiedsrichter } from "./saveSchiedsrichter";
-import { reactivateSchiedsrichter, retireSchiedsrichter, sendSchiedsrichterLink } from "./schiedsrichterActs";
 import { SchiedsrichterEditor } from "./SchiedsrichterEditor";
 import { valuesOf } from "./schiedsrichterValues";
 
@@ -29,14 +27,12 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/schiedsrichter/[schiedsrichter]">;
 
 const WORDS = ADMIN_COPY.schiedsrichter;
-const CONSENT = ADMIN_COPY.einwilligung;
-
-const read = cache(getSchiedsrichterById);
+const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 /** The referee the address names, retired or not: `null` for a malformed id and for one no referee holds. */
 async function findSchiedsrichter(params: Props["params"]) {
   const id = await adminIdParamOf(params, "schiedsrichter");
-  return id === null ? null : read(id);
+  return id === null ? null : getSchiedsrichterById(id);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -48,12 +44,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The chips after the name, as a seat's row sets them: the state's, then what the last confirmation mail met where it
- * met trouble (`deliveryChip`), such as a complaint after a confirmed entry's delivery.
+ * The state's chip, then what the last confirmation mail met where it met trouble, such as a complaint after a confirmed
+ * entry's delivery.
  */
-function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
+function chipsOf({ schiedsrichter, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
   const mail = deliveryChip(delivery);
-  return { chip: refereeChip(referee), ...(mail === null ? {} : { flag: mail }) };
+  return { chip: schiedsrichterChip(schiedsrichter), ...(mail === null ? {} : { flag: mail }) };
 }
 
 /**
@@ -71,25 +67,20 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
   }
 }
 
-/** A confirmed referee's two answers, the name's in the words of the option chosen, as the pupil's editor shows a pupil's. */
+/** The name's answer stands in the words of the option chosen. */
 function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingleResponse): Fact[] {
   if (einwilligung === null) return [];
   return [
-    { label: CONSENT.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
-    { label: CONSENT.media, value: einwilligung.media ? CONSENT.yes : CONSENT.no },
+    { label: EINWILLIGUNG.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
   ];
 }
 
-/**
- * The Bestätigung's facts: where it stands, and the day the last link went, a fresh one replacing it, then what a
- * confirmed referee answered; the address and the phone stand in their own fields above, each reached from there.
- */
 function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
     {
-      // The season's key, being the one label for the day any link was mailed.
-      label: ADMIN_COPY.saison.sentOn,
+      label: ADMIN_COPY.sentOn,
       value: { record: formatDate(dayOf(read.schiedsrichter.confirmation.sent_at)) },
       figures: true,
     },
@@ -100,28 +91,23 @@ function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
 export default async function SchiedsrichterEditorPage({ params }: Props) {
   const [found, holder] = await Promise.all([findSchiedsrichter(params), getAdminHolder()]);
   if (found === null) notFound();
-  const referee = found.schiedsrichter;
-  const { state } = referee;
-  const retired = referee.inactive_since !== null;
+  const schiedsrichter = found.schiedsrichter;
+  const { state } = schiedsrichter;
+  const retired = schiedsrichter.inactive_since !== null;
   // A link goes only to a live entry waiting on its answer, its link standing or lapsed, as the invite's own refusals say.
   const asking = (state === "valid" || state === "expired") && !retired;
 
   return (
     <SchiedsrichterEditor
-      title={{ record: referee.name }}
+      title={{ record: schiedsrichter.name }}
       {...chipsOf(found)}
-      record={{ id: referee.id, version: referee.version, values: valuesOf(referee) }}
-      save={saveSchiedsrichter}
+      record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
       confirmation={confirmationFacts(found)}
-      {...(asking ? { sendLink: sendSchiedsrichterLink } : {})}
-      danger={
-        retired
-          ? { kind: "reactivate", act: reactivateSchiedsrichter, consequence: ADMIN_COPY.reactivateConsequence(WORDS.withArticle) }
-          : { kind: "retire", act: retireSchiedsrichter }
-      }
+      asking={asking}
+      danger={retired ? { kind: "reactivate" } : { kind: "retire" }}
     />
   );
 }

@@ -22,10 +22,8 @@ import type { TableProps } from "./Table";
 const stepCard = tv({ slots: { body: "grid gap-4" } });
 
 /**
- * One record of a run in its card, as the record's list row is one line: its name, where it stands in the run, the facts
- * its inputs are judged on, then its inputs, each holding its own value until „Weiter“ hands them over. The browser's
- * rules hold the press back, the status line pointing at the fields. A caller keys the card on its record, so the next
- * record's card opens on its own values.
+ * One record of a run in its card, its inputs holding their values until „Weiter“ hands them over; a caller keys the
+ * card on its record, so the next record's card opens on its own values.
  */
 export function StepCard({
   title,
@@ -42,7 +40,7 @@ export function StepCard({
   facts: ReadonlyArray<Fact>;
   /** What an earlier send refused, each message on its box. */
   fieldErrors?: Readonly<Record<string, Copy>>;
-  /** What the browser's pass holds the inputs to: the run's act's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the inputs to: the run's act's lane's rules, read on the server. */
   rules: BoxRules;
   onNext: (form: FormData) => void;
   onSkip: () => void;

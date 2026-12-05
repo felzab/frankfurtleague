@@ -4,8 +4,8 @@ import { SITE_LOCALE } from "@/core/brand";
 
 // For a file under `// @vitest-environment jsdom`; a node-environment file has no window and gets nothing here.
 if (typeof window !== "undefined") {
-  // jsdom answers `language` with `en-US`, which react-aria reads as its default where no `I18nProvider`
-  // is mounted. The site pins `SITE_LOCALE`; so does the test window.
+  // jsdom answers `language` with `en-US`, which react-aria reads as its default where no `I18nProvider` is mounted,
+  // and the test window pins `SITE_LOCALE` as the site does.
   Object.defineProperties(window.navigator, {
     language: { configurable: true, value: SITE_LOCALE },
     languages: { configurable: true, value: [SITE_LOCALE] },
@@ -20,8 +20,8 @@ if (typeof window !== "undefined") {
   // Nor does it hit-test a point: the sign-in code field asks what stands at its right edge, looking for a password
   // manager's badge to make room for, and here nothing ever does.
   (Document.prototype as Partial<Document>).elementFromPoint ??= () => null;
-  // Nor does it evaluate a media query, which the editors' rails read as they mount. Every query answers unmatched
-  // and never changes, the narrow layout being the one a page without a viewport renders.
+  // Nor does it evaluate a media query, which the editors' rails read as they mount, so every query answers unmatched
+  // and never changes, as a page without a viewport renders the narrow layout.
   (window as Partial<Window>).matchMedia ??= (media: string): MediaQueryList =>
     Object.assign(new EventTarget(), {
       media,
@@ -37,8 +37,8 @@ if (typeof window !== "undefined") {
 
   let thrownInCase: unknown[] | null = null;
 
-  // A browser only logs what a handler or a frame callback threw. Here it fails the case it happened in, or the
-  // file where it lands between cases, rather than scrolling past a green run.
+  // A browser only logs what a handler or a frame callback threw, so here it fails the case it happened in, or the file
+  // where it lands between cases, rather than scrolling past a green run.
   window.addEventListener("error", (event) => {
     event.preventDefault();
     if (thrownInCase !== null) thrownInCase.push(event.error);
@@ -53,9 +53,12 @@ if (typeof window !== "undefined") {
   });
 
   afterEach(async () => {
-    // Testing Library unmounts between cases only where `afterEach` is a global, which this config leaves off.
-    // Loaded here, so a node-environment file never loads `react-dom/client`.
-    const { cleanup } = await import("@testing-library/react");
+    // Testing Library unmounts between cases only where `afterEach` is a global, which this config leaves off, and it is
+    // loaded here so a node-environment file never loads `react-dom/client`.
+    const [{ act, cleanup, screen }, { COPY }] = await Promise.all([import("@testing-library/react"), import("@/core/copy/shared")]);
+    // The toast queue is the kit's module state, so a toast outlives its case: each is closed while the case's region
+    // stands, which runs after a file's own hooks.
+    for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
     cleanup();
 
     const thrown = thrownInCase ?? [];

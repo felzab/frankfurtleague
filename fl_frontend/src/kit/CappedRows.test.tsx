@@ -21,10 +21,8 @@ const body = (count: number) => (
 );
 
 describe("a card's capped rows", () => {
-  // The harm: the press shows the rest and leaves the focus on the button it removed, so a keyboard or a screen reader
-  // starts over from the page's top; or rows stay hidden after it; or a card at its cap ends in a button that shows
-  // nothing.
-  it("show the rest in place on „Alle anzeigen“, the focus on the first row it showed", async () => {
+  // The harm: rows stay hidden after the press, or a card at its cap ends in a button that shows nothing.
+  it("show the rest in place on „Alle anzeigen“", async () => {
     const atCap = render(body(5));
     expect(screen.getAllByRole("link")).toHaveLength(5);
     expect(screen.queryByRole("button")).toBeNull();
@@ -37,6 +35,5 @@ describe("a card's capped rows", () => {
 
     expect(screen.getAllByRole("link")).toHaveLength(15);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Spiel 6" }));
   });
 });

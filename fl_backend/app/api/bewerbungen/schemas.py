@@ -247,8 +247,6 @@ class FLBewerbungListRow(BaseReadModel):
     expected_kader: int
     wunschgegner: str | None
     seats_confirmed: int
-    # The people its seats name, one person holding two counting once: whom an acceptance mails.
-    people: int
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application

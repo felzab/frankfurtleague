@@ -9,11 +9,11 @@ import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
-import { STANDING_CHIP, standingOf } from "@/features/bewerbungen/standing";
-import { trikotFarbeLabel } from "@/features/teams/constants";
+import { STANDING_CHIP, standingChipOf } from "@/features/bewerbungen/standing";
+import { trikotFarbeLabel } from "@/features/teams/team";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { EmptyBox } from "@/kit/EmptyState";
-import { FocusOnArrival } from "@/kit/FocusOnLeave";
+import { FocusOnArrival } from "@/kit/FocusOnArrival";
 import { RailCardBody } from "@/kit/StatusCard";
 import { CheckStep, StepCard } from "@/kit/StepCard";
 import { answering } from "@/kit/useFormAction";
@@ -28,12 +28,10 @@ import type { Draft, Outcome, Run } from "./run";
 
 const WORDS = ADMIN_COPY.bewerbung;
 const TITLE = COPY.page.adminBewerbungenBulk;
-/** The address's name of the card a row or Back returns to. */
 const CARD = "card";
 
 const figure = (label: Fact["label"], value: number): Fact => ({ label, value: { record: formatNumber(value) }, figures: true });
 
-/** The facts a card's group and colour are judged on. */
 const factsOf = (row: FLBewerbungListRow): readonly Fact[] => [
   { label: COPY.shared.facts.received, value: { record: formatDate(dayOf(row.submitted_at)) } },
   figure(COPY.team.stufengroesse, row.stufengroesse),
@@ -54,19 +52,12 @@ function formOf(row: FLBewerbungListRow, draft: Draft): FormData {
   return form;
 }
 
-/**
- * A row of the check page, its state in its „Stand“ column whatever the run did: entered, „Angenommen“; turned away for
- * its Kürzel, that chip; else the application's own standing, with why it was turned away where it was and its way back
- * to its card. An entered row opens nothing, so on a phone every row's line says the colour and the Kürzel its columns
- * would, and the group where the box leaves its column out too, a colour left open left out as the squad's line leaves
- * an empty fact.
- */
 function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefined, open: (id: string) => void): TableRow {
   const draft = run.drafts[row.id];
   const colour = draft === undefined || draft.trikot_farbe === "" ? null : trikotFarbeLabel(draft.trikot_farbe as FLTrikotFarbe);
   const shorthand = { record: row.shorthand ?? draft?.shorthand.toUpperCase() ?? "" };
   const cells = {
-    gruppe: draft === undefined ? COPY.shared.noValue : COPY.shared.season.gruppe(draft.gruppe),
+    gruppe: draft === undefined ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(draft.gruppe),
     farbe: colour ?? COPY.shared.notProvided,
     shorthand,
   };
@@ -77,18 +68,14 @@ function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefine
   return {
     ...base,
     onOpen: () => open(row.id),
-    chip: refused?.taken === true ? { tone: "danger", label: WORDS.shorthandTaken } : STANDING_CHIP[standingOf(row)],
+    chip: refused?.taken === true ? { tone: "danger", label: WORDS.shorthandTaken } : standingChipOf(row),
     ...(line === undefined ? {} : { refusal: line }),
   };
 }
 
 /**
- * The Sammel-Zusage: one card per complete, undecided application, each with its group, its colour and a new school's
- * code, or left out of the run; then a table of what the run will write, a row leading back to its card; one confirm;
- * and one write per application, each answering on its own row, what is entered staying entered. Where the run stands
- * moves through the address by the History API, so Back walks the cards without a read, a skipped one included, which
- * „Weiter“ brings back into the run; what a card chose is held here, and the run's applications are the ones it opened
- * on, a write's fresh render changing neither.
+ * Where the run stands moves through the address by the History API, so Back walks the cards without a read; the run
+ * keeps the applications it opened on, which a write's fresh render does not change.
  */
 export function BulkAccept({
   saison,
@@ -136,7 +123,7 @@ export function BulkAccept({
           card={{
             tone: "success",
             title: WORDS.acceptedCount(accepted),
-            next: { label: COPY.shared.end.toTeams, href: ROUTES.adminTeams.path(saison) },
+            next: { label: WORDS.toTeams, href: ROUTES.adminTeams.path(saison) },
           }}
           scope="area"
         />
@@ -220,7 +207,6 @@ export function BulkAccept({
               verb: "accept",
               subject: WORDS.count(count),
               consequence: WORDS.acceptManyConsequence(saison),
-              facts: [{ label: ADMIN_COPY.facts.mailTo, value: WORDS.kontaktCount(open.reduce((sum, row) => sum + row.people, 0)) }],
               tone: "primary",
             }}
             onConfirm={confirm}

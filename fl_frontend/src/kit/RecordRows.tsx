@@ -6,7 +6,6 @@ import { Button } from "./Button";
 import { smallCaps, stacked } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
 import { messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { FormClosed } from "./formClosed";
 import { useFieldFaults } from "./HeldForm";
 import { tv } from "./tv";
@@ -26,9 +25,8 @@ type RowControl<Row extends EditorRow> = {
 };
 
 /**
- * One cell of every row: the field it edits, the name its control carries for a screen reader, and the control, a
- * kit field with its label hidden. No label stands over a cell at any width: the row's own label counts the row, and
- * each control shows what it holds.
+ * One cell of every row, its control a kit field with its label hidden and no description, so the line under a field
+ * is its refusal's alone.
  */
 type RowCell<Row extends EditorRow> = {
   field: keyof Row & string;
@@ -37,10 +35,8 @@ type RowCell<Row extends EditorRow> = {
 };
 
 /**
- * A row's cells by their place. A narrow list's first line holds `lead`, a short choice heading the row, and `figure`,
- * a short field; its second `main`, the long field, and `beside`, a toggle at its end; `below` takes a third line, as
- * a card's colour does. From 42 rem of the list's box the first four stand on one line in this order, and `below`
- * keeps a line of its own under them.
+ * A row's cells by their place: a narrow list's first line holds `lead` and `figure`, its second `main` and `beside`,
+ * which stand on one line from 42 rem, and `below` keeps a line of its own at every width.
  */
 export type RowCells<Row extends EditorRow> = { lead: RowCell<Row>; figure: RowCell<Row>; main: RowCell<Row> } & (
   | { beside?: RowCell<Row>; below?: never; room?: never }
@@ -55,24 +51,14 @@ export type RowCells<Row extends EditorRow> = { lead: RowCell<Row>; figure: RowC
     }
 );
 
-/*
- * The rows' whole look, in the one place a ruling changes it: the grid, the hairline between rows, the row's label and
- * every gap, each 4, 8 or 16 px.
- */
 const recordRows = tv({
   slots: {
-    // Edge to edge in its box, which holds it unpadded (`Section`'s `list`): the rows, then the foot. The container whose
-    // width picks the rows' form, not the screen's, since the rail resizes the box under one viewport.
+    // The container, not the screen, picks the rows' form, since the rail resizes the box under one viewport.
     root: "@container grid w-full min-w-0",
-    // The columns every row shares, so a field stands at one x in every row. Below 42 rem the first line: the lead, the
-    // figure, and the remove control at the row's end. From 42 rem one line: the lead and the figure at their own
-    // widths, the main field taking the room that is left, since a row spans its box, up to its own standard width,
-    // then the cell beside it at its own width and the remove control.
+    // The columns every row shares, so a field stands at one x in every row.
     grid: "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 text-sm @2xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] @2xl:gap-x-3 pointer-coarse:text-base",
-    // A row brings the box's insets itself, so the hairline over it reaches the box's edges. A field's message stands
-    // under that field in its own cell, as under any field, and only while it has words, so the row grows by it as a
-    // refusal lands; the cells hang from their tops, so the controls of a row stay on one line while one of them says
-    // something.
+    // A row brings the box's insets itself, so the hairline over it reaches the box's edges, and its cells hang from
+    // their tops, so its controls stay on one line while one of them says something.
     row: `col-span-full grid grid-cols-subgrid items-start gap-y-2 p-4 ${stacked()}`,
     label: smallCaps({ class: "col-span-full row-start-1" }),
     lead: "col-start-1 row-start-2",
@@ -87,8 +73,6 @@ const recordRows = tv({
     // The cross ends with the fields' edge: its button, as wide as a control is tall, reaches past the edge by the
     // room it keeps around its 16-px glyph, 8 px with a mouse and 12 px on a touch screen.
     remove: "col-start-3 row-start-2 -me-2 justify-self-end @2xl:col-start-5 pointer-coarse:-me-3",
-    // The add control in the box's padding, under the hairline that parts it from the last row, and the list's own
-    // refusal under it while there is one, as a field's message stands under its field.
     foot: `grid justify-items-start gap-1.5 p-4 ${stacked()}`,
     line: messageLine({ tone: "danger" }),
   },
@@ -130,7 +114,6 @@ function RecordRow<Row extends EditorRow>({
   const control = (cell: RowCell<Row>) => cell.control({ row, name: `${box}.${cell.field}`, label: cell.label, change });
   return (
     <div
-      data-kit-row
       role="group"
       aria-labelledby={labelId}
       className={slots.row()}>
@@ -163,14 +146,11 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          {/* The press drops this row, so its button leaves with the focus. */}
-          <FocusOnLeave>
-            <Button
-              icon="close"
-              label={removal.label}
-              onPress={removal.act}
-            />
-          </FocusOnLeave>
+          <Button
+            icon="close"
+            label={removal.label}
+            onPress={removal.act}
+          />
         </div>
       )}
     </div>
@@ -178,18 +158,8 @@ function RecordRow<Row extends EditorRow>({
 }
 
 /**
- * A list of records as rows of fields, such as a Spielbericht's goals, each row under the label counting it and the add
- * control in the foot under the list. It stands edge to edge in its box (`Section`'s `list`), the hairline
- * between two rows reaching the box's edges. The value is the editor's (`EditorRow`): `rows` its
- * draft's list, `onChange` the whole list anew.
- *
- * Each refused field's refusal stands under it, however many of a row's fields are refused, and the refused field takes
- * the kit's invalid look. A kit field named as its cell names it takes the form's served refusal by that name and keeps
- * its own check at the send, a choice included. A field in a row carries no description, so the line under a field is
- * its refusal's alone. The list's own refusal, such as too many rows, stands under the add control, read from the
- * form's faults by the list's name (`useFieldFaults`), the focus staying on the press.
- *
- * The add control appends `blank`. A form closed read-only draws neither control.
+ * A list of records as rows of fields, such as a Spielbericht's goals; the list's own refusal, such as too many rows,
+ * stands under the add control, the focus staying on the press.
  */
 export function RecordRows<Row extends EditorRow>({
   label,
@@ -218,10 +188,7 @@ export function RecordRows<Row extends EditorRow>({
   add: Copy;
   /** The remove control's name, such as „Tor entfernen“. */
   remove: Copy;
-  /**
-   * Why the list takes no new row as the draft stands, such as a no-show's goals: the add control stays reachable and
-   * says it, as every locked act does (`Button`'s `locked`). The rows stand, each with its remove control.
-   */
+  /** Why the list takes no new row as the draft stands, such as a no-show's goals; each row keeps its remove control. */
   locked?: Copy;
 }) {
   const slots = recordRows({ beside: cells.beside !== undefined || cells.room !== undefined });
@@ -246,8 +213,7 @@ export function RecordRows<Row extends EditorRow>({
       aria-label={label}
       aria-describedby={listError === undefined ? undefined : lineId}
       className={slots.root()}>
-      {/* An empty list is its foot alone, which then stands first and draws no hairline over itself. A closed form's
-          has no foot, so it says that none was entered rather than leave its box's head over nothing. */}
+      {/* A closed form's empty list has no foot, so it says that none was entered rather than leave its head over nothing. */}
       {isClosed && rows.length === 0 && (
         <EmptyState
           kind="unrecorded"

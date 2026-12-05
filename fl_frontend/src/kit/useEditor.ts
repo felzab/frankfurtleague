@@ -119,10 +119,8 @@ function lessSent<Values extends Record<string, EditorValue>>(edits: Partial<Val
 }
 
 /**
- * The one way an editor holds its record: a draft made of the stored values and the person's edits, the
- * changes computed against the stored values, the version of the read the draft was made on, and the save
- * through the one form action. Keyed on the record's id, so a refreshed read never clears a draft and another
- * record always starts one fresh.
+ * The one way an editor holds its record, keyed on the record's id, so a refreshed read never clears a draft and
+ * another record always starts one fresh.
  *
  * A save answers the version of the record it stored, which the draft takes at once. The page's fresh serving
  * is told apart by that version alone, never by when it arrives beside the answer: once it is served, the
@@ -130,26 +128,13 @@ function lessSent<Values extends Record<string, EditorValue>>(edits: Partial<Val
  * (a trimmed note, a price without its leading zero) included. Any other new serving the draft takes only
  * where nothing unsaved rests on the read before it; a draft made on a read someone else has since changed
  * keeps its version, so its save is refused as stale rather than overwriting.
- *
- * A save with nothing changed sends nothing and answers „Gespeichert“, the save staying pressable: the stored record
- * already holds what the fields show. A record not stored yet is the exception, its first save creating it.
- *
- * A save the server holds back for a question (`ActionAnswer.ask`), such as the later results a new score deletes,
- * stands as `question` over the draft it was asked for, and goes with the next edit: confirmed, the same changes go
- * again carrying its token, which the server judges against what the save would now set off; declined, nothing is
- * sent and the line shows the unsaved count again.
- *
- * While changes are unsaved, the frame's way back asks before it drops them, and the browser asks before a
- * reload or a closed tab. A „Gespeichert“ shown is cleared once the page is left, the documented reset; an
- * unsaved draft stays with the page Next keeps.
  */
 export function useEditor<Values extends Record<string, EditorValue>, Version extends EditorVersion = number>(
   record: EditorRecord<Values, Version>,
   save: (change: EditorSave<Values, Version>) => Promise<ActionAnswer<number>>,
   /**
-   * `countOf` is what the status line and the way back count as the draft's changes where one field holds many things,
-   * such as a line-up's players. Whether the draft is clean stays the fields' to say: it is asked only while a field
-   * differs, and counts one change at the least then.
+   * `countOf` counts the draft's changes where one field holds many things, such as a line-up's players, asked only
+   * while a field differs, so whether the draft is clean stays the fields' to say.
    */
   options?: { countOf?: (stored: Values, draft: Values) => number },
 ) {
@@ -227,8 +212,6 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     draft,
     set: <Key extends keyof Values & string>(key: Key, value: Values[Key]) =>
       setHeld((state) => ({ ...state, edits: { ...state.edits, [key]: value }, editCount: state.editCount + 1 })),
-    /** The fields that differ from the stored record, with their draft values. */
-    changes,
     /** How many changes the draft holds: the fields differing from the stored record, or what `countOf` counts. */
     count,
     status,
@@ -247,8 +230,6 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     /** The browser kept the save back for a field's own rule: the status line points at the fields. */
     block: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
     isPending: form.isPending,
-    /** Drops every unsaved change, as the discard dialog does. */
-    discard,
   };
 }
 

@@ -5,9 +5,11 @@ import { z } from "zod";
 import { action, PAGE_HOLDER } from "@/core/action";
 import { deletePasskeysAt } from "@/core/auth/passkeys";
 import { grantsDeleteGrant, grantsDeleteHandover, grantsPostGrant, grantsPostHandover } from "@/core/generated/client/sdk";
+import { GrantsPostHandoverParams } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
 import { SignInAddressSchema } from "@/features/auth/schemas";
-import { GRANT_ID } from "@/features/grants/schemas";
+
+const GRANT_ID = GrantsPostHandoverParams.shape.grant_id;
 
 const NewGrant = z.object({ email: SignInAddressSchema, ...PAGE_HOLDER });
 
@@ -30,9 +32,8 @@ export const addAdministrator = action({
 });
 
 /**
- * Removes an administrator at once, or withdraws an addition still waiting, by the same press, then deletes the
- * address's passkeys and the sessions they made. A failed deletion is logged and still answers done: the grant is
- * gone, so a second press meets no row, and the hourly account sweep deletes the passkeys of an address holding none.
+ * A failed passkey deletion is logged and still answers done: the grant is gone, so a second press meets no row, and the
+ * hourly account sweep deletes the passkeys of an address holding none.
  */
 export const removeAdministrator = action({
   lane: "admin",

@@ -1,0 +1,51 @@
+diff --git a/dist/private/Sheet.cjs b/dist/private/Sheet.cjs
+index 38b28271dd9799531cdc50137933828872fc80c0..3bdc499d18aa95ddf12bacffda7268bb86f567cb 100644
+--- a/dist/private/Sheet.cjs
++++ b/dist/private/Sheet.cjs
+@@ -149,9 +149,9 @@ const $9579386d37d5da6e$export$48dbb295cbd054d8 = /*#__PURE__*/ (0, $cvivY$react
+             // can use `[data-expanded]` to only make the sheet's inner content scrollable once expanded,
+             // so that at a partial detent a swipe on the content expands the sheet instead (like iOS).
+             setExpanded(entry.intersectionRatio >= 1);
+-            isVisible.current = entry.intersectionRatio > 0;
+-            hasEntered ||= entry.intersectionRatio > 0;
+-            if (hasEntered && entry.intersectionRatio <= 0) {
++            isVisible.current = entry.isIntersecting;
++            hasEntered ||= entry.isIntersecting;
++            if (hasEntered && !entry.isIntersecting) {
+                 // eslint-disable-next-line react/react-compiler
+                 onCloseEvent();
+                 element.dispatchEvent(new CustomEvent('react-aria-sheet-close'));
+diff --git a/dist/private/Sheet.js b/dist/private/Sheet.js
+index 334bb2435e8cb15df4c2ddcd6efb194f548dff10..711306a422cdb14055c4f507166c80d2f06bb26e 100644
+--- a/dist/private/Sheet.js
++++ b/dist/private/Sheet.js
+@@ -136,9 +136,9 @@ const $393b9725ff54df2c$export$48dbb295cbd054d8 = /*#__PURE__*/ (0, $d0bvy$forwa
+             // can use `[data-expanded]` to only make the sheet's inner content scrollable once expanded,
+             // so that at a partial detent a swipe on the content expands the sheet instead (like iOS).
+             setExpanded(entry.intersectionRatio >= 1);
+-            isVisible.current = entry.intersectionRatio > 0;
+-            hasEntered || (hasEntered = entry.intersectionRatio > 0);
+-            if (hasEntered && entry.intersectionRatio <= 0) {
++            isVisible.current = entry.isIntersecting;
++            hasEntered || (hasEntered = entry.isIntersecting);
++            if (hasEntered && !entry.isIntersecting) {
+                 // eslint-disable-next-line react/react-compiler
+                 onCloseEvent();
+                 element.dispatchEvent(new CustomEvent('react-aria-sheet-close'));
+diff --git a/dist/private/Sheet.mjs b/dist/private/Sheet.mjs
+index 568d7443c960d7d28ee4790c95f1c016fb89152b..7ea25a0491e692338762b872f874ed49d110eeaf 100644
+--- a/dist/private/Sheet.mjs
++++ b/dist/private/Sheet.mjs
+@@ -135,9 +135,9 @@ const $f44b3686778108d5$export$48dbb295cbd054d8 = /*#__PURE__*/ (0, $dnWcj$forwa
+             // can use `[data-expanded]` to only make the sheet's inner content scrollable once expanded,
+             // so that at a partial detent a swipe on the content expands the sheet instead (like iOS).
+             setExpanded(entry.intersectionRatio >= 1);
+-            isVisible.current = entry.intersectionRatio > 0;
+-            hasEntered ||= entry.intersectionRatio > 0;
+-            if (hasEntered && entry.intersectionRatio <= 0) {
++            isVisible.current = entry.isIntersecting;
++            hasEntered ||= entry.isIntersecting;
++            if (hasEntered && !entry.isIntersecting) {
+                 // eslint-disable-next-line react/react-compiler
+                 onCloseEvent();
+                 element.dispatchEvent(new CustomEvent('react-aria-sheet-close'));

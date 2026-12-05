@@ -1,5 +1,3 @@
-import { cache } from "react";
-
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -7,9 +5,9 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
-import { matchName, whenOf } from "@/features/spiele/blocks";
-import { kaderName } from "@/features/spieler/constants";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { spielName, whenOf } from "@/features/spiele/blocks";
+import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
@@ -28,7 +26,7 @@ import type {
   FLTeamPanelSpielbestaetigung,
   FLTeamSeat,
 } from "@/core/generated/client/types";
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
@@ -49,15 +47,13 @@ const TITLES = {
 
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamOverview.path(team, saison);
 
-/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
-const overviewRead = cache(getTeamOverview);
-const overviewOf = (seat: TeamSeat) => overviewRead(seat.team_id, seat.saison_id);
+const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));
 }
 
-const venueOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
+const spielortOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
   ansetzung.spielort === null ? null : { record: ansetzung.spielort.name };
 
 /** The other club of the fixture, whose decline proposes the date the team is asked about. */
@@ -65,11 +61,7 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
   record: side === "team1" ? ansetzung.team2_name : ansetzung.team1_name,
 });
 
-/**
- * A date the league asked the team about. Unanswered and still in time, it is answered on its row: the line names the
- * ground, or the other club's proposal in its place, and when the answer is due. Past its deadline the backend takes no
- * answer, and a declined one waits on the league with the team's own proposal: neither carries an act.
- */
+/** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
 function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, saison: string, today: CalendarDay): Row {
   const { ansetzung } = row;
   const when = whenOf(ansetzung);
@@ -77,19 +69,18 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   const base = {
     id: row.spielbestaetigung_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
-    name: matchName(ansetzung.team1_name, ansetzung.team2_name),
+    name: spielName(ansetzung.team1_name, ansetzung.team2_name),
   };
   switch (row.state) {
     case "valid":
     case "vorschlag": {
-      const proposal = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.proposal(whenOf(row.vorschlag), opponentOf(row)) : null;
+      const vorschlag = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.vorschlag(whenOf(row.vorschlag), opponentOf(row)) : null;
       const due = deadline === today ? WORDS.answerDue : COPY.shared.answerBy(deadline);
       return {
         ...base,
-        line: line([when, proposal ?? venueOf(ansetzung), due]),
+        line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
         acts: (
           <>
-            {/* At once, as the administration's at-once acts are: „Zugesagt“ as the agreed row leaves the box. */}
             <PressAct
               act={{ verb: "agree" }}
               run={agreeSpielbestaetigung}
@@ -109,7 +100,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         ...base,
         chip: EXPIRED_CHIP,
         // A row an exit ended before its deadline lapsed on no day, its deadline never reached.
-        line: line([when, venueOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.expiredOn(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
       };
     case "declined":
       return {
@@ -120,27 +111,19 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   }
 }
 
-/**
- * A coming match the team has entered no line-up for, by the day it is due: until then, and overdue from then, which
- * its chip says as every other open row's does. From the lock on only the league enters it, which its chip says.
- */
 function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: string): Row {
   const due = dayIn(new Date(row.marks.due_at));
   const chip = AUFSTELLUNG_CHIP[row.marks.phase];
   return {
     id: row.spiel_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
-    name: matchName(row.ansetzung.team1_name, row.ansetzung.team2_name),
+    name: spielName(row.ansetzung.team1_name, row.ansetzung.team2_name),
     ...(chip === undefined ? {} : { chip }),
     line: line([whenOf(row.ansetzung), row.marks.phase === "open" ? COPY.aufstellung.dueBy(due) : COPY.aufstellung.overdueSince(due)]),
   };
 }
 
-/**
- * A registration awaiting the team's decision, which the team's list takes, linked once by the card's title: no row
- * opens a page, since a registration has none of its own. Confirmed by the pupil or not, and what they play, a line
- * only where the pupil named a position or a Stufe.
- */
+/** No row opens a page, since a registration has none of its own; the card's title links the team's list. */
 function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   const plays =
     row.position === null && row.stufe === null
@@ -148,16 +131,13 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
       : line([row.position === null ? null : { record: row.position }, row.stufe === null ? null : { record: row.stufe }]);
   return {
     id: row.registrierung_id,
-    name: { record: kaderName(row) },
-    chip: row.admissible ? CONFIRMED_CHIP : UNCONFIRMED_CHIP,
+    name: { record: personName(row) },
+    ...(row.admissible ? {} : { chip: UNCONFIRMED_CHIP }),
     ...(plays === null ? {} : { line: plays }),
   };
 }
 
-/**
- * A person on the seats, read-only: who, which seats they hold, as the league's own team block folds a Trainer's second
- * seat into one row, and whether they confirmed; an empty seat muted. A row's seats are its key, no seat held twice.
- */
+/** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
   const held = COPY.team.seatLine(seat.seats, null, null);
   return seat.name === null
@@ -170,11 +150,10 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-/** The team, its open work and its seats, read once for the seat the person holds at the address. */
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await readAsSeatHolder(() => overviewOf(seat));
+  const read = await overviewOf(seat);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {
@@ -197,11 +176,6 @@ async function readOverview(params: Props["params"]) {
   };
 }
 
-/**
- * The team contact's Übersicht of one season: the team's head, then its open work in three boxes, every box drawn
- * every day, the dates answered on their rows, each line-up opening its own page and the registrations their list
- * from the card's title, then its seats, read-only.
- */
 export default function TeamOverviewPage({ params }: Props) {
   return (
     <ListPage

@@ -10,7 +10,7 @@ import { Button } from "./Button";
 import { ClassicPage, ClassicTitle, mailedCard } from "./ClassicPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FieldStack } from "./FieldStack";
-import { FocusOnArrival } from "./FocusOnLeave";
+import { FocusOnArrival } from "./FocusOnArrival";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { StatusCardBody } from "./StatusCard";
@@ -37,31 +37,23 @@ type ActKind = "primary" | "secondary";
 type Refusal = { verb: Verb; subject: Copy; consequence: Copy };
 
 /**
- * A one-shot form's acts: the main act and, where the link's offer can be refused, the refusal beside it; or the
- * refusal alone, where the page offers nothing else. `destroys` marks a main act whose press destroys what the page
- * lists, which takes the danger fill: the page is its question, so no dialog asks again.
+ * The main act and, where the link's offer can be refused, the refusal beside it, or the refusal alone; `destroys` takes
+ * the danger fill and no dialog, since the page is its own question.
  */
 export type OneShotActs = { primary: Copy; destroys?: true; refusal?: Refusal } | { primary?: never; destroys?: never; refusal: Refusal };
 
 /** The field the pressed act posts under, beside the form's own, which the page's action reads by this name. */
 const ACT_FIELD = "act";
 
-/**
- * The server action a one-shot form posts to, built by `action`: the fields by their
- * `name`s, the values the page carries, and the act pressed under `ACT_FIELD`.
- */
+/** The server action a one-shot form posts to: its fields by name, the values the page carries, and the act pressed. */
 export type OneShotRun = (formData: FormData) => Promise<ActionAnswer<EndState>>;
 
 /** Where a one-shot form hands the end its action reached, to the boundary holding it above the page's state. */
 const AnsweredEnd = createContext<((end: EndState) => void) | null>(null);
 
 /**
- * The one-shot's end, held above the mailed page's state, whose place a done answer takes for good. A mailed
- * confirmation's done answer is drawn on its own done page; the opened-again state is what the mail's link shows when
- * it is opened again. A done action renders the page again with the cache tag its write cleared, and React keeps a
- * component's state only while its type stays at its place in the tree
- * (https://react.dev/learn/preserving-and-resetting-state), so the answer is lifted to this boundary, whose place the
- * re-render never changes, rather than kept in the form the re-render replaces.
+ * The one-shot's end, held above the page's state, since a done action renders the page again and React keeps a
+ * component's state only while it stays at its place in the tree.
  */
 export function OneShotEnd({ children }: { children: ReactNode }) {
   const [end, setEnd] = useState<EndState | null>(null);
@@ -89,20 +81,8 @@ export function OneShotEnd({ children }: { children: ReactNode }) {
 }
 
 /**
- * The one-shot submit: a page whose form is sent once and whose outcome replaces it. A question asking at most a few
- * fields stands in one card, its acts in the strip across its foot (`mailedCard`); a form of boxes stands in the classic
- * frame's form column under its title, its acts under the boxes. Done, the server's end state takes the page's place
- * as the status template; refused, the form stays with its input, each field's message under its field and the reason
- * in the footer's line. The acts stand in the form's footer (`FormFooter`), the main act at its right end and, before
- * it, the refusal of what the link offers, an objection or a decline, which sends without asking the fields, needing
- * none of them. The refusal stands in the quiet look beside the main act, and in the main act's own where it is the
- * page's one act: the page is itself the question the person opened the link to answer, so a mailed page's acts take
- * the main act's fill and the quiet look, never the outlined one, whether or not they destroy. It asks before it
- * sends, the kit's question in the danger tone, whose own press is the red one; the form holds that question's open
- * state, since its button is the form's own rather than a question's trigger, which draws the outlined look alone. The
- * end stands in `OneShotEnd`, which the form stands inside, and outlives a visit elsewhere and the page's own
- * re-render: what was done stays done. A form anybody may send carries the bot check above its acts, Cloudflare's
- * widget showing only when Cloudflare asks, as wide as the column.
+ * A page whose form is sent once and whose outcome replaces it; the form holds its refusal question's open state, since a
+ * question's own trigger draws the outlined look, which a mailed page's acts never take.
  */
 export function OneShotForm({
   head,
@@ -121,23 +101,21 @@ export function OneShotForm({
   /** What stands above the fields: the page's title and what the person answers. */
   head: ReactElement;
   run: OneShotRun;
-  /** What the browser's pass holds the fields to: the main act's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the fields to: the main act's lane's rules, read on the server. */
   rules: BoxRules;
   acts: OneShotActs;
   /** What the form posts beside its fields, unseen: the token the page's link carries. */
   carry?: Readonly<Record<string, string>>;
   /**
-   * The main act's press asks the passkey touch ahead of `run`, for an administrator (`usePasskeyTouch`): the address
-   * the page was drawn for, the one account the touch may answer for, which the form posts as `holder`. Such a form is
-   * a signed-in person's and takes no bot check, whose wait would lose the press the prompt needs.
+   * The main act asks the passkey touch for the one account `holder` names, and the form takes no bot check, whose wait
+   * would lose the press the prompt needs.
    */
   touch?: { holder: string };
   /** The bot check's public key, on a form whose action declares the check. */
   botCheck?: { siteKey: string };
   /**
-   * The form posts a replay key, where a press whose answer was lost may have landed: a press posting what the last one
-   * posted carries its key, so a retry finds the first press rather than repeating it, and a press after any field
-   * changed carries a new one, since a key never stands for two different requests.
+   * Posts a replay key, the last press's where both post the same, so a retry finds the first press, and a new one where
+   * any field changed, since a key never stands for two different requests.
    */
   replays?: boolean;
   /** The form's fields stand in `Section` boxes, which fill the column, and no card. */
@@ -150,7 +128,7 @@ export function OneShotForm({
   children?: ReactNode;
 }) {
   const answered = useContext(AnsweredEnd);
-  const touched = usePasskeyTouch(touch !== undefined, touch?.holder);
+  const touched = usePasskeyTouch(touch !== undefined);
   const posted = touch === undefined ? carry : { ...carry, holder: touch.holder };
   const check = useBotCheck({ siteKey: botCheck?.siteKey ?? null, size: "flexible" });
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
@@ -184,10 +162,7 @@ export function OneShotForm({
   const refused = answer;
   const status = statusOf(refused, isBlocked, isPending);
 
-  /**
-   * The key for what this press posts: the last press's where both post the same, a new one where any field changed. The
-   * posted data is compared, never a change event, since a select's choice reaches the form as no event of its own.
-   */
+  /** Compares the posted data rather than a change event, since a select's choice reaches the form as no event of its own. */
   const replayKeyFor = (formData: FormData) => {
     const posted = JSON.stringify([...formData]);
     if (lastSent.current?.posted !== posted) lastSent.current = { posted, key: crypto.randomUUID() };
@@ -233,8 +208,7 @@ export function OneShotForm({
       />
     </FormFooter>
   );
-  // Mounted closed from the first render: strict mode's cleanup on mount would close one mounted open. Closed, it
-  // hands the focus back to the press that opened it, which held it as the question opened (React Aria's `FocusScope`).
+  // Mounted closed from the first render, since strict mode's cleanup on mount would close one mounted open.
   const question = acts.refusal !== undefined && (
     <ConfirmDialog
       question={{ verb: acts.refusal.verb, subject: acts.refusal.subject, consequence: acts.refusal.consequence, tone: "danger" }}

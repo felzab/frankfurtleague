@@ -1,9 +1,8 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { configDouble } from "@/test-support/authDoubles";
 import { serveBackend, serveHost } from "@/test-support/backend";
+import { afterTasks } from "@/test-support/nextRequest";
 
 import type { FLOutboxHandout, FLOutboxResultResponse } from "./generated/client/types";
 
@@ -13,12 +12,6 @@ import type { FLOutboxHandout, FLOutboxResultResponse } from "./generated/client
  */
 const CONFIG = configDouble({ APP_ENV: "production", RESTORE_HOLD: "off" }, { authResendKey: () => "re_fabricated-not-a-credential" });
 const settings = CONFIG.frontend_config as { RESTORE_HOLD: string };
-
-/**
- * Work handed to Next's `after`, collected rather than run, so a case runs it where it reads the outcome: bound to the
- * caller's async context, as Next's `after` binds it, so work scheduled inside a request starts inside its scope.
- */
-const scheduled: (() => Promise<void>)[] = [];
 
 /** `performance.now()`'s reading, which the hand-out moves past the request's own 30-second cut. */
 let clock = 0;
@@ -56,16 +49,11 @@ const provided = serveHost("https://api.resend.com", ({ method, url }) =>
 );
 
 vi.doMock("@/core/config", () => CONFIG);
-vi.doMock("next/server", async () => ({
-  ...(await vi.importActual<object>("next/server")),
-  after: (task: () => Promise<void>) => void scheduled.push(AsyncLocalStorage.bind(task)),
-}));
 
 const { drainSoon } = await import("./afterResponse");
 const { runWithRequestScope } = await import("./requestScope");
 
 beforeEach(() => {
-  scheduled.length = 0;
   clock = 0;
   handedOut = false;
   settings.RESTORE_HOLD = "off";
@@ -77,21 +65,20 @@ beforeEach(() => {
 it("schedules no drain under the hold, and one without it", () => {
   settings.RESTORE_HOLD = "on";
   drainSoon();
-  expect(scheduled.length, "a held drain was scheduled").toBe(0);
+  expect(afterTasks.length, "a held drain was scheduled").toBe(0);
 
   settings.RESTORE_HOLD = "off";
   drainSoon();
-  expect(scheduled.length, "the case proves nothing: an unheld drain was not scheduled either").toBe(1);
+  expect(afterTasks.length, "the case proves nothing: an unheld drain was not scheduled either").toBe(1);
 });
 
-/* A page of ten sends and reports runs far past a request's 30 seconds at the provider's worst; under that cut every
-   send after it would be refused unsent and the page left to the hourly pass. Scheduled from inside a request, as a
-   write's drain is, so a drain run in the request's scope would inherit its cut. */
+/* A page of ten sends runs far past a request's 30 seconds at the provider's worst, so a drain inheriting the cut of the
+   request it is scheduled from would leave the rest of the page to the hourly pass. */
 it("drains behind the response under no request's cut, so a drain past 30 seconds still sends", async () => {
   await runWithRequestScope({ traceId: "0".repeat(32) }, async () => {
     drainSoon();
   });
-  const [drain] = scheduled;
+  const [drain] = afterTasks;
   expect(drain, "no drain was scheduled").toBeDefined();
 
   await drain?.();

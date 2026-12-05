@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Filters } from "./Filters";
-import { ListMatches, ListQueryScope, ListSearchField, ListTable, ListTiles } from "./ListTable";
+import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 
 import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
@@ -38,17 +40,6 @@ function Searched({ children }: { children: ReactNode }) {
 }
 
 describe("a list's search", () => {
-  it("keeps the rows whose name holds what is typed, upper and lower case alike", async () => {
-    render(
-      <Searched>
-        <ListTable table={TABLE} />
-      </Searched>,
-    );
-    await userEvent.type(screen.getByRole("searchbox"), "OST");
-    expect(screen.getByText("Sportpark Ost")).toBeTruthy();
-    expect(screen.queryByText("Goethe-Halle")).toBe(null);
-  });
-
   // The harm: a name typed without its accent, „jose“ for „José“, finds nothing, and reads as if no such row stood,
   // where the same text in a combo box finds it.
   it("keeps the rows whose name holds what is typed, its accents aside", async () => {
@@ -136,10 +127,6 @@ describe("a list past one read's cap", () => {
     return load;
   };
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("stays inside the page's filters on the next page, and a filter's change restarts from the first", async () => {
     const load = loading(answered("Zweite Seite"), answered("Dritte Seite"));
     const { rerender } = render(
@@ -173,7 +160,7 @@ describe("a list past one read's cap", () => {
 
   // A page a newer build serves reads the stale line, as a form's press does: the unexpected one would call it a fault.
   it.each<[string, Answer, string]>([
-    ["refused", () => Promise.resolve({ ok: false, reason: COPY.shared.failure.unexpected }), COPY.shared.failure.unexpected],
+    ["refused", () => Promise.resolve({ ok: false, reason: COPY.shared.failure.tooManyAttempts }), COPY.shared.failure.tooManyAttempts],
     ["lost", () => Promise.reject(new TypeError("Failed to fetch")), COPY.shared.failure.unexpected],
     [
       "asked of an action a newer build no longer serves",
@@ -295,8 +282,45 @@ describe("a list searched in its address", () => {
   });
 });
 
+/** A card of open work whose rows each hold one act, which takes its own row away once done. */
+function ResolvingCard() {
+  const [names, setNames] = useState(["Ahorn", "Birke"]);
+  return (
+    <ListCard
+      title={COPY.page.spiele}
+      rows={names.map((name) => ({
+        id: name,
+        name: { record: name },
+        acts: (
+          <ConfirmDialog
+            question={{ verb: "retire", subject: COPY.page.spiele, tone: "danger" }}
+            trigger={{ label: COPY.shared.verb.retire }}
+            onConfirm={async () => {
+              setNames((left) => left.filter((kept) => kept !== name));
+              return { ok: true, value: undefined };
+            }}
+          />
+        ),
+      }))}
+    />
+  );
+}
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a card's row act takes its own row away", () => {
+  it("lands on the card's first control", async () => {
+    renderUnderNext(<ResolvingCard />);
+    const [first] = screen.getAllByRole("button", { name: COPY.shared.verb.retire });
+    if (first === undefined) throw new Error("no row drawn");
+    await userEvent.click(first);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
+  });
+});
+
 /** A match card of the Spielsuche: its row, and the words beyond its two clubs a visitor finds it by. */
-const match = (id: string, team1: string, team2: string, words: string) => ({
+const spiel = (id: string, team1: string, team2: string, words: string) => ({
   row: {
     id,
     href: `/saisons/2027/spiele/${id}` as const,
@@ -312,11 +336,8 @@ describe("the Spielsuche's matches", () => {
   it("finds a match by any of its words, and says so in the list's words where none holds them", async () => {
     render(
       <Searched>
-        <ListMatches
-          matches={[
-            match("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"),
-            match("s2", "Birke", "Linde", "Kunstrasen Eichenhain"),
-          ]}
+        <ListSpiele
+          spiele={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
           empty={{ kind: "none", plural: COPY.page.spiele }}
         />
       </Searched>,

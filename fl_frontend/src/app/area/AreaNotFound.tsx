@@ -1,9 +1,13 @@
+import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { StatusPage } from "@/kit/StatusPage";
 
-import { AREA_HOME } from "./areaHome";
+import type { WayOn } from "@/kit/StatusCard";
 
-/** A record or a season a team's or a person's area does not hold, in the rail frame its layout drew. */
+/** The person's own Übersicht, never a page of the frame the card stands in, whose address the card may be refusing. */
+const AREA_HOME = { label: COPY.shared.end.toOverview, href: ROUTES.area.path() } as const satisfies WayOn;
+
 export function AreaNotFound() {
   return (
     <StatusPage

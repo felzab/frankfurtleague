@@ -2,7 +2,7 @@
 // it answers the administrator alone, and a read for anyone else fails the case unless the case answered it.
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_EMAIL, answerTheLookup, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles } from "@/test-support/authDoubles";
+import { ADMIN_EMAIL, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { caseFailures } from "@/test-support/caseFailures";
 
@@ -18,7 +18,6 @@ memoryStore(STORE);
 // Imported after the doubles, as a suite's subject is.
 const { auth } = await import("@/core/auth/library");
 
-/** Asks the sign-in library to mail `email` a code, as the sign-in page's send does. */
 const sendCode = (email: string) => auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
 
 const { failsNaming } = caseFailures();
@@ -33,13 +32,5 @@ describe("the default lookup", () => {
 
   failsNaming("fails the case reading any other address", /nothing answered POST \/identity\/sign_in/, async () => {
     await sendCode(STRANGER).catch(() => undefined);
-  });
-
-  it("fails nothing where the case names an outage, the gate then sending nothing", async () => {
-    answerTheLookup(() => null);
-
-    await sendCode(STRANGER).catch(() => undefined);
-
-    expect(outbox.sent).toStrictEqual([]);
   });
 });

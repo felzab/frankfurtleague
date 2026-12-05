@@ -21,21 +21,12 @@ import type { EndState } from "@/kit/MailedPage";
 
 const { token } = AddressChangePostAddressChangeAnswerBody.shape;
 
-/**
- * Either link's question answered, the side and the way the page read posted beside the token, the pressed act under
- * the one-shot form's `act`: the main act confirms, the refusal declines. The two word the end alone; the
- * backend tells the links apart by the token. A link that holds no more at the press, answered, ended or refused since
- * the page opened, ends as the link no longer valid, one message for every cause.
- *
- * Done, the page forgets the link, as the privacy notice says of a mailed link once it is used, and leads on to the
- * done page naming the end: the link's page, rendered again on the forgotten link, would title the tab and a reload as
- * a link no longer valid.
- */
 export const answerAddressChange = action({
   lane: "public",
   name: "answerAddressChange",
   input: z.object({
     token,
+    // `side` and `way` word the end alone; the backend tells the links apart by the token.
     side: z.enum(["previous", "new"]),
     way: z.enum(["account", "waiting_period"]),
     act: z.enum(["primary", "secondary"]),
@@ -43,9 +34,8 @@ export const answerAddressChange = action({
   exempt: "mailedLink",
   run: async ({ token: link, side, way, act }): Promise<{ ok: true; value: EndState }> => {
     const answer = act === "primary" ? "confirmed" : "declined";
-    // The sign-in store is this server's, so the backend's press cannot refuse an account at the new address: refused
-    // here, as the backend's own refusals of the address are. A decline is refused nothing. Asked whatever side the form
-    // posts, which a holder can edit: the lookup answers only the new mailbox's token, so the address on file's finds none.
+    // The sign-in store is this server's, so an account at the new address is refused here, whatever side the form
+    // posts, which a holder can edit: the lookup answers only the new mailbox's token.
     if (answer === "confirmed" && (await accountAtNewAddress({ token: link }))) return { ok: true, value: LINK_INVALID };
 
     let answered;
@@ -53,6 +43,7 @@ export const answerAddressChange = action({
       answered = await addressChangePostAddressChangeAnswer({ token: link, answer });
     } catch (error) {
       if (!endsTheLink(error)) throw error;
+      // Answered, ended or refused since the page opened, the link ends as no longer valid, one message for every cause.
       return { ok: true, value: LINK_INVALID };
     }
 
@@ -62,7 +53,6 @@ export const answerAddressChange = action({
   },
 });
 
-/** The address on file's stop, which hands nothing over: refused only where the link holds no more. */
 export const stopAddressChange = action({
   lane: "public",
   name: "stopAddressChange",
@@ -81,11 +71,8 @@ export const stopAddressChange = action({
 });
 
 /**
- * The account carry the effect owed in its own transaction, awaited before the done end, which invites the sign-in at
- * the new address: a sign-in there while the carry is still owed opens a fresh account, which the carry then finds
- * standing, leaving an administrator's passkeys on the old one. Next's `after` is for work no answer waits on, and this
- * answer's next page does. A failure is logged and left to the hourly pass, the effect having committed. No address
- * reaches this action.
+ * Awaited rather than run in Next's `after`: the done end invites a sign-in at the new address, which opens a fresh account
+ * while the carry is owed and leaves an administrator's passkeys on the old one; a failure is left to the hourly pass.
  */
 async function carryTheAccount(): Promise<void> {
   try {

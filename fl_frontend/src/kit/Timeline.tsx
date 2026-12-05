@@ -1,43 +1,34 @@
 import { textOf } from "@/core/copy";
 
 import { CardMark } from "./CardMark";
-import { SPIEL_COLUMNS_CLASSES, SpielList } from "./SpielRow";
+import { SpielList, spielTracks } from "./SpielRow";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { ComponentProps } from "react";
 import type { SpielRowProps } from "./SpielRow";
 
-/**
- * One checkpoint: what its point holds (a club's running count of its matches, a minute), and its title and detail
- * beside the point. A minute is read with the title, since it says when a goal fell and nothing else does; a count
- * is not, the ordered list telling a screen reader each checkpoint's place already, so „1“ is never read out before
- * „1. Spieltag“.
- */
 export type Checkpoint = {
   id: string;
   point: Words;
-  /** The point counts the checkpoints, as a club's matches are numbered, rather than saying something of its own. */
+  /**
+   * The point counts the checkpoints, as a club's matches are numbered, so a screen reader skips it, the ordered list
+   * telling each place already.
+   */
   counts?: true;
-  /** A card's colour, the small card directly before the title, whose words name the colour. */
+  /** A card's colour, drawn before the title, whose words name it. */
   mark?: ComponentProps<typeof CardMark>;
   title: Copy;
   detail?: Words;
   /** A club's match, its row under the title: every checkpoint's row stands on the line's one set of match columns. */
   spiel?: SpielRowProps & { id: string };
-  /** A club's match: how it went for the club, which the point wears in the Tabelle's S, U and N colours. */
   outcome?: Outcome;
 };
 
 /** How a match went for a club, or `none` while nothing is scored, such as an undecided or called-off match. */
 export type Outcome = "won" | "drawn" | "lost" | "none";
 
-/**
- * The point and the line every line of checkpoints draws, the season's stages on the landing among them: a point
- * outlined in the brand green, or in a club's match in its outcome's colour, with its figure inside, and from it a
- * dotted line in the control edge's grey to the next. A figure longer than two characters, a minute of stoppage time,
- * widens the point into a pill. Each block places the line, a `before:` box, by its own geometry.
- */
+/** The point and the line every line of checkpoints draws, each block placing the line, a `before:` box, by its own geometry. */
 export const checkpoint = tv({
   slots: {
     point:
@@ -45,8 +36,8 @@ export const checkpoint = tv({
     line: "before:absolute before:border-l-2 before:border-dotted before:border-border-control",
   },
   variants: {
-    // A club's match in the colours its S, U and N carry in the Tabelle (`RecordFigures`), ring and figure alike, so
-    // a glance down the points reads the run of results; nothing scored keeps the control edge's grey.
+    // A club's match in the colours its S, U and N carry in the Tabelle, so a glance down the points reads the run of
+    // results.
     outcome: {
       won: { point: "border-success text-success" },
       drawn: { point: "border-warn text-warn" },
@@ -75,15 +66,14 @@ const timeline = tv({
     detail: "font-numeric text-xs text-fg-muted",
   },
   variants: {
-    // A club's matches: the line holds the match columns beside the points' and hands them through each checkpoint to
-    // its match's box, so every score and side stands at one x down the line (`spielColumns`). The line is the
-    // container picking the rows' form, since a part handing columns on is never one: its width counts the points'
-    // column and its gap, so a match's box takes the one-line row from 39.5 rem rather than 42. The list's gap is the
-    // rows' own, which a subgrid's cells stretch into where the two differ, and the points' column keeps the line's
-    // 16 px to its titles by its own end margin.
-    matches: {
+    // The line hands its match columns through each checkpoint to its match's box, so every score and side stands at
+    // one x down the line.
+    spiele: {
       true: {
-        list: `${SPIEL_COLUMNS_CLASSES} @container grid-cols-[auto_var(--spiel-columns)] gap-x-3`,
+        // The line is the container picking the rows' form, since a part handing columns on is never one, so a match's
+        // box takes the one-line row from 39.5 rem; the gap is the rows' own, since a subgrid's cells stretch where two differ.
+        list: `${spielTracks()} @container grid-cols-[auto_var(--spiel-columns)] gap-x-3`,
+        // With the rows' gap, keeps the line's 16 px from the points to their titles.
         line: "me-1",
         body: "col-[2/-1] grid-cols-subgrid gap-x-3 *:col-span-full",
       },
@@ -91,12 +81,9 @@ const timeline = tv({
   },
 });
 
-/**
- * Things in their order along one dotted line, a checkpoint for each: a club's matches by matchday, a match's
- * goals and cards by minute. Each checkpoint names itself beside its point and holds its content under that.
- */
+/** Things in their order along one dotted line, a checkpoint for each. */
 export function Timeline({ label, items }: { label: Copy; items: readonly Checkpoint[] }) {
-  const slots = timeline({ matches: items.some((item) => item.spiel !== undefined) });
+  const slots = timeline({ spiele: items.some((item) => item.spiel !== undefined) });
   return (
     <ol
       aria-label={label}
@@ -122,7 +109,7 @@ export function Timeline({ label, items }: { label: Copy; items: readonly Checkp
             </div>
             {item.spiel !== undefined && (
               <SpielList
-                matches={[item.spiel]}
+                spiele={[item.spiel]}
                 columns="outer"
               />
             )}

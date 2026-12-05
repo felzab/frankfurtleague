@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
+from datetime import UTC
 from typing import Any, cast
 
 import pytest
@@ -234,16 +235,17 @@ CHANGING_HOLDER_GRANT_OID = ObjectId("6890a1b2c3d4e5f607e00003")
 
 @pytest.mark.db
 class TestAGrantHoldersPendingChange:
-    """A grant holder's change naming the address is shown and ended only where the tool would open it."""
+    """A grant holder's change naming the address is counted and ended only by the owner, the counts refused as the erasure is."""
 
-    async def test_the_counts_leave_it_out_for_an_administrator_without_an_owners_power(self, mongo_replica_set_url: str):
-        """Counted, it would answer whether a typed address is that change's new one, which the administrators page withholds."""
+    async def test_the_counts_refuse_it_for_an_administrator_without_an_owners_power(self, mongo_replica_set_url: str):
+        """Answered with counts, the question would offer an erasure its press refuses only after the passkey touch."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, CHANGING_HOLDER_GRANT_OID, CHANGING_HOLDER, "administration")
-            found = [(await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by)).json()["address_change"] for by in (OPERATOR, OWNER)]
+            by_operator, by_owner = [await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by) for by in (OPERATOR, OWNER)]
 
-        assert found == [1, 2]
+        assert (by_operator.status_code, by_operator.json()["error_code"]) == (403, Code.FOREIGN_ADDRESS_CHANGE)
+        assert (by_owner.status_code, by_owner.json()["address_change"]) == (200, 2)
 
     async def test_the_erasure_ending_it_is_the_owners(self, mongo_replica_set_url: str):
         """Ending it is a discard, which only the owner makes of an administrator's change."""
@@ -260,6 +262,21 @@ class TestAGrantHoldersPendingChange:
         assert (by_operator.status_code, by_operator.json()["error_code"], untouched) == (403, Code.FOREIGN_ADDRESS_CHANGE, True)
         assert owners_status == 204
         assert ended is not None and ended["ended"]["kind"] == "discarded"
+
+    async def test_the_counts_refuse_the_administrators_own_change_as_the_erasure_does(self, mongo_replica_set_url: str):
+        """The address tool answers `own_address` first for this change, where the erasure and the view answer `foreign_address_change`."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            # The administrator's own address moving to the one erased, confirmed by the new mailbox.
+            change = address_change_document(address=OPERATOR, email=IDENTIFIER, token_hash="their-own-new-address", day="2126-03-29")
+            await database[Collection.ADDRESS_CHANGES].insert_one({**change, "confirmed_at": NOW.astimezone(UTC)})
+            by_operator, by_owner = [await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by) for by in (OPERATOR, OWNER)]
+            erasure = await posted(mongo_replica_set_url, PATH, erasure_of())
+
+        assert [(response.status_code, response.json()["error_code"]) for response in (by_operator, erasure)] == [
+            (403, Code.FOREIGN_ADDRESS_CHANGE)
+        ] * 2
+        assert (by_owner.status_code, by_owner.json()["address_change"]) == (200, 3)
 
 
 @pytest.mark.db

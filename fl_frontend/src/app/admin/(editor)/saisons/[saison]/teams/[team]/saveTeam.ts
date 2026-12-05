@@ -39,10 +39,7 @@ const SaveTeam = z.object({
     .partial(),
 });
 
-/**
- * Saves the club and its row of the season in one transaction answering the sum the next save sends, every field left
- * alone sent as stored and read again here, since the write replaces both whole.
- */
+/** Every field left alone is read again and sent as stored, since the write replaces the club and its row whole. */
 export const saveTeam = action({
   lane: "admin",
   name: "saveTeam",

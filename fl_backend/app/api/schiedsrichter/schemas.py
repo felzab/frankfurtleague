@@ -92,8 +92,8 @@ class FLSchiedsrichterConfirmationRecord(FLConfirmation):
 class FLSchiedsrichterKontakt(FLKontakt):
     """A referee's channel as the administration reads it."""
 
-    # Required as the record requires it, and with no rule: a row stored before the address rule moved still reads,
-    # rather than answering 500 for the whole list.
+    # Required as the record requires it, and with no rule: a stored row may hold an address the rule refuses, and it
+    # reads rather than answering 500 for the whole list.
     email: str
 
 

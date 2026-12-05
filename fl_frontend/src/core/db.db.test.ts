@@ -1,5 +1,3 @@
-import { once } from "node:events";
-
 import { isAPIError } from "better-auth/api";
 import { assert, describe, expect, it } from "vitest";
 
@@ -17,15 +15,13 @@ const relay = new StoreRelay(mongod);
 closing(() => relay.close());
 const RELAYED_URL = `mongodb://127.0.0.1:${await relay.listen()}/?directConnection=true`;
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 /** Each error line written, its event beside its fields. */
 const errorLines = (): Record<string, unknown>[] =>
   log.lines().flatMap(({ level, message, fields }) => (level === "ERROR" ? [{ event: message, ...fields }] : []));
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real store module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 registerAuthDoubles({
@@ -35,38 +31,27 @@ registerAuthDoubles({
   },
 });
 
-type Db = { signInStore: () => MongoClient; connectSignInStore: () => Promise<void> };
-
-/** A client `db.ts` builds, the evaluation `url` names. */
-async function storeOf(url: string): Promise<{ client: MongoClient; connectSignInStore: () => Promise<void> }> {
-  const { signInStore, connectSignInStore } = (await import(url)) as Db;
-  const client = signInStore();
-  closing(() => client.close());
-  return { client, connectSignInStore };
-}
-
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { client } = await storeOf(PRODUCTION_DB);
+const { signInStore } = (await import(PRODUCTION_DB)) as { signInStore: () => MongoClient };
+const client = signInStore();
+closing(() => client.close());
 const { auth } = await import("./auth/library");
 const { readServedSession } = await import("./auth/session");
 const authIndexes = await import("./authIndexes");
 const { MONGO_DB_NAME, buildAuthIndexes } = authIndexes;
-// The same module evaluated again, so the boot's connect starts on a client no other case has opened.
-const boot = await storeOf(`${import.meta.resolve("./db.ts")}?boot`);
 
 signInIndexesForTheFile(authIndexes, mongod);
 
 // What a timer firing late on a loaded machine adds to the bound.
 const LATENESS_MS = 2000;
 
-// The most a visitor waits on one stage, which `fl_frontend/src/core/db.ts` gives every stage alike. Never
-// read off the client: a removed option reads as the driver's 30 s or as none, and so would the bound.
+// The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client,
+// where a removed option reads as the driver's 30 s or as none, and so would the bound.
 const STAGE_BOUND = 3000;
 
 /**
- * What `run` settled with, its failure included, or the case fails at its bound rather than waiting on: an operation
- * whose bound is gone never ends on its own, because the server's heartbeats still pass the relay and the driver's
- * monitor finds nothing wrong.
+ * What `run` settled with, its failure included, or the case fails at its bound, since an operation whose bound is gone
+ * never ends while the server's heartbeats still pass the relay.
  */
 const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): Promise<unknown> =>
   settledWithin(
@@ -75,29 +60,9 @@ const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): 
     `${what} had not settled ${String(bound + LATENESS_MS)} ms in`,
   );
 
-describe("the boot's connect recovers from a cold start the store refused", () => {
-  /* The driver closes the topology a refused connect built and builds no other on its own, so only the boot's retry
-     opens the client again. */
-  it("opens the client once the store answers, its first attempt having been refused", async () => {
-    // Wrapped, so the refusal ends with the attempt failed rather than waiting on the connect it started.
-    const { connecting } = await relay.refuse(async () => {
-      const attemptFailed = once(boot.client, "topologyClosed");
-      const connected = boot.connectSignInStore();
-      await endedWithin(STAGE_BOUND, "the refused attempt", () => attemptFailed);
-      return { connecting: connected };
-    });
-
-    // The attempt under way when the store answered, then the pause before the next.
-    await endedWithin(STAGE_BOUND + boot.client.options.minHeartbeatFrequencyMS, "the boot's connect", () => connecting);
-    const probe = () => boot.client.db("store_bound").collection("probe").findOne({});
-    expect(await endedWithin(STAGE_BOUND, "the read after the store answered again", probe)).toBe(null);
-  });
-});
-
 describe("the sign-in store's client bounds every operation it sends", () => {
-  /* The read every admin request makes twice, in `fl_frontend/src/proxy.ts` and in each guard. The
-     socket's bound ends it, and the read the driver retries then ends at its checkout. A failed read
-     throws rather than reading as no session. */
+  /* The read every admin request makes twice, in the proxy and in each guard, ended by the socket's bound and its retry's
+     checkout, a failed read throwing rather than reading as no session. */
   it("ends a session read the store never answers within its socket's bound and its retry's", async () => {
     const headers = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
 

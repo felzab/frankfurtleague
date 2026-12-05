@@ -1,11 +1,10 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSpieltag } from "@/features/spieltage/queries";
-import { spieltagLabel } from "@/features/spieltage/utils";
+import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -19,16 +18,11 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spieltage/[spieltag]">;
 
-const read = cache(getAdminSpieltag);
-
-/**
- * The matchday the address names, as every season page reads its record: `null` for a malformed id, for none by it,
- * and for one of another season.
- */
+/** `null` too for a matchday of another season than the address names. */
 async function findSpieltag(params: Props["params"]): Promise<FLSpieltagAdminResponse | null> {
   const spieltag = await adminIdParamOf(params, "spieltag");
   const { saison } = await params;
-  const view = spieltag === null ? null : await read(spieltag);
+  const view = spieltag === null ? null : await getAdminSpieltag(spieltag);
   return view === null || view.spieltag.saison_id !== saison ? null : view;
 }
 
@@ -50,7 +44,6 @@ export default async function SpieltagEditorPage({ params }: Props) {
     <SpieltagEditor
       title={nameOf(spieltag)}
       record={{ id: spieltag.id, version: spieltag.version, values: valuesOf(spieltag) }}
-      save={saveSpieltag}
       rules={boxRulesOf(saveSpieltag)}
       // A finished season's matchdays take no write (`saison_past`), so the editor opens on one read-only.
       {...(saison_status === "past" ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}

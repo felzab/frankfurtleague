@@ -1,12 +1,12 @@
 import { MEDIA_MIN_AGE } from "@/core/bounds";
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/consentWordings";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate, formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { kaderName } from "@/features/spieler/constants";
+import { personName } from "@/features/spieler/spielerName";
 import { AccountPage } from "@/kit/AccountPage";
 import { EmptyBox } from "@/kit/EmptyState";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -22,22 +22,16 @@ export const metadata = pageMetadata(ROUTES.accountEntries);
 
 const { entries: WORDS } = ACCOUNT_COPY;
 
-/** A fact of the record, a dash where it holds none. */
 const fact = (label: Copy, value: string | null): Fact => ({
   label,
   value: value === null || value === "" ? COPY.shared.noValue : { record: value },
 });
 
-/** A birthdate as a list writes a day. */
 const birthday = (date: string | null, label: Copy = COPY.shared.facts.birthday): Fact =>
   fact(label, date === null ? null : formatDate(dayOf(date)));
 
-/**
- * A seat entry's facts in the referee box's order: name, birthday, the team where the seat has one, the seats held,
- * telephone. Seats storing the person alike list them once; a second spelling on another seat follows with its own
- * name, birthday and telephone.
- */
-function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
+/** Seats storing the person alike list them once, and a second spelling follows with its own name, birthday and telephone. */
+function seatFacts(persons: readonly FLAccountSeatPerson[], saison: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
   const spellings = new Map<string, { person: FLAccountSeatPerson; seats: FLKontaktSeat[] }>();
   for (const person of persons) {
     const key = JSON.stringify([person.first_name, person.last_name, person.birth_date, person.phone]);
@@ -48,38 +42,33 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, h
   // Two spellings would read as two „Name“ rows nobody can tell apart, so each names the seats storing it.
   const labelOf = (label: Copy, seats: readonly FLKontaktSeat[]) => (spellings.size === 1 ? label : WORDS.seatFact(label, seats));
   return [...spellings.values()].flatMap(({ person, seats }, index) => [
-    fact(labelOf(COPY.shared.name, seats), `${person.first_name} ${person.last_name}`),
+    fact(labelOf(COPY.shared.name, seats), personName(person)),
     birthday(person.birth_date, labelOf(COPY.shared.facts.birthday, seats)),
-    ...(index === 0 ? [...(team === null ? [] : [team]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
+    ...(index === 0 ? [...(saison === null ? [] : [saison]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
     fact(labelOf(COPY.shared.facts.phone, seats), person.phone),
   ]);
 }
 
-/** Why the media choice may not be given, where the record is short of its floor and the choice is not held. */
 const mediaFrom = (offered: boolean): Copy | null => (offered ? null : COPY.shared.mediaFrom(MEDIA_MIN_AGE));
 
-/**
- * What an entry's save posts unseen, drawn here rather than by the browser: the record's kind and ids, the evidence it
- * was served, an evidence the record holds none of posting nothing, and the labels of the words its box shows.
- */
+type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
+
 function saved(
-  record: { readonly kind: Entry["kind"] } & Readonly<Record<string, string>>,
+  record: { readonly kind: Kind } & Readonly<Record<string, string>>,
   evidence: FLEinwilligungState,
-  labels: { readonly scope: string; readonly media: string },
-): Pick<Entry, "kind" | "carry"> {
+  labels: Entry["labels"],
+): Pick<Entry, "carry" | "labels"> {
   return {
-    kind: record.kind,
     carry: {
       ...record,
       ...(evidence.scope === null ? {} : { "evidence_state.scope": evidence.scope }),
       ...(evidence.media === null ? {} : { "evidence_state.media": evidence.media }),
-      "text_versions.scope": labels.scope,
-      "text_versions.media": labels.media,
     },
+    labels,
   };
 }
 
-/** Every record the person holds, one box each, in the order a person reads their own: themselves, then their seats. */
+/** In the order a person reads their own records: themselves, then their seats. */
 function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbungen }: FLAccountEinwilligungenResponse): Entry[] {
   const pupil: Entry[] =
     spieler === null
@@ -90,7 +79,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             // By the person's role, as the referee's box is: „Kader“ would name the whole squad.
             title: COPY.shared.spieler,
             description: WORDS.description.own,
-            facts: [fact(COPY.shared.name, kaderName(spieler)), birthday(spieler.birth_date)],
+            facts: [fact(COPY.shared.name, personName(spieler)), birthday(spieler.birth_date)],
             ...saved({ kind: "spieler" }, spieler.evidence_state, SPIELER_TEXT_VERSIONS),
             scope: spieler.einwilligung.scope,
             media: spieler.einwilligung.media,
@@ -98,7 +87,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             mediaFrom: mediaFrom(spieler.media_offered),
           },
         ];
-  const referee = schiedsrichter.map((row): Entry => ({
+  const refereed = schiedsrichter.map((row): Entry => ({
     id: `schiedsrichter-${row.schiedsrichter_id}`,
     title: COPY.shared.schiedsrichter,
     description: WORDS.description.own,
@@ -121,14 +110,14 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     title: COPY.page.registrierung,
     description: WORDS.description.own,
     facts: [
-      fact(COPY.shared.name, kaderName(row)),
+      fact(COPY.shared.name, personName(row)),
       birthday(row.birth_date),
       // The team's season, or the season alone where the team no longer stands.
       fact(
         COPY.shared.facts.team,
         row.team_name === null
           ? COPY.shared.saisonName(row.saison_id)
-          : WORDS.teamSeason({ record: row.team_name }, COPY.shared.saisonName(row.saison_id)),
+          : WORDS.teamSaison({ record: row.team_name }, COPY.shared.saisonName(row.saison_id)),
       ),
     ],
     ...saved({ kind: "registrierung", registrierung_id: row.registrierung_id }, row.evidence_state, SPIELER_TEXT_VERSIONS),
@@ -142,11 +131,8 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     id: `seat-${seat.team_id}-${seat.saison_id}`,
     title: { record: seat.team_name },
     description: WORDS.description.seat,
-    facts: seatFacts(
-      seat.persons,
-      fact(COPY.shared.facts.team, WORDS.teamSeason({ record: seat.team_name }, COPY.shared.saisonName(seat.saison_id))),
-      seat.seats,
-    ),
+    // The season alone, the title being the team: one team's seats in two seasons are two boxes told apart by it.
+    facts: seatFacts(seat.persons, fact(COPY.shared.saison, seat.saison_id), seat.seats),
     ...saved({ kind: "seat", team_id: seat.team_id, saison_id: seat.saison_id }, seat.evidence_state, SEAT_TEXT_VERSIONS),
     scope: seat.scope,
     media: seat.media,
@@ -158,8 +144,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     // An application stands for no team yet: titled as its page is, by the season it applies for.
     title: COPY.page.bewerbung(bewerbung.saison_id),
     description: WORDS.description.bewerbung,
-    // No school: the read serves none, as a new school's name would be the form's sender's text. The title names the
-    // season.
+    // No school: the read serves none, as a new school's name would be the form's sender's text.
     facts: seatFacts(bewerbung.persons, null, bewerbung.seats),
     ...saved({ kind: "bewerbung", bewerbung_id: bewerbung.bewerbung_id }, bewerbung.evidence_state, SEAT_TEXT_VERSIONS),
     scope: bewerbung.scope,
@@ -168,7 +153,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     givable: false,
     mediaFrom: null,
   }));
-  return [...pupil, ...registered, ...referee, ...seated, ...applied];
+  return [...pupil, ...registered, ...refereed, ...seated, ...applied];
 }
 
 async function EntriesContent() {
@@ -188,7 +173,6 @@ async function EntriesContent() {
   );
 }
 
-/** Deine Einträge: each record of the person's own, with its consents. */
 export default function AccountEntriesPage() {
   return (
     <AccountPage route="accountEntries">

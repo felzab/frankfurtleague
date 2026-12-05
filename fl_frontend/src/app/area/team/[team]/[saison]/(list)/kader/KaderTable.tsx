@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
-import { byShirtNumber, kaderName, rolleMarkOf } from "@/features/spieler/constants";
 import { rowState } from "@/features/spieler/rowChip";
+import { byShirtNumber, personName, rolleMarkOf } from "@/features/spieler/spielerName";
 import { ListTable } from "@/kit/ListTable";
 
 import { KaderRowDialog } from "./KaderRowDialog";
@@ -14,20 +14,15 @@ import { KaderRowDialog } from "./KaderRowDialog";
 import type { BoxRules } from "@/core/boxRules";
 import type { FLKaderResponse, FLKaderRow } from "@/core/generated/client/types";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { Route } from "next";
 
-/**
- * The squad in shirt-number order, rows wearing none last, each group in the read's own order: a live row opens its
- * dialog, its role's mark after the name, and an ausgetragen one stands muted with its chip and opens nothing, since
- * only the league brings it back.
- */
+/** An ausgetragen row opens nothing, since only the league brings it back. */
 function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): TableRow[] {
   return kader.toSorted(byShirtNumber).map((row) => {
     const isLive = row.inactive_since === null;
     const mark = rolleMarkOf(row.rolle);
     return {
       id: row.spieler_id,
-      name: { record: kaderName(row) },
+      name: { record: personName(row) },
       // A role an ausgetragen row held is no longer the squad's: the write frees it for another live row.
       ...(isLive && mark !== undefined ? { mark } : {}),
       chip: rowState(row),
@@ -42,23 +37,18 @@ function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): 
   });
 }
 
-/**
- * The squad with nobody in it yet, saying where its players come from, as the Registrierungen' empty list does: every
- * player enters through the team's registration link, which the league sends.
- */
 const EMPTY = {
   kind: "none",
   plural: COPY.shared.kader,
   one: true,
   searchPlural: COPY.shared.spieler,
   glyph: "teams",
-  line: AREA_COPY.team.registrierung.linkFromLeague({ href: KONTAKT_MAILTO as Route, label: { record: KONTAKT_EMAIL } }),
+  line: AREA_COPY.team.registrierung.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 /**
- * The team's Kader as the list template's table, searched by the template's field, and the dialog its live rows open.
- * One dialog for every row, mounted closed while the squad holds a live row, so a press opens it by its state as a held
- * dialog asks; it keeps the row last pressed, which it shows while it closes.
+ * One dialog serves every row, mounted closed so that a press opens it by its state, as a held dialog asks, and it
+ * keeps the row last pressed, which it shows while it closes.
  */
 export function KaderTable({
   head,
@@ -71,7 +61,6 @@ export function KaderTable({
   read: FLKaderResponse;
   team: string;
   saison: string;
-  /** What the row's save asks of its boxes, read on the server. */
   rules: BoxRules;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);

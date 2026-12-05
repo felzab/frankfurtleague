@@ -20,7 +20,6 @@ const spieler = (spieler_id: string, nummer: string): FLAufstellungSpieler => ({
   is_nachnominiert: false,
 });
 
-/** The stored line-up as the save reads it again: two named, the one with the higher number starting. */
 const STORED: FLAufstellungResponse = {
   spiel: {
     spiel_id: SPIEL,
@@ -47,9 +46,7 @@ const STORED: FLAufstellungResponse = {
   saison_status: "active",
 };
 
-/** What the backend refuses the write with, where a case names a refusal. */
 const refusing: { write: (() => Response) | null } = { write: null };
-/** The line-up the save reads again before its write. */
 const reading = { stored: STORED };
 
 beforeEach(() => {
@@ -57,11 +54,8 @@ beforeEach(() => {
   refusing.write = null;
 });
 
-/** The one address the save's merge read and its write share: the line-up of the match and club it names. */
 const ENDPOINT = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`;
 
-// Answered by method and path alone, so a read or a write of another match's or club's line-up is unanswered and
-// fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (path !== ENDPOINT) return undefined;
   if (method === "GET") return reading.stored;
@@ -72,7 +66,6 @@ const backend = serveBackend(({ method, path }) => {
 // An administrator's session, made by passkey, which the save's guard admits.
 signedInRequest();
 
-/** Every request the save sent, as the backend read it. */
 const calls = backend.sent;
 
 const { saveAufstellung } = await import("./saveAufstellung");
@@ -84,7 +77,6 @@ describe("the league's save of a line-up", () => {
     const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { starters: [ONE] } });
 
     expect(calls.map(({ path, method, body }) => ({ endpoint: path, method, body: body ?? null }))).toStrictEqual([
-      // The merge reads the line-up of the same match and club it writes.
       { endpoint: `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`, method: "GET", body: null },
       {
         endpoint: `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`,

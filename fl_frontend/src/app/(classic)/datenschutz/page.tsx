@@ -1,4 +1,4 @@
-import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD, HOLDER_WAIT } from "@/core/addressChange";
+import { ADDRESS_CHANGE_VALID_HOURS } from "@/core/addressChange";
 import {
   ACTION_LOG_RETENTION_YEARS,
   ADDRESS_CHANGE_RETENTION_DAYS,
@@ -10,16 +10,15 @@ import {
   OUTBOX_RETENTION_DAYS,
   SCHIEDSRICHTER_MIN_AGE,
 } from "@/core/bounds";
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
+import { KONTAKT_LINK } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
-import { SENDER_ADDRESSES } from "@/core/mail";
+import { DATENSCHUTZ_AS_OF } from "@/core/league";
 import { MAILED_LINK_HOURS } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { ADMIN_IDLE_HOURS, ADMIN_WINDOW_HOURS, PERSON_IDLE_DAYS, PERSON_WINDOW_DAYS, SESSION_EXPIRES_IN_DAYS } from "@/core/sessionLifetimes";
-import { CODE_FAILURE_WINDOW_HOURS, CODE_MAIL_WINDOW_HOURS, CODE_VALIDITY_MINUTES } from "@/core/signInCode";
+import { PERSON_IDLE_DAYS, PERSON_WINDOW_DAYS, SESSION_EXPIRES_IN_DAYS } from "@/core/sessionLifetimes";
+import { CODE_MAIL_WINDOW_HOURS, CODE_VALIDITY_MINUTES } from "@/core/signInCode";
 import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
-import { DATENSCHUTZ_AS_OF } from "@/features/meta/constants";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { ReadingPage } from "@/kit/Prose";
 import { Table } from "@/kit/Table";
@@ -29,24 +28,17 @@ import type { ProseBlock, ProseSection, ProseText } from "@/kit/Prose";
 
 const words = SERVER_COPY.legal.privacyNotice;
 
-const MAIL = { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } } as const;
-
 const paragraph = (...text: ProseText): ProseBlock => ({ kind: "paragraph", text });
 
 export const metadata = pageMetadata(ROUTES.privacyNotice, { description: SERVER_COPY.description.privacyNotice });
 
-/**
- * The privacy notice: under its head, which names the day its words took effect, its first layer as a plain list, then
- * each processing in its section, the retention table, and the rights with the objection set apart.
- * Every figure the code holds is read from it, the frontend's and the ones the backend publishes, so the notice states
- * the bound the code keeps.
- */
+/** Every figure is read from the constant the code keeps, the backend's published ones included, so the notice states the bound. */
 export default function PrivacyNoticePage() {
   const { firstLayer, administration, erasure, retention, rights } = words;
   const sections: ReadonlyArray<ProseSection> = [
     {
       heading: firstLayer.heading,
-      blocks: [{ kind: "list", items: [...firstLayer.items.map((item) => [item]), firstLayer.contact(MAIL)] }],
+      blocks: [{ kind: "list", items: [...firstLayer.items.map((item) => [item]), firstLayer.contact(KONTAKT_LINK)] }],
     },
     { heading: words.basis.heading, blocks: [paragraph(words.basis.text)] },
     {
@@ -77,33 +69,16 @@ export default function PrivacyNoticePage() {
       blocks: [
         paragraph(words.account.signIn(CODE_VALIDITY_MINUTES)),
         paragraph(words.account.sessions(PERSON_IDLE_DAYS, PERSON_WINDOW_DAYS, SESSION_EXPIRES_IN_DAYS)),
-        paragraph(words.account.changes(ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD.days)),
+        paragraph(words.account.changes(ADDRESS_CHANGE_VALID_HOURS)),
         paragraph(words.account.erasure),
         paragraph(words.account.ban),
       ],
     },
     // Its own section, so the contents fold lists it: what holds only for administrators, the passkey among it.
-    {
-      heading: administration.heading,
-      blocks: [
-        paragraph(administration.signIn(ADMIN_IDLE_HOURS, ADMIN_WINDOW_HOURS)),
-        paragraph(administration.passkey.lead),
-        { kind: "list", items: administration.passkey.items.map((item) => [item]) },
-        paragraph(administration.passkey.never),
-        paragraph(administration.address(HOLDER_WAIT.administration, HOLDER_WAIT.owner)),
-        paragraph(administration.grants(HOLDER_WAIT.administration, HOLDER_WAIT.owner)),
-        paragraph(administration.undo),
-        paragraph(administration.erasure),
-      ],
-    },
+    { heading: administration.heading, blocks: [paragraph(administration.text)] },
     {
       heading: words.mail.heading,
-      blocks: [
-        paragraph(words.mail.senders(SENDER_ADDRESSES.signIn, SENDER_ADDRESSES.league)),
-        paragraph(words.mail.forwarding),
-        paragraph(words.mail.whatsapp),
-        paragraph(words.mail.meta),
-      ],
+      blocks: [paragraph(words.mail.resend), paragraph(words.mail.forwarding), paragraph(words.mail.whatsapp), paragraph(words.mail.meta)],
     },
     {
       heading: words.published.heading,
@@ -145,12 +120,9 @@ export default function PrivacyNoticePage() {
                     typeof row.period === "string"
                       ? row.period
                       : row.period({
-                          bewerbungDays: CONFIRMATION_DEADLINE_DAYS,
-                          registrierungDays: CONFIRMATION_DEADLINE_DAYS,
-                          declinedDays: CONFIRMATION_DEADLINE_DAYS,
-                          schiedsrichterDays: CONFIRMATION_DEADLINE_DAYS,
+                          confirmationDays: CONFIRMATION_DEADLINE_DAYS,
                           addressChangeLinkHours: ADDRESS_CHANGE_VALID_HOURS,
-                          code: { minutes: CODE_VALIDITY_MINUTES, mailHours: CODE_MAIL_WINDOW_HOURS, failureHours: CODE_FAILURE_WINDOW_HOURS },
+                          code: { minutes: CODE_VALIDITY_MINUTES, mailHours: CODE_MAIL_WINDOW_HOURS },
                           sessionDays: SESSION_EXPIRES_IN_DAYS,
                           banSaisons: BAN_DURATION_SAISONS,
                           addressChangeRetentionDays: ADDRESS_CHANGE_RETENTION_DAYS,
@@ -176,14 +148,14 @@ export default function PrivacyNoticePage() {
           kind: "list",
           items: erasure.remains(DELIVERY_DEADLINE_DAYS, MAILBOX_ANCHOR_RETENTION_HOURS, OUTBOX_RETENTION_DAYS).map((item) => [item]),
         },
-        paragraph(erasure.notices),
+        paragraph(erasure.remainsBounded),
         paragraph(erasure.log(ACTION_LOG_RETENTION_YEARS)),
       ],
     },
     {
       heading: rights.heading,
       blocks: [
-        paragraph(...rights.text(MAIL)),
+        paragraph(...rights.text(KONTAKT_LINK)),
         { kind: "callout", callout: { tone: "info", title: rights.objection.title, text: rights.objection.text } },
         paragraph(rights.closing),
       ],

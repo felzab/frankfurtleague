@@ -1,7 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { FLSpielerPosition, FLSpielerRolle } from "@/core/generated/client/types";
 
-import { orderStufen } from "./constants";
+import { orderStufen } from "./spielerName";
 
 import type { FLSpielerStufe } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";

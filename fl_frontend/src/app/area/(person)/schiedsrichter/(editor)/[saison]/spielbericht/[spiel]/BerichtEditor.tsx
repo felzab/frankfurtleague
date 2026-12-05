@@ -3,7 +3,7 @@
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { FLCardColour } from "@/core/generated/client/types";
-import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { CardMark } from "@/kit/CardMark";
 import { Checkbox } from "@/kit/Checkbox";
 import { Segmented } from "@/kit/ChoiceButtons";
@@ -16,7 +16,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { counted, requiredOf, UNKNOWN_PLAYER, wholeOnFirstSave } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
@@ -31,29 +31,22 @@ import type { EditorRecord, EditorSave } from "@/kit/useEditor";
 import type { Route } from "next";
 import type { BerichtValues, Card, Goal } from "./berichtValues";
 
-/** The cells of the fields a goal's row and a card's hold alike. */
 type Cells = RowCells<Pick<Goal, "side" | "spieler_id" | "minute">>;
 
 const WORDS = AREA_COPY.schiedsrichter.spielbericht;
 const SPIEL = COPY.spielplan;
 const MINUTE_UNIT = COPY.shared.unit.minute;
 
-/**
- * A side of the fixture: its club's name, which the score's row and the no-show's entry carry, and its Kürzel, `null`
- * on a knockout slot no club fills yet, whose segment then carries its place's name.
- */
+/** `plaque` is `null` on a knockout slot no club fills yet, whose segment then carries its place's name. */
 type Side = { name: Words; plaque: RecordText | null };
 
-const UNKNOWN: Option = { id: UNKNOWN_PLAYER, label: COPY.shared.nobody };
+const UNKNOWN: Option = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
 /**
- * The referee's match report: the Ergebnis box, the goals counted from the goals entered and a shoot-out's pair on a
- * level knockout score, with the Sonderereignis under them; the goals, a row each; the cards, a row each, its colour
- * by the kit's card mark; and the remarks. Saved whole from the editor's bar, the first save with every field the form
- * opened at. A no-show takes neither score nor goal, and its Sonderereignis says the result follows from it, as the
- * match editor's result switch does. The report is a proposal: the result stays the administrator's to save.
+ * The report is a proposal, the result staying the administrator's to save; a no-show takes neither score nor goal,
+ * its result following from the Sonderereignis.
  */
 export function BerichtEditor({
   title,
@@ -80,7 +73,6 @@ export function BerichtEditor({
   sides: Readonly<Record<FLSpielSide, Side>>;
   /** Each side's pupils to pick from, its squad's and any a stored row names beside them, each by number and name. */
   kader: Readonly<Record<FLSpielSide, readonly Option[]>>;
-  /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   /** An own goal's toggle, the server catalogue's word for it. */
   eigentor: Copy;
@@ -89,20 +81,20 @@ export function BerichtEditor({
   /** The match's public page, where the public may read its season: the strip's way there. */
   spielPage?: Route;
 }) {
-  const editor = useEditor(record, (sent) => save(wholeOnFirstSave(record.values, sent)));
+  const editor = useEditor(record, save);
   const { draft, set } = editor;
 
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   const noShow = isNoShow(sonderereignis);
-  const goals = counted(draft.scorers);
-  const shootOut = !noShow && admitsShootOut(phase, { tore: goals.team1 }, { tore: goals.team2 }, sonderereignis);
-  const shootOutTyped = draft.shootOut1 !== "" || draft.shootOut2 !== "";
+  const tore = counted(draft.scorers);
+  const elfmeterschiessen = !noShow && admitsElfmeterschiessen(phase, { tore: tore.team1 }, { tore: tore.team2 }, sonderereignis);
+  const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
 
   /** What the counted goals decide, after a shoot-out with its goals added; nothing while a shoot-out figure is missing. */
   const outcome = (): ScoreOutcome | null => {
-    if (shootOut && (draft.shootOut1 === "" || draft.shootOut2 === "")) return null;
-    const added = shootOut ? { team1: Number(draft.shootOut1), team2: Number(draft.shootOut2) } : null;
-    return scoreOutcome(goals, added, [sides.team1.name, sides.team2.name]);
+    if (elfmeterschiessen && (draft.elfmeterschiessen1 === "" || draft.elfmeterschiessen2 === "")) return null;
+    const added = elfmeterschiessen ? { team1: Number(draft.elfmeterschiessen1), team2: Number(draft.elfmeterschiessen2) } : null;
+    return scoreOutcome(tore, added, [sides.team1.name, sides.team2.name]);
   };
 
   // A side drawn as its club's Kürzel is heard by the club's name.
@@ -128,7 +120,7 @@ export function BerichtEditor({
         name={name}
         choices={choices}
         value={row.side}
-        onChange={(side) => change({ side: side as FLSpielSide, spieler_id: null })}
+        onChange={(side) => change({ side, spieler_id: null })}
       />
     ),
   };
@@ -149,7 +141,7 @@ export function BerichtEditor({
     ),
   };
   /** A row's player, from its side's squad, the list opening on „Anonym“, a player nobody can name. */
-  const playerCell: Cells["main"] = {
+  const spielerCell: Cells["main"] = {
     field: "spieler_id",
     label: COPY.shared.spieler,
     control: ({ row, name, label, change }) => (
@@ -188,21 +180,21 @@ export function BerichtEditor({
               {!noShow && (
                 <ScoreRows
                   sides={[sides.team1, sides.team2]}
-                  tore={{ label: COPY.shared.tore, counted: [goals.team1, goals.team2] }}
+                  tore={{ label: COPY.shared.tore, counted: [tore.team1, tore.team2] }}
                   // By itself on level knockout goals, and optional: left empty, the report proposes no winner.
-                  shootOut={
-                    shootOut
+                  elfmeterschiessen={
+                    elfmeterschiessen
                       ? {
                           label: SPIEL.elfmeterschiessen,
                           head: COPY.shared.afterElfmeterschiessen,
-                          names: ["shootOut1", "shootOut2"],
-                          values: [draft.shootOut1, draft.shootOut2],
-                          onChange: (side, value) => set(side === 0 ? "shootOut1" : "shootOut2", value),
+                          names: ["elfmeterschiessen1", "elfmeterschiessen2"],
+                          values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
+                          onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
                         }
                       : null
                   }
                   outcome={outcome()}
-                  {...(shootOut && !shootOutTyped ? { consequence: SPIEL.shootOutMissing } : {})}
+                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: SPIEL.elfmeterschiessenMissing } : {})}
                 />
               )}
               {!noShow && <SectionRule />}
@@ -212,7 +204,7 @@ export function BerichtEditor({
                 options={sonderereignisse}
                 value={draft.sonderereignis}
                 // A no-show's result is the league's award, which no goal decides.
-                {...(noShow ? { description: SPIEL.byEvent } : {})}
+                {...(noShow ? { description: SPIEL.bySonderereignis } : {})}
                 // „Keines“ is the entry `""`, a chosen key: only `null`, no entry at all, is dropped.
                 onChange={(id) => {
                   if (id !== null) set("sonderereignis", id);
@@ -241,7 +233,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     beside: {
                       field: "eigentor",
                       label: eigentor,
@@ -278,7 +270,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     // The goals' „Eigentor“ room, so a card's player field ends where a goal's does.
                     room: eigentor,
                     below: {
@@ -291,7 +283,7 @@ export function BerichtEditor({
                           name={name}
                           choices={COLOURS}
                           value={row.colour}
-                          onChange={(colour) => change({ colour: colour as FLCardColour })}
+                          onChange={(colour) => change({ colour })}
                         />
                       ),
                     },

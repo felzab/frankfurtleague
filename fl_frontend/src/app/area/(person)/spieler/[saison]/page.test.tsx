@@ -10,13 +10,10 @@ import { signedInRequest } from "@/test-support/session";
 
 import type { FLSpielerSaisonSelfResponse, FLSpielerSaisonSelfSpiel } from "@/core/generated/client/types";
 
-/** The pupil's own season as the backend holds it, which each case sets. */
 const own = { read: null as FLSpielerSaisonSelfResponse | null };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
 
-// The page's three reads: the seasons the pupil's squad rows stand in, the public frame, which holds 2027, and the
-// pupil's own season of the address. Any other read, another season's among them, fails the case.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/spieler/self/saisons") return { saisons: [SAISON_2027] };
@@ -24,7 +21,6 @@ serveBackend(({ method, path }) => {
   if (path === "/spieler/self/saisons/2027") return own.read ?? undefined;
   return undefined;
 });
-// A pupil, signed in by a typed code.
 signedInRequest({ email: "pia@example.org", records: { spieler: { spieler_id: "64b0000000000000000000ee" } } });
 const { default: SpielerOverviewPage } = await import("./page");
 
@@ -53,7 +49,6 @@ const SPIEL: FLSpielerSaisonSelfSpiel = {
   time: "18:00",
 };
 
-/** The page as it lands for a pupil whose squad row of 2027 was deregistered on `inactive_since`. */
 async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfSpiel = SPIEL) {
   own.read = {
     saison_id: "2027",
@@ -87,11 +82,11 @@ describe("a pupil's own season", () => {
   it("shows a deregistered pupil their exit after the club and no place in a line-up", async () => {
     const page = await landed("2027-03-01");
     expect(page).toContain(COPY.kader.deregistered);
-    expect(page).not.toContain(AREA_COPY.spieler.lineupPlace.starts);
+    expect(page).not.toContain(AREA_COPY.spieler.aufstellungPlace.starts);
 
     // The same page for a pupil in the squad: one reading every pupil as deregistered passes the half above.
     const inKader = await landed(null);
     expect(inKader).not.toContain(COPY.kader.deregistered);
-    expect(inKader).toContain(AREA_COPY.spieler.lineupPlace.starts);
+    expect(inKader).toContain(AREA_COPY.spieler.aufstellungPlace.starts);
   });
 });

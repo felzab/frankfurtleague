@@ -3,9 +3,9 @@ import { dayOf, formatDateWithWeekdayAndYear, formatTime, timeOf } from "@/core/
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spieltagLabel } from "@/features/spieltage/utils";
+import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 
-import { isNoShow } from "./result";
+import { isNoShow } from "./ergebnis";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Pair } from "@/core/format";
@@ -24,12 +24,8 @@ import type { PageTitle } from "@/kit/RailFrame";
 import type { SpielHeadProps } from "@/kit/SpielHead";
 import type { SpielRowProps, SpielSide } from "@/kit/SpielRow";
 import type { Outcome } from "@/kit/Timeline";
-import type { Route } from "next";
 
-/**
- * A match's two sides, each a club or, while the draw has not settled it, where it comes from. This and the two picks
- * below take the public read's match and the admin read's alike.
- */
+/** A match's two sides, each a club or, while the draw has not settled it, where it comes from. */
 type Sides = Pick<FLSpielJoined, "team1" | "team2" | "team1_quelle" | "team2_quelle">;
 
 /** What a match's result is read from. */
@@ -39,21 +35,20 @@ type Played = Pick<FLSpielJoined, "ergebnis" | "elfmeterschiessen" | "team1" | "
 type Listed = Sides & Played & Pick<FLSpielJoined, "id" | "saison_id" | "for_third_place" | "date" | "time" | "sonderereignis">;
 
 /** A match's matchday as the page reads serve it beside the match: its `position`, and its phase's count of matchdays. */
-type Matchday = Pick<FLSpielPageResponse, "spieltag_position" | "count_spieltage_in_phase">;
+type Spieltag = Pick<FLSpielPageResponse, "spieltag_position" | "count_spieltage_in_phase">;
 
 /**
- * What a matchday is called where the page names a single one: as the Spielplan's tabs name it (`spieltagLabel`),
- * a knockout round spread over several matchdays numbered among them, and the third-place match by its own name.
+ * What a matchday is called where the page names a single one: as the Spielplan's tabs name it, a knockout round
+ * spread over several matchdays numbered among them, and the third-place match by its own name.
  */
-export function matchdayOf(spiel: Pick<FLSpielJoined, "saison_phase" | "for_third_place">, matchday: Matchday): Copy {
-  if (spiel.for_third_place) return SERVER_COPY.season.thirdPlace;
-  return spieltagLabel({ phase: spiel.saison_phase, ordinal: matchday.spieltag_position, countInPhase: matchday.count_spieltage_in_phase });
+export function spieltagOf(spiel: Pick<FLSpielJoined, "saison_phase" | "for_third_place">, spieltag: Spieltag): Copy {
+  if (spiel.for_third_place) return SERVER_COPY.saison.platz3;
+  return spieltagLabel({ phase: spiel.saison_phase, ordinal: spieltag.spieltag_position, countInPhase: spieltag.count_spieltage_in_phase });
 }
 
 /**
- * A played match's goals, the first side's first, as each side carries them: the backend writes
- * `ergebnis` from these and reads it only as the mark that the match was played. A hand edit holding
- * `ergebnis` without both sides' goals shows no result, as the bracket counts none.
+ * A played match's goals as each side carries them, since the backend writes `ergebnis` from these and reads it only as
+ * the mark that the match was played, so a hand edit holding it without both sides' goals shows none.
  */
 function toreOf(spiel: Played): Pair | null {
   const team1 = spiel.team1?.tore ?? null;
@@ -62,9 +57,8 @@ function toreOf(spiel: Played): Pair | null {
 }
 
 /**
- * How a match went for one of its clubs, as the Tabelle counts it: won, drawn or lost by its goals, a shoot-out
- * deciding nothing there, and `none` while it has no result, as a match called off or struck out never has, the
- * backend refusing one on either (`state_ergebnis_on_a_non_event`).
+ * How a match went for one of its clubs as the Tabelle counts it, by its goals with a shoot-out deciding nothing, and
+ * `none` while it has no result, as a match called off or struck out never has.
  */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {
   const tore = toreOf(spiel);
@@ -100,10 +94,19 @@ function sideOf(team: FLSpielTeamFieldJoined | null, quelle: FLSpielQuelle | nul
 const sideName = (name: string | null): Words => (name === null ? COPY.spielplan.quelle.open : { record: name });
 
 /** A match by its two sides, as every page about one match is titled, its tab and a row leading to it alike. */
-export const matchName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
+export const spielName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
 
-/** The strip's title of a page about one match, named as `matchName` names it. */
-export const matchTitle = (team1: string | null, team2: string | null): PageTitle => ({
+/**
+ * A match as the administration names it: by its two clubs, else by its number while a side is open, in the words the
+ * administration's catalogue hands in, since a module a visitor's page reads may not import it.
+ */
+export const adminSpielName = (
+  { team1, team2, spiel_nr }: Pick<FLSpielJoined, "team1" | "team2" | "spiel_nr">,
+  numbered: (nr: number) => Copy,
+): Copy => (team1 === null || team2 === null ? numbered(spiel_nr) : spielName(team1.name, team2.name));
+
+/** The strip's title of a page about one match, named as `spielName` names it. */
+export const spielTitle = (team1: string | null, team2: string | null): PageTitle => ({
   route: "spiel",
   team1: sideName(team1),
   team2: sideName(team2),
@@ -120,7 +123,7 @@ function namesOf(spiel: Sides): Names {
   return { team1: team1.name, team2: team2.name };
 }
 
-function resultOf(spiel: Played): Pick<SpielRowProps, "result"> {
+function ergebnisOf(spiel: Played): Pick<SpielRowProps, "result"> {
   const tore = toreOf(spiel);
   if (tore === null) return {};
   return { result: { tore, ...(spiel.elfmeterschiessen === null ? {} : { elfmeterschiessen: spiel.elfmeterschiessen }) } };
@@ -129,35 +132,36 @@ function resultOf(spiel: Played): Pick<SpielRowProps, "result"> {
 export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time">): Copy => COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
 
 /**
- * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else the
- * event that leaves it none, else that none is stored yet. A fact about the record, never its unsaved changes.
+ * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none
+ * is stored yet; an event that leaves it none adds nothing, since the editor's chip names it.
  */
 export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "time" | "sonderereignis">): Copy {
   const { team1, team2 } = sidesOf(spiel);
   const tore = toreOf(spiel);
-  const result = tore === null ? (eventOf(spiel)?.title ?? COPY.spielplan.noResult) : COPY.spielplan.score(tore, spiel.elfmeterschiessen);
+  const result =
+    tore !== null ? COPY.spielplan.score(tore, spiel.elfmeterschiessen) : spiel.sonderereignis === null ? COPY.spielplan.noErgebnis : null;
   return COPY.spielplan.preview(COPY.page.spiel(team1.name, team2.name), whenOf(spiel), result);
 }
 
 /**
- * What befell a match as its chip, the one every block drawing a match takes: the event's word in the danger hue. A
- * no-show's chip leaves the club to the struck side and says it to a screen reader, which hears no strike.
+ * What befell a match as its chip in the danger hue, a no-show's leaving the club to the struck side and saying it to a
+ * screen reader, which hears no strike.
  */
-function eventChip(sonderereignis: FLSonderereignis, names: Names): ChipProps {
+function sonderereignisChip(sonderereignis: FLSonderereignis, names: Names): ChipProps {
   const label = sonderereignisOf(sonderereignis, names);
   return isNoShow(sonderereignis)
     ? { tone: "danger", label: COPY.spielplan.sonderereignis.nichtantretenChip, spoken: label }
     : { tone: "danger", label };
 }
 
-export const eventChipOf = (sonderereignis: FLSonderereignis, team1: string | null, team2: string | null): ChipProps =>
-  eventChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
+export const sonderereignisChipOf = (sonderereignis: FLSonderereignis, team1: string | null, team2: string | null): ChipProps =>
+  sonderereignisChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
 
 /** What befell a match, as every list shows it: the event's chip over a muted row, the side that did not turn up struck. */
 function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<SpielRowProps, "chip" | "muted" | "absent"> {
   const { sonderereignis } = spiel;
   if (sonderereignis === null) return {};
-  const chip = eventChip(sonderereignis, namesOf(spiel));
+  const chip = sonderereignisChip(sonderereignis, namesOf(spiel));
   if (!isNoShow(sonderereignis)) return { chip, muted: true };
   return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
 }
@@ -167,7 +171,7 @@ function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<Sp
  * asked about its date, have not both confirmed it.
  */
 export function adminSpielChipOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ansetzung_confirmed">): ChipProps | undefined {
-  if (spiel.sonderereignis !== null) return eventChip(spiel.sonderereignis, namesOf(spiel));
+  if (spiel.sonderereignis !== null) return sonderereignisChip(spiel.sonderereignis, namesOf(spiel));
   return spiel.ansetzung_confirmed === false ? { tone: "warn", label: COPY.spielplan.provisional } : undefined;
 }
 
@@ -177,34 +181,46 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
     ...(linked ? { href: ROUTES.spiel.path(spiel.saison_id, spiel.id) } : {}),
     when,
     ...sidesOf(spiel),
-    ...resultOf(spiel),
+    ...ergebnisOf(spiel),
     ...befellOf(spiel),
   };
 }
 
 /**
- * A match as a row or a card of a match list, which opens as the pop-up over the page. The third-place match says
- * so before its date, the one line every form of the row shows: such a list sets no head of its own over the match,
- * and a matchday's tab holds the final beside it.
+ * A match as a row of a matchday's list, the third-place match saying so before its date, since the final's tab holds it
+ * beside the final.
  */
-export function matchRowOf(spiel: Listed): SpielRowProps & { id: string } {
+export function spielRowOf(spiel: Listed): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
-  return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.season.labelled(SERVER_COPY.season.thirdPlace, when) : when);
+  return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.saison.labelled(SERVER_COPY.saison.platz3, when) : when);
 }
 
 /**
- * A match under its own matchday's head, as a list giving every match one shows it. The head names the third-place
- * match, so its row's date line names the day alone. `linked` false where the public may not read the season, whose
- * match pages answer not found: the row then leads nowhere.
+ * A match as a row of a flat list, which no matchday's head stands over: a knockout match names its round before its
+ * date, the third-place match by its own name, and a group match names none.
  */
-export function headedMatchOf(
-  spiel: Listed & Pick<FLSpielJoined, "saison_phase"> & Matchday,
+export function flatSpielRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
+  const when = whenOf(spiel);
+  const round = spiel.for_third_place
+    ? SERVER_COPY.saison.platz3
+    : spiel.saison_phase === "gruppenphase"
+      ? null
+      : COPY.shared.phase[spiel.saison_phase];
+  return rowOf(spiel, round === null ? when : SERVER_COPY.saison.labelled(round, when));
+}
+
+/**
+ * A match under its own matchday's head, which names the third-place match; `linked` false where the public may not read
+ * the season, whose match pages answer not found.
+ */
+export function headedSpielOf(
+  spiel: Listed & Pick<FLSpielJoined, "saison_phase"> & Spieltag,
   linked = true,
 ): {
   head: Copy;
   spiel: SpielRowProps & { id: string };
 } {
-  return { head: matchdayOf(spiel, spiel), spiel: rowOf(spiel, whenOf(spiel), linked) };
+  return { head: spieltagOf(spiel, spiel), spiel: rowOf(spiel, whenOf(spiel), linked) };
 }
 
 /**
@@ -213,23 +229,22 @@ export function headedMatchOf(
  */
 function standingOf(spiel: FLSpielJoined, team: FLSpielTeamFieldJoined | null, standing: FLSpielSideStanding | null, round: Copy) {
   if (team === null) return undefined;
-  if (spiel.saison_phase !== "gruppenphase") return { text: round, href: `${ROUTES.kORunde.path(spiel.saison_id)}#${spiel.id}` as Route };
+  if (spiel.saison_phase !== "gruppenphase") return { text: round, href: `${ROUTES.kORunde.path(spiel.saison_id)}#${spiel.id}` };
   if (standing === null) return undefined;
   return {
-    text: SERVER_COPY.season.standing(standing.platz, standing.gruppe),
-    href: `${ROUTES.tabelle.path(spiel.saison_id)}#${team.team_id}` as Route,
+    text: SERVER_COPY.saison.standing(standing.platz, standing.gruppe),
+    href: `${ROUTES.tabelle.path(spiel.saison_id)}#${team.team_id}`,
   };
 }
 
 /**
- * The match's head, as its pop-up and its page show it: the matchday over the pairing and its score, each club's
- * name a link to its page and under it where it stands, a link to that place; the side that did not turn up struck, as
- * every list's row strikes it, the box under the head naming the event.
+ * The match's head, as its pop-up and its page show it: the matchday over the pairing and its score, each club linked to
+ * its page with where it stands under it, and the side that did not turn up struck.
  */
-export function headOf(spiel: FLSpielJoined, matchday: Matchday, standings: FLSpielSideStandings): SpielHeadProps {
+export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSpielSideStandings): SpielHeadProps {
   const { team1, team2 } = sidesOf(spiel);
   const { absent } = befellOf(spiel);
-  const eyebrow = matchdayOf(spiel, matchday);
+  const eyebrow = spieltagOf(spiel, spieltag);
   const side = (shown: SpielSide, team: FLSpielTeamFieldJoined | null, standing: FLSpielSideStanding | null) => ({
     ...shown,
     ...(team === null ? {} : { href: ROUTES.team.path(spiel.saison_id, team.team_id) }),
@@ -239,7 +254,7 @@ export function headOf(spiel: FLSpielJoined, matchday: Matchday, standings: FLSp
     eyebrow,
     team1: side(team1, spiel.team1, standings.team1),
     team2: side(team2, spiel.team2, standings.team2),
-    ...resultOf(spiel),
+    ...ergebnisOf(spiel),
     ...(absent === undefined ? {} : { absent }),
   };
 }
@@ -248,15 +263,14 @@ export function headOf(spiel: FLSpielJoined, matchday: Matchday, standings: FLSp
  * Who referees the match as the public read serves it: the name where it is published, „anonym“ where the booking is
  * served without one, and a dash where none is served.
  */
-export function refereeOf(spiel: Pick<FLSpielJoined, "schiedsrichter">): Words {
+export function schiedsrichterOf(spiel: Pick<FLSpielJoined, "schiedsrichter">): Words {
   if (spiel.schiedsrichter === null) return COPY.shared.noValue;
   return spiel.schiedsrichter.name === null ? COPY.shared.anonymous : { record: spiel.schiedsrichter.name };
 }
 
 /**
- * The pop-up's four facts under its head, each led by its glyph, an absent one a dash: when the match is played, who
- * referees it and where, in the order of the match page's tiles, whose last tile is the wide one a venue's name needs.
- * The matchday stands in the head and the result in its score, so neither is repeated here.
+ * The pop-up's four facts under its head in the order of the match page's tiles, an absent one a dash, the matchday and
+ * the result being the head's.
  */
 export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
   const { fact } = COPY.spielplan;
@@ -266,7 +280,7 @@ export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
   return [
     { label: fact.date, glyph: "calendar", value: day === null ? noValue : { record: formatDateWithWeekdayAndYear(day) }, figures: true },
     { label: fact.time, glyph: "time", value: time === null ? noValue : { record: formatTime(time) }, figures: true },
-    { label: fact.schiedsrichter, glyph: "schiedsrichter", value: refereeOf(spiel) },
+    { label: fact.schiedsrichter, glyph: "schiedsrichter", value: schiedsrichterOf(spiel) },
     spiel.spielort === null
       ? { label: fact.spielort, glyph: "spielorte", value: noValue }
       : {
@@ -291,19 +305,20 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 }
 
 /**
- * What befell the match, for the callout under its head: what happened, and under it what that means for the
- * result; `null` where the match is simply played. A no-show's consequence names the side that turned up.
+ * What befell the match and what that means for its result, for the callout under its head, `null` where it is simply
+ * played, a no-show naming no consequence since its awarded score stands above it.
  */
-export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text: Copy } | null {
+export function sonderereignisCalloutOf(
+  spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">,
+): { title: Copy; text?: Copy } | null {
   const sonderereignis = spiel.sonderereignis;
   if (sonderereignis === null) return null;
   const title = sonderereignisOf(sonderereignis, namesOf(spiel));
   const { consequence } = COPY.spielplan.sonderereignis;
   switch (sonderereignis) {
     case "nichtantreten_team1":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team2.name) };
     case "nichtantreten_team2":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team1.name) };
+      return { title };
     case "abgebrochen":
       return { title, text: spiel.ergebnis === null ? consequence.abgebrochenOpen : consequence.abgebrochenScored };
     case "ausgefallen":

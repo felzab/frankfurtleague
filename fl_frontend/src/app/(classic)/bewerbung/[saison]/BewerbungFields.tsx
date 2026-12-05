@@ -6,10 +6,10 @@ import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { trikotFarbeOptions } from "@/core/trikotFarben";
 import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -28,7 +28,6 @@ const SCHULFORMEN = Object.keys(team.schulformOption) as FLSchulform[];
 /** What a typed box takes, so its text outlasts its box's going, as a seat a press covers or a switch folds away. */
 type Box = (name: string) => { name: string; defaultValue?: string; onChange: (value: string) => void };
 
-/** The new school's own fields, revealed by the switch: what an acceptance would create the club from. */
 function NewSchool({ box }: { box: Box }) {
   const schulform = box("schule.schulform");
   return (
@@ -66,7 +65,7 @@ function NewSchool({ box }: { box: Box }) {
   );
 }
 
-/** One person's four boxes; the seat's age floor stands under the first, as what a reader meets before naming anybody. */
+/** The seat's age floor stands under the first box, so a reader meets it before naming anybody. */
 function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; box: Box }) {
   const path = (name: string) => box(`kontakte.${seat}.${name}`);
   return (
@@ -97,23 +96,17 @@ function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; b
   );
 }
 
-/**
- * The application's five boxes: the school, one per seat with the Trainer first, the team. A box posts under its
- * dotted name. A colour a club of the season wears stands listed, muted and closed. A person holding two seats clears
- * the higher floor, which the Trainer's box says once the second seat is chosen.
- */
 export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerbungSchuleOption[]; taken: readonly FLTrikotFarbe[] }) {
   const [hasTyped, setHasTyped] = useState(false);
   const [switchedOn, setSwitchedOn] = useState(false);
   // The picker's pick, held here because the picker shows none while the switch is on and gives it back once it is off.
   const [picked, setPicked] = useState<string | null>(null);
-  // `""` for „Keine weitere Rolle“, the select's first entry.
   const [trainerAlso, setTrainerAlso] = useState("");
   // Written as it is typed and read when a box comes back, so no render follows a keystroke.
   const [typed] = useState(() => new Map<string, string>());
   const coveredLine = useId();
 
-  // A long form, entered once, by somebody who has it saved nowhere else. The answer replaces this form, ending the warning.
+  // A long form, entered once by somebody who has it saved nowhere else; the answer replaces the form, ending the warning.
   useUnsavedChangesWarning(hasTyped);
 
   const box: Box = (name) => ({
@@ -125,7 +118,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
     },
   });
 
-  // With no club to pick, the new school is the one answer.
   const isListed = schulen.length > 0;
   const isNewSchool = switchedOn || !isListed;
   const schools: Option[] = schulen.map(({ id, name }) => ({ id, label: { record: name } }));
@@ -135,12 +127,10 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
       <Section title={COPY.shared.facts.school}>
         {isListed && (
           <>
-            {/* Drawn while the switch is on, so the switch never moves under the finger, but dimmed, empty and posting
-                no name: the new school is the answer then, and a box posting none takes no rule. While it is the
-                answer its lane's rule requires it. */}
+            {/* Drawn while the switch is on, so the switch never moves under the finger, but dimmed and posting no name,
+                so its lane's rule requires it only while it is the answer. */}
             <ComboBox
               label={COPY.shared.facts.school}
-              description={bewerbung.schoolDescription}
               name={switchedOn ? undefined : "team_id"}
               isDisabled={switchedOn}
               options={schools}
@@ -170,13 +160,14 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           key={seat}
           title={team.seatName[seat]}>
           {seat === trainerAlso ? (
-            <ConsentLine
+            <EinwilligungLine
               id={coveredLine}
               line={[bewerbung.seatCovered]}
             />
           ) : (
             <SeatBoxes
               seat={seat}
+              // A person holding two seats clears the higher floor.
               floor={seat === "trainer" && trainerAlso === "" ? BEWERBUNG_MIN_AGE : SIGNATORY_MIN_AGE}
               box={box}
             />
@@ -184,7 +175,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           {seat === "trainer" && (
             <Select
               label={team.trainerAlso.label}
-              description={team.trainerAlso.description}
               name="kontakte.trainer_is_also"
               value={trainerAlso}
               onChange={(value) => setTrainerAlso(value ?? "")}

@@ -1221,30 +1221,6 @@ export interface FLAustrittPayload {
   type: FLAustrittType;
 }
 
-export interface FLSpielRecipientTeam {
-  kind: "team";
-  /** @minLength 1 */
-  name: string;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  team_id: string;
-}
-
-export interface FLSpielRecipientSchiedsrichter {
-  kind: "schiedsrichter";
-  /** @minLength 1 */
-  name: string;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  schiedsrichter_id: string;
-}
-
-/**
- * Whom an exit of the club mails, by the day it reaches them from: an exit dated on or before `date` mails them.
- */
-export interface FLAustrittRecipients {
-  date: string | null;
-  recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
-}
-
 export type FLAuthFactor = (typeof FLAuthFactor)[keyof typeof FLAuthFactor];
 
 export const FLAuthFactor = {
@@ -1764,7 +1740,6 @@ export interface FLBewerbungListRow {
   id: string;
   name: string;
   new_school: boolean;
-  people: number;
   seats_confirmed: number;
   shorthand: string | null;
   status: FLBewerbungStatus;
@@ -3210,13 +3185,8 @@ export interface FLSpielbestaetigungAppointment {
 
 /**
  * A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.
- *
- * `adoption_recipients` are the parties an adoption mails and `discard_recipients` the club a discard mails, each by the
- * name its own record holds.
  */
 export interface FLOverviewVorschlagRow {
-  adoption_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
-  discard_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
   kind: FLOverviewVorschlagRowKind;
   spiel: FLSpielJoinedAdmin;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -3498,13 +3468,11 @@ export interface FLPatchSpielDataPayload {
  * The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
- * this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results, and `recipients`, on a
- * `dry_run` alone, every party the change would mail.
+ * this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
   advanced_to: number[];
-  recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[] | null;
   /** @items.exclusiveMinimum 0 */
   released_sides: number[];
   version: number;
@@ -4635,14 +4603,9 @@ export const FLSpielbestaetigungState = {
 } as const;
 
 /**
- * A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.
- *
- * `adoption_recipients` are those the Spielbestätigung pass tells of the move and `discard_recipients` the club the discard
- * tells the date stands, each by the name its own record holds.
+ * A club's decline proposing another date and hour, neither adopted nor discarded.
  */
 export interface FLSpielbestaetigungEditorVorschlag {
-  adoption_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
-  discard_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
   vorschlag: FLSpielbestaetigungAppointment;
 }
 
@@ -5391,7 +5354,6 @@ export interface FLTeamSaisonFacts {
  * What the team editor shows in one read: the club, its row of the season, and what each of its acts would meet.
  */
 export interface FLTeamSaisonAdminResponse {
-  austritt_recipients: FLAustrittRecipients[];
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
   link: FLTeamLinkState | null;

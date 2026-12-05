@@ -10,13 +10,10 @@ import type { FLSchiedsrichterSpiel } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
-/** The games the backend holds for the referee in 2027, which each case sets. */
 const held = { spiele: [] as FLSchiedsrichterSpiel[] };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
 
-// The page's three reads: the seasons the referee's bookings stand in, the public frame naming the running season, and
-// the referee's games of the address's season. Any other read, another season's games among them, fails the case.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/schiedsrichter/self/saisons") return { saisons: [SAISON_2027] };
@@ -26,7 +23,7 @@ serveBackend(({ method, path }) => {
 });
 // A referee, signed in by a typed code.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
-const { SchiedsrichterOverview } = await import("../SchiedsrichterOverview");
+const { SchiedsrichterOverview } = await import("./SchiedsrichterOverview");
 
 const side = (name: string, team_id: string) => ({ team_id, name, shorthand: name.slice(0, 3).toUpperCase(), tore: null });
 
@@ -66,10 +63,6 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
 type OpenRow = { acts?: ReactElement<{ id: string }> };
 type ListedRow = { id: string; href?: string; chip?: ChipProps };
 
-/**
- * What the page draws for these games: the „Termine“ card's rows, the bookings to answer, and the games under their
- * matchdays, read off the elements the page hands its template.
- */
 async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ open: readonly OpenRow[]; listed: readonly ListedRow[] }> {
   held.spiele = [...spiele];
   type Drawn = [ReactElement<{ rows: OpenRow[] }>, ReactElement<{ groups?: ReadonlyArray<{ spiel: ListedRow }> }>];
@@ -114,9 +107,8 @@ describe("a game's answers", () => {
   });
 });
 
-/* One match, one word: the Spielplan names the event, so a list naming it otherwise reads as a second thing that
-   happened. Read by its booking alone, a called-off game draws nothing, and a no-show asks the referee for a
-   Spielbericht of a game nobody played. */
+/* One match, one word: a list naming the event otherwise reads as a second thing that happened, and read by its booking
+   alone, a called-off game draws nothing and a no-show asks for a report of a game nobody played. */
 describe("a game something befell", () => {
   it("carries the event's own chip, as the Spielplan's row does, whatever the booking says", async () => {
     const { listed } = await drawnOf(
@@ -146,9 +138,8 @@ describe("a game a club's exit took the booking off", () => {
   });
 });
 
-/* A game owing its report is the referee's open work, so a row under a booking's chip names no work there. A referee's
-   decline empties the slot; booked again by the league on the played game, or a game whose call-off was undone, the
-   row still reads the old booking state. */
+/* A game owing its report is the referee's open work, which a row under its old booking's chip, a decline's or a
+   call-off's since undone, would not name. */
 describe("a game owing its report", () => {
   it("carries „Spielbericht fehlt“ whatever its booking last read", async () => {
     const owed = { past: true, bericht_owed: true };
@@ -163,10 +154,8 @@ describe("a game owing its report", () => {
   });
 });
 
-/* A no-show's report stays open to write and nobody owes it, so a row opening the report only where one is owed leaves
-   its referee no way to the form; a finished season's stored report is the referee's one way to read what they sent.
-   Every other row opens its match's pop-up, which holds its ground: led to the report instead, it would open a page
-   saying only what its chip says. */
+/* A no-show's report stays open to write though nobody owes it, and a finished season's stored report is the referee's
+   one way to read what they sent; any other row led to the report would open a page saying only what its chip says. */
 describe("a game's row", () => {
   it("opens the match report where the referee writes it now or reads a stored one, and its match's pop-up else", async () => {
     const sent = { submitted_at: "2027-05-20T19:00:00Z" };
@@ -181,12 +170,12 @@ describe("a game's row", () => {
       spiel({ id: "5f0000000000000000000006", spiel_nr: 6, past: true, officiates: false, ...sent }),
     );
 
-    const report = (id: string) => ROUTES.schiedsrichterSpielbericht.path("2027", id);
+    const spielbericht = (id: string) => ROUTES.schiedsrichterSpielbericht.path("2027", id);
     const popUp = (id: string) => ROUTES.spiel.path("2027", id);
     expect(listed.map(({ href }) => href)).toStrictEqual([
-      report("5f0000000000000000000001"),
-      report("5f0000000000000000000002"),
-      report("5f0000000000000000000003"),
+      spielbericht("5f0000000000000000000001"),
+      spielbericht("5f0000000000000000000002"),
+      spielbericht("5f0000000000000000000003"),
       popUp("5f0000000000000000000004"),
       popUp("5f0000000000000000000005"),
       popUp("5f0000000000000000000006"),

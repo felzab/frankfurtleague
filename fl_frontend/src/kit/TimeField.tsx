@@ -3,10 +3,10 @@
 import { parseTime } from "@internationalized/date";
 import { TimeField as AriaTimeField } from "react-aria-components/TimeField";
 
-import { Segments } from "./dateParts";
 import { FieldLabel, MessageLine, useFieldLock } from "./FieldParts";
 import { fieldRoot } from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
+import { Segments } from "./Segments";
 
 import type { Words } from "@/core/copy";
 import type { TimeOfDay } from "@/core/format";
@@ -19,7 +19,7 @@ const toTimeOfDay = (time: Time | null): TimeOfDay | null =>
 const fromTimeOfDay = (time: TimeOfDay | null | undefined): Time | null | undefined =>
   time === null || time === undefined ? time : parseTime(time);
 
-/** Enter a time of day: segmented, on the 24-hour clock, „19:30“. The value is the stored `HH:MM:SS`. */
+/** A time of day on the 24-hour clock, „19:30“, whose value is the stored `HH:MM:SS`. */
 export function TimeField({
   label,
   name,

@@ -10,7 +10,6 @@ const TEAM = "6890a1b2c3d4e5f607250011";
 const OTHER_TEAM = "6890a1b2c3d4e5f607250012";
 const SPIEL = "6890a1b2c3d4e5f607250021";
 
-/** The stored line-up the save reads again, naming nobody: the body it merges is the administration's save's case. */
 const STORED: FLAufstellungResponse = {
   spiel: {
     spiel_id: SPIEL,
@@ -34,13 +33,11 @@ const STORED: FLAufstellungResponse = {
   marks: null,
 };
 
-/** The seat holder's address of the line-up; the administration's ends in `/admin`. */
-const LINEUP = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}`;
+// The administration's address of the line-up ends in `/admin`, which this backend leaves unanswered.
+const AUFSTELLUNG = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}`;
 
-// The merge's read and the write, each answered only at the line-up of the match and the club the case names: a save
-// reaching for another club's line-up, or for the administration's address, goes unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
-  if (path !== LINEUP) return undefined;
+  if (path !== AUFSTELLUNG) return undefined;
   if (method === "GET") return STORED;
   return method === "PUT" ? { version: 4 } : undefined;
 });
@@ -60,9 +57,8 @@ describe("a line-up's save", () => {
     const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: {} });
 
     expect(backend.sent.map(({ path, method }) => ({ path, method }))).toStrictEqual([
-      // The merge reads the line-up of the same match and club it writes.
-      { path: LINEUP, method: "GET" },
-      { path: LINEUP, method: "PUT" },
+      { path: AUFSTELLUNG, method: "GET" },
+      { path: AUFSTELLUNG, method: "PUT" },
     ]);
     expect(answer).toStrictEqual({ ok: true, value: 4 });
   });

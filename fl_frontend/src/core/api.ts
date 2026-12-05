@@ -30,27 +30,22 @@ export const FETCH_TIMEOUT_MS = 15000 satisfies FLFetchTimeoutMs;
  */
 export const PASS_FETCH_TIMEOUT_MS = 65000 satisfies FLPassFetchTimeoutMs;
 
-/** The path every endpoint is spelled under, as the contract writes it into each of its paths. */
-export const BASE_FETCH_PATH = "/api";
-
-/** Whether the URL parser left an endpoint's path as the call site spelled it. */
-function isPathAsSpelled(endpoint: string, builtPathname: string, basePathname: string): boolean {
+/** Whether the URL parser left an endpoint's path as the call site spelled it, `API_URL` being an origin. */
+function isPathAsSpelled(endpoint: string, builtPathname: string): boolean {
   // Dropped rather than compared: the query is the URL's own, and a call site may spell an inline `?a=b`.
   const spelled = endpoint.split(/[?#]/)[0] ?? "";
 
-  // Catches renavigation — `..`, `.`, an empty segment — and nothing else: an id carrying a plain `/`
-  // survives parsing untouched and reads exactly like a nested endpoint, which is why every generated path builder
-  // percent-encodes its parameters.
-  return builtPathname === `${basePathname}${spelled}`;
+  // Catches renavigation, `..` or `.`, and nothing else: an id carrying a plain `/` reads exactly like a
+  // nested endpoint, which is why every generated path builder percent-encodes its parameters.
+  return builtPathname === spelled;
 }
 
 export interface FetchOptions extends RequestInit {
   /** The key the call sends, which the operation's `security` names. */
   authType: "base" | "system" | "admin";
   /**
-   * A call changing nothing whatever its method says, such as a POST keeping a token out of the URL or
-   * a dry run: its timeout is a read that failed, never a write of unknown outcome. Set by the operation's
-   * transport from what the contract states, never by a call site.
+   * A call changing nothing whatever its method says, such as a dry run, whose timeout is a failed read, never a write of
+   * unknown outcome, set by the operation's transport from the contract and never by a call site.
    */
   readOnly?: true;
   /** A call to an hourly pass, bounded by `PASS_FETCH_TIMEOUT_MS`. Set by the operation's transport from the contract's `x-pass`. */
@@ -58,9 +53,7 @@ export interface FetchOptions extends RequestInit {
 }
 
 const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string> => {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
 
   switch (type) {
     case "system":
@@ -78,8 +71,8 @@ const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string>
 };
 
 /**
- * Whether a failure body's code is one the contract publishes. Judged here once, so every reader compares a `Code`, and
- * a comparison with a code the backend no longer answers fails the type check.
+ * Whether a failure body's code is one the contract publishes, judged here once so every reader compares a `Code`, and a
+ * comparison with a code the backend no longer answers fails the type check.
  */
 const isCode = (value: unknown) => typeof value === "string" && ownKeyOf(Code, value);
 
@@ -129,9 +122,8 @@ async function dispatchRequest<T>(sent: SentRequest, send: () => Promise<T>): Pr
   try {
     return await send();
   } catch (error) {
-    // Taken back only where the answer says the write did not stand. The backend's promise: a 4xx refuses the
-    // request. A 5xx promises nothing, since the server may fail after a commit, and a write that may stand answers
-    // `unknown_outcome` with a 500; neither does an answer naming no code, an edge's own page or an unreadable body.
+    // Taken back only on a coded 4xx, the backend's promise of a refused request: a 5xx may follow a commit, and an answer
+    // naming no code, an edge's own page or an unreadable body promises nothing.
     if (asRefusal(error)?.serverErrorCode !== undefined) withdraw();
     throw error;
   }
@@ -142,9 +134,8 @@ async function dispatchRequest<T>(sent: SentRequest, send: () => Promise<T>): Pr
  * generated types describe the backend's own answer.
  */
 export async function sendToBackend<T>(endpoint: string, options: FetchOptions): Promise<T> {
-  // Unseeded means a call no request scope encloses: a `"use cache"` fill, where Next refuses request APIs, or a
-  // hook of the sign-in library's own route handler. Minting there is safe: the ids reach the header and the
-  // errors, never the returned value.
+  // Unseeded outside a request scope, a `"use cache"` fill or the sign-in library's route handler, where minting is safe
+  // since the id reaches the header and the errors, never the returned value.
   const traceId = getRequestTraceId() ?? mintTraceId();
 
   const { authType, readOnly, pass, ...customOptions } = options;
@@ -152,21 +143,18 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   // Headers, never a spread: `RequestInit` admits a `Headers` or a `string[][]`, and spreading
   // either loses it silently -- `{...new Headers({a: "1"})}` is `{}`.
   const headers = new Headers(getFetchHeaders(authType));
-  // Before the trace and the actor are set below and never after: a caller's own `traceparent` would file this hop's
-  // work under a trace the edge never issued, and a caller's actor would name a person who did not
-  // make the call.
+  // Before the trace and the actor below, never after: a caller's `traceparent` would file this hop under a trace the edge
+  // never issued, and a caller's actor would name a person who did not make the call.
   new Headers(customOptions.headers).forEach((value, key) => headers.set(key, value));
 
   // The edge's trace, which the backend reads off it and writes on its own lines.
   headers.set(TRACEPARENT_HEADER, formatTraceparent(traceId));
-  // Admin tier alone: a base or system call is the app acting as itself, and an actor on one would
-  // attribute a machine read to a person. Omitted rather than sent empty, so an unattributed call
-  // reads as one everywhere it is inspected, and the backend refuses it as `missing_actor`.
+  // Admin tier alone, since a base or system call is the app acting as itself, and omitted rather than sent empty, so the
+  // backend refuses an unattributed admin call as `missing_actor`.
   const actor = authType === "admin" ? getRequestActor() : undefined;
-  // The session as the guard read it, set after the caller's own headers so none of them names
-  // the actor. The backend believes these behind the admin key alone.
+  // Set after the caller's own headers so none of them names the actor, whom the backend believes behind the admin key.
   if (actor) {
-    // As written: every sign-in address passed the ASCII rule of `./emailAddress.ts`, and the backend refuses any other.
+    // As written: every sign-in address passed the sign-in's ASCII rule, and the backend refuses any other.
     headers.set(ACTOR_HEADER, actor.email);
     headers.set(AUTH_TIME_HEADER, String(actor.authTime));
     headers.set(AUTH_FACTOR_HEADER, actor.factor);
@@ -176,15 +164,13 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
     headers.delete(AUTH_FACTOR_HEADER);
   }
 
-  // Parsed per request, never at module scope: the image build imports this with no `API_URL`, and a
-  // top-level parse throws while `next build` collects page data.
-  const baseUrl = `${frontend_config.API_URL}${BASE_FETCH_PATH}`;
-  const urlObj = new URL(`${baseUrl}${endpoint}`);
+  // Parsed per request, since the image build imports this with no `API_URL`, and joined rather than resolved, since
+  // `//host/x` would replace the host.
+  const urlObj = new URL(`${frontend_config.API_URL}${endpoint}`);
 
-  // `new URL` resolves `..` before any check sees it, and a generated URL's percent-encoding leaves an id of `.` or `..`
-  // as it is, so an id could aim an authenticated call at another resource. A caller's bug, so it throws rather than
-  // answering.
-  if (!isPathAsSpelled(endpoint, urlObj.pathname, new URL(baseUrl).pathname)) {
+  // `new URL` resolves `..`, which percent-encoding leaves in an id of `.` or `..`, so such an id would aim an
+  // authenticated call at another resource: a caller's bug, thrown rather than answered.
+  if (!isPathAsSpelled(endpoint, urlObj.pathname)) {
     throw new Error(`Endpoint does not address the path it spells: ${endpoint}`);
   }
 
@@ -221,16 +207,14 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
     return answered;
   });
 
-  // Every write that landed may have owed a mail in its own transaction, so the Postausgang drains behind the response
-  // after each, whichever slice sent it; the drain finds nothing where none was owed. A background pass's writes are
-  // drained by the pass.
+  // A landed write may have owed a mail in its own transaction, so the Postausgang drains behind the response, save in a
+  // background pass, which drains its own.
   if (mayHaveWritten(sent) && !inBackground()) drainSoon();
   if (res.status === 204 || res.headers.get("content-length") === "0") return null as T;
 
   try {
-    // Typed, not parsed: the backend's response model validated this body on its way out, and `T` is generated
-    // from the same OpenAPI document, as orval's own custom client returns `response.json()` as its `T`; a check
-    // at run time would be orval's separate zod output, parsed by the caller.
+    // Typed, not parsed: the backend's response model validated this body on its way out and `T` is generated from the
+    // same document, as orval's own custom client returns `response.json()` as its `T`.
     return (await res.json()) as T;
   } catch (error) {
     // A body cut or stalled on its way: the call may have landed, as any answer lost in transit.

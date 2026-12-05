@@ -4,10 +4,8 @@ import type { Copy } from "@/core/copy";
 import type { ChipProps } from "./Chip";
 
 /*
- * The states several pages draw, each one word in one hue wherever it stands, so no page decides its own chip for a
- * state another page shows too. Green is a state reached and in order, as a list's default row is. A state waiting on a
- * person or a press draws amber while one can still follow it, and grey, as a thing out of play, where none can: a
- * finished season's links.
+ * The states several pages draw, one word in one hue wherever each stands: green a state reached, amber one waiting on
+ * a person or a press while one can still follow it, and grey one out of play.
  */
 
 /** A record in play, the default of a list's „Stand“ column and of its editor's head: a club, a squad row, a venue. */
@@ -28,35 +26,24 @@ export const OBJECTED_CHIP: ChipProps = { tone: "danger", label: COPY.shared.sta
 /** A seat an erasure emptied, its person's data gone. */
 export const ERASED_CHIP: ChipProps = { tone: "neutral", label: COPY.shared.state.erased };
 
-/**
- * What lapsed unanswered past its deadline, which no answer reaches now: a date asked of a club or a referee, a seat's
- * link, a step of an address change. Grey, as a thing out of play: nobody can act on it but the league.
- */
+/** What lapsed unanswered past its deadline, out of play, since nobody can act on it but the league. */
 export const EXPIRED_CHIP: ChipProps = { tone: "neutral", label: COPY.shared.state.expired };
 
-/**
- * Something a club or a referee still owes on a match and can still give, in the catalogue's words for what is missing:
- * an answer to its date, a line-up, a report. The words are the pattern's and the hue is this one, so neither is a
- * page's to decide.
- */
+/** Something a club or a referee still owes on a match and can still give, in the catalogue's words for what is missing. */
 export const owedChip = (missing: Copy): ChipProps => ({ tone: "warn", label: missing });
 
 /** A date a club or a referee agreed to. */
 export const AGREED_CHIP: ChipProps = { tone: "success", label: COPY.shared.state.agreed };
 
-/**
- * A final no: a date a club or a referee declined, and an application the league declined. Red, as every answer that
- * ends what it was asked about.
- */
+/** A final no, such as a declined date or application, red as every answer that ends what it was asked about. */
 export const DECLINED_CHIP: ChipProps = { tone: "danger", label: COPY.shared.state.declined };
 
 /** A squad row registered after the season's window closed, which holds for the season: a squad row, a line-up's player. */
 export const NOMINEE_CHIP: ChipProps = { tone: "info", label: COPY.shared.state.nominee };
 
 /**
- * A link whose mail never went out, waiting on a press: a club's registration link before the season's press reaches
- * it, and the link of an application's seat or of a registration held back while its mailbox holds too many unanswered
- * ones, on its page and on its list's row.
+ * A link whose mail never went out, waiting on a press, such as one held back while its mailbox holds too many
+ * unanswered ones.
  */
 export const NOT_SENT_CHIP: ChipProps = { tone: "warn", label: COPY.shared.state.linkNotSent };
 

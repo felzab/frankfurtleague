@@ -17,22 +17,20 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { exitFactsOf } from "./exitFacts";
 import { FormInvitationSection } from "./FormInvitationSection";
+import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
-import type { FLAustrittRecipients } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct, EditorSection } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { SeatRow } from "@/kit/SeatRows";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { InvitationView } from "./FormInvitationSection";
 import type { SeatTarget } from "./seats";
 import type { TeamValues } from "./teamValues";
@@ -40,53 +38,25 @@ import type { TeamValues } from "./teamValues";
 const WORDS = ADMIN_COPY.team;
 const TEAM = COPY.shared.facts.team;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.adminSaisons);
-const REACTIVATE_CONSEQUENCE = ADMIN_COPY.reactivateConsequence(WORDS.withArticle);
 
-/** The boxes of the club's row of the season, which a retired club holding none leaves out. */
 export type TeamRow = {
   saisonTitle: Copy;
   gruppen: readonly Option[];
-  /** Why the group is fixed, where it is: the club left, or a draw stands. */
   gruppeLocked: LockReason | null;
   /** The colours open to the club: every one but those another row of the season holds. */
   colours: readonly Option[];
-  /** Why the colour is fixed, where it is: the club left. */
   colourLocked: LockReason | null;
-  /** The exit's facts, once the club left. */
   austritt: readonly Fact[] | null;
-  /** The row's own count, which a seat's write sends. */
   version: number;
   seats: ReadonlyArray<Omit<SeatRow, "acts"> & { target: SeatTarget }>;
   invitation: InvitationView;
-  /** The club left the season, which no write undoes: its link acts are left out, as a closed page's are. */
+  /** The club left the season, which no write undoes. */
   departed?: true;
-  /** The exit's act, which a club already out of the season no longer offers, with whom an exit would mail by day. */
-  exit: { earliest: CalendarDay; today: CalendarDay; locked?: Copy; recipients: readonly FLAustrittRecipients[] } | null;
+  /** The exit's act, which a club already out of the season no longer offers. */
+  austrittSetup: { earliest: CalendarDay; today: CalendarDay; locked?: Copy } | null;
 };
 
-/** The exit's day, and under it whom an exit from the day typed mails: held here, so each opening starts on today. */
-function ExitDay({ exit }: { exit: NonNullable<TeamRow["exit"]> }) {
-  const [day, setDay] = useState<CalendarDay | null>(exit.today);
-  return (
-    <>
-      <DateField
-        label={WORDS.austrittFrom}
-        name="date"
-        value={day}
-        onChange={setDay}
-        minValue={exit.earliest}
-        consequence={WORDS.austrittLine}
-      />
-      <Facts facts={exitFactsOf(exit.recipients, day)} />
-    </>
-  );
-}
-
-/**
- * The team editor, the record of one club in one season: the club, its address and its row of the season, saved together
- * from the bar on one version; its three seats, each written by its own dialog; its registration link, each act of its
- * own; and the danger box taking it out of the season or out of the league.
- */
+/** The record of one club in one season, whose club, address and row of the season save together on one version. */
 export function TeamEditor({
   team,
   saison,
@@ -94,7 +64,6 @@ export function TeamEditor({
   chip,
   closed,
   record,
-  save,
   rules,
   seatRules,
   holder,
@@ -109,8 +78,6 @@ export function TeamEditor({
   /** The reason the page opens read-only. */
   closed?: Copy;
   record: EditorRecord<TeamValues>;
-  save: (change: EditorSave<TeamValues> & { saison_id: string }) => Promise<ActionAnswer<number>>;
-  /** What the save's lane asks of its boxes, read on the server, and the seat's write's and the exit's. */
   rules: BoxRules;
   seatRules: BoxRules;
   /** The address the page was drawn for, which a seat's write behind the passkey touch posts. */
@@ -121,7 +88,7 @@ export function TeamEditor({
   /** `null` for a retired club holding no row of the season. */
   row: TeamRow | null;
 }) {
-  const editor = useEditor(record, (change) => save({ ...change, saison_id: saison }));
+  const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
   const { draft, set } = editor;
   const [route, setRoute] = useState<string>(FLAustrittType.rueckzug);
   const renamed = draft.name !== record.values.name || draft.shorthand !== record.values.shorthand;
@@ -174,7 +141,7 @@ export function TeamEditor({
           label={WORDS.description}
           name="description"
           kind="paragraph"
-          description={WORDS.descriptionNote}
+          description={ADMIN_COPY.publicOnTeamPage}
           value={draft.description}
           onChange={(description) => set("description", description)}
         />
@@ -188,7 +155,7 @@ export function TeamEditor({
     fields: <AddressFields draft={{ values: draft, set }} />,
   };
 
-  const seasonBoxes: EditorSection[] =
+  const saisonBoxes: EditorSection[] =
     row === null
       ? []
       : [
@@ -243,7 +210,6 @@ export function TeamEditor({
                           <Select
                             label={COPY.team.trainerAlso.label}
                             name="trainer_is_also"
-                            description={COPY.team.trainerAlso.description}
                             options={[
                               { id: "", label: COPY.team.trainerAlso.none },
                               { id: "ansprechperson", label: COPY.team.seatName.ansprechperson },
@@ -262,7 +228,6 @@ export function TeamEditor({
           {
             id: "registrierungLink",
             title: WORDS.registrierungLink,
-            // A closed page's link and a departed club's stand as facts: neither takes an act again.
             fields:
               isClosed || departed ? (
                 <Facts facts={row.invitation.facts} />
@@ -276,14 +241,13 @@ export function TeamEditor({
           },
         ];
 
-  const exit = row?.exit ?? null;
-  const exitAct: DangerAct | null =
-    exit === null || isClosed
+  const austrittSetup = row?.austrittSetup ?? null;
+  const austrittAct: DangerAct | null =
+    austrittSetup === null || isClosed
       ? null
       : {
           name: WORDS.austrittAct,
-          consequence: WORDS.austrittRowLine,
-          ...(exit.locked === undefined ? {} : { locked: exit.locked }),
+          ...(austrittSetup.locked === undefined ? {} : { locked: austrittSetup.locked }),
           dialog: {
             title: WORDS.austrittAct,
             act: { verb: "enter" },
@@ -294,7 +258,7 @@ export function TeamEditor({
             children: (
               <>
                 <Segmented
-                  label={WORDS.austrittType}
+                  label={ADMIN_COPY.kind}
                   name="type"
                   choices={[
                     { id: FLAustrittType.rueckzug, label: COPY.shared.austritt.rueckzug.label },
@@ -309,7 +273,13 @@ export function TeamEditor({
                   kind="paragraph"
                   description={WORDS.austrittReasonDescription}
                 />
-                <ExitDay exit={exit} />
+                <DateField
+                  label={WORDS.austrittFrom}
+                  name="date"
+                  defaultValue={austrittSetup.today}
+                  minValue={austrittSetup.earliest}
+                  consequence={WORDS.austrittLine}
+                />
               </>
             ),
           },
@@ -319,11 +289,9 @@ export function TeamEditor({
     retirement.kind === "reactivate"
       ? {
           name: COPY.shared.withObject(TEAM, "reactivate"),
-          consequence: REACTIVATE_CONSEQUENCE,
           confirm: {
             verb: "reactivate",
             subject: TEAM,
-            consequence: REACTIVATE_CONSEQUENCE,
             tone: "primary",
             onConfirm: () => reactivateTeam({ id: team }),
           },
@@ -341,7 +309,6 @@ export function TeamEditor({
           },
         };
 
-  // The line says each reason once, an exit's once for the group and the colour it fixes alike.
   const locks = row === null ? [] : [row.gruppeLocked, row.colourLocked].filter((reason) => reason !== null);
 
   return (
@@ -352,10 +319,10 @@ export function TeamEditor({
       rules={rules}
       {...(closed === undefined ? {} : { closed })}
       locks={locks}
-      sections={[teamBox, adresse, ...seasonBoxes]}
+      sections={[teamBox, adresse, ...saisonBoxes]}
       danger={{
-        title: WORDS.dangerBox(exitAct !== null, true),
-        acts: exitAct === null ? [retirementAct] : [exitAct, retirementAct],
+        title: WORDS.dangerBox(austrittAct !== null, true),
+        acts: austrittAct === null ? [retirementAct] : [austrittAct, retirementAct],
         outlivesClosed: true,
       }}
     />

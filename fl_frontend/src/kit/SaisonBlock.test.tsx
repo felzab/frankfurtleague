@@ -16,7 +16,7 @@ describe("the season's card once decided", () => {
         title={TITLE}
         state={{
           kind: "decided",
-          places: [
+          plaetze: [
             { name: { record: "Liebig" }, plaque: { record: "LIE" } },
             { name: { record: "Elisabethen" }, plaque: { record: "ELI" } },
             { name: { record: "Ernst-Reuter" }, plaque: { record: "ERS" } },
@@ -29,10 +29,8 @@ describe("the season's card once decided", () => {
     expect(
       within(podium)
         .getAllByRole("listitem")
-        .map((place) => place.textContent),
+        .map((platz) => platz.textContent),
     ).toStrictEqual(["LIELiebig1.", "ELIElisabethen2.", "ERSErnst-Reuter3."]);
-    expect(screen.getByText(SERVER_COPY.landing.saison.place(4)).parentElement?.textContent).toBe(
-      `${SERVER_COPY.landing.saison.place(4)}CMSCarlo-Mierendorff`,
-    );
+    expect(screen.getByRole("paragraph").textContent).toBe(`${SERVER_COPY.landing.saison.platz(4)}CMSCarlo-Mierendorff`);
   });
 });

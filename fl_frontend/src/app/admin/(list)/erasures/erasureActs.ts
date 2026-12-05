@@ -35,7 +35,6 @@ const COUNTS = [
   [COPY.shared.erasureCount.grant, "grants"],
 ] as const satisfies ReadonlyArray<readonly [Copy, keyof ErasureCounts]>;
 
-/** Only what is there. */
 const factsOf = (counts: ErasureCounts): Fact[] =>
   COUNTS.filter(([, key]) => counts[key] > 0).map(([label, key]) => ({
     label,
@@ -44,17 +43,14 @@ const factsOf = (counts: ErasureCounts): Fact[] =>
   }));
 
 /**
- * What the erasure would reach, as counts and never by name, read at the form's press. It holds the reference to the
- * erasure's own rule too, so a box the erasure would refuse is refused before the question rather than behind it, and
- * hands both boxes back as stripped, which the erasure then sends. An address holding nothing keeps the act: the log's
- * address step still runs.
+ * Takes the erasure's own input, so a box the erasure would refuse is refused before the question; an address holding
+ * nothing keeps the act, since the log's address step still runs.
  */
 export const readErasureCounts = action({
   lane: "admin",
   name: "readErasureCounts",
   input: IdentityPostErasureBody,
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email, reason }) => {
     const view = await identityGetErasureView({ email });
     // After the view, whose refusal leaves the sign-in store unread.
@@ -77,10 +73,8 @@ async function accountCleared(email: string): Promise<boolean> {
 }
 
 /**
- * Erases every league record of the address, then its sign-in account, for good. The records go first, as an account
- * deleted ahead of a refused erasure leaves a person whose data stands and who cannot sign in to ask again. An account
- * left standing, or left unknown by a failed commit, answers as not done: the form keeps the address, and its press
- * repeats the erasure, which finds nothing left to erase and reaches the account again.
+ * The records go first, since an account deleted ahead of a refused erasure leaves a person who cannot sign in to ask
+ * again; an account left standing answers not done, so that a second press repeats the erasure and reaches it.
  */
 export const eraseAddress = action({
   lane: "admin",
@@ -88,7 +82,6 @@ export const eraseAddress = action({
   passkey: true,
   input: z.object({ ...IdentityPostErasureBody.shape, ...PAGE_HOLDER }),
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email, reason }) => {
     await identityPostErasure({ email, reason });
     if (await accountCleared(email)) return { ok: true, value: undefined };

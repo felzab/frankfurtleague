@@ -14,9 +14,8 @@ const teamHead = tv({
 });
 
 /**
- * A team's head over its own Übersicht: its plaque and its full name, which tell a person holding seats in two teams
- * whose area this is. The name is a heading one rung under the frame's title, as a card's title is, and wraps where
- * it is long: nothing else in the area spells it out, and what a cut name hides no touch can reach.
+ * A team's head over its own Übersicht, its name wrapping where it is long, since nothing else in the area spells it
+ * out and what a cut name hides no touch can reach.
  */
 export function TeamHead({ plaque, name }: { plaque: RecordText; name: RecordText }) {
   const s = teamHead();

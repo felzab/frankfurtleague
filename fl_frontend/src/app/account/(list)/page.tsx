@@ -17,10 +17,8 @@ export const metadata = pageMetadata(ROUTES.account);
 const { noRole } = SERVER_COPY.area;
 
 /**
- * What stands between a person holding no Funktion and a page, `null` for a person holding one. The session says
- * whether their own records wait on their confirmation, which is theirs to give and so is said first; a confirmed
- * registration waiting on the team it names is no record of the session's, so Deine Einträge' own read says it,
- * asked of this person alone.
+ * A confirmation waiting is the person's own to give, so it is said first; a confirmed registration waiting on its team
+ * is no record of the session's, so the entries' own read is asked.
  */
 async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   const { roles, unconfirmed } = rolesOf(subject);
@@ -31,10 +29,6 @@ async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   return registrierungen.length > 0 ? noRole.notAdmitted : noRole.none;
 }
 
-/**
- * The list, once the session is judged, and above it, for a person holding no Funktion, whom the landing sends here,
- * what stands in the way.
- */
 async function AccountListContent() {
   const { subject } = await requireAccountSession(ROUTES.account.path());
   const callout = await noRoleOf(subject);
@@ -51,7 +45,6 @@ async function AccountListContent() {
   );
 }
 
-/** Konto's list of its three pages, which a phone opens on. */
 export default function AccountListPage() {
   return (
     <AccountPage route="account">

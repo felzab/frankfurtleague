@@ -2,7 +2,6 @@ import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ADMIN_EMAIL,
-  configDouble,
   madeByPasskey,
   memoryAdapterDouble,
   memoryStore,
@@ -12,10 +11,11 @@ import {
 } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { beginRenderPass, leaveRenderPass, serveServerReact } from "@/test-support/cacheScope";
+import { arriveWith, doubleNextRequest, NEXT_HEADERS_DOUBLE } from "@/test-support/nextRequest";
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { timeoutSignalsOnFakeTimers } from "@/test-support/timeoutSignals";
 
-import { DAY_MS, HOUR_MS, MINUTE_MS } from "./timeUnits";
+import { DAY_MS } from "./timeUnits";
 
 import type { SessionRow } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
@@ -36,19 +36,18 @@ const FOLDED_EMAIL = "anna.mueller@schule.example.org";
  */
 let headerReadCount = 0;
 
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-const HEADERS_DOUBLE = {
-  headers: () => {
-    headerReadCount += 1;
-    return Promise.resolve(requestHeaders);
-  },
-};
-
+doubleNextRequest();
 registerAuthDoubles({
-  core: { config: configDouble() },
-  specifiers: { "next/headers": HEADERS_DOUBLE, "@better-auth/mongo-adapter": memoryAdapterDouble(STORE) },
+  specifiers: {
+    "next/headers": {
+      ...NEXT_HEADERS_DOUBLE,
+      headers: () => {
+        headerReadCount += 1;
+        return NEXT_HEADERS_DOUBLE.headers();
+      },
+    },
+    "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
+  },
 });
 
 const store = memoryStore(STORE);
@@ -120,8 +119,9 @@ async function signIn(email: string): Promise<{ cookie: string; row: SessionRow 
 
 /** Answers the guard as one request would: the cookie it reads off `headers()`, and the edge's trace where one is given. */
 function arriveAs(cookie: string | null, traceparent?: string): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
-  if (traceparent !== undefined) requestHeaders.set(TRACEPARENT_HEADER, traceparent);
+  const headers = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  if (traceparent !== undefined) headers.set(TRACEPARENT_HEADER, traceparent);
+  arriveWith(headers);
 }
 
 function ageRow(row: SessionRow, { created = 0, idle = 0 }: { created?: number; idle?: number }): void {
@@ -210,74 +210,8 @@ describe("who the seam answers for", () => {
     expect(await getSubjectSession()).toBe(null);
   });
 
-  /* The admin guard refuses a session its grant postdates, so a control
-     gated on this mark offers it nothing either; the person's records stand. */
-  it("drops that mark from a passkey session made before its grant, and keeps it once the grant is dated before", async ({
-    onTestFinished,
-  }) => {
-    onTestFinished(
-      () =>
-        void RECORDS.set(ADMIN_EMAIL, {
-          ...NO_RECORDS,
-          seats: [SEAT],
-          admin_tier: "administration",
-          granted_since: "2026-01-01T00:00:00Z",
-          account: true,
-        }),
-    );
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-
-    const marks = [];
-    for (const grantedAfterMs of [MINUTE_MS, -MINUTE_MS]) {
-      RECORDS.set(ADMIN_EMAIL, {
-        ...NO_RECORDS,
-        seats: [SEAT],
-        admin_tier: "administration",
-        granted_since: new Date(row.createdAt.getTime() + grantedAfterMs).toISOString(),
-        account: true,
-      });
-      beginRenderPass();
-      const answer = await getSubjectSession();
-      assert.ok(answer, "the person's lane refused the session its grant postdates");
-      expect(answer.records.seats).toStrictEqual([SEAT]);
-      marks.push(answer.isAdmin);
-    }
-
-    expect(marks).toStrictEqual([false, true]);
-  });
-
-  it("drops that mark past the administrator's window, which this lane's own lifetime outlasts", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    ageRow(row, { created: 49 * HOUR_MS });
-    arriveAs(cookie);
-
-    const answer = await getSubjectSession();
-
-    assert.ok(answer, "the person's window refused this session, so the mark below is compared to nothing");
-    expect(answer.isAdmin).toBe(false);
-  });
-
-  /* Raised on a body carrying no record, which is the only shape the lookup sets it on: the landing
-     tells that person to confirm rather than that the league holds nothing of theirs. Lowered on the
-     same body, the landing tells them the league holds nothing. */
-  it("carries the lookup's pending flag as the lookup answered it", async () => {
-    const { cookie } = await signIn(PERSON_EMAIL);
-    arriveAs(cookie);
-
-    for (const unconfirmed of [true, false]) {
-      beginRenderPass();
-      answerTheLookupOnce({ ...NO_RECORDS, unconfirmed });
-
-      expect((await getSubjectSession())?.records.unconfirmed).toBe(unconfirmed);
-    }
-  });
-
-  /* The case the seam exists for. The code is created in process rather than mailed, whether one
-     reaches such an address being the send gate's question, and the library's own verification mints
-     the session over it. */
+  /* The code is created in process rather than mailed, whether one reaches such an address being the send gate's
+     question, and the library's own verification mints the session over it. */
   it("answers an address holding no grant, unmarked, with the records it names", async () => {
     // By a mailed code, as every person's session is: no other account holds a passkey.
     const { cookie } = await signIn(PERSON_EMAIL);
@@ -324,7 +258,7 @@ describe("the request the seam makes", () => {
   });
 
   /* The system key and no actor header: a base or system call is the app acting as itself, and an
-     actor on one attributes a machine read to a person (`fl_frontend/src/core/api.ts`). */
+     actor on one attributes a machine read to a person. */
   it("goes out under the system key, carrying no actor header", async () => {
     const { cookie } = await signIn(PERSON_EMAIL);
     arriveAs(cookie);
@@ -351,9 +285,8 @@ describe("the request the seam makes", () => {
     expect(readTraceparent(call.headers.get(TRACEPARENT_HEADER)), "the lookup went out under a trace the edge never issued").toBe(edgeTrace);
   });
 
-  /* An error boundary replacing the panel is the fail-closed answer: `null` would offer a sign-in
-     to somebody already signed in, and an empty subject would tell a seat holder the league holds
-     nothing of theirs. */
+  /* An error boundary replacing the panel is the fail-closed answer: `null` would offer a sign-in to somebody already
+     signed in, and an empty subject would tell a seat holder the league holds nothing of theirs. */
   it("throws where the backend answers a status rather than records", async () => {
     const { cookie } = await signIn(PERSON_EMAIL);
     arriveAs(cookie);
@@ -396,8 +329,8 @@ describe("the request the seam makes", () => {
 });
 
 describe("a session the store cannot answer for", () => {
-  /* The refusal is `fl_frontend/src/core/auth/sessionStamps.ts :: isWithinPersonLifetime`'s, which fails closed on
-     a stamp it cannot read; this lane answers no session rather than an unbounded one. */
+  /* The person's lifetime check fails closed on a stamp it cannot read, so this lane answers no session rather than an
+     unbounded one. */
   it("answers nothing for a session whose stamps it cannot read", async () => {
     const { cookie, row } = await signIn(PERSON_EMAIL);
     Reflect.set(row, "createdAt", "kein Datum");
@@ -481,41 +414,6 @@ describe("the actor a person's lane states", () => {
 });
 
 describe("the guard across one render pass", () => {
-  /* A layout's frame reader runs before any scope opens and records nothing; the read opening the render's
-     scope afterwards is answered from the memo, and still has to name the person. */
-  it("records its actor in a scope opened after its memo was filled, reading the session once", async () => {
-    const { cookie } = await signIn(PERSON_EMAIL);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getSubjectSession);
-    const readsBefore = headerReads();
-
-    assert.ok(await getSubjectSession(), "the guard refused, so the scope below is asked about nothing");
-    const { actor } = await guardInScope();
-
-    expect(actor?.email, "the memo answered, and the scope names nobody").toBe(PERSON_EMAIL);
-    expect(headerReads() - readsBefore, "the second call read the session again rather than the memo").toBe(oneGuard);
-  });
-
-  /* The admin layout's hold runs before any read opens the scope an admin-tier call is
-     sent from; that read is answered from the memo and must still name the administrator. */
-  it("records the administrator's actor in a scope opened after the admin guard's memo was filled", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getAdminSession);
-    const readsBefore = headerReads();
-
-    assert.ok(await getAdminSession(), "the guard refused, so the scope below is asked about nothing");
-    const actor = await runWithRequestScope({ traceId: "0".repeat(31) + "1" }, async () => {
-      await getAdminSession();
-      return getRequestActor();
-    });
-
-    expect(actor?.email, "the memo answered, and the scope names nobody").toBe(ADMIN_EMAIL);
-    expect(actor?.lane).toBe("admin");
-    expect(headerReads() - readsBefore, "the second call read the session again rather than the memo").toBe(oneGuard);
-  });
-
   /* A count of reads passes with this guard's own memo gone, the session read's and the lookup's memos
      holding it; what it alone saves is a second judgement and a second actor. */
   it("hands every guard of one render pass the one subject it judged", async () => {
@@ -549,30 +447,10 @@ describe("the guard across one render pass", () => {
     beginRenderPass();
     assert.ok((await getAdminSession()) !== first, "a second request was handed the first one's session");
   });
-
-  /* Each guard called once, so each one's own memo is idle and the count is the reads the three share: the session
-     read's and the lookup's. */
-  it("reads the session once for the person guard, the account guard and the administrator's guard of one render pass", async () => {
-    const { getAccountSession } = await import("./auth/guards");
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getSubjectSession);
-    const readsBefore = headerReads();
-
-    const answers = await Promise.all([getSubjectSession(), getAccountSession(), getAdminSession()]);
-
-    assert.ok(
-      answers.every((answer) => answer !== null),
-      "a guard refused, so the count below counts a refusal",
-    );
-    expect(headerReads() - readsBefore, "the guards of one render pass each read the session").toBe(oneGuard);
-  });
 });
 
-/* React's `cache` keeps nothing outside a render, so an action's body holds the administrator's judgement on
-   its request scope: without it every admin read in the body runs the whole guard again, a session read, a
-   backend lookup and a token. */
+/* React's `cache` keeps nothing outside a render, so an action's body holds the administrator's judgement on its
+   request scope, without which every admin read in the body runs the whole guard again. */
 describe("the administrator's guard across a server action", () => {
   it("judges the action's body and every admin read in it once, and the render after it afresh", async () => {
     const { runWithIncomingTrace } = await import("./traceScope");

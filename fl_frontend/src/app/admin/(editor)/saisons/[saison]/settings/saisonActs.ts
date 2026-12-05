@@ -23,10 +23,8 @@ const SAISON = { saison_id: SaisonsSwapGruppenParams.shape.saison_id };
 
 const OfSaison = z.object(SAISON);
 
-/** An act on the passkey touch's list, naming its season and the address its page was drawn for. */
 const TouchedOfSaison = z.object({ ...SAISON, ...PAGE_HOLDER });
 
-/** Draws the season's Spielplan from its stored rules, a first draw, which the undraw takes back whole. */
 export const drawSpielplan = action({
   lane: "admin",
   name: "drawSpielplan",
@@ -37,7 +35,6 @@ export const drawSpielplan = action({
   },
 });
 
-/** Deletes the season's matchdays and matches, behind the passkey touch; nothing writes them back. */
 export const deleteSpielplan = action({
   lane: "admin",
   name: "deleteSpielplan",
@@ -49,7 +46,6 @@ export const deleteSpielplan = action({
   },
 });
 
-/** Makes this the season the site shows, closing the one it showed, behind the passkey touch. */
 export const activateSaison = action({
   lane: "admin",
   name: "activateSaison",
@@ -72,7 +68,6 @@ export const swapGruppen = action({
   },
 });
 
-/** Hands a club's row of the season, and its whole schedule, to a club the season does not hold. */
 export const replaceTeam = action({
   lane: "admin",
   name: "replaceTeam",
@@ -83,10 +78,6 @@ export const replaceTeam = action({
   },
 });
 
-/**
- * Mails every admitted team of the season a fresh registration link, passing over each team the editor's link rows
- * mark as skipped: one gone, one no confirmed address reaches, and one whose live link was already sent.
- */
 export const sendInvitations = action({
   lane: "admin",
   name: "sendInvitations",

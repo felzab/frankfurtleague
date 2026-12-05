@@ -4,10 +4,8 @@ import type * as authIndexes from "@/core/authIndexes";
 import type { StartedMongoDBContainer } from "@testcontainers/mongodb";
 
 /**
- * Production's indexes under every case of the file, created once in `mongod` by the shell inside its container, so the
- * library meets the unique indexes it meets there. Never through the file's client: it carries production's
- * three-second bounds, which a build on a loaded machine outlasts, and the builder re-arms itself for a later heartbeat,
- * which no hook can tell apart from done. The shell waits each build out, and stops at the first one the store refuses.
+ * Production's unique indexes, built once per file by the shell inside `mongod`, which waits each build out, rather than
+ * by the file's client, whose three-second bounds a loaded build outlasts and whose builder then retries out of any hook's sight.
  */
 export function signInIndexesForTheFile(
   { AUTH_INDEXES, MONGO_DB_NAME }: Pick<typeof authIndexes, "AUTH_INDEXES" | "MONGO_DB_NAME">,

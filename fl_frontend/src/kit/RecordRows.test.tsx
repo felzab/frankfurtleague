@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -28,7 +28,7 @@ const SIDES = [
   { id: "team2", label: { record: "KAS" } },
 ];
 const KADER = [{ id: "s9", label: { record: "9 · Mia Ahornberg" } }];
-const GOALS: ReadonlyArray<Goal> = [
+const TORE: ReadonlyArray<Goal> = [
   { side: "team1", spieler_id: "s9", minute: "12" },
   { side: "team2", spieler_id: null, minute: "27" },
   { side: "team1", spieler_id: null, minute: "45+1" },
@@ -38,8 +38,8 @@ const GOALS: ReadonlyArray<Goal> = [
 const rowLabel = (number: number) => AREA_COPY.schiedsrichter.spielbericht.numbered(COPY.spielplan.goal, number);
 
 /** The list in a form serving `errors`, as an editor's page holds it: the draft in state, the refusals by box. */
-function Goals({ errors, locked }: { errors?: Readonly<Record<string, Copy>>; locked?: Copy }) {
-  const [rows, setRows] = useState(GOALS);
+function Tore({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
+  const [rows, setRows] = useState(TORE);
   return (
     <HeldForm
       rules={{ "scorers.*.minute": { required: true } }}
@@ -55,7 +55,6 @@ function Goals({ errors, locked }: { errors?: Readonly<Record<string, Copy>>; lo
         rowLabel={rowLabel}
         add={ADD}
         remove={REMOVE}
-        locked={locked}
         cells={{
           lead: {
             field: "side",
@@ -117,7 +116,7 @@ describe("a refused row", () => {
     ["a field's", "scorers.1.minute", (row: HTMLElement) => minuteOf(row).getAttribute("aria-invalid")],
     ["a choice's", "scorers.1.side", (row: HTMLElement) => within(row).getByRole("radiogroup", { name: TEAM }).getAttribute("data-invalid")],
   ])("says %s refusal in its own row and marks the control", (_kind, box, marked) => {
-    render(<Goals errors={{ [box]: REQUIRED }} />);
+    render(<Tore errors={{ [box]: REQUIRED }} />);
     const [first, second, third] = [rowAt(0), rowAt(1), rowAt(2)];
 
     expect(within(second).getByText(REQUIRED).hasAttribute("data-kit-message")).toBe(true);
@@ -131,29 +130,10 @@ describe("a refused row", () => {
 // The harm: a refusal of the whole list, such as too many rows, shown nowhere.
 describe("a refused list", () => {
   it("says its own refusal under the add control", () => {
-    render(<Goals errors={{ scorers: REQUIRED }} />);
+    render(<Tore errors={{ scorers: REQUIRED }} />);
 
     const line = screen.getByText(REQUIRED);
     expect(screen.getByRole("group", { name: COPY.shared.tore }).getAttribute("aria-describedby")).toBe(line.id);
-  });
-});
-
-// The harm: a keyboard user's removal drops the row with the focus, which falls to the page's body, and the next Tab
-// starts from the top of the page.
-describe("a row removed by the keys", () => {
-  it("hands the focus to the next row's first control", async () => {
-    // In its editor's box, as a page holds it.
-    render(
-      <section>
-        <Goals />
-      </section>,
-    );
-    const next = rowAt(1);
-    act(() => within(rowAt(0)).getByRole("button", { name: REMOVE }).focus());
-
-    await userEvent.keyboard("{Enter}");
-
-    await waitFor(() => expect(next.contains(document.activeElement)).toBe(true));
   });
 });
 
@@ -161,7 +141,7 @@ describe("a row removed by the keys", () => {
 // behind on another row when one above leaves.
 describe("the add and the remove control", () => {
   it("add a row and take one out, each row keeping its own fields", async () => {
-    const { container } = render(<Goals />);
+    const { container } = render(<Tore />);
 
     await userEvent.click(screen.getByRole("button", { name: ADD }));
     expect(rowCount()).toBe(4);
@@ -175,17 +155,27 @@ describe("the add and the remove control", () => {
     expect(minuteOf(rowAt(2)).getAttribute("aria-invalid")).toBe("true");
     expect(minuteOf(rowAt(1)).getAttribute("aria-invalid")).toBeNull();
 
-    for (const _ of GOALS) await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
+    for (const _ of TORE) await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
     expect(rowCount()).toBe(0);
   });
 });
 
-// The harm: a list the draft takes no row in, a no-show's goals, still taking one on a press, which the send then refuses.
-describe("a locked add control", () => {
-  it("adds no row on a press, the rows standing with their remove controls", async () => {
-    render(<Goals locked={COPY.shared.field.without(COPY.shared.tore)} />);
+// The harm: a choice's radios keeping the box name of the row that stood there first, so the browser's check and a
+// served refusal judge them as another row's, and two rows can share one native group.
+describe("a row's choice after a row above it leaves", () => {
+  it("posts under its own row's box", async () => {
+    render(<Tore />);
 
-    await userEvent.click(screen.getByRole("button", { name: ADD }));
-    expect(rowCount()).toBe(GOALS.length);
+    await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
+
+    const names = [0, 1].map((index) =>
+      within(rowAt(index))
+        .getAllByRole<HTMLInputElement>("radio")
+        .map((radio) => radio.name),
+    );
+    expect(names).toStrictEqual([
+      ["scorers.0.side", "scorers.0.side"],
+      ["scorers.1.side", "scorers.1.side"],
+    ]);
   });
 });

@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -7,9 +6,9 @@ import { ContractBreakError } from "@/core/errors";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { CLOSED_LINEUP_WORDS, LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellung } from "@/features/aufstellungen/queries";
-import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
+import { AUFSTELLUNG_WORDS, CLOSED_AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
+import { sonderereignisChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -24,21 +23,15 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]/aufstellung/[team]">;
 
-const read = cache(getAufstellung);
-
-/**
- * The line-up the address names, as every season page reads its record: `null` for a malformed match or club id, for a
- * match that does not field the club, and for one of another season, each of which the page says is not found.
- */
+/** `null` too for a match that does not field the club, or one of another season than the address names. */
 async function findAufstellung(params: Props["params"]): Promise<FLAufstellungResponse | null> {
   const spiel = await adminIdParamOf(params, "spiel");
   const team = await adminIdParamOf(params, "team");
   const { saison } = await params;
-  const found = spiel === null || team === null ? null : await read(spiel, team);
+  const found = spiel === null || team === null ? null : await getAufstellung(spiel, team);
   return found === null || found.spiel.saison_id !== saison ? null : found;
 }
 
-/** The line-up's title, its tab's and its strip's: the club whose line-up it is, as the match editor's link to it reads. */
 function titleOf({ spiel, team_id }: FLAufstellungResponse): Copy {
   const team = [spiel.team1, spiel.team2].find((side) => side?.team_id === team_id);
   if (team === undefined || team === null) throw new ContractBreakError("A line-up's read named a club its fixture does not field.");
@@ -53,26 +46,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/**
- * The line under the title: the match, since the title names one club, the matchday as the Spiele list names it, and
- * when the match is played. No due day: the league enters a line-up whenever the match has its slot.
- */
+/** No due day, since the league enters a line-up whenever the match has its slot. */
 function leadOf({ spiel }: FLAufstellungResponse): Copy {
   return COPY.shared.line([
-    matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null),
-    matchdayOf(spiel, spiel),
+    spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null),
+    spieltagOf(spiel, spiel),
     COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
   ]);
 }
 
-/**
- * One club's line-up for a match as the league enters it, on one read of the fixture, the squad and the stored line-up:
- * the editor, open before the team's lock and after it alike, since the clock locks nothing for the league. A match with
- * no day or hour takes no line-up, so the page says that its date is open, or its day and that its hour is, as the
- * club's own line-up page words it, and leads to the match editor, where the slot is set. A finished season's line-ups take no
- * write (`saison_past`), so the editor opens on one read-only, as the match editor does, whatever became of the match's
- * slot since.
- */
+/** Open before the team's lock and after it alike, since the clock locks nothing for the league. */
 export default async function AdminAufstellungPage({ params }: Props) {
   const found = await findAufstellung(params);
   if (found === null) notFound();
@@ -89,7 +72,7 @@ export default async function AdminAufstellungPage({ params }: Props) {
         card={{
           tone: "info",
           // A match without marks has no kick-off: undated, its date is open; dated, its hour is, as the club's page says.
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.season.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.toSpiel, href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.spiel_id) },
         }}
       />
@@ -103,11 +86,11 @@ export default async function AdminAufstellungPage({ params }: Props) {
       // What befell the match, after the title as every match block draws it.
       {...(spiel.sonderereignis === null
         ? {}
-        : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
+        : { chip: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
-      players={playersOf(found)}
-      words={closed === undefined ? LINEUP_WORDS : CLOSED_LINEUP_WORDS}
+      spieler={spielerOf(found)}
+      words={closed === undefined ? AUFSTELLUNG_WORDS : CLOSED_AUFSTELLUNG_WORDS}
       // A finished season's line-up takes no write again, so its acts are left out, the lock line saying why.
       {...(closed === undefined ? {} : { closed, acts: "out" })}
     />

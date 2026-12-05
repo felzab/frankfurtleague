@@ -6,8 +6,8 @@ import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { matchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
-import { byKickOff, spieltagNamer } from "@/features/spieltage/utils";
+import { flatSpielRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
+import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -22,20 +22,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(publicSaisonOf(params), (saison) => pageMetadata(ROUTES.spielSearch, ROUTES.spielSearch.path(saison)));
 }
 
-/** The season's matches, each matchday's by kick-off, each with its matchday's name as the Spielplan's tab names it. */
-async function readMatches(params: Props["params"]) {
+async function readSpiele(params: Props["params"]) {
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
   if (spielplan === null) notFound();
   const { spieltage } = spielplan;
   const nameOf = spieltagNamer(spieltage);
-  return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byKickOff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
+  return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byAnpfiff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }
 
-/**
- * What the typed text finds a match by: both clubs, or the sources of sides not yet known; its phase and its matchday's
- * name; its venue; its date as its card shows it and as a reader writes it; its number; its referee where the name is
- * public.
- */
+/** The date stands both as its card shows it and as a reader writes it, since a visitor may type either. */
 function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
   const { team1, team2 } = sidesOf(spiel);
   return [
@@ -53,10 +48,6 @@ function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
     .join(" ");
 }
 
-/**
- * The Spielsuche: the season's matches as the Spielplan's cards, narrowed by the text typed into its search field,
- * which stays on the page.
- */
 export default function SpielSearchPage({ params }: Props) {
   return (
     <ListPage
@@ -64,8 +55,8 @@ export default function SpielSearchPage({ params }: Props) {
       list={{
         kind: "spiele",
         search: { label: COPY.shared.search(COPY.page.spiele) },
-        content: readMatches(params).then((matches) => ({
-          matches: matches.map(({ spiel, spieltag }) => ({ row: matchRowOf(spiel), words: wordsOf(spiel, spieltag) })),
+        content: readSpiele(params).then((spiele) => ({
+          spiele: spiele.map(({ spiel, spieltag }) => ({ row: flatSpielRowOf(spiel), words: wordsOf(spiel, spieltag) })),
           empty: { kind: "none", plural: COPY.page.spiele, glyph: "search" },
         })),
       }}

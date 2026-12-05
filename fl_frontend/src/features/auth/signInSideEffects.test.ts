@@ -2,9 +2,9 @@ import { assert, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
-import { ADMIN_EMAIL, memoryAdapterDouble, memoryStore, ORIGIN, overriding, registerAuthDoubles } from "@/test-support/authDoubles";
+import { ADMIN_EMAIL, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles } from "@/test-support/authDoubles";
 import { serveBackend, serveHost } from "@/test-support/backend";
-import { arriveWith, NEXT_HEADERS_DOUBLE, writtenCookies } from "@/test-support/nextRequest";
+import { afterTasks, arriveWith, NEXT_HEADERS_DOUBLE, writtenCookies } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { answerAt, NO_RECORDS } from "@/test-support/subjectFixtures";
 
@@ -18,18 +18,12 @@ const GRANTED = ADMIN_EMAIL;
 /** Holding nothing at all, so the gate inside the send is what refuses it. */
 const REJECTED = "fremde@example.org";
 
-/** What the backend holds for an address, answered at each read in that read's shape. */
 const BACKENDS: Readonly<Record<string, LookupFixture>> = {
   [GRANTED]: { ...NO_RECORDS, admin_tier: "administration", granted_since: "2026-01-01T00:00:00Z", account: false },
 };
 
-/** The gate's read and the subject's, by the path each is spelled at below the base path. */
 const LOOKUPS: ReadonlySet<string> = new Set(["/identity/sign_in", "/identity/subject"]);
 
-/**
- * Answers the backend read for the address its body names; an address named nowhere holds nothing. Any other request
- * goes unanswered, which fails the case it was sent in.
- */
 function answerFromTheBackend({ method, path, body }: { method: string; path: string; body: unknown }): unknown {
   if (method !== "POST" || !LOOKUPS.has(path)) return undefined;
   const asked = ((body ?? {}) as { email?: string }).email ?? "";
@@ -44,23 +38,13 @@ const { sent: asked } = serveBackend(answerFromTheBackend);
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/). */
 const BOT_CHECK_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
-// Cloudflare's verdict, asked over the network by the real bot check: it passes the token every attempt posts and
-// answers nothing else, which fails the case. This file's subject is what the gate does past the check.
+// Cloudflare's verdict, asked over the network by the real bot check, passing the token every attempt posts and
+// answering nothing else, which fails the case.
 serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
   method === "POST" && url.pathname === "/turnstile/v0/siteverify" && (body as { response?: string }).response === BOT_CHECK_TOKEN
     ? { success: true, "error-codes": [] }
     : undefined,
 );
-
-/**
- * Collected rather than run: work the real `after` puts behind the response is work no case here may
- * see inside one. `NextRequest` is the real export beside it, this file building each request itself.
- */
-const NEXT_SERVER_DOUBLE = overriding("next/server", {
-  after: () => (task: () => Promise<void>) => void deferred.push(task),
-  // Awaited by `runWithIncomingTrace` ahead of the action's body.
-  connection: () => () => Promise.resolve(),
-});
 
 // Recorded rather than sent: the send is what parts the two branches, so a file that cannot see it
 // would compare two refusals and pass.
@@ -68,13 +52,11 @@ const { sent } = registerAuthDoubles({
   specifiers: {
     // `headers()` feeds the trace scope and the endpoint's own `requireHeaders`; `cookies()` writes onto the response.
     "next/headers": NEXT_HEADERS_DOUBLE,
-    "next/server": NEXT_SERVER_DOUBLE,
     // What this file watches is the response rather than the store.
     "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
   },
 });
 
-const deferred: (() => Promise<void>)[] = [];
 const store = memoryStore(STORE);
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
@@ -108,7 +90,7 @@ async function signInWith(email: string): Promise<Attempt> {
   const mailedBefore = sent.length;
   const rowsBefore = new Set(store.verification);
   const askedBefore = asked.length;
-  deferred.length = 0;
+  afterTasks.length = 0;
   // Each press a browser's own, arriving with no cookie and its response's cookies its own.
   arriveWith(ORIGIN);
 
@@ -118,7 +100,7 @@ async function signInWith(email: string): Promise<Attempt> {
   const writtenWhileAnswering = store.verification.filter((row) => !rowsBefore.has(row)).map((row) => row.identifier);
   const askedWhileAnswering = asked.length - askedBefore;
 
-  const scheduled = deferred.splice(0);
+  const scheduled = afterTasks.splice(0);
   for (const task of scheduled) await task();
 
   return {
@@ -135,7 +117,6 @@ async function signInWith(email: string): Promise<Attempt> {
   };
 }
 
-/** The code the last message carried, as the reader copies it off the mail. */
 function theLastCode(): string {
   const message = sent.at(-1);
   assert.ok(message, "no message was sent, so there is no code to type");
@@ -146,7 +127,6 @@ function theLastCode(): string {
   return found[1];
 }
 
-/** Types `code` for `email` into the code step of the browser `attempt` asked from, as the page's client posts it. */
 async function typeTheCode(attempt: Attempt, email: string, code: string): Promise<Response> {
   return handler.POST(
     new Request("http://localhost:3000/api/auth/sign-in/email-otp", {
@@ -157,13 +137,12 @@ async function typeTheCode(attempt: Attempt, email: string, code: string): Promi
   );
 }
 
-/** The address the send answered, which is the one the page types the code for. */
 function sentTo(attempt: Attempt): string {
   assert.ok(attempt.result.ok, "the send was refused, so there is no address to type a code for");
   return attempt.result.value;
 }
 
-/** Each written row's kind, by its identifier: the plugin's code row, or one of the two counts `fl_frontend/src/core/auth/signInRows.ts` keeps. */
+/** Each written row's kind, by its identifier: the plugin's code row, or the count of the address's code mails. */
 function kindsOf(identifiers: readonly string[], email: string): string[] {
   return identifiers
     .map((identifier) => {
@@ -249,7 +228,7 @@ describe("what the gate's backend read leaves on the response", () => {
 });
 
 describe("which account two spellings of one address reach", () => {
-  /* The library folds CASE alone, on the row it stores: a spelling only the fold converts would
+  /* The library folds case alone, on the row it stores: a spelling only the fold converts would
      otherwise verify into a second `user` row, which a ban matching the first by equality never ends. */
   it("writes one user row for two spellings the fold reads as one address, through the send and the code alike", async () => {
     // A no-break space the library, which lower-cases alone, would keep; the box strips it and the fold trims it.
