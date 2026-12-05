@@ -154,12 +154,17 @@ found, a caller not allowed or a closed season. A gate judging a value the boxes
 them: a club's answer to a fixture asks whether its proposed day has gone by before whether that day
 is free, and a save that reads no version up front refuses a stale one in the write's own filter. A
 gate is an `APIError` (`fl_backend/app/core/exceptions.py`), and names at most the one field its
-sentence reads, such as the record a retirement names in its path. The judge hands every independent
-check of a box to one `refuse_faults` call, which raises one refusal naming each fault as its own
-entry. A box's fault is a `FieldFault`, which nothing raises alone, and its code is one of
-`FieldCode`'s, each of which the frontend words on its box. A check that means nothing once another
-failed sits in the same call behind a guard on that check. The collected answer's code and status
-are its first fault's.
+sentence reads, such as the record a retirement names in its path. A gate that turns one boolean its
+one caller computed is raised where it is judged, `if taken: raise APIError(...)`. The judge hands
+every independent check of a box to one `refuse_faults` call, which raises one refusal naming each
+fault as its own entry. A box's fault is a `FieldFault`, which nothing raises alone, and its code is
+one of `FieldCode`'s, each of which the frontend words on its box. A check that means nothing once
+another failed sits in the same call behind a guard on that check. The collected answer's code and
+status are its first fault's.
+
+A `find_*_refusal` function in a slice's `services.py` returns a gate or `None`, or the faults it
+finds: one or `None`, or several, empty where it finds none. It exists where it judges data, orders
+several conditions, has several callers or tells a page in advance what a press would meet.
 
 ## Time
 
