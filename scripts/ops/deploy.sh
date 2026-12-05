@@ -16,16 +16,16 @@
 #   3 or more  a step before the start that crashed, a HEAD git could not name or a failed pull, each
 #              leaving the stack unchanged and its sentence saying so
 #
-# A 1 once the start has begun, of the start, of the reads after it or of nginx's test and restart,
-# prints each service's account, and its last line names the way back:
-#   - where nginx refused the configuration or did not come up after its restart, or where a state
-#     read, the start's included, finds nginx or the connector failing while the frontend and the
-#     backend are healthy: docs/ops/runbooks.md section 1, Going back by hand, and before it, where
-#     the connector fails without nginx, the token file's row of docs/ops/spec.md section 3;
+# A 1 once the start has begun, of the start, of the reads after it or of nginx's test and
+# recreation, prints each service's account, and its last line names the way back:
+#   - where nginx refused the configuration or did not come up after it was recreated, or where a
+#     state read, the start's included, finds nginx or the connector failing while the frontend and
+#     the backend are healthy: docs/ops/runbooks.md section 1, Going back by hand, and before it,
+#     where the connector fails without nginx, the token file's row of docs/ops/spec.md section 3;
 #   - otherwise: the command that deploys the build pinned before, never to be run after a deploy
 #     whose migration has changed the stored data.
-# A pin that could not be written after the restart leaves the new build live, the last line naming
-# the run that pins it.
+# A pin that could not be written after the recreation leaves the new build live, the last line
+# naming the run that pins it.
 #
 # A build is pinned as TAG= in the .env beside the compose file once it is judged healthy, and
 # compose reads that file for every command, so `docker compose ps` and `logs` typed by hand reach
@@ -190,7 +190,7 @@ up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orp
 
 # Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
 # healthcheck judges whether it serves under it.
-restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
+recreate_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
 
 # The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
 read_failure() {
@@ -235,7 +235,7 @@ STARTED="${EPOCHREALTIME/,/.}"
 if up; then
   # What `up` answered and nothing more: the read below judges each service.
   ok "compose's wait ended without a failure"
-  # Before nginx is restarted, so a run this read fails leaves nginx on the configuration it had,
+  # Before nginx is recreated, so a run this read fails leaves nginx on the configuration it had,
   # unless the start recreated it.
   step "Every service's state"
   read_rc=0
@@ -256,7 +256,7 @@ loads and fails on."
       step "Recreating nginx on it"
       failure="nginx did not come up on this checkout's configuration"
       read_rc=3
-      if restart_nginx; then
+      if recreate_nginx; then
         ok "compose's wait ended without a failure"
         read_rc=0
         read_states || read_rc=$?
@@ -274,7 +274,7 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
         ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
         exit 0
       fi
-      # 3 is the restart's own failure, whose `failure` above says all there is.
+      # 3 is the recreation's own failure, whose `failure` above says all there is.
       if (( read_rc < 3 )); then
         read_failure "nginx came up on this checkout's configuration" "$read_rc"
         # nginx has taken the configuration, so the build before runs under it unless the checkout
