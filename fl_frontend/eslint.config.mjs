@@ -562,7 +562,7 @@ const PROPERTY_BANS = [
       },
     ),
   ),
-  // A test may call it to hold it closed.
+  // A test may call `deletePasskey`, to prove the plugin's own route stays closed.
   ban(
     "no-restricted-properties",
     {
@@ -634,7 +634,7 @@ const DESIGN_BANS = [
       "react/forbid-elements",
       { element, message: "render the kit's control or block for it, built on React Aria." },
       KIT,
-      // The three table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
+      // The table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
       // plain anchor, its full-document load, which Next's link never makes.
       {
         a: { allow: ["src/kit/Link.tsx"] },
@@ -1289,7 +1289,7 @@ const eslintConfig = defineConfig([
   ...BAN_BLOCKS,
 
   // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; the kept routes
-  // are three a page's script or a service calls, and dispatchers answering a GET with one redirect.
+  // are those a page's script or a service calls, and dispatchers answering a GET with one redirect.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,

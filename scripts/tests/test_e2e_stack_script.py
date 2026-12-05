@@ -1,4 +1,4 @@
-"""The end-to-end stack's start and verdict through `scripts/ops/e2e_stack.sh` behind a stand-in engine, the one place a seed refusal shows."""
+"""`scripts/ops/e2e_stack.sh`'s start and verdict behind a stand-in engine, the one suite telling the seed's refusal from a failure."""
 
 from __future__ import annotations
 

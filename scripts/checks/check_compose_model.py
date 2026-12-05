@@ -1,4 +1,4 @@
-"""The models `docker compose config` renders, which the engine is handed rather than YAML parsed again, against each stack's rules."""
+"""Each stack's rules, read off the model `docker compose config` renders, which is what the engine runs, rather than off the YAML."""
 
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def _capabilities(listed: list[Any] | None) -> frozenset[str]:
 
 
 def privileges(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every service drops ALL, adds back only `CAPABILITIES_ADDED`'s and takes `no-new-privileges`, as NET_RAW reads a token's bridge."""
+    """Every service drops `ALL`, takes `no-new-privileges` and adds back only `CAPABILITIES_ADDED`, since `NET_RAW` can sniff its network."""
     findings: list[Finding] = []
     for service, definition in sorted(model["services"].items()):
         dropped = _capabilities(definition.get("cap_drop"))
@@ -257,7 +257,7 @@ def _not_the_local_database(content: object, services_declared: dict[str, Any]) 
 
 
 def local_logins(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every config a service mounts at `RUN_SECRETS` is a login-free URI naming the stack's own database, as a tracked file publishes it."""
+    """Each config mounted at `RUN_SECRETS` is a login-free URI naming the stack's database, since a tracked file publishes any login."""
     declared = model.get("configs") or {}
     services_declared = model["services"]
     findings: list[Finding] = []
@@ -311,7 +311,7 @@ def local(model: dict[str, Any], name: str) -> list[Finding]:
 
 
 def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path) -> tuple[list[tuple[str, str]], list[Finding]]:
-    """The edge's `nginx/` mounts as (checkout path, container path), and a finding for each file mount, which keeps a replaced inode."""
+    """The edge's `nginx/` mounts as (checkout path, container path), and a finding per file mount, which keeps the old file past a pull."""
     edge = model["services"].get(EDGE_SERVICE)
     # A rendered model without the service, so a finding: what the stack serves is the change's.
     if not isinstance(edge, dict):
@@ -342,7 +342,7 @@ def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path)
 
 
 def connector_address(model: dict[str, Any], name: str) -> tuple[str | None, list[Finding]]:
-    """The one static address the rendered model gives the connector, or none and the finding, as the daemon's own differs per host."""
+    """The one static address the rendered model gives the connector, or none and the finding, since Docker's own differs per host."""
     connector = model["services"].get(CONNECTOR_SERVICE)
     networks = connector.get("networks") if isinstance(connector, dict) else None
     addresses = [n.get("ipv4_address") for n in networks.values() if isinstance(n, dict)] if isinstance(networks, dict) else []
