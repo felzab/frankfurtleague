@@ -64,8 +64,8 @@ class TestTheReadShapeJudgesNeitherMember:
     """Each value here is one the payload above refuses and a stored row can hold, which is the pair's whole point."""
 
     @pytest.mark.parametrize("phone", ["069 9000 ", "069-9000-", "(069) 90009123."])
-    def test_a_stored_number_the_narrowed_rule_would_refuse_is_served(self, kontakt, phone):
-        """Trailing punctuation, which a row stored before the rule required a final digit can hold."""
+    def test_a_stored_number_the_rule_would_refuse_is_served(self, kontakt, phone):
+        """Trailing punctuation, which a row edited by hand can hold."""
         assert FLKontakt.model_validate(kontakt(phone=phone)).phone == phone
 
     def test_a_stored_address_the_payload_would_refuse_is_served(self, kontakt):

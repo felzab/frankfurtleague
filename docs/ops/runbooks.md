@@ -862,8 +862,8 @@ follows does whatever the missed hours owed, every job selecting on dates, lapse
 statuses rather than on the hour.
 
 **The monitor is made by hand in Better Stack, and production's frontend refuses to boot without its
-address** (`fl_frontend/src/core/config.ts :: PRODUCTION_ONLY_REQUIRED`). So before the first deploy
-that reads it:
+address** (`fl_frontend/src/core/config.ts :: PRODUCTION_ONLY_REQUIRED`). So before a server's first
+deploy:
 
 1. In Better Stack, create a heartbeat monitor expecting a ping every hour, with a grace period of
    15 minutes, which a slow pass stays inside.

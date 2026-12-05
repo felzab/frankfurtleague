@@ -835,7 +835,7 @@ class TestOneRowHoldsBackNoOther:
         assert passed_over(caplog) == [("ERROR", Code.STORED_DATA_INVALID, "Application", str(SECOND_OID), "reminder", f"{REFUSED_DEADLINE}")]
 
     async def test_a_refused_reminder_stamp(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """An application stored before a field it now requires: the reminder's stamp is refused under strict validation."""
+        """A reminder whose stamp the database refuses chases nobody of its application, and the pass goes on to the next one."""
 
         async with on_a_league(mongo_replica_set_url, mutates_schema=True, stores_a_refused_shape=NO_TRIKOT) as (database, client):
             invalid = {key: value for key, value in bewerbung(SECOND_OID).items() if key != "trikot"}
