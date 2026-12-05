@@ -282,10 +282,6 @@ jobs:
       # as the network changing, failing a page's pending requests; `default` reaches only new ones.
       - name: Keep Docker's interfaces from changing an address under the browser
         run: sudo sysctl --write net.ipv6.conf.default.addr_gen_mode=1
-      # The stack as `local.sh --e2e` raises it: this step pulls the database and starts it without a
-      # wait, so only its wait for health overlaps the install below, after which the backend starts.
-      - name: Start the database
-        run: ./scripts/ops/e2e_stack.sh start
       # The image holds no Playwright package, so the journeys run from this install.
       - uses: ./.github/actions/frontend-toolchain
       # Each leg names its projects by hand, so a project added to the config alone would run in no
@@ -303,8 +299,10 @@ jobs:
             echo "::error::Playwright projects no journeys leg runs: $(printf '%s' "$unrun" | tr '\n' ' ')"
             exit 1
           fi
-      - name: Seed the stack and start the rest
-        run: ./scripts/ops/e2e_stack.sh serve
+      # The stack as `local.sh --e2e` raises it, after the install and the check, since a start
+      # overlapping the install saved no measured second and a leg failing either starts no stack.
+      - name: Raise the stack with the made-up league
+        run: ./scripts/ops/e2e_stack.sh
       # A runner image or an engine that gives a veth its address after all would otherwise surface as a
       # journey failing now and then on a chunk, naming nothing of this.
       - name: Judge that no veth holds an IPv6 address

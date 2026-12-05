@@ -188,14 +188,14 @@ fi
 
 if (( E2E )); then
   section "start"
-  e2e_stack start --build
-  e2e_stack serve
+  e2e_stack --build
   ok "the end-to-end stack is healthy, the made-up league in its database"
   end_section
-  # Once: a run keeps the records it creates, which the next run would meet as already there.
+  # The journeys once, as a run keeps the records it creates, and an administrator no journey signs in
+  # as, since a passkey a hand sign-in enrols on a journey's account fails that journey.
   detail "Open:               http://localhost:3000" \
          "Run the journeys:   (cd fl_frontend && pnpm run e2e), once per start of this stack" \
-         "Sign in as:         admin.desktop@example.com, its code in .tmp-e2e/mail" \
+         "Sign in as:         admin.umzug@example.com, its code in .tmp-e2e/mail" \
          "Logs:               ${BY_HAND} logs -f frontend" \
          "Stop:               ${STOP_COMMAND}"
   finish "The end-to-end stack is up at http://localhost:3000."

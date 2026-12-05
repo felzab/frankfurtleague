@@ -22,8 +22,8 @@ LOCAL_PROJECT: Final = "frankfurtleague"
 # The project docker-compose.e2e.yml names, which every call must reach whatever the caller's environment names.
 (E2E_PROJECT,) = re.findall(r"(?m)^name: (\S+)$", (REPO_ROOT / "docker-compose.e2e.yml").read_bytes().decode())
 
-# Each call logged as `<COMPOSE_FILE> | <COMPOSE_PROJECT_NAME> | <arguments>`, an `up` told apart by whether it waits and which
-# services it names, never by its timeout, which the script may retune.
+# Each call logged as `<COMPOSE_FILE> | <COMPOSE_PROJECT_NAME> | <arguments>`, an `up` told apart by whether it waits for the
+# database and the backend alone, never by its timeout, which the script may retune.
 DOCKER: Final = r"""#!/usr/bin/env bash
 d="$FL_STACK_DIR"
 printf '%s | %s | %s\n' "${COMPOSE_FILE-}" "${COMPOSE_PROJECT_NAME-}" "$*" >> "$d/calls"
@@ -33,8 +33,7 @@ case " $* " in
   *" compose down "*) exit "$(answer down)" ;;
   *" compose build "*) exit "$(answer build)" ;;
   *" compose up "*" --wait "*" mongo backend ") exit "$(answer wait)" ;;
-  *" compose up "*" --wait "*) exit "$(answer rest)" ;;
-  *" compose up "*) exit "$(answer start)" ;;
+  *" compose up "*) exit "$(answer rest)" ;;
   *" compose ps "*) cat "$d/states"; exit 0 ;;
   *" sh -c "*) cat > /dev/null; exit "$(answer hand)" ;;
   *" tests.made_up_seed "*) exit "$(answer seed)" ;;
@@ -50,9 +49,7 @@ def kind(call: str) -> str:
     """The kind of one logged call, as the stand-in told them apart."""
     padded = f" {call} "
     if " compose up " in padded:
-        if " --wait " not in padded:
-            return "start"
-        return "wait" if padded.endswith(" mongo backend ") else "rest"
+        return "wait" if " --wait " in padded and padded.endswith(" mongo backend ") else "rest"
     for needle, name in (
         (" compose version ", "version"),
         (" compose down ", "down"),
@@ -128,7 +125,7 @@ def checkout(scratch: Path) -> Path:
 )
 def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str, tmp_path: Path) -> None:
     """Under Actions the seed script raises the one annotation; the stack's own ending raises none."""
-    code, said, kinds = stack(checkout(tmp_path), "serve", states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
+    code, said, kinds = stack(checkout(tmp_path), states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
     assert code == 2, said
     assert kinds[-1] == last, kinds
     annotations = [line for line in said.splitlines() if line.lstrip().startswith("::error::")]
@@ -138,7 +135,7 @@ def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, code
 def test_local_sh_keeps_the_stack_s_refusal(tmp_path: Path) -> None:
     code, said, kinds = stack(checkout(tmp_path), "--e2e", codes={"seed": 2}, script="scripts/ops/local.sh")
     assert code == 2, said
-    assert kinds[:3] == ["down", "build", "start"], kinds
+    assert kinds[:3] == ["down", "build", "wait"], kinds
     assert "rest" not in kinds, kinds
 
 
