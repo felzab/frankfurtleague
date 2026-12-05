@@ -148,11 +148,8 @@ value**: the backend's `fl_backend/app/core/config.py :: get_config`, which
 holds.
 
 **nginx's configuration is mounted as directories, never as a file**, in both stacks
-(`scripts/checks/check_compose_model.py :: edge_mounts`). A bind-mounted file stays the inode it was
-created with, and a `git pull` writes a changed file as a new one, so a running container mounting
-the file would test the old one. A directory mount shows what the checkout holds, which the deploy's
-`nginx -t` tests in the running container before the deploy recreates nginx on it
-([`runbooks.md`](runbooks.md) §1).
+(`scripts/checks/check_compose_model.py :: edge_mounts`), for the reason `docker-compose.yml` gives
+at the mount.
 
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
@@ -180,17 +177,10 @@ different users sharing one file, so neither service's copy can drift from the o
 readable by the wrong user leaves that service refusing to boot, and the connector restarting in a
 loop.
 
-**A key is 64 printable ASCII characters without the space**, and both sides refuse to boot on any
-other (`fl_frontend/src/core/config.ts :: INTERNAL_API_KEY` and
-`fl_backend/app/core/config.py :: INTERNAL_API_KEY_CHARACTERS`): `secrets.compare_digest` raises on
-anything else, so a key outside the class would otherwise answer every internal request 500. Its
-file is its only reader, so `"`, `#`, `$`, `'`, `\` and the backtick are part of the class. A key
-from `openssl rand -hex 32`, as [`runbooks.md`](runbooks.md) §16 generates one, is one every build
-takes.
-
-**The three keys differ from one another**: two tiers holding one key are one tier, every holder of
-the lower key reaching the other's routes. The backend refuses to boot where two hold one value,
-naming the later file of the pair in the order base, system, admin.
+**Each key is 64 printable ASCII characters without the space**, which both services' boots hold
+(`fl_frontend/src/core/config.ts :: INTERNAL_API_KEY` and
+`fl_backend/app/core/config.py :: INTERNAL_API_KEY_CHARACTERS`), **and the three differ**, which the
+backend's holds (`:: validate_distinct_key`), each giving its reason there.
 
 **`internal_api_key_admin` is what names an actor**: the backend believes the actor headers on a
 request carrying it (`fl_backend/app/core/security.py :: get_session_actor`), so its holders are the
