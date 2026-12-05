@@ -442,8 +442,8 @@ bound's conditions follow the table.
   after the league deletes them (section 7).
 - **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7). GitHub
   names one deletion, of a published advisory by contacting its Support
-  (<https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/deleting-a-repository-security-advisory>,
-  read 2026-11-28).
+  (<https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/delete-repository-advisories>,
+  read 2026-12-05).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
@@ -521,8 +521,8 @@ each was last read.
     also keeps the association's own papers there, such as its minutes, and none of the site's data.
   - Agreement: Google's Cloud Data Processing Addendum, accepted in the Workspace admin console on
     2026-11-11. Google names this entity for a Workspace customer in Europe outside France, Italy
-    and Poland (<https://cloud.google.com/terms/google-entity>, last modified 2026-06-30, read
-    2026-11-12).
+    and Poland (<https://cloud.google.com/terms/google-entity>, last modified 2026-11-24, read
+    2026-12-05).
   - Where: no data region is chosen, which the Nonprofits edition does not offer. The data may be
     processed in any country where Google or its subprocessors keep facilities (the addendum's
     section 10.1, <https://cloud.google.com/terms/data-processing-addendum>, last modified
@@ -541,7 +541,8 @@ each was last read.
 - **WhatsApp (the consumer app).**
   - What reaches it: numbers and messages of the people the league writes to there, one by one.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
-  - Where: Ireland, onward to the United States on the Framework (read 2026-09-22).
+  - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
+    read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**
   - What reaches it: what the league publishes there, each on its person's consent from 18, and
     every message a person sends the league on Instagram or Threads, with the account it comes from.
@@ -558,8 +559,8 @@ each was last read.
     first names and the board's names; and each private vulnerability report sent through its form,
     with the reporter's GitHub account. Those who maintain the repository are notified of a report,
     and GitHub adds its reporter to the advisory it proposes
-    (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28). The packages and then the repository are deleted when the league ends
+    (<https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately>,
+    read 2026-12-05). The packages and then the repository are deleted when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)). A fork of the public repository
     keeps its history past that deletion
     (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
@@ -573,10 +574,10 @@ each was last read.
     (<https://github.com/customer-terms/github-data-protection-agreement>, version October 2025,
     read 2026-11-28).
   - Where: not committed; GitHub stores and processes personal data "in a variety of locations", and
-    its privacy statement says it complies with the Data Privacy Framework and otherwise relies on
-    the standard clauses (read 2026-11-28). GitHub, San Francisco, is active on the Framework list
-    under the EU-U.S. Framework, the Swiss-U.S. Framework and the UK Extension, each for non-HR data
-    (<https://www.dataprivacyframework.gov/list>, read 2026-11-28).
+    its privacy statement says it generally relies on the standard contractual clauses and also
+    complies with the Data Privacy Framework (read 2026-12-05). GitHub, San Francisco, is active on
+    the Framework list under the EU-U.S. Framework, the Swiss-U.S. Framework and the UK Extension,
+    each for non-HR data (<https://www.dataprivacyframework.gov/list>, read 2026-11-28).
 
 Beside the list:
 
