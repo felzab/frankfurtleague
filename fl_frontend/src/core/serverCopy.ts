@@ -4,7 +4,7 @@ import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_J
 import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
+import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -17,6 +17,8 @@ import type {
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
+  FLWithdrawalNoticeChoice,
+  FLWithdrawalNoticeSeat,
   Rule,
 } from "./generated/client/types";
 import type { ROUTES } from "./routes";
@@ -526,6 +528,30 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
+     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand, or
+     * erased their account holding one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“
+     * ticks it; a seat's names its club and season.
+     */
+    withdrawalNotice: {
+      subject: (name: string) => `Widerruf: ${name}`,
+      erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
+      lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
+        const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
+
+        return [
+          { strong: name },
+          ` hat${where} ${withdrawn.length === 1 ? "die Einwilligung" : "die Einwilligungen"} ${consents} widerrufen.`,
+        ] as const;
+      },
+      /** What the holder does, one sentence per consent withdrawn. */
+      act: {
+        whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
+        media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
+      } satisfies Record<FLWithdrawalNoticeChoice, string>,
+    },
+
+    /**
      * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
      * or an application's that did not come about, to each seat that confirmed.
      */
@@ -894,10 +920,10 @@ export const SERVER_COPY = catalogue({
         heading: "E-Mail und Nachrichten",
         resend: "Unsere E-Mails verschicken wir über Resend. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.",
         forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter.",
         whatsapp:
-          "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten.",
-        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Dort löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+          "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
+        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta.",
       },
       published: {
         heading: "Was wir veröffentlichen",
@@ -923,8 +949,9 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
-          "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn in deinem Konto deine Einwilligung zu WhatsApp oder zu Fotos, Videos und Interviews endet, bei einem Widerruf für einen Sitz auch Team und Saison, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
+          "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
         ],
@@ -954,6 +981,7 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
+          { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
           {
             name: "Registrierung",
             content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
@@ -1046,7 +1074,7 @@ export const SERVER_COPY = catalogue({
             period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           {
-            name: "Nachrichten auf Instagram und Threads",
+            name: "Nachrichten auf WhatsApp, Instagram und Threads",
             content: "Absender, Inhalt, Anhänge",
             period: "bis ihr Anliegen erledigt ist",
           },
@@ -1064,19 +1092,22 @@ export const SERVER_COPY = catalogue({
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
           "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
+          "von deinen Nachrichten auf WhatsApp, was WhatsApp und die anderen Mitglieder unserer WhatsApp-Gruppen davon behalten;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
-          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben;",
+          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
+          "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
+          "Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,
         ],
         // The stores that outlive a deletion whose period a row of the table states.
         remainsBounded:
-          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, die Protokolle des Servers und eine Sperre deiner Adresse.",
+          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, deine Nachrichten auf WhatsApp, Instagram und Threads, die Protokolle des Servers und eine Sperre deiner Adresse.",
         log: (logYears: number) =>
           `Was die Verwaltung an den Daten der Liga ändert, halten wir ${boundBy(monthsOf(logYears), "Monate")} im Protokoll der Liga fest. Ebenso halten wir fest, was Kontaktpersonen und Schiedsrichter für andere ändern, und die Löschung von Einträgen. Ein Eintrag sagt, wer es war, was geschah und wann, ohne alten oder neuen Inhalt. Beim Zugang zur Verwaltung steht darin die Adresse der genannten Person, auch wenn der Zugang nie galt. Die Verwaltung steht darin mit ihrer Adresse, alle anderen ohne Namen und Adresse. Zu einer Löschung stehen dort, wer sie veranlasst hat, und ein Verweis auf die Anfrage. Löschen wir deine Daten, ersetzt ein fester Vermerk deine Adresse.`,
       },

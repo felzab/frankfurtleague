@@ -1,8 +1,6 @@
 name: Backend toolchain
 description: >-
   uv at the release the backend image copies in, and fl_backend's locked virtualenv, in one step.
-  Several jobs of the verify workflow want exactly this block, and a copy per job is a copy that can
-  drift.
 
 # The caller checks out first: a `./` action is read from the workspace, so the runner cannot find
 # this file until actions/checkout has run.
@@ -44,10 +42,8 @@ runs:
         # first fail to reserve its key. An exact hit, the only restore setup-uv makes, saves nothing.
         save-cache: ${{ inputs.save-cache }}
         version: ${{ steps.uv.outputs.release }}
-    # `--locked`: a bare sync REWRITES uv.lock in the working tree, so a branch with a stale
-    # committed lockfile passes every later check against the rewritten file. `--locked` refuses
-    # it; `--frozen` would accept it. `--only-group dev` where no step imports the application, leaving
-    # its dependency graph uninstalled.
+    # `--locked`, since a bare sync rewrites a stale uv.lock and `--frozen` accepts it, either way
+    # passing every later check.
     - name: Create the backend virtualenv
       shell: bash
       working-directory: fl_backend

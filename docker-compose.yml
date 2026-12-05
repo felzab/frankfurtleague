@@ -1,18 +1,5 @@
-# One host behind a Cloudflare tunnel: the connector and nginx in front, the Next.js frontend and
-# the FastAPI backend behind them. Pulls published images and never builds -- no service here has a
-# `build:` -- because a server that builds is a server that can fail a build with the site down.
-#
-# Invariants:
-# - The host publishes NOTHING. Every service is reachable only over the stack's own networks, the
-#   connector included, so anything nginx does not route does not exist for the internet. A
-#   `ports:` entry anywhere removes that silently.
-# - The base of the local stack too: `./scripts/ops/local.sh` merges docker-compose.local.yml over
-#   this file, so a setting here reaches both stacks and a difference exists only where that file
-#   writes one. No database service, here or ever.
-
-# The host's journal, which bounds every line's age and which `docker compose logs` reads still. The
-# tag names each line's identifier after its container rather than the first 12 characters of its
-# id, so `journalctl -t <name>` finds a service across recreates.
+# The host's journal, tagged with the container's name rather than its id, so `journalctl -t <name>`
+# finds a service across recreates.
 x-logging: &default-logging
   driver: journald
   options:
@@ -26,19 +13,15 @@ x-healthcheck-timing: &healthcheck-timing
   # A server needs a moment before it answers; without this the early probes fail and the container
   # is marked unhealthy on a perfectly good start.
   start_period: 20s
-  # The probe cadence DURING start_period. Without it the engine's own start-period default applies,
-  # 5 s by Docker's reference against this file's 3 s, and a deploy waits that much longer on each
-  # service, its edge answering 502 rather than proxying meanwhile. Requires Docker Engine 25 or newer
-  # on the host, which is where the healthcheck runs.
+  # A probe every 3 s during start_period rather than the engine's 5 s, which a deploy waits on for each
+  # service; it needs Docker Engine 25 or newer on the host.
   start_interval: 3s
 
 services:
   frontend:
-    # One tag for both packages' images, the `sha-<commit>` the publish job pushes: the two images of
-    # one commit run together or not at all. Compose refuses to parse this file without it, so no
-    # command reaches a stack of some other build. The tag is no proof of the build, since whoever can
-    # push to the repository can push over it. Both packages are public, so neither pull needs
-    # credentials.
+    # One `sha-<commit>` tag for both images, so one commit's pair runs together, pulled and never built
+    # here, since a server that builds can fail a build with the site down.
+    # Both packages are public, so neither pull needs credentials.
     image: ghcr.io/felzab/frankfurtleague-frontend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
     # Every setting the server reads that is no secret, written here: no package keeps a settings file.
@@ -46,7 +29,6 @@ services:
       # With another name the server would boot as a stack that mails no one and demands none of
       # production's files. The local stack's override names its own.
       APP_ENV: production
-      # Inside the compose network the backend is reachable by its service name.
       API_URL: http://backend:8000
       # The site's own origin: its https scheme gives the session cookie its `__Host-` prefix and the
       # `secure` attribute.
@@ -56,15 +38,12 @@ services:
       # The root `.env`'s, which the deploy's pin keeps, so a deploy during a restore keeps the hold;
       # off where it names none.
       RESTORE_HOLD: ${RESTORE_HOLD:-off}
-    # Docker's init, tini, as PID 1 in front of the server, as Node's Docker guidance asks: node there
-    # ignores every signal it registered no handler for and reaps no orphaned child
+    # Docker's init in front of node, which as PID 1 ignores every signal it has no handler for and
+    # reaps no orphan
     # (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
-    # The image carries none of its own.
     init: true
-    # Past a request's bound and the 30-second work behind its answer, both of which Next's server waits
-    # out on a stop: killed sooner, a write or a mail already sent answers as a dropped connection. The
-    # Postausgang's drain behind an answer has no such bound: a stop cuts it here, and the rows it held go
-    # to the next drain once their lease lapses.
+    # Past a request's bound and the 30 s of work behind its answer, which Next waits out on a stop, so
+    # a write or a mail already sent never answers as a dropped connection.
     stop_grace_period: 61s
     secrets:
       - frontend_mongodb_uri
@@ -96,8 +75,7 @@ services:
         ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/favicon.ico',{method:'HEAD'}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
     deploy:
       resources:
-        # The frontend renders React on the server, so it is the memory-hungry half. The limit is a
-        # blast-radius cap, not a target -- it stops a leak taking the whole host down with it.
+        # A cap that stops a leak taking the host down, not a target.
         limits:
           cpus: "1.5"
           memory: "2G"
@@ -150,17 +128,14 @@ services:
     # Tag and digest; the edge test serves the release this names.
     image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     restart: unless-stopped
-    # Past the frontend's 30-second request bound, which nginx's graceful stop on the image's SIGQUIT
-    # waits out for every request it is proxying, and which the engine's 10 s default falls short of:
-    # killed sooner, a write already made answers as a dropped connection. nginx exits once its last
-    # request ends, so the grace lengthens a deploy's restart of nginx only while a request is open.
+    # Past the frontend's 30 s request bound, which nginx's graceful stop waits out and the engine's
+    # 10 s default falls short of, so a write already made never answers as a dropped connection.
     stop_grace_period: 31s
     # The config mounts must exist before `up`: Docker mounts a missing directory empty, and nginx
     # then serves none of this stack's edge or refuses its includes.
     volumes:
-      # Directories, never a file: a file mount holds the inode it was created with, and a pull
-      # replaces a changed file with a new one, so the deploy's `nginx -t` in the running container
-      # would test the old file.
+      # Directories, never a file, whose mount keeps the inode a pull replaces, so the deploy's
+      # `nginx -t` would test the old file.
       - ./nginx/prod:/etc/nginx/conf.d:ro
       # What both edges share, which prod.conf includes by this container path.
       - ./nginx/shared:/etc/nginx/shared:ro
@@ -184,14 +159,10 @@ services:
       - SETGID
     healthcheck:
       <<: *healthcheck-timing
-      # nginx itself, never an upstream: a Host no block names reaches the catch-all server, which
-      # answers 421 on either edge without proxying. The image's curl exits 0 on any answer and
-      # non-zero where nothing listens, where its busybox wget fails on every 4xx. No contract of the
-      # image promises curl, so a bump reads the release's Dockerfile for it again.
+      # A Host no block names, which the catch-all answers 421 without proxying, asked with curl since
+      # busybox wget fails on every 4xx; no contract promises curl, so a bump checks the image for it.
       test: ["CMD", "curl", "-s", "-o", "/dev/null", "-H", "Host: healthcheck.invalid", "http://127.0.0.1/"]
-    # `service_healthy`, not just `service_started`: an nginx starting from nothing must not accept
-    # traffic before both upstreams answer. The deploy recreates nginx with `--no-deps` once both
-    # upstreams are healthy, so this wait binds a cold start.
+    # Healthy, not started, so an nginx starting cold takes no traffic before both upstreams answer.
     depends_on:
       frontend:
         condition: service_healthy
@@ -205,19 +176,15 @@ services:
         reservations:
           memory: "128M"
 
-  # The connector, and the whole of why this host publishes no port: it dials out to Cloudflare and
-  # carries every request back over the network below, so nothing reaches the origin any other way.
-  #
-  # No resource limit, unlike the three above: this process forwards bytes for every request on the
-  # site, and a CPU cap nobody has measured throttles the whole of it rather than capping a leak.
+  # The connector, which dials out to Cloudflare so the host publishes no port, left without a resource
+  # limit since an unmeasured cap would throttle every request rather than catch a leak.
   cloudflared:
     # Pinned by tag and digest, against the vendor's own `:latest --pull always` example: the
     # component holding the site's one route in would otherwise drift per host, silently.
     image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     restart: unless-stopped
-    # The pin above is the version policy, and the image turns cloudflared's autoupdate off itself, so
-    # the connector never replaces its own binary. A bump reads the release's Dockerfile for it again.
-    # `--metrics` on loopback and one port: the check below asks it, and nothing on the network can.
+    # The image turns autoupdate off, which a bump checks again, and `--metrics` listens on loopback
+    # alone for the health check below.
     command: tunnel --metrics 127.0.0.1:20241 run --token-file /run/secrets/tunnel_token
     # `--token-file` rather than `--token` or `TUNNEL_TOKEN`: an argument sits in every process
     # listing and an environment in `docker inspect`, and a mounted file sits in neither.
@@ -235,9 +202,8 @@ services:
       - ALL
     healthcheck:
       <<: *healthcheck-timing
-      # Healthy only while the connector holds a connection to Cloudflare's edge: `tunnel ready` asks
-      # the metrics server's /ready, which answers 200 for one or more. A running process alone can be
-      # a refused token restarting, which the deploy's wait would pass. The image has no shell.
+      # Healthy only while the connector holds a connection to Cloudflare's edge, since a running
+      # process can be a refused token restarting.
       test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
     # Healthy, not started: the connector takes visitors' requests the moment it connects, and an
     # nginx still loading its configuration would refuse each of them.
@@ -271,16 +237,13 @@ secrets:
   turnstile_secret_key:
     file: ./secrets/turnstile_secret_key
 
-# Two user-defined bridges, joined by nginx alone. Containers resolve each other by service name on a
-# network they share, so the edge's `http://backend:8000` and `http://frontend:3000` are these names.
 networks:
   # The connector's and nginx's. Its name is the one a running stack already has: a network renamed
   # under the same subnet fails the deploy's `up` with `Pool overlaps` while the old one holds it.
   frankfurtleague-net:
     driver: bridge
-    # Declared rather than left to the daemon: `set_real_ip_from` trusts the connector by address,
-    # and a bridge subnet the daemon picks differs per host, silently returning every request to the
-    # fail-open path.
+    # Declared, since `set_real_ip_from` trusts the connector by address and a subnet the daemon picks
+    # differs per host.
     ipam:
       config:
         - subnet: 172.30.0.0/24

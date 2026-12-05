@@ -54,9 +54,8 @@ since the session names it. **The tier is marked only where two tiers answer one
 address**, the administration's address then ending in `/admin`
 (`/aufstellungen/spiele/{spiel_id}/teams/{team_id}/admin` beside the seat holder's): FastAPI serves
 one route per method and path, and the first mounted would answer both. An id naming what the call
-addresses is a path segment and a filter of a list a query, as
-[the decisions record](../decisions.md)'s **routing** line requires: a malformed path id answers 404
-and a query one 422.
+addresses is a path segment, and a filter of a list a query
+([the decisions record](../decisions.md)'s **routing** line on a malformed id).
 
 ## Write answers
 
@@ -64,7 +63,7 @@ and a query one 422.
 caller reads still has to be kept true. A write that answers something answers what its caller reads
 next:
 
-- An editor's save answers `FLVersionResponse`, the version its next save sends.
+- An editor's save answers `FLVersionResponse`.
 - A dry run or a pass answers the report its caller shows or counts, and a dry run whose caller
   reads only whether the write would be refused answers 204.
 - An operation whose dry run answers a report answers it on its write too, where its caller may
@@ -100,12 +99,12 @@ an operation's `security` in `openapi.json` names the tier it takes.
 
 The actor travels as three headers on an admin-key call, `X-FL-Actor`, `X-FL-Auth-Time` and
 `X-FL-Auth-Factor`: the address, when its session was made, and by which factor
-(`fl_backend/app/core/security.py :: get_session_actor`). The address travels as written, since
-every sign-in address is ASCII, as RFC 9110 §5.5 asks of a header value; an empty one or one past
-ASCII is refused as naming nobody. The admin key and the private network are what make them
-believed. **`system/router.py` holds the two routes with no guard**: `/system/is_live`, the
-container healthcheck, and `/system/is_ready`, which answers 503 where the database does not answer
-a ping, for a monitor outside. A probe that needs a secret fails for the wrong reasons.
+(`fl_backend/app/core/security.py :: get_session_actor`). The address travels as written, and an
+empty one or one past ASCII is refused as naming nobody. The admin key and the private network are
+what make them believed. **`system/router.py` holds the two routes with no guard**:
+`/system/is_live`, the container healthcheck, and `/system/is_ready`, which answers 503 where the
+database does not answer a ping, for a monitor outside. A probe that needs a secret fails for the
+wrong reasons.
 
 ## Data access
 
@@ -121,10 +120,11 @@ are keyword-only and accept a session, which is what lets a read inside a transa
 transaction's own writes. A request making more than one write makes them in one transaction, so a
 refusal anywhere takes everything already written back with it. A background pass is the exception:
 it takes its rows one at a time, each in a transaction of its own
-(`fl_backend/app/core/transactions.py :: save_each`), save a clock whose one write no row can fail
-alone, such as a plain deletion. A pass that fails part way therefore keeps what it finished, and
-the next pass resumes from the stored state. A write helper records nothing: each recorded act adds
-one line inside its transaction (`Aktion`, `fl_backend/app/core/recording.py :: record_act`).
+(`fl_backend/app/core/transactions.py :: save_each`). A pass that fails part way therefore keeps
+what it finished, and the next pass resumes from the stored state. A pass whose one write cannot
+fail on a single row, such as a plain deletion, makes that write in one go. A write helper records
+nothing: each recorded act adds one line inside its transaction (`Aktion`,
+`fl_backend/app/core/recording.py :: record_act`).
 
 **The domain's relations are [`../domain.md`](../domain.md)'s**, and each write enforces the rules
 it is refused under where it writes. The Tabelle's read (`GET /saisons/{saison_id}/tabelle`)
@@ -154,12 +154,18 @@ found, a caller not allowed or a closed season. A gate judging a value the boxes
 them: a club's answer to a fixture asks whether its proposed day has gone by before whether that day
 is free, and a save that reads no version up front refuses a stale one in the write's own filter. A
 gate is an `APIError` (`fl_backend/app/core/exceptions.py`), and names at most the one field its
-sentence reads, such as the record a retirement names in its path. The judge hands every independent
-check of a box to one `refuse_faults` call, which raises one refusal naming each fault as its own
-entry. A box's fault is a `FieldFault`, which nothing raises alone, and its code is one of
-`FieldCode`'s, each of which the frontend words on its box. A check that means nothing once another
-failed sits in the same call behind a guard on that check. The collected answer's code and status
-are its first fault's.
+sentence reads, such as the record a retirement names in its path. A gate that turns one boolean its
+one caller computed is raised where it is judged, `if taken: raise APIError(...)`. The judge hands
+every independent check of a box to one `refuse_faults` call, which raises one refusal naming each
+fault as its own entry. A box's fault is a `FieldFault`, which nothing raises alone, and its code is
+one of `FieldCode`'s, each of which the frontend words on its box. A check that means nothing once
+another failed sits in the same call behind a guard on that check. The collected answer's code and
+status are its first fault's.
+
+A `find_*_refusal` function, mostly in a slice's `services.py`, returns a gate or `None`, or the
+faults it finds: one or `None`, or several, empty where it finds none. It exists where it judges
+data, orders several conditions, has several callers or tells a page in advance what a press would
+meet.
 
 ## Time
 

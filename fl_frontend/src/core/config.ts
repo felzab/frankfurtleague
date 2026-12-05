@@ -177,7 +177,7 @@ const fromFiles = {
   AUTH_RESEND_KEY: z.string().min(1).optional(),
 
   // Stricter than `standardwebhooks`, which takes the secret with or without its prefix, since a boot refusal beats a 400
-  // the provider retries for thirty-two hours; demanded of production alone, the one deployment it sends events to.
+  // the provider retries for more than a day; demanded of production alone, the one deployment it sends events to.
   RESEND_WEBHOOK_SECRET: z
     .string()
     .startsWith("whsec_", "the signing secret Resend shows on the webhook's detail page starts with whsec_")

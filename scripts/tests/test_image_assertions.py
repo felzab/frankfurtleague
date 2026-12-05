@@ -1,10 +1,4 @@
-"""The image checks a successful build does not make, and how each answer is graded.
-
-A build reports success over an image missing `instrumentation.js` and over one that runs as root,
-so the two probes in the images scope are the only things that read either. Each answers three
-ways, and the third -- an image that would not run at all -- is no finding about the image. Every
-case drives the gate's own `--images` scope behind a stand-in `docker`, so no daemon and no build.
-"""
+"""The image checks a successful build does not make, graded through the gate's own `--images` scope behind a stand-in `docker`."""
 
 from __future__ import annotations
 
@@ -79,8 +73,8 @@ class Case:
     name: str
     code: int
     says: str
-    # The sentence this ending must NOT carry: an image that would not run wearing a finding's words
-    # sends the reader to a file that is fine.
+    # The sentence this ending must not carry, since an image that would not run wearing a finding's words sends the reader to
+    # a file that is fine.
     never: str | None = None
     # The one package whose image carries the case, the other's answering clean.
     only: str | None = None

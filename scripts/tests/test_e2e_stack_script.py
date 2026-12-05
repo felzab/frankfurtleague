@@ -1,12 +1,4 @@
-"""The end-to-end stack's start and verdict, driven through `scripts/ops/e2e_stack.sh` itself behind a stand-in engine
-
-No case can raise the stack, which needs the images and an engine. Each copies the script with `made_up_seed.sh`,
-`local.sh` and `_lib.sh` into a fixture tree of its own and puts a stand-in `docker` first on PATH, which logs every
-call with the compose files and project it was given and answers each kind of call with the code the case gives, and a stand-in
-`uname` answering as Git Bash does, so `local.sh` runs on any machine. `local.sh --e2e` and CI's journeys fail on any
-code but 0, so only this suite tells the seed's refusal from a failure, and only it sees a stack started over a failed
-step. CI's stacks are always ones the seed may load into, so only this suite sees `made_up_seed.sh` refuse the others.
-"""
+"""`scripts/ops/e2e_stack.sh`'s start and verdict behind a stand-in engine, a seed's refusal staying a refusal through it."""
 
 from __future__ import annotations
 
@@ -30,11 +22,8 @@ LOCAL_PROJECT: Final = "frankfurtleague"
 # The project docker-compose.e2e.yml names, which every call must reach whatever the caller's environment names.
 (E2E_PROJECT,) = re.findall(r"(?m)^name: (\S+)$", (REPO_ROOT / "docker-compose.e2e.yml").read_bytes().decode())
 
-# Each call as `<COMPOSE_FILE> | <COMPOSE_PROJECT_NAME> | <arguments>`. The kinds: `down`, `build`, `start` (the `up`
-# without a wait), `wait` (the database and the backend waited for), `rest` (the whole stack waited for), and the seed's
-# three: `states`, its look at the stack, listing the case's `states` file as `<service> <state> <one-off label>`, then
-# `hand` and `seed`. An `up` is told by whether it waits and which services it names, never by its timeout, which the
-# script may retune.
+# Each call logged as `<COMPOSE_FILE> | <COMPOSE_PROJECT_NAME> | <arguments>`, an `up` told apart by whether it waits for the
+# database and the backend alone, never by its timeout, which the script may retune.
 DOCKER: Final = r"""#!/usr/bin/env bash
 d="$FL_STACK_DIR"
 printf '%s | %s | %s\n' "${COMPOSE_FILE-}" "${COMPOSE_PROJECT_NAME-}" "$*" >> "$d/calls"
@@ -44,8 +33,7 @@ case " $* " in
   *" compose down "*) exit "$(answer down)" ;;
   *" compose build "*) exit "$(answer build)" ;;
   *" compose up "*" --wait "*" mongo backend ") exit "$(answer wait)" ;;
-  *" compose up "*" --wait "*) exit "$(answer rest)" ;;
-  *" compose up "*) exit "$(answer start)" ;;
+  *" compose up "*) exit "$(answer rest)" ;;
   *" compose ps "*) cat "$d/states"; exit 0 ;;
   *" sh -c "*) cat > /dev/null; exit "$(answer hand)" ;;
   *" tests.made_up_seed "*) exit "$(answer seed)" ;;
@@ -61,9 +49,7 @@ def kind(call: str) -> str:
     """The kind of one logged call, as the stand-in told them apart."""
     padded = f" {call} "
     if " compose up " in padded:
-        if " --wait " not in padded:
-            return "start"
-        return "wait" if padded.endswith(" mongo backend ") else "rest"
+        return "wait" if " --wait " in padded and padded.endswith(" mongo backend ") else "rest"
     for needle, name in (
         (" compose version ", "version"),
         (" compose down ", "down"),
@@ -87,13 +73,7 @@ def stack(
     caller: str = LOCAL_PROJECT,
     extra: Mapping[str, str] = MappingProxyType({}),
 ) -> tuple[int, str, list[str]]:
-    """One run of `script` in `root`, `compose ps` listing `states`, each kind of call in `codes` answering with its code, 0 otherwise.
-
-    Every compose call must reach the files and the project `reaches` names, whatever project `caller`, the caller's own
-    variable, names, and each script asks the plugin's release before any other compose call of its own. Returns the
-    exit code, the output and the kinds of engine call made, in order, the release asked aside. The stand-in engine is
-    a folder beside `root`.
-    """
+    """One run of `script` in `root`, `compose ps` listing `states`, each kind of call in `codes` answering with its code, 0 otherwise."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     engine = root.parent / "engine"
     stubs = engine / "stubs"
@@ -145,7 +125,7 @@ def checkout(scratch: Path) -> Path:
 )
 def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str, tmp_path: Path) -> None:
     """Under Actions the seed script raises the one annotation; the stack's own ending raises none."""
-    code, said, kinds = stack(checkout(tmp_path), "serve", states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
+    code, said, kinds = stack(checkout(tmp_path), states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
     assert code == 2, said
     assert kinds[-1] == last, kinds
     annotations = [line for line in said.splitlines() if line.lstrip().startswith("::error::")]
@@ -155,7 +135,7 @@ def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, code
 def test_local_sh_keeps_the_stack_s_refusal(tmp_path: Path) -> None:
     code, said, kinds = stack(checkout(tmp_path), "--e2e", codes={"seed": 2}, script="scripts/ops/local.sh")
     assert code == 2, said
-    assert kinds[:3] == ["down", "build", "start"], kinds
+    assert kinds[:3] == ["down", "build", "wait"], kinds
     assert "rest" not in kinds, kinds
 
 

@@ -5,13 +5,11 @@ from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, status
-from pydantic import TypeAdapter, ValidationError
 from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.ban_list.crud import read_barred_addresses
 from app.api.outbox.schemas import (
-    FLOutboxData,
     FLOutboxEventPayload,
     FLOutboxEventResponse,
     FLOutboxHandout,
@@ -35,7 +33,6 @@ from app.api.outbox.services import (
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, patch_many_in_db, patch_past_the_version_in_db, post_one_to_db, pull_many_from_db
 from app.core.dependencies import DB, BanListReadCollection, DBClient, GermanyNow, OutboxCollection
-from app.core.logging import fl_logger
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import transact
 from app.shared.schemas.literals import KONTAKT_SEATS
@@ -46,20 +43,6 @@ router = APIRouter(
     prefix="/outbox",
     dependencies=SYSTEM_TIER,
 )
-
-
-_OUTBOX_DATA: TypeAdapter[FLOutboxData] = TypeAdapter(FLOutboxData)
-
-
-def _is_readable(row: Mapping[str, Any]) -> bool:
-    """Whether a row's facts are a member of `FLOutboxData`: one a release left in an older shape fails the whole answer otherwise."""
-
-    try:
-        _OUTBOX_DATA.validate_python(row["data"])
-    except ValidationError:
-        return False
-
-    return True
 
 
 # Open, and no live claim holding it.
@@ -116,7 +99,7 @@ async def post_handout(
     lease lapses, after which the next claim hands the mail out again.
     """
 
-    async def claim(session: AsyncClientSession) -> tuple[list[FLOutboxHandout], str | None, int, list[Mapping[str, Any]]]:
+    async def claim(session: AsyncClientSession) -> tuple[list[FLOutboxHandout], str | None, int]:
         # A mail past its deadline is given up rather than handed out.
         overdue = await patch_many_in_db(
             collection=outbox_collection,
@@ -139,20 +122,7 @@ async def post_handout(
                 session=session,
             )
         if not due:
-            return [], None, overdue.modified_count, []
-
-        # Given up too: left open, a row no kind reads would hold every claim until its deadline.
-        unreadable = [row for row in due if not _is_readable(row)]
-        if unreadable:
-            await patch_many_in_db(
-                collection=outbox_collection,
-                db_filter={"_id": {"$in": [row["_id"] for row in unreadable]}},
-                update=final_update("abandoned", now=germany_now),
-                session=session,
-            )
-            given_up = {row["_id"] for row in unreadable}
-            due = [row for row in due if row["_id"] not in given_up]
-        abandoned = overdue.modified_count + len(unreadable)
+            return [], None, overdue.modified_count
 
         # The ban is judged here, at the last moment before the send, rather than when the mail was owed.
         judged = {str(row["to"]) for row in due if row["kind"] not in UNBARRED}
@@ -209,7 +179,7 @@ async def post_handout(
 
         handed = [row for row in due if row["_id"] not in barred_ids and row["_id"] not in dropped_ids]
         if not handed:
-            return [], None, abandoned, unreadable
+            return [], None, overdue.modified_count
 
         lease = secrets.token_urlsafe(24)
         # Every claimed row written, so two overlapping claims conflict on the rows both read and the retry finds them claimed;
@@ -234,15 +204,10 @@ async def post_handout(
                 for row in handed
             ],
             lease,
-            abandoned,
-            unreadable,
+            overdue.modified_count,
         )
 
-    mails, lease, abandoned, unreadable = await transact(db_client, claim)
-
-    # Past the commit, so a retried claim logs each once; the kind and the row alone, the facts holding addresses.
-    for row in unreadable:
-        fl_logger.warning("outbox.row_unreadable", extra={"kind": row["kind"], "row_id": str(row["_id"])})
+    mails, lease, abandoned = await transact(db_client, claim)
 
     return FLOutboxHandoutResponse(
         lease=lease,

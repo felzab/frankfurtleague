@@ -1,5 +1,4 @@
-# Hand-kept and short, since the runner copies the context whole: everything in fl_backend/ not listed
-# here reaches the image, so this list answers what the image contains.
+# The runner copies the context whole, so everything in fl_backend/ not listed here reaches the image.
 
 # Matched by shape, not inventory: a rule holds whether or not anything matches it now, because
 # a credential inside an image is a failure nobody sees until it ships.
@@ -26,8 +25,7 @@
 # which empties the database it writes and so reaches only a local stack's running container.
 tests/
 
-# The published document the frontend's contract test compares against. The running app
-# serves its OpenAPI from the live routes, so this copy is a repository artifact, not runtime input.
+# The running app serves its OpenAPI from its routes, so this copy is no runtime input.
 openapi.json
 
 # buildkit receives both by other means; copying them in only invalidates layers.

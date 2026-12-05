@@ -625,7 +625,7 @@ export const BewerbungenPostConfirmationBody = zod.union([
       text_versions: zod
         .object({
           media: zod.literal("2026-11-media-1"),
-          scope: zod.literal("2026-11-whatsapp-1"),
+          scope: zod.literal("2026-12-whatsapp-2"),
         })
         .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
       token: zod
@@ -792,7 +792,7 @@ export const BewerbungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-whatsapp-1"),
+        scope: zod.literal("2026-12-whatsapp-2"),
       })
       .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
   })
@@ -938,7 +938,7 @@ export const IdentityPostErasureBody = zod
 /**
  * Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.
  *
- * It is refused as that erasure is, a grant holder's pending change naming the address included.
+ * It is refused as that erasure refuses the address, and counts a grant holder's change naming the address for the owner alone.
  * @summary Count what an erasure of an address would remove
  */
 export const identityGetErasureViewBodyEmailMax = 254;
@@ -2912,7 +2912,7 @@ export const TeamsPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-whatsapp-1"),
+        scope: zod.literal("2026-12-whatsapp-2"),
       })
       .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
   })

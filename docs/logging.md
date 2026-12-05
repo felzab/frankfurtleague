@@ -1,7 +1,7 @@
-# Logging — overview
+# Logging
 
 **Scope:** the log streams of nginx, the frontend and the backend, the trace that joins them, and
-the browser's crash reports and policy reports.
+the browser's crash reports.
 
 Each of the three services writes its own log, and in production every application line and every
 edge access line is one JSON document; the edge's error log is plain text (below). One request is
@@ -72,8 +72,8 @@ a link page's location writes none at all (`nginx/shared/site.conf`).
 
 **An error code is its reason's name in lower snake case**, such as `version_stale`, and a failure
 body's code is a `fl_backend/app/core/codes.py :: Code` member's name in lower case
-([the failure body](../backend/overview.md#errors)). A line only the log carries names its event by
-its key alone, such as `db.unreachable`.
+([the failure body](backend/overview.md#errors)). A line only the log carries names its event by its
+key alone, such as `db.unreachable`.
 
 ## Where the logs are, and how long they stay
 
@@ -81,10 +81,10 @@ its key alone, such as `db.unreachable`.
   each line tagged with its container's name (`docker-compose.yml :: x-logging`). A replaced
   container's lines stay there, so a deploy loses none.
 - **The journal's age limit is the host's own setting**, which no file in this repository holds
-  ([`../ops/runbooks.md`](../ops/runbooks.md) §7).
+  ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit) §7).
 - **The backend's `journal.act` lines** stand in the journal alone, at least one per erasure,
   withdrawal and objection, naming its records: the list of what a restore undid
-  ([`../ops/runbooks.md`](../ops/runbooks.md) §13).
+  ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot) §13).
 - **The local and end-to-end stacks** log to Docker's `json-file` driver, capped by size
   (`docker-compose.local.yml :: x-logging`), since Docker Desktop has no journald.
 
@@ -92,7 +92,7 @@ Reading production's logs is `ssh` and then `docker compose logs <service>` in t
 `journalctl` on the host; nothing aggregates or indexes them.
 
 - **No alert reads a log line, and no hosted service receives one.** The monitors are the alerts
-  ([`../ops/spec.md`](../ops/spec.md#19-the-monitors)).
+  ([`ops/spec.md`](ops/spec.md#19-the-monitors)).
 - **A request a Cloudflare rule refused never reached nginx**, so no line here records it.
   Cloudflare's Security Events shows it, sampled, for up to the last 31 days on every plan
   (<https://developers.cloudflare.com/waf/analytics/security-events/>, read 2026-11-12).
@@ -107,44 +107,7 @@ logged as `system.request_crashed` with a digest instead. Next captures one fail
 stages (`fl_frontend/src/instrumentationNode.ts :: onRequestError`), and each capture's line names
 its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_reason`.
 
-## What the trial policy would block
-
-The edge sends a `Content-Security-Policy-Report-Only` header beside the enforced policy, holding
-the narrower directives on trial (`nginx/shared/security_headers.conf`). The browser enforces none
-of them. It posts each violation to `POST /api/csp-report`
-(`fl_frontend/src/app/api/csp-report/route.ts`), in any of the three shapes browsers send: a
-Reporting API batch, a lone Reporting API report, which WebKit posts under the legacy media type, or
-a legacy `csp-report` object.
-
-- **Each distinct violation in a post is one `csp.violation_reported` line** at INFO. It holds the
-  page's path without its query, the directive cut to 64 characters, `blocked`, which is the blocked
-  address's origin cut to 300 characters or the keyword the browser sent (`inline`, `data` and the
-  like), a `count` of the repeats, and the report request's own trace, which joins the edge's access
-  line for it.
-- **Its `source` is the origin of the script or sheet that caused it**, cut the same way as
-  `blocked`, or the scheme the browser sends in its place for anything else, `chrome-extension`
-  among them. It tells a violation a visitor's browser extension caused from the site's own, since
-  both report the same `inline` or `data`.
-- **A directive outside CSP's grammar for a name is written as `(malformed)`**: a name holding
-  anything but ASCII letters, digits and hyphens is no browser's, and its characters could take
-  several bytes each in the line.
-- **A post writes ten such lines at most**, for its first ten distinct violations. Past ten, one
-  `csp.violations_unlisted` line at INFO carries the `count` of the reports left out and their
-  distinct `directives`, each cut to 64 characters or written as `(malformed)`, so a forged batch of
-  distinct violations writes eleven lines rather than one for each, and a directive raised only past
-  the tenth still shows when the trial is judged. At most ninety such directives of 64 ASCII
-  characters keep the line well under the 16 KiB at which Docker splits a log line.
-- **Everything else a report carries is dropped**: every query, the referrer, the browser
-  identifier, the sample of the blocked code, the source position and the policy's text.
-- **A body the route cannot read writes one `csp.report_unreadable` warning** naming its shape and
-  none of its content, so a shape the browsers change shows rather than reading as a week with no
-  violation. Every post is answered 204, since Chromium sends a refused batch again.
-- **The route is public**: nginx meters it on a zone of its own and caps its body.
-
-The policy and its receiver are a trial, whose end
-[`../ops/spec.md`](../ops/spec.md#14-security-headers) §1.4 states.
-
 ## Read next
 
-- [`../ops/overview.md`](../ops/overview.md) — the containers and the edge that write these streams
-- [`../backend/overview.md`](../backend/overview.md) — the failure body a code arrives in
+- [`ops/overview.md`](ops/overview.md) — the containers and the edge that write these streams
+- [`backend/overview.md`](backend/overview.md) — the failure body a code arrives in

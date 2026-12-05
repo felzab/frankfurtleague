@@ -60,7 +60,7 @@ def _log_left_open(cause: str) -> None:
 
 # Goes once a pymongo release refreshes the abort's timeout itself (https://github.com/felzab/frankfurtleague/issues/244).
 async def _abort_on_the_server(session: AsyncClientSession) -> None:
-    """Send the abort pymongo sends under the expired deadline with the refreshed timeout it omits, or a cut transaction keeps its locks."""
+    """Send the abort pymongo drops on the client under the expired deadline, with a fresh timeout, or a cut transaction keeps its locks."""
 
     # pymongo's placeholder until a command carries the session, checked ahead of the number, whose read mints a server
     # session that the abort and `endSessions` then wait on where no server answers.

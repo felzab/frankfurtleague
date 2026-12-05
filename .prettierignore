@@ -1,8 +1,5 @@
-# Prettier runs over the whole repository from fl_frontend, and --ignore-path replaces its default
-# lookup of ./.gitignore and ./.prettierignore, so every tree it must not check is named here.
-# Patterns resolve relative to this file. A line spares the reads and never the walk: prettier lists
-# every entry under `..` before it asks this file. A file of a kind no parser takes, a log, a key or a
-# dotenv file, is never read, so no line names one.
+# Prettier's --ignore-path replaces its lookup of .gitignore, so every tree it must not check is
+# named here.
 
 # Prettier's own .git exclusion does not match under the `..` root it runs from.
 .git
@@ -15,22 +12,17 @@ fl_frontend/.next/
 fl_frontend/out/
 next-env.d.ts
 
-# Generated, and never formatted by hand: a hand reformat drifts again on the next regeneration and
-# buries the change its diff carries. Orval formats its own output as it writes it
-# (`fl_frontend/orval.config.ts`).
+# Generated: a hand reformat drifts at the next regeneration, and Orval formats its own output.
 fl_backend/openapi.json
 fl_frontend/src/core/generated/
 pnpm-lock.yaml
 
-# Each nested worktree is another branch's whole tree, with its own installs and builds; the fixtures
-# are what a gate run leaves when Ctrl-C skips its EXIT trap. Prettier lists every file before it reads
-# this file, so the worktrees are also a negated pattern in `fl_frontend/package.json`'s two format
-# scripts, which keeps its walk out of them: listing dozens of them ran it out of heap.
+# Other branches' trees and a gate run's leftovers; the format scripts negate the worktrees too, since
+# Prettier lists every file before it reads this one, and dozens of trees ran it out of heap.
 .claude/worktrees/
 .tmp-*/
 
-# Machine-local files. The two tracked workspace files are the exception -- a tracked file the format
-# gate skips is one nothing holds to the repository's own style.
+# Machine-local files, save the two tracked workspace files, which the format gate holds to style.
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json

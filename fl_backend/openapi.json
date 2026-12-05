@@ -978,7 +978,6 @@
           "saison.activated",
           "saison.gruppen_swapped",
           "saison.spielplan_created",
-          "saison.spielplan_recreated",
           "saison.spielplan_deleted",
           "saison.invitations_dispatched",
           "spieltag.changed",
@@ -6101,7 +6100,8 @@
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
                 "spiel_request": "#/components/schemas/FLSpielRequestData",
-                "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData"
+                "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData",
+                "withdrawal_notice": "#/components/schemas/FLWithdrawalNoticeData"
               },
               "propertyName": "kind"
             },
@@ -6120,6 +6120,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLGrantData"
+              },
+              {
+                "$ref": "#/components/schemas/FLWithdrawalNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLAddressChangeLinkData"
@@ -15826,7 +15829,7 @@
         "type": "object"
       },
       "FLWhatsappTextVersion": {
-        "const": "2026-11-whatsapp-1",
+        "const": "2026-12-whatsapp-2",
         "type": "string"
       },
       "FLWithdrawalChoice": {
@@ -15836,6 +15839,77 @@
           "media"
         ],
         "type": "string"
+      },
+      "FLWithdrawalNoticeChoice": {
+        "enum": [
+          "whatsapp",
+          "media"
+        ],
+        "type": "string"
+      },
+      "FLWithdrawalNoticeData": {
+        "description": "Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.",
+        "properties": {
+          "erased": {
+            "title": "Erased",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "withdrawal_notice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLWithdrawalNoticeSeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "withdrawn": {
+            "items": {
+              "$ref": "#/components/schemas/FLWithdrawalNoticeChoice"
+            },
+            "minItems": 1,
+            "title": "Withdrawn",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "seat",
+          "withdrawn",
+          "erased"
+        ],
+        "title": "FLWithdrawalNoticeData",
+        "type": "object"
+      },
+      "FLWithdrawalNoticeSeat": {
+        "description": "The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.",
+        "properties": {
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team",
+          "saison_id"
+        ],
+        "title": "FLWithdrawalNoticeSeat",
+        "type": "object"
       },
       "FieldCode": {
         "enum": [
@@ -17807,7 +17881,7 @@
     },
     "/api/identity/erasure/view": {
       "post": {
-        "description": "Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.\n\nIt is refused as that erasure is, a grant holder's pending change naming the address included.",
+        "description": "Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.\n\nIt is refused as that erasure refuses the address, and counts a grant holder's change naming the address for the owner alone.",
         "operationId": "identity_get_erasure_view",
         "requestBody": {
           "content": {

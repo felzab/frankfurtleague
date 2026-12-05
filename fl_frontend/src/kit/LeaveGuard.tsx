@@ -47,8 +47,8 @@ export function useAsked(): (Asked & { close: () => void }) | null {
 }
 
 /**
- * Holds the way out while `count` changes are unsaved, letting go in a layout-effect cleanup, which also runs when Next's
- * `Activity` hides the page, so the frame never asks for a page no longer shown.
+ * Holds the way out while `count` changes are unsaved, letting go when Next's `Activity` hides the page so the frame never asks
+ * for one no longer shown; the browser's own back asks nothing, and the draft it leaves lasts only while Next keeps the page.
  */
 export function useHoldLeave(count: number, discard: () => void) {
   const setGuard = useContext(GuardContext)?.setGuard;

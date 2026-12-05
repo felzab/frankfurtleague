@@ -114,7 +114,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 # A span already over: the closing date is what rules it out.
                 _saison(ALREADY_CLOSED_SAISON, bewerbung={"open": True, "start": "2026-01-01", "end": "2026-02-28"}),
                 _saison(PAUSED_SAISON, bewerbung={**RUNNING_WINDOW, "open": False}),
-                # No key at all, as every season stored before the field existed carries none.
+                # No window set, so there is no span or switch to judge.
                 _saison(WINDOWLESS_SAISON, bewerbung=None),
             ]
         )

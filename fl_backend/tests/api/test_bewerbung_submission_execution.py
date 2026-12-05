@@ -11,7 +11,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_bewerbung
 from app.api.bewerbungen.schemas import FLPostBewerbungPayload
-from app.api.bewerbungen.services import compose_kontakte
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, DocumentNotFoundError
@@ -21,7 +20,7 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests.bewerbung_routes import viewed
 from tests.database import a_clean_database
-from tests.documents import ADDRESS, minted_confirmations, rules_document, saison_document, saison_team_document, team_document
+from tests.documents import ADDRESS, rules_document, saison_document, saison_team_document, team_document
 from tests.handles import wired
 from tests.holds import HoldsAfterItsLookup
 from tests.outbox import MAIL_NOW, drained
@@ -310,18 +309,6 @@ class TestTheSubmissionKey:
 
         assert bewerbungen == 1
 
-    async def test_bewerbungen_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
-        """The partial filter: two keyless presses' rows would otherwise both index as null and collide."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            await database[Collection.BEWERBUNGEN].insert_many([_stored_bewerbung(), _stored_bewerbung()])
-            before = await database[Collection.BEWERBUNGEN].find({}).sort("_id", 1).to_list(length=None)
-            await submit(database, key=KEY)
-            after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$type": "null"}}).sort("_id", 1).to_list(length=None)
-            stored = await database[Collection.BEWERBUNGEN].count_documents({})
-
-        assert (after, stored) == (before, 3)
-
     async def test_a_press_whose_lookup_ran_before_the_first_commit_is_answered_by_the_retry(self, mongo_replica_set_url: str):
         """Why no duplicate-key arm exists: the lookup opens the snapshot, and a later commit meets the anchors as a write conflict."""
 
@@ -417,36 +404,6 @@ class TestTheRefusalsTheWritePathAnswers:
             (Code.BEWERBUNG_KONTAKT_REPEATED, ("kontakte", "stellvertretung", "email")),
             (Code.TEAM_NAME_TAKEN, ("schule", "team_name")),
         ]
-
-
-def _parsed_kontakte() -> dict[str, Any]:
-    """The three people as the payload leaves them."""
-
-    return FLPostBewerbungPayload.model_validate(payload()).kontakte.model_dump(mode="json")
-
-
-def _stored_bewerbung(**fields: Any) -> dict[str, Any]:
-    """One application stored before submissions carried a key, its key null, `fields` laid over it."""
-
-    return {
-        "saison_id": SAISON_ID,
-        "submitted_at": TODAY,
-        "status": "submitted",
-        "team_id": EXISTING_OID,
-        "schule": None,
-        "kontakte": compose_kontakte(kontakte=_parsed_kontakte(), today=TODAY),
-        "trikot": {"existing_set": "16 rote Trikots", "wunschfarbe": "rot"},
-        "kader": {"expected_size": 14, "good_spieler": 3},
-        "stufengroesse": 96,
-        "wunschgegner": None,
-        "decision": None,
-        "confirmations": minted_confirmations(
-            hashes={seat: hash_token(seat) for seat in ("trainer", "ansprechperson", "stellvertretung")}, today=TODAY
-        ),
-        "version": 0,
-        "idempotency_key": None,
-        **fields,
-    }
 
 
 def naming(**addresses: str) -> dict[str, Any]:

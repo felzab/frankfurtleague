@@ -1,12 +1,4 @@
-"""The gate's endings: a scope's status read into the exit contract, a run alone or beside others.
-
-A scope ending on the wrong class prints every line it would have printed, so nobody reading its output sees it: a
-refusal reads as a finding to fix, or a finding as a crash, and a green run of some scopes as a run of every scope.
-Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
-stand-in virtualenv whose interpreter, the edge test's pytest included, and zizmor answer what the case says, a
-stand-in self-check, and a stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no
-audit and no install.
-"""
+"""A scope's status read into the exit contract, alone or beside others, since a wrong class prints the same lines and no reader sees it."""
 
 from __future__ import annotations
 
@@ -19,9 +11,8 @@ from typing import Final
 import pytest
 from conftest import BASH, REPO_ROOT, base_env, run_bounded, run_shell, write_shell
 
-# `version` is the engine's and `compose version` the plugin's, and every other `compose` call is a render. `run` is
-# the docs scope's lychee, answering `FL_LYCHEE_EXIT`, and the images scope's probes, each answering as a clean image
-# does: its user is no root.
+# The engine, each `compose` call but `version` a render, and `run` the docs scope's lychee answering `FL_LYCHEE_EXIT` or
+# an image probe answering as a clean image does.
 DOCKER: Final = r"""#!/usr/bin/env bash
 case "${1:-}" in
   version) printf 'stub\n'; exit 0 ;;
@@ -34,9 +25,8 @@ printf 'stub: no answer for docker %s\n' "$*" >&2
 exit 1
 """
 
-# pnpm answering each command as `FL_PNPM_<command>` says: `<status>` a script's own, `<status>:<code>` pnpm's own
-# error, on a line `Error: ERR_PNPM_<code>` as pnpm 12.26.0 prints it. A program `pnpm exec` runs answers 0, and
-# under `FL_CONTRACT=written` Orval writes the committed client where the contract check asks.
+# pnpm answering each command as `FL_PNPM_<command>` says, `<status>:<code>` printing `Error: ERR_PNPM_<code>` as pnpm
+# 12.26.0 prints it, and Orval writing the committed client under `FL_CONTRACT=written`.
 PNPM: Final = r"""#!/usr/bin/env bash
 if [[ "$1" == --dir ]]; then cd "$2" || exit 1; shift 2; fi
 if [[ "$1" == exec ]]; then
@@ -94,11 +84,7 @@ def _committed(root: Path) -> None:
 
 
 def _gate(scratch: Path, *scopes: str, answers: dict[str, str], committed: bool = True) -> tuple[int, str]:
-    """`verify.sh` run once over `scopes` behind the stand-ins, its exit code and both streams.
-
-    The tree holds a contract its stand-in generators write again, and is a repository holding it where `committed`.
-    The tree and the stand-ins are two folders under `scratch`.
-    """
+    """`verify.sh` run once over `scopes` behind the stand-ins, its exit code and both streams, the tree a repository where `committed`."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     root = scratch / "checkout"
     for path in COPIED:
@@ -174,10 +160,7 @@ def test_a_registry_pnpm_cannot_reach_is_a_refusal(tmp_path: Path) -> None:
 
 
 def test_a_contract_check_git_cannot_answer_is_a_crash(tmp_path: Path) -> None:
-    """Outside a repository git answers 128 for the untracked files it was asked, and the check ends as a crash.
-
-    A bare read inside the check, run where bash suspends the error trap, passed it as none untracked.
-    """
+    """Outside a repository git answers 128 for the untracked files it was asked, and the check ends as a crash rather than reading none."""
     exited, output = _gate(tmp_path, "--db", answers={}, committed=False)
     wrong = _wrong(exited, output, 3, "fatal: not a git repository")
     assert not wrong, "\n".join(wrong) + "\n" + output

@@ -91,13 +91,7 @@ class TestARecordCitesItsKindsWordings:
         assert others, "every kind's choice shares its words with no other choice"
         for other in others:
             stored = document()
-            receipt = block(stored)[EVIDENCE][choice]
-            if cited_by == "the grant it ended":
-                receipt["given_before"] = {"at": receipt["at"], "text_version": other}
-            elif cited_by == "the grant a withdrawal by mail ended":
-                block(stored)[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": other})
-            else:
-                receipt["text_version"] = other
+            _cite(block(stored), choice, other, cited_by)
             with pytest.raises(ValidationError) as refused:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
@@ -119,6 +113,18 @@ class TestARecordCitesItsKindsWordings:
         block(stored)[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": labels[choice]})
 
         model.model_validate(stored)
+
+
+def _cite(block: dict[str, Any], choice: FLEinwilligungChoice, label: str, cited_by: str) -> None:
+    """`block`'s evidence for `choice` citing `label` where `cited_by` names, the rest as its document wrote it."""
+
+    receipt = block[EVIDENCE][choice]
+    if cited_by == "the grant it ended":
+        receipt["given_before"] = {"at": receipt["at"], "text_version": label}
+    elif cited_by == "the grant a withdrawal by mail ended":
+        block[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": label})
+    else:
+        receipt["text_version"] = label
 
 
 def _by_mail(receipt: Mapping[str, Any], *, given_before: Mapping[str, Any]) -> dict[str, Any]:

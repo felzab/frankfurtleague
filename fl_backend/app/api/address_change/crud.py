@@ -401,17 +401,6 @@ async def tell_the_holders_in_session(
     )
 
 
-async def its_end_tells_the_holders(
-    record: Mapping[str, Any], *, grants_collection: ReadCollection, session: AsyncClientSession | None
-) -> bool:
-    """Whether ending this change in its wait tells the holders: one the new mailbox confirmed, of an address holding a grant."""
-
-    if record.get("confirmed_at") is None:
-        return False
-
-    return await live_grant_of(str(record["address"]), grants_collection=grants_collection, session=session) is not None
-
-
 async def tell_the_holders_of_the_end_in_session(
     record: Mapping[str, Any],
     *,
@@ -423,7 +412,9 @@ async def tell_the_holders_of_the_end_in_session(
 ) -> None:
     """The withdrawal's notice of a holder's change ended in its wait, `record` as it stood: one not yet started told nobody."""
 
-    if not await its_end_tells_the_holders(record, grants_collection=grants_collection, session=session):
+    if record.get("confirmed_at") is None:
+        return
+    if await live_grant_of(str(record["address"]), grants_collection=grants_collection, session=session) is None:
         return
 
     await tell_the_holders_in_session(

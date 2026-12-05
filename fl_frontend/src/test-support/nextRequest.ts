@@ -23,7 +23,7 @@ const recorded = (names: readonly string[]): Record<string, (...args: unknown[])
  * `next/cache` as a server action meets it, every invalidation recorded into `cacheCalls` and `cacheLife` and `cacheTag`,
  * which declare a cached read rather than clear one, recording nothing.
  */
-export const NEXT_CACHE_DOUBLE = {
+const NEXT_CACHE_DOUBLE = {
   ...recorded(["updateTag", "revalidateTag", "refresh"]),
   cacheLife: (): undefined => undefined,
   cacheTag: (): undefined => undefined,

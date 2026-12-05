@@ -70,13 +70,13 @@ end:
 - the end the press asked already holds: that end's done page, a confirmation's adding that the
   earlier choices stand, since the record keeps the first press's choices;
 - another end stands: the link opened again, naming that end;
-- some end stands, without naming which: the link's view, read after the refusal, decides, as the
-  end asked where it shows that end, as another end where it shows another, and as the link no
-  longer valid where it shows none.
+- some end stands, without naming which: the link's view, read after the refusal, decides. It
+  answers as the end asked where it shows that end, as another end where it shows another, and as
+  the link no longer valid where it shows none.
 
 The address change's answer reaches the link no longer valid on every refusal, so its link tells its
 holder nothing of who holds an address. A press reaching its own act's end, or the link opened
-again, forgets the link in that browser, as the privacy notice says of a link once used; one
+again, forgets the link in that browser, as the privacy notice says of a link once used. One
 reaching any other end leaves the link's cookie to lapse within its hour, since that press used
 nothing the link holds.
 
@@ -84,12 +84,13 @@ nothing the link holds.
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
 share**. They are the session reads (`fl_frontend/src/core/auth/session.ts :: readRequestSession`
-and the sign-in landing's), `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which
-every admin, person and uncached public read passes, and each component that reaches a `"use cache"`
-read or the clock before the URL or any of those. This looks like it defeats static rendering and is
-deliberate. The Docker builder stage has no reachable backend or sign-in store, so a page that tried
-to prerender its data would fail the image build, and a prefetched shell carries nothing a read past
-the wait decides. A `"use cache"` body may not call it, so the wait stands at its caller.
+and the sign-in landing's), and `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which
+every admin, person and uncached public read passes. A component that reaches a `"use cache"` read
+or the clock before the URL or any of those awaits `connection()` too. This looks like it defeats
+static rendering and is deliberate. The Docker builder stage has no reachable backend or sign-in
+store, so a page that tried to prerender its data would fail the image build, and a prefetched shell
+carries nothing a read past the wait decides. A `"use cache"` body may not call `connection()`, so
+the wait stands at its caller.
 
 **Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
@@ -155,8 +156,8 @@ administrator only on a passkey sign-in made seconds before
 (`fl_frontend/src/core/action.ts :: Touched`).
 
 **Route protection is layered**: `src/proxy.ts` turns away a page request to a signed-in area
-carrying no session cookie, and no layout turns a session away, because Next renders a page whatever
-its layout decides, so the session and the grant are judged where the data is read.
+carrying no session cookie. No layout turns a session away, because Next renders a page whatever its
+layout decides, so the session and the grant are judged where the data is read.
 
 ## Configuration and tests
 

@@ -8,15 +8,15 @@ from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, Text
 from app.shared.schemas.literals import FLEinwilligungScope, FLKontaktKenntnisnahmeScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each consent's current wording, which every press names; a rewording keeps the old label in `FLEinwilligungTextVersion`,
-# since the press fields below also name what a stored record may cite and every read of an old record would fail.
-type FLWhatsappTextVersion = Literal["2026-11-whatsapp-1"]
+# Each consent's current wording, which every press names; a rewording's deploy clears the records citing the old
+# label, so every label stored is a current one.
+type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
 type FLNameKaderTextVersion = Literal["2026-11-name-kader-1"]
 type FLNameSpielplanTextVersion = Literal["2026-11-name-spielplan-1"]
 
-# Every label any record cites: the frontend's `CONSENT_WORDINGS` keys their words by it, checked against it through the
-# published contract.
+# Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
+# the published contract.
 type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
 
 

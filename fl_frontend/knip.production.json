@@ -3,11 +3,9 @@
   // The production run (https://knip.dev/features/production-mode), kept out of `knip.json`: knip
   // reads one file in either mode, and `ignoreExportsUsedInFile` there would loosen the default run.
 
-  // The generated client, as in `knip.json`.
   "entry": ["src/core/generated/**/*.ts!"],
-  // Every file but the tests' own support modules, one folder no production module imports
-  // (`fl_frontend/eslint.config.mjs :: kindOf`), the end-to-end journeys' support, and the lint's own
-  // rules, which only `eslint.config.mjs` imports.
+  // Every file but the tests' support, the end-to-end journeys' and the lint's own rules, which no production module
+  // imports.
   "project": ["**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!", "src/app/globals.css!", "!src/test-support/**!", "!e2e/**!", "!eslint-rules/**!"],
   // An export its tests import passes while its own module uses it, and fails once nothing in
   // production does. `@internal` would exempt it for good, after its module stops using it too.

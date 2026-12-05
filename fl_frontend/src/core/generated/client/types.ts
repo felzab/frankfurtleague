@@ -500,7 +500,6 @@ export const FLAction = {
   saisonactivated: "saison.activated",
   saisongruppen_swapped: "saison.gruppen_swapped",
   saisonspielplan_created: "saison.spielplan_created",
-  saisonspielplan_recreated: "saison.spielplan_recreated",
   saisonspielplan_deleted: "saison.spielplan_deleted",
   saisoninvitations_dispatched: "saison.invitations_dispatched",
   spieltagchanged: "spieltag.changed",
@@ -1474,7 +1473,7 @@ export interface FLBewerbungEinwilligungDeclined {
   token: string;
 }
 
-export type FLWhatsappTextVersion = "2026-11-whatsapp-1";
+export type FLWhatsappTextVersion = "2026-12-whatsapp-2";
 
 /**
  * A contact seat's two wordings: the WhatsApp switch and the media switch.
@@ -2680,6 +2679,33 @@ export interface FLPasskeyData {
 }
 
 /**
+ * The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.
+ */
+export interface FLWithdrawalNoticeSeat {
+  saison_id: string;
+  team: string;
+}
+
+export type FLWithdrawalNoticeChoice = (typeof FLWithdrawalNoticeChoice)[keyof typeof FLWithdrawalNoticeChoice];
+
+export const FLWithdrawalNoticeChoice = {
+  whatsapp: "whatsapp",
+  media: "media",
+} as const;
+
+/**
+ * Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.
+ */
+export interface FLWithdrawalNoticeData {
+  erased: boolean;
+  kind: "withdrawal_notice";
+  name: string;
+  seat: FLWithdrawalNoticeSeat | null;
+  /** @minItems 1 */
+  withdrawn: FLWithdrawalNoticeChoice[];
+}
+
+/**
  * A referee's confirmation link, owed by their entry, a corrected address, a re-send or their return.
  */
 export interface FLSchiedsrichterConfirmationData {
@@ -2822,6 +2848,7 @@ export interface FLOutboxHandout {
     | FLAccountErasureData
     | FLBanData
     | FLGrantData
+    | FLWithdrawalNoticeData
     | FLAddressChangeLinkData
     | FLAddressChangeNoticeData
     | FLAddressChangeEffectiveData

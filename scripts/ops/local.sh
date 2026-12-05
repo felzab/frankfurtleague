@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · run the real production image on your own machine, behind the real nginx.
+# Runs the real production image on your own machine, behind the real nginx.
 #
 # Built as production's images are, so it exercises the standalone build, the startup environment gate,
 # nginx and the security headers — and so sees `instrumentation.ts` dropped from the image, or a
@@ -25,14 +25,12 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
-# docker-compose.local.yml merged over docker-compose.yml, named for every call below by Compose's
-# own variable.
 export COMPOSE_FILE="docker-compose.yml;docker-compose.local.yml"
-# The stack's name, the one Compose gives the primary checkout's directory, over any a caller's variable
-# or a `.env` sets: `--down --fresh` deletes the named stack's volumes, the local database among them.
+# The primary checkout's stack name, over any a caller's variable or a `.env` sets, since
+# `--down --fresh` deletes the named stack's volumes, the local database among them.
 export COMPOSE_PROJECT_NAME="frankfurtleague"
-# The base file names both images by the tag a deploy pins and refuses to parse without one; the
-# local file builds both images in their place, so the word is never an image's.
+# The base file refuses to parse without a deploy's tag, and the local file builds both images in
+# their place, so the word is never an image's.
 export TAG=local
 
 # Parsed before any environmental check, so a typo fails instantly instead of demanding Docker.
@@ -71,10 +69,8 @@ if (( RESEED )) && (( ! E2E || DOWN )); then
 fi
 
 STOP_COMMAND="./scripts/ops/local.sh --down"
-# Where the local stack's frontend files the mail it does not send, as its compose file mounts it.
 MAIL_SINK="${REPO_ROOT}/.tmp-mail"
 if (( E2E )); then
-  # Merged over the local stack's two, as that one merges over production's.
   COMPOSE_FILE="${COMPOSE_FILE};docker-compose.e2e.yml"
   # The stack's name as docker-compose.e2e.yml gives it, which a caller's variable or a `.env` would
   # outrank: `--down` deletes the named stack's volume, and `--landing` empties its database.
@@ -85,11 +81,8 @@ fi
 BY_HAND="COMPOSE_FILE='${COMPOSE_FILE}' TAG=${TAG} docker compose"
 
 # Everything the end-to-end stack holds on the host, its keys and its mail sink among it.
-# `.tmp-*/` is gitignored.
 E2E_DIR="${REPO_ROOT}/.tmp-e2e"
 
-# The made-up league loaded into the running backend's database; `--landing` hands its
-# state on. The script's own account is shown only on a failure, and it annotates its own ending.
 load_made_up_seed() {
   local landing=()
   if (( RESEED )); then landing=("--landing=${LANDING}"); fi
@@ -102,19 +95,7 @@ The frontend has not been started or recreated." \
   ok "seeded the made-up league"
 }
 
-# The script CI's journeys raise the stack with, its steps shown as they run and its verdict kept: a
-# refusal stays 2, an interrupt 130 and a crash its own status, each annotated by the script itself.
-e2e_stack() {
-  run_contract --summary \
-    "the end-to-end stack did not come up, and the lines above name what to correct.
-Each service's own lines:  ${BY_HAND} logs <service>
-Stop what is left:  ${STOP_COMMAND}" \
-    "the end-to-end stack was refused, and the lines above say why.
-Stop what is left:  ${STOP_COMMAND}" \
-    "${REPO_ROOT}/scripts/ops/e2e_stack.sh" "$@"
-}
-
-# Each key written only where it is missing or empty, so a machine keeps its `auth_secret` and with it its sign-ins.
+# Written only where missing or empty, so a machine keeps its `auth_secret` and so its sign-ins.
 LOCAL_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
 write_missing_keys() {
   local name="" key=""
@@ -144,7 +125,6 @@ if (( DOWN )); then
     # Its keys and its withheld mail, whose codes are live credentials, go with it.
     rm -rf "${E2E_DIR:?}"
     ok "stopped — its database, its keys and its withheld mail are gone"
-  # --fresh combines: stop and also delete the volumes, instead of being silently ignored.
   elif (( FRESH )); then
     step "Stopping the local stack and removing volumes"
     quietly docker compose down -v --remove-orphans
@@ -162,8 +142,7 @@ if (( DOWN )); then
   finish
 fi
 
-# The running stack's database emptied and seeded again, its keys, its sign-in store and every image
-# as they are; the frontend then recreated, since a reseed alone would leave the landing's read in
+# The frontend is recreated after the seed, since a reseed alone would leave the landing's read in
 # Next's in-memory cache for minutes.
 if (( RESEED )); then
   section "landing"
@@ -198,14 +177,20 @@ fi
 
 if (( E2E )); then
   section "start"
-  e2e_stack start --build
-  e2e_stack serve
+  run_contract --summary \
+    "the end-to-end stack did not come up, and the lines above name what to correct.
+Each service's own lines:  ${BY_HAND} logs <service>
+Stop what is left:  ${STOP_COMMAND}" \
+    "the end-to-end stack was refused, and the lines above say why.
+Stop what is left:  ${STOP_COMMAND}" \
+    "${REPO_ROOT}/scripts/ops/e2e_stack.sh" --build
   ok "the end-to-end stack is healthy, the made-up league in its database"
   end_section
-  # Once: a run keeps the records it creates, which the next run would meet as already there.
+  # An account no journey signs in as, since a hand sign-in enrols a passkey that the journey's own
+  # sign-in then fails on.
   detail "Open:               http://localhost:3000" \
          "Run the journeys:   (cd fl_frontend && pnpm run e2e), once per start of this stack" \
-         "Sign in as:         admin.desktop@example.com, its code in .tmp-e2e/mail" \
+         "Sign in as:         admin.hand@example.com, its code in .tmp-e2e/mail" \
          "Logs:               ${BY_HAND} logs -f frontend" \
          "Stop:               ${STOP_COMMAND}"
   finish "The end-to-end stack is up at http://localhost:3000."
@@ -238,13 +223,12 @@ step "Building images from source"
 docker compose build || die "The image build failed — its own output is above."
 ok "images built"
 
-# After the backend's boot, which gives every collection its indexes, so each insert meets them as
-# it lands; before the frontend's, so no page renders, and no cache keeps, a read of a database
-# still filling.
+# After the backend's boot, which gives every collection its indexes, and before the frontend's, so
+# no page renders, and no cache keeps, a read of a database still filling.
 if (( MADE_UP )); then
   section "database"
 
-  # A frontend left running from an earlier start: the seed writes only a database nothing else writes.
+  # Stops a frontend left running, since the seed writes only a database nothing else writes.
   step "The database and the backend, before anything renders a page"
   quietly docker compose stop frontend
   quietly docker compose up -d --force-recreate --remove-orphans --wait --wait-timeout 180 mongo backend \
@@ -260,7 +244,7 @@ section "start"
 
 step "Starting the stack"
 # Every service recreated, so a frontend left running from an earlier start drops what it cached of
-# a database `--seed-made-up` has just replaced. Its finding is worded below, with what to read next.
+# a database `--seed-made-up` has just replaced.
 if quietly docker compose up -d --force-recreate --remove-orphans --wait --wait-timeout 240; then
   ok "every service is healthy"
 

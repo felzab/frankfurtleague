@@ -1,17 +1,14 @@
-// Per language rather than one workspace-wide `editor.formatOnSave`: that arms whatever formatter
-// a developer happens to have for Python, shell or TOML, none of which is what the gate checks.
-// `.editorconfig` carries what those files need instead.
+// Per language, since a workspace-wide `editor.formatOnSave` arms whatever formatter a developer
+// has for Python, shell or TOML, which need not be the one the gate runs.
 
-// The three paths make the editor read exactly what the gate reads. Prettier resolves the plugins
-// named in `.prettierrc.json` against the working directory, and the repository root holds no
-// `node_modules`, so the module it loads has to be named rather than discovered.
+// The gate's three paths, so the editor formats as the gate checks; the module is named because
+// Prettier resolves the config's plugins from where it runs, and the root holds no `node_modules`.
 {
   "prettier.prettierPath": "fl_frontend/node_modules/prettier",
   "prettier.configPath": ".prettierrc.json",
   "prettier.ignorePath": ".prettierignore",
-  // Pylance reads `pyrightconfig.json` only at the workspace root, so `scripts/`'s never reaches
-  // it. Naming its two `extraPaths` here makes the editor resolve what the gate resolves; a root
-  // config would govern `fl_backend` too.
+  // Pylance reads `pyrightconfig.json` only at the workspace root, so `scripts/`'s two `extraPaths`
+  // are named here, where a root config would govern `fl_backend` too.
   "python.analysis.extraPaths": ["scripts/lib", "scripts/checks"],
   "[typescript]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },
   "[typescriptreact]": { "editor.formatOnSave": true, "editor.defaultFormatter": "esbenp.prettier-vscode" },

@@ -1,7 +1,3 @@
-# CI's images job sets every variable below, and docker/metadata-action's bake file adds the labels.
-# The gate's images scope bakes the same targets on a machine of its own, overriding only their tags
-# and output, so a context, a Dockerfile or an argument changes for both builds here alone.
-
 variable "FRONTEND_IMAGE" {}
 variable "BACKEND_IMAGE" {}
 variable "VERIFY_TAG" {}
@@ -16,6 +12,7 @@ group "default" {
   targets = ["frontend", "backend"]
 }
 
+# Filled with the OCI labels by docker/metadata-action's bake file.
 target "docker-metadata-action" {}
 
 # No layer cache on either target: a hit downloads the dependency layer about as slowly as a cold

@@ -62,7 +62,6 @@ from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
-from app.shared.idempotency import build_key_filter
 from app.shared.links import confirmation_deadline_from, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
@@ -200,7 +199,7 @@ async def post_registrierung(
     async def store_or_replay(session: AsyncClientSession) -> None:
         # Before every judgement, so a replay answers what the first request did even past a revoked invite or a closed
         # window, the key going with its registration and replaying after a decline until the sweep erases the row.
-        stored = await registrierungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
+        stored = await registrierungen_collection.find_one({"idempotency_key": key}, ["_id"], session=session)
         if stored is not None:
             return
 

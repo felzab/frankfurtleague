@@ -8,32 +8,33 @@ The services, scripts and gate scopes these procedures rest on are [`spec.md`](s
 **A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
 renumbering would repoint every citation of a section, the scripts' own messages among them.
 
-| Section                                                                                                                       | Answers                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand    |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back       |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                    |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows           |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered       |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish           |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one    |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                       |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them           |
-| [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                     |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of           |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves             |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can            |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                 |
-| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                     |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it             |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                    |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                     |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step     |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing      |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                       |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
+| Section                                                                                                                       | Answers                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand          |
+| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back             |
+| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                          |
+| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                 |
+| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered             |
+| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                 |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one          |
+| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's one-time steps |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                 |
+| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                 |
+| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                   |
+| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                  |
+| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                       |
+| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs       |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                           |
+| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                   |
+| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                          |
+| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                           |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step           |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing            |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold        |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                         |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                     |
+| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
+| [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
 
 ---
 
@@ -42,17 +43,12 @@ renumbering would repoint every citation of a section, the scripts' own messages
 **The repository records no host and holds no credential**, so getting onto the server is outside
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
-**Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
-[section 16](#16-the-secret-files) says. A service missing one does not start.
+**Before a run, every file [`spec.md`](spec.md#12-mounts-and-secrets) §1.2's table names exists**,
+written as [section 16](#16-the-secret-files) says. A service missing one does not start.
 
-**Before the first run on a server, two more things:**
-
-- **The journal's two drop-ins are in place** ([section 7](#7-the-journals-age-limit)). The run
-  refuses where the settings that hold differ from that section's, and warns where it cannot read
-  them.
-- **The `.env` beside the compose file holds `TAG` and nothing else but a `RESTORE_HOLD` line**
-  ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)). The run writes its pin
-  and keeps that line. `sed 's/=.*//' .env` lists its names without their values.
+**Before the first run on a server, the journal's two drop-ins are in place**
+([section 7](#7-the-journals-age-limit)). The run refuses where the settings that hold differ from
+that section's, and warns where it cannot read them.
 
 **A change to a stored shape deploys in
 [section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)'s order**, which holds the
@@ -83,7 +79,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    service can fail after it has passed. A service the compose file defines with no running
    container, or with a healthcheck reading anything but healthy, fails the deploy, named, before
    nginx is touched.
-6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
+6. **It tests nginx's configuration in the running container, then recreates nginx on it** and reads
    every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
    untouched. Visitors meet Cloudflare's error page for the second or two nginx is down, longer by
    any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
@@ -100,13 +96,17 @@ or 1033 and the run said live, the tunnel routes somewhere else (below).
 
 **The tunnel's two routes name `nginx:80`.** In the Cloudflare dashboard, the tunnel's published
 application routes for `frankfurtleague.de` and `www.frankfurtleague.de` each have the service type
-HTTP and the URL `nginx:80` ([`spec.md`](spec.md) §1.8). A route naming anything else fails every
-visitor while the run says live: the connector's healthcheck reads its connection to Cloudflare,
-never one to nginx. `docker compose logs cloudflared` names the origin it dialled.
+HTTP and the URL `nginx:80` ([`spec.md`](spec.md#18-the-edges-declared-state) §1.8). A route naming
+anything else fails every visitor while the run says live: the connector's healthcheck reads its
+connection to Cloudflare, never one to nginx. `docker compose logs cloudflared` names the origin it
+dialled.
 
-**The pin is the stack's own memory.** Compose reads `.env` for every command, so
-`docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails names the way back: the build it pins, or [Going back by hand](#going-back-by-hand).
+**The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
+`TAG` line and any `RESTORE_HOLD` line the file held
+([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)), and drops every other
+line. Compose reads `.env` for every command, so `docker compose ps`, `logs` and `exec` typed in the
+checkout reach the build that runs. A later run that fails names the way back: the build it pins, or
+[Going back by hand](#going-back-by-hand).
 
 | Ending                             | Exit      | What stands afterwards                                                                                                            |
 | ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,24 +118,8 @@ that fails names the way back: the build it pins, or [Going back by hand](#going
 | Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                              |
 | Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                              |
 
-**Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
-read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
-That line names the way back: the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration,
-did not come up after its restart, or a read of the services, the start's included, finds it or the
-connector failing with the frontend and the backend healthy,
-[Going back by hand](#going-back-by-hand), which a connector failing without nginx names only after
-the token file's row of [`spec.md`](spec.md) §3, since no commit carries that file. The connector
-runs the image the compose file pins, never one the tag names, so a deploy of the build before
-starts the same connector. nginx starts only once both are healthy, and the connector only once
-nginx is, so at the start a failure of either beside the frontend or the backend says nothing of the
-checkout. **A pin that could not be written into `.env` after the restart** leaves the new build
-live and whole, under the configuration nginx has just loaded. The run's last line says so and names
-the run that pins it once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a later
-failing run would name the build before. **A refusal is a wrong argument, a machine that is not
-Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
-[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
-read or a failed pull, the run's last lines saying the stack has not changed.
+**Every ending's causes are `./scripts/ops/deploy.sh --help`'s**, and the run's last line names the
+way back where one is owed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on.
@@ -145,8 +129,8 @@ any later start of nginx, a reboot included, loads and fails on.
 1. **Read the run's last lines.** A failed start lists every service's state, then the last 60 lines
    of each service that is not running and healthy. A refused nginx configuration shows nginx's own
    line, and a crash names the command and its exit status.
-2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
-   secret file is [section 16](#16-the-secret-files)'s.
+2. **Find the line among [`spec.md`](spec.md#3-violation--remedy) §3's symptoms and do its remedy.**
+   A line naming a secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
    sooner, take the way back the last line names, never the build pinned before **after a deploy
@@ -181,18 +165,17 @@ and `healthy`. A service still `starting` is read again a minute later. The four
 build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
 reaches it, and a later failing deploy names it as the build before.
 
+**The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
+and the one before it**, the builds a way back pulls.
+
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and once its `publish` job has pushed that tag,
 `git pull` and deploy it. A revert of a change to a stored shape is itself one, so it deploys in
 [section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)'s order, its migration
 moving the data back.
 
-**No build older than `sha-9c069b7`, the first this server ran, can serve again, so roll forward
-instead.** Each asks for secret files this compose file does not mount. None can read a match report
-entry naming nobody, which an erasure leaves.
-
-**No build from before a deploy whose migration changed the stored data serves again either**: the
-data has moved past what it reads.
+**No build from before a deploy whose migration changed the stored data serves again**: the data has
+moved past what it reads, so roll forward instead.
 
 ## 2. Before deploying a change to a stored shape or an index
 
@@ -239,11 +222,6 @@ checkout, the files of step 3 running from the owner's machine at a sitting
    page answers an error from here until step 5 ends.
 3. **Run the change's migration files** with `mongosh --file`
    ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
-   A rename is written as a count of the rows still holding the old name, the rename, and the same
-   count again, which must read 0; an added field as a count of the rows lacking it, the write, and
-   the same count again, which must read 0. The rename's file drops any index the old name held, by
-   a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
-   nothing under a name it does not declare, so the boot would leave the old index standing forever.
 4. **The new build's read-back, from its published image**, `sha-1a2b3c4` standing for the tag of
    `main`'s head, which step 5's pull and deploy put live, so merge nothing between the two steps:
 
@@ -270,18 +248,17 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
-6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
-   check the change's files hold for after the boot.
+6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0.
 7. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
 
 **Where a file stops at step 3, boot nothing.** What it changed before stopping may be what the old
 release cannot read, so run it again once its stop is understood: a migration file is written to be
-run again, as below. Only where the stop says nothing was changed may the old release start again,
-with `docker compose start frontend backend`, nothing having been pulled yet. That starts the
-stopped containers as they were created, so the hold's line does not reach them. Delete the line
-before the next deploy, which would otherwise boot held.
+run again. Only where the stop says nothing was changed may the old release start again, with
+`docker compose start frontend backend`, nothing having been pulled yet. That starts the stopped
+containers as they were created, so the hold's line does not reach them. Delete the line before the
+next deploy, which would otherwise boot held.
 
 ### What the hold stops
 
@@ -299,19 +276,6 @@ data no read-back has judged yet. While it holds:
 - **The heartbeat alerts**, no pass pinging it (§9). That alert is expected until the hold lifts.
 - **Nothing else stops**: the site serves, and every write a page or a form makes is stored.
 
-**Three things decide whether a rename file is the right one.**
-
-- **`$rename` is atomic per document**, so no row is ever seen holding both names or neither.
-- **A filter on the old name's `$exists`** skips every row already moved, which is what makes the
-  command re-runnable rather than a thing to get right once.
-- **A dotted path through a nullable block is renamed ONE PATH AT A TIME.** `$rename` refuses the
-  whole document where a segment has to traverse a null —
-  `cannot use the part (…) to traverse the element ({trainer: null})` — so one update naming the
-  three `kontakte` seats moves rows until it meets the first club holding one seat and not another
-  and then stops, the earlier rows moved and the later ones not. One update per path, each filtered
-  on its own `$exists`, cannot traverse a null at all, a document matching that filter necessarily
-  holding the segment.
-
 **A change that only adds an index has nothing for the read-back to answer**: no stored document can
 be in breach of a read index (`fl_backend/app/core/constraints.py :: SUPPORT_INDEXES`). The next
 boot builds it, and fails loudly if it cannot. A new unique index is the exception: one aggregate
@@ -323,19 +287,20 @@ value, which can be a person's name: the same aggregate over the index's keys fi
 **Two index changes stop the deploy, and both for one reason.** `createIndexes` refuses a name
 already held at different options rather than moving it, so `apply_constraints` raises and
 `fl_backend/app/core/db.py :: lifespan` fails the boot — the old index still serving, which the
-refusal does not say. **A changed RETENTION bound** is moved first by a migration file on the
-owner's checklist, setting the `action_log_retention` index's `expireAfterSeconds` to the new bound,
-which must equal `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS` in
-the checkout about to deploy, or the boot raises on the difference that is left.
+refusal does not say. **A changed retention bound** is moved first by the change's migration file,
+setting the `expireAfterSeconds` of the index that bound keeps to the value the checkout about to
+deploy declares, or the boot raises on the difference that is left. Each bound of
+`fl_backend/app/shared/schemas/bounds.py :: RETENTION_BOUNDS` keeps one index of
+`fl_backend/app/core/constraints.py :: TTL_INDEXES`, on `action_log`, `address_changes` and
+`mailbox_anchors`.
 
 **A uniqueness rule narrowed or widened by a `partialFilterExpression`** is a different index rather
 than a changed one, so the live index is dropped by a `dropIndex` line, and the boot that follows
 builds the new one from `fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`. Drop it just before
 the deploy, because the refusal above is what the new build's boot answers with while the old index
 stands; the running build serves without the rule until then, and a restart of it would build the
-old index again. A widening also lets rows the narrow rule excused fall inside the wide one, so any
-that would collide move first, by a file keyed on a state the previous statement leaves, so that one
-dying partway is repaired by running it again.
+old index again. A widening also lets rows the narrow rule excused fall inside the wide one, so the
+change's file moves any that would collide first.
 
 **Going back to an earlier build can put the narrow index back.** Where the build gone back to
 declares it, that build's own boot rebuilds it narrowed, and the retry's boot then meets the same
@@ -415,10 +380,7 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
    so a real school's seat can stand behind a stranger's presses. „Link senden“ reaches it; left
    alone, the sweep erases the application on its day with nobody told. A registration counts the
    same way, and no page shows that it went unmailed: its row lapses on its deadline, and a press
-   after that is mailed. Some hundreds of presses at once on one mailbox can pass the request's
-   deadline on conflict retries: most then answer 500 having stored and mailed nothing, and a few
-   commit with the answer lost, which the same key replays. Whether production reaches that deadline
-   is not measured.
+   after that is mailed.
 3. **Decide what can be decided.** The Sammel-Zusage takes complete applications alone, so the cut
    costs it nothing, and a marked Dublette keeps its mark though its partner may be among the hidden
    rows. A decided application stays listed, so the list does not shorten, and no route deletes a
@@ -426,8 +388,8 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
    deadline.
 
 **The bot check is what stops a script** (`fl_frontend/src/core/action.ts`). The edge's rate limit
-on the submission ([`spec.md`](spec.md) §1.3) only buys minutes against a flood spread across many
-networks.
+on the submission ([`spec.md`](spec.md#13-nginx-routing) §1.3) only buys minutes against a flood
+spread across many networks.
 
 ## 5. When somebody asks for their data, or asks us to change it
 
@@ -440,12 +402,15 @@ this section.
 
 **Every request arrives at the league's address** (`fl_frontend/src/core/brand.ts :: KONTAKT_EMAIL`,
 the address the notice and every message send a reader to). Its mailbox is the league's at Google
-Workspace, which a board member reads and which passes each message on to a board member
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
-system: the mail thread is the record, and the action log records the writes you make rather than
-the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand, and the matter's conversation on Instagram or Threads where it has one**, as the
-published notice promises: no setting deletes the league's mail or its messages there.
+Workspace, which a board member reads and which passes each message on to a member of the
+association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
+ticket system: the mail thread is the record, and the action log records the writes you make rather
+than the request that asked for them. **Once its matter is closed, delete the thread from the
+league's mailbox by hand, and the matter's conversation on WhatsApp, Instagram or Threads where it
+has one**, as the published notice promises: no setting deletes the league's mail or its messages
+there. **Every other message the league exchanges, by mail or on WhatsApp, Instagram or Threads, one
+to one or in a WhatsApp group, is deleted the same way once its matter is closed**, by whoever holds
+it; an organiser deletes a WhatsApp chat's messages on their own phone.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -493,28 +458,23 @@ Where each role's data is read:
     found as the holder of a pending new address below.
 
 **Whatever the role, a pending change of their address and its owed notices are read apart.** The
-address tool, `/admin/address-changes` (`GET /address_change`), lists every running change with its
-new address, a holder's to the owner alone, and is the one read serving it; the editors show only
-that a change waits. A notice an ended change still owes either address sits in `outbox` (`to`), and
-an effect's owed account carry on the change itself (`address_changes.move.old`,
-`address_changes.move.new`); no page renders any of these, and a read-only query on those fields
-finds them, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
+address tool, `/admin/address-changes`, lists every running change with its new address, a holder's
+to the owner alone; the editors show only that a change waits. A notice an ended change still owes
+either address sits in `outbox` (`to`), and an effect's owed account carry on the change itself
+(`address_changes.move.old`, `address_changes.move.new`); no page renders any of these, and a
+read-only query on those fields finds them, run with `mongosh --file`
+([section 23](#23-a-sitting-against-the-cluster)).
 
 **Anybody who has signed in is in the sign-in store too, and no erasure leaves their account
-behind.** A person's first sign-in writes their `user` row and a session in the `auth` database, a
-pupil's, referee's or contact person's as an administrator's is. Their own deletion from the account
-page and an administrator's erasure each delete the account in the same request as the records, its
-sessions, passkeys and waiting codes with it
-(`fl_frontend/src/core/auth/accounts.ts :: deleteOwnAccount`, `:: deleteAccountFor`); after any
-other erasure the account sweep deletes it within the hour once nothing references the address
-([section 9](#9-checking-that-the-hourly-passes-have-run)). **A ban keeps no account**
-([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)): the
-account sweep deletes a barred address's as any other's once nothing references the address. While a
-record still does, a barred person cannot sign in to delete it, so an administrator's erasure on
-their request is what deletes it then. Read the store for an access request: the `user` row whose
-`email` is the address as the sign-in box folds it, in lower case
-(`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session`, `account` and
-`passkey` rows whose `userId` is that row's `_id`.
+behind.** A person's first sign-in writes their `user` row and a session in the `auth` database,
+whatever their role. Their own deletion and an administrator's erasure delete the account with the
+records; after any other erasure the account sweep deletes it within the hour once nothing
+references the address ([section 9](#9-checking-that-the-hourly-passes-have-run)), a barred
+address's included. While a record still references a barred address, its person cannot sign in to
+delete it, so an administrator's erasure on their request is what deletes it. Read the store for an
+access request: the `user` row whose `email` is the address as the sign-in box folds it, in lower
+case (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session` and `passkey`
+rows whose `userId` is that row's `_id`.
 
 **A contact person's fixture confirmations are found from the seats they hold.** A seat's answer
 stores neither the address nor a name, only the seat it came from (`answer.by.seat`) beside the
@@ -522,10 +482,9 @@ reason typed from it (`answer.reason`). Their seats' answers are their club's ro
 which they hold a seat now (`saison_id`, `party.team_id`, `answer.by.seat`), read beside that
 season's contact block, which says whose seat it is; a row records the seat and never its holder, so
 an answer given before they took the seat reads alike, and an erasure or a Widerspruch of an earlier
-holder took the reasons typed from the seat
-(`fl_backend/app/api/kontakte/crud.py :: remove_the_seats_reasons`). Send the fixture, the answer,
-its day and the reason. **Once the season's contact block is cleared, its rows keep the answers
-alone**: the reasons go with the block
+holder took the reasons typed from the seat. Send the fixture, the answer, its day and the reason.
+**Once the season's contact block is cleared, its rows keep the answers alone**: the reasons go with
+the block
 ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)), so an
 answer for that season names nobody to send.
 
@@ -537,33 +496,25 @@ recorded, which is the period an answer gives for it.
 
 **There is no export route, so an access request is answered by composing what those pages show.**
 Send the categories, the values, where each came from, who receives them
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor table), how
-long they are kept, and the address for a complaint to the supervisory authority. Point at the
-published notice at `/datenschutz` for the standing text rather than restating it in the mail. A
-contact seat's WhatsApp evidence may be a copy made by hand from its confirmation's log row before
-the log was emptied ([`../datenschutz.md`](../datenschutz.md#11-open-and-owed-a-decision)): say so
-where an answer sends it as the proof of that consent.
+([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor list), how long
+they are kept, and the address for a complaint to the supervisory authority. Point at the published
+notice at `/datenschutz` for the standing text rather than restating it in the mail.
 
 **A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
 the row's reason, its day and the last season it covers.
 
-**How long a record is kept is answered by its own clock rather than by hand.** A declined
-application, an accepted one and a season's contact block are each removed by the retention sweep; a
-season row's unconfirmed seat is emptied on the first pass past its day; an application with a seat
-unconfirmed past its deadline is deleted, everyone who confirmed a seat told; an application nobody
-decided is deleted once the season it applied for has ended, whatever its seats answered; and a log
-row expires after twelve months.
+**How long a record is kept is answered by its own clock rather than by hand**, as
+[`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen) gives each.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club rename fans out into the matches of every season that is not `past`
 ([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every season's
 matches, a referee not being season-scoped. A contact seat on a row whose season has ended or whose
-club has left it takes no edit, since the contacts editor refuses such a row before it reads the
-seat (`fl_backend/app/api/teams/services.py :: find_kontakt_row_refusal`). The owner corrects such a
-seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which
-reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves only as
-the next paragraph says. An erasure is no rectification: it deletes what the person asked to have
-corrected.
+club has left it takes no edit, since the contacts editor refuses such a row. The owner corrects
+such a seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster),
+which reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves
+only as the next paragraph says. An erasure is no rectification: it deletes what the person asked to
+have corrected.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
@@ -599,27 +550,25 @@ registration and grant the address holds, so one sign-in stays whole.
   each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
   left to move ends it, and so do another pupil signing in on the new address where a pupil row
   moves, a grant of the new address, an entry a person confirmed and an account still owed its
-  carry. The tool starts a holder's change for the owner alone (`admin_address`); the owner discards
-  it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
+  carry. The tool starts a holder's change for the owner alone; the owner discards it there, the
+  holder withdraws it on Konto, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
   it with the school or provider that reassigned the mailbox, and with the person through a channel
   the league already holds.
-- **What refuses an administrator's start**: an address holding nothing a change moves
-  (`address_change_nothing`), your own address (`own_address`), which you change on your own account
-  page, and a new address another pupil signs in on where a pupil row moves, or any entry names,
-  confirmed or not (`address_change_taken`), which the confirmation would refuse too: where the two
-  addresses are one person's, the league merges their records by hand. A banned new address is
-  refused nothing: its link stops at the hand-out.
+- **What refuses an administrator's start**: an address holding nothing a change moves, your own
+  address, which you change on your own account page, and a new address another pupil signs in on
+  where a pupil row moves, or any entry names, confirmed or not, which the confirmation would refuse
+  too: where the two addresses are one person's, the league merges their records by hand. A banned
+  new address is refused nothing: its link stops at the hand-out.
 - **The owner's own mailbox, lost or hijacked.** The address on file answers an owner's own change,
   so whoever holds it can decline or stop every attempt, and this tool refuses it: the way out is
   §3's recovery write.
-- **Re-send** a link only while the change waits on the new mailbox
-  (`POST /address_change/{address_change_id}/confirmation/resend`); a new address taken since the
-  start refuses the re-send (`address_change_taken`). **Discard** a change that turns out to be
-  wrong (`DELETE /address_change/{address_change_id}`). A change whose step lapses ends within the
-  hour ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
+- **Re-send** a link in the address tool only while the change waits on the new mailbox, and not
+  once another entry has taken the new address since the start. **Discard** a change there that
+  turns out to be wrong. A change whose step lapses ends within the hour
+  ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
 - **Once a change takes effect**, the person signs in anew on the new address. Where their account
   did not move with it, the account sweep deletes the replaced address's account within the hour
   once nothing else references it ([section 9](#9-checking-that-the-hourly-passes-have-run)).
@@ -632,18 +581,17 @@ registration and grant the address holds, so one sign-in stays whole.
   the change's new address: discard the change there, which takes the address out of the change's
   record. Where the holder asked for their data to be deleted, the erasure itself ends the change
   alone and leaves the records standing, the holders told where it was a holder's confirmed change.
-  The link's own „Das ist nicht meine Adresse“ does the same as the discard, past its deadline too,
-  and the address on file's own link does it from the other side.
+  The link's own „Ablehnen“ ends the change while the link is valid, and the address on file's own
+  link does it from the other side.
 - **A retired referee who has not confirmed.** Correct `kontakt.email` in the referee editor. The
   save stores the address, mails nothing and kills the old link, since a retired referee takes no
   booking to consent for; reactivating them later mints a fresh link and mails it to the corrected
   address.
-- **A contact seat.** Correct it through
-  `fl_backend/app/api/bewerbungen/admin_router.py :: post_kontakt_seat`, which writes the person the
-  seat holds. It mints the fresh link, voids the old one and restarts that seat's deadline, and
-  where one person holds two seats it writes both. A confirmed seat's answer goes with the old
-  entry, and the person is asked again. It refuses a seat an erasure emptied and a decided
-  application, and never reaches a season row.
+- **A contact seat on an application.** Correct it with „Sitz bearbeiten“ on the seat's row of the
+  application's review page, which writes the person the seat holds. It mints the fresh link, voids
+  the old one and restarts that seat's deadline, and where one person holds two seats it writes
+  both. A confirmed seat's answer goes with the old entry, and the person is asked again. It refuses
+  a seat an erasure emptied and a decided application, and never reaches a season row.
 
 **A person asking to change their own address is pointed to their account page.** Every account's
 address changes there, confirmed by the address on file's link and then by the new mailbox's; an
@@ -660,17 +608,18 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. The question names by kind, never by name, the records the entry ends a
-choice on, which are every record the address holds: a finished season's row, a retired club's or
-referee's, a pending registration and a decided application among them. Where it says that nothing
-of it is granted, tell the person so. The entry grants nothing, raises no record's version, asks no
-passkey touch, and stands in the Protokoll as „Widerruf eingetragen“ on each record it moved
-(`fl_backend/app/api/account/services.py :: withdraw_at_address`); only the person can consent
-again, on Konto's „Deine Einträge“, `/account/entries`.
+naming one ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp
+and take them out of the WhatsApp groups
+([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
+record the address holds, and where the page's question says that nothing of it is granted, tell the
+person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
 
-**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
-own, whose consents they withdraw themselves on Konto's „Deine Einträge“; and any holding a grant,
-to anyone but the owner.
+**A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator is acted on as this entry is**,
+with no entry made: it tells of a person's own withdrawal on „Deine Einträge“ or own erasure on
+Konto, and says what to remove.
+
+**„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
+„Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
 
 - **A mail from another address than the one the records hold**, or written for somebody else, is
   answered by asking the person to write from the address their record holds, or to withdraw on
@@ -690,32 +639,25 @@ seat's own link, not by the person's role; a seat on a team's season row is the 
 
 - **The seat is unanswered and its link still works.** Their own Widerspruch, on the confirmation
   page the link opens, empties the seat at once and tells the Ansprechperson, where one stands, was
-  mailed and is not the person objecting, so the school can name somebody else
-  (`fl_backend/app/api/bewerbungen/public_router.py :: post_confirmation`). Send them the link again
-  rather than erasing for them; the record then says the person refused rather than that an
-  administrator removed them. **A second link to a barred address does not leave**: the hand-out
-  settles it `barred`, and the link the address already holds still opens on its form. Once the
-  school has named a replacement, seat them with „Sitz bearbeiten“ on that seat's row of the
-  application's review page, which sends the new person their own link and restarts that seat's 14
-  days alone: the application goes once any other unconfirmed seat's own day passes, so re-send
-  those too where they need longer. It is acceptable again once every seat has confirmed. An erased
-  seat offers no such control, and refuses a write from a page read before the erasure
-  (`bewerbung_seat_erased`): that application takes only the Absage.
-- **The seat has already answered, or the link is over.** A seat that has confirmed or already
-  contradicted takes no second answer (`bewerbung_seat_already_answered`): a second press on its
-  link ends on the page naming the answer that stands. A link whose deadline has passed or whose
-  application has been decided (`link_expired`) takes none either, and its page shows the link as no
-  longer valid. Neither is something to talk them through. The route is „Löschungen“ like any other.
+  mailed and is not the person objecting, so the school can name somebody else. Send them the link
+  again rather than erasing for them; the record then says the person refused rather than that an
+  administrator removed them. **A second link to a barred address is never mailed**, though the link
+  the address already holds still opens on its form. Once the school has named a replacement, seat
+  them with „Sitz bearbeiten“ on that seat's row of the application's review page, which sends the
+  new person their own link and restarts that seat's 14 days alone: the application goes once any
+  other unconfirmed seat's own day passes, so re-send those too where they need longer. It is
+  acceptable again once every seat has confirmed. An erased seat offers no such control: that
+  application takes only the Absage.
+- **The seat has already answered, or the link is over**, its deadline passed or its application
+  decided. The link takes no answer, and the route is „Löschungen“ like any other.
 - **The application has been decided.** „Löschungen“, as above.
 - **The seat is on a team's season row.** Its person's own link takes their Widerspruch while it is
-  live, and the Widerspruch empties the seat and mails nobody, an administrator having entered them
-  (`docs/glossary.md :: Bestätigung`). A lost link is sent again, and a lapsed one until the hourly
-  pass empties its seat, with „Link senden“ on that seat's row in the team's editor
-  (`fl_backend/app/api/teams/admin_router.py :: resend_kontakt_confirmation`), which replaces the
-  old link whole; an emptied seat is typed in again, which mails its own link. „Link senden“ refuses
-  a row whose season has ended or whose team has left it (`kontakt_row_without_saison`), though a
-  link such a row already holds still takes a Widerspruch. Where no live link is left, or the seat
-  has already answered, the route is „Löschungen“.
+  live, and the Widerspruch empties the seat and mails nobody, an administrator having entered them.
+  A lost link is sent again, and a lapsed one until the hourly pass empties its seat, with „Link
+  senden“ on that seat's row in the team's editor, which replaces the old link whole; an emptied
+  seat is typed in again, which mails its own link. „Link senden“ refuses a row whose season has
+  ended or whose team has left it, though a link such a row already holds still takes a Widerspruch.
+  Where no live link is left, or the seat has already answered, the route is „Löschungen“.
 
 **A pupil's request by mail to come off the website has two answers**, and which one you give is the
 person's to choose:
@@ -742,41 +684,40 @@ window and the person is told so
 league sent them outlives it at the mail provider, and in that provider's backups, for the period
 the notice states, no erasure reaching it
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
-league is deleted on request from the league's mailbox and from the board member's mailbox it was
-passed on to, while Google keeps it restorable for its own period and a private provider's backups
-stay beyond reach, and every message they sent the league on Instagram or Threads, from the account
-they name, is deleted from the league's account there, while Meta keeps what it keeps as a
-controller of its own; and an erasure is keyed on an email address, so it clears every record that
-address holds, in every season and every collection. **The erasure takes the address typed, and
-reaches a record only where that record's address folds to the same spelling** once its capitals are
-lowered (`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the
-request came from**, as a withdrawal is entered: a mail from another address than the one the
-records hold, or written for somebody else, is answered by asking the person to write from the
-address their record holds, or to delete their data on Konto after signing in with it, and nobody
-erases for another person. **Read the counts before the final press**: „Löschen“ on
-`/admin/erasures` asks over a count of each kind of record the address holds, the account and its
-passkeys among them, and names nobody
-(`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`); „Eingeteilte
-Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in the dialog that
-the account may stand means pressing „Löschen“ again, which deletes an account left standing. **Type
-the request's date and channel into the required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“,
-and no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched
-to the request by it later.
+league is deleted on request from the league's mailbox and from the mailbox of the member of the
+association it was passed on to, while Google keeps it restorable for its own period and a private
+provider's backups stay beyond reach, every message they sent the league on Instagram or Threads,
+from the account they name, is deleted from the league's account there, while Meta keeps what it
+keeps as a controller of its own, and every message on WhatsApp is deleted from the league's chats,
+while WhatsApp and a group's other members keep what they keep; and an erasure is keyed on an email
+address, so it clears every record that address holds, in every season and every collection. **The
+erasure takes the address typed, and reaches a record only where that record's address folds to the
+same spelling** once its capitals are lowered. **Erase only for the address the request came from**,
+as a withdrawal is entered (above), or point the person to deleting their data on Konto after
+signing in with it. **Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks
+over a count of each kind of record the address holds, the account and its passkeys among them, and
+names nobody; „Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards,
+and a note in the dialog that the account may stand means pressing „Löschen“ again, which deletes an
+account left standing. **Type the request's date and channel into the required „Referenz der
+Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`,
+which outlives the person and is matched to the request by it later. **Then stop writing to the
+person on WhatsApp, delete the league's chats with them, take them out of the WhatsApp groups**
+([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down any photo,
+video or interview of them** on the website or the league's Instagram.
 
-**The page refuses three kinds of address, and says so before anyone confirms**: the administrator's
-own, which goes through their account page or the owner; any holding a grant, to anyone but the
-owner; and one that a grant holder's pending change would move to, to anyone but the owner
-(`foreign_address_change`). **A referee row whose address a hand edit emptied is reached once the
-person's own address stands on it again**
+**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
+own, which goes through their account page or the owner; and any holding a grant, to anyone but the
+owner. An address another address's pending change would move to is refused at the final press
+alone, where the changing address holds a grant and the administrator is not the owner. **A referee
+row whose address a hand edit emptied is reached once the person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
 has not confirmed, save that address in the referee editor, which on a row still in service mails
-them a confirmation link first, then erase it; a confirmed row's editor refuses the save
-(`schiedsrichter_address_only_per_change`) and the address tool finds no row by an empty address, so
-rewrite it by hand as [section 9](#9-checking-that-the-hourly-passes-have-run) rewrites a pupil's.
-The page mails the person only where an account went, the deletion notice
-(`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`). **Erasing an administrator's address
-tells every administrator, as a revoke does**: the grant's end goes out with the other changes of
-access, the notice naming no address.
+them a confirmation link first, then erase it; a confirmed row's editor refuses the save and the
+address tool finds no row by an empty address, so rewrite it by hand as
+[section 9](#9-checking-that-the-hourly-passes-have-run) rewrites a pupil's. The page mails the
+person only where an account went, the deletion notice. **Erasing an administrator's address tells
+every administrator, as a revoke does**: the grant's end goes out with the other changes of access,
+the notice naming no address.
 
 **Answer as soon as what you need is gathered, and where it will take longer say so in the first
 reply rather than after it.** Where the answer needs the Datenschutzexperte, the person is told that
@@ -790,7 +731,7 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
 2. **Bar the address at `/admin/ban-list`**, behind the passkey touch, with the reason in your own
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
-   as the new address of a holder's running change, is refused (`ban_list_admin`) until that ends
+   as the new address of a holder's running change, is refused until that ends
    ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
    holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
    schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
@@ -870,6 +811,9 @@ after it and the last setting of a key wins:
 printf '%s\n' '[Journal]' 'ForwardToSyslog=no' | sudo install -D -m 644 /dev/stdin /etc/systemd/journald.conf.d/syslog.conf
 ```
 
+Where a drop-in already stands, as when the deploy refuses on it, remove it first with `sudo rm` and
+its path, since `install` fails to replace a file ([section 16](#16-the-secret-files)).
+
 Apply both, then read back the settings that hold and the oldest line the journal holds:
 
 ```bash
@@ -918,13 +862,13 @@ follows does whatever the missed hours owed, every job selecting on dates, lapse
 statuses rather than on the hour.
 
 **The monitor is made by hand in Better Stack, and production's frontend refuses to boot without its
-address** (`fl_frontend/src/core/config.ts :: PRODUCTION_ONLY_REQUIRED`). So before the first deploy
-that reads it:
+address** (`fl_frontend/src/core/config.ts :: PRODUCTION_ONLY_REQUIRED`). So before a server's first
+deploy:
 
 1. In Better Stack, create a heartbeat monitor expecting a ping every hour, with a grace period of
    15 minutes, which a slow pass stays inside.
 2. Set its alerts to the owner's personal address alone, as every monitor's are
-   ([`spec.md`](spec.md) §1.9).
+   ([`spec.md`](spec.md#19-the-monitors) §1.9).
 3. Copy its address, which begins `https://`.
 4. On the server, in the checkout, write it into `secrets/betterstack_heartbeat_url` by
    [section 16](#16-the-secret-files)'s line for a frontend file.
@@ -936,7 +880,7 @@ writes `scheduler.job_failed` naming it:
 
 ```bash
 docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|outbox\.given_up|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
-docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)|outbox\.row_unreadable'
+docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
 | Line or count                                                      | What it means                                                                                 | What to do                                                                                                                                                                                                                  |
@@ -953,7 +897,6 @@ docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over
 | `account left <n>`                                                 | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                        |
 | `account.references_failed` carrying `no_owner`                    | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                       |
 | `outbox gave up <n>`                                               | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at` |
-| `outbox.row_unreadable`, the backend's                             | A mail whose stored facts this release cannot read, given up at the hand-out                  | Find the release that reshaped its kind without moving the stored rows ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index))                                                                            |
 | `grants.passkeys_not_deleted`                                      | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                         |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
@@ -976,11 +919,21 @@ new address beyond the hour the privacy notice gives it, and a change past its w
 until the next pass (`fl_frontend/src/features/address-change/sweep.ts :: runAddressChangeSweep`).
 Nor does the account sweep, which deletes each sign-in account no record references any longer, and
 the passkeys and sessions of every address holding no grant
-([`spec.md`](spec.md#11-service-inventory)), so a grant removed by hand loses them at the next pass.
+(`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`), so a grant removed by hand loses
+them at the next pass.
 
-**The first passes to meet a running season's unasked fixtures are a burst**: they ask about every
-dated fixture inside the answer window, every mailbox of both clubs' seats and each booked referee,
-spread over as many hourly passes as the pass's deadline needs.
+**The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
+hourly passes as the pass's deadline needs, so a long first pass then is expected.
+
+**The owner's one-time steps, before and in the first season's first weeks:**
+
+- **Once, before the site's fixture confirmations first go out, the mail provider's plan is raised
+  above the Free plan's 100 mails a day.** The burst would spend a day's 100, and a sign-in code
+  refused that day is not sent again. The line goes once the plan is raised.
+- **Once, when a referee first holds a booked fixture and a mail carrying „Widersprechen“ has gone
+  out, the referee's match report and that mail's page are each opened on an iPhone and on one other
+  phone**, which no automated run reaches. A page failing on either phone is a defect to fix, and
+  the line goes once both are opened.
 
 ## 10. The mail provider's dashboard
 
@@ -991,7 +944,7 @@ in the mail provider's console, the last one's record in the zone's DNS.
 1. Create an endpoint at `https://<the league's domain>/api/mail/delivery`.
 2. Subscribe exactly six events — `email.delivered`, `email.bounced`, `email.complained`,
    `email.suppressed`, `email.failed` and `email.delivery_delayed` — and **neither `email.opened`
-   nor `email.clicked`**, which the published notice promises are not measured
+   nor `email.clicked`**, which the record says are not subscribed
    ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
 3. Copy the signing secret into the server's `secrets/resend_webhook_secret`, owned as §16 says.
    **It begins `whsec_` and must be pasted with that prefix**: the verifier accepts the value either
@@ -1004,52 +957,18 @@ in the mail provider's console, the last one's record in the zone's DNS.
    `secrets/auth_resend_key` and reaches the frontend once it is recreated (§16). Send one mail and
    see it arrive before the old key is deleted, since a key bound to the wrong domain answers every
    send 403. The webhook's signing secret of step 3 is another secret and stays.
-6. Confirm the sending domain: its region Ireland, receiving off, the Forge sending engine active,
-   and its return-path record `mail.frankfurtleague.de`, a CNAME to `send.forge.rmta.net` that
-   Cloudflare serves DNS only. The zone's `_dmarc` TXT record reads `v=DMARC1; p=quarantine;`.
+6. Confirm the sending domain: receiving off, the Forge sending engine active, which sends from
+   `us-east-1`, its region Ireland, which serves only the provider's fallback engine, and its
+   return-path record `mail.frankfurtleague.de`, a CNAME to `send.forge.rmta.net` that Cloudflare
+   serves DNS only. The zone's `_dmarc` TXT record reads `v=DMARC1; p=quarantine;`.
 
-**The failure mode is silent and then abrupt.** About thirty-two hours of non-200 answers disables
-the endpoint and notifies the account; nothing in the product reports it, and re-enabling is done
-here by hand. A frontend that boots without the secret crash-loops rather than answering, which is
-the boot check doing its job.
+**The failure mode is silent and then abrupt.** The provider disables an endpoint that keeps failing
+and mails the account; nothing in the product reports it, and re-enabling is done here by hand. A
+frontend that boots without the secret crash-loops rather than answering, which is the boot check
+doing its job.
 
-**What a disabled endpoint looks like from inside the product.** The six subscriptions above feed
-every delivery record this database holds, and a record has one home per kind. So the signature is
-the same at each of them: every message sent after the endpoint went quiet stands at the state its
-own send wrote — `angenommen`, with no provider event after it — while the messages before it carry
-a delivered or refused state as usual. The application's triage queue is the one surface that
-renders this today; every other home is read through its own record, so a kind whose page nobody has
-opened shows nothing at all. **No bounce rate is aggregated anywhere**, deliberately: nothing in
-this tree sums delivery states, and at this volume the records a person already opens answer the
-same question.
-
-## 11. A contact seat's birthdate that no confirmation stamped
-
-**The state is a seat holding a date beside no `confirmed_at`**, and nothing in the product clears
-one: the date arrives with a person's own confirmation and rides with their address through every
-later edit (`fl_backend/app/api/teams/services.py :: _birth_date_held_by`), so no save reaches it,
-and no record model expresses the pairing either, so the read-back (§2) reports nothing about it.
-
-**It sits on TWO collections, three seats each, and clearing one leaves the other.** One pair of
-declarations builds the block on a `saison_teams` row and on the `bewerbungen` document the people
-were collected on ([`../glossary.md`](../glossary.md#kontakte)). An open or declined application
-holds its own seats, and its acceptance moves them to the season row, emptying the application's.
-**The clear is run by hand against the cluster, as every migration here is** (§2): a file run with
-`mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)) in a terminal, the backend image
-carrying no database shell. Four things decide whether that file is right:
-
-- **Count before clearing, per seat and per collection, on the term the clear will use** — a date
-  that is not null beside a `confirmed_at` that is null — and read the number of documents each
-  update reports as modified against its count.
-- **The `null` half matches the stored null every unconfirmed seat holds**, the key being required
-  (`fl_backend/app/api/teams/schemas.py :: FLKontaktKenntnisnahme`), and the `$ne: null` half a
-  stored value alone, so an empty seat and an already-clear one match neither.
-- **Null rather than `$unset`**, which is the shape every write path stores and every read answers
-  as none (`fl_backend/app/api/bewerbungen/services.py :: compose_kontakte`).
-- **One update per seat, each carrying its own seat's term**, for the reason §2's rename gives: a
-  dotted path cannot traverse a null, and a document the term matched necessarily holds that seat.
-
-Then the read-back (§2): exit 0.
+**A disabled endpoint shows as every message sent since it went quiet standing at `sent`, with no
+delivery event after it**, while the messages before carry a delivered or refused state.
 
 ## 13. After a restore from a snapshot
 
@@ -1206,10 +1125,10 @@ restore took away:
 - **A record holding no address.** No erasure reaches one
   ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)), so no line names
   it.
-- **Anybody who had signed in, whatever their role.** The `auth` database is on the same cluster ,
-  so a restore of the cluster brings back their `user`, `session`, `account` and `passkey` rows with
-  everything else. Once the erasure above has run again, the account sweep's first pass after the
-  hold deletes each, a barred address's included (section 5).
+- **Anybody who had signed in, whatever their role.** The `auth` database is on the same cluster, so
+  a restore of the cluster brings back their `user`, `session` and `passkey` rows with everything
+  else. Once the erasure above has run again, the account sweep's first pass after the hold deletes
+  each, a barred address's included (section 5).
 
 **Then re-enter the squad rows and registrations written since the snapshot**, from the clubs' mail
 threads. The pupils' deletion runs on the state the last steps leave, so a returning pupil whose row
@@ -1300,9 +1219,8 @@ the boot's last line comes within that.
 | Any other         | Nothing: the store refused it for a reason of its own, such as an election  | Restart the frontend (below), which builds it again                                                                                                                      |
 | none              | Nothing: the store did not answer, or answered slower than the client waits | Nothing: the frontend builds them again on the store's next heartbeat, and logs `auth.index_unbuilt` again for any still refused or still slow                           |
 
-**A name in the list is the one production's index carries.** Three of them — the `passkey`
-collection's unique `credentialID` and both expiry indexes — were made in the Atlas console before
-the frontend built any, and a same-key index under another name is the code-85 line above.
+**A name in the list is the one production's index carries**, so a same-key index under another name
+is the code-85 line above.
 
 **For a release changing an index's key or options, drop the old one in the Atlas console as it
 deploys, then restart the frontend**: `createIndex` refuses a name already held at other options and
@@ -1317,28 +1235,11 @@ docker compose restart frontend
 `verification` row and every `session` row and deletes neither on a schedule: an expired
 verification row goes when some later sign-in reads that collection, and a session row when its own
 cookie comes back. With an expiry-after of zero seconds the stored value is the deletion time.
-
-- **`verification` is the one that matters.** The sign-in action is public, reachable by a POST to
-  any URL on the site rather than to `/signin` alone, and the library writes the row before the send
-  gate is consulted, so the address of anyone who submits the form is held until the index removes
-  it.
-- **`session` is defence in depth**: a row for anybody who signed in and closed the browser is held
-  for the library's full `expiresIn` otherwise, and with the index the store stops serving what the
-  guards in `fl_frontend/src/core/auth/guards.ts` would refuse anyway.
+**`verification` is the one that matters**: the sign-in action is public, and the library writes the
+row before the send gate is consulted, so the address of anyone who submits the form is held until
+the index removes it.
 
 **An index dropped by hand after a boot is reported by nothing until the next one.**
-
-**A Better Auth release that declares an index of its own on a key the list covers, under another
-name, shows in one of two ways**:
-
-- **A field index**, which the adapter builds without making any operation wait on it, fails no
-  write and logs nothing: at a `unique`, `sparse` or partial filter of its own it stands beside the
-  list's, and at the same options or any other difference the adapter takes the list's as its own.
-  Where the list's build comes second, it is the list's code-85 line above.
-- **A table index**, which the adapter builds inside each create and update, throws on every create
-  and update of that collection, and the repair is the list's entry taking the library's name. The
-  frontend's sign-in db suites build the list for each file, so such an upgrade fails them before it
-  ships.
 
 ## 15. When a sign-in code does not arrive
 
@@ -1363,9 +1264,6 @@ line on this path carries the address. Ask when they tried and read that window:
 - `auth.deletion_link_capped`, an info line: a signed-in person asked for an account deletion link
   past their address's five mails of the hour, codes and links counted together, so nothing was
   minted or mailed and the press read as sent. A link they already hold stands for its day.
-- A stack that is not production mails nothing: the code's Postausgang row reads `held`, and the
-  message is in its sink. On the local stack that is `.tmp-mail/`, which every
-  `./scripts/ops/local.sh` start empties of what earlier runs filed, so a code there is this run's.
 
 **A refusal by the gate writes no line.** It refuses an address that is barred, or that holds no
 record of its own (`docs/glossary.md :: Konto`) and none awaiting its confirmation; an address whose
@@ -1378,10 +1276,11 @@ nothing while the backend does not answer.
 ## 16. The secret files
 
 **Every credential is a file under `secrets/`, beside the compose file**, under one name on the host
-and at `/run/secrets/` in its container ([`spec.md`](spec.md) §1.2). Which service reads which, and
-each file's owner and mode on the server, is that section's table. **A file holds its value and
-nothing else**: no `NAME=`, no quotes, no comment. Both readers drop a trailing newline and
-surrounding blanks, and everything else in the file is part of the value.
+and at `/run/secrets/` in its container ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Which
+service reads which, and each file's owner and mode on the server, is that section's table. **A file
+holds its value and nothing else**: no `NAME=`, no quotes, no comment. Each of the three readers,
+the two applications and the connector, drops a trailing newline and surrounding blanks, and
+everything else in the file is part of the value.
 
 **Each machine has its own.** The internal keys and the sign-in secret authenticate one machine's
 processes to each other, so a development machine generates fresh ones and never copies
@@ -1404,28 +1303,36 @@ and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashb
 widget, and refuses to boot on either published test key.
 
 **On the server, `secrets/` needs no reader but its owner, the login user**: the Docker daemon,
-which runs as root, mounts each file, and every write below runs under `sudo`.
-`sudo chmod o-rx secrets` closes it to other users, and each file's own mode guards its value either
-way.
+which runs as root, mounts each file, and every write below runs under `sudo`. A new checkout holds
+no `secrets/`, since git ignores it: `mkdir -p secrets` makes it, and `sudo chmod o-rx secrets`
+closes it to other users. Each file's own mode guards its value either way.
 
-**On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
-value is written without ever existing under another owner or mode, and without passing through the
-shell's history. For a value its provider's dashboard issues, run the line for its owner and paste
-the value from the dashboard, then Ctrl-D:
+**On the server, each file is owned by the user that reads it**
+([`spec.md`](spec.md#12-mounts-and-secrets) §1.2): a new value is written without ever existing
+under another owner or mode, and without passing through the shell's history. Each line writes the
+value under a new name and renames it over the old, so the old value stands until the new one is
+whole, and Ubuntu 26.04's `install` refuses to replace a file
+([Launchpad bug 2146464](https://bugs.launchpad.net/ubuntu/+source/rust-coreutils/+bug/2146464),
+read 2026-12-05). For a value its provider's dashboard issues, run the line for its owner, paste the
+value from the dashboard, press Enter, then Ctrl-D, which ends the input only on an empty line:
 
 ```bash
-sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
-sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>
-sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>
-sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>
+sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token.new && sudo mv secrets/tunnel_token.new secrets/tunnel_token
+sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>.new && sudo mv secrets/<a frontend file>.new secrets/<a frontend file>
+sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>.new && sudo mv secrets/<a backend file>.new secrets/<a backend file>
+sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>.new && sudo mv secrets/<an internal key>.new secrets/<an internal key>
 ```
+
+A line stopped before its Ctrl-D can leave `<file>.new` behind, which `install` then fails to
+replace: remove it with `sudo rm secrets/<file>.new` and run the line again.
 
 **Each service reads its files once, as it boots**, and Compose recreates a container for a changed
 definition or image, never for a file's new content. So a value replaced on a running stack takes
-effect only once the services reading it are recreated, which [`spec.md`](spec.md) §1.2's table
-names. A wrong `secrets/turnstile_secret_key` fails every bot check until then. Run this in the
-checkout, naming those services. The wait judges each service once, so the second command reads them
-after it: the recreate has taken once each is listed `running` and `healthy`.
+effect only once the services reading it are recreated, which
+[`spec.md`](spec.md#12-mounts-and-secrets) §1.2's table names. A wrong
+`secrets/turnstile_secret_key` fails every bot check until then. Run this in the checkout, naming
+those services. The wait judges each service once, so the second command reads them after it: the
+recreate has taken once each is listed `running` and `healthy`.
 
 ```bash
 docker compose up -d --wait --force-recreate frontend backend
@@ -1442,9 +1349,9 @@ deploy prints them. A missing file is written, an unreadable one is given the us
 and a blank one is written again.
 
 **Where it names an `INTERNAL_API_KEY_*`, that key carries a character outside the class or holds
-another internal key's value** ([`spec.md`](spec.md) §1.2). Generate all three again on the server,
-each with
-`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`.
+another internal key's value** ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Generate all three
+again on the server, each with
+`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>.new && sudo mv secrets/<key>.new secrets/<key>`.
 Both containers are recreated by the command above, so the new keys never meet the old.
 
 **After a suspected leak of `internal_api_key_admin`, generate all three the same way.** Its holder,
@@ -1508,9 +1415,7 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   `main` has succeeded.
 - **A red one waits on a hand step**, pushed to the bot's branch:
   - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
-    `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
-    toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
-    `pnpm install` downloads that release;
+    `pnpm install` to rewrite the lockfile;
   - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
   - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
 - **Any other red one is an update that breaks a check**: repaired on the bot's branch, or closed
@@ -1519,8 +1424,8 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
   hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
   holds them
-  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
-  read 2026-12-02). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
+  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors),
+  read 2026-12-05). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
   branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
@@ -1544,11 +1449,12 @@ page shows which team's seats or which referee wrote it, whose address a ban the
 **No alert reads the limit's own measure, documents and indexes together.** The one size condition a
 Flex cluster takes a threshold on, `DB Data Size is`, reads documents alone, so it is set low enough
 to leave the indexes room. The `Flex metric outside threshold` alert, which would read both, is not
-offered for this cluster, by the owner's recollection of 2026-11-28 rather than a read of the
-condition list.
+offered for this cluster: the owner read the condition list on 2026-12-05, though MongoDB's list of
+alert conditions names it for Flex clusters.
 
 1. In the Atlas console's alert settings for the project, an alert on `DB Data Size is` above 2 GB
-   notifies the league's own address. It stands, read 2026-11-28; a new project adds it.
+   notifies the owner's personal address alone, as every monitor does
+   ([`spec.md`](spec.md#19-the-monitors)). A new project adds it.
 2. Read it back in the console's list of alert settings.
 
 The condition and the limit are MongoDB's Atlas documentation's, which moves without us:
@@ -1578,7 +1484,8 @@ repository's settings, the two packages' and his own account's, after any change
 - **Rules, Rulesets: one ruleset targets the default branch, its enforcement Active.**
   - It requires a pull request, with zero approvals: a sole maintainer cannot approve his own.
   - It requires one status check, `verify`, which fails on any other job's failure
-    ([`spec.md`](spec.md) §1.6). A required check no job reports blocks every merge.
+    ([`spec.md`](spec.md#16-the-verification-gate) §1.6). A required check no job reports blocks
+    every merge.
   - It blocks force pushes and restricts deletions: every published `sha-` tag names a commit of
     `main`, which a rewrite would leave behind.
   - Its bypass list is empty, since an exemption would exempt the force push it refuses.
@@ -1597,34 +1504,45 @@ repository's settings, the two packages' and his own account's, after any change
   into it.
 - **Actions, General: "Require approval for all external contributors"**, so a stranger's pull
   request runs no workflow unread.
+- **Actions, General, Actions permissions: selected actions alone allowed**, the list
+  `gh api repos/felzab/frankfurtleague/actions/permissions/selected-actions` prints read against the
+  `uses:` lines under `.github/`. A pattern no line uses is removed there, and an action the list
+  does not name fails its run with GitHub's own message.
 - **Actions, General, Workflow permissions: the read-only token, and "Allow GitHub Actions to create
   and approve pull requests" off**, so no workflow writes beyond the job that declares it.
 - **Each package's settings, Manage Actions access: this repository alone**, so no other
   repository's workflow pushes an image under the site's name.
-- **The owner's account, Developer settings: no personal token holds `write:packages`**, since the
-  publish job pushes every image and nothing else needs to.
+- **The owner's account: no token holds `write:packages` or `delete:packages`**, neither a personal
+  token under Developer settings nor the GitHub CLI's login, whose scopes `gh auth status` lists.
+  The publish job pushes every image, and a package is deleted from its own settings page
+  ([section 26](#26-when-the-league-ends)). `gh auth refresh --remove-scopes delete:packages` takes
+  the scope off the CLI's login.
+- **The same login holds no `workflow` scope**, which GitHub asks of a push changing a file under
+  `.github/workflows/`. Such a push is preceded by `gh auth refresh -s workflow` and followed by
+  `gh auth refresh --remove-scopes workflow`.
 
 ## 22. When a monitor alerts
 
-**The alert names its monitor, and [`spec.md`](spec.md) §1.9 says what that monitor's failure
-means.** The heartbeat's alert is [section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker
-restarts a service whose process exits, never one that only reads unhealthy, so a hung service stays
-hung until it is restarted. For the other two monitors, in the checkout on the server:
+**The alert names its monitor, and [`spec.md`](spec.md#19-the-monitors) §1.9 says what that
+monitor's failure means.** The heartbeat's alert is
+[section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker restarts a service whose process
+exits, never one that only reads unhealthy, so a hung service stays hung until it is restarted. For
+the other two monitors, in the checkout on the server:
 
 1. **Find the service that is not healthy**:
    `docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'`. Each service reads `running`,
    and each with a healthcheck `healthy` beside it.
 2. **Read its lines since the alert** with [section 7](#reading-a-services-lines)'s commands, the
    `--since` set to the alert's time.
-3. **Find the line among [`spec.md`](spec.md) §3's symptoms** and do its remedy. Where the readiness
-   probe alone fails and the backend reads healthy, the backend reaches no database: read the
-   cluster's state in the Atlas console, since no restart here reaches it.
+3. **Find the line among [`spec.md`](spec.md#3-violation--remedy) §3's symptoms** and do its remedy.
+   Where the readiness probe alone fails and the backend reads healthy, the backend reaches no
+   database: read the cluster's state in the Atlas console, since no restart here reaches it.
 4. **Where no symptom fits, restart the service**: `docker compose restart <service>`. Compose reads
    the tag `.env` pins, so the restart reaches the build that runs; where no `.env` pins one,
-   [`spec.md`](spec.md) §3's row for `deploy through scripts/ops/deploy.sh` applies. The restart
-   stops the container as a deploy does, each request it accepted ending inside the service's
-   `stop_grace_period` (`docker-compose.yml`), and starts it again as it was created, so a changed
-   compose file or image waits for a deploy.
+   [`spec.md`](spec.md#3-violation--remedy) §3's row for `deploy through scripts/ops/deploy.sh`
+   applies. The restart stops the container as a deploy does, each request it accepted ending inside
+   the service's `stop_grace_period` (`docker-compose.yml`), and starts it again as it was created,
+   so a changed compose file or image waits for a deploy.
 5. **Read the services again** as step 1 does, then the monitor once it next checks. A service that
    fails again after its restart has its fault in the build: [section 1](#when-a-run-fails)'s
    step 4.
@@ -1667,7 +1585,7 @@ hours; closing them at its end returns the access list to the server alone at on
 ## 24. Setting up a server and its accounts
 
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
-links says how and why.
+links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d` prints.
 
 1. **Docker Engine, from Docker's own `apt` repository**, as
    [Docker's page](https://docs.docker.com/engine/install/ubuntu/) gives it:
@@ -1684,10 +1602,20 @@ links says how and why.
      origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
      `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`: Docker's `Release`
      file names its origin `Docker` and its suite the release's own codename, which apt fills in.
+   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00 on its own
+     clock, the zone `timedatectl` names, since Ubuntu's default is never to restart: a second
+     drop-in sets Ubuntu's two settings for it
+     ([Ubuntu's page on automatic updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/)).
+
+     ```bash
+     printf '%s\n' 'Unattended-Upgrade::Automatic-Reboot "true";' 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' | sudo install -D -m 644 /dev/stdin /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+     ```
+
+     On a night an update needs it, a visitor meets Cloudflare's error page for about a minute, and
+     the monitors may alert.
 
    The step holds once `apt-cache policy docker-ce` names `download.docker.com` and
-   `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, the
-   overview's checks ([`overview.md`](overview.md#the-host-and-the-accounts)), and
+   `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, and
    `docker version --format '{{.Server.Version}}'`, `docker compose version --short` and
    `docker buildx version` each print a version, run without `sudo`.
 
@@ -1695,10 +1623,8 @@ links says how and why.
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-3. **The `.env` beside the compose file and the journal's two drop-ins**, as
-   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
-   [section 7](#7-the-journals-age-limit) say.
-4. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
+3. **The journal's two drop-ins**, as [section 7](#7-the-journals-age-limit) says.
+4. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
 5. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
@@ -1706,10 +1632,42 @@ links says how and why.
 6. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
 7. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
-   to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the storage alert**
+   to 6), **the monitors** ([`spec.md`](spec.md#19-the-monitors) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
 8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
+
+### The host and the accounts
+
+The server, at Hetzner, and every provider account are configured outside this repository, so this
+is what must be true there, a check the owner makes after the steps above and after any change
+there.
+
+- **The server installs its security updates itself.**
+  `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
+- **An update that needs a restart restarts the server at 04:00 on its own clock**, the zone
+  `timedatectl` names, by step 1's second drop-in:
+  `apt-config dump Unattended-Upgrade::Automatic-Reboot` prints `"true"`, and
+  `apt-config dump Unattended-Upgrade::Automatic-Reboot-Time` prints `"04:00"`.
+- **The server takes an SSH sign-in by key alone.**
+  `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '` prints `no` for
+  both.
+- **Docker Engine updates with the system's packages**, by step 1's two `apt` checks. Each such
+  update restarts the engine, so the site is down for seconds at the hour it runs, and the
+  containers come back by their `unless-stopped` policy.
+- **Hetzner's firewall in front of the server admits SSH alone**: its rules in the Hetzner console
+  name port 22 and nothing else.
+- **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
+  the Atlas console's IP Access List.
+- **The cluster holds two standing database users**, the backend's with `readWrite` on the
+  application database alone and the sign-in store's with `readWrite` on `auth` alone, and outside a
+  sitting no user holds an `*AnyDatabase` role: the Atlas console's Database Users list shows it.
+- **Every operator account signs in with a second factor that is not its own recovery mailbox**,
+  which each account's security settings show:
+  - Cloudflare, Hetzner, Resend, Better Stack, the domain's registrar, GitHub and the password
+    manager, 1Password, with a code from Proton Authenticator;
+  - MongoDB Atlas, with an authenticator app, a security key or a passkey, and no mailed code;
+  - the Proton account holding Proton Authenticator, with an authenticator app or a security key.
 
 ## 25. The providers' storage periods
 
@@ -1722,9 +1680,9 @@ the day into its row. Where a figure has changed, correct the notice
 | Period                                 | The notice says                             | Read in                                                                                                                                     | Last read  |
 | -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | Mail at the mail provider              | 30 days, in its backups 7 days longer       | [Resend's GDPR page](https://resend.com/security/gdpr), and the account's plan in its dashboard                                             | 2026-11-28 |
-| The database's snapshots               | about 8 days                                | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/)                                   | 2026-11-28 |
+| The database's snapshots               | about 8 days                                | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/)                                   | 2026-12-05 |
 | The bot check's browser signal         | 7 days                                      | the Turnstile widget in Cloudflare's dashboard                                                                                              | 2026-11-28 |
-| Mail deleted from the league's mailbox | restorable 55 days, then deleted within 180 | Google's restore page and its addendum's section 6.1, as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) links them | 2026-11-12 |
+| Mail deleted from the league's mailbox | restorable 55 days, then deleted within 180 | Google's restore page and its addendum's section 6.1, as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) links them | 2026-12-05 |
 
 ## 26. When the league ends
 
@@ -1748,10 +1706,42 @@ that section's entries has its step.
    to whoever keeps the association's records, then delete the Workspace.** The Workspace goes after
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
-4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail in their private
-   mailbox**, which no account's deletion reaches. With the Workspace gone, nothing more is
-   forwarded.
+4. **Ask the organisers to remove every member but themselves from each group of the league's
+   WhatsApp community, then each to delete the league's WhatsApp chats and the league's mail in
+   their private mailbox**, which no account's deletion reaches. With the Workspace gone, nothing
+   more is forwarded.
 5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
    read 2026-11-28).
+
+## 27. When the board or the organisers change
+
+**The Vorstand and the organisers are written in the code and stored nowhere**, so a change of
+either is an edit merged into `main` through a pull request, then deployed:
+
+1. **A change of the Vorstand**, once the association's register entry shows it: each member's full
+   name, first name and `amt` in `fl_frontend/src/core/brand.ts :: VORSTAND`, the two chairs first,
+   and `:: VORSTAND_JOINTLY` where the entry changes how many members act together. The Impressum
+   and the landing page's organisers both read the list.
+2. **A change of the organisers off the board**, once each person named has agreed by word to appear
+   on the landing page: their first names and roles in
+   `fl_frontend/src/core/league.ts :: ORGANISERS`.
+3. **The deploy**, as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says, once
+   the merge's `publish` job has succeeded.
+
+## 28. Ending the league's WhatsApp contact with a person
+
+**Nothing in the site reaches WhatsApp, so an organiser stops writing to the person on WhatsApp and
+removes them from every group of the league's WhatsApp community by hand** when:
+
+- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp
+  ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
+- „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
+- „Löschungen“ erases the person (section 5);
+- a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
+  WhatsApp;
+- no seat holds a member of a group with WhatsApp allowed, from 2027-01-06;
+- a season's contact seats are cleared, by the first hourly pass after the activation that ends the
+  season following theirs. Before that activation, read the seats of the season before the one it
+  ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.

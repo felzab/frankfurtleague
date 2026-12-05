@@ -1,12 +1,6 @@
-"""The running edge: what its logs contain, which headers it sends, and which it hands upstream.
+"""The running edge, graded by what nginx wrote, sent and answered, since `nginx -t` sees neither a log line nor a response.
 
-`nginx -t` parses, seeing no log line and no response, so a query written to the access line and a location dropping
-a header both pass it. This serves the checkout's own files, mounted as the stacks mount them, and grades what nginx
-wrote, sent and answered: `nginx/local/` for every location, and `nginx/prod/` for the blocks production alone serves,
-each started with the image and privileges the local stack's model gives nginx. It answers nothing about which
-locations the edge makes reachable. Run it from the repository root, in the backend's virtualenv:
-
-    uv run --project fl_backend --frozen pytest scripts/checks/edge_test.py
+Run from the repository root as `uv run --project fl_backend --frozen pytest scripts/checks/edge_test.py`.
 """
 
 from __future__ import annotations
@@ -106,8 +100,7 @@ def nginx_service() -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as staged:
         for name in ("docker-compose.yml", "docker-compose.local.yml"):
             shutil.copy(REPO_ROOT / name, staged)
-        # The base file names its images by the tag a deploy pins and refuses to parse without one; a rendered model
-        # runs no image, so any word stands in.
+        # The base file refuses to parse without a deploy's tag, and a rendered model runs no image, so any word stands in.
         rendered = subprocess.run(
             ("docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.local.yml", "config", "--format", "json"),
             cwd=staged,
@@ -276,15 +269,14 @@ def test_another_prefix_without_its_slash_is_the_edge_s_own_404(local: httpx2.Cl
 
 LINK_ACTIONS: Final = tuple(f"link-action {page}" for page in LINK_PAGES)
 JSON: Final = {"Content-Type": "application/json"}
-REPORTS: Final = {"Content-Type": "application/reports+json"}
 OTP: Final = "/api/auth/sign-in/email-otp"
 
 
-# Each zone's burst, read off the block naming it, so a flood spends the key whatever the figure. Read here, as every
-# other figure, so a burst the parser cannot read stops the module at collection, which pytest ends on 2.
+# Each zone's burst, read off the block naming it, so a flood spends the key whatever the figure, and read at collection,
+# where one the parser cannot read ends the run on pytest's 2.
 BURSTS: Final = {
     zone: figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
-    for spelled, zone in (("/", "action"), ("= /api/csp-report", "cspreport"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
+    for spelled, zone in (("/", "action"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
 }
 
 
@@ -312,9 +304,6 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     send("refusal", 2, "POST", "/", ACTION | ACTION_ACCEPT, content="[]")
     send("page-load", 1, "GET", "/")
     send("asset-load", 1, "GET", "/_next/static/chunk.js")
-    # Ahead of the form zone's flood, whose key the code check would otherwise meet spent.
-    send("report-flood", BURSTS["cspreport"] + 11, "POST", "/api/csp-report", REPORTS, content="[]")
-    send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
     # on the library's prefix five times as loose, is refused once they have.
     send("form-flood", BURSTS["form"] + 6, "POST", "/api/client-error", JSON, content="{}")
@@ -338,14 +327,12 @@ def first_429(limits: dict[str, list[httpx2.Response]], label: str) -> httpx2.Re
 ACTION_ZONE: Final = ("action-flood", "multipart", "urlencoded", "static-prefix", "auth-lookalike", *LINK_ACTIONS, "refusal")
 
 
-@pytest.mark.parametrize(
-    "label", [*ACTION_ZONE, "report-flood", "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"]
-)
+@pytest.mark.parametrize("label", [*ACTION_ZONE, "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"])
 def test_a_spent_key_is_refused(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     first_429(limits, label)
 
 
-@pytest.mark.parametrize("label", ["page-load", "asset-load", "report-code"])
+@pytest.mark.parametrize("label", ["page-load", "asset-load"])
 def test_a_zone_admits_what_it_does_not_meter(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     assert [answer.status_code for answer in limits[label]] == [200]
 
@@ -373,8 +360,6 @@ BODY_CAPS: Final = {
     "/": 1024 * 1024,
     # Room for the largest report the client-error route takes, its fields bounded by the frontend's `CLIENT_ERROR_MAX`.
     "/api/client-error": 32 * 1024,
-    # A Chromium batch of policy reports: a hundred at most, the most it queues for one upload, at about a kilobyte each.
-    "/api/csp-report": 128 * 1024,
     # No application figure bounds these two: the edge's own headroom over an address and six digits, and over a
     # delivery event of about a kilobyte.
     OTP: 8 * 1024,

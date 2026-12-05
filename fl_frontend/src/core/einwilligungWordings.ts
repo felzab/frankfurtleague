@@ -29,10 +29,10 @@ const PRIVACY_NOTICE = ROUTES.privacyNotice.path();
  * proves what its person was shown only while its words stand.
  */
 export const EINWILLIGUNG_WORDINGS = {
-  "2026-11-whatsapp-1": {
-    label: "Die Liga darf mich auch über WhatsApp erreichen.",
+  "2026-12-whatsapp-2": {
+    label: "Die Liga darf mich auch über WhatsApp erreichen und in ihre WhatsApp-Gruppen aufnehmen.",
     line: [
-      "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
+      "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten; in den WhatsApp-Gruppen sehen die anderen Mitglieder deinen Namen und deine Telefonnummer. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
       { href: PRIVACY_NOTICE, label: "Datenschutz" },
       ".",
     ],
@@ -69,13 +69,13 @@ export const EINWILLIGUNG_WORDINGS = {
       ".",
     ],
   },
-  // A rewording takes a new label, dated the month it goes live, beside the old one, since every record stamped under a
-  // label that is gone is refused.
+  // A rewording takes a new label, dated the month it goes live, in the old one's place, since its deploy clears every
+  // record citing the old one.
 } as const satisfies Readonly<Record<FLEinwilligungTextVersion, SwitchWording | ScopeWording>>;
 
 // Each choice's current label, the one the backend's request schema admits, so a press from a page drawn before a
 // rewording is answered as a stale page, and a label moved there alone fails the type check here.
-export const SEAT_TEXT_VERSIONS = { scope: "2026-11-whatsapp-1", media: "2026-11-media-1" } as const satisfies FLSeatTextVersions;
+export const SEAT_TEXT_VERSIONS = { scope: "2026-12-whatsapp-2", media: "2026-11-media-1" } as const satisfies FLSeatTextVersions;
 export const SPIELER_TEXT_VERSIONS = { scope: "2026-11-name-kader-1", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
 export const SCHIEDSRICHTER_TEXT_VERSIONS = {
   scope: "2026-11-name-spielplan-1",

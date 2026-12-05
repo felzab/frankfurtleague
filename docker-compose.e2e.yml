@@ -1,16 +1,5 @@
-# The local stack again, as a stack of its own for the Playwright journeys: its own compose project,
-# database volume, sign-in store, keys, settings and made-up data, sharing nothing with the
-# developer's local stack but the two host ports, 3000 and 27017, which is why only one of the two
-# runs at a time.
-#
-# Invariants:
-# - An override merged over docker-compose.yml and docker-compose.local.yml, in that order, never a
-#   stack on its own: everything this file does not write is the local stack's, so every key below IS
-#   a difference from it.
-# - Paths resolve against docker-compose.yml's directory, as the local file's do.
-# - Nothing here is a credential. The keys are files a start generates under `.tmp-e2e/`, which
-#   `.gitignore` covers, fresh on every start and generated rather than copied, so no machine's own
-#   keys ever reach this stack.
+# The local stack again for the Playwright journeys, sharing nothing with it but the host ports 3000
+# and 27017, so only one of the two runs at a time.
 
 # A project name of its own, so its containers, its volume and its networks are never the local
 # stack's, whichever checkout either runs from.
@@ -41,7 +30,8 @@ services:
       - ./nginx/local:/etc/nginx/local:ro
       - ./nginx/shared:/etc/nginx/shared:ro
 
-# The local stack's four files, each one this stack's start generated.
+# The local stack's four files, each one this stack's start generates fresh, so no machine's own keys
+# reach it.
 secrets: !override
   auth_secret:
     file: ./.tmp-e2e/secrets/auth_secret
