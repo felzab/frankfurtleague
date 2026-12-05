@@ -1603,7 +1603,7 @@ hours; closing them at its end returns the access list to the server alone at on
 ## 24. Setting up a server and its accounts
 
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
-links says how and why.
+links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d` prints.
 
 1. **Docker Engine, from Docker's own `apt` repository**, as
    [Docker's page](https://docs.docker.com/engine/install/ubuntu/) gives it:
@@ -1620,6 +1620,16 @@ links says how and why.
      origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
      `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`: Docker's `Release`
      file names its origin `Docker` and its suite the release's own codename, which apt fills in.
+   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00, since
+     Ubuntu's default is never to restart: a second drop-in sets Ubuntu's two settings for it
+     ([Ubuntu's page on automatic updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/)).
+
+     ```bash
+     printf '%s\n' 'Unattended-Upgrade::Automatic-Reboot "true";' 'Unattended-Upgrade::Automatic-Reboot-Time "04:00";' | sudo install -D -m 644 /dev/stdin /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+     ```
+
+     On a night an update needs it, a visitor meets Cloudflare's error page for about a minute, and
+     the monitors may alert.
 
    The step holds once `apt-cache policy docker-ce` names `download.docker.com` and
    `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, and
@@ -1652,6 +1662,9 @@ there.
 
 - **The server installs its security updates itself.**
   `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
+- **An update that needs a restart restarts the server at 04:00**, by step 1's second drop-in:
+  `apt-config dump Unattended-Upgrade::Automatic-Reboot` prints `"true"`, and
+  `apt-config dump Unattended-Upgrade::Automatic-Reboot-Time` prints `"04:00"`.
 - **The server takes an SSH sign-in by key alone.**
   `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '` prints `no` for
   both.
