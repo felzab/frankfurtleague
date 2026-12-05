@@ -25,10 +25,10 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 
 ## 1. Responsibility and the request route
 
-- **The controller is the association**, at its address, reached at its contact address, and
-  represented by its board, as the Impressum names each. No school and no individual is the
-  controller. The league is run by its pupils as an association, and a school-law basis is
-  unavailable. No data protection officer is appointed.
+- **The controller is the association**, Frankfurt League e. V., Windmühlstraße 5, 60329 Frankfurt
+  am Main, reached at <kontakt@frankfurtleague.de> and represented by its board, as the Impressum
+  names it. No school and no individual is the controller. The league is run by its pupils as an
+  association, and a school-law basis is unavailable. No data protection officer is appointed.
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
   they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“.
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
@@ -202,17 +202,20 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       line adds its choices, and a seat's withdrawal or objection the seats it took. No line holds
       an address or a name.
   - Recipients: administrators.
-- **Mail** (`outbox`; the league's mailbox; WhatsApp; the messages of the league's Instagram account
-  and Threads profile; the repository's private vulnerability reports).
+- **Mail** (`outbox`; the league's mailbox; WhatsApp and the league's WhatsApp community; the
+  messages of the league's Instagram account and Threads profile; the repository's private
+  vulnerability reports).
   - Purpose and basis: telling people what concerns them, and answering them; Art. 6(1)(f), WhatsApp
     on consent.
   - Data: each message's recipient, facts until it is sent, and its delivery state; what anyone
     writes to a league address, which arrives in the league's mailbox; a number and messages on
-    WhatsApp; what anyone sends the league on Instagram or Threads, with the account it comes from,
-    which arrives in the league's account there; a vulnerability report sent through GitHub's
-    private form, which `SECURITY.md` names first, with its reporter's GitHub account, read by those
-    who maintain the repository.
-  - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7).
+    WhatsApp, and in each group of the league's WhatsApp community a member's name and number; what
+    anyone sends the league on Instagram or Threads, with the account it comes from, which arrives
+    in the league's account there; a vulnerability report sent through GitHub's private form, which
+    `SECURITY.md` names first, with its reporter's GitHub account, read by those who maintain the
+    repository.
+  - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
+    members of each WhatsApp group a person is in.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -496,9 +499,12 @@ each was last read.
   - Where: Nuremberg.
 - **Cloudflare.**
   - What reaches it: every request, in plaintext at the edge. Cloudflare keeps its own record of
-    each request for as long as Cloudflare's plan sets, rather than any setting here. Turnstile's
-    signals on three forms, in analytics for 7 days: the window the Turnstile dashboard shows,
-    rather than a period Cloudflare states.
+    each request, rather than any setting here. Its request analytics reach back at least 31 days on
+    every plan (<https://developers.cloudflare.com/analytics/graphql-api/limits/>, last modified
+    2026-11-23, read 2026-12-05). Its privacy policy names no period after which it deletes such a
+    record (section 11, <https://www.cloudflare.com/privacypolicy/>, effective 2025-11-04, read
+    2026-12-05). Turnstile's signals on three forms, in analytics for 7 days: the window the
+    Turnstile dashboard shows, rather than a period Cloudflare states.
   - Agreement: its standard addendum, every service included (read 2026-10-25); the owner holds a
     saved copy (2026-11-04). For Turnstile it is a processor for the check and a controller of the
     same signals for its own bot detection (read 2026-10-04).
@@ -539,7 +545,11 @@ each was last read.
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.
 - **WhatsApp (the consumer app).**
-  - What reaches it: numbers and messages of the people the league writes to there, one by one.
+  - What reaches it: the numbers and messages of the people the league writes to there. A contact
+    person who allows WhatsApp may also be added to the league's WhatsApp community, in a group for
+    each Gruppe of the season and in others. Each group's other members see their name and number,
+    and so are recipients of them too. A withdrawal of the WhatsApp consent also takes the person
+    out of the groups. Nothing in the code reaches WhatsApp, so that is a step by hand.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
@@ -583,16 +593,19 @@ Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
   longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>), and this
-  account is on the Free plan. No erasure reaches those copies.
+  account is on one of them. No erasure reaches those copies.
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
   It deletes what nobody can restore any longer from its systems within 180 days at most (the
   addendum's section 6.1).
-- **Owed:** WhatsApp is to be refused the contacts permission on every phone used for league
-  messages, so that no organiser's address book reaches it.
-- **WhatsApp is not a league channel**: the league writes there only to people who chose it, never
-  as a requirement, e-mail always standing beside it.
+- **On no phone used for league WhatsApp messages is WhatsApp refused access to the phone's
+  contacts.** Every number saved on such a phone can therefore reach WhatsApp, the number of a
+  league person who did not allow WhatsApp included. The gap is accepted and put to a
+  Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
+- **WhatsApp is the league's channel only for people who chose it**: the league writes there only to
+  them, and adds to its community only those who allowed it, never as a requirement, e-mail always
+  standing beside it.
 
 ## 8. Technical and organisational measures
 
