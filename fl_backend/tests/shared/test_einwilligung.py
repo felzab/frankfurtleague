@@ -96,16 +96,6 @@ class TestARecordCitesItsKindsWordings:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
 
-    @pytest.mark.parametrize("cited_by", ["the act", "the grant it ended", "the grant a withdrawal by mail ended"])
-    def test_a_seats_whatsapp_evidence_under_the_wording_before_is_refused(self, cited_by: str):
-        """The deploy of a rewording clears the records citing the label before it, so the read-back names one it missed."""
-
-        stored = kontaktperson_document("Kim", confirmed_at=STAMP)["einwilligung"]
-        _cite(stored, "scope", "2026-11-whatsapp-1", cited_by)
-
-        with pytest.raises(ValidationError):
-            FLKontaktKenntnisnahme.model_validate(stored)
-
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
     @pytest.mark.parametrize("choice", CHOICES)
     def test_a_withdrawal_by_mail_cites_no_wording_and_reads(

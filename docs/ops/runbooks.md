@@ -1741,7 +1741,7 @@ removes them from every group of the league's WhatsApp community by hand** when:
 - „Löschungen“ erases the person (section 5);
 - a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
   WhatsApp;
-- no seat holds a member of a group with WhatsApp allowed;
+- no seat holds a member of a group with WhatsApp allowed, from 2027-01-06;
 - a season's contact seats are cleared, by the first hourly pass after the activation that ends the
   season following theirs. Before that activation, read the seats of the season before the one it
   ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.

@@ -87,8 +87,10 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   names words its person may not have been shown, which is a question put to a Datenschutzexperte
   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label stamped since names
   the words its person saw. Every WhatsApp choice a contact seat held before the deploy of
-  2026-12-06 was cleared with it, so each contact person answers anew under the words naming the
-  WhatsApp groups. The action log keeps the earlier acts.
+  2026-12-06 was cleared with its evidence, so each contact person answers anew under the words
+  naming the WhatsApp groups. The agreement the groups' members gave at a meeting of the league
+  covers the time before; a member whom no seat holds with WhatsApp allowed on 2027-01-06 is removed
+  from the groups then.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
   Art. 22 is put to a Datenschutzexperte
   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). They are:
