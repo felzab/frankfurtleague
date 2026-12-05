@@ -188,8 +188,7 @@ fi
 
 if (( E2E )); then
   section "start"
-  e2e_stack start --build
-  e2e_stack serve
+  e2e_stack --build
   ok "the end-to-end stack is healthy, the made-up league in its database"
   end_section
   # Once: a run keeps the records it creates, which the next run would meet as already there.

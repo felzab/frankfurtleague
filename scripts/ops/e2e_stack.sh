@@ -2,33 +2,28 @@
 #
 # Raises the end-to-end stack (docker-compose.e2e.yml) with keys of its own and the made-up league in it.
 #
-#   ./scripts/ops/e2e_stack.sh start [--build]  new keys, an empty stack and mail sink, with --build its images built
-#                                               from source, then the database started alone without a wait
-#   ./scripts/ops/e2e_stack.sh serve            the database and the backend waited for, the made-up league loaded
-#                                               (scripts/ops/made_up_seed.sh), then the rest started
+#   ./scripts/ops/e2e_stack.sh [--build]  new keys, an empty stack and mail sink, with --build its images built from
+#                                         source, then the database and the backend waited for, the made-up league
+#                                         loaded (scripts/ops/made_up_seed.sh), and the rest started
 #   ./scripts/ops/e2e_stack.sh --help
 #
-# Two calls, so a caller can run something of its own while the database starts and turns healthy. Without --build, the
-# images are the ones docker-compose.e2e.yml names, and no image is built. Exit 0 up; 1 something to correct, the seed's
-# among them, and any failure of the build or of a start that waits, Compose answering a service that never came up
-# healthy and its own error alike; 2 refused, the seed's refusal among them; 130 interrupted; 3 or more a step that
-# crashed, the seed's own status kept where it is 3 or more.
+# Without --build, the images are the ones docker-compose.e2e.yml names, and no image is built. Exit 0 up; 1 something
+# to correct, the seed's among them, and any failure of the build or of a start that waits, Compose answering a service
+# that never came up healthy and its own error alike; 2 refused, the seed's refusal among them; 130 interrupted; 3 or
+# more a step that crashed, the seed's own status kept where it is 3 or more.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
-PHASE=""; BUILD=0
+BUILD=0
 for arg in "$@"; do
   case "$arg" in
-    start|serve) [[ -z "$PHASE" ]] || refuse "Name one of start and serve, not both. Try --help."; PHASE="$arg" ;;
     --build) BUILD=1 ;;
     --help|-h) usage ;;
     *) refuse "Unknown option: ${arg}. Try --help." ;;
   esac
 done
-[[ -n "$PHASE" ]] || refuse "Name start or serve. Try --help."
-if (( BUILD )) && [[ "$PHASE" != start ]]; then refuse "--build belongs to start, which builds before it starts a container."; fi
 
-# Set whatever the caller's environment says, since `start` deletes the volume of the stack these files name, and the
+# Set whatever the caller's environment says, since the start deletes the volume of the stack these files name, and the
 # local stack's holds the developer's database.
 export COMPOSE_PATH_SEPARATOR=":"
 export COMPOSE_FILE="docker-compose.yml:docker-compose.local.yml:docker-compose.e2e.yml"
@@ -57,37 +52,28 @@ write_keys() {
 require_docker
 require_compose
 
-if [[ "$PHASE" == start ]]; then
-  # First, so every file docker-compose.e2e.yml names exists before compose is asked anything.
-  step "This run's own keys"
-  write_keys
-  ok "generated under .tmp-e2e — none printed, none copied from secrets/"
+# First, so every file docker-compose.e2e.yml names exists before compose is asked anything.
+step "This run's own keys"
+write_keys
+ok "generated under .tmp-e2e — none printed, none copied from secrets/"
 
-  # Every start from nothing, so no journey reads what an earlier run left: its database and its sign-in store.
-  step "An empty end-to-end stack"
-  quietly docker compose down -v --remove-orphans
-  ok "torn down"
+# Every start from nothing, so no journey reads what an earlier run left: its database and its sign-in store.
+step "An empty end-to-end stack"
+quietly docker compose down -v --remove-orphans
+ok "torn down"
 
-  # Emptied, so a code an earlier run filed never reads as current, and made here writable by every user, since the
-  # engine would make a bind-mount source root's and the frontend writes as `nextjs`.
-  step "Where the frontend writes the mail it does not send"
-  rm -rf "${E2E_DIR:?}/mail"
-  mkdir -p "${E2E_DIR}/mail"
-  chmod 777 "${E2E_DIR}/mail"
-  ok "emptied — this run's withheld mail lands in .tmp-e2e/mail"
+# Emptied, so a code an earlier run filed never reads as current, and made here writable by every user, since the
+# engine would make a bind-mount source root's and the frontend writes as `nextjs`.
+step "Where the frontend writes the mail it does not send"
+rm -rf "${E2E_DIR:?}/mail"
+mkdir -p "${E2E_DIR}/mail"
+chmod 777 "${E2E_DIR}/mail"
+ok "emptied — this run's withheld mail lands in .tmp-e2e/mail"
 
-  if (( BUILD )); then
-    step "Building images from source"
-    docker compose build || die "the image build failed; its own output is above."
-    ok "images built"
-  fi
-
-  # The database alone and no wait, its pull inside this call, so a caller's own work runs while it turns healthy:
-  # Compose starts the backend only once the database is healthy, so naming it here would hold this call until then.
-  step "The database, starting"
-  quietly docker compose up -d --no-build --remove-orphans mongo
-  ok "started"
-  exit 0
+if (( BUILD )); then
+  step "Building images from source"
+  docker compose build || die "the image build failed; its own output is above."
+  ok "images built"
 fi
 
 # After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands.
