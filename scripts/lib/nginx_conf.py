@@ -1,9 +1,4 @@
-"""nginx's configuration as a tree of directives, the one parser every check of the edge reads it through.
-
-A construct outside the subset this reader parses raises `NginxSyntax` rather than answering, as does each
-query below where the file does not say what it asks, and its caller refuses: a reader guessing past a
-spelling it cannot read would grade the edge on a figure nobody wrote.
-"""
+"""nginx's configuration as a tree of directives, refusing what it cannot read, since a guess would grade the edge on a figure nobody wrote."""
 
 from __future__ import annotations
 
@@ -56,11 +51,7 @@ def lex(text: str, source: str) -> list[tuple[str, str, int]]:
 
 
 def _quoted(text: str, index: int, line: int, source: str) -> tuple[str, int, int]:
-    """One quoted string, answering its content and where the scan resumes.
-
-    A `log_format` string spans lines, so the line counter travels with the scan rather than being
-    recovered afterwards.
-    """
+    """One quoted string's content and where the scan resumes, the line counter travelling with it, as a `log_format` string spans lines."""
     quote = text[index]
     opened = line
     index += 1
@@ -125,7 +116,7 @@ def _block(tokens: list[tuple[str, str, int]], index: int, source: str, *, top: 
 
 
 def read(path: Path) -> tuple[Directive, ...]:
-    """A file's directives. Bytes, so no platform's newline translation reaches a value a reader compares."""
+    """A file's directives, read as bytes so no platform's newline translation reaches a value a reader compares."""
     return parse(path.read_bytes().decode("utf-8"), path.name)
 
 
@@ -146,11 +137,7 @@ def location(tree: tuple[Directive, ...], spelled: str, source: str) -> Directiv
 
 
 def headers(sent: tuple[Directive, ...], source: str) -> list[tuple[str, str]]:
-    """Each `add_header` of the set as its name, lower-cased, and its value as written.
-
-    A value naming a variable refuses: it can differ per request, so no one value is what every
-    response carries.
-    """
+    """Each `add_header` of the set as its lower-cased name and its value as written, refusing a variable, which can differ per request."""
     found: list[tuple[str, str]] = []
     for directive in sent:
         if directive.name != "add_header":

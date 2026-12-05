@@ -1,9 +1,4 @@
-"""The models Compose renders, against each stack's rules and the files that must agree.
-
-`docker compose config` merges the files, applies the profiles, expands every short-syntax port and
-volume and resolves each service's environment, so this reads the model the engine is handed rather
-than parsing YAML again.
-"""
+"""The models `docker compose config` renders, which the engine is handed rather than YAML parsed again, against each stack's rules."""
 
 from __future__ import annotations
 
@@ -59,14 +54,13 @@ SERVICE_NETWORKS: Final = {
 
 # The checkout directory every credential file sits in, reached by nothing but a secret naming its file.
 SECRETS_PATH: Final = "secrets"
-# Where a service reads each file a secret or a config hands it, the frontend's `DEFAULT_SECRETS_DIR`.
+# Where a service reads each file a secret or a config hands it.
 RUN_SECRETS: Final = "/run/secrets"
 # The local stack's database service, the one host its logins may name.
 LOCAL_DATABASE_SERVICE: Final = "mongo"
 
 _FRONTEND: Final = frozenset({"frontend"})
 _BACKEND: Final = frozenset({"backend"})
-# The three internal keys: one file each, read by both services.
 _BOTH: Final = frozenset({"frontend", "backend"})
 _EITHER_STACK: Final = {
     "auth_secret": _FRONTEND,
@@ -141,10 +135,7 @@ def production(model: dict[str, Any], name: str) -> list[Finding]:
 
 
 def networks(model: dict[str, Any], name: str) -> list[Finding]:
-    """Each service on exactly its `SERVICE_NETWORKS`, so no request reaches the application pair but through nginx.
-
-    A service declaring none is rendered on `default`, which is a finding like any other network.
-    """
+    """Each service on exactly its `SERVICE_NETWORKS`, `default` where it declares none, so the application is reached through nginx alone."""
     findings: list[Finding] = []
     for service, definition in sorted(model["services"].items()):
         joined = definition.get("networks") or {}
@@ -174,10 +165,7 @@ def _capabilities(listed: list[Any] | None) -> frozenset[str]:
 
 
 def privileges(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every service drops every capability, takes `no-new-privileges`, and adds back only `CAPABILITIES_ADDED`'s.
-
-    One left in place is one no start was shown to need, and NET_RAW reads the bridge a token crosses.
-    """
+    """Every service drops ALL, adds back only `CAPABILITIES_ADDED`'s and takes `no-new-privileges`, as NET_RAW reads a token's bridge."""
     findings: list[Finding] = []
     for service, definition in sorted(model["services"].items()):
         dropped = _capabilities(definition.get("cap_drop"))
@@ -199,10 +187,7 @@ def _declared_file(declared: object, project: Path) -> str:
 
 
 def secrets_directory(model: dict[str, Any], name: str, project: Path) -> list[Finding]:
-    """No bind mount and no config reaches into `SECRETS_PATH`, nor mounts one holding it.
-
-    A secret is the one route a file there takes, so each reaches only the service naming it.
-    """
+    """No bind mount or config reaches into `SECRETS_PATH`, so a file there reaches only the service whose secret names it."""
     directory = project / SECRETS_PATH
     findings: list[Finding] = []
     for service, definition in sorted(model["services"].items()):
@@ -222,10 +207,7 @@ def secrets_directory(model: dict[str, Any], name: str, project: Path) -> list[F
 
 
 def secret_holders(model: dict[str, Any], name: str, project: Path, stack: str) -> list[Finding]:
-    """Exactly `SECRET_HOLDERS[stack]`: each declared, read from its file, and held by its services alone at `/run/secrets/<name>`.
-
-    A second name reading one file is that credential under an alias, so an undeclared name is a finding too.
-    """
+    """Exactly `SECRET_HOLDERS[stack]`, no alias beside them, each read from its file by its services alone at `/run/secrets/<name>`."""
     expected = SECRET_HOLDERS[stack]
     declared = model.get("secrets") or {}
     findings: list[Finding] = []
@@ -275,12 +257,7 @@ def _not_the_local_database(content: object, services_declared: dict[str, Any]) 
 
 
 def local_logins(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every config a service mounts at `RUN_SECRETS` is a login-free URI naming the stack's own database.
-
-    A service reads any file there as a credential, and a config sits in a tracked compose file: a login there is
-    published, and any other host aims the stack at a database it does not start. Production starts none, so a
-    config there is a finding whatever it holds.
-    """
+    """Every config a service mounts at `RUN_SECRETS` is a login-free URI naming the stack's own database, as a tracked file publishes it."""
     declared = model.get("configs") or {}
     services_declared = model["services"]
     findings: list[Finding] = []
@@ -302,10 +279,7 @@ def local_logins(model: dict[str, Any], name: str) -> list[Finding]:
 
 
 def moved_names(model: dict[str, Any], name: str) -> list[Finding]:
-    """No service is handed a name in `MOVED_ENV_NAMES` through `environment:`, in any letter case.
-
-    The backend folds case, so a lower-cased copy is the same credential again.
-    """
+    """No service is handed a name in `MOVED_ENV_NAMES` through `environment:`, in any letter case, since the backend folds case."""
     findings: list[Finding] = []
     for service, definition in sorted(model["services"].items()):
         environment = definition.get("environment") or {}
@@ -321,11 +295,7 @@ def moved_names(model: dict[str, Any], name: str) -> list[Finding]:
 
 
 def local(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every published port binds a loopback address, the edge's included, in either local stack.
-
-    A local stack's database asks no login, so a port on any other interface serves it, and the
-    stack, to the developer's whole network.
-    """
+    """Every published port binds a loopback address, the edge's included, since a local stack's database asks no login."""
     findings = host_network(model, name)
     for service, definition in sorted(model["services"].items()):
         for port in definition.get("ports") or []:
@@ -341,11 +311,7 @@ def local(model: dict[str, Any], name: str) -> list[Finding]:
 
 
 def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path) -> tuple[list[tuple[str, str]], list[Finding]]:
-    """The edge's `nginx/` mounts as (checkout path, container path), and a finding for each file mount.
-
-    A file mount keeps the inode a pull replaces, so a configuration test or a reload in the running container reads the
-    old file.
-    """
+    """The edge's `nginx/` mounts as (checkout path, container path), and a finding for each file mount, which keeps a replaced inode."""
     edge = model["services"].get(EDGE_SERVICE)
     # A rendered model without the service, so a finding: what the stack serves is the change's.
     if not isinstance(edge, dict):
@@ -376,10 +342,7 @@ def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path)
 
 
 def connector_address(model: dict[str, Any], name: str) -> tuple[str | None, list[Finding]]:
-    """The one static address the rendered model gives the connector, or none and the finding saying so.
-
-    The daemon's own assignment differs per host, so a connector without one pinned address is the change's to fix.
-    """
+    """The one static address the rendered model gives the connector, or none and the finding, as the daemon's own differs per host."""
     connector = model["services"].get(CONNECTOR_SERVICE)
     networks = connector.get("networks") if isinstance(connector, dict) else None
     addresses = [n.get("ipv4_address") for n in networks.values() if isinstance(n, dict)] if isinstance(networks, dict) else []
@@ -392,21 +355,13 @@ def connector_address(model: dict[str, Any], name: str) -> tuple[str | None, lis
 
 
 def edge_configuration(pairs: list[tuple[str, str]], checkout: Path) -> str:
-    """Every file in the checkout directories an edge mounts, joined.
-
-    Read whole: a server or a location may hold realip directives too, and its own replace the
-    ones inherited from http level.
-    """
+    """Every file in the checkout directories an edge mounts, joined, since a server or a location may hold realip directives of its own."""
     directories = [checkout / source for source, _ in sorted(pairs) if (checkout / source).is_dir()]
     return "\n".join(file.read_bytes().decode() for directory in directories for file in sorted(directory.iterdir()) if file.is_file())
 
 
 def trusted_connector(conf: str, address: str, name: str) -> list[Finding]:
-    """`set_real_ip_from` names the connector's address and nothing else, and the realip settings are declared once.
-
-    Another address leaves every visitor keyed to the connector's; a wider one lets any host on it name a visitor.
-    Every depth is read, since nginx takes a whole `location { … }` on one line.
-    """
+    """`set_real_ip_from` names the connector's address alone, and the realip settings are declared once, at any depth."""
     declared: dict[str, list[str]] = {}
     for directive in walk(parse(conf, name)):
         if directive.block is None and directive.args:
@@ -434,8 +389,8 @@ def trusted_connector(conf: str, address: str, name: str) -> list[Finding]:
 
 # Docker's embedded DNS, the one resolver that finds a container by its service name on the stacks' networks.
 EMBEDDED_DNS: Final = "127.0.0.11"
-# A variable is resolved as requests arrive; nginx 1.27.3 on also re-resolves an `upstream` whose servers carry
-# `resolve` in a `zone`, but the edge keeps the one form so that this rule holds one.
+# A variable is resolved as requests arrive, the one form the edge keeps of the two nginx 1.27.3 offers, the other being
+# `resolve` on the servers of an `upstream` in a `zone`.
 UPSTREAM_VARIABLES: Final = frozenset({"http://$frontend_upstream", "http://$backend_upstream"})
 
 
@@ -500,13 +455,7 @@ def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Findin
 
 @dataclass(frozen=True)
 class Stack:
-    """One rendered model as every rule reads it.
-
-    `name` is the stack's, which the tables key by and every finding opens with; `project` is the directory Compose
-    resolved the model's paths against; `connector` is production's connector address, which either edge trusts
-    alone, since the local stack starts no connector and an edge trusting what the other does not serves another
-    edge's configuration, and none where production pins no one address, which `connector_address` reports.
-    """
+    """One rendered model as every rule reads it, `connector` being production's address, which either edge trusts alone."""
 
     model: dict[str, Any]
     name: str
@@ -537,8 +486,7 @@ def edge(stack: Stack) -> list[Finding]:
     return findings + trusted_connector(conf, stack.connector, EDGE_NAMES[stack.name])
 
 
-# Every rule `main` runs, each over both stacks: a rule written and left out of this table is one nothing runs,
-# which the table makes a reader's to see rather than a sequence of calls to miss.
+# Every rule `main` runs over both stacks, in one table, so a rule left out is a reader's to see rather than a call to miss.
 RULES: Final[tuple[Callable[[Stack], list[Finding]], ...]] = (
     exposure,
     edge,

@@ -1,16 +1,11 @@
-// The type checker for the gate's own Python, which the backend's `[tool.pyright]` block does not
-// reach: a type error in a checker here is a gate reporting the wrong scope.
-
-// At the top of this folder whatever moves below it: at the repository root it would become the
-// nearest configuration for `fl_backend/` too, and `include` is read relative to this file, so a
-// copy inside a category would type-check that category alone.
+// At this folder's top, since at the repository root it would become the nearest configuration for
+// `fl_backend/` too, and inside a category it would type-check that category alone.
 
 // `extraPaths` names the directories a run puts on `sys.path` for itself, which pyright emulates
-// for none of them: `lib/` through each entry point's own insert, `checks/` because python seeds
-// the script's directory.
+// for none of them: `lib/` by each entry point's insert, `checks/` as the script's own directory.
 
-// `reportDeprecated` refuses a use of what the stubs mark deprecated, as the backend's block does,
-// while its replacement stands beside it rather than at the release that removes it.
+// `reportDeprecated`, as the backend's block sets it, so a use is refused while its replacement
+// stands beside it rather than at the release that removes it.
 {
   "include": ["."],
   "extraPaths": ["lib", "checks"],

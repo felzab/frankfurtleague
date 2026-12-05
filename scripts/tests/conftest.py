@@ -1,8 +1,4 @@
-"""The readers and runners the scripts' suites share
-
-The readers hold no state and are shared whole -- a module spelling one for itself answers a question
-nothing else is held to, which is how two copies of one reader come to disagree.
-"""
+"""The readers and runners the scripts' suites share whole, since a module's own copy of one comes to disagree with it."""
 
 from __future__ import annotations
 
@@ -37,31 +33,21 @@ def base_env() -> dict[str, str]:
 
 
 def write_shell(path: Path, text: str) -> Path:
-    """One shell fixture on disk, `newline=""` throughout.
-
-    A Windows text-mode write turns every newline into a carriage return pair, and bash reads the
-    result as a stray return on every line.
-    """
+    """One shell fixture on disk, written with `newline=""`, since bash reads a Windows text-mode write's line ends as stray returns."""
     with path.open("w", encoding="utf-8", newline="") as handle:
         handle.write(text)
     return path
 
 
-# The longest a process a case drives may run before it is ended, and the case fails naming it: a stand-in that never
-# answers would otherwise hold the run until the CI job's own timeout. Below the stack dump the gate's pytest runs take
-# after `faulthandler_timeout`, so a hang ends here with its command named.
+# The longest a process a case drives may run, below the gate's `faulthandler_timeout`, so a stand-in that never answers
+# fails its case with the command named rather than holding the run to the CI job's timeout.
 PROCESS_BOUND_S: Final = 120
 
 
 def run_bounded(
     command: Sequence[str], *, env: Mapping[str, str] | None = None, cwd: Path | None = None, bound_s: float = PROCESS_BOUND_S
 ) -> subprocess.CompletedProcess[str]:
-    """The one way a case runs a process, its streams decoded as utf-8, to its end or to `bound_s`.
-
-    At the bound the case fails on `subprocess.TimeoutExpired`, which names the command. The encoding is named rather
-    than left to `text=True`, which takes the interpreter's locale encoding, so a verdict carrying an em dash decodes
-    the same under any locale and with UTF-8 mode switched off.
-    """
+    """The one way a case runs a process, to its end or to `bound_s`, decoded as utf-8 by name, since `text=True` takes the locale's."""
     # `errors="replace"`: a byte outside utf-8 belongs in the output being asserted on rather than
     # in a decode error that says nothing about the run.
     return subprocess.run(
@@ -77,11 +63,7 @@ def run_shell(
 
 
 def _foreign_bash(found: str | None, *, windows: bool) -> str | None:
-    """Why `found` would fail cases that pass, or None where it runs them as written.
-
-    WSL's launcher reads no Windows path, and the launcher in Git's top `bin` directory puts its own
-    `/usr/bin` ahead of a case's stand-ins.
-    """
+    """Why `found`, such as WSL's launcher or the one in Git's top `bin`, would fail cases that pass, or None where it runs them as written."""
     if not windows or found is None or (Path(found).parent / MSYS_RUNTIME).is_file():
         return None
     return (

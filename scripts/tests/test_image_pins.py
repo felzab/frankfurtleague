@@ -1,11 +1,4 @@
-"""Every image this repository does not build is pinned by tag and digest, and the versions no tool compares agree.
-
-What it compares: every image the three Dockerfiles, both compose files and the listed scripts name, against the pin
-form; and each image's toolchain against the one the checkout and CI run, the frontend's Node against `devEngines` and
-the lockfile, and the backend's Python against `.python-version`'s series. Each pair drifts in silence: a tag alone is
-a pointer its publisher can move, a hand edit can drop a digest, and Dependabot moves each file's pin on its own, so
-one side ships a version the other never ran.
-"""
+"""Every image this repository does not build is pinned by tag and digest, and the versions no tool compares agree."""
 
 from __future__ import annotations
 
@@ -101,8 +94,7 @@ def test_every_external_image_tag_names_an_exact_release() -> None:
     assert loose == [], "a tag naming no exact release:\n" + "\n".join(loose)
 
 
-# The images a workflow's step names in a string rather than a manifest: no Dependabot ecosystem
-# reads one, so these are the ones a hand edit alone keeps. Each name must be found where it is listed.
+# The images a workflow's step names in a string, which no Dependabot ecosystem reads, so a hand edit alone keeps them.
 SCRIPT_IMAGES: Final = {
     ".github/workflows/verify.yml:playwright": (".github/workflows/verify.yml", "mcr.microsoft.com/playwright"),
     ".github/workflows/verify.yml:buildkit": (".github/workflows/verify.yml", "moby/buildkit"),

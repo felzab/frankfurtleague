@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · raise the end-to-end stack (docker-compose.e2e.yml) with keys of its own and the made-up league in it.
+# Raises the end-to-end stack (docker-compose.e2e.yml) with keys of its own and the made-up league in it.
 #
 #   ./scripts/ops/e2e_stack.sh start [--build]  new keys, an empty stack and mail sink, with --build its images built
 #                                               from source, then the database started alone without a wait
@@ -28,24 +28,21 @@ done
 [[ -n "$PHASE" ]] || refuse "Name start or serve. Try --help."
 if (( BUILD )) && [[ "$PHASE" != start ]]; then refuse "--build belongs to start, which builds before it starts a container."; fi
 
-# Set here, whatever the caller's environment says: `start` deletes the volume of the stack these files name, and the
-# local stack's holds the developer's database. The separator spelled out, since Compose's own differs by platform.
+# Set whatever the caller's environment says, since `start` deletes the volume of the stack these files name, and the
+# local stack's holds the developer's database.
 export COMPOSE_PATH_SEPARATOR=":"
 export COMPOSE_FILE="docker-compose.yml:docker-compose.local.yml:docker-compose.e2e.yml"
 # The stack's name as docker-compose.e2e.yml gives it, which a caller's variable or a `.env` would outrank.
 export COMPOSE_PROJECT_NAME="frankfurtleague-e2e"
-# The tag docker-compose.yml's two images read, which Compose demands before it merges the files that name this stack's
-# own images in their place; no image is pulled or built by it.
+# Compose demands the base file's tag before it merges the files that name this stack's own images in its place.
 export TAG=e2e
 
-# Everything the stack holds on the host, at the paths docker-compose.e2e.yml names. `.tmp-*/` is gitignored.
+# Everything the stack holds on the host, at the paths docker-compose.e2e.yml names.
 E2E_DIR="${REPO_ROOT}/.tmp-e2e"
 E2E_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
 
-# Generated on every start rather than copied from `secrets/`: the stack shares nothing with the local one, and a key
-# it held for longer than one run would be a key to keep. Readable by every user, since the containers' own users read
-# a bind-mounted file with its host mode on Linux; under Git Bash the drive is mounted without permissions, so no mode
-# set here changes who reads a file there. Nothing prints a value.
+# Generated on every start rather than copied from `secrets/`, since the stack shares nothing with the local one, and a
+# key it held for longer than one run would be a key to keep.
 new_key() { # $1 the file
   openssl rand -hex 32 | tr -d '\r\n' > "$1"
 }
@@ -53,6 +50,7 @@ write_keys() {
   local name=""
   mkdir -p "${E2E_DIR}/secrets"
   for name in "${E2E_KEYS[@]}"; do new_key "${E2E_DIR}/secrets/${name}"; done
+  # Readable by every user, since on Linux a container's own user reads a bind-mounted file by its host mode.
   chmod 644 "${E2E_DIR}/secrets/"*
 }
 
@@ -60,8 +58,7 @@ require_docker
 require_compose
 
 if [[ "$PHASE" == start ]]; then
-  # First, so every file docker-compose.e2e.yml names exists before compose is asked anything. Written over a stack
-  # still running, whose teardown is next.
+  # First, so every file docker-compose.e2e.yml names exists before compose is asked anything.
   step "This run's own keys"
   write_keys
   ok "generated under .tmp-e2e — none printed, none copied from secrets/"
@@ -71,8 +68,8 @@ if [[ "$PHASE" == start ]]; then
   quietly docker compose down -v --remove-orphans
   ok "torn down"
 
-  # Emptied, so a code an earlier run filed never reads as current. Made here rather than left to the engine, whose
-  # bind-mount source is root's, and writable by every user, since the frontend writes as `nextjs`.
+  # Emptied, so a code an earlier run filed never reads as current, and made here writable by every user, since the
+  # engine would make a bind-mount source root's and the frontend writes as `nextjs`.
   step "Where the frontend writes the mail it does not send"
   rm -rf "${E2E_DIR:?}/mail"
   mkdir -p "${E2E_DIR}/mail"
@@ -99,8 +96,7 @@ quietly docker compose up -d --no-build --wait --wait-timeout 180 mongo backend 
   || die "the database and the backend did not both come up healthy; compose's own account is above."
 ok "database and backend up"
 
-# Before the frontend's start, so no page renders, and no cache keeps, a read of a database still filling. The seed
-# script annotates its own ending.
+# Before the frontend's start, so no page renders, and no cache keeps, a read of a database still filling.
 run_contract --summary \
   "the made-up seed failed, and the lines above name what to correct. The frontend and nginx have not been started." \
   "the made-up seed was refused, and the lines above say why. The frontend and nginx have not been started." \

@@ -1,9 +1,4 @@
-"""The checks over the models Compose renders
-
-The models here are written in the long form `docker compose config` renders ports and volumes in
-(https://docs.docker.com/reference/compose-file/services/#long-syntax-4), so each case pins the
-rule rather than either compose file's current wording.
-"""
+"""The checks over the models Compose renders, each case pinning the rule rather than either compose file's current wording."""
 
 from __future__ import annotations
 
@@ -23,6 +18,7 @@ def model(**services: dict[str, Any]) -> dict[str, Any]:
 
 
 def port(published: str, target: int, host_ip: str | None = None) -> dict[str, Any]:
+    # The long form `docker compose config` renders (https://docs.docker.com/reference/compose-file/services/#long-syntax-4).
     rendered: dict[str, Any] = {"mode": "ingress", "target": target, "published": published, "protocol": "tcp"}
     if host_ip is not None:
         rendered["host_ip"] = host_ip
@@ -192,10 +188,7 @@ def joined(*networks: str) -> dict[str, Any]:
 
 
 def rendered_stack(project: Path, conf_dir: str, **extra: dict[str, Any]) -> dict[str, Any]:
-    """A stack as the gate renders it beside `project`, its edge mounting `conf_dir` and `nginx/shared` there.
-
-    `nginx/local` is the local stack's edge, and the stack's secrets follow from it.
-    """
+    """A stack as the gate renders it beside `project`, its edge mounting `conf_dir` and `nginx/shared` there."""
     stack_name = "local" if conf_dir == "nginx/local" else "production"
     edge_volumes = [
         {"type": "bind", "source": str(project / conf_dir), "target": "/etc/nginx/conf.d"},
@@ -239,12 +232,7 @@ CHECKER_FILES: Final = ("scripts/checks/check_compose_model.py", "scripts/lib/ch
 def run_main(
     production: dict[str, Any], local: dict[str, Any], project: Path, e2e: dict[str, Any] | None = None
 ) -> subprocess.CompletedProcess[str]:
-    """The checker run as the gate runs it, over three rendered models beside `project`.
-
-    It reads the edge's directories from the checkout it sits in, so `project` holds the checker too,
-    and is the checkout their edges mount as well as the directory Compose rendered them in. The
-    end-to-end model is the local one where a case gives none, as the end-to-end file publishes nothing of its own.
-    """
+    """The checker run as the gate runs it, from inside `project`, as it reads the edge's directories from the checkout it sits in."""
     for rel in CHECKER_FILES:
         (project / rel).parent.mkdir(parents=True, exist_ok=True)
         (project / rel).write_bytes((REPO_ROOT / rel).read_bytes())
@@ -381,10 +369,7 @@ SPLIT: Final = {
 
 
 def test_a_service_on_another_network_than_its_own_fails():
-    """A connector joining the application network reaches the application pair past nginx.
-
-    One service stands for every one: each is compared with its own row alike, and `SPLIT` holds every other to its row.
-    """
+    """A connector joining the application network reaches the application pair past nginx, standing for every service."""
     found = checker.networks(model(**(SPLIT | {"cloudflared": joined(EDGE, APP)})), "p")
 
     assert [finding.detail.split("\n")[0] for finding in found] == [f"p: cloudflared joins {sorted((EDGE, APP))}, not {[EDGE]}"]
@@ -435,10 +420,7 @@ def stack_of(stack: str, **services: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_a_second_holder_of_any_secret_fails():
-    """A second holder of a key holds a credential its table never gave it, the edge's own included.
-
-    One holder the table leaves out stands for every one: the check compares every secret's holders with its row alike.
-    """
+    """A second holder of a key holds a credential its table never gave it, the edge standing for every such holder."""
     rendered = stack_of("production")
     rendered["services"]["nginx"] = {"secrets": [{"source": "auth_secret"}]}
 
@@ -523,7 +505,7 @@ def configured_stack(stack: str, content: object = LOCAL_URI) -> dict[str, Any]:
         pytest.param("mongodb://mongo:27017,cluster0.example.net:27017/", id="a-second-host"),
         pytest.param("mongodb+srv://mongo/", id="a-lookup"),
         pytest.param(None, id="no-inline-content"),
-        # `urlsplit` refuses it with a `ValueError`, which the checker no longer reads as a refusal of the model.
+        # `urlsplit` refuses it with a `ValueError`, which the checker reads as no URI rather than as a refusal of the model.
         pytest.param("mongodb://[mongo:27017/", id="a-host-that-does-not-parse"),
     ],
 )

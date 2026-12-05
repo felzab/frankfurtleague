@@ -1,13 +1,4 @@
-"""The route-handler accounting, driven red on each finding it can report.
-
-`check_public_routes.py` is the only thing comparing the App Router tree to the edge's locations, so
-a defect in it is silent by construction: the gate stays green and the handler ships unmetered. Every
-case below plants the shape it reports; the gate's own run of the checker is what reads the
-repository's tree.
-
-The refusals are driven for the same reason: a construct the reader cannot place has to end the run
-at `EXIT_REFUSED`, and one quietly skipped reads as coverage.
-"""
+"""The route-handler accounting, driven red on each finding and refusal it can report, since a defect in it ships a handler unmetered."""
 
 from __future__ import annotations
 
@@ -251,11 +242,7 @@ def clean_tree(root: Path) -> Path:
 
 
 def run_checker(app: Path, text: str | bytes, *, tree: Path | None = None) -> subprocess.CompletedProcess[str]:
-    """The checker run as the gate runs it, over `app` and a configuration of `text` beside it.
-
-    The real tables stand: what they record names no URL a fixture tree holds unless its case plants it.
-    `tree` hands it another route tree than `app`, the configuration still beside `app`.
-    """
+    """The checker run as the gate runs it, over `app` and a configuration of `text` beside it, `tree` naming another route tree."""
     conf = app.parent / SOURCE
     conf.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
     return run_bounded((sys.executable, str(CHECKER), str(tree or app), str(conf)))
