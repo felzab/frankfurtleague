@@ -7,10 +7,15 @@
 #                                         loaded (scripts/ops/made_up_seed.sh), and the rest started
 #   ./scripts/ops/e2e_stack.sh --help
 #
-# Without --build, the images are the ones docker-compose.e2e.yml names, and no image is built. Exit 0 up; 1 something
-# to correct, the seed's among them, and any failure of the build or of a start that waits, Compose answering a service
-# that never came up healthy and its own error alike; 2 refused, the seed's refusal among them; 130 interrupted; 3 or
-# more a step that crashed, the seed's own status kept where it is 3 or more.
+# Without --build, the images are the ones docker-compose.e2e.yml names, and no image is built.
+#
+# Exit codes:
+#   0          up
+#   1          something to correct, the seed's among them, and any failure of the build or of a start that waits,
+#              Compose answering a service that never came up healthy and its own error alike
+#   2          refused, the seed's refusal among them
+#   130        interrupted
+#   3 or more  a step that crashed, the seed's own status kept where it is 3 or more
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 

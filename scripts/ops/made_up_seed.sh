@@ -9,11 +9,15 @@
 #
 # Compose reaches the stack through the caller's COMPOSE_FILE and TAG, and only the local and the end-to-end stacks are
 # seeded: the script refuses any stack not running the mongo service, and the seed any server but that one.
-# The seed reads every document through its record model before it empties anything. Exit 0 seeded; 1 an insert the
-# database refused, named by the seed's own account; 2 refused, Docker not responding, no backend running, another stack,
-# another server, a state the seed does not hold, or a seed that could not load its settings or write the database; 130
-# interrupted; 3 or more a step that crashed, a document its model refuses among them, its own status kept where it is 3
-# or more.
+# The seed reads every document through its record model before it empties anything.
+#
+# Exit codes:
+#   0          seeded
+#   1          an insert the database refused, named by the seed's own account
+#   2          refused, Docker not responding, no backend running, another stack, another server, a state the seed
+#              does not hold, or a seed that could not load its settings or write the database
+#   130        interrupted
+#   3 or more  a step that crashed, a document its model refuses among them, its own status kept where it is 3 or more
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
