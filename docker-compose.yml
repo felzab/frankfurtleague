@@ -128,8 +128,8 @@ services:
     # Tag and digest; the edge test serves the release this names.
     image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     restart: unless-stopped
-    # Past the frontend's 30 s request bound, which nginx's graceful stop waits out, so a write already
-    # made never answers as a dropped connection.
+    # Past the frontend's 30 s request bound, which nginx's graceful stop waits out and the engine's
+    # 10 s default falls short of, so a write already made never answers as a dropped connection.
     stop_grace_period: 31s
     # The config mounts must exist before `up`: Docker mounts a missing directory empty, and nginx
     # then serves none of this stack's edge or refuses its includes.

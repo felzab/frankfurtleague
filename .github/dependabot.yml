@@ -147,8 +147,9 @@ updates:
 
   # --- Stack images ---------------------------------------------------------------------------
 
-  # Its own ecosystem, since `docker` opens no compose file; a tag with no version, as on this
-  # repository's own two images, yields nothing, so no bot proposes a deploy.
+  # Its own ecosystem, weekly since no security update reaches it either, as `docker` opens no
+  # compose file; a tag with no version, as on this repository's own two images, yields nothing,
+  # so no bot proposes a deploy.
   - package-ecosystem: docker-compose
     directory: /
     schedule:
