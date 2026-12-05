@@ -1299,15 +1299,18 @@ closes it to other users. Each file's own mode guards its value either way.
 
 **On the server, each file is owned by the user that reads it**
 ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2): a new value is written without ever existing
-under another owner or mode, and without passing through the shell's history. For a value its
-provider's dashboard issues, run the line for its owner, paste the value from the dashboard, press
-Enter, then Ctrl-D, which ends the input only on an empty line:
+under another owner or mode, and without passing through the shell's history. Each line writes the
+value under a new name and renames it over the old, so the old value stands until the new one is
+whole, and Ubuntu 26.04's `install` refuses to replace a file
+([Launchpad bug 2146464](https://bugs.launchpad.net/ubuntu/+source/rust-coreutils/+bug/2146464),
+read 2026-12-05). For a value its provider's dashboard issues, run the line for its owner, paste the
+value from the dashboard, press Enter, then Ctrl-D, which ends the input only on an empty line:
 
 ```bash
-sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
-sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>
-sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>
-sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>
+sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token.new && sudo mv secrets/tunnel_token.new secrets/tunnel_token
+sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>.new && sudo mv secrets/<a frontend file>.new secrets/<a frontend file>
+sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>.new && sudo mv secrets/<a backend file>.new secrets/<a backend file>
+sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>.new && sudo mv secrets/<an internal key>.new secrets/<an internal key>
 ```
 
 **Each service reads its files once, as it boots**, and Compose recreates a container for a changed
@@ -1335,7 +1338,7 @@ and a blank one is written again.
 **Where it names an `INTERNAL_API_KEY_*`, that key carries a character outside the class or holds
 another internal key's value** ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Generate all three
 again on the server, each with
-`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`.
+`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>.new && sudo mv secrets/<key>.new secrets/<key>`.
 Both containers are recreated by the command above, so the new keys never meet the old.
 
 **After a suspected leak of `internal_api_key_admin`, generate all three the same way.** Its holder,
