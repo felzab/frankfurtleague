@@ -1436,7 +1436,8 @@ offered for this cluster, by the owner's recollection of 2026-11-28 rather than 
 condition list.
 
 1. In the Atlas console's alert settings for the project, an alert on `DB Data Size is` above 2 GB
-   notifies the league's own address. It stands, read 2026-11-28; a new project adds it.
+   notifies the owner's personal address alone, as every monitor does
+   ([`spec.md`](spec.md#19-the-monitors)). A new project adds it.
 2. Read it back in the console's list of alert settings.
 
 The condition and the limit are MongoDB's Atlas documentation's, which moves without us:
