@@ -4,34 +4,26 @@ import { SITE_LOCALE } from "./src/core/brand";
 
 import type { NextConfig } from "next";
 
-// Every locale an `I18nProvider` sets belongs here: React Aria's strings for any other are emptied
-// from the server bundle and the client's alike. `en-US` stays beside it as React Aria's fallback: a
-// date field's range check reads the browser's language rather than the provider's, and a language
-// whose strings are emptied falls back to `en-US`, so with that emptied too, a date outside its
-// bounds crashes the page for every visitor whose browser is not set to German
-// (adobe/react-spectrum#6427).
+// React Aria's strings stay for every locale an `I18nProvider` sets and for its fallback `en-US`, without which a date
+// out of bounds crashes the page in a browser not set to German (adobe/react-spectrum#6427).
 const localeOptimization = optimizeLocales.turbopack({ locales: [SITE_LOCALE, "en-US"] });
 
 const nextConfig: NextConfig = {
   // `compress` stays on: Cloudflare encodes a page again in the visitor's encoding but passes a static file on in
   // Next's gzip, which measured smaller than its own zstd on the same file.
 
-  // The image's version, from the image's build argument: a page opened before a deploy
-  // loads the new build whole on its next navigation rather than asking the new server for the old
-  // build's chunks and actions. A build handed none, the gate's and the local stack's, sets no id.
+  // A page opened before a deploy loads the new build whole on its next navigation rather than asking for the old
+  // build's chunks and actions; a build handed no version, the gate's and the local stack's, sets no id.
   deploymentId: process.env.APP_VERSION || undefined,
   // Next names itself on every response by default, which tells a scanner which framework's flaws to try.
   poweredByHeader: false,
-  // Every `next/image` serves its file as it is, and `/_next/image` answers 404 rather than resizing for anyone who
-  // asks: the one picture it draws, a sponsor's logo, is an SVG, which the optimiser has nothing to do for. A raster
-  // picture drawn through `next/image` later is served at its file's full size until this key goes.
+  // `/_next/image` answers 404 rather than resizing for anyone who asks: the one picture, a sponsor's logo, is an SVG,
+  // and a raster one drawn later is served at its file's full size until this key goes.
   images: { unoptimized: true },
   async headers() {
     return [
       {
-        // Scoped to `public/` — and not `immutable`: that promise holds only for a content-hashed
-        // filename, and a replacement asset lands at these same URLs. `/_next/static` is
-        // untouched, where Next sets its own immutable header.
+        // Not `immutable`, which holds only for a content-hashed name: a replaced icon lands at the same address.
         source: "/icons/:path*",
         headers: [
           {
@@ -46,28 +38,25 @@ const nextConfig: NextConfig = {
     rules: { ...localeOptimization.rules },
   },
   experimental: {
-    // Off, or every `next build` checks for advisories and reminds of an upgrade: in a terminal the
-    // build's output waits behind the reminder's prompt for up to ten seconds, and run by a coding
-    // agent, the gate's build included, the build stops with instructions for that agent and passes
-    // when retried.
+    // Left on, every `next build` waits up to ten seconds on an upgrade prompt and, run by a coding agent, stops with
+    // instructions for that agent.
     agentUpgrade: false,
   },
   output: "standalone",
-  // The server's own trace carries sharp, which only the image optimiser loads, and that is off above. Next applies
-  // the patterns under the key `next-server` to that trace, as its own build does for the same two packages on Vercel.
+  // The server's own trace, under Next's key `next-server`, carries sharp, which only the image optimiser, off above,
+  // loads.
   outputFileTracingExcludes: {
     "next-server": ["**/node_modules/sharp/**/*", "**/node_modules/@img/**/*"],
   },
-  // No type check inside `next build`, the image's included: the gate's frontend scope runs tsc on
-  // every CI event, and the publish job needs it green. Next skips its own check whole rather than
-  // hiding what it finds.
+  // Next skips its type check whole, which the gate's frontend scope runs as tsc on every CI event, the publish job
+  // needing it green.
   typescript: { ignoreBuildErrors: true },
   // TypeScript alone: Next's default also serves a `route.js` or a `page.jsx`, which tsc (`allowJs` off),
   // the lint globs and every sweep over handlers and pages never read.
   pageExtensions: ["tsx", "ts"],
   cacheComponents: true,
-  // On: Next's documented pairing with `cacheComponents`, unset meaning off. A prefetch never carries
-  // what waits on `connection()`, which is what keeps the match editor's fixture fresh.
+  // Next's documented pairing with `cacheComponents`: a prefetch never carries what waits on `connection()`, which
+  // keeps the match editor's fixture fresh.
   partialPrefetching: true,
   // No `reactCompiler`: measured at 6.5 to 11.7 KB gzipped per page for memoization this app needs in
   // two admin views, both hand-written.
