@@ -11,9 +11,9 @@ Translating it in your head is fine; translating it in code is not.
 
 ### `Saison`
 
-**Is:** the competition year, carrying the `rules` that configure how it is played and two windows:
-`bewerbung`, when a school may apply to play it, and `registrierung`, when a pupil may register for
-it. Its id is the year as a fixed-length string, never an ObjectId.\
+**Is:** the competition year, carrying the `rules` that configure how it is played and the windows
+for applying to play it and registering for it. Its id is the year as a fixed-length string, never
+an ObjectId.\
 **In code:** `fl_backend/app/api/saisons/schemas.py :: FLSaison`, its windows `:: FLSaisonBewerbung`
 and `:: FLSaisonRegistrierung`.\
 **See:** [`domain.md`](domain.md#the-life-of-a-season).
@@ -42,10 +42,7 @@ on read and stored nowhere.\
 `austritt`, the name a season was played under and its table come from a `saison_teams` row and the
 matches. The people who run the league are never a `Team`: on screen they are „Organisation“.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLTeam`, joined by
-`fl_backend/app/api/teams/services.py :: build_team_pipeline`; a club's public page is read by
-`fl_backend/app/api/saisons/public_router.py :: get_team` as
-`fl_backend/app/api/saisons/schemas.py :: FLTeamPageResponse` over
-`fl_backend/app/api/teams/schemas.py :: FLTeamPageTeam`.\
+`fl_backend/app/api/teams/services.py :: build_team_pipeline`.\
 **See:** [`domain.md`](domain.md#the-entities-and-what-holds-them-together).
 
 ### `Spieler`
@@ -113,10 +110,9 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 ### `Spielbericht`
 
-**Is:** one played fixture's report in `spielberichte`, written by its booked referee: a proposed
-result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date), the goals by scorer, the cards
-and remarks. It is a proposal: the fixture's result is never written from it, only by an
-administrator in the match editor.\
+**Is:** one played fixture's report in `spielberichte`, written by its booked referee. It is a
+proposal (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
+written from it, only by an administrator in the match editor.\
 **In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
@@ -163,8 +159,7 @@ season runs the first `rules.number_of_gruppen` of them.\
 ### `Spielplan`
 
 **Is:** a season's whole draw, every matchday and every fixture of one season, composed in one
-operation from its `rules` and the clubs entered. Each knockout side is a `Quelle` reference rather
-than a team, and nothing it writes carries a date. Whether a season is drawn is read off its stored
+operation from its `rules` and the clubs entered. Whether a season is drawn is read off its stored
 fixtures, never off the `spielplan` watermark, which only dates the draw.\
 **In code:** `fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`; the watermark
 `fl_backend/app/api/saisons/schemas.py :: FLSaisonSpielplan`.\
@@ -178,16 +173,14 @@ than globally, by which a `Quelle` names a match.\
 
 ### `saison_phase`
 
-**Is:** the stage of the season, the stored set `gruppenphase` · `achtelfinale` · `viertelfinale` ·
-`halbfinale` · `finale`, in bracket order.\
+**Is:** the stage of the season, a stored closed set in bracket order.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: PHASE_ORDER`.
 
 ### `sonderereignis`
 
-**Is:** what happened to a fixture beyond being played: `ausgefallen` · `nichtantreten_team1` ·
-`nichtantreten_team2` · `abgebrochen` · `annulliert`, or `null` where there is nothing to say. It is
-not a delete: the match keeps its row, its `spiel_nr` and its bracket slot, and a no-show still
-counts in the table through its awarded result.\
+**Is:** what happened to a fixture beyond being played, one of a closed set, or `null` where there
+is nothing to say. It is not a delete: the match keeps its row, its `spiel_nr` and its bracket slot,
+and a no-show still counts in the table through its awarded result.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
@@ -208,14 +201,6 @@ the `Spieltag`.\
 `:: ansetzung_values_of`; stored on a row as
 `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungAnsetzung`.
 
-### `Anpfiff`
-
-**Is:** kick-off, the word the landing labels the season's opening match with: its `date`, and its
-`time` in Berlin where one is set.\
-**In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.saison.opening`; the match
-is `fl_backend/app/api/saisons/schemas.py :: FLLandingOpeningSpiel`.\
-**See:** [`domain.md`](domain.md#what-freezes-a-seasons-rules-and-the-way-back).
-
 ### `Einteilung`
 
 **Is:** the mail telling a booked referee of one fixture's current `Ansetzung`, owed once per
@@ -227,9 +212,7 @@ write.\
 ### `Einsatz`
 
 **Is:** a fixture booked to a referee, as their own Übersicht of one season lists it, with the
-newest `Spielbestätigung` row asking them about it. It stands once under its matchday's head, and a
-second time in the card „Termine“ while its booking is still to answer. A fixture is one entry of
-the list, its newest request replacing rather than adding to the one before.\
+newest `Spielbestätigung` row asking them about it.\
 **In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichterSpiel`, served by
 `fl_backend/app/api/schiedsrichter/person_router.py :: get_self_spiele`.
 
@@ -264,8 +247,7 @@ code alone, a referee's decline of a booking (`answer.kind` `declined`), which o
 
 **Is:** where a side of a fixture comes from: `team1_quelle` and `team2_quelle`, a structural
 reference naming what feeds that side of the bracket, a group placing or a match outcome, never
-display text. While a reference stands it owns the slot, and clearing it is the only manual
-override.\
+display text.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielQuelle`, resolved by
 `fl_backend/app/api/spiele/services.py :: resolve_bracket`.
 
@@ -296,9 +278,8 @@ is a stored field of its own.\
 
 ### `austritt`
 
-**Is:** a record on the `saison_teams` row carrying `type` (`disqualifikation` or `rueckzug`),
-`reason` and `date`: a team out of one season, never out of the league. Its absence is the null, and
-no boolean records the same fact.\
+**Is:** a record on the `saison_teams` row: a team out of one season, never out of the league. Its
+absence is the null, and no boolean records the same fact.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLAustritt`; its German is
 `fl_frontend/src/core/copy/shared.ts :: COPY.shared.austritt`, read through
 `fl_frontend/src/features/teams/team.ts :: austrittState` and `:: austrittChip`.\
@@ -376,9 +357,8 @@ school of no kind.\
 ### `kontakte`
 
 **Is:** the three people the league reaches a team through, in three seats: an Ansprechperson, a
-Stellvertretung and a Trainer, with a declaration naming which other seat the Trainer also holds.
-They stand on a `saison_teams` row and on an application, and they are one season's people: a new
-season collects them again.\
+Stellvertretung and a Trainer. They stand on a `saison_teams` row and on an application, and they
+are one season's people: a new season collects them again.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLSaisonTeamKontakte` over `:: FLKontaktperson`
 and `:: FLKontaktKenntnisnahme`.\
 **See:** [`domain.md`](domain.md#the-entities-and-what-holds-them-together).
@@ -387,21 +367,17 @@ and `:: FLKontaktKenntnisnahme`.\
 
 **Is:** one place in `kontakte`, „Sitz“ on screen: the Ansprechperson, the Stellvertretung or the
 Trainer, on a `saison_teams` row and on an application. Each seat holds one person, and one person
-holds two where `trainer_is_also` names the Trainer's second. A seat its holder confirmed through
-their own link admits them to the team's panel while the season is coming or running. There they
-answer the club's `Spielbestätigung`, enter its `Aufstellung`, keep its `Kader` and decide its
-`Registrierung`. It is never `rolle`, the captaincy.\
+holds two where `trainer_is_also` names the Trainer's second. It is never `rolle`, the captaincy.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLKontaktSeat`, every module iterating
 `:: KONTAKT_SEATS`; a signed-in person's seats
 `fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`.
 
 ### `Einwilligung` · `Kenntnisnahme`
 
-**Is:** one stored key over two vocabularies: the block stored under `einwilligung` (`scope`,
-`media`, `confirmed_at` and each choice's `evidence`). On a pupil, a referee and a pending
-registration it is an Einwilligung, the person's own consent. On a contact seat it is a
-Kenntnisnahme, an acknowledgement that the details are held, and the seat's person's own answer to
-their link is a `Bestätigung`.\
+**Is:** one stored key over two vocabularies: the block stored under `einwilligung`. On a pupil, a
+referee and a pending registration it is an Einwilligung, the person's own consent. On a contact
+seat it is a Kenntnisnahme, an acknowledgement that the details are held, and the seat's person's
+own answer to their link is a `Bestätigung`.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLEinwilligung`;
 `fl_backend/app/api/registrierungen/schemas.py :: FLRegistrierungEinwilligung`;
 `fl_backend/app/api/teams/schemas.py :: FLKontaktKenntnisnahme`; the evidence
@@ -472,18 +448,11 @@ showing them, whose address segment is `tabelle`.\
 entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`; a group's rows are
 drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 
-### `Kontakt`
-
-**Is:** the screen word for the public page listing the league's contact channels, at `/contact`.\
-**In code:** `fl_frontend/src/app/(classic)/contact/page.tsx`;
-`fl_frontend/src/core/routes.ts :: ROUTES.contact` gives its address.
-
 ### `Vorstand` · `amt`
 
 **Is:** the four members of the Frankfurt League e. V.'s board, the two chairs first by the list's
 order, each with their office (`amt`) as the Impressum renders it, any two representing the
-association jointly; content in code, never stored. The landing lists the members first among the
-organisers, by first name and under their office.\
+association jointly; content in code, never stored.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
 `fl_frontend/src/core/league.ts :: ORGANISERS`.
 
@@ -506,13 +475,12 @@ tree its fixtures are drawn as.\
 | `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization) |
 | `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))           |
 | `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                     |
+| `Anpfiff`                   | Kick-off, on screen the landing's label for the season's opening match (`FLLandingOpeningSpiel`)        |
+| `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)               |
 
 ### `Aktion` · `action_log_entry`
 
-**Is:** one recorded act, a row of `action_log`. It holds when the act happened (`at`), who acted
-(`by`, an administrator's folded address or a role word) and the closed `action`. Beside them stand
-the record's id, the season's id (`saison_id`) and the fixture's number (`spiel_nr`) the act was
-about, a `label` of other league data, a pass's `count` and the request's `trace_id`. It holds no
+**Is:** one recorded act, a row of `action_log`: who did what to which record, and when. It holds no
 person's name and no address but an administrator's and a grant act's grantee's.\
 **In code:** `fl_backend/app/core/recording.py :: record_act` and `:: FLAction`;
 `fl_backend/app/api/action_log/schemas.py :: FLActionLogEntry`.\
@@ -521,10 +489,10 @@ person's name and no address but an administrator's and a grant act's grantee's.
 ### `Einladung` · `invitation`
 
 **Is:** the link one team registers its players through: one minted registration link for one team's
-season, a row of `invitations` holding the link's hashes and a revocation date, null while it
-stands; it names nobody. It is not a `Bestätigung`: it authorises submitting one `Registrierung`,
-which the team's seats then decide. On screen it is the „Registrierungslink“. Sending it to the
-confirmed seats, one team's or every team's of a season, is `mail` in code and „senden“ on screen.\
+season, a row of `invitations` that names nobody. It is not a `Bestätigung`: it authorises
+submitting one `Registrierung`, which the team's seats then decide. On screen it is the
+„Registrierungslink“. Sending it to the confirmed seats, one team's or every team's of a season, is
+`mail` in code and „senden“ on screen.\
 **In code:** `fl_backend/app/api/invitations/schemas.py :: FLInvitationRecord`, minted by
 `fl_backend/app/api/teams/admin_router.py :: post_invitation` and mailed by its
 `post_invitation_mail` and `fl_backend/app/api/saisons/admin_router.py :: post_invitations_mail`.
@@ -532,17 +500,14 @@ confirmed seats, one team's or every team's of a season, is `mail` in code and �
 ### `aufnehmen` · `admit`
 
 **Is:** a team taking one registered pupil into its squad: a contact seat's decision on one
-confirmed `Registrierung` of their team, pressed as „Aufnehmen“. In one transaction it writes the
-person and their `Kader` row and deletes the registration, the one write that creates a player. It
-is not `annehmen`, the administrator's acceptance of a school's `Bewerbung`.\
+confirmed `Registrierung` of their team, pressed as „Aufnehmen“. It is not `annehmen`, the
+administrator's acceptance of a school's `Bewerbung`.\
 **In code:** `fl_backend/app/api/registrierungen/person_router.py :: admit`.
 
 ### `Berechtigung` · `grant`
 
-**Is:** one address's access to the Verwaltung, stored as a row of `grants`: one folded address, its
-`admin_tier`, the date it holds from (`effective_from`) and, while a handover to it waits,
-`owner_from`. It is the one Funktion stored rather than derived. On screen it is „Zugang“, and it is
-not a `Sperrliste` row.\
+**Is:** one address's access to the Verwaltung, stored as a row of `grants`. It is the one Funktion
+stored rather than derived. On screen it is „Zugang“, and it is not a `Sperrliste` row.\
 **In code:** `fl_backend/app/core/collections.py :: Collection.GRANTS`, read on every admin-tier
 request by `fl_backend/app/api/grants/guard.py :: verify_actor_is_admin`.
 
@@ -557,36 +522,30 @@ own data once none of it sits in a kept season.\
 ### `Widerruf` · `withdrawal`
 
 **Is:** a person taking back a consent: the withholding of a consent choice its person gave, by
-their own press on Konto's „Deine Einträge“. Asked for by mail, it is an administrator's entry on
-„Widerrufe“, which withholds on every record the address holds. It never grants.\
+their own press or, asked for by mail, by an administrator. It never grants.\
 **In code:** `fl_backend/app/api/account/services.py :: press_own_einwilligung` and
 `:: withdraw_at_address`; the page `fl_frontend/src/core/routes.ts :: ROUTES.adminWithdrawals`.
 
 ### `Postausgang` · `outbox`
 
 **Is:** every mail the league owes, in the one queue every mail leaves through, the collection
-`outbox`. A row names the mail's kind, its recipient, the facts its builder renders and the record
-it is about, and is written in the transaction of the write that owes it. The drain hands each row
-out and records what became of the message.\
+`outbox`. A row is written in the transaction of the write that owes it.\
 **In code:** `fl_backend/app/api/outbox/schemas.py :: FLOutboxRow`, written by
 `fl_backend/app/api/outbox/services.py :: enqueue_mails`.
 
 ### `Sperrliste` · `ban_list`
 
-**Is:** the addresses barred from signing in and from the league's mail, one row per barred address:
-the folded address, the administrator's reason, the day and the last season the ban covers. It bars
-the sign-in and the hand-out of a mail alone, and „sperren“ is done to an address, never to a
-person.\
+**Is:** the addresses barred from signing in and from the league's mail, one row per barred address.
+It bars the sign-in and the hand-out of a mail alone, and „sperren“ is done to an address, never to
+a person.\
 **In code:** `fl_backend/app/api/ban_list/schemas.py :: FLBanListRow`; the checks
 `fl_backend/app/api/ban_list/crud.py :: address_is_barred` and `:: read_barred_addresses`.
 
 ### `Bestätigung` · `confirmation`
 
 **Is:** one person's own answer to the link mailed about their own record (a contact seat, a pending
-registration or a referee row), with the bookkeeping beside it: the link's hashes, the days it was
-sent and chased, and its `deadline`. The link's second door, on a seat and a referee row alone, is
-the `Widerspruch`: code says `objection`, and it is never the Art. 21 DSGVO objection. It empties a
-seat at once and stamps `declined_at` beside it, and it erases a referee's entry in the same write.\
+registration or a referee row). The link's second door, on a seat and a referee row alone, is the
+`Widerspruch`: code says `objection`, and it is never the Art. 21 DSGVO objection.\
 **In code:** `fl_backend/app/api/bewerbungen/schemas.py :: FLBewerbungConfirmationRecord`,
 `fl_backend/app/api/registrierungen/schemas.py :: FLRegistrierungConfirmationRecord`,
 `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichterConfirmationRecord` and
@@ -596,9 +555,8 @@ seat at once and stamps `declined_at` beside it, and it erases a referee's entry
 
 **Is:** a change of the address every record of one person is keyed on, waiting as a record of
 `address_changes` until it moves every record at that address at once. On screen it is the
-„Änderung“ of the „E-Mail-Adresse“, and „Adressänderung“ in the administration. It starts on the
-person's account page (`account`) or by an administrator for a lost mailbox (`waiting_period`), and
-the new mailbox confirms it by a link.\
+„Änderung“ of the „E-Mail-Adresse“, and „Adressänderung“ in the administration. The new mailbox
+confirms it by a link.\
 **In code:** `fl_backend/app/api/address_change/services.py :: compose_record`, moved by
 `fl_backend/app/api/address_change/crud.py :: move_the_address_in_session`.
 
@@ -620,9 +578,7 @@ shown and never refused, and two new schools are never a Dublette.\
 ### `subject`
 
 **Is:** the data-protection subject one mailbox stands for: the league records it matches, composed
-at read time. They are its confirmed contact seats on a season granting a panel and its referee rows
-as lists, and its one pupil row or none, beside the flag `unconfirmed` and the `admin_tier` of any
-grant; nothing stores one. It answers records, never a count of people, and is not yet a
+at read time and stored nowhere. It answers records, never a count of people, and is not yet a
 `Funktion`.\
 **In code:** `fl_backend/app/api/identity/schemas.py :: FLSubjectResponse`, composed by
 `fl_backend/app/api/identity/crud.py :: find_subject`.
@@ -647,17 +603,15 @@ own admits a sign-in to it whether or not it grants a `Funktion`.\
 ### `trace_id`
 
 **Is:** the id joining one act to its request's lines: the trace id of the request that made an act,
-stored on its action-log row, which nginx mints per request as thirty-two lowercase hex characters.
-No screen word names it.\
+stored on its action-log row. No screen word names it.\
 **In code:** `fl_backend/app/core/recording.py :: record_act` stamps it;
 `fl_backend/app/api/action_log/schemas.py :: FLActionLogRecord` holds it.
 
 ### `Zustellstand` · `FLOutboxDeliveryState`
 
 **Is:** what became of the last message to one recipient: what the mail provider reported about one
-message the Postausgang sent (`delivered`, `delayed`, `undeliverable`, `suppressed` or `complaint`).
-It is held as `delivery.state` on that mail's `outbox` row beside the row's own `state`, and it is
-not a seat's `Stand`, which is what the person did.\
+message the Postausgang sent. It is held as `delivery.state` on that mail's `outbox` row beside the
+row's own `state`, and it is not a seat's `Stand`, which is what the person did.\
 **In code:** `fl_backend/app/api/outbox/schemas.py :: FLOutboxDelivery` over
 `:: FLOutboxDeliveryState`, written by `fl_backend/app/api/outbox/system_router.py :: post_event`.
 
