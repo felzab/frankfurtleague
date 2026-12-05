@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // Generated from `fl_backend/openapi.json` by `orval.config.ts`: an export for every operation and component, which
-  // a caller takes as it needs (https://knip.dev/guides/handling-issues).
+  // The generated client exports every operation and component, which a caller takes as it needs
+  // (https://knip.dev/guides/handling-issues).
   "entry": ["src/core/generated/**/*.ts"],
   // The backend's runner, which the `contract` script calls to export the document: a machine tool, never a package.
   "ignoreBinaries": ["uv"],

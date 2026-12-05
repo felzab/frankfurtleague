@@ -16,10 +16,8 @@ import noOwnModuleDouble from "./eslint-rules/no-own-module-double.mjs";
 import serverAction from "./eslint-rules/server-action.mjs";
 import tokenContrast from "./eslint-rules/token-contrast.mjs";
 
-// ---------------------------------------------------------------------------------------------------
-// Where a ban reaches. Every file under `src/` falls in exactly one zone, by its kind and its layer;
-// a ban names the zones it holds, and the files it spares by path.
-// ---------------------------------------------------------------------------------------------------
+// Every file under `src/` falls in exactly one zone, by its kind and its layer: a ban names the zones it holds, and
+// the files it spares by path.
 
 const TEST = /\.test\.tsx?$/;
 const TEST_FILES = ["src/**/*.test.{ts,tsx}"];
@@ -29,10 +27,6 @@ const ROOT_DOCUMENT = ["src/app/layout.tsx", "src/app/global-error.tsx"];
 
 const layerOf = (path) => (path.startsWith("src/core/") ? "core" : path.startsWith("src/shared/") ? "shared" : "other");
 
-/**
- * A file's kind: a test, the tests' support folder, the kit, the root document, page code (every other
- * `.tsx` file) or a module (every other `.ts` file). The templates live in the kit's folder.
- */
 function kindOf(path) {
   if (TEST.test(path)) return "test";
   if (path.startsWith("src/test-support/")) return "support";
@@ -45,7 +39,6 @@ function kindOf(path) {
 const LOADING_FILES = ["src/app/**/loading.{ts,tsx}"];
 const isLoadingFile = (path) => /^src\/app\/(?:.*\/)?loading\.tsx?$/.test(path);
 
-/** `pattern` under one layer's folder; the other layer is every folder but `core` and `shared`. */
 const inLayer = (layer, pattern, ignores = []) =>
   layer === "other"
     ? { files: [`src/${pattern}`], ignores: ["src/core/**", "src/shared/**", ...ignores] }
@@ -53,10 +46,7 @@ const inLayer = (layer, pattern, ignores = []) =>
 
 const LAYERS = ["core", "shared", "other"];
 
-/**
- * The zones as globs, which `kindOf`, `layerOf` and `isLoadingFile` read the same way for one path. A route's
- * loading file, which the app's folder alone holds, is a zone of its own, a `.ts` one among them.
- */
+/** The zones as globs, which must read a path as `kindOf`, `layerOf` and `isLoadingFile` do. */
 const ZONES = [
   ...LAYERS.map((layer) => ({ kind: "test", layer, ...inLayer(layer, "**/*.test.{ts,tsx}") })),
   { kind: "support", layer: "other", files: ["src/test-support/**/*.{ts,tsx}"], ignores: TEST_FILES },
@@ -80,7 +70,6 @@ const ZONES = [
 ];
 
 const EVERY = () => true;
-/** Production source and the tests' support folder. */
 const SOURCE = (zone) => zone.kind !== "test";
 const PRODUCTION = (zone) => zone.kind !== "test" && zone.kind !== "support";
 const TESTS = (zone) => zone.kind === "test";
@@ -88,16 +77,11 @@ const OUTSIDE_KIT = (zone) => PRODUCTION(zone) && zone.kind !== "kit";
 const KIT = (zone) => zone.kind === "kit";
 const PAGE_CODE = (zone) => zone.kind === "page";
 const LOADING_FILE = (zone) => zone.loading === true;
-/** What renders markup: the kit, page code and the root document. */
 const RENDERED = (zone) => ["kit", "page", "document"].includes(zone.kind);
 const LAYER = (layer) => (zone) => zone.layer === layer;
 
-// ---------------------------------------------------------------------------------------------------
-// The rules every ban below is an entry of. eslint takes a rule's options from the LAST config object
-// matching a file and never merges them, so each block this file writes states every entry reaching
-// its files, and a rule no entry reaches is switched off there.
-// ---------------------------------------------------------------------------------------------------
-
+// eslint takes a rule's options from the last block matching a file and never merges them, so each block states every
+// entry reaching its files, and a rule no entry reaches is switched off there.
 const RULES = {
   "no-restricted-syntax": (entries) => ["error", ...entries],
   "@typescript-eslint/no-restricted-imports": (entries) => ["error", { patterns: entries }],
@@ -118,24 +102,16 @@ function single(rule, entries) {
 }
 
 /**
- * One ban: an entry of `rule`, holding the zones `reach` accepts. `only` narrows it to those files;
- * `allow` spares a file whose job is to do what the ban refuses.
+ * An entry of `rule` over the zones `reach` accepts, `only` narrowing it to those files and `allow` sparing a file
+ * whose job is to do what the ban refuses.
  */
 const ban = (rule, entry, reach, { only, allow = [] } = {}) => ({ rule, entry, reach, only, allow });
 
-/** A syntax ban's entry, which carries its selector and message alone. */
 const syntax = (selector, message) => ({ selector, message });
 
 const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
 
-// ---------------------------------------------------------------------------------------------------
-// Import bans.
-// ---------------------------------------------------------------------------------------------------
-
-/**
- * A layer named through the `@/` alias or a relative path. A package's own path never matches, so
- * Next's `next/dist/shared/...` crosses no layer.
- */
+/** A layer named through the `@/` alias or a relative path, so a package's own, as `next/dist/shared/...`, crosses none. */
 const LAYER_BOUNDARY = {
   core: {
     regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)(?:features|shared)/`,
@@ -182,21 +158,15 @@ const NETWORK_BESIDE_FETCH = {
   message: FETCH_ALONE,
 };
 
-/** The settings module, which every server module imports and whose secret readers lint deals out to their owners. */
 const CONFIG_MODULE = moduleNamed("config");
 
-/**
- * Each secret's reader in `fl_frontend/src/core/config.ts`, keyed by the secret, with the modules that may import it:
- * a reader anywhere else hands its secret to a module nothing reviewed as its holder.
- */
+/** Each secret's reader with the modules that may import it: anywhere else it hands its secret to an unreviewed holder. */
 const SECRET_READERS = Object.fromEntries(
   [
     [["src/core/db.ts"], ["mongodbUri"], "the sign-in store's credential"],
-    // The library's options carry it, and the drain opens a sign-in mail's secret with it, which `auth/mails.ts` sealed
-    // (`better-auth/crypto :: symmetricDecrypt`).
+    // The library's options carry it, and a sign-in mail's secret is sealed with it and opened with it by the drain.
     [["src/core/auth/library.ts", "src/core/auth/mails.ts", "src/core/mail/mail.ts"], ["authSecret"], "the key every session is signed with"],
-    // The key authorises a send, so a module holding it could mail past the Postausgang and the ban its hand-out judges;
-    // the drain's own send is module-private, which the compiler holds.
+    // The drain's own send is module-private, which the compiler holds.
     [["src/core/mail/mail.ts"], ["authResendKey"], "the provider's key, which sends past the Postausgang"],
     [["src/app/api/mail/delivery/route.ts"], ["resendWebhookSecret"], "the key the provider's delivery reports are verified with"],
     // The system's key calls the backend as the system, past every guard on an admin's session.
@@ -246,10 +216,7 @@ const NEXT_PRIVATE_CONTEXTS = {
   message: "Mount Next's contexts through fl_frontend/src/test-support/nextContexts.ts rather than its private modules.",
 };
 
-/**
- * The catalogue files, which alone write a reader's words: `copy.ts`'s helpers and the words several audiences compose
- * their entries of, one catalogue per audience, and the server's own.
- */
+/** The catalogue files, which alone write a reader's words. */
 const CATALOGUE_FILES = [
   "src/core/copy.ts",
   "src/core/copy/shared.ts",
@@ -303,8 +270,7 @@ const importBan = (entry, reach, options) => ban("@typescript-eslint/no-restrict
 
 const IMPORT_BANS = [
   importBan(NEXT_PRIVATE_CONTEXTS, EVERY, { allow: ["src/test-support/nextContexts.ts"] }),
-  // Layer boundaries, `core`'s, `shared`'s and the kit's alone: a slice's page reads and renders other slices' records
-  // through their modules, which a ban between features would refuse.
+  // No ban stands between features: a slice's page reads and renders other slices' records through their modules.
   importBan(LAYER_BOUNDARY.core, LAYER("core")),
   importBan(LAYER_BOUNDARY.shared, LAYER("shared")),
   importBan(LAYER_BOUNDARY.kit, KIT),
@@ -339,11 +305,6 @@ const IMPORT_BANS = [
   importBan(NETWORK_BESIDE_FETCH, PRODUCTION),
 ];
 
-// ---------------------------------------------------------------------------------------------------
-// Syntax bans.
-// ---------------------------------------------------------------------------------------------------
-
-/** The attributes whose value a reader hears or sees. */
 const SPOKEN_ATTRIBUTES =
   "/^(?:aria-label|aria-description|aria-roledescription|aria-valuetext|aria-placeholder|title|alt|placeholder|textValue)$/";
 
@@ -357,8 +318,8 @@ const WORDS_LITERAL = "Literal[value=/[A-Za-zÄÖÜäöüß]{2}/], TemplateLiter
 const PROSE_LITERAL = `Literal[value=/[A-Za-zÄÖÜäöüß]{2}/]:not([value=/^[a-z][a-z0-9_-]*$/]), TemplateLiteral:has(> TemplateElement[value.raw=/[A-Za-zÄÖÜäöüß]{2}/])`;
 
 /**
- * The keys a page's objects word a reader's text under, the kit's text slots among them. A key that also names an id or
- * a choice, such as `name`, `value` or `mark`, is left to the type checker, whose slot takes a `Copy` or a `{ record }`.
+ * The keys a page's objects word a reader's text under; one that also names an id or a choice, such as `name`, `value`
+ * or `mark`, is left to the type checker.
  */
 const WORDED_KEYS =
   "/^(?:label|title|text|sentence|note|reason|description|when|eyebrow|detail|line|hint|help|placeholder|alt|short|heading)$/";
@@ -366,16 +327,12 @@ const WORDED_KEYS =
 /** A German definite or indefinite article opening a text. */
 const LEADING_ARTICLE = String.raw`^(?:[Dd](?:er|ie|as|es|em|en)|[Ee]in(?:e[mnrs]?)?)\b`;
 
-/**
- * One literal's text as a regular expression: a string, a template's static chunk, or JSX text. A
- * comment is none of these, so prose naming a spelling never trips its ban.
- */
+/** One literal's text as a regular expression: a string, a template's static chunk, or JSX text. */
 const inLiteral = (pattern) => `:matches(Literal[value=/${pattern}/], TemplateElement[value.raw=/${pattern}/], JSXText[value=/${pattern}/])`;
 
 /**
- * A string a JSX child renders through a ternary or a logical operator, up to three of them deep, which
- * `react/jsx-no-literals` passes over: it reports a string whose parent is the child's braces and nothing
- * else. Props stay free, as that rule's `ignoreProps` leaves them; the required mark `*` is a glyph.
+ * A string a JSX child renders through up to three ternaries or logical operators, which `react/jsx-no-literals`
+ * passes over, props staying free as that rule's `ignoreProps` leaves them.
  */
 const PICKED_STRING = [1, 2, 3]
   .flatMap((depth) => {
@@ -396,9 +353,8 @@ const RECIPE_CLASS_KEY = "^class(?:Name)?$";
 /** Where the kit writes a class list beyond the plugin's defaults, which read a `className` and a `tv` config alone. */
 const CLASS_LIST_SELECTORS = [...getDefaultSelectors(), { kind: SelectorKind.Attribute, name: CLASS_LIST_PROP }];
 /**
- * A recipe call's key, read in any call, since a recipe is any function a `tv` call returned, but an assertion's matcher
- * (`toEqual`, `toMatchObject`), whose object is a value expected, never a recipe's options: the plugin reads a value under
- * a computed key, `{ [name]: "settled" }`, as standing under every path, the recipe's key included.
+ * A recipe's key in any call, since a recipe is any function `tv` returned, but a matcher's such as `toEqual`, under
+ * whose computed key, `{ [name]: "settled" }`, the plugin reads a value as standing under every path.
  */
 const RECIPE_CLASS = {
   kind: SelectorKind.Callee,
@@ -415,22 +371,15 @@ const CLASS_LIST_SITES = [
   'CallExpression[callee.name="tv"]',
 ];
 
-/**
- * `NODE_ENV` and `NEXT_RUNTIME` are Next's own, not the deployment's: Next assigns the first per command
- * and sets the second to name the runtime (installed `02-guides/environment-variables.md`, "Good to know";
- * `02-guides/instrumentation.md`, "Importing runtime-specific code").
- */
+/** `NODE_ENV` and `NEXT_RUNTIME` are Next's own, set per command and per runtime, not the deployment's. */
 const ENVIRONMENT_READ = syntax(
   'MemberExpression[object.type="MemberExpression"][object.object.name="process"][object.property.name="env"]:not([property.name=/^(?:NODE_ENV|NEXT_RUNTIME)$/])',
   "Read the environment through fl_frontend/src/core/config.ts, which validates it and hands each secret to its one holder.",
 );
 
 /**
- * React's `useActionState`, and react-dom's `useFormState` it renamed, hand an action's rejection to the nearest
- * error boundary, which reads nothing of it, the edge's own 429 included. The kit's one wrapper answers every
- * throw as the form's own failure line. A syntax selector, since `no-restricted-imports`' `importNames` sees
- * imports alone: it passes `React.useActionState` read off a default import, and refuses any namespace import
- * of `react`, whatever hook it reads.
+ * Both hooks hand a rejected action to the nearest error boundary, which reads nothing of it; a syntax selector, since
+ * an import ban passes `React.useActionState` read off a default import.
  */
 const ACTION_STATE_HOOKS = "/^(?:useActionState|useFormState)$/";
 const ACTION_STATE_BAN = syntax(
@@ -439,18 +388,15 @@ const ACTION_STATE_BAN = syntax(
 );
 
 /**
- * A transition's start function is known by its name alone: React's standalone `startTransition`,
- * and every `useTransition` start function, named `start` and the act it runs. One named otherwise
- * escapes the ban below.
+ * A start function is known by its name alone, so each `useTransition` one is named `start` and the act it runs; one
+ * named otherwise escapes the ban below.
  */
 const TRANSITION_START = "CallExpression[callee.name=/^start[A-Z]/]";
 const AWAITING_TRANSITION = `${TRANSITION_START} > :function[async=true]`;
 
-// Also refused though safe: an `await` inside a function an earlier statement only declares, an
-// async re-wrap, and a setter in a function declared after the `await` for a start call to run.
 /**
- * A `set*` call React leaves outside the transition that awaited; what it cannot see is that sheet's
- * known-open row. `:has` matches the node itself, so the last arm's test may be the `await`.
+ * A `set*` call React leaves outside the transition that awaited, which also refuses three safe shapes, an `await` in
+ * a function only declared there, an async re-wrap and a setter declared after the `await`.
  */
 const TRANSITION_REWRAP = syntax(
   [
@@ -538,8 +484,8 @@ const SOURCE_BANS = [
     { allow: ["src/core/action.ts"] },
   ),
   syntaxBan(
-    // A route handler's half of the same rule, Next refusing `updateTag` outside a server action. The spine itself
-    // expires the tag on a public form's failed press, which keeps the form standing rather than rendering it again.
+    // Next refuses `updateTag` outside a server action, and the spine expires the tag on a public form's failed press,
+    // which keeps the form standing rather than rendering it again.
     syntax(
       `:matches(ImportDeclaration[source.value="next/cache"] > ImportSpecifier[imported.name=/^revalidate(?:Tag|Path)$/], ${readsOff("/^revalidate(?:Tag|Path)$/")})`,
       "A route handler clears no cache tag: every write a browser makes is a server action, whose spine in fl_frontend/src/core/action.ts clears the site's tag.",
@@ -548,9 +494,7 @@ const SOURCE_BANS = [
     { allow: ["src/core/action.ts"] },
   ),
   syntaxBan(
-    // Per function, where its tag and its lifetime stand beside it; a module-wide directive caches every export
-    // unseen. The lifetime is set in every scope, as Next's `use cache` reference asks ("Set an explicit cache
-    // lifetime with `cacheLife` in every `use cache` scope"): without it the scope takes the `default` profile.
+    // Per function, where its tag and its lifetime stand beside it: a module-wide directive caches every export unseen.
     syntax(
       ':matches(Program > ExpressionStatement[directive=/^use cache/], :function:not(:has(CallExpression[callee.name="cacheTag"][arguments.0.name="SITE_CACHE_TAG"]):has(CallExpression[callee.name="cacheLife"])) > BlockStatement > ExpressionStatement[directive=/^use cache/])',
       'Open each cached function with `"use cache"`, tag it with `cacheTag(SITE_CACHE_TAG)` from fl_frontend/src/core/siteCache.ts and set its lifetime with `cacheLife`: an untagged entry outlives every save, and one with no lifetime keeps Next\'s `default` profile, longer than `"minutes"`.',
@@ -578,9 +522,8 @@ const SOURCE_BANS = [
     },
   ),
   syntaxBan(
-    // Per function, so a module caching a public read beside a caller's own is held too, which the
-    // module-wide ban below spares.
-    // Anchored on the directive: esquery's `:has` takes no chained child combinator.
+    // Per function, so it holds the modules the next ban spares, and anchored on the directive, since esquery's `:has`
+    // takes no chained child combinator.
     syntax(
       ":function:has(CallExpression[callee.name=/^run(?:Admin|Person)Read$/]) > BlockStatement > ExpressionStatement[directive=/^use cache/]",
       "A function reading for its caller, through runAdminRead or runPersonRead, is never cached: `\"use cache\"` keys on the arguments, not the caller, so an administrator's or a person's read would become a slot every caller shares. Memoize it per render with React's `cache`.",
@@ -606,14 +549,9 @@ const SOURCE_BANS = [
   ),
 ];
 
-// ---------------------------------------------------------------------------------------------------
-// Property bans.
-// ---------------------------------------------------------------------------------------------------
-
 const PROPERTY_BANS = [
-  // `back` on the history and on Next's router, a destructured `{ back }` of either included. A test's
-  // router double counts its own `back`. A route dialog may go back: an intercepting route never mounts on
-  // a cold entry, so the tab's history always holds the page beneath it.
+  // A route dialog may go back: an intercepting route never mounts on a cold entry, so the tab's history always holds
+  // the page beneath it.
   ...["history", "router"].map((object) =>
     ban(
       "no-restricted-properties",
@@ -624,8 +562,7 @@ const PROPERTY_BANS = [
       },
     ),
   ),
-  // The passkey plugin's own deletion, on whatever object or binding carries it. A test may call it to
-  // hold it closed.
+  // A test may call it to hold it closed.
   ban(
     "no-restricted-properties",
     {
@@ -637,10 +574,7 @@ const PROPERTY_BANS = [
   ),
 ];
 
-// ---------------------------------------------------------------------------------------------------
 // The design system's checks: one component and one layout per pattern, the second way refused.
-// ---------------------------------------------------------------------------------------------------
-
 const classBan = (pattern, message, reach, options) => ban("better-tailwindcss/no-restricted-classes", { pattern, message }, reach, options);
 
 /** Any variant prefix, then the class; `!` is Tailwind's important flag. */
@@ -659,8 +593,8 @@ const STEP_AND_OFFSET = String.raw`\[(?:calc\(${STEP_REM}_?\+_?${RUNTIME_OFFSET}
 const DIALOG_PADDING = String.raw`\(--dialog-padding\)`;
 
 /**
- * A spacing class off the scale; `except` is a lookahead sparing one exact class. `(?![xy]-)` keeps `gap-x-4`
- * from being read as a bare `gap-` with the value `x-4`.
+ * A spacing class off the scale, `except` a lookahead sparing one exact class; `(?![xy]-)` keeps `gap-x-4` from being
+ * read as a bare `gap-` with the value `x-4`.
  */
 const OFF_SCALE = (except) =>
   CLASS(
@@ -700,8 +634,7 @@ const DESIGN_BANS = [
       "react/forbid-elements",
       { element, message: "render the kit's control or block for it, built on React Aria." },
       KIT,
-      // The table block writes a table, the Tabelle's standing its own, whose rows stay one line on a phone, and the
-      // line-up's block its own, whose rows hold a control and stay one line on a phone; the kit's link writes the one
+      // The three table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
       // plain anchor, its full-document load, which Next's link never makes.
       {
         a: { allow: ["src/kit/Link.tsx"] },
@@ -834,8 +767,7 @@ const DESIGN_BANS = [
     PRODUCTION,
     { allow: ["src/kit/WholePage.tsx"] },
   ),
-  // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be
-  // built from. The kit's other files import React Aria freely.
+  // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be built from.
   ...[
     [
       ["Tooltip", "TooltipTrigger", "OverlayArrow"],
@@ -885,8 +817,6 @@ const DESIGN_BANS = [
       { allow: homes },
     ),
   ),
-  // A segmented control's glyph segment, a link of the collapsed rail and an icon-only link are the other
-  // icon-only controls: each one's name is its tooltip too.
   importBan(
     {
       regex: kitModule("Tooltip"),
@@ -903,9 +833,6 @@ const DESIGN_BANS = [
       message: "A chip is handed to the name it belongs to through a block's typed `chip` prop.",
     },
     PRODUCTION,
-    // The twelve blocks carrying a name: a table row's, a standing's club, a card's and a card row's, a line-up's
-    // pupil, a match's row, its bracket card and the season card's opening line, a record's facts, the page header's
-    // title, a school's tile, a figure's tile and a party's answer.
     {
       allow: [
         "src/kit/AnswerRows.tsx",
@@ -924,8 +851,7 @@ const DESIGN_BANS = [
     },
   ),
   // A refusal placed beside the form is a second way, which the form's report after an answer never reaches and whose
-  // fault stays when the form's own go: React Aria's props and keys that mark a field invalid or word its fault, the
-  // invalid mark set by hand, and the slot React Aria's field reads its fault's text from.
+  // fault stays when the form's own go.
   syntaxBan(
     syntax(
       [
@@ -959,15 +885,11 @@ const DESIGN_BANS = [
     PRODUCTION,
   ),
 
-  // The scale: one spacing scale, seven type sizes, four corners and a round shape, two shadows and the token colours.
-  // The theme resets Tailwind's type sizes, corners, shadows and colours (`src/app/tokens.css`), so a class off those
-  // compiles to nothing and `no-unknown-classes` refuses it; what the reset leaves is held here. Spacing keeps
-  // Tailwind's steps, on which the widths and heights are drawn, and a value in brackets compiles in any namespace.
+  // The theme resets Tailwind's type sizes, corners, shadows and colours, so `no-unknown-classes` refuses a class off
+  // them; these hold the spacing, whose steps draw the widths, and a bracketed value, which compiles anywhere.
   classBan(OFF_SCALE(""), "Spacing is one scale: 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 6, 8, 12 or 16.", PRODUCTION, {
     allow: [TOGGLE_OFFSET.home],
   }),
-  // The field looks' file holds to the same scale, the one offset that sets a toggle's drawn box and the
-  // switch's track a pixel down to its label's first line excepted.
   classBan(
     OFF_SCALE(String.raw`(?!${TOGGLE_OFFSET.name}!?$)`),
     `Spacing is one scale: 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 6, 8, 12 or 16, and \`${TOGGLE_OFFSET.name}\` for a toggle's drawn box.`,
@@ -1019,9 +941,8 @@ const DESIGN_BANS = [
   // The required mark is a glyph, not a word.
   ban("react/jsx-no-literals", { noStrings: true, ignoreProps: true, allowedStrings: ["*"] }, RENDERED),
   syntaxBan(syntax(PICKED_STRING, "Text a reader sees comes from the catalogue: a string a condition picks is no `Copy`."), RENDERED),
-  // The attributes a reader hears or sees, which `ignoreProps` passes over and an HTML element or React Aria types
-  // `string`: the kit writes them from its `Copy` props, inside the kit as outside it. An empty `alt` marks a decorative
-  // image and says nothing. `textValue` is the words a list's entry is read and typed to by.
+  // Attributes a reader hears or sees, which `ignoreProps` passes over and the types leave `string`; an empty `alt`,
+  // which marks a decorative image, says nothing.
   syntaxBan(
     syntax(
       [
@@ -1041,19 +962,16 @@ const DESIGN_BANS = [
     PRODUCTION,
     { allow: CATALOGUE_FILES },
   ),
-  // The backstop for a module's object, which neither `jsx-no-literals` nor the picked-string ban reads: a property
-  // named for words, holding words. The kit's slots take a `Copy` or a `{ record }`, so the type checker refuses
-  // such a string at a slot; this refuses it where it is written, in any module. A recipe's slots, which `tv` takes
-  // by the parts they style, hold class lists.
+  // A module's object, which neither `jsx-no-literals` nor the picked-string ban reads, refused where it is written
+  // rather than at the kit's slot; a `tv` recipe's slots hold class lists.
   syntaxBan(
     syntax(
       `Property[key.name=${WORDED_KEYS}]:not(CallExpression[callee.name="tv"] *) > :matches(${PROSE_LITERAL})`,
       "Text a reader sees comes from the catalogue: a property named for words holds an entry of an audience's catalogue or `SERVER_COPY`, or a record's own data as `{ record }`.",
     ),
     PRODUCTION,
-    // The league's own constants, which name it and its organisers and sponsors as data;
-    // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
-    // the catalogue's punctuation rules never judge.
+    // The league's constants name it as data, the boot's refusal is an operator's line, and the consent wordings are
+    // frozen legal text the catalogue's rules never judge.
     {
       allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/einwilligungWordings.ts"],
     },
@@ -1084,8 +1002,8 @@ const DESIGN_BANS = [
             String.raw`[a-zäöüß,]\s(?:Sie|Ihre?[mnrs]?|Du|Dein\w*|Dir|Dich)\b`,
           ].join("|"),
         ),
-        // A dash inside text, where the standard allows one in a date range alone, which the locale writes. A literal
-        // that is the en dash and nothing else is a glyph standing for a value, as the empty value's mark, and no prose.
+        // A dash inside text, which the standard allows in a date range alone, the locale's to write; an en dash alone
+        // is a glyph standing for a value, as the empty value's mark.
         ":matches(Literal[value=/[–—]/]:not([value=/^–$/]), TemplateElement[value.raw=/[–—]/], JSXText[value=/[–—]/])",
       ].join(", "),
       "The catalogue writes none of these: three periods, „!“, a dash inside text, „Bitte“, „erfolgreich“, „leider“, „wirklich“, „und mehr“, „z. B.“, „Mannschaft“, „ungültig“, „noch einmal“, „Sie“ or a capitalised „Du“ inside a sentence.",
@@ -1131,7 +1049,6 @@ const DESIGN_BANS = [
     { only: CATALOGUE_FILES },
   ),
 
-  // Dates, numbers and the time.
   syntaxBan(
     syntax(
       'MemberExpression[object.name="Intl"][property.name=/^(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|ListFormat|PluralRules|DisplayNames|DurationFormat)$/], MemberExpression[property.name=/^toLocale(?:String|DateString|TimeString)$/]',
@@ -1149,10 +1066,6 @@ const DESIGN_BANS = [
     { allow: ["src/core/clock.ts"] },
   ),
 ];
-
-// ---------------------------------------------------------------------------------------------------
-// The blocks.
-// ---------------------------------------------------------------------------------------------------
 
 const BANS = [...IMPORT_BANS, ...SOURCE_BANS, ...PROPERTY_BANS, ...DESIGN_BANS];
 
@@ -1211,9 +1124,8 @@ if (GONE.length > 0) {
 }
 
 /**
- * Each set of two or more directories some file lies under at once, the fewest first. eslint reads a rule's options
- * from the last block matching a file, so a file under two directories takes a block of its own sparing what either
- * spares; otherwise the later directory's block would hold it to the earlier one's bans.
+ * Each set of directories some file lies under at once, the fewest first: such a file takes a block of its own sparing
+ * what either spares, or the later directory's block would hold it to the earlier one's bans.
  */
 const OVERLAPS = [
   ...new Map(
@@ -1234,7 +1146,6 @@ const fileBlocks = () => {
   return [...groups.values()].map((block, index) => ({ name: `bans/named/${index}`, ...block }));
 };
 
-/** A zone's block name: its kind and layer, and whether it holds the loading files. */
 const zoneName = ({ kind, layer, loading }) => `${kind}/${layer}${loading === true ? "/loading" : ""}`;
 
 const BAN_BLOCKS = [
@@ -1284,8 +1195,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   // A rule is set here alone: a directive in a comment, `eslint-disable` among them, is reported rather than obeyed,
-  // so no file switches a rule off for itself. A `@ts-` comment is typescript-eslint's `ban-ts-comment`, which the
-  // recommended set above refuses but for an `@ts-expect-error` saying why.
+  // so no file switches a rule off for itself.
   { linterOptions: { noInlineConfig: true } },
   // React's rules of hooks hold React code, which lives in `src/`: elsewhere a call named `use`, a
   // Playwright fixture's callback among them, is no hook.
@@ -1310,14 +1220,13 @@ const eslintConfig = defineConfig([
       // from a server-only module does not pull the module in with it.
       "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports", fixStyle: "separate-type-imports" }],
 
-      // The tree's one check of what is declared and never read, the compiler's flags left off. Every parameter, not only
-      // those after the last one read: a leading one a calling convention forces takes a `_`.
+      // The tree's one check of what is declared and never read, every parameter included, a leading one a calling
+      // convention forces taking a `_`.
       "@typescript-eslint/no-unused-vars": ["error", { args: "all", argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       "@typescript-eslint/no-unused-private-class-members": "error",
 
-      // An irregular space reads as a plain one or as nothing in review, and changes what the line means, so code, a
-      // comment, a string, a template, a regular expression and JSX text each write it as its escape, a no-break space
-      // in a string as `\u00A0`. Strings are the one place the rule skips unless told.
+      // An irregular space reads as a plain one or as nothing in review, so every text writes it as its escape, strings
+      // included, which the rule skips unless told.
       "no-irregular-whitespace": ["error", { skipStrings: false }],
 
       // `token` rather than `token: token`. Properties alone: a function property keeps the shape it was written in.
@@ -1325,18 +1234,15 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // Typed linting, through typescript-eslint's project service: an `any`, such as a `JSON.parse` result or a
-  // library's untyped value, is assignable to every type, a `Copy` among them, so the type checker passes whatever
-  // it carries. The `no-unsafe-*` rules refuse an `any` that flows on, so a value is typed where it enters,
-  // `unknown` until it is parsed. The TypeScript files alone: the config's own JavaScript carries no types to
-  // check. The root config files stand outside `tsconfig.json`'s `include` and take the parser's default project,
-  // which is meant for such files. `scripts.lint` writes the route types first, a page's props being Next's
-  // generated `PageProps`, and passes no `--cache`: eslint caches a file by its own content, which a type changed
-  // in another file never moves.
+  // An `any` is assignable to every type, a `Copy` among them, so the `no-unsafe-*` rules make a value typed where it
+  // enters, `unknown` until it is parsed.
   {
     files: ["**/*.{ts,tsx,mts,cts}"],
     languageOptions: {
+      // No `--cache` in `scripts.lint`: eslint caches a file by its own content, which a type changed in another file
+      // never moves.
       parserOptions: {
+        // The root config files stand outside `tsconfig.json`'s `include`, which the parser's default project is for.
         projectService: { allowDefaultProject: ["next.config.ts", "orval.config.ts", "vitest.config.mts"] },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -1369,25 +1275,21 @@ const eslintConfig = defineConfig([
       },
     },
     rules: {
-      // Catches a class name that resolves to nothing, which tsc, the Prettier plugin and the browser
-      // all accept in silence. It reads no class list outside its selectors, so a class list kept
-      // apart from its element stands in a `tv` recipe.
+      // A class resolving to nothing, which tsc, Prettier and the browser accept in silence, read at the selectors
+      // alone, so a class list kept apart from its element stands in a `tv` recipe.
       "better-tailwindcss/no-unknown-classes": "error",
 
-      // Partial cover: it sees a literal abutting an interpolation, not two adjacent
-      // interpolations. The convention is the real fix — put the separating space in the template
-      // literal, never at the end of a class string.
+      // It sees a literal abutting an interpolation but not two interpolations, so the separating space goes in the
+      // template, never at the end of a class string.
       "better-tailwindcss/no-concatenated-classes": "error",
     },
   },
 
-  // Syntax, import and class bans rather than test sweeps: a comment naming a spelling is no literal, so
-  // prose never trips one.
+  // Bans rather than test sweeps: a comment naming a spelling is no literal, so prose never trips one.
   ...BAN_BLOCKS,
 
-  // The one write path: every server action built by `src/core/action.ts`, which runs its lane's guard, and the
-  // route handlers no browser form posts to: three that a page's script or a service calls, and the GET dispatchers, each answering an address with one redirect before anything renders: the
-  // sign-in's landing, `/area`, and the five addresses naming no season.
+  // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; the kept routes
+  // are three a page's script or a service calls, and dispatchers answering a GET with one redirect.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
@@ -1419,23 +1321,21 @@ const eslintConfig = defineConfig([
     rules: { "fl/no-own-module-double": ["error", { edges: EDGE_MODULES }] },
   },
 
-  // A test imports a module as the source does, without its `.ts` or `.tsx` suffix, a test of the lint's own rules
-  // included. Every other file keeps its own: a `.mts` one, which TypeScript's bundler resolution does not add, a
-  // stylesheet or an image, an `.mjs` module, and a package's deep path.
+  // A test imports a `.ts` or `.tsx` module without its suffix, as the source does, and keeps every other, a `.mts`
+  // one among them, which TypeScript's bundler resolution does not add.
   {
     files: [...TEST_FILES, "src/test-support/**/*.{ts,tsx,mts}", "eslint-rules/**/*.test.mjs"],
     rules: { "import/extensions": ["error", "always", { ignorePackages: true, pattern: { ts: "never", tsx: "never" } }] },
   },
 
-  // The a11y rule set. Only the rules are taken from the plugin: `eslint-config-next` already
-  // registers it, and registering it twice is a flat-config error.
+  // Only the a11y plugin's rules: `eslint-config-next` already registers it, and registering it twice is a flat-config
+  // error.
   {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
       ...jsxA11y.flatConfigs.recommended.rules,
-      // A `td` may say `cell` beside the roles the recommended options allow: the rule's role table takes a `td` for
-      // a grid's interactive cell, and a table whose rows a phone draws as grids writes every part's role, its cells'
-      // included, since `display: grid` drops the semantics an engine infers from the elements.
+      // A `td` may say `cell`: a table whose rows a phone draws as grids writes every part's role, since
+      // `display: grid` drops the semantics an engine infers from the elements.
       "jsx-a11y/no-interactive-element-to-noninteractive-role": [
         "error",
         { ...jsxA11y.flatConfigs.recommended.rules["jsx-a11y/no-interactive-element-to-noninteractive-role"][1], td: ["cell"] },
@@ -1443,9 +1343,7 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // File and folder names by kind (`docs/writing.md`): every folder kebab-case, a route folder in the App Router's own
-  // forms around it, a dynamic segment named as its param; every module camelCase and every component PascalCase,
-  // before its middle extensions. Next.js's kebab-case file conventions keep Next's names.
+  // Next's kebab-case file conventions, `not-found` and `global-error`, keep Next's names.
   {
     files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
     plugins: { "check-file": checkFile },
@@ -1462,10 +1360,8 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // A journey looks up a dialog, a question, a menu or a list's options through `e2e/support/controls.ts` alone, whose
-  // helpers answer one only once it has entered: a press on an overlay still entering is retried behind a scroll,
-  // which closes a rising sheet or a combo box's list. A role a journey computes is looked up there too, where no such
-  // role can hide in it. A control looked up by its own role passes, an overlay's among them.
+  // An overlay is looked up through `controls.ts` alone, whose helpers answer it once it has entered: a press on one
+  // still entering is retried behind a scroll, which closes a rising sheet or a combo box's list.
   {
     files: ["e2e/**/*.ts"],
     ignores: ["e2e/support/controls.ts"],
@@ -1490,9 +1386,8 @@ const eslintConfig = defineConfig([
   {
     files: ["src/app/tokens.css"],
     language: "css/css",
-    // A theme's namespace reset, `--color-*: initial`, is Tailwind's syntax rather than CSS's: the parser takes it only
-    // when tolerant, the mode @eslint/css documents for syntax outside CSS. Not the Tailwind syntax it also documents,
-    // `tailwind-csstree`, which refuses a class's opacity under `@apply`. Tailwind's own compile still refuses a real error.
+    // Tolerant, the mode @eslint/css documents for syntax outside CSS such as `--color-*: initial`, since its Tailwind
+    // syntax, `tailwind-csstree`, refuses a class's opacity under `@apply`.
     languageOptions: { tolerant: true },
     plugins: { css, tokens: { rules: { contrast: tokenContrast } } },
     rules: { "tokens/contrast": "error" },

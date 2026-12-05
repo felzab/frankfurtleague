@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { defineConfig } from "orval";
 
-// The one query parameter `adminKeyDryRunTransport` reads a dry run off.
 import { DRY_RUN } from "./src/core/dryRun";
 
 // The gate's contract check names a scratch folder of its own here, so it generates beside the tree, never into it.
@@ -32,13 +31,8 @@ type Document = { security?: Security; paths: Record<string, Record<string, Oper
 const document = JSON.parse(readFileSync(DOCUMENT_PATH, "utf8")) as Document;
 
 /**
- * The transport an operation is sent through, read off the operation itself, so no call site chooses either: the key
- * its `security` names, and whether it writes, which the backend states where the method does not say it, as
- * `x-safe` on a POST that writes nothing and `x-safe-when` on a write whose dry run writes nothing (the backend's
- * `SAFE`), and whether it is an hourly pass, which `x-pass` states (the backend's `PASS`). An operation naming no key,
- * and a scheme or a mark no transport here serves, fails the generation. `x-safe-when` is compared with `DRY_RUN`
- * rather than trusted, so a backend renaming the parameter fails here instead of the transport sending its dry runs as
- * writes.
+ * Read off the operation, so no call site chooses: the key its `security` names, and whether it writes or is an hourly
+ * pass, which the backend marks as `x-safe`, `x-safe-when` and `x-pass` where the method does not say it.
  */
 function transportOf(operation: Operation): string {
   const { operationId, security = document.security ?? [] } = operation;
@@ -46,6 +40,8 @@ function transportOf(operation: Operation): string {
   const transports = schemes.length === 1 ? TRANSPORTS_BY_SCHEME[schemes[0] ?? ""] : undefined;
   if (!transports) throw new Error(`${operationId}: no transport for the security ${JSON.stringify(security)}`);
 
+  // Compared with `DRY_RUN` rather than trusted, so a backend renaming the parameter fails here instead of the
+  // transport sending its dry runs as writes.
   const safeWhen = operation["x-safe-when"];
   const marks = [operation["x-safe"] === true, safeWhen !== undefined, operation["x-pass"] === true].filter(Boolean).length;
   const transport =
@@ -74,9 +70,8 @@ const operations = Object.fromEntries(
 // A verbatim string, so the line lands as code ahead of the file's imports rather than as a comment.
 const SERVER_ONLY = () => "import 'server-only';\n";
 
-// Each project formats what it writes with the repository's Prettier config, because Orval's own output ends
-// `types.ts` in a blank line, which the docs scope's `git diff --check` refuses. The formatter reads that config
-// directly and never `.prettierignore`, which keeps the format scope off this folder.
+// Prettier formats what each project writes, reading the config and never `.prettierignore`, since Orval's own
+// `types.ts` ends in a blank line, which the docs scope's `git diff --check` refuses.
 export default defineConfig({
   client: {
     input: {
@@ -95,8 +90,8 @@ export default defineConfig({
       // so an id read off a page address or a stored record stays one segment and no call site encodes its own.
       urlEncodeParameters: true,
       override: {
-        // Orval writes one header to the target and its schemas file, and `types.ts` holds only the document's
-        // types and value lists, which a client module imports. The SDK is server-only through its transport.
+        // Orval writes one header to both files, and a client module imports `types.ts`'s value lists; the SDK is
+        // server-only through its transport.
         header: false,
         operations,
         paramsSerializer: { path: TRANSPORT_PATH, name: "serializeQuery" },
