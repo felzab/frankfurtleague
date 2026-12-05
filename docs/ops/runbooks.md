@@ -880,7 +880,7 @@ writes `scheduler.job_failed` naming it:
 
 ```bash
 docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|outbox\.given_up|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
-docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)|outbox\.row_unreadable'
+docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
 | Line or count                                                      | What it means                                                                                 | What to do                                                                                                                                                                                                                  |
@@ -897,7 +897,6 @@ docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over
 | `account left <n>`                                                 | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                        |
 | `account.references_failed` carrying `no_owner`                    | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                       |
 | `outbox gave up <n>`                                               | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at` |
-| `outbox.row_unreadable`, the backend's                             | A mail whose stored facts this release cannot read, given up at the hand-out                  | Find the release that reshaped its kind without moving the stored rows ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index))                                                                            |
 | `grants.passkeys_not_deleted`                                      | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                         |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
