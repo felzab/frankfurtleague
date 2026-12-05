@@ -25,7 +25,7 @@ that stores, reads, shows, mails, logs, keeps or deletes a person's data.
    consent and the notice say?
 7. Does each symbol the record's retention table names still exist, under that name in that file,
    and still enforce its row's bound?
-8. Where the change touches both, do the notice and the record still say the same?
+8. Where the change touches the notice or the record, do the two still say the same?
 
 Name each statement the change makes false by its section and the line that falsifies it. A
 statement the record leaves to a Datenschutzexperte goes to the owner as a question, with no repair.

@@ -23,16 +23,16 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   Only a file that computes a new value from stored ones is first run on the latest daily snapshot,
   restored to a throwaway cluster.
 - Rename a stored name by a file that counts the documents still holding the old name, renames, and
-  counts again to 0, each update filtered on the old name's `$exists`, so a moved document is
-  skipped when the file runs again. `$rename` is atomic per document but refuses a whole document
-  where a segment traverses a null (`cannot use the part (…) to traverse the element`), so a dotted
-  path through a nullable block, such as a `kontakte` seat, is renamed one path per update, each on
-  its own `$exists`: one update naming several stops, with error code 28, at the first document
-  where a segment of another of its paths is a null or a value other than a document, while a
-  document where that segment is absent or an empty block is renamed without error. The file drops
-  any index the old name held by a guarded `dropIndex`, since `createIndexes` refuses a name already
-  held at other options and builds nothing under a name it does not declare, which leaves the old
-  index standing.
+  counts again, stopping with exit 1 unless 0 are left, each update filtered on the old name's
+  `$exists`, so a moved document is skipped when the file runs again. `$rename` is atomic per
+  document but refuses a whole document where a segment traverses a null
+  (`cannot use the part (…) to traverse the element`), so a dotted path through a nullable block,
+  such as a `kontakte` seat, is renamed one path per update, each on its own `$exists`: one update
+  naming several stops, with error code 28, at the first document where a segment of another of its
+  paths is a null or a value other than a document, while a document where that segment is absent or
+  an empty block is renamed without error. The file drops any index the old name held by a guarded
+  `dropIndex`, since `createIndexes` refuses a name already held at other options and builds nothing
+  under a name it does not declare, which leaves the old index standing.
 - Declare a newly added stored field required in its record model, with no default, and hand the
   owner the migration file that writes it into every stored document of its collection, counting the
   documents lacking the key before the write and again after it, to 0. A default spared a migration
