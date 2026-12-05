@@ -522,15 +522,15 @@ deliberately off.
   (`nginx/prod/prod.conf`). **The dashboard is where its token is issued**, and the server holds the
   issued value at `./secrets/tunnel_token` (§1.2). Each hostname's DNS record is the tunnel's own,
   so the zone holds no record naming the origin's address.
-- **No custom rule challenges a request**, the bot check being the site's own, inside its forms
-  (below). A rule added may challenge a top-level navigation and never a server action's POST or an
-  `/api/*` route. A server action is a `fetch()` POST carrying a `Next-Action` header, and a
-  `fetch()` renders no interstitial: the challenge's HTML reaches React where a Flight stream was
-  expected, and the throw lands on the error boundary before any application code runs. The browser
-  posts an action to the address of the page it is on, and the action resolves from a process-wide
-  module map with no reference to that address, so no path a rule matches singles one out. The edge
-  meters an action wherever it lands (§1.3), a status code being an answer the caller can read. An
-  `/api/*` route answers a `fetch()` or the mail provider, neither of which can pass a challenge.
+- **Cloudflare's firewall rules live only in its dashboard, and no file here records them.** A rule
+  added may challenge a top-level navigation and never a server action's POST or an `/api/*` route.
+  A server action is a `fetch()` POST carrying a `Next-Action` header, and a `fetch()` renders no
+  interstitial: the challenge's HTML reaches React where a Flight stream was expected, and the throw
+  lands on the error boundary before any application code runs. The browser posts an action to the
+  address of the page it is on, and the action resolves from a process-wide module map with no
+  reference to that address, so no path a rule matches singles one out. The edge meters an action
+  wherever it lands (§1.3), a status code being an answer the caller can read. An `/api/*` route
+  answers a `fetch()` or the mail provider, neither of which can pass a challenge.
 - **Early Hints is on.** Cloudflare answers a page load with a `103` carrying the `Link` preloads
   the page's last answer sent, which Next writes for the self-hosted fonts and the stylesheet, so
   the browser fetches them while the page renders.
