@@ -33,6 +33,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold  |
 | [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
+| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live               |
 
 ---
 
@@ -1677,3 +1678,18 @@ that section's entries has its step.
    the public history all the same
    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
    read 2026-11-28).
+
+## 27. When the board or the organisers change
+
+**The Vorstand and the organisers are written in the code and stored nowhere**, so a change of
+either is an edit merged into `main` through a pull request, then deployed:
+
+1. **A change of the Vorstand**, once the association's register entry shows it: each member's full
+   name, first name and `amt` in `fl_frontend/src/core/brand.ts :: VORSTAND`, the two chairs first,
+   and `:: VORSTAND_JOINTLY` where the entry changes how many members act together. The Impressum
+   and the landing page's organisers both read the list.
+2. **A change of the organisers off the board**, once each person named has agreed by word to appear
+   on the landing page: their first names and roles in
+   `fl_frontend/src/core/league.ts :: ORGANISERS`.
+3. **The deploy**, as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says, once
+   the merge's `publish` job has succeeded.
