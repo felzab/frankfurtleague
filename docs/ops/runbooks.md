@@ -913,6 +913,18 @@ them at the next pass.
 **The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
 hourly passes as the pass's deadline needs, so a long first pass then is expected.
 
+**A season's first weeks owe three steps of the owner's:**
+
+- **Before its first fixture confirmations, the mail provider's plan is raised above the Free plan's
+  100 mails a day.** The burst would spend a day's 100, and a sign-in code refused that day is not
+  sent again.
+- **Once its first registration round has run, the `scheduler.pass` lines are read for the most
+  pupils' erasures one pass took**, and for any `transactions.pass_cut` beside them: the erasure's
+  hourly load is sized on the code's own figures until a round gives a real one.
+- **Once a referee holds a booked fixture and a mail carrying „Widersprechen“ has gone out, the
+  referee's match report and that mail's page are each opened on an iPhone and on one other phone**,
+  which no automated run reaches.
+
 ## 10. The mail provider's dashboard
 
 **None of this is in the repository**, and the webhook is inert until it is done. Step 3 is a file
