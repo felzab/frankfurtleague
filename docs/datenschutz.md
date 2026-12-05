@@ -592,8 +592,10 @@ Beside the list:
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
   It deletes what nobody can restore any longer from its systems within 180 days at most (the
   addendum's section 6.1).
-- **Owed:** WhatsApp is to be refused the contacts permission on every phone used for league
-  messages, so that no organiser's address book reaches it.
+- **On no phone used for league WhatsApp messages is WhatsApp refused access to the phone's
+  contacts.** Every number saved on such a phone can therefore reach WhatsApp, the number of a
+  league person who did not allow WhatsApp included. The gap is accepted and put to a
+  Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **WhatsApp is not a league channel**: the league writes there only to people who chose it, never
   as a requirement, e-mail always standing beside it.
 
