@@ -58,7 +58,7 @@ I'm [@felzab](https://github.com/felzab), a member of Frankfurt League e. V., an
 my own project. I work closely with AI: Anthropic's
 [Claude Code](https://claude.com/product/claude-code) writes code under my direction, and I design
 the site, decide what gets built, review the work and merge every change. The agents' working rules
-are in [`.claude/`](.claude).
+are in `.claude/`.
 
 ## Documentation
 
