@@ -1436,8 +1436,8 @@ page shows which team's seats or which referee wrote it, whose address a ban the
 **No alert reads the limit's own measure, documents and indexes together.** The one size condition a
 Flex cluster takes a threshold on, `DB Data Size is`, reads documents alone, so it is set low enough
 to leave the indexes room. The `Flex metric outside threshold` alert, which would read both, is not
-offered for this cluster, by the owner's recollection of 2026-11-28 rather than a read of the
-condition list.
+offered for this cluster: the owner read the condition list on 2026-12-05, though MongoDB's list of
+alert conditions names it for Flex clusters.
 
 1. In the Atlas console's alert settings for the project, an alert on `DB Data Size is` above 2 GB
    notifies the owner's personal address alone, as every monitor does
