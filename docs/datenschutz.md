@@ -629,14 +629,11 @@ here deletes, ends by one of four triggers, each with its mechanism:
   nothing else, and a message to the league, by mail, on Instagram or on Threads, deleted by hand
   once its matter is closed.
 
-The hourly scheduler runs every pass. It pings the heartbeat monitor, naming on `/fail` each job
-that threw or left a due deletion. A claim that a period was honoured rests on that and on each
-job's line in the log
+Every hourly pass reports to the heartbeat monitor
 ([`ops/runbooks.md`](ops/runbooks.md#9-checking-that-the-hourly-passes-have-run)). One switch holds
-every pass back: `RESTORE_HOLD=on` in the `.env` beside the server's compose file, which the compose
-file hands the frontend and a deploy keeps, set only while a restore or a change to a stored shape
-is under way ([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the
-heartbeat monitor alerts, since no pass pings it. A deletion takes the record outright, never
+every pass back while a restore or a change to a stored shape is under way
+([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). A claim that a period was honoured rests
+on the monitor and on each job's line in the log. A deletion takes the record outright, never
 nulling it, so no third state needs a clock. What a deletion cannot reach is section 5's list.
 
 ## 11. Open, and owed a decision
