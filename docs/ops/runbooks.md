@@ -1748,6 +1748,4 @@ removes them from every group of the league's WhatsApp community by hand** when:
   WhatsApp;
 - a season's contact seats are cleared, by the first hourly pass after the activation that ends the
   season following theirs. Before that activation, read the seats of the season before the one it
-  ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed;
-- an application's seat ends, unless another seat of theirs allows WhatsApp: the application is
-  declined, lapses or is deleted, or „Sitz bearbeiten“ replaces them.
+  ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.
