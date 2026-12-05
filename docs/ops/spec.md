@@ -271,15 +271,11 @@ a browser enforcing the policy ignores, so the edge sends no `X-Frame-Options`.
 
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
 or a hash on the inline hydration scripts of a prerendered shell**, and every page here is one
-(`cacheComponents` in `fl_frontend/next.config.ts`). Next's guide calls Partial Prerendering, which
-`cacheComponents` turns on, "incompatible" with a nonce-based CSP, and its experimental SRI puts
-`integrity` on script files alone: the installed release's copy,
-`fl_frontend/node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`, and a Next
-maintainer's open correction to it, <https://github.com/vercel/next.js/pull/96281>, both read
-2026-09-25. A nonce for the stream beside build-time hashes for the shell and `'self'` for its
-chunks would cover every script, and is refused: three mechanisms is a patchwork rather than a rule.
-The compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which
-keeps every HTML sink out of the application, run by an eslint whose line takes no further fix
+(`cacheComponents` in `fl_frontend/next.config.ts`): the installed release's guide,
+`fl_frontend/node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`, calls Partial
+Prerendering, which `cacheComponents` turns on, incompatible with a nonce-based CSP. The
+compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which keeps
+every HTML sink out of the application, run by an eslint whose line takes no further fix
 ([#236](https://github.com/felzab/frankfurtleague/issues/236)). **Revisit when the application
 renders user-supplied markup, or when Next ships inline-script hashing that covers prerendered
 shells**, and at the first, reconsider the policy, never the lint rule.
@@ -288,10 +284,7 @@ shells**, and at the first, reconsider the policy, never the lint rule.
 element at runtime**: React Aria's `usePress` adds its touch rule, which spares a tap the browser's
 double-tap-zoom delay, and `next-themes` adds the rule that suspends transitions while it applies
 the theme. Several components also set a runtime-computed inline `style` attribute, for which CSP
-offers no nonce or hash. A strict `style-src 'self'` drops both elements with nothing visibly broken
-and logs a violation on every page, and Next's own `_global-error` fallback would render unstyled. A
-nonce is refused (2026-10-28): both libraries take it from a per-request value, which a prerendered
-shell cannot carry. So is a hash of their style text, which changes with each library's release.
+offers no nonce or hash.
 
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
 no other directive**: the bot check on the sign-in and the two public forms loads its script from
