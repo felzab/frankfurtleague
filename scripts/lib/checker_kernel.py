@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-# Three levels: this file sits in `scripts/lib/`.
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 
 # Three failing states, because they ask for three different actions: fix the change, fix the input

@@ -1,20 +1,4 @@
-"""Every Next route handler is metered at the edge as its harm asks.
-
-A route handler is a public URL from the moment the file exists, and nothing else compares the App
-Router tree to the edge's locations, which the shared site body holds for both entry files: a
-handler no location names reaches Next through `location /`, whose one rate zone meters server
-actions alone. The accounting is total rather than aimed at the public handlers alone, because no
-predicate selects those: `REASONS` carries the prefixes covering a handler, `UNMETERED` the handlers
-the edge meters on no zone deliberately. The pages a mailed link opens are the edge test's, which
-serves them.
-
-A construct this reader cannot place refuses rather than answering, which would read as a pass.
-
-Invariants:
-- The population is `ROUTE_FILES` and the code-generated metadata conventions `METADATA` places.
-- A reserved metadata name this reader cannot place refuses; an image convention supplied as an
-  image file runs no module and stands outside the population.
-"""
+"""Every Next route handler is metered at the edge as its harm asks, since a handler is a public URL from the moment its file exists."""
 
 from __future__ import annotations
 
@@ -40,11 +24,9 @@ from checker_kernel import (
 )
 from nginx_conf import Directive, NginxSyntax, read
 
+# The whole App Router tree rather than `api/` alone, since a handler filed outside that folder serves a URL just the same.
 APP_ROUTER: Final = "fl_frontend/src/app"
 NGINX_CONF: Final = "nginx/shared/site.conf"
-
-# The whole App Router tree rather than `api/` alone: a handler filed outside that folder serves a
-# URL just the same, and a walk that cannot see it accounts for nothing.
 
 # Both extensions the frontend's `pageExtensions` gives Next: one filed as `route.tsx` answers its
 # URL exactly as `route.ts` does.
@@ -56,12 +38,10 @@ CODE_EXTENSIONS: Final = tuple(Path(name).suffix for name in ROUTE_FILES)
 
 ZONE: Final = "zone="
 
-# A prefix location matches on the URI string, so the catch-all covers every handler there is.
-# Counting it as coverage would leave this check unable to fail.
+# A prefix location matches on the URI string, so the catch-all covers every handler, and counting it would leave this check unable to fail.
 CATCH_ALL: Final = "/"
 
-# The character closing each segment of a dynamic handler's static head. Its own name, because a
-# head ending in one has nothing to do with the catch-all above.
+# The character closing each segment of a dynamic handler's static head, named apart from the catch-all it happens to equal.
 TRAILING_SLASH: Final = "/"
 
 # No request URI starts with `@`, so a named location answers an internal redirect alone.
@@ -133,9 +113,8 @@ METADATA: Final[tuple[Metadata, ...]] = (
     Metadata("manifest", "a constant object, fetched once per install"),
 )
 
-# Reserved and deliberately unplaced until a row above places one: what each answers is decided per
-# file, and a generated image's sizes and ids are its exports', which this reader does not read. The
-# share image is the root layout's static import, served under `/_next/static/`.
+# Refused until a row above places one, since a generated image's URLs are its exports', which this reader does not read, while an
+# image supplied as an image file runs no module and stands outside the walk.
 METADATA_IMAGES: Final = ("icon", "apple-icon", "opengraph-image", "twitter-image")
 
 # A route group is dropped from the URL; a dynamic segment and a catch-all stay, because what they
@@ -148,7 +127,7 @@ LITERAL_RE: Final = re.compile(r"^[A-Za-z0-9.~-][A-Za-z0-9._~-]*$")
 
 
 class RouteShape(Exception):
-    """A segment or a reserved file name whose URL this reader cannot derive, named with its file."""
+    """A segment or a reserved file name whose URL this reader cannot derive, refused, since an answer would read as a pass."""
 
 
 @dataclass(frozen=True)
@@ -173,18 +152,13 @@ class Handler:
 
     path: Path
     url: str
-    # Everything before the first dynamic segment. Equal to `url` where there is none, and what a
-    # prefix location has to cover for the whole handler to be covered.
+    # Everything before the first dynamic segment, `url` where there is none, which a prefix location has to cover.
     head: str
     dynamic: bool
 
 
 def read_location(directive: Directive, source: str) -> Location | None:
-    """One `location` block as this accounting reads it, refusing a modifier it cannot judge.
-
-    `None` for a named location, which answers no request URI, and for a location answering with
-    `return`, which forwards none: neither covers a handler.
-    """
+    """One `location` block as this accounting reads it, refusing a modifier it cannot judge, or `None` where it forwards no request."""
     block = directive.block
     if block is None:
         raise NginxSyntax(f"{source}:{directive.line}: a location with no block under it")
@@ -211,11 +185,7 @@ def read_location(directive: Directive, source: str) -> Location | None:
 
 
 def locations(tree: tuple[Directive, ...], source: str) -> tuple[Location, ...]:
-    """Every `location` of the one level that declares any.
-
-    That level is a server body: the top of the shared site body, which each entry file includes
-    inside its own `server`, or one server block of a file carrying its own.
-    """
+    """Every `location` of the one level that declares any, a server body, whether the shared site body's top or one server block."""
     serving = [
         directive
         for directive in tree
