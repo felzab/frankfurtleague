@@ -456,28 +456,23 @@ Where each role's data is read:
     found as the holder of a pending new address below.
 
 **Whatever the role, a pending change of their address and its owed notices are read apart.** The
-address tool, `/admin/address-changes` (`GET /address_change`), lists every running change with its
-new address, a holder's to the owner alone, and is the one read serving it; the editors show only
-that a change waits. A notice an ended change still owes either address sits in `outbox` (`to`), and
-an effect's owed account carry on the change itself (`address_changes.move.old`,
-`address_changes.move.new`); no page renders any of these, and a read-only query on those fields
-finds them, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
+address tool, `/admin/address-changes`, lists every running change with its new address, a holder's
+to the owner alone; the editors show only that a change waits. A notice an ended change still owes
+either address sits in `outbox` (`to`), and an effect's owed account carry on the change itself
+(`address_changes.move.old`, `address_changes.move.new`); no page renders any of these, and a
+read-only query on those fields finds them, run with `mongosh --file`
+([section 23](#23-a-sitting-against-the-cluster)).
 
 **Anybody who has signed in is in the sign-in store too, and no erasure leaves their account
-behind.** A person's first sign-in writes their `user` row and a session in the `auth` database, a
-pupil's, referee's or contact person's as an administrator's is. Their own deletion from the account
-page and an administrator's erasure each delete the account in the same request as the records, its
-sessions, passkeys and waiting codes with it
-(`fl_frontend/src/core/auth/accounts.ts :: deleteOwnAccount`, `:: deleteAccountFor`); after any
-other erasure the account sweep deletes it within the hour once nothing references the address
-([section 9](#9-checking-that-the-hourly-passes-have-run)). **A ban keeps no account**
-([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)): the
-account sweep deletes a barred address's as any other's once nothing references the address. While a
-record still does, a barred person cannot sign in to delete it, so an administrator's erasure on
-their request is what deletes it then. Read the store for an access request: the `user` row whose
-`email` is the address as the sign-in box folds it, in lower case
-(`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session`, `account` and
-`passkey` rows whose `userId` is that row's `_id`.
+behind.** A person's first sign-in writes their `user` row and a session in the `auth` database,
+whatever their role. Their own deletion and an administrator's erasure delete the account with the
+records; after any other erasure the account sweep deletes it within the hour once nothing
+references the address ([section 9](#9-checking-that-the-hourly-passes-have-run)), a barred
+address's included. While a record still references a barred address, its person cannot sign in to
+delete it, so an administrator's erasure on their request is what deletes it. Read the store for an
+access request: the `user` row whose `email` is the address as the sign-in box folds it, in lower
+case (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session`, `account`
+and `passkey` rows whose `userId` is that row's `_id`.
 
 **A contact person's fixture confirmations are found from the seats they hold.** A seat's answer
 stores neither the address nor a name, only the seat it came from (`answer.by.seat`) beside the
@@ -485,10 +480,9 @@ reason typed from it (`answer.reason`). Their seats' answers are their club's ro
 which they hold a seat now (`saison_id`, `party.team_id`, `answer.by.seat`), read beside that
 season's contact block, which says whose seat it is; a row records the seat and never its holder, so
 an answer given before they took the seat reads alike, and an erasure or a Widerspruch of an earlier
-holder took the reasons typed from the seat
-(`fl_backend/app/api/kontakte/crud.py :: remove_the_seats_reasons`). Send the fixture, the answer,
-its day and the reason. **Once the season's contact block is cleared, its rows keep the answers
-alone**: the reasons go with the block
+holder took the reasons typed from the seat. Send the fixture, the answer, its day and the reason.
+**Once the season's contact block is cleared, its rows keep the answers alone**: the reasons go with
+the block
 ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)), so an
 answer for that season names nobody to send.
 
@@ -510,23 +504,18 @@ where an answer sends it as the proof of that consent.
 **A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
 the row's reason, its day and the last season it covers.
 
-**How long a record is kept is answered by its own clock rather than by hand.** A declined
-application, an accepted one and a season's contact block are each removed by the retention sweep; a
-season row's unconfirmed seat is emptied on the first pass past its day; an application with a seat
-unconfirmed past its deadline is deleted, everyone who confirmed a seat told; an application nobody
-decided is deleted once the season it applied for has ended, whatever its seats answered; and a log
-row expires after twelve months.
+**How long a record is kept is answered by its own clock rather than by hand**, as
+[`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen) gives each.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club rename fans out into the matches of every season that is not `past`
 ([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every season's
 matches, a referee not being season-scoped. A contact seat on a row whose season has ended or whose
-club has left it takes no edit, since the contacts editor refuses such a row before it reads the
-seat (`fl_backend/app/api/teams/services.py :: find_kontakt_row_refusal`). The owner corrects such a
-seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which
-reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves only as
-the next paragraph says. An erasure is no rectification: it deletes what the person asked to have
-corrected.
+club has left it takes no edit, since the contacts editor refuses such a row. The owner corrects
+such a seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster),
+which reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves
+only as the next paragraph says. An erasure is no rectification: it deletes what the person asked to
+have corrected.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
@@ -562,27 +551,25 @@ registration and grant the address holds, so one sign-in stays whole.
   each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
   left to move ends it, and so do another pupil signing in on the new address where a pupil row
   moves, a grant of the new address, an entry a person confirmed and an account still owed its
-  carry. The tool starts a holder's change for the owner alone (`admin_address`); the owner discards
-  it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
+  carry. The tool starts a holder's change for the owner alone; the owner discards it there, the
+  holder withdraws it on Konto, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
   it with the school or provider that reassigned the mailbox, and with the person through a channel
   the league already holds.
-- **What refuses an administrator's start**: an address holding nothing a change moves
-  (`address_change_nothing`), your own address (`own_address`), which you change on your own account
-  page, and a new address another pupil signs in on where a pupil row moves, or any entry names,
-  confirmed or not (`address_change_taken`), which the confirmation would refuse too: where the two
-  addresses are one person's, the league merges their records by hand. A banned new address is
-  refused nothing: its link stops at the hand-out.
+- **What refuses an administrator's start**: an address holding nothing a change moves, your own
+  address, which you change on your own account page, and a new address another pupil signs in on
+  where a pupil row moves, or any entry names, confirmed or not, which the confirmation would refuse
+  too: where the two addresses are one person's, the league merges their records by hand. A banned
+  new address is refused nothing: its link stops at the hand-out.
 - **The owner's own mailbox, lost or hijacked.** The address on file answers an owner's own change,
   so whoever holds it can decline or stop every attempt, and this tool refuses it: the way out is
   §3's recovery write.
-- **Re-send** a link only while the change waits on the new mailbox
-  (`POST /address_change/{address_change_id}/confirmation/resend`); a new address taken since the
-  start refuses the re-send (`address_change_taken`). **Discard** a change that turns out to be
-  wrong (`DELETE /address_change/{address_change_id}`). A change whose step lapses ends within the
-  hour ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
+- **Re-send** a link in the address tool only while the change waits on the new mailbox, and not
+  once another entry has taken the new address since the start. **Discard** a change there that
+  turns out to be wrong. A change whose step lapses ends within the hour
+  ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
 - **Once a change takes effect**, the person signs in anew on the new address. Where their account
   did not move with it, the account sweep deletes the replaced address's account within the hour
   once nothing else references it ([section 9](#9-checking-that-the-hourly-passes-have-run)).
@@ -601,12 +588,11 @@ registration and grant the address holds, so one sign-in stays whole.
   save stores the address, mails nothing and kills the old link, since a retired referee takes no
   booking to consent for; reactivating them later mints a fresh link and mails it to the corrected
   address.
-- **A contact seat.** Correct it through
-  `fl_backend/app/api/bewerbungen/admin_router.py :: post_kontakt_seat`, which writes the person the
-  seat holds. It mints the fresh link, voids the old one and restarts that seat's deadline, and
-  where one person holds two seats it writes both. A confirmed seat's answer goes with the old
-  entry, and the person is asked again. It refuses a seat an erasure emptied and a decided
-  application, and never reaches a season row.
+- **A contact seat on an application.** Correct it with „Sitz bearbeiten“ on the seat's row of the
+  application's review page, which writes the person the seat holds. It mints the fresh link, voids
+  the old one and restarts that seat's deadline, and where one person holds two seats it writes
+  both. A confirmed seat's answer goes with the old entry, and the person is asked again. It refuses
+  a seat an erasure emptied and a decided application, and never reaches a season row.
 
 **A person asking to change their own address is pointed to their account page.** Every account's
 address changes there, confirmed by the address on file's link and then by the new mailbox's; an
@@ -623,17 +609,12 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. The question names by kind, never by name, the records the entry ends a
-choice on, which are every record the address holds: a finished season's row, a retired club's or
-referee's, a pending registration and a decided application among them. Where it says that nothing
-of it is granted, tell the person so. The entry grants nothing, raises no record's version, asks no
-passkey touch, and stands in the Protokoll as „Widerruf eingetragen“ on each record it moved
-(`fl_backend/app/api/account/services.py :: withdraw_at_address`); only the person can consent
-again, on Konto's „Deine Einträge“, `/account/entries`.
+naming one ticks all three. The entry reaches every record the address holds, and where the page's
+question says that nothing of it is granted, tell the person so. Only the person can consent again,
+on Konto's „Deine Einträge“, `/account/entries`.
 
-**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
-own, whose consents they withdraw themselves on Konto's „Deine Einträge“; and any holding a grant,
-to anyone but the owner.
+**„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
+„Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
 
 - **A mail from another address than the one the records hold**, or written for somebody else, is
   answered by asking the person to write from the address their record holds, or to withdraw on
@@ -653,32 +634,25 @@ seat's own link, not by the person's role; a seat on a team's season row is the 
 
 - **The seat is unanswered and its link still works.** Their own Widerspruch, on the confirmation
   page the link opens, empties the seat at once and tells the Ansprechperson, where one stands, was
-  mailed and is not the person objecting, so the school can name somebody else
-  (`fl_backend/app/api/bewerbungen/public_router.py :: post_confirmation`). Send them the link again
-  rather than erasing for them; the record then says the person refused rather than that an
-  administrator removed them. **A second link to a barred address does not leave**: the hand-out
-  settles it `barred`, and the link the address already holds still opens on its form. Once the
-  school has named a replacement, seat them with „Sitz bearbeiten“ on that seat's row of the
-  application's review page, which sends the new person their own link and restarts that seat's 14
-  days alone: the application goes once any other unconfirmed seat's own day passes, so re-send
-  those too where they need longer. It is acceptable again once every seat has confirmed. An erased
-  seat offers no such control, and refuses a write from a page read before the erasure
-  (`bewerbung_seat_erased`): that application takes only the Absage.
-- **The seat has already answered, or the link is over.** A seat that has confirmed or already
-  contradicted takes no second answer (`bewerbung_seat_already_answered`): a second press on its
-  link ends on the page naming the answer that stands. A link whose deadline has passed or whose
-  application has been decided (`link_expired`) takes none either, and its page shows the link as no
-  longer valid. Neither is something to talk them through. The route is „Löschungen“ like any other.
+  mailed and is not the person objecting, so the school can name somebody else. Send them the link
+  again rather than erasing for them; the record then says the person refused rather than that an
+  administrator removed them. **A second link to a barred address is never mailed**, though the link
+  the address already holds still opens on its form. Once the school has named a replacement, seat
+  them with „Sitz bearbeiten“ on that seat's row of the application's review page, which sends the
+  new person their own link and restarts that seat's 14 days alone: the application goes once any
+  other unconfirmed seat's own day passes, so re-send those too where they need longer. It is
+  acceptable again once every seat has confirmed. An erased seat offers no such control: that
+  application takes only the Absage.
+- **The seat has already answered, or the link is over**, its deadline passed or its application
+  decided. The link takes no answer, and the route is „Löschungen“ like any other.
 - **The application has been decided.** „Löschungen“, as above.
 - **The seat is on a team's season row.** Its person's own link takes their Widerspruch while it is
-  live, and the Widerspruch empties the seat and mails nobody, an administrator having entered them
-  (`docs/glossary.md :: Bestätigung`). A lost link is sent again, and a lapsed one until the hourly
-  pass empties its seat, with „Link senden“ on that seat's row in the team's editor
-  (`fl_backend/app/api/teams/admin_router.py :: resend_kontakt_confirmation`), which replaces the
-  old link whole; an emptied seat is typed in again, which mails its own link. „Link senden“ refuses
-  a row whose season has ended or whose team has left it (`kontakt_row_without_saison`), though a
-  link such a row already holds still takes a Widerspruch. Where no live link is left, or the seat
-  has already answered, the route is „Löschungen“.
+  live, and the Widerspruch empties the seat and mails nobody, an administrator having entered them.
+  A lost link is sent again, and a lapsed one until the hourly pass empties its seat, with „Link
+  senden“ on that seat's row in the team's editor, which replaces the old link whole; an emptied
+  seat is typed in again, which mails its own link. „Link senden“ refuses a row whose season has
+  ended or whose team has left it, though a link such a row already holds still takes a Widerspruch.
+  Where no live link is left, or the seat has already answered, the route is „Löschungen“.
 
 **A pupil's request by mail to come off the website has two answers**, and which one you give is the
 person's to choose:
@@ -712,19 +686,15 @@ they name, is deleted from the league's account there, while Meta keeps what it 
 controller of its own; and an erasure is keyed on an email address, so it clears every record that
 address holds, in every season and every collection. **The erasure takes the address typed, and
 reaches a record only where that record's address folds to the same spelling** once its capitals are
-lowered (`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the
-request came from**, as a withdrawal is entered: a mail from another address than the one the
-records hold, or written for somebody else, is answered by asking the person to write from the
-address their record holds, or to delete their data on Konto after signing in with it, and nobody
-erases for another person. **Read the counts before the final press**: „Löschen“ on
-`/admin/erasures` asks over a count of each kind of record the address holds, the account and its
-passkeys among them, and names nobody
-(`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`); „Eingeteilte
-Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in the dialog that
-the account may stand means pressing „Löschen“ again, which deletes an account left standing. **Type
-the request's date and channel into the required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“,
-and no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched
-to the request by it later.
+lowered. **Erase only for the address the request came from**, as a withdrawal is entered (above),
+or point the person to deleting their data on Konto after signing in with it. **Read the counts
+before the final press**: „Löschen“ on `/admin/erasures` asks over a count of each kind of record
+the address holds, the account and its passkeys among them, and names nobody; „Eingeteilte Spiele“
+above zero is the fixtures that need a new referee afterwards, and a note in the dialog that the
+account may stand means pressing „Löschen“ again, which deletes an account left standing. **Type the
+request's date and channel into the required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“, and
+no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched to
+the request by it later.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -734,13 +704,12 @@ alone, where that address holds a grant and the administrator is not the owner
 person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
 has not confirmed, save that address in the referee editor, which on a row still in service mails
-them a confirmation link first, then erase it; a confirmed row's editor refuses the save
-(`schiedsrichter_address_only_per_change`) and the address tool finds no row by an empty address, so
-rewrite it by hand as [section 9](#9-checking-that-the-hourly-passes-have-run) rewrites a pupil's.
-The page mails the person only where an account went, the deletion notice
-(`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`). **Erasing an administrator's address
-tells every administrator, as a revoke does**: the grant's end goes out with the other changes of
-access, the notice naming no address.
+them a confirmation link first, then erase it; a confirmed row's editor refuses the save and the
+address tool finds no row by an empty address, so rewrite it by hand as
+[section 9](#9-checking-that-the-hourly-passes-have-run) rewrites a pupil's. The page mails the
+person only where an account went, the deletion notice. **Erasing an administrator's address tells
+every administrator, as a revoke does**: the grant's end goes out with the other changes of access,
+the notice naming no address.
 
 **Answer as soon as what you need is gathered, and where it will take longer say so in the first
 reply rather than after it.** Where the answer needs the Datenschutzexperte, the person is told that
@@ -754,7 +723,7 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
 2. **Bar the address at `/admin/ban-list`**, behind the passkey touch, with the reason in your own
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
-   as the new address of a holder's running change, is refused (`ban_list_admin`) until that ends
+   as the new address of a holder's running change, is refused until that ends
    ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
    holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
    schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
