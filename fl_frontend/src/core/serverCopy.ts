@@ -534,6 +534,7 @@ export const SERVER_COPY = catalogue({
      */
     withdrawalNotice: {
       subject: (name: string) => `Widerruf: ${name}`,
+      erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       erased: (name: string) => [{ strong: name }, " hat das Konto gelöscht."] as const,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));

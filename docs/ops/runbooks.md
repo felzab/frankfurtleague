@@ -616,9 +616,9 @@ and take them out of the WhatsApp groups
 record the address holds, and where the page's question says that nothing of it is granted, tell the
 person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
 
-**A mail „Widerruf: …“ to every administrator is acted on as this entry is**, with no entry made: it
-tells of a person's own withdrawal on „Deine Einträge“ or own erasure on Konto, and says what to
-remove.
+**A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator is acted on as this entry is**,
+with no entry made: it tells of a person's own withdrawal on „Deine Einträge“ or own erasure on
+Konto, and says what to remove.
 
 **„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
 „Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
@@ -1738,7 +1738,7 @@ either is an edit merged into `main` through a pull request, then deployed:
 **Nothing in the site reaches WhatsApp, so an organiser stops writing to the person on WhatsApp and
 removes them from every group of the league's WhatsApp community by hand** when:
 
-- a mail „Widerruf: …“ to every administrator names WhatsApp
+- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp
   ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
 - „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
 - „Löschungen“ erases the person (section 5);

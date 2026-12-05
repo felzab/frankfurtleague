@@ -16,7 +16,7 @@ export function buildWithdrawalNoticeEmail({ name, seat, withdrawn, erased }: FL
 
   return {
     audience: "notice",
-    subjectLine: WORDS.subject(name),
+    subjectLine: erased ? WORDS.erasedSubject(name) : WORDS.subject(name),
     origin,
     opensOnNoun: true,
     paragraphs: [[erased ? WORDS.erased(name) : WORDS.lead(name, withdrawn, seat)], [first, ...rest]],
