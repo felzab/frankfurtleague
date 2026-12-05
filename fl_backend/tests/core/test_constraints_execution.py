@@ -218,8 +218,6 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
         valid_documents()[Collection.INVITATIONS],
         valid_document(Collection.INVITATIONS, _id=TEAM_OID, token_hashes=["c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80910000"]),
     ),
-    # Both rows keyed alike: the index refuses on the key alone, and a pair carrying no key at all would pass while
-    # the partial filter matched nothing.
     "uniq_bewerbung_idempotency_key": (
         valid_document(Collection.BEWERBUNGEN, idempotency_key=IDEMPOTENCY_KEY),
         valid_document(Collection.BEWERBUNGEN, _id=TEAM_OID, idempotency_key=IDEMPOTENCY_KEY),

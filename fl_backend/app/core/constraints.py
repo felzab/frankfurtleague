@@ -36,25 +36,8 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
             ["saison_id", "team_id"], name="uniq_invitation_live", unique=True, partialFilterExpression={"revoked_at": {"$type": "null"}}
         ),
     ),
-    # Filtered on `$type`: a missing key indexes as null, so the second keyless submission would collide with the first.
-    (
-        Collection.BEWERBUNGEN,
-        IndexModel(
-            ["idempotency_key"],
-            name="uniq_bewerbung_idempotency_key",
-            unique=True,
-            partialFilterExpression={"idempotency_key": {"$type": "string"}},
-        ),
-    ),
-    (
-        Collection.REGISTRIERUNGEN,
-        IndexModel(
-            ["idempotency_key"],
-            name="uniq_registrierung_idempotency_key",
-            unique=True,
-            partialFilterExpression={"idempotency_key": {"$type": "string"}},
-        ),
-    ),
+    (Collection.BEWERBUNGEN, IndexModel(["idempotency_key"], name="uniq_bewerbung_idempotency_key", unique=True)),
+    (Collection.REGISTRIERUNGEN, IndexModel(["idempotency_key"], name="uniq_registrierung_idempotency_key", unique=True)),
     # Fires where two admissions for one new address race; an equality read carries the `$type` term, or it scans.
     (
         Collection.SPIELER,
