@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · the pre-merge gate — every scope, or the scopes a run names.
+# The pre-merge gate: every scope, or the scopes a run names.
 #
 # Never writes, but `next typegen` rewrites the tracked `fl_frontend/tsconfig.json` when a
 # `compilerOptions` key is absent.
@@ -10,8 +10,8 @@
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
 
-# Each scope is called by a name built at run time and each cleanup by a trap. The linter follows
-# neither call, so it would report them, and every helper they call, as never invoked.
+# The linter follows neither a scope called by a name built at run time nor a cleanup called by a
+# trap, so it would report both, and every helper they call, as never invoked.
 # shellcheck disable=SC2329
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -37,18 +37,15 @@ for scope in "${SCOPES[@]}"; do
   if [[ -n "${RUN[$scope]:-}" ]]; then SELECTED+=("$scope"); fi
 done
 
-# --- several scopes: each its own run of this script, side by side ---------------------------------
+# --- several scopes: each its own run of this script, side by side --------------------------------
 
 # Every scope reads the tree and writes only its own caches, so they run together and the run costs
-# the longest rather than the sum. Each run's row prints as it ends, and its whole output is captured
-# and replayed in the written order once every run has ended.
+# the longest rather than the sum.
 RUNS_DIR=""
-# The runs not yet reaped. A reaped run's group id is free for the system to reuse, so it is never
-# signalled again.
+# The runs not yet reaped, since a reaped run's group id is free for the system to reuse.
 declare -A PID=()
-# Every process a run started, its tools among them, gets the SIGINT a terminal's Ctrl-C hands a lone
-# run: a run's shell signalled alone defers its trap until its tool ends, and the tool hears nothing.
-# Waited on, so no run outlives the gate.
+# Each run's whole process group gets SIGINT, since a run's shell signalled alone defers its trap
+# until its tool ends, and the tool hears nothing.
 stop_runs() {
   local pid
   for pid in "${PID[@]}"; do kill -INT -- "-${pid}" 2>/dev/null || true; done
@@ -61,9 +58,8 @@ if (( ${#SELECTED[@]} > 1 )); then
   RUNS_DIR="$(mktemp -d)"
   # A run's stdout is a file, so it cannot tell a terminal is waiting for its colours.
   if [[ -n "$C_RED" ]]; then export FL_GATE_COLOR=1; else export FL_GATE_COLOR=0; fi
-  # pnpm writes and deletes a probe file in its store's directory, which the format scope's walk can
-  # list and then fail to read; handed its store, pnpm writes none. Where pnpm cannot name it, no store
-  # is handed on, and the format scope's own start-up guard, which asks pnpm to start, gives the verdict.
+  # Handed its store, pnpm writes no probe file in the store's directory, which the format scope's
+  # walk could list and then fail to read.
   store=""
   if [[ -n "${RUN[format]:-}" ]] && store="$(pnpm --dir fl_frontend store path 2>/dev/null)"; then
     export pnpm_config_store_dir="$store"
@@ -71,15 +67,11 @@ if (( ${#SELECTED[@]} > 1 )); then
 
   declare -A SCOPE_OF=() ROW=()
   started="$(_now_ms)"
-  # Job control while the runs start, and only then: each run leads a process group of its own, which
-  # `stop_runs` signals whole, and takes SIGINT and SIGQUIT as a lone run does, where bash would start
-  # it with both ignored and a non-interactive shell can never trap a signal ignored on entry. A
-  # terminal's Ctrl-C reaches this script alone, and its exit hands the signal on through `stop_runs`.
-  # Stdin is the empty file a run had without job control, never the terminal, which a background
-  # group reading it would stop on.
+  # Job control while the runs start, so each leads a process group `stop_runs` signals whole and
+  # can trap SIGINT, which bash would otherwise start it ignoring for good.
   set -m
   for scope in "${SELECTED[@]}"; do
-    # Its count of findings in a file of its own, which the library reads at start-up.
+    # Stdin is never the terminal, which a background group reading it would stop on.
     FL_GATE_FINDINGS_FILE="${RUNS_DIR}/${scope}.findings" "$BASH" "$SELF" "--${scope}" \
       < /dev/null > "${RUNS_DIR}/${scope}.log" 2>&1 &
     PID[$scope]=$!
@@ -100,7 +92,7 @@ if (( ${#SELECTED[@]} > 1 )); then
     wait -n -p reaped || rc=$?
     scope="${SCOPE_OF[$reaped]}"
     unset 'PID[$scope]'
-    # A run that ended before its closing statement left no count, and found nothing it could report.
+    # A run ending before its closing statement left no count and found nothing it could report.
     count=0
     if [[ -s "${RUNS_DIR}/${scope}.findings" ]]; then read -r count < "${RUNS_DIR}/${scope}.findings"; fi
     # The exit contract's classes, any other code a crash.
@@ -118,26 +110,23 @@ fi
 SCOPE="${SELECTED[0]}"
 
 # A command's status read into the exit contract: 0 a pass, 1 what it found, 130 an interrupt, and
-# anything else a tool that never reached a verdict. `--checker` adds the 2 by which a program on the
-# contract, a script of this repository or a checker of ours, says it could not judge its input.
-# `--summary` is for a tool raising an annotation per finding itself under Actions, as Vitest and a
-# script on this library do: what is said then sums them. `--pytest` raises those annotations for
-# pytest, one per case its summary names (`annotate_cases`).
+# anything else a tool that never reached a verdict. `--checker` adds the 2 by which a program on
+# the contract, a script of this repository or a checker of ours, says it could not judge its input.
+# `--summary` serves a tool raising its own annotation per finding under Actions, and `--pytest`
+# raises them for pytest.
 check() { # [--checker] [--summary | --pytest] $1 what to say on a finding · the command
   local said rc=0 command
   local -a flags=()
   while [[ "$1" == --checker || "$1" == --summary || "$1" == --pytest ]]; do flags+=("$1"); shift; done
   said="$1"; shift
-  # Joined on spaces here: `$*` joins on the repository's IFS, a newline, and a crash would print the
-  # command one word to a line.
+  # Joined on spaces, since `$*` joins on the repository's IFS, a newline.
   printf -v command '%s ' "$@"
   quietly "$@" || rc=$?
   verdict "${flags[@]}" "$said" "$rc" "${BASH_LINENO[0]}" "${command% }"
 }
 
-# pnpm answers 1 for a registry it could not reach, an offline run without the metadata it needs and a
-# registry answering an HTTP error alike, each of which judged nothing, and its error reference
-# (https://pnpm.io/errors) says the code, never the message, is what a script matches on.
+# pnpm answers 1 for a registry it could not reach, which judged nothing, and its error reference
+# (https://pnpm.io/errors) says a script matches the code, never the message.
 PNPM_UNREACHED='ERR_PNPM_(META_FETCH_FAIL|NO_OFFLINE_META|FETCH_[0-9]+)'
 
 # `check`'s reading of a status the command has already answered, its output in `QUIETLY_OUTPUT`.
@@ -167,9 +156,8 @@ change. Its own reason is above."
   on_error "$2" "$3" "$4"
 }
 
-# pytest's short summary gives each case that failed or errored a line of its own, `FAILED <case>` or
-# `ERROR <case>` and any reason after it, at the end of a log the step's fold hides: each becomes an
-# annotation through `_annotate`, so the run page names the case. Answers 1 where no line names one.
+# Each `FAILED` or `ERROR` line of pytest's short summary becomes an annotation, since it stands at
+# the end of a log the step's fold hides.
 annotate_cases() {
   local line found=1
   while IFS= read -r line; do
@@ -188,17 +176,14 @@ in_dir() { # $1 the directory · the command
   ( cd -- "$dir" || exit 3; "$@" )
 }
 
-# ruff's lint, then its formatter in check mode, over the paths named from inside `$1`.
 ruff_both() { # $1 the directory · the paths
   local dir="$1"
   shift
   ( cd -- "$dir" || exit 3; "$PY" -m ruff check "$@" && "$PY" -m ruff format --check "$@" )
 }
 
-# A command run beside others, its output kept in `$1.log` and its status, with the milliseconds it
-# took, in `$1.status`. Bash starts an `&` command of a script with SIGINT and SIGQUIT ignored,
-# which would leave a step running past a Ctrl-C, so both are reset. Called in a subshell, so the
-# reset never reaches the scope's own shell.
+# Bash starts a script's `&` command with SIGINT and SIGQUIT ignored, which would leave a step
+# running past a Ctrl-C, so both are reset.
 run_beside() { # $1 where its files go · the command
   local at="$1" t0 rc=0
   shift
@@ -208,15 +193,13 @@ run_beside() { # $1 where its files go · the command
   printf '%s %s\n' "$rc" "$(( $(_now_ms) - t0 ))" > "${at}.status"
 }
 
-# A command `run_beside` ran, read under the open step as `check` reads its own: its output where
-# it failed, or under `--verbose` whole, since two steps streaming at once would interleave. The
-# step's time is the command's own rather than the moment its step was printed.
+# A command `run_beside` ran, its output printed only once it has ended, since two steps streaming
+# at once would interleave.
 beside_verdict() { # $1 its files · [--checker] [--summary | --pytest] $2 what to say on a finding · $3 the command, as a crash names it
   local at="$1" rc=3 ms=0
   local -a said=()
   shift
-  # A command that left no status ended before it could write one, which reads as a crash.
-  # Split on the space `run_beside` writes, which the repository's IFS leaves out.
+  # No status reads as a crash, and the split is on a space, which the repository's IFS leaves out.
   if [[ -f "${at}.status" ]]; then IFS=' ' read -r rc ms < "${at}.status"; fi
   QUIETLY_OUTPUT=""
   if [[ -f "${at}.log" ]]; then QUIETLY_OUTPUT="$(<"${at}.log")"; fi
@@ -225,10 +208,8 @@ beside_verdict() { # $1 its files · [--checker] [--summary | --pytest] $2 what 
   verdict "${@:1:$#-1}" "$rc" "${BASH_LINENO[0]}" "${!#}"
 }
 
-# A stalled case's stack is dumped inside every CI job's timeout. Each suite's own configuration says
-# how its cases spread over the workers. Under pytest-xdist a test module that does not collect is a
-# failure, where pytest alone answers it with its interrupt's 2. Each `--maxprocesses` below is its
-# suite's optimum on 16 cores.
+# A stalled case's stack is dumped inside every CI job's timeout, and each `--maxprocesses` below is
+# its suite's optimum on 16 cores.
 PYTEST_SPREAD=(-n auto -o faulthandler_timeout=180)
 
 case "$SCOPE" in
@@ -248,7 +229,7 @@ case "$SCOPE" in
     if [[ -z "${GITHUB_ACTIONS:-}" ]]; then require_synced_venv; fi ;;
 esac
 
-# --- scripts ---------------------------------------------------------------------------------------
+# --- scripts --------------------------------------------------------------------------------------
 
 scope_scripts() {
   section scripts
@@ -273,11 +254,9 @@ scope_scripts() {
   return 0
 }
 
-# --- docs ------------------------------------------------------------------------------------------
+# --- docs -----------------------------------------------------------------------------------------
 
-# Offline, every link and fragment inside the repository, through the pinned image with no network;
-# links leaving it are no part of this gate. lychee answers 2 for a broken link and 1 for its own
-# failure (its README, "Exit codes").
+# lychee answers 2 for a broken link and 1 for its own failure (its README, "Exit codes").
 check_links() { # $1 the image · $2 the checkout as a mount source
   local rc=0
   MSYS_NO_PATHCONV=1 docker run --rm --network none -v "${2}:/input:ro" -w /input \
@@ -299,7 +278,7 @@ scope_docs() {
   return 0
 }
 
-# --- backend ---------------------------------------------------------------------------------------
+# --- backend --------------------------------------------------------------------------------------
 
 scope_backend() {
   section backend
@@ -324,7 +303,7 @@ scope_backend() {
   return 0
 }
 
-# --- format ----------------------------------------------------------------------------------------
+# --- format ---------------------------------------------------------------------------------------
 
 # Its own scope: prettier governs markdown, YAML and the compose files too.
 scope_format() {
@@ -349,8 +328,8 @@ scope_format() {
   return 0
 }
 
-# The empty tree against the working tree: every tracked file is read whole, and a shallow clone
-# needs no history for it. With --check, git answers 2 for what it found.
+# Against the empty tree, so every tracked file is read whole and a shallow clone needs no history,
+# and with `--check` git answers 2 for what it found.
 diff_check() {
   local empty rc=0
   empty="$(git hash-object -t tree /dev/null)" || return 3
@@ -359,12 +338,8 @@ diff_check() {
   return "$rc"
 }
 
-# Every tracked text file, for the zero-width, bidirectional and line-separator characters that hide
-# or reorder what a reviewer reads (CVE-2021-42574), the Arabic letter mark U+061C the one
-# bidirectional mark outside U+2000's block, and the other invisible ones the address fixtures type:
-# the soft hyphen U+00AD, U+180E, the word joiner U+2060 and U+FEFF. Those fixtures write each as an
-# escape. A UTF-8 locale, which `-P` needs to read a code point past U+00FF. git grep answers 0 for a
-# match, which is what it found, and 1 for none.
+# The characters that hide or reorder what a reviewer reads (CVE-2021-42574), and the invisible ones
+# the address fixtures write as escapes, where git grep's 0 is a match found.
 invisible_check() {
   local rc=0
   LC_ALL=C.UTF-8 git grep -I -n -P \
@@ -377,7 +352,7 @@ invisible_check() {
   return "$rc"
 }
 
-# --- frontend-units --------------------------------------------------------------------------------
+# --- frontend-units -------------------------------------------------------------------------------
 
 scope_frontend_units() {
   section frontend-units
@@ -387,12 +362,10 @@ scope_frontend_units() {
   return 0
 }
 
-# --- frontend --------------------------------------------------------------------------------------
+# --- frontend -------------------------------------------------------------------------------------
 
-# tsc answers 2 for the errors it found where it wrote its build information and 1 where that was
-# current already, and 1 too where it stopped before there was a program to check, as Node does for an
-# uncaught exception. So its words decide: an error at a file's line and column is a finding, and a
-# failure naming none is no verdict on the change.
+# tsc answers 1 or 2 for errors found and 1 for a crash before any program, so its words decide,
+# an error at a file's line and column being a finding.
 typecheck() {
   local rc=0 out
   out="$(in_dir fl_frontend pnpm typecheck:only 2>&1)" || rc=$?
@@ -407,9 +380,8 @@ typecheck() {
 # Global, for the EXIT trap, which runs after the scope has returned.
 FRONTEND_STEPS=""
 
-# Every step but typegen reads the tree and writes nothing another step reads, so
-# those run side by side, each into its own capture, and report in the written order once all have
-# ended.
+# Every step but typegen writes nothing another step reads, so the rest run side by side and report
+# in the written order once all have ended.
 scope_frontend() {
   section frontend
   trap 'rm -rf ${FRONTEND_STEPS:+"$FRONTEND_STEPS"}' EXIT
@@ -436,7 +408,7 @@ scope_frontend() {
     ( run_beside "${at}/knip-prod" in_dir fl_frontend pnpm knip:prod ) &
     running+=("$!")
   fi
-  # Every step ended before the first verdict, since a crash's verdict ends the scope where it stands.
+  # Every step ends before the first verdict, since a crash's verdict ends the scope where it is.
   for pid in "${running[@]}"; do wait "$pid" || true; done
 
   # A frozen install, the image's offline one among them, accepts a peer outside the range a package
@@ -477,22 +449,19 @@ or name production code knip cannot see in fl_frontend/knip.production.json." \
   return 0
 }
 
-# --- ops -------------------------------------------------------------------------------------------
+# --- ops ------------------------------------------------------------------------------------------
 
 OPS_SCRATCH=""
 cleanup_ops() { if [[ -n "$OPS_SCRATCH" ]]; then rm -rf "$OPS_SCRATCH" || true; fi; }
 
-# The release is the backend lockfile's, from its dev group. Its wheel installs the
-# program alone, with no module `-m` could run, so it runs from beside the interpreter.
-# zizmor answers 11 to 14 for findings by their highest severity, and 1 for an error during the audit
-# (its usage page, "Exit codes").
+# zizmor's wheel installs no module `-m` could run, and zizmor answers 11 to 14 for findings by
+# their highest severity and 1 for an error during the audit (its usage page, "Exit codes").
 run_zizmor() {
   local bin="${PY%/*}/zizmor" rc=0
   local -a network=(--offline)
   [[ -x "$bin" ]] || bin="${PY%/*}/zizmor.exe"
-  # Online under Actions alone, with the job's read-only token, where the audits reading GitHub's API
-  # run: an action pinned to a commit gets no Dependabot alert, so `known-vulnerable-actions` is what
-  # names one. Offline everywhere else, or a token in a person's environment turns those audits on.
+  # Online under Actions alone, where `known-vulnerable-actions` names an action pinned to a commit,
+  # which gets no Dependabot alert, and offline elsewhere, where a person's token would turn it on.
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then network=(); fi
   # `--strict-collection`, or a malformed `.github/dependabot.yml` is a warning it exits 0 on.
   "$bin" "${network[@]}" --strict-collection --persona regular . || rc=$?
@@ -541,23 +510,18 @@ files under nginx/ decide it." "$PY" -m pytest scripts/checks/edge_test.py \
   return 0
 }
 
-# --- db --------------------------------------------------------------------------------------------
+# --- db -------------------------------------------------------------------------------------------
 
 CONTRACT_PATHS=(fl_backend/openapi.json fl_frontend/src/core/generated)
-# Beside the tree, never in it, since the other scopes read the committed files while this check
-# runs; inside the repository, so Orval's Prettier pass finds the repository's config.
+# Outside the committed folders, which other scopes read while this check runs, yet inside the
+# repository, so Orval's Prettier pass finds the repository's config.
 CONTRACT_SCRATCH=.tmp-contract
 
-# The published document regenerated from the routes and models, the client regenerated from that,
-# both into the scratch folder, and each compared with the tree's: a route, a model or a docstring the
-# committed files do not hold is a finding. An untracked file in the tree's folders is one a
-# generation added and nobody committed, which the comparison alone would pass. A generator that fails,
-# or exits 0 having written nothing, reaches no verdict, and neither does a comparison git could not
-# make. Orval answers 1 for a warning under `--fail-on-warnings` and for its own failure alike. Run
-# beside the db tiers, where bash suspends `set -e`, so every step's failure is returned explicitly.
+# An untracked file in the committed folders is one a generation added and nobody committed, and a
+# generator that fails or writes nothing reaches no verdict, save Orval, whose 1 stands for a
+# warning under `--fail-on-warnings` and its own failure alike.
 contract_check() {
   local rc=0 untracked i diff
-  # Each committed path beside the one regenerated into the scratch folder.
   local -a compared=(fl_backend/openapi.json "${CONTRACT_SCRATCH}/openapi.json"
     fl_frontend/src/core/generated "${CONTRACT_SCRATCH}/generated")
   rm -rf "$CONTRACT_SCRATCH" || return 3
@@ -620,16 +584,14 @@ own message above says which." "pnpm run test:db" \
   return 0
 }
 
-# --- images ----------------------------------------------------------------------------------------
+# --- images ---------------------------------------------------------------------------------------
 
-# Global, for the EXIT trap, which runs after the scope has returned. The default carries this run's
-# pid, so the images a local run removes on the way out are its own.
+# Global, for the EXIT trap, and carrying this run's pid, so a local run removes its own images.
 IMAGES_TAG="${VERIFY_TAG:-frankfurtleague-verify-$$}"
 cleanup_images() { docker image rm -f "${IMAGES_TAG}:frontend" "${IMAGES_TAG}:backend" >/dev/null 2>&1 || true; }
 
-# Both in one bake of the definition CI builds, so each target's context, Dockerfile and arguments are
-# `docker-bake.hcl`'s alone. Only where they land is this run's: loaded into the local image store
-# under this run's tag through `--set`, where CI writes the tarballs its publish pushes.
+# One bake of the definition CI builds, so each target's context, Dockerfile and arguments are
+# `docker-bake.hcl`'s alone, and only where the images land is this run's.
 build_images() {
   require_buildx
   check "The images failed to build — the failure the frontend scope cannot see. Docker's own output above names the target." \
@@ -638,8 +600,8 @@ build_images() {
     frontend backend || finish
 }
 
-# What a successful build does not prove, asked of each image. In CI the workflow builds both in one
-# bake through `docker/bake-action` and hands them over by `VERIFY_TAG`.
+# What a successful build does not prove, asked of each image, which under CI the workflow has built
+# and names by `VERIFY_TAG`.
 scope_images() {
   section images
   if [[ -z "${VERIFY_IMAGES_BUILT:-}" ]]; then
