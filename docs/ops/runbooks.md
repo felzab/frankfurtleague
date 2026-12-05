@@ -1739,7 +1739,10 @@ removes them from every group of the league's WhatsApp community by hand** when:
   ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
 - „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
 - „Löschungen“ erases the person (section 5);
-- a team's contacts editor replaces or empties their seat;
+- a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
+  WhatsApp;
 - a season's contact seats are cleared, by the first hourly pass after the activation that ends the
   season following theirs. Before that activation, read the seats of the season before the one it
-  ends, and remove each person there who holds no seat in a later season.
+  ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed;
+- an application's seat ends, unless another seat of theirs allows WhatsApp: the application is
+  declined, lapses or is deleted, or „Sitz bearbeiten“ replaces them.
