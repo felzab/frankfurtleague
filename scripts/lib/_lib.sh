@@ -1,38 +1,30 @@
 #!/usr/bin/env bash
-# Sourced, never run directly.
-# Sourcing applies strict mode and installs the ERR, INT, TERM and HUP traps.
 
-# `-E`: without errtrace the ERR trap is not inherited by a function, so a command failing inside
-# one never reaches `on_error`. It exits with its own status — 1, which the exit contract spells
-# "findings" — rather than the crash floor of 3.
+# Without `-E` a function inherits no ERR trap, so a command failing inside one exits with its own
+# status, 1 among them, which the exit contract reads as findings rather than a crash.
 set -Eeuo pipefail
-# So a name holding a space stays one word. A list joined by `${list[*]}` is then joined with a newline,
-# so test whether it holds a name by walking the list, never by matching the joined string.
+# A name holding a space stays one word, and `${list[*]}` joins on a newline, so a test for a name
+# walks the list rather than matching the joined string.
 IFS=$'\n\t'
 
-# Until the ERR trap below is installed, a failing step here would exit with its own status, 1 among
-# them, which the exit contract spells findings: each step's failure is the crash it is, spelled out.
-
-# Two levels: this file sits in `scripts/lib/`, so one `..` would root every script at
-# `scripts/` and leave every relative path inside them one directory short.
+# Until the ERR trap is installed, each step here exits 3 itself, since its own status could be 1,
+# which the exit contract reads as findings.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || exit 3
 
-# Resolved before the `cd`, as `--help` reads a script's header off it; `${x-default}` survives `set -u` on an
-# absent element, and each assignment holds one substitution, since it answers the status of its last alone.
+# Resolved before the `cd` below, since `--help` reads the calling script's header off this path.
 _caller="${BASH_SOURCE[1]-${BASH_SOURCE[0]-$0}}"
 _caller_dir="$(cd "$(dirname "$_caller")" && pwd)" || exit 3
 SELF="${_caller_dir}/${_caller##*/}"
 unset _caller _caller_dir
 
-# `BASH_SOURCE` keeps a path as it was given, so a relative one names a file from here: every script
-# and this file are entered before the `cd` below, and a file sourced after it takes an absolute path.
+# The ERR trap reads a relative `BASH_SOURCE` path from here, as bash keeps a path as given.
 _STARTED_IN="$PWD"
 cd "$REPO_ROOT" || exit 3
 
-# --- Output ----------------------------------------------------------------------------------------
+# --- Output ---------------------------------------------------------------------------------------
 
-# `FL_GATE_COLOR`, never an exported `NO_COLOR` or `FORCE_COLOR`, which prettier and pnpm read too: a
-# scope run beside others writes to a file, so `[[ -t 1 ]]` cannot answer. `FORCE_COLOR=0` is off.
+# A scope run beside others writes to a file, where `-t 1` cannot answer, so the runner sets
+# `FL_GATE_COLOR`, which prettier and pnpm do not read as they read `NO_COLOR` and `FORCE_COLOR`.
 if [[ -n "${FL_GATE_COLOR:-}" ]]; then
   if [[ "$FL_GATE_COLOR" == "1" ]]; then _colour=1; else _colour=0; fi
 elif [[ -n "${NO_COLOR:-}" || "${FORCE_COLOR:-}" == "0" ]]; then
@@ -50,9 +42,9 @@ else
 fi
 unset _colour
 
-# --- Run state ---------------------------------------------------------------------------------------
+# --- Run state ------------------------------------------------------------------------------------
 
-# The chrome sleeps until `section` is called: a script speaking only the verbs prints plainly.
+# The chrome stays off until `section`, so a script speaking only the verbs prints plainly.
 _CHROME=0
 _SECTION_NAMES=(); _SECTION_RANKS=(); _SECTION_MS=(); _SECTION_FINDINGS=(); _SECTION_ADVISORIES=()
 _SECTION_OPEN=-1
@@ -62,29 +54,27 @@ _STEP_LABEL=""
 _ENDED=0
 _ROWS_ENDED=0
 
-# Where a scope the gate runs beside others leaves its count of findings for the runner's table. Read
-# once and unset, so no script this run starts can write over it.
+# Unset once read, so no script this run starts can write over the count the runner's table reads.
 _FINDINGS_FILE="${FL_GATE_FINDINGS_FILE:-}"
 unset FL_GATE_FINDINGS_FILE
 
-# Run-wide, not per section: a finding before the first `section` has no row, and summing rows
-# alone would close a run green over it. Advisories count apart, never failing a run.
+# Run-wide, since a finding before the first `section` has no row, and summing rows alone would
+# close a run green over it.
 _RUN_FINDINGS=0
 _RUN_ADVISORIES=0
-# What the rows of units run as processes of their own counted, for the closing count alone.
+# The findings of rows run as processes of their own, for the closing count alone.
 _ROW_FINDINGS=0
 
 VERBOSE="${VERBOSE:-0}"
 
-# A verdict may only make a row worse. `failed` outranks `refused`: where a section produced both,
-# the definite verdict is the actionable one. A crash and an interrupt end the run where they happen.
+# A verdict only makes a row worse, and `failed` outranks `refused`, since where a section produced
+# both the definite verdict is the one to act on.
 _RANK_LABELS=("no verdict" "pass" "advisory" "refused" "failed" "crashed" "interrupted")
-# The rank each class of the exit contract gives a row, an index of `_RANK_LABELS`: the verbs raise
-# their own row by it, and a run of several scopes ranks each scope's exit code by it.
+# The rank, as an index of `_RANK_LABELS`, that each exit code of the contract gives a row.
 declare -grA RANK_OF_CLASS=([0]=1 [1]=4 [2]=3 [3]=5 [130]=6)
 _RANK_ADVISORY=2
 
-# Bash's own clock, not `date`: a process spawn per step is the expensive part on Windows.
+# Bash's own clock rather than `date`, since a process spawned per step is slow on Windows.
 _now_ms() {
   local t="$EPOCHREALTIME"
   # The separator is the locale's, and `10#` stops a leading zero being read as octal.
@@ -108,7 +98,7 @@ verbose() { (( VERBOSE )); }
 
 _RUN_T0="$(_now_ms)"
 
-# Tags arrive pre-padded because printf's %4s pads by BYTES and mis-pads the multibyte tags.
+# Tags arrive padded, since printf's `%4s` pads by bytes and mis-pads the multibyte tags.
 _emit() {
   local colour="$1" tag="$2" first=1 line
   shift 2
@@ -137,8 +127,7 @@ _annotate() {
   printf '::error::%s\n' "${message//$'\n'/ }"
 }
 
-# `die` without the exit, for a script collecting every finding before it reports. It closes the
-# step: a later verdict carries no duration. `--summary` first: the line sums findings annotated above.
+# `die` without the exit, where `--summary` first marks a line summing findings annotated above.
 fail() {
   local s; s="$(_step_suffix)"
   if [[ "${1-}" == --summary ]]; then shift; else _annotate "$*"; fi
@@ -165,8 +154,8 @@ step() {
   printf '\n%s==> %s%s\n' "$C_BOLD" "$*" "$C_RESET"
 }
 
-# Under a section every step carries its duration, since a total no line itemises is one nobody can
-# act on; the section's row is a wall clock, which its steps sum to only while they run in order.
+# Under a section every step carries its duration, since a total no line itemises is one nobody
+# can act on.
 ok() {
   local suffix
   suffix="$(_step_suffix)"
@@ -175,29 +164,29 @@ ok() {
   _STEP_MS0=""
 }
 
-# Six spaces, the continuation indent every verb's later lines take. Read line by line in bash, so the
-# verb has no command of its own to fail: it runs in the middle of every other verdict.
+# Read line by line in bash, so this verb, which runs inside every other verdict, has no command of
+# its own to fail.
 detail() {
   local line
   if (( $# )); then printf '      %s\n' "$@"; return 0; fi
   while IFS= read -r line || [[ -n "$line" ]]; do printf '      %s\n' "$line"; done
 }
 
-# Readable because a caller grades a failure by the tool's own words, and re-running the tool to
-# read them back would pay for the gate's slowest steps twice.
+# Kept, since a caller grades a failure by the tool's own words, and running the tool again to read
+# them would pay for the gate's slowest steps twice.
 QUIETLY_OUTPUT=""
 # The streaming arm's copy while its command runs, so an interrupt can reclaim it.
 _QUIETLY_CAPTURE=""
 
-# Run as a condition or beside `||`, where bash suspends `set -e` and the ERR trap for every command in
-# it, so each step of its own that can fail says so through `crash`.
+# Run as a condition or beside `||`, where bash suspends `set -e` and the ERR trap for every command
+# in it, so each step of its own that can fail says so through `crash`.
 quietly() { # the command
   local out rc=0
   local -a piped=() said=()
   QUIETLY_OUTPUT=""
   if (( VERBOSE )); then
-    # Kept as well as streamed, or a caller grading by the output grades this form differently. A
-    # file rather than `/dev/fd/1`, which Linux reopens: a redirected log would lose its start.
+    # Kept in a file as well as streamed, since a caller grades this form by its output too, and
+    # `/dev/fd/1`, which Linux reopens, would cut the start off a redirected log.
     _QUIETLY_CAPTURE="$(mktemp)" || crash "mktemp could not make the file a command's output is kept in"
     # `PIPESTATUS`, not the pipeline's status, which is `tee`'s without `pipefail`.
     { "$@" 2>&1 | tee "$_QUIETLY_CAPTURE"; piped=("${PIPESTATUS[@]}"); } || :
@@ -222,7 +211,7 @@ usage() {
   exit 0
 }
 
-# --- Sections ----------------------------------------------------------------------------------------
+# --- Sections -------------------------------------------------------------------------------------
 
 # The bookkeeping helpers return 0 whatever they decided: a verb's status is the caller's control
 # flow, and "nothing to record" answered with 1 would trip `set -e` at the call site.
@@ -249,8 +238,8 @@ _record_advisory() {
   _escalate "$_RANK_ADVISORY"
 }
 
-# Empty once the open step is closed, as one verdict per step keeps the closing table's sums honest,
-# and outside a section only for a step long enough to notice, where a quick one would print a zero.
+# Empty once the open step is closed, since one verdict per step keeps the closing table's sums
+# honest.
 _step_suffix() {
   local ms
   if [[ -z "$_STEP_MS0" ]]; then return 0; fi
@@ -262,8 +251,7 @@ _step_suffix() {
 
 # Opens a phase group, closing the one before it, and one fold in the Actions log.
 section() {
-  # `IFS` is $'\n\t' repo-wide, so an unlocalised `$*` joins a two-word name with a newline. Not
-  # localised in `_emit`, whose newline-joining is what gives every verb its multi-line message.
+  # Localised, since the repository's `IFS` would join a two-word name with a newline.
   local IFS=' '
   local name="$*" pad
   end_section
@@ -272,7 +260,7 @@ section() {
   _SECTION_FINDINGS+=(0); _SECTION_ADVISORIES+=(0)
   _SECTION_OPEN=$(( ${#_SECTION_NAMES[@]} - 1 ))
   _SECTION_T0="$(_now_ms)"
-  # A fold and no annotation: each finding carries its own (`_annotate`), and the table only sums them.
+  # A fold and no annotation, since each finding carries its own and the table only sums them.
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
     printf '::group::%s\n' "$name"
   else
@@ -325,17 +313,18 @@ _summary_table() {
   for (( i = 0; i < count; i++ )); do _table_row "$i"; done
 }
 
-# A row of the closing table for a unit run as a process of its own, such as a scope run beside
-# others. It starts with no verdict, so a unit that never reports one closes the run as a finding.
+# A closing-table row for a unit run as a process of its own, starting with no verdict so that a
+# unit which never reports one closes the run as a finding.
 add_row() {
   local IFS=' '
   _SECTION_NAMES+=("$*"); _SECTION_RANKS+=(0); _SECTION_MS+=(0)
   _SECTION_FINDINGS+=(0); _SECTION_ADVISORIES+=(0)
 }
 
-# A row's verdict, printed as a line of the table the moment it arrives, the header before the first.
-# The rank alone decides how the run ends; the findings fill the row's column and the closing count,
-# never this run's own total, so a unit that counted a finding and then refused stays a refusal.
+# A row's verdict, printed as a line of the table the moment it arrives, the header before the
+# first. The rank alone decides how the run ends; the findings fill the row's column and the closing
+# count, never this run's own total, so a unit that counted a finding and then refused stays a
+# refusal.
 end_row() { # $1 the row's index · $2 its rank · $3 its milliseconds · $4 its findings
   _SECTION_RANKS[$1]=$2; _SECTION_MS[$1]=$3; _SECTION_FINDINGS[$1]=$4
   _ROW_FINDINGS=$(( _ROW_FINDINGS + $4 ))
@@ -384,15 +373,15 @@ none is a verdict on the change (exit 130)." >&2 ;;
   return 0
 }
 
-# Exits rather than returning, since a script carrying on past its closing statement prints a second
-# one; the sentence and `--what` reach the green statement alone, `--what` in place of the section count.
+# Exits rather than returning, since a script carrying on past its closing statement prints a
+# second one.
 finish() { # [--what <what ran>] · a sentence for the green statement
   local i count what="" failed=0 refused=0 crashed=0 interrupted=0
   if [[ "${1-}" == --what ]]; then what="$2"; shift 2; fi
   end_section
   count="${#_SECTION_NAMES[@]}"
-  # A section closing with no verdict is a caller defect: green would print "no findings" beside a
-  # row reading `no verdict`. `fail`, not `warn` — a section proving nothing must not pass.
+  # A section closing with no verdict fails, since green would print "no findings" beside a row
+  # that proves nothing.
   for (( i = 0; i < count; i++ )); do
     if (( _SECTION_RANKS[i] == 0 )); then
       fail "section '${_SECTION_NAMES[i]}' closed with no verdict — nothing in it proves anything"
@@ -403,7 +392,7 @@ finish() { # [--what <what ran>] · a sentence for the green statement
     if (( _SECTION_RANKS[i] == RANK_OF_CLASS[3] )); then crashed=1; fi
     if (( _SECTION_RANKS[i] == RANK_OF_CLASS[130] )); then interrupted=1; fi
   done
-  # First, as an interrupt ends a run of this process whatever it had recorded: the run is not whole.
+  # First, since an interrupted run is not whole, whatever it had recorded.
   if (( interrupted )); then _closing interrupted; exit 130; fi
   if (( _RUN_FINDINGS > 0 || failed )); then _closing findings; exit 1; fi
   if (( refused )); then _closing refused; exit 2; fi
@@ -438,9 +427,8 @@ crash() { # $1 the sentence
   on_error 3 "${BASH_LINENO[0]}" "$1"
 }
 
-# `set -e` otherwise exits in silence. A library helper passes $4, the file its line is in, read off
-# `BASH_SOURCE` at that line's frame: its caller may be a sourced file rather than the script.
-# `--summary` first, as `fail`'s: the crash is a script's that annotated its own.
+# Names the line `set -e` would exit over in silence, with `$4` the file it is in where that is a
+# sourced file rather than the script.
 on_error() {
   local summary=0
   if [[ "${1-}" == --summary ]]; then summary=1; shift; fi
@@ -466,8 +454,8 @@ exit status ${rc}" >&2
 
 _on_err_trap() { # $1 status, $2 line, $3 `$BASH_COMMAND`, $4 the file the line belongs to
   local text
-  # The file's own whole command, since inside another trap `$BASH_COMMAND` holds the one that trap
-  # interrupted and `$LINENO` one physical line of a continued one; here, as `on_error`'s callers pass one.
+  # The file's own whole command, since inside another trap `$BASH_COMMAND` holds the one it
+  # interrupted, and `$LINENO` names one physical line of a continued command.
   text="$(
     # Read from where a relative `$4` was given rather than joined to that directory: under Git
     # Bash an absolute path may open with a drive letter, which a test for a leading slash misses.
@@ -509,10 +497,10 @@ on_interrupt() {
 }
 trap on_interrupt INT TERM HUP
 
-# A program on the exit contract, a script of this repository or a checker of ours, run and its ending taken as
-# this run's: 0 returns, 1 ends the run as findings on the sentence `$1`, 2 as a refusal on `$2`, 130 as an
-# interrupt and any other status as a crash. `--summary` first, as `fail`'s, for a script on this library, which
-# raised its own annotations above.
+# A program on the exit contract, a script of this repository or a checker of ours, run and its
+# ending taken as this run's: 0 returns, 1 ends the run as findings on the sentence `$1`, 2 as a
+# refusal on `$2`, 130 as an interrupt and any other status as a crash. `--summary` first, as
+# `fail`'s, for a script on this library, which raised its own annotations above.
 run_contract() { # [--summary] $1 the finding's sentence · $2 the refusal's · the command
   local rc=0 command
   local -a summary=()
@@ -531,7 +519,7 @@ run_contract() { # [--summary] $1 the finding's sentence · $2 the refusal's · 
   esac
 }
 
-# --- Guards ----------------------------------------------------------------------------------------
+# --- Guards ---------------------------------------------------------------------------------------
 
 # Each asks one question of the machine, and ends through `refuse` whatever status answered it: a
 # missing daemon or plugin, a wrong platform, an absent directory or an install that does not answer
@@ -546,8 +534,8 @@ Start Docker Desktop (Windows) or 'sudo systemctl start docker' (Linux),
 wait until it reports running, then try again."
 }
 
-# Compose and Buildx are CLI plugins an answering engine does not prove, without which a compose file reads
-# as unparsable or the bake as failed; each prints its release, since nothing here pins the one a row read.
+# Compose and Buildx are plugins of the Docker CLI, which an engine that answers does not prove
+# installed.
 require_compose() {
   local release
   release="$(docker compose version --short 2>/dev/null)" \
@@ -594,7 +582,7 @@ See scripts/README.md for which script belongs to which environment."
 require_dir()  { [[ -d "$1" ]] || refuse "Missing required directory: $1${2:+
 $2}"; }
 
-# --- Paths and images --------------------------------------------------------------------------------
+# --- Paths and images -----------------------------------------------------------------------------
 
 # Returns 1 rather than dying, since every caller reads it through `$( )`, where a `die` exits the
 # subshell alone and the ERR trap prints a stack block over the message.
@@ -607,15 +595,15 @@ venv_python() {
   fi
 }
 
-# A `docker run -v` source in Windows' spelling under Git Bash, which mounts %TEMP% at /tmp, so a `/tmp/...`
-# spelling binds an engine directory; Git Bash is told by having `cygpath`, never by cygpath failing.
+# A `docker run -v` source in Windows' spelling under Git Bash, since it mounts %TEMP% at /tmp, and
+# a source spelled `/tmp/...` would bind an unrelated directory of the engine's.
 mount_source() { # [$1 the path]
   local path="${1:-$REPO_ROOT}"
   if command -v cygpath > /dev/null; then cygpath -w "$path"; else printf '%s' "$path"; fi
 }
 
-# A linter's image, off the tools file's `FROM` line its stage marks, which Dependabot moves, answering 1
-# unless one line matches; read by bash, so a caller's condition never reads a command's failure as that.
+# A linter's image, read off the tools file's `FROM` line, since Dependabot moves that line and no
+# image typed into a shell string.
 TOOLS_FILE="scripts/gate/tools.Dockerfile"
 tool_image() { # $1 the stage naming the tool
   local line image="" found=0
@@ -630,17 +618,17 @@ tool_image() { # $1 the stage naming the tool
   printf '%s' "$image"
 }
 
-# --- The rendered compose models ----------------------------------------------------------------------
+# --- The rendered compose models ------------------------------------------------------------------
 
-# One staging for every reader of the rendered models, so a change to the files compose reads reaches
-# each. `$1` is an empty scratch directory.
+# One staging for every reader of the rendered models, so a change to the files compose reads
+# reaches each.
 stage_compose_models() {
   mkdir -p "$1"
   cp docker-compose.yml docker-compose.local.yml docker-compose.e2e.yml "$1/"
 }
 
-# Writes `$1/$2.json` for `production`, `local` or `e2e`, each override merged over the files beneath it,
-# through `--output`, which keeps a text-mode stream off the model; answers 1 where they do not parse or merge.
+# Answers 1 where the files do not parse or merge, and writes through `--output`, which keeps a
+# text-mode stream off the model.
 render_compose_model() {
   # The base file names both images by the tag a deploy pins and refuses to parse without one, and a
   # rendered model runs no image, so any word stands in.
@@ -657,10 +645,10 @@ render_compose_model() {
   esac
 }
 
-# --- What a successful build does not prove ------------------------------------------------------------
+# --- What a successful build does not prove -------------------------------------------------------
 
-# Asked of the image itself, by the gate's images scope. Each answers 0, 1 for what it found, and 3
-# for an image that would not run its probe, which says nothing about the image.
+# Each answers 0, 1 for what it found, and 3 for an image that would not run its probe, which says
+# nothing about the image.
 
 # A probe that did not answer what it asks, the reason printed. 130 travels: flattened to 3 it would
 # read as a crash rather than an interrupt.
