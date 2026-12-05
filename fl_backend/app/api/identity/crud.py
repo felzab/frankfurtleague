@@ -1,12 +1,13 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, get_args
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
+from app.api.account.services import name_of, withdrawn_by_hand
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.crud import (
     build_erasure_address_change_pipeline,
@@ -56,6 +57,7 @@ from app.api.identity.services import (
     unreferenced,
 )
 from app.api.kontakte.crud import erase_kontaktperson_in_session
+from app.api.outbox.schemas import FLWithdrawalNoticeChoice
 from app.api.outbox.services import ERASURE_SPARED_KINDS
 from app.api.registrierungen.crud import erase_registrierungen_in_session
 from app.api.registrierungen.services import build_own_registrierung_filter
@@ -67,6 +69,7 @@ from app.core.crud import aggregate_many_from_db, delete_many_from_db, refuse
 from app.core.readonly import ReadCollection
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
+from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, is_given
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import FLSaisonStatus
 
@@ -289,6 +292,47 @@ async def resolve_subject(
         address_change=await read(address_changes_collection, build_erasure_address_change_pipeline(identifier)),
         grants=await read(grants_collection, build_erasure_grant_pipeline(identifier)),
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class EndedByHand:
+    """What an erasure ends that a holder carries out by hand, and the first record granting it, which names the person."""
+
+    about: str
+    name: str
+    withdrawn: list[FLWithdrawalNoticeChoice]
+
+
+def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
+    return [choice for choice in CHOICES if block is not None and is_given(choice, block.get(choice))]
+
+
+def ended_by_hand(subject: Subject) -> EndedByHand | None:
+    """WhatsApp and the media consent, where any record the erasure takes grants them; `None` where none does."""
+
+    granting: list[tuple[str, str, list[FLWithdrawalNoticeChoice]]] = []
+    for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
+        for row, seat in seats_naming(rows, subject.identifier):
+            person = person_of(row.get("kontakte"), seat) or {}
+            withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), on_a_seat=True)
+            granting.append((f"{collection}/{row['_id']}", name_of(person), withdrawn))
+    pupil = [] if subject.spieler is None else [subject.spieler]
+    for collection, rows, fields in (
+        (Collection.SCHIEDSRICHTER, subject.schiedsrichter, ("name",)),
+        (Collection.SPIELER, pupil, ("first_name", "last_name")),
+        (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
+    ):
+        for row in rows:
+            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), on_a_seat=False)
+            granting.append((f"{collection}/{row['_id']}", name_of(row, fields), withdrawn))
+
+    held = [entry for entry in granting if entry[2]]
+    if not held:
+        return None
+    ended = {choice for _, _, withdrawn in held for choice in withdrawn}
+    about, name, _ = held[0]
+
+    return EndedByHand(about=about, name=name, withdrawn=[choice for choice in get_args(FLWithdrawalNoticeChoice.__value__) if choice in ended])
 
 
 def _mail_sites_naming(row: Mapping[str, Any], identifier: str) -> list[str]:

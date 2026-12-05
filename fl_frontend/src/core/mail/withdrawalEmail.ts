@@ -10,7 +10,7 @@ import type { MailOrigin } from "./mailKinds";
 const WORDS = SERVER_COPY.mail.withdrawalNotice;
 
 /** Every holder reads the same body, with no button: what the holder does happens outside the site. */
-export function buildWithdrawalNoticeEmail({ name, seat, withdrawn }: FLWithdrawalNoticeData, { origin }: MailOrigin): Mail {
+export function buildWithdrawalNoticeEmail({ name, seat, withdrawn, erased }: FLWithdrawalNoticeData, { origin }: MailOrigin): Mail {
   const [first, ...rest] = withdrawn.map((choice): Sentence => WORDS.act[choice]);
   if (first === undefined) throw new ContractBreakError("A withdrawal notice was handed out naming no consent.");
 
@@ -19,6 +19,6 @@ export function buildWithdrawalNoticeEmail({ name, seat, withdrawn }: FLWithdraw
     subjectLine: WORDS.subject(name),
     origin,
     opensOnNoun: true,
-    paragraphs: [[WORDS.lead(name, withdrawn, seat)], [first, ...rest]],
+    paragraphs: [[erased ? WORDS.erased(name) : WORDS.lead(name, withdrawn, seat)], [first, ...rest]],
   };
 }

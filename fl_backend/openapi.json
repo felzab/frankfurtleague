@@ -15856,8 +15856,12 @@
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
-        "description": "Every holder's word that a person withdrew WhatsApp or the media consent on their own account page.",
+        "description": "Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.",
         "properties": {
+          "erased": {
+            "title": "Erased",
+            "type": "boolean"
+          },
           "kind": {
             "const": "withdrawal_notice",
             "title": "Kind",
@@ -15890,7 +15894,8 @@
           "kind",
           "name",
           "seat",
-          "withdrawn"
+          "withdrawn",
+          "erased"
         ],
         "title": "FLWithdrawalNoticeData",
         "type": "object"

@@ -96,10 +96,11 @@ async def patch_einwilligung(
             schule = await pull_schule_name(bewerbung_raw=bewerbung, teams_collection=teams_collection, session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=bewerbungen_collection,
-                record_id=bewerbung["_id"],
+                about=f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}",
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=schule, saison_id=str(bewerbung["saison_id"])),
                 withdrawn=withdrawn_by_hand(moved, on_a_seat=True),
+                erased=False,
                 now=germany_now,
                 session=session,
             )

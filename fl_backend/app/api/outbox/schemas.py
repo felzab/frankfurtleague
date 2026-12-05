@@ -76,14 +76,16 @@ class FLWithdrawalNoticeSeat(BaseReadModel):
 
 
 class FLWithdrawalNoticeData(BaseReadModel):
-    """Every holder's word that a person withdrew WhatsApp or the media consent on their own account page."""
+    """Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page."""
 
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
     name: str
-    # Null on a pupil's, a referee's or a registration's record.
+    # Null on a pupil's, a referee's or a registration's record, and on an erasure.
     seat: FLWithdrawalNoticeSeat | None
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
+    # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
+    erased: bool
 
 
 class FLAddressChangeLinkData(BaseReadModel):

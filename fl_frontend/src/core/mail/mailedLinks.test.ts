@@ -40,6 +40,7 @@ const FACTS: DataPerKind = {
     name: "Nora Neu",
     seat: { team: "Lessing", saison_id: "2627" },
     withdrawn: ["whatsapp", "media"],
+    erased: false,
   },
   address_change_link: { kind: "address_change_link", way: "account", holder: null },
   address_change_notice: { kind: "address_change_notice", way: "account", holder: null },

@@ -681,9 +681,9 @@ async def _owed_notices(database: AsyncDatabase) -> list[tuple[str, Any]]:
 
 
 def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
-    """One notice of `data` per holder the suite's grants hold, each in effect."""
+    """One notice of a press's `data` per holder the suite's grants hold, each in effect."""
 
-    return sorted((grant["address"], {"kind": "withdrawal_notice", **data}) for grant in grants_for_the_suite())
+    return sorted((grant["address"], {"kind": "withdrawal_notice", **data, "erased": False}) for grant in grants_for_the_suite())
 
 
 @pytest.mark.db

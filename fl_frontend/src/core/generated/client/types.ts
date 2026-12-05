@@ -2698,9 +2698,10 @@ export const FLWithdrawalNoticeChoice = {
 } as const;
 
 /**
- * Every holder's word that a person withdrew WhatsApp or the media consent on their own account page.
+ * Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.
  */
 export interface FLWithdrawalNoticeData {
+  erased: boolean;
   kind: "withdrawal_notice";
   name: string;
   seat: FLWithdrawalNoticeSeat | null;

@@ -8,7 +8,6 @@ from functools import partial
 from http import HTTPStatus
 from typing import Any, Final, Literal, Protocol, get_args
 
-from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -151,26 +150,28 @@ def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "l
 async def tell_the_holders_of_the_withdrawal_in_session(
     *,
     collection: AsyncCollection,
-    record_id: ObjectId,
+    # The record the person is named from, as `collection/id`, which keys the notice and never names an address.
+    about: str,
     name: str,
     seat: FLWithdrawalNoticeSeat | None,
     withdrawn: Sequence[FLWithdrawalNoticeChoice],
+    erased: bool,
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Owe every holder in effect, in the press's transaction, the word of what it withdrew that a holder carries out, if anything."""
+    """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
 
     if not withdrawn:
         return
-    # The record's own database handle, as an act's log row takes it, so no press needs a dependency of its own.
+    # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
     holders = await read_holders_in_effect(grants_collection=collection.database[DbCollection.GRANTS], now=now, session=session)
-    data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn))
+    data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased)
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],
         session=session,
         mails=[
-            # Each holder keyed by its grant, and the press by its own instant, which a retried transaction keeps.
-            OwedMail(key=f"withdrawal/{collection.name}/{record_id}/{now.isoformat()}/{grant_id}", to=address, data=data)
+            # Each holder keyed by its grant, and the act by its own instant, which a retried transaction keeps.
+            OwedMail(key=f"withdrawal/{about}/{now.isoformat()}/{grant_id}", to=address, data=data)
             for address, grant_id in sorted(holders.items())
         ],
         now=now,
@@ -343,10 +344,11 @@ async def press_own_einwilligung(
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
-                record_id=row["_id"],
+                about=f"{kind}/{row['_id']}",
                 name=name_of(row, named_by),
                 seat=None,
                 withdrawn=withdrawn_by_hand(moved, on_a_seat=False),
+                erased=False,
                 now=now,
                 session=session,
             )

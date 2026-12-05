@@ -178,11 +178,12 @@ async def patch_einwilligung(
             journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(choices), seats=seats)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=saison_teams_collection,
-                record_id=row["_id"],
+                about=f"{Collection.SAISON_TEAMS}/{row['_id']}",
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
                 withdrawn=withdrawn_by_hand(choices, on_a_seat=True),
+                erased=False,
                 now=germany_now,
                 session=session,
             )

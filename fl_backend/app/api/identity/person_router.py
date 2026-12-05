@@ -1,9 +1,10 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
+from app.api.account.services import tell_the_holders_of_the_withdrawal_in_session
 from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
 from app.api.grants.crud import read_grants
-from app.api.identity.crud import erase_everything, resolve_subject
+from app.api.identity.crud import ended_by_hand, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import FLAccountErasureViewResponse
 from app.api.identity.services import build_saison_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
@@ -63,6 +64,18 @@ async def post_account_erasure(
         erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.own", by=ACT_BY_PERSON, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
+        # An erasure on „Löschungen“ owes none: its administrator acts on it.
+        if (ended := ended_by_hand(subject)) is not None:
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=collections.outbox_collection,
+                about=ended.about,
+                name=ended.name,
+                seat=None,
+                withdrawn=ended.withdrawn,
+                erased=True,
+                now=germany_now,
+                session=session,
+            )
 
     async with journal:
         await transact(db, erase_the_address)

@@ -528,12 +528,13 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand. The
-     * lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its club and
-     * season.
+     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand, or
+     * erased their account holding one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“
+     * ticks it; a seat's names its club and season.
      */
     withdrawalNotice: {
       subject: (name: string) => `Widerruf: ${name}`,
+      erased: (name: string) => [{ strong: name }, " hat das Konto gelöscht."] as const,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
