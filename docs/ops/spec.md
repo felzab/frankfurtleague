@@ -339,19 +339,13 @@ compose file holds the deploy's pin and, during a hold, `RESTORE_HOLD`**
 ([`runbooks.md`](runbooks.md) §1). Compose reads it for every command, and refuses to parse
 `docker-compose.yml` without a `TAG`.
 
-**The local stack is `docker-compose.local.yml` merged over `docker-compose.yml`**, so only what the
-override writes differs, and each difference is argued at its key. It builds both images from the
-tree, adds a `mongo` service publishing 27017 on loopback, serves nginx on `127.0.0.1:3000`, never
-starts the connector, and logs to `json-file`, Docker Desktop having no journald. Every port it and
-the end-to-end stack publish binds loopback (`scripts/checks/check_compose_model.py :: local`).
-**Both application services read its own database through one inline config**,
-`docker-compose.local.yml :: local_mongodb_uri`, which names the stack's `mongo` and holds no
-credential, so no machine needs a login to run it
+**The local stack is `docker-compose.local.yml` merged over `docker-compose.yml`**, each difference
+argued at its key. Every port it and the end-to-end stack publish binds loopback
+(`scripts/checks/check_compose_model.py :: local`), and both application services read its database
+through the one inline login `docker-compose.local.yml :: local_mongodb_uri` names
 (`scripts/checks/check_compose_model.py :: local_logins`). The database runs unauthenticated:
 authentication on `--replSet` wants a keyfile whose permissions `mongod` checks, which a Windows
-host does not reliably give it (`fl_backend/tests/conftest.py :: _replica_set_mongod`). It sets
-`APP_ENV` to `local` and hands the frontend no key to the mail provider, so every mail lands in the
-sink, `.tmp-mail/`, which each start empties of what earlier runs filed.
+host does not reliably give it (`fl_backend/tests/conftest.py :: _replica_set_mongod`).
 
 **The local database starts empty, and `--seed-made-up` fills it with the made-up league**
 (`fl_backend/tests/made_up_seed.py`): three seasons, ten clubs, venues, referees and grants, every
@@ -360,18 +354,13 @@ application database and leaving `auth` as it is. The people, clubs, fixtures an
 type stand in `fl_backend/tests/made_up_people.json`, which the seed writes them from. `--fresh`
 deletes the volume, and the database with it.
 
-**A seed is in place before anything renders a page**, so no empty read is cached. The made-up seed
-runs inside the backend container, copied there with the tests' builders. **It writes only to the
-database service the local and the end-to-end stacks each start and production lacks**:
-`scripts/ops/made_up_seed.sh` refuses any stack not running that service, and the seed refuses any
-server its settings name but that one, before it connects. **It writes a database nothing else
-writes**: the frontend is the one other writer, the backend running no pass of its own, so
-`scripts/ops/e2e_stack.sh` seeds before it starts the frontend, and `local.sh` stops the frontend
-before each seed it loads. `scripts/tests/test_e2e_stack_script.py` holds the script's refusal of a
-stack without that database behind a stand-in engine, and
-`fl_backend/tests/core/test_made_up_seed.py`'s cases of `is_local_server` hold the seed's. It reads
-every document through its record model before it empties anything, and loads once the backend's
-boot has built every index; only then do the frontend and nginx start.
+**A seed is in place before anything renders a page**, so no empty read is cached. **It writes a
+database nothing else writes**: the frontend is the one other writer, the backend running no pass of
+its own, so `scripts/ops/e2e_stack.sh` seeds before it starts the frontend, and `local.sh` stops the
+frontend before each seed it loads. `scripts/ops/made_up_seed.sh` says which stacks it seeds;
+`scripts/tests/test_e2e_stack_script.py` holds the script's refusal of a stack without the local
+database behind a stand-in engine, and `fl_backend/tests/core/test_made_up_seed.py`'s cases of
+`is_local_server` hold the seed's.
 
 **The local stack starts with an empty `auth`, and a sign-in builds it.** The grants deciding which
 administrator may sign in arrive with the made-up seed, so a `--fresh` stack admits nobody until one
@@ -382,42 +371,22 @@ reach `/admin` there**: the code stamps its session `code` where the admin guard
 first, bound to this machine's own authenticator and to `localhost`, the relying party the local
 `AUTH_URL` gives. Every machine, and every `--fresh`, enrols again.
 
-**`./scripts/ops/local.sh --e2e` starts the end-to-end stack instead** (`docker-compose.e2e.yml`,
-merged over the local stack's two files). **Its steps are `scripts/ops/e2e_stack.sh`'s**, which CI's
-journeys raise the stack with too, since `local.sh` refuses Linux: `local.sh` has it build the
-images, and CI loads the ones the `images` job built. The stack has:
+**`./scripts/ops/local.sh --e2e` starts the end-to-end stack instead**, `docker-compose.e2e.yml`
+merged over the local stack's two files, each difference argued at its key. **Its steps are
+`scripts/ops/e2e_stack.sh`'s**, which CI's journeys raise the stack with too, since `local.sh`
+refuses Linux. Its edge counts every rate limit and refuses nothing, since every journey arrives
+from one address, so `scripts/checks/edge_test.py` is what proves the limits. The journeys run
+against it with `pnpm run e2e` in the `fl_frontend` of the checkout that started it, or from another
+checkout with `E2E_DIR` naming that checkout's `.tmp-e2e/`
+(`fl_frontend/e2e/support/journey.ts :: E2E_DIR`).
 
-- a Compose project of its own, `frankfurtleague-e2e`, so its volume and its sign-in store are never
-  the local stack's;
-- a database name of its own, `DB_BASE_NAME` in that file;
-- its keys generated under `.tmp-e2e/` on every start rather than read from `secrets/`, readable by
-  the containers' own users on a Linux runner;
-- the made-up seed on an empty volume every start;
-- the local edge with every rate limit counting and refusing nothing (`nginx/e2e/e2e.conf`), since
-  every journey arrives from one address. `scripts/checks/edge_test.py` proves the limits instead.
-
-Both stacks publish ports 3000 and 27017, so one runs at a time. `--e2e --down` deletes the volume
-and `.tmp-e2e/`. The journeys run against it with `pnpm run e2e` in the `fl_frontend` of the
-checkout that started it, which reads that checkout's `.tmp-e2e/`, or from another checkout with
-`E2E_DIR` naming that folder (`fl_frontend/e2e/support/journey.ts :: E2E_DIR`).
-
-**`--e2e --landing=<state>` re-seeds the running end-to-end stack with the landing in that state**,
-one of `fl_backend/tests/made_up_seed.py :: LANDING_STATES`, the seed refusing any other: the seed
-runs again with `SEED_LANDING` in the backend container's environment, and the frontend alone is
-recreated, so no read of the earlier state stays cached. It builds nothing and keeps the stack's
-keys, its sign-in store and its images, so sessions and passkeys survive it. It refuses with no
-end-to-end stack running. The stack's name is every checkout's, and the frontend it recreates takes
-the keys, the mail folder and the compose files of the checkout it runs in.
+**`--e2e --landing=<state>` recreates the end-to-end stack's frontend from the checkout it runs
+in**, taking that checkout's keys, mail folder and compose files, since the stack's name is every
+checkout's.
 
 **The checkers are Python, and one kernel makes their answers comparable**,
 `scripts/lib/checker_kernel.py` (§1.7). Each runs in the backend's virtualenv, the gate's and the
 edge test's alike, whose interpreter `uv` holds to `fl_backend/pyproject.toml`'s `requires-python`.
-
-**Registry pruning stays manual and optional**, a botched delete destroying the builds a hand
-rollback pulls ([`runbooks.md`](runbooks.md) §1). When pruning, keep roughly the last five `sha-`
-tags per package, never the one the server's `.env` pins, and never an **untagged version created
-alongside a tag still in use**: BuildKit provenance attestations the tagged image references by
-digest, so deleting one corrupts the tag it belongs to.
 
 ### 1.6 The verification gate
 

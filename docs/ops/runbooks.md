@@ -181,6 +181,9 @@ and `healthy`. A service still `starting` is read again a minute later. The four
 build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
 reaches it, and a later failing deploy names it as the build before.
 
+**The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
+and the one before it**, the builds a way back pulls.
+
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and once its `publish` job has pushed that tag,
 `git pull` and deploy it. A revert of a change to a stored shape is itself one, so it deploys in
