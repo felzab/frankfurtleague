@@ -34,7 +34,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                         |
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                     |
 | [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
-| [28. Taking a person out of the WhatsApp groups](#28-taking-a-person-out-of-the-whatsapp-groups)                              | When an organiser removes a person from the groups                        |
+| [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
 
 ---
 
@@ -609,8 +609,9 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. Where „WhatsApp“ is ticked, also take the person out of the WhatsApp
-groups ([section 28](#28-taking-a-person-out-of-the-whatsapp-groups)). The entry reaches every
+naming one ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp
+and take them out of the WhatsApp groups
+([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
 record the address holds, and where the page's question says that nothing of it is granted, tell the
 person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
 
@@ -699,9 +700,9 @@ kind of record the address holds, the account and its passkeys among them, and n
 the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
 standing. **Type the request's date and channel into the required „Referenz der Anfrage“**, as „Mail
 vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`, which outlives the person
-and is matched to the request by it later. **Then take the person out of the WhatsApp groups**
-([section 28](#28-taking-a-person-out-of-the-whatsapp-groups)) **and take down any photo, video or
-interview of them** on the website or the league's Instagram.
+and is matched to the request by it later. **Then stop writing to the person on WhatsApp, take them
+out of the WhatsApp groups** ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person))
+**and take down any photo, video or interview of them** on the website or the league's Instagram.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -1729,10 +1730,10 @@ either is an edit merged into `main` through a pull request, then deployed:
 3. **The deploy**, as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says, once
    the merge's `publish` job has succeeded.
 
-## 28. Taking a person out of the WhatsApp groups
+## 28. Ending the league's WhatsApp contact with a person
 
-**Nothing in the site reaches WhatsApp, so an organiser removes the person from every group of the
-league's WhatsApp community by hand** when:
+**Nothing in the site reaches WhatsApp, so an organiser stops writing to the person on WhatsApp and
+removes them from every group of the league's WhatsApp community by hand** when:
 
 - a mail „Widerruf: …“ to every administrator names WhatsApp
   ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));

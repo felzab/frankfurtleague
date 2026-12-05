@@ -546,7 +546,7 @@ export const SERVER_COPY = catalogue({
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
-        whatsapp: "Entferne die Person aus allen WhatsApp-Gruppen der Liga.",
+        whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },

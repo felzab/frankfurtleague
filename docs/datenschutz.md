@@ -562,8 +562,8 @@ each was last read.
     and so are recipients of them too. A withdrawal of the WhatsApp consent also takes the person
     out of the groups, and so does the end of their seat. Nothing in the code reaches WhatsApp, so
     that is a step by hand, on the occasions
-    [`ops/runbooks.md`](ops/runbooks.md#28-taking-a-person-out-of-the-whatsapp-groups) lists. An
-    organiser learns of an own withdrawal or an own erasure by the holders' notice (section 3).
+    [`ops/runbooks.md`](ops/runbooks.md#28-ending-the-leagues-whatsapp-contact-with-a-person) lists.
+    An organiser learns of an own withdrawal or an own erasure by the holders' notice (section 3).
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
