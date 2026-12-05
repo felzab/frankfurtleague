@@ -333,6 +333,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     their facts until sent and the delivered copies beyond reach as section 7 says;
   - their name and number in each group of the league's WhatsApp community, until an organiser
     removes them (section 7);
+  - the photos, videos and interviews of them published on this site and the league's Instagram
+    account, until an organiser takes them down, and whatever Meta keeps of them (section 7);
   - each request's record at the edge: the server journal's access lines for its age limit (section
     6), and Cloudflare's own record for its period (section 7);
   - the privacy lines, which name a record's id and a seat's confirmation day and no address or
@@ -408,6 +410,7 @@ bound's conditions follow the table.
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
 | A place in the WhatsApp groups               | Until the person's seat ends or they withdraw                                             | The hand of an organiser; nothing in the code reaches WhatsApp                                                                                                                           |
+| Published media                              | Until the person withdraws or is erased                                                   | The hand of an organiser; nothing in the code publishes media                                                                                                                            |
 | A vulnerability report at GitHub             | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
@@ -659,7 +662,7 @@ here deletes, ends by one of four triggers, each with its mechanism:
 - **The purpose standing**: a confirmed referee, a grant, a club's record, deleted by a decision and
   nothing else, and a message to the league, by mail, on Instagram or on Threads, deleted by hand
   once its matter is closed. A place in the WhatsApp groups is removed by hand once its seat ends or
-  its person withdraws.
+  its person withdraws, and published media once its person withdraws or is erased.
 
 Every hourly pass reports to the heartbeat monitor
 ([`ops/runbooks.md`](ops/runbooks.md#9-checking-that-the-hourly-passes-have-run)). One switch holds
