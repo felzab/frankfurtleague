@@ -1590,8 +1590,9 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
      origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
      `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`: Docker's `Release`
      file names its origin `Docker` and its suite the release's own codename, which apt fills in.
-   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00, since
-     Ubuntu's default is never to restart: a second drop-in sets Ubuntu's two settings for it
+   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00 on its own
+     clock, the zone `timedatectl` names, since Ubuntu's default is never to restart: a second
+     drop-in sets Ubuntu's two settings for it
      ([Ubuntu's page on automatic updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/)).
 
      ```bash
@@ -1632,7 +1633,8 @@ there.
 
 - **The server installs its security updates itself.**
   `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
-- **An update that needs a restart restarts the server at 04:00**, by step 1's second drop-in:
+- **An update that needs a restart restarts the server at 04:00 on its own clock**, the zone
+  `timedatectl` names, by step 1's second drop-in:
   `apt-config dump Unattended-Upgrade::Automatic-Reboot` prints `"true"`, and
   `apt-config dump Unattended-Upgrade::Automatic-Reboot-Time` prints `"04:00"`.
 - **The server takes an SSH sign-in by key alone.**
