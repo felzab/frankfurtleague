@@ -726,9 +726,10 @@ the request's date and channel into the required „Referenz der Anfrage“**, a
 and no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched
 to the request by it later.
 
-**The page refuses three kinds of address, and says so before anyone confirms**: the administrator's
-own, which goes through their account page or the owner; any holding a grant, to anyone but the
-owner; and one that a grant holder's pending change would move to, to anyone but the owner
+**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
+own, which goes through their account page or the owner; and any holding a grant, to anyone but the
+owner. An address another address's pending change would move to is refused at the final press
+alone, where that address holds a grant and the administrator is not the owner
 (`foreign_address_change`). **A referee row whose address a hand edit emptied is reached once the
 person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
