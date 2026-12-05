@@ -7,7 +7,7 @@ export default defineConfig({
   // vite-tsconfig-paths nor @vitejs/plugin-react is needed.
   resolve: { tsconfigPaths: true },
   test: {
-    // Read by `src/core/config.ts`, which every name here overrides the shell's value of.
+    // The settings the tests run under, each name overriding the shell's value.
     env: { ...TEST_ENVIRONMENT },
     // Writes the secret files `SECRETS_DIR` names, once for the run, before any worker starts
     // (https://vitest.dev/config/globalsetup).
@@ -23,22 +23,18 @@ export default defineConfig({
       // focus scope calls as a dialog unmounts.
       jsdom: { url: "http://localhost/", pretendToBeVisual: true },
     },
-    // A db project's name opens with `db`: `package.json`'s `test:db` selects those projects and `test` every other
-    // (`--project='!db*'`), so each project runs in exactly one tier. Each inherits the options above, `extends`
-    // defaulting to `true` (https://vitest.dev/guide/projects).
+    // A db project's name opens with `db`, the prefix the test scripts select each tier by, and each project inherits
+    // the options above (https://vitest.dev/guide/projects).
     projects: [
       {
         test: {
           name: "unit",
           include: ["src/**/*.test.{ts,tsx}", "eslint-rules/**/*.test.mjs"],
           exclude: ["src/**/*.db.test.ts"],
-          // Past Vitest's five seconds: a file's first case pays the cold import of every module it
-          // loads. Hooks keep Vitest's ten.
+          // Past Vitest's five seconds, which a file's first case spends on the cold import of the modules it loads.
           testTimeout: 30_000,
-          // Off both clocks a formatter pins, Berlin's and UTC's: one that drops its `timeZone` prints the runtime's, so
-          // `src/core/format.test.ts` can fail only under a third zone, on every machine. Forks take this, the pool Vitest
-          // defaults to; worker threads ignore it
-          // (https://vitest.dev/guide/common-errors#time-zone-does-not-change-in-worker-threads).
+          // Off Berlin's and UTC's clocks, so a formatter dropping its `timeZone` fails on every machine; worker threads
+          // ignore it (https://vitest.dev/guide/common-errors#time-zone-does-not-change-in-worker-threads).
           env: { TZ: "America/New_York" },
         },
       },
@@ -46,10 +42,8 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["src/**/*.db.test.ts"],
-          // A case here waits on a replica set in a container, past Vitest's five seconds. The tier's usual run is inside
-          // the whole gate, beside every other scope, whose load stretches a case that takes a second alone towards 30 s:
-          // sized for that run, so a case slow only from the gate's load passes and one that hangs still fails by name.
-          // The replica set's start is bounded apart: each file awaits it at module level, where neither bound reaches.
+          // Sized for a run inside the whole gate, whose load stretches a case of a second alone towards 30 s, so one
+          // that hangs still fails by name; the replica set's start, awaited at module level, is bounded apart.
           testTimeout: 60_000,
           hookTimeout: 60_000,
         },
