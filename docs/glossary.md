@@ -110,8 +110,8 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 ### `Spielbericht`
 
-**Is:** one played fixture's report in `spielberichte`, written by its booked referee. It is a
-proposal (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
+**Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
+result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
 written from it, only by an administrator in the match editor.\
 **In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
