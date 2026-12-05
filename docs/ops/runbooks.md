@@ -378,10 +378,7 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
    so a real school's seat can stand behind a stranger's presses. „Link senden“ reaches it; left
    alone, the sweep erases the application on its day with nobody told. A registration counts the
    same way, and no page shows that it went unmailed: its row lapses on its deadline, and a press
-   after that is mailed. Some hundreds of presses at once on one mailbox can pass the request's
-   deadline on conflict retries: most then answer 500 having stored and mailed nothing, and a few
-   commit with the answer lost, which the same key replays. Whether production reaches that deadline
-   is not measured.
+   after that is mailed.
 3. **Decide what can be decided.** The Sammel-Zusage takes complete applications alone, so the cut
    costs it nothing, and a marked Dublette keeps its mark though its partner may be among the hidden
    rows. A decided application stays listed, so the list does not shorten, and no route deletes a
@@ -912,9 +909,8 @@ the passkeys and sessions of every address holding no grant
 (`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`), so a grant removed by hand loses
 them at the next pass.
 
-**The first passes to meet a running season's unasked fixtures are a burst**: they ask about every
-dated fixture inside the answer window, every mailbox of both clubs' seats and each booked referee,
-spread over as many hourly passes as the pass's deadline needs.
+**The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
+hourly passes as the pass's deadline needs, so a long first pass then is expected.
 
 ## 10. The mail provider's dashboard
 
@@ -947,15 +943,8 @@ the endpoint and notifies the account; nothing in the product reports it, and re
 here by hand. A frontend that boots without the secret crash-loops rather than answering, which is
 the boot check doing its job.
 
-**What a disabled endpoint looks like from inside the product.** The six subscriptions above feed
-every delivery record this database holds, and a record has one home per kind. So the signature is
-the same at each of them: every message sent after the endpoint went quiet stands at the state its
-own send wrote — `angenommen`, with no provider event after it — while the messages before it carry
-a delivered or refused state as usual. The application's triage queue is the one surface that
-renders this today; every other home is read through its own record, so a kind whose page nobody has
-opened shows nothing at all. **No bounce rate is aggregated anywhere**, deliberately: nothing in
-this tree sums delivery states, and at this volume the records a person already opens answer the
-same question.
+**A disabled endpoint shows as every message sent since it went quiet standing at `sent`, with no
+delivery event after it**, while the messages before carry a delivered or refused state.
 
 ## 13. After a restore from a snapshot
 
@@ -1206,9 +1195,8 @@ the boot's last line comes within that.
 | Any other         | Nothing: the store refused it for a reason of its own, such as an election  | Restart the frontend (below), which builds it again                                                                                                                      |
 | none              | Nothing: the store did not answer, or answered slower than the client waits | Nothing: the frontend builds them again on the store's next heartbeat, and logs `auth.index_unbuilt` again for any still refused or still slow                           |
 
-**A name in the list is the one production's index carries.** Three of them — the `passkey`
-collection's unique `credentialID` and both expiry indexes — were made in the Atlas console before
-the frontend built any, and a same-key index under another name is the code-85 line above.
+**A name in the list is the one production's index carries**, so a same-key index under another name
+is the code-85 line above.
 
 **For a release changing an index's key or options, drop the old one in the Atlas console as it
 deploys, then restart the frontend**: `createIndex` refuses a name already held at other options and
@@ -1223,28 +1211,11 @@ docker compose restart frontend
 `verification` row and every `session` row and deletes neither on a schedule: an expired
 verification row goes when some later sign-in reads that collection, and a session row when its own
 cookie comes back. With an expiry-after of zero seconds the stored value is the deletion time.
-
-- **`verification` is the one that matters.** The sign-in action is public, reachable by a POST to
-  any URL on the site rather than to `/signin` alone, and the library writes the row before the send
-  gate is consulted, so the address of anyone who submits the form is held until the index removes
-  it.
-- **`session` is defence in depth**: a row for anybody who signed in and closed the browser is held
-  for the library's full `expiresIn` otherwise, and with the index the store stops serving what the
-  guards in `fl_frontend/src/core/auth/guards.ts` would refuse anyway.
+**`verification` is the one that matters**: the sign-in action is public, and the library writes the
+row before the send gate is consulted, so the address of anyone who submits the form is held until
+the index removes it.
 
 **An index dropped by hand after a boot is reported by nothing until the next one.**
-
-**A Better Auth release that declares an index of its own on a key the list covers, under another
-name, shows in one of two ways**:
-
-- **A field index**, which the adapter builds without making any operation wait on it, fails no
-  write and logs nothing: at a `unique`, `sparse` or partial filter of its own it stands beside the
-  list's, and at the same options or any other difference the adapter takes the list's as its own.
-  Where the list's build comes second, it is the list's code-85 line above.
-- **A table index**, which the adapter builds inside each create and update, throws on every create
-  and update of that collection, and the repair is the list's entry taking the library's name. The
-  frontend's sign-in db suites build the list for each file, so such an upgrade fails them before it
-  ships.
 
 ## 15. When a sign-in code does not arrive
 
@@ -1269,9 +1240,6 @@ line on this path carries the address. Ask when they tried and read that window:
 - `auth.deletion_link_capped`, an info line: a signed-in person asked for an account deletion link
   past their address's five mails of the hour, codes and links counted together, so nothing was
   minted or mailed and the press read as sent. A link they already hold stands for its day.
-- A stack that is not production mails nothing: the code's Postausgang row reads `held`, and the
-  message is in its sink. On the local stack that is `.tmp-mail/`, which every
-  `./scripts/ops/local.sh` start empties of what earlier runs filed, so a code there is this run's.
 
 **A refusal by the gate writes no line.** It refuses an address that is barred, or that holds no
 record of its own (`docs/glossary.md :: Konto`) and none awaiting its confirmation; an address whose
@@ -1414,9 +1382,7 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   `main` has succeeded.
 - **A red one waits on a hand step**, pushed to the bot's branch:
   - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
-    `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
-    toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
-    `pnpm install` downloads that release;
+    `pnpm install` to rewrite the lockfile;
   - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
   - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
 - **Any other red one is an update that breaks a check**: repaired on the bot's branch, or closed
