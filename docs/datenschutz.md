@@ -2,14 +2,14 @@
 
 **Purpose:** the league's record under Art. 30(1) DSGVO and its deletion concept. It holds each
 processing activity with its purpose and basis, the people and data it touches, who receives them
-and when they go, and the technical and organisational measures around them. A statement the site
-performs names the symbol that performs it, and one it does not says so. This page changes in the
-commit that changes what it describes. The published notice at `/datenschutz` is written from it.
+and when they go, and the technical and organisational measures around them. This page changes in
+the commit that changes what it describes. The published notice at `/datenschutz` is written from
+it.
 
 Nothing here is a legal conclusion. A ruling marked **Datenschutzexperte consulted** was taken after
 consulting one; every other is open to a qualified reviewer's correction. The questions put to one
-are linked from [section 11](#11-open-and-owed-a-decision). Other documents link sections 1, 2, 5,
-6, 7 and 11 by heading, and code comments cite sections 4 and 6 by number, so each keeps both.
+stand in [issue 240](https://github.com/felzab/frankfurtleague/issues/240), and until an answer the
+notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they are.
 
 | Section                                                                                              | Answers                                                    |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -22,18 +22,15 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 | [7. Processors and third parties](#7-processors-and-third-parties)                                   | Art. 30(1)(d) and (e): recipients and transfers            |
 | [8. Technical and organisational measures](#8-technical-and-organisational-measures)                 | Art. 30(1)(g)                                              |
 | [9. The deletion concept](#9-the-deletion-concept)                                                   | How the bounds of section 6 are kept, and checked          |
-| [11. Open, and owed a decision](#11-open-and-owed-a-decision)                                        | The questions put to a Datenschutzexperte                  |
 
 ## 1. Responsibility and the request route
 
-- **The controller is the association**, `fl_frontend/src/core/brand.ts :: VEREIN_NAME` at
-  `:: VEREIN_ADDRESS`, reached at `:: KONTAKT_EMAIL`, and represented by its board (`:: VORSTAND`).
-  No school and no individual is the controller. The league is run by its pupils as an association,
-  and a school-law basis is unavailable. No data protection officer is appointed.
+- **The controller is the association**, at its address, reached at its contact address, and
+  represented by its board, as the Impressum names each. No school and no individual is the
+  controller. The league is run by its pupils as an association, and a school-law basis is
+  unavailable. No data protection officer is appointed.
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
-  they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“
-  (`fl_frontend/src/app/account/(pages)/entries/EntriesBoxes.tsx :: EntriesBoxes`, every box saved
-  by `fl_frontend/src/app/account/(pages)/entries/saveEinwilligung.ts :: saveEinwilligung`).
+  they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“.
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
   a withdrawal by mail.
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
@@ -63,73 +60,58 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
   whoever submits their school's application or by an administrator on a team's season row. Each
   confirms their own entry through their own link and enters their own birthdate there. No
   administrative payload grants a consent choice; the one naming a choice, an administrator's entry
-  of a withdrawal asked for by mail, withholds alone
-  (`fl_backend/app/api/identity/schemas.py :: FLEinwilligungWithdrawalPayload`). The one write
-  creating a player is a team's admission of the pupil's own confirmed registration
-  (`fl_backend/app/api/registrierungen/person_router.py :: admit`). There is no guardian workflow:
-  the record names nobody else as its source
-  (`fl_backend/app/api/spieler/schemas.py :: FLEinwilligung`).
+  of a withdrawal asked for by mail, withholds alone. The one write creating a player is a team's
+  admission of the pupil's own confirmed registration. There is no guardian workflow: the consent
+  record names nobody else as its source.
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
   only consents on its block are the optional WhatsApp scope and the media answer
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
 - **The minimum age is 16 for every seat, squad place and referee, and 18 for the Ansprechperson and
   the Stellvertretung**, the two seats that commit the school. That 18 is contractual capacity
-  rather than a consent. A grant to the administration judges no age and stores no birthdate
-  (`fl_backend/app/api/grants/admin_router.py :: post_grant`). A contact person's date reaches the
-  database only through their own confirmation. Each confirmation judges the typed birthdate before
-  anything is written, by `fl_backend/app/shared/links.py :: find_age_refusal` against its own
-  floor:
-  - a pupil's against `fl_backend/app/shared/schemas/bounds.py :: REGISTRIERUNG_MIN_AGE_YEARS`;
-  - a referee's against `fl_backend/app/shared/schemas/bounds.py :: SCHIEDSRICHTER_MIN_AGE_YEARS`;
-  - a contact person's against the floor per seat in
-    `fl_backend/app/api/bewerbungen/services.py :: SEAT_MIN_AGE_YEARS`.
-- **A media consent is taken only from 18**
-  (`fl_backend/app/shared/schemas/bounds.py :: MEDIA_MIN_AGE_YEARS`). The switch shows only from
-  that age, and each confirmation refuses a `true` from anyone younger
-  (`fl_backend/app/shared/einwilligung.py :: find_self_media_refusal`).
+  rather than a consent. A grant to the administration judges no age and stores no birthdate. A
+  contact person's date reaches the database only through their own confirmation. Each confirmation
+  judges the typed birthdate against its role's floor before anything is written, a contact person's
+  against the floor of their seat.
+- **A media consent is taken only from 18.** The switch shows only from that age, and each
+  confirmation refuses a `true` from anyone younger.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
-  label, and on a withdrawal the grant it ended (`fl_backend/app/shared/einwilligung_evidence.py`).
-  The labels are `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`' keys, each
-  frozen with its words. Only the person's own act grants a choice or stamps evidence under a label.
-  An administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“
-  (`fl_backend/app/api/account/services.py :: withdraw_at_address`), withholds the named choices on
-  every record the address holds and marks its evidence `via` `mail` in a label's place, since the
-  person read none of the league's words. It acts for the address the mail came from alone, and
+  label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
+  08:25 (Europe/Berlin), and a contact seat's early WhatsApp grant carries evidence a hand paste
+  copied from its confirmation's log row. Each label names one wording of its consent, frozen with
+  its words. Only the person's own act grants a choice or stamps evidence under a label. An
+  administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“, withholds the
+  named choices on every record the address holds and marks its evidence `via` `mail` in a label's
+  place, since the person read none of the league's words. It acts for the address the mail came
+  from alone, and
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure. One migration, run with the deploy that first serves the current wordings,
   re-points every label stored before it to its consent's current wording. A record stamped before
   that deploy therefore names words its person may not have been shown, which is a question put to a
-  Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). A label stamped since names the
-  words its person saw.
+  Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label
+  stamped since names the words its person saw.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
-  Art. 22 is put to a Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). They are:
+  Art. 22 is put to a Datenschutzexperte
+  ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). They are:
   - a birthdate outside a role's span;
   - an address the ban list holds, on a sign-in by any route, refused as its session would be
-    created (`fl_frontend/src/core/auth/minting.ts :: refuseUnadmitted`);
+    created;
   - a full squad;
   - Cloudflare's bot check on the sign-in code request, the application form and the registration
-    form (`fl_frontend/src/core/turnstile.ts :: turnstileRefusal`);
-  - an address that is not plain ASCII (`fl_backend/app/shared/folding.py :: league_address`), which
-    the browser's copy of that rule refuses first, before anything is sent
-    (`fl_frontend/src/core/emailAddress.ts :: isDeliverableAddress`, read by
-    `fl_frontend/src/kit/TextField.tsx :: judgeOf` and the sign-in form's schema);
-  - the code sign-in's limits (`fl_frontend/src/core/signInGate.ts :: mayReceiveSignIn`, the
-    per-address count of mails asked under
-    `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), which an account's deletion link
-    shares: past it the link is neither minted nor mailed and the answer reads as sent
-    (`fl_frontend/src/core/auth/library.ts`, `auth.deletion_link_capped`), and a right code typed in
-    a browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
-    (`fl_frontend/src/core/auth/library.ts :: askedHere`).
+    form;
+  - an address that is not plain ASCII, which the browser's copy of that rule refuses first, before
+    anything is sent;
+  - the code sign-in's limits, the per-address count of mails asked among them, which an account's
+    deletion link shares: past it the link is neither minted nor mailed and the answer reads as
+    sent;
+  - a right code typed in a browser that did not ask for it.
 - **A mailbox past the forms' bound is mailed nothing, and nobody is refused.** Once a mailbox holds
-  three unanswered links of the season
-  (`fl_backend/app/shared/mailbox.py :: OPEN_LINKS_PER_MAILBOX`), its plus-tagged forms among them,
-  the next application or registration naming it sends it no link. That press stores as any other
-  and is answered alike. Each form counts its own and each season its own, so a mailbox named on
-  both forms, or in two running seasons, can hold three of each. The seat stands unmailed, owed no
-  reminder and no notice, until an administrator sends its link. Unsent, it goes with its
-  application on the application's day, and a registration on its own. A real person's seat can
-  stand so behind a stranger's presses, which both administrators' lists say on its row („Nicht
-  gesendet“).
+  three unanswered links of the season, its plus-tagged forms among them, the next application or
+  registration naming it sends it no link. That press stores as any other and is answered alike.
+  Each form counts its own and each season its own, so a mailbox named on both forms, or in two
+  running seasons, can hold three of each. The seat stands unmailed, owed no reminder and no notice,
+  until an administrator sends its link. Unsent, it goes with its application on the application's
+  day, and a registration on its own. A real person's seat can stand so behind a stranger's presses,
+  which both administrators' lists say on its row („Nicht gesendet“).
 
 ## 3. The processing activities
 
@@ -147,8 +129,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Recipients: administrators; an application's Ansprechperson, who is told which seats objected,
     naming no holder, at an address that may be unconfirmed; every seat holder of a season row, who
     sees on the team's overview each other seat's holder by name, the seats they hold and whether
-    they confirmed, never their address, telephone number or birthdate
-    (`fl_backend/app/api/teams/schemas.py :: FLTeamSeat`).
+    they confirmed, never their address, telephone number or birthdate.
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the
     name's publication and media on consent.
@@ -158,16 +139,14 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the publication scope and the media answer, with their evidence;
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, who decide an admission; the booked referee, who
-    reads both squads for their fixture's report while the fixture takes one and its season runs
-    (`fl_backend/app/api/spielberichte/services.py :: takes_a_bericht`); the public, as section 4
-    says.
+    reads both squads for their fixture's report while the fixture takes one and its season runs;
+    the public, as section 4 says.
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name on a fixture and
     media on consent.
   - People and data: referees from 16, with name, address, telephone number, school, fee, birthdate,
     the consent record with its evidence and the link. The address is required, since the link is
-    how they learn of their entry (Art. 14(3),
-    `fl_backend/app/shared/schemas/kontakt.py :: FLKontaktPayload`).
+    how they learn of their entry (Art. 14(3)).
   - Recipients: administrators; the public, as section 4 says.
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
@@ -175,8 +154,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - People and data:
     - a fixture's note (free text), its booked referee and their `payment`;
     - each party's answer with its reason (free text) and, for a club, the seat that gave it and
-      never its holder
-      (`fl_backend/app/api/spielbestaetigungen/services.py :: compose_answer_update`);
+      never its holder;
     - each club's line-up by pupil (`aufstellungen`);
     - a report's goals and cards by pupil, and the remarks (free text).
   - Recipients: administrators; the booked referee; the public, as section 4 says.
@@ -196,8 +174,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - an administrator's passkeys, no other account holding one, with their public key, credential
       id and counter, the reported authenticator model, whether it can be backed up and whether it
       is, the transports the device reports, when each was set up and any name the holder gives one,
-      never a private key (`fl_frontend/src/core/auth/library.ts` configures the store); they go
-      with the grant, and within the hour of the address holding none;
+      never a private key; they go with the grant, and within the hour of the address holding none;
     - the per-address count of mails asked, under a keyed hash;
     - an address change's two addresses, until it ends and its sign-in account has moved.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
@@ -210,8 +187,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     covers.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns, save an
-    erasure's, which names none, and it names nobody who acted
-    (`fl_frontend/src/core/mail/grantEmail.ts :: buildGrantEmail`).
+    erasure's, which names none, and it names nobody who acted.
 - **The action log and the privacy lines** (`action_log`; the `journal.act` lines).
   - Purpose and basis: who did what, and repeating what a restore would undo; Art. 6(1)(f).
   - Data:
@@ -219,12 +195,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       the system's mark. Beside it the record's id, the season and the fixture's number it was
       about, a label of other league data, a pass's count, a grant act's grantee by address and an
       erasure's typed reference. The row also holds the `trace_id` joining it to the edge's line for
-      that request, stored and never served (`fl_backend/app/core/recording.py :: record_act`);
+      that request, stored and never served;
     - in a privacy line, its act, the random id joining an act's lines, the request's `trace_id` and
       record ids. An erasure's line adds its seats, a confirmed one with that seat's confirmation
       day, and each other field it took the person off, by row id and field name. A withdrawal's
       line adds its choices, and a seat's withdrawal or objection the seats it took. No line holds
-      an address or a name (`fl_backend/app/core/journal.py :: privacy_line`).
+      an address or a name.
   - Recipients: administrators.
 - **Mail** (`outbox`; the league's mailbox; WhatsApp; the messages of the league's Instagram account
   and Threads profile; the repository's private vulnerability reports).
@@ -242,60 +218,52 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     what is stored in or read from the browser.
   - Data:
     - each request's access line: the visitor's address, the time, the method, the path without its
-      query, the status, the durations, the size and the browser identifier
-      (`nginx/shared/http.conf :: fl_json`). A mailed or shared link carries its token in the query,
-      so no token reaches the line, which `scripts/checks/edge_test.py` holds;
+      query, the status, the durations, the size and the browser identifier. A mailed or shared link
+      carries its token in the query, so no token reaches the line;
     - nginx's error lines. A refusal writes none, and neither does any request to a page a mailed or
       shared link opens, so no token reaches one. Every other line, an upstream failure's among
       them, repeats the request line whole, its query and referrer with it
       ([`ops/spec.md`](ops/spec.md#13-nginx-routing));
     - the application's log lines;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
-      cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
-      local storage and Turnstile's frame;
+      cookie holding its token for an hour, the theme in local storage and Turnstile's frame;
     - in the browser too, the code sign-in's cookie, `__Host-auth.code_asked` over https. It holds a
       signed token carrying a keyed digest of the typed address, is set on every ask for a code, a
-      member's and a stranger's alike, and lives as long as the code, `CODE_VALIDITY_SECONDS`
-      (`fl_frontend/src/core/auth/library.ts :: codeAskedCookie`).
+      member's and a stranger's alike, and lives as long as the code.
   - Recipients: Hetzner and Cloudflare (section 7).
 - **Media and the organisers' names.**
   - Purpose and basis: showing the league; consent, from 18 for media.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
-    - the organisers' first names (`fl_frontend/src/core/league.ts :: ORGANISERS`). Each organiser
-      is a member of the association and agreed by word, and no agreement is written down;
-    - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
-      18(1) MStV and, where it reaches this site, § 5 DDG.
+    - the organisers' first names. Each organiser is a member of the association and agreed by word,
+      and no agreement is written down;
+    - the board's full names in the Impressum, on § 18(1) MStV and, where it reaches this site, § 5
+      DDG.
   - Recipients: the public; Meta, of the media, and GitHub, of the source code and the published
     frontend builds holding the organisers' and the board's names (section 7).
 
 ## 4. What is published, and on what basis
 
-- **A club's street address is public, and the application form and the acceptance screen say so**
-  (`fl_backend/app/api/teams/schemas.py :: _TeamWritable.address`;
-  `fl_frontend/src/app/(classic)/bewerbung/[saison]/BewerbungFields.tsx`,
-  `fl_frontend/src/features/bewerbungen/AcceptFields.tsx`). **Datenschutzexperte consulted.**
+- **A club's street address is public, and the application form and the acceptance screen say so.**
+  **Datenschutzexperte consulted.**
 - **A pupil's name is published only on their own consent, given alone from 16.** Every public read
-  of a pupil decides by `fl_backend/app/shared/einwilligung.py :: NAME_IS_PUBLIC`. It asks that the
-  record be present, its `scope` `kader_public` and its `confirmed_at` stamped. Every other row is a
-  nameless slot, „anonym“, served after the named rows. It carries no number, no position and no
-  record id, which would say whose it is or link its seasons
-  (`fl_backend/app/api/spieler/services.py :: build_spieler_pipeline`). The gate fails closed. A
-  squad's Kapitän and Co-Kapitän carry a mark after their name on the public squad and in a match's
-  line-ups, and a nameless slot carries none. The mark is served only where the name is, so it
-  publishes nothing about a pupil whose name is withheld.
+  of a pupil decides by one predicate. It asks that the consent record be present, its `scope`
+  `kader_public` and its `confirmed_at` stamped. Every other row is a nameless slot, „anonym“,
+  served after the named rows. It carries no number, no position and no record id, which would say
+  whose it is or link its seasons. The gate fails closed. A squad's Kapitän and Co-Kapitän carry a
+  mark after their name on the public squad and in a match's line-ups, and a nameless slot carries
+  none. The mark is served only where the name is, so it publishes nothing about a pupil whose name
+  is withheld.
 - **A referee's name stands on a fixture only on their own consent, and only once they agreed to the
-  booking** (`fl_backend/app/api/spiele/schemas.py :: _withheld_unless_agreed`, through the same
-  predicate). No fixture carries the referee's record id (`:: FLSpielSchiedsrichterFieldPublic`).
+  booking**, through the same predicate. No fixture carries the referee's record id.
 - **A match's page publishes the clubs' line-ups and, on an adopted report, each goal's and card's
   minute and pupil and each card's colour.** Every pupil passes the squad's rule above, and the
-  remarks are never published
-  (`fl_backend/app/api/spielberichte/services.py :: compose_public_bericht`). A report and a line-up
-  store a pupil by record id alone, and the read joins the name from the pupil's row. A name
-  therefore stands only while that row exists: the season rule or an erasure leaves the slot naming
-  nobody, as [section 5](#5-erasure-reaches-everyone-who-asks) says. Whether a card may stand beside
-  a named pupil of 16 or 17 is open ([section 11](#11-open-and-owed-a-decision)), and the read is
-  served while it is.
+  remarks are never published. A report and a line-up store a pupil by record id alone, and the read
+  joins the name from the pupil's row. A name therefore stands only while that row exists: the
+  season rule or an erasure leaves the slot naming nobody, as
+  [section 5](#5-erasure-reaches-everyone-who-asks) says. Whether a card may stand beside a named
+  pupil of 16 or 17 is open ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)), and
+  the read is served while it is.
 - **A photograph, a video or an interview needs its own consent, from 18**, published on this site
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.
@@ -303,57 +271,45 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
 - **The free texts on public pages stay public**: a fixture's note, a withdrawal's reason and a
-  club's description (`fl_backend/app/api/teams/schemas.py :: _TeamWritable.description`).
+  club's description.
 - **AI-training crawlers are turned away at the edge**, by the settings
   [`ops/spec.md`](ops/spec.md#18-the-edges-declared-state) declares.
 
 ## 5. Erasure reaches everyone who asks
 
 - **Anyone can have their data erased, with the least asymmetry between roles.** A signed-in person
-  erases by `fl_backend/app/api/identity/person_router.py :: post_account_erasure`, which refuses
-  only the owner, who hands over first. Anyone else asks by mail, and an administrator runs
-  `fl_backend/app/api/identity/admin_router.py :: post_erasure`. Both run
-  `fl_backend/app/api/identity/crud.py :: erase_everything`, and each lists the records it reaches
-  for confirmation first, read through the erasure's own selection.
+  erases on Konto, which refuses only the owner, who hands over first. Anyone else asks by mail, and
+  an administrator erases on „Löschungen“. Both run the one erasure, and each lists the records it
+  reaches for confirmation first, read through the erasure's own selection.
 - **One address is one person: enforced among pupils, and assumed across the collections.** Every
-  record stored under a folded address (`fl_backend/app/shared/folding.py :: sign_in_identifier`) is
-  that one person's, and so is the account the sign-in store keys on it
-  (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`). Among pupils `uniq_spieler_email`
-  enforces it. An admission writes into the person the address resolves to, asking the team first
-  where the name or birthdate differs
-  (`fl_backend/app/api/registrierungen/services.py :: find_person_refusal`). Across the collections
-  nothing compares names; the registration form and the application's seats tell the person so. A
-  mailbox shared anyway is one account, and an erasure keyed on it takes every record under it.
-  Every erasure is keyed on a mailbox, so a hand edit emptying a row's address puts it out of reach.
+  record stored under a folded address is that one person's, and so is the account the sign-in store
+  keys on it. Among pupils a unique index enforces it. An admission writes into the person the
+  address resolves to, asking the team first where the name or birthdate differs. Across the
+  collections nothing compares names; the registration form and the application's seats tell the
+  person so. A mailbox shared anyway is one account, and an erasure keyed on it takes every record
+  under it. Every erasure is keyed on a mailbox, so a hand edit emptying a row's address puts it out
+  of reach.
 - **What an erasure deletes or leaves naming nobody**, in one transaction:
   - every record the address holds, outright rather than nulled;
   - a referee's bookings of fixtures still to come, removed; a played fixture keeps its booking and
-    `payment`, naming nobody
-    (`fl_backend/app/api/schiedsrichter/crud.py :: erase_schiedsrichter_in_session`);
+    `payment`, naming nobody;
   - a pupil's goals and cards, and their entries on the line-ups of played fixtures, left naming
-    nobody; their entries on the line-ups of fixtures still to come are removed
-    (`fl_backend/app/api/spielberichte/crud.py :: empty_pupil_entries_in_session`,
-    `fl_backend/app/api/aufstellungen/crud.py :: erase_pupil_from_aufstellungen_in_session`);
-  - their address wherever the action log names it, replaced by the marker naming nobody
-    (`fl_backend/app/api/action_log/crud.py :: reattribute_administrator_in_session`);
-  - every reason typed in a fixture answer from a seat they hold, found by team, season and seat
-    (`fl_backend/app/api/kontakte/crud.py :: remove_the_seats_reasons`), with their seats' links,
-    save an accepted application's (below);
+    nobody; their entries on the line-ups of fixtures still to come are removed;
+  - their address wherever the action log names it, replaced by the marker naming nobody;
+  - every reason typed in a fixture answer from a seat they hold, found by team, season and seat,
+    with their seats' links, save an accepted application's (below);
   - every mail owed or sent to them but the deletion link that asked for the erasure and the notice
-    telling them of it, and every access notice still owed about them
-    (`fl_backend/app/api/identity/crud.py :: erase_the_mails_in_session`);
+    telling them of it, and every access notice still owed about them;
   - a pending address change of theirs, and another address's change naming theirs as its new one;
     the holders are told of such a change where the new mailbox had confirmed it and the other
-    address holds a grant, in a mail naming the other address alone
-    (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`,
-    `:: its_end_tells_the_holders`);
+    address holds a grant, in a mail naming the other address alone;
   - every grant the address holds, every holder who remains told that a grant ended in a mail naming
-    no address (`fl_backend/app/api/grants/erasure.py :: erase_grants_in_session`);
+    no address;
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
 - **What outlives an erasure:**
-  - the database's snapshots, about 8 days, taken daily (the provider's console, read 2026-09-01). A
-    restore runs every erasure since its snapshot again, found by the ids its lines name
+  - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
+    since its snapshot again, found by the ids its lines name
     ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot));
   - Resend's copies of every message, for its own period (section 7);
   - a message the person wrote to the league, deleted from the league's mailbox on request, for
@@ -373,14 +329,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - a reason they typed in a fixture answer from a seat they have since left, the answer recording
     the seat and never its holder, until that season's contact seats are cleared (section 6);
   - the link of each seat they confirmed on an accepted application, with the day they confirmed it,
-    naming no name or address: reopened, it shows that day alone
-    (`fl_backend/app/api/bewerbungen/services.py :: compose_acceptance_seats`, `:: seat_view`),
-    until the application goes once a later season has ended (section 6);
+    naming no name or address: reopened, it shows that day alone, until the application goes once a
+    later season has ended (section 6);
   - the link of each seat they objected from, with the day of their Widerspruch, naming no name or
-    address: reopened, it shows that day alone
-    (`fl_backend/app/api/bewerbungen/services.py :: compose_decline_update`, `:: seat_view`), until
-    the seat is filled again, or until its application goes or, on a season row, the link's own day
-    passes and the hourly pass empties the seat with its link (`:: lapsed_seats`, section 6);
+    address: reopened, it shows that day alone, until the seat is filled again, or until its
+    application goes or, on a season row, the link's own day passes and the hourly pass empties the
+    seat with its link (section 6);
   - free text typed about others and keyed on no address. Only a name search could find it, and a
     name search would take a namesake's text with it. It covers:
     - a fixture's note;
@@ -392,20 +346,17 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - a report's remarks naming a pupil by name or by shirt number;
     - an erasure's typed reference;
   - the deletion link's Postausgang row, until its secret lapses with the link, 24 hours after it
-    was minted (`fl_backend/app/api/outbox/services.py :: row_of`,
-    `fl_frontend/src/core/mail/erasureEmail.ts :: ERASURE_LINK_VALID_HOURS`);
+    was minted;
   - the row of the deletion notice, and of the notice to an address a change replaced, until the
     row's two-day deadline;
   - a mail telling of a passkey added or removed, still owed to an address an address change
-    replaced: it goes to that address and keeps it until 30 days after it is sent or given up
-    (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`);
+    replaced: it goes to that address and keeps it until 30 days after it is sent or given up;
   - a registration link's entry, which names no subject, with no period (section 6);
   - a mailbox's hash in `mailbox_anchors`, for its hour (section 6);
   - after a deletion by a period, the league's own mails to the address, their facts until sent and
     the rest 30 days after, as section 6 bounds a Postausgang row. Only an erasure on request runs
-    the mail step (`fl_backend/app/api/identity/crud.py :: erase_everything`, its
-    `:: erase_the_mails_in_session`), since a period's deletion takes one role of an address that
-    may still be owed mail under another.
+    the mail step, since a period's deletion takes one role of an address that may still be owed
+    mail under another.
 - **A retired row is never removed because of its age**: a confirmed referee who stopped, a club
   that left and a past season keep their rows. A person's row goes only by an erasure or by section
   6's clocks, a pupil's season rule and a referee's unconfirmed entry. **Datenschutzexperte
@@ -469,23 +420,18 @@ bound's conditions follow the table.
 - **A registration link's entry** stays, since nothing deletes it. The link ends with its season,
   its team's Austritt, or when withdrawn or replaced.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
-  referee's Widerspruch erases the entry in its own write
-  (`fl_backend/app/api/schiedsrichter/public_router.py :: post_decline`), as a contact seat's
-  empties the seat.
+  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
   ended change keeps its two addresses only until its sign-in account has moved to the new one, at
-  the confirming press or by the next hourly pass
-  (`fl_backend/app/api/address_change/system_router.py :: post_address_change_moves_done`). It then
-  keeps no address.
+  the confirming press or by the next hourly pass. It then keeps no address.
 - **A sign-in account** counts a league record or a grant as holding the address, and never a ban.
 - **An administrator's passkeys** take the sessions they made with them, and a waiting addition's
   withdrawal deletes them as a removal does. The hourly account sweep takes those an address keeps
   once it holds no grant, its removal's deletion having failed or the grant having been removed by
   hand.
 - **A session** serves a person's own pages until 14 days unused, 30 at most, and the administration
-  until 1 hour unused, 24 at most, each judged on every read
-  (`fl_frontend/src/core/sessionLifetimes.ts :: PERSON_LIFETIME`, `:: ADMIN_LIFETIME`). Its row goes
-  later, by the TTL index on `expiresAt`.
+  until 1 hour unused, 24 at most, each judged on every read. Its row goes later, by the TTL index
+  on `expiresAt`.
 - **A sign-in code**'s row holds the address it was asked for in plain, and its address's count of
   mails asked is kept under a keyed hash.
 - **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
@@ -496,8 +442,8 @@ bound's conditions follow the table.
   after the league deletes them (section 7).
 - **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7). GitHub
   names one deletion, of a published advisory by contacting its Support
-  (<https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/deleting-a-repository-security-advisory>,
-  read 2026-11-28).
+  (<https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/delete-repository-advisories>,
+  read 2026-12-05).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
@@ -505,13 +451,11 @@ bound's conditions follow the table.
   log of them, since it forwards nothing to syslog. Its age limit is the server's own setting, which
   no file in this repository holds. Each deploy reads the age limit and the forwarding before it
   starts and refuses where either differs from the runbook's, warning alone where it cannot read
-  them (`scripts/ops/deploy.sh :: JOURNAL_SETTINGS`). The notice publishes nine days
-  (`fl_frontend/src/core/serverCopy.ts`).
+  them. The notice publishes nine days.
 - **A seat an erasure emptied holds no day**, so it takes nobody else: its application goes once no
-  seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
-- **Only a person who confirmed is told once an application is deleted**
-  (`fl_backend/app/api/bewerbungen/services.py :: owed_deletion_notices`). A seat never confirmed
-  may be a stranger's. A Widerspruch's mail names the deletion day to the Ansprechperson, who, where
+  seat's link runs.
+- **Only a person who confirmed is told once an application is deleted.** A seat never confirmed may
+  be a stranger's. A Widerspruch's mail names the deletion day to the Ansprechperson, who, where
   they confirmed, is told again when the deletion happens. An Absage names the deletion, and no
   notice follows it; an application that served ends with no mail.
 - **No delivery state has a clock of its own**: each goes with what holds it, the Postausgang row
@@ -523,31 +467,27 @@ bound's conditions follow the table.
   a Widerspruch erases a referee's entry at once. An address change moving an unconfirmed
   registration mails a fresh link to the new address. It stores a deadline 14 days on, which that
   mail states. A move mailing none keeps the stored deadline, so a registration nobody can confirm
-  is kept no day longer for the move
-  (`fl_backend/app/api/address_change/crud.py :: _move_the_registrierung_in_session`). A move mails
-  none where the new mailbox holds its three links or the registration's link is over.
-- **A sent mail's row goes once an address change replaces its address**, as an erasure deletes it
-  (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`). Two writes decide by such a row
-  whether a mail is owed, and may owe the new address one mail again: the line-up reminder, to a
-  club whose every reminded seat moved since, and the team's own invitation mail, pressed again on
-  the same day.
+  is kept no day longer for the move. A move mails none where the new mailbox holds its three links
+  or the registration's link is over.
+- **A sent mail's row goes once an address change replaces its address**, as an erasure deletes it.
+  Two writes decide by such a row whether a mail is owed, and may owe the new address one mail
+  again: the line-up reminder, to a club whose every reminded seat moved since, and the team's own
+  invitation mail, pressed again on the same day.
 - **A ban removes itself on the league's calendar rather than a count of days**, at the activation
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
-  message. The one sent at the ban goes to an address holding a sign-in account alone
-  (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
-  `fl_frontend/src/core/mail/banListEmail.ts`), and names its season, its reason, that the ban
-  outlasts an erasure of the person's other data, where to ask for a copy or a deletion, and how to
-  object. A lift mails nobody
-  (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
+  message. The one sent at the ban goes to an address holding a sign-in account alone, and names its
+  season, its reason, that the ban outlasts an erasure of the person's other data, where to ask for
+  a copy or a deletion, and how to object. A lift mails nobody.
 - **One deletion notice tells its person once a confirmed account or application is deleted**,
   whoever caused it, save a person's own deletion of their account, which the page that made it
-  confirms (`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor` owes the notice for every
-  other). It never holds the deletion up (`fl_frontend/src/core/mail/bewerbungEmail.ts`).
+  confirms. It never holds the deletion up.
 
 ## 7. Processors and third parties
 
 Each entry mirrors that provider's own pages as read on the day given, which move without us, but
-the host's, which rests on its signed agreement.
+the host's, which rests on its signed agreement. The four storage periods the notice states are read
+once a year, and [`ops/runbooks.md`](ops/runbooks.md#25-the-providers-storage-periods) keeps the day
+each was last read.
 
 - **Hetzner Online, the host.**
   - What reaches it: everything on the server, the edge's logs included.
@@ -555,17 +495,19 @@ the host's, which rests on its signed agreement.
     owner holds the signed copy.
   - Where: Nuremberg.
 - **Cloudflare.**
-  - What reaches it: every request, in plaintext at the edge. Turnstile's signals on three forms, in
-    analytics for 7 days: the window the Turnstile dashboard showed on 2026-11-04, rather than a
-    period Cloudflare states.
-  - Agreement: its standard addendum, every service included (read 2026-10-25). For Turnstile it is
-    a processor for the check and a controller of the same signals for its own bot detection (read
-    2026-10-04).
+  - What reaches it: every request, in plaintext at the edge. Cloudflare keeps its own record of
+    each request for as long as Cloudflare's plan sets, rather than any setting here. Turnstile's
+    signals on three forms, in analytics for 7 days: the window the Turnstile dashboard shows,
+    rather than a period Cloudflare states.
+  - Agreement: its standard addendum, every service included (read 2026-10-25); the owner holds a
+    saved copy (2026-11-04). For Turnstile it is a processor for the check and a controller of the
+    same signals for its own bot detection (read 2026-10-04).
   - Where: worldwide at the edge; the Data Privacy Framework, with standard clauses as its fallback.
 - **MongoDB Atlas.**
   - What reaches it: the league's database and the `auth` database, and the cluster's daily
     snapshots, each holding what the cluster held on its day for about 8 days.
-  - Agreement: its standard addendum, accepted with the account.
+  - Agreement: its standard addendum, accepted with the account; the owner holds a saved copy
+    (2026-11-04).
   - Where: Frankfurt am Main.
 - **Resend (Plus Five Five, Inc.).**
   - What reaches it: every address the league mails and every message in full; a link or a code in
@@ -579,8 +521,8 @@ the host's, which rests on its signed agreement.
     also keeps the association's own papers there, such as its minutes, and none of the site's data.
   - Agreement: Google's Cloud Data Processing Addendum, accepted in the Workspace admin console on
     2026-11-11. Google names this entity for a Workspace customer in Europe outside France, Italy
-    and Poland (<https://cloud.google.com/terms/google-entity>, last modified 2026-06-30, read
-    2026-11-12).
+    and Poland (<https://cloud.google.com/terms/google-entity>, last modified 2026-11-24, read
+    2026-12-05).
   - Where: no data region is chosen, which the Nonprofits edition does not offer. The data may be
     processed in any country where Google or its subprocessors keep facilities (the addendum's
     section 10.1, <https://cloud.google.com/terms/data-processing-addendum>, last modified
@@ -599,7 +541,8 @@ the host's, which rests on its signed agreement.
 - **WhatsApp (the consumer app).**
   - What reaches it: numbers and messages of the people the league writes to there, one by one.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
-  - Where: Ireland, onward to the United States on the Framework (read 2026-09-22).
+  - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
+    read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**
   - What reaches it: what the league publishes there, each on its person's consent from 18, and
     every message a person sends the league on Instagram or Threads, with the account it comes from.
@@ -613,12 +556,11 @@ the host's, which rests on its signed agreement.
   - What reaches it: the repository, its public history with it (section 4); the two public image
     packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
     `ghcr.io/felzab/frankfurtleague-backend`, each frontend build in them carrying the organisers'
-    first names and the board's names (`fl_frontend/src/core/league.ts :: ORGANISERS`,
-    `fl_frontend/src/core/brand.ts :: VORSTAND`); and each private vulnerability report sent through
-    its form, with the reporter's GitHub account. Those who maintain the repository are notified of
-    a report, and GitHub adds its reporter to the advisory it proposes
-    (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28). The packages and then the repository are deleted when the league ends
+    first names and the board's names; and each private vulnerability report sent through its form,
+    with the reporter's GitHub account. Those who maintain the repository are notified of a report,
+    and GitHub adds its reporter to the advisory it proposes
+    (<https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately>,
+    read 2026-12-05). The packages and then the repository are deleted when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)). A fork of the public repository
     keeps its history past that deletion
     (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
@@ -632,35 +574,31 @@ the host's, which rests on its signed agreement.
     (<https://github.com/customer-terms/github-data-protection-agreement>, version October 2025,
     read 2026-11-28).
   - Where: not committed; GitHub stores and processes personal data "in a variety of locations", and
-    its privacy statement says it complies with the Data Privacy Framework and otherwise relies on
-    the standard clauses (read 2026-11-28). GitHub, San Francisco, is active on the Framework list
-    under the EU-U.S. Framework, the Swiss-U.S. Framework and the UK Extension, each for non-HR data
-    (<https://www.dataprivacyframework.gov/list>, read 2026-11-28).
+    its privacy statement says it generally relies on the standard contractual clauses and also
+    complies with the Data Privacy Framework (read 2026-12-05). GitHub, San Francisco, is active on
+    the Framework list under the EU-U.S. Framework, the Swiss-U.S. Framework and the UK Extension,
+    each for non-HR data (<https://www.dataprivacyframework.gov/list>, read 2026-11-28).
 
 Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
-  longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>, read
-  2026-10-16), and this account is on the Free plan (the owner, 2026-11-28). No erasure reaches
-  those copies.
+  longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>), and this
+  account is on the Free plan. No erasure reaches those copies.
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
-  (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>,
-  read 2026-11-12). It deletes what nobody can restore any longer from its systems within 180 days
-  at most (the addendum's section 6.1).
-- **The agreements are on file**: Resend's executed addendum, Hetzner's Art. 28 agreement with its
-  technical and organisational measures, and Cloudflare's and MongoDB's addenda, each saved and held
-  by the owner (2026-11-04).
-- **Owed, and not yet in hand:** WhatsApp refused the contacts permission on every phone used for
-  league messages, so no organiser's address book reaches it.
+  (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
+  It deletes what nobody can restore any longer from its systems within 180 days at most (the
+  addendum's section 6.1).
+- **Owed:** WhatsApp is to be refused the contacts permission on every phone used for league
+  messages, so that no organiser's address book reaches it.
 - **WhatsApp is not a league channel**: the league writes there only to people who chose it, never
   as a requirement, e-mail always standing beside it.
 
 ## 8. Technical and organisational measures
 
 - **Access.** An administrator acts only with a passkey session inside both of the administrator's
-  figures (`fl_frontend/src/core/auth/guards.ts :: isAdminSession`). A grant is granted and revoked
-  as [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. A person reaches
+  figures. A grant is granted and revoked as
+  [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. A person reaches
   only the records under their own address.
 - **The origin.** A remotely managed tunnel is the only route to the origin, so every request passes
   Cloudflare first ([`ops/spec.md`](ops/spec.md#18-the-edges-declared-state)).
@@ -683,8 +621,7 @@ Beside the list:
 Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
 here deletes, ends by one of four triggers, each with its mechanism:
 
-- **A clock from a stored day**: the database deletes the row by a TTL index
-  (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
+- **A clock from a stored day**: the database deletes the row by a TTL index (the sign-in store's in
   [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), an hourly pass judges it due,
   or journald drops a line of the server's journal past its age limit
   ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)).
@@ -695,23 +632,9 @@ here deletes, ends by one of four triggers, each with its mechanism:
   nothing else, and a message to the league, by mail, on Instagram or on Threads, deleted by hand
   once its matter is closed.
 
-The hourly scheduler (`fl_frontend/src/scheduler.ts :: armScheduler`) runs every pass. It pings the
-heartbeat monitor, naming on `/fail` each job that threw or left a due deletion. A claim that a
-period was honoured rests on that and on each job's line in the log
+Every hourly pass reports to the heartbeat monitor
 ([`ops/runbooks.md`](ops/runbooks.md#9-checking-that-the-hourly-passes-have-run)). One switch holds
-every pass back: `RESTORE_HOLD=on` in the `.env` beside the server's compose file, which
-`docker-compose.yml` hands the frontend and a deploy keeps
-(`fl_frontend/src/core/config.ts :: RESTORE_HOLD`, `scripts/ops/deploy.sh :: pin`), set only while a
-restore or a change to a stored shape is under way
-([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the heartbeat monitor
-alerts, since no pass pings it. A deletion takes the record outright, never nulling it, so no third
-state needs a clock. What a deletion cannot reach is section 5's list.
-
-## 11. Open, and owed a decision
-
-The questions put to a Datenschutzexperte are
-[issue 240](https://github.com/felzab/frankfurtleague/issues/240), one brief in German that states
-what the site does and asks each question beside it. No question holds back a deploy: the site
-serves what each concerns while it is open. Until an answer, the notice and the procedures in
-[`ops/runbooks.md`](ops/runbooks.md) stand as they are, and each answer lands in the commit that
-changes what it rules.
+every pass back while a restore or a change to a stored shape is under way
+([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). A claim that a period was honoured rests
+on the monitor and on each job's line in the log. A deletion takes the record outright, never
+nulling it, so no third state needs a clock. What a deletion cannot reach is section 5's list.
