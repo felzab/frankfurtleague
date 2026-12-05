@@ -402,12 +402,12 @@ this section.
 
 **Every request arrives at the league's address** (`fl_frontend/src/core/brand.ts :: KONTAKT_EMAIL`,
 the address the notice and every message send a reader to). Its mailbox is the league's at Google
-Workspace, which a board member reads and which passes each message on to a board member
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
-system: the mail thread is the record, and the action log records the writes you make rather than
-the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand, and the matter's conversation on Instagram or Threads where it has one**, as the
-published notice promises: no setting deletes the league's mail or its messages there.
+Workspace, which a board member reads and which passes each message on to a member of the
+association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
+ticket system: the mail thread is the record, and the action log records the writes you make rather
+than the request that asked for them. **Once its matter is closed, delete the thread from the
+league's mailbox by hand, and the matter's conversation on Instagram or Threads where it has one**,
+as the published notice promises: no setting deletes the league's mail or its messages there.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -493,11 +493,12 @@ recorded, which is the period an answer gives for it.
 
 **There is no export route, so an access request is answered by composing what those pages show.**
 Send the categories, the values, where each came from, who receives them
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor table), how
-long they are kept, and the address for a complaint to the supervisory authority. Point at the
-published notice at `/datenschutz` for the standing text rather than restating it in the mail. A
-contact seat's WhatsApp evidence may be a copy made by hand from its confirmation's log row before
-the log was emptied ([`../datenschutz.md`](../datenschutz.md#11-open-and-owed-a-decision)): say so
+([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor list), how long
+they are kept, and the address for a complaint to the supervisory authority. Point at the published
+notice at `/datenschutz` for the standing text rather than restating it in the mail. A contact
+seat's WhatsApp evidence may be a copy made by hand from its confirmation's log row before the log
+was emptied
+([`../datenschutz.md`](../datenschutz.md#2-consent-comes-from-the-person-from-16-or-18)): say so
 where an answer sends it as the proof of that consent.
 
 **A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
@@ -678,22 +679,22 @@ window and the person is told so
 league sent them outlives it at the mail provider, and in that provider's backups, for the period
 the notice states, no erasure reaching it
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
-league is deleted on request from the league's mailbox and from the board member's mailbox it was
-passed on to, while Google keeps it restorable for its own period and a private provider's backups
-stay beyond reach, and every message they sent the league on Instagram or Threads, from the account
-they name, is deleted from the league's account there, while Meta keeps what it keeps as a
-controller of its own; and an erasure is keyed on an email address, so it clears every record that
-address holds, in every season and every collection. **The erasure takes the address typed, and
-reaches a record only where that record's address folds to the same spelling** once its capitals are
-lowered. **Erase only for the address the request came from**, as a withdrawal is entered (above),
-or point the person to deleting their data on Konto after signing in with it. **Read the counts
-before the final press**: „Löschen“ on `/admin/erasures` asks over a count of each kind of record
-the address holds, the account and its passkeys among them, and names nobody; „Eingeteilte Spiele“
-above zero is the fixtures that need a new referee afterwards, and a note in the dialog that the
-account may stand means pressing „Löschen“ again, which deletes an account left standing. **Type the
-request's date and channel into the required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“, and
-no name: it labels the erasure's row on `/admin/log`, which outlives the person and is matched to
-the request by it later.
+league is deleted on request from the league's mailbox and from the mailbox of the member of the
+association it was passed on to, while Google keeps it restorable for its own period and a private
+provider's backups stay beyond reach, and every message they sent the league on Instagram or
+Threads, from the account they name, is deleted from the league's account there, while Meta keeps
+what it keeps as a controller of its own; and an erasure is keyed on an email address, so it clears
+every record that address holds, in every season and every collection. **The erasure takes the
+address typed, and reaches a record only where that record's address folds to the same spelling**
+once its capitals are lowered. **Erase only for the address the request came from**, as a withdrawal
+is entered (above), or point the person to deleting their data on Konto after signing in with it.
+**Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks over a count of each
+kind of record the address holds, the account and its passkeys among them, and names nobody;
+„Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in
+the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
+standing. **Type the request's date and channel into the required „Referenz der Anfrage“**, as „Mail
+vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`, which outlives the person
+and is matched to the request by it later.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -935,7 +936,7 @@ in the mail provider's console, the last one's record in the zone's DNS.
 1. Create an endpoint at `https://<the league's domain>/api/mail/delivery`.
 2. Subscribe exactly six events — `email.delivered`, `email.bounced`, `email.complained`,
    `email.suppressed`, `email.failed` and `email.delivery_delayed` — and **neither `email.opened`
-   nor `email.clicked`**, which the published notice promises are not measured
+   nor `email.clicked`**, which the record says are not subscribed
    ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
 3. Copy the signing secret into the server's `secrets/resend_webhook_secret`, owned as §16 says.
    **It begins `whsec_` and must be pasted with that prefix**: the verifier accepts the value either

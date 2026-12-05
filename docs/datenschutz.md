@@ -8,8 +8,8 @@ it.
 
 Nothing here is a legal conclusion. A ruling marked **Datenschutzexperte consulted** was taken after
 consulting one; every other is open to a qualified reviewer's correction. The questions put to one
-are linked from [section 11](#11-open-and-owed-a-decision). Other documents link sections 1, 2, 5,
-6, 7 and 11 by heading, and code comments cite sections 4 and 6 by number, so each keeps both.
+stand in [issue 240](https://github.com/felzab/frankfurtleague/issues/240), and until an answer the
+notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they are.
 
 | Section                                                                                              | Answers                                                    |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -22,7 +22,6 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 | [7. Processors and third parties](#7-processors-and-third-parties)                                   | Art. 30(1)(d) and (e): recipients and transfers            |
 | [8. Technical and organisational measures](#8-technical-and-organisational-measures)                 | Art. 30(1)(g)                                              |
 | [9. The deletion concept](#9-the-deletion-concept)                                                   | How the bounds of section 6 are kept, and checked          |
-| [11. Open, and owed a decision](#11-open-and-owed-a-decision)                                        | The questions put to a Datenschutzexperte                  |
 
 ## 1. Responsibility and the request route
 
@@ -76,8 +75,10 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 - **A media consent is taken only from 18.** The switch shows only from that age, and each
   confirmation refuses a `true` from anyone younger.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
-  label, and on a withdrawal the grant it ended. Each label names one wording of its consent, frozen
-  with its words. Only the person's own act grants a choice or stamps evidence under a label. An
+  label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
+  08:25 (Europe/Berlin), and a contact seat's early WhatsApp grant carries evidence a hand paste
+  copied from its confirmation's log row. Each label names one wording of its consent, frozen with
+  its words. Only the person's own act grants a choice or stamps evidence under a label. An
   administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“, withholds the
   named choices on every record the address holds and marks its evidence `via` `mail` in a label's
   place, since the person read none of the league's words. It acts for the address the mail came
@@ -86,10 +87,11 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
   is the procedure. One migration, run with the deploy that first serves the current wordings,
   re-points every label stored before it to its consent's current wording. A record stamped before
   that deploy therefore names words its person may not have been shown, which is a question put to a
-  Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). A label stamped since names the
-  words its person saw.
+  Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label
+  stamped since names the words its person saw.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
-  Art. 22 is put to a Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). They are:
+  Art. 22 is put to a Datenschutzexperte
+  ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). They are:
   - a birthdate outside a role's span;
   - an address the ban list holds, on a sign-in by any route, refused as its session would be
     created;
@@ -260,8 +262,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   joins the name from the pupil's row. A name therefore stands only while that row exists: the
   season rule or an erasure leaves the slot naming nobody, as
   [section 5](#5-erasure-reaches-everyone-who-asks) says. Whether a card may stand beside a named
-  pupil of 16 or 17 is open ([section 11](#11-open-and-owed-a-decision)), and the read is served
-  while it is.
+  pupil of 16 or 17 is open ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)), and
+  the read is served while it is.
 - **A photograph, a video or an interview needs its own consent, from 18**, published on this site
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.
@@ -493,9 +495,10 @@ each was last read.
     owner holds the signed copy.
   - Where: Nuremberg.
 - **Cloudflare.**
-  - What reaches it: every request, in plaintext at the edge. Turnstile's signals on three forms, in
-    analytics for 7 days: the window the Turnstile dashboard shows, rather than a period Cloudflare
-    states.
+  - What reaches it: every request, in plaintext at the edge. Cloudflare keeps its own record of
+    each request for as long as Cloudflare's plan sets, rather than any setting here. Turnstile's
+    signals on three forms, in analytics for 7 days: the window the Turnstile dashboard shows,
+    rather than a period Cloudflare states.
   - Agreement: its standard addendum, every service included (read 2026-10-25); the owner holds a
     saved copy (2026-11-04). For Turnstile it is a processor for the check and a controller of the
     same signals for its own bot detection (read 2026-10-04).
@@ -634,12 +637,3 @@ every pass back while a restore or a change to a stored shape is under way
 ([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). A claim that a period was honoured rests
 on the monitor and on each job's line in the log. A deletion takes the record outright, never
 nulling it, so no third state needs a clock. What a deletion cannot reach is section 5's list.
-
-## 11. Open, and owed a decision
-
-The questions put to a Datenschutzexperte are
-[issue 240](https://github.com/felzab/frankfurtleague/issues/240), one brief in German that states
-what the site does and asks each question beside it. No question holds back a deploy: the site
-serves what each concerns while it is open. Until an answer, the notice and the procedures in
-[`ops/runbooks.md`](ops/runbooks.md) stand as they are, and each answer lands in the commit that
-changes what it rules.
