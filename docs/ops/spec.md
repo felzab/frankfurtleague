@@ -161,8 +161,9 @@ case. **`./secrets/` is `.gitignore`d**, which keeps the credentials uncommittab
 that has to hold them.
 
 **Compose mounts a file secret as a bind mount and ignores its `uid`, `gid` and `mode`**, so the
-host file's own owner and mode are what the container sees (Docker's Compose file reference,
-`services` · `secrets`, read 2026-09-27). Each file therefore belongs to the user that reads it:
+host file's own owner and mode are what the container sees
+([the Compose file reference's `secrets`](https://docs.docker.com/reference/compose-file/container-spec/#secrets),
+read 2026-12-05). Each file therefore belongs to the user that reads it:
 
 | Files                                                                                                                                  | Owner                            | Mode  |
 | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----- |
@@ -272,7 +273,7 @@ a browser enforcing the policy ignores, so the edge sends no `X-Frame-Options`.
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
 or a hash on the inline hydration scripts of a prerendered shell**, and every page here is one
 (`cacheComponents` in `fl_frontend/next.config.ts`): the installed release's guide,
-`fl_frontend/node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`, calls Partial
+`fl_frontend/node_modules/next/dist/docs/app/guides/content-security-policy.md`, calls Partial
 Prerendering, which `cacheComponents` turns on, incompatible with a nonce-based CSP. The
 compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which keeps
 every HTML sink out of the application, run by an eslint whose line takes no further fix
@@ -583,7 +584,7 @@ deliberately off.
 - **No cache rule caches an HTML page or an RSC response.** A save clears Next's own cache through
   its one tag, which reaches no copy held at the edge, so an edge copy would serve the page as it
   was before the save until its own lifetime ran out (Next's installed guide,
-  `fl_frontend/node_modules/next/dist/docs/01-app/02-guides/cdn-caching.md`). The files under
+  `fl_frontend/node_modules/next/dist/docs/app/guides/cdn-caching.md`). The files under
   `/_next/static/` need no rule: Next names each by its content and sends it
   `public, max-age=31536000, immutable`. The check is the zone's list of cache rules, which holds
   none matching a page's path.

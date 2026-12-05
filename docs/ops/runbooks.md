@@ -1523,8 +1523,8 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
   hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
   holds them
-  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
-  read 2026-12-02). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
+  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors),
+  read 2026-12-05). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
   branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
