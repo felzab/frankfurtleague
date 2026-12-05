@@ -63,8 +63,8 @@ class FLGrantData(BaseReadModel):
     effective_from: AwareDatetime | None
 
 
-# What a person's own press withdrew that a holder carries out by hand: no code reaches the WhatsApp groups, or the photos
-# and videos already shown.
+# What a person's own press or erasure ends that a holder carries out by hand: no code reaches the WhatsApp groups, or the
+# photos and videos already shown.
 type FLWithdrawalNoticeChoice = Literal["whatsapp", "media"]
 
 

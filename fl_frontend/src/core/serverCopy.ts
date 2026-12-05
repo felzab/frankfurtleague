@@ -534,6 +534,7 @@ export const SERVER_COPY = catalogue({
      */
     withdrawalNotice: {
       subject: (name: string) => `Widerruf: ${name}`,
+      erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       erased: (name: string) => [{ strong: name }, " hat das Konto gelöscht."] as const,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
@@ -546,7 +547,7 @@ export const SERVER_COPY = catalogue({
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
-        whatsapp: "Entferne die Person aus allen WhatsApp-Gruppen der Liga.",
+        whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },
@@ -920,10 +921,10 @@ export const SERVER_COPY = catalogue({
         heading: "E-Mail und Nachrichten",
         resend: "Unsere E-Mails verschicken wir über Resend. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.",
         forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
-        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Dort löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Im Postfach der Liga, auf WhatsApp, Instagram und Threads löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
       },
       published: {
         heading: "Was wir veröffentlichen",
@@ -949,7 +950,7 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name bei einem Widerruf oder der Löschung deines Kontos und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name und dein Sitz, wenn du in deinem Konto WhatsApp oder Fotos, Videos und Interviews widerrufst oder dein Konto löschst, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
           "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
@@ -1074,7 +1075,7 @@ export const SERVER_COPY = catalogue({
             period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           {
-            name: "Nachrichten auf Instagram und Threads",
+            name: "Nachrichten auf WhatsApp, Instagram und Threads",
             content: "Absender, Inhalt, Anhänge",
             period: "bis ihr Anliegen erledigt ist",
           },
@@ -1092,13 +1093,15 @@ export const SERVER_COPY = catalogue({
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
           "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
+          "von deinen Nachrichten auf WhatsApp, was WhatsApp und die anderen Mitglieder unserer WhatsApp-Gruppen davon behalten;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
-          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung über deinen Widerruf oder die Löschung deines Kontos;",
+          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
           "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
+          "Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,
