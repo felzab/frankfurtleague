@@ -608,9 +608,10 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. The entry reaches every record the address holds, and where the page's
-question says that nothing of it is granted, tell the person so. Only the person can consent again,
-on Konto's „Deine Einträge“, `/account/entries`.
+naming one ticks all three. Where „WhatsApp“ is ticked, also remove the person from every group of
+the league's WhatsApp community. The entry reaches every record the address holds, and where the
+page's question says that nothing of it is granted, tell the person so. Only the person can consent
+again, on Konto's „Deine Einträge“, `/account/entries`.
 
 **„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
 „Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
@@ -1692,7 +1693,8 @@ that section's entries has its step.
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
 4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail in their private
-   mailbox**, which no account's deletion reaches. With the Workspace gone, nothing more is
+   mailbox**, which no account's deletion reaches, after removing every member but the organisers
+   from each group of the league's WhatsApp community. With the Workspace gone, nothing more is
    forwarded.
 5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
