@@ -76,21 +76,19 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   confirmation refuses a `true` from anyone younger.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
-  08:25 (Europe/Berlin), and a contact seat's early WhatsApp grant carries evidence a hand paste
-  copied from its confirmation's log row. Each label names one wording of its consent, frozen with
-  its words. Only the person's own act grants a choice or stamps evidence under a label. An
-  administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“, withholds the
-  named choices on every record the address holds and marks its evidence `via` `mail` in a label's
-  place, since the person read none of the league's words. It acts for the address the mail came
-  from alone, and
+  08:25 (Europe/Berlin). Each label names one wording of its consent, frozen with its words. Only
+  the person's own act grants a choice or stamps evidence under a label. An administrator's entry of
+  a withdrawal the person asked for by mail, on „Widerrufe“, withholds the named choices on every
+  record the address holds and marks its evidence `via` `mail` in a label's place, since the person
+  read none of the league's words. It acts for the address the mail came from alone, and
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure. One migration, run with the deploy of 2026-11-13, re-pointed every label stored
   before it to its consent's wording of that day. A record stamped before that deploy therefore
   names words its person may not have been shown, which is a question put to a Datenschutzexperte
   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). A label stamped since names
-  the words its person saw. A contact seat's WhatsApp grant under `2026-11-whatsapp-1`, whose words
-  name no WhatsApp group, keeps that label and counts for the WhatsApp groups too, which is put to a
-  Datenschutzexperte as well ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
+  the words its person saw. Every WhatsApp choice a contact seat held before the deploy of
+  2026-12-06 was cleared with it, so each contact person answers anew under the words naming the
+  WhatsApp groups. The action log keeps the earlier acts.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
   Art. 22 is put to a Datenschutzexperte
   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)). They are:
