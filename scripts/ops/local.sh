@@ -95,17 +95,6 @@ The frontend has not been started or recreated." \
   ok "seeded the made-up league"
 }
 
-# The script CI's journeys raise the stack with, its steps shown as they run.
-e2e_stack() {
-  run_contract --summary \
-    "the end-to-end stack did not come up, and the lines above name what to correct.
-Each service's own lines:  ${BY_HAND} logs <service>
-Stop what is left:  ${STOP_COMMAND}" \
-    "the end-to-end stack was refused, and the lines above say why.
-Stop what is left:  ${STOP_COMMAND}" \
-    "${REPO_ROOT}/scripts/ops/e2e_stack.sh" "$@"
-}
-
 # Written only where missing or empty, so a machine keeps its `auth_secret` and so its sign-ins.
 LOCAL_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
 write_missing_keys() {
@@ -188,14 +177,21 @@ fi
 
 if (( E2E )); then
   section "start"
-  e2e_stack --build
+  # The script CI's journeys raise the stack with, its steps shown as they run.
+  run_contract --summary \
+    "the end-to-end stack did not come up, and the lines above name what to correct.
+Each service's own lines:  ${BY_HAND} logs <service>
+Stop what is left:  ${STOP_COMMAND}" \
+    "the end-to-end stack was refused, and the lines above say why.
+Stop what is left:  ${STOP_COMMAND}" \
+    "${REPO_ROOT}/scripts/ops/e2e_stack.sh" --build
   ok "the end-to-end stack is healthy, the made-up league in its database"
   end_section
   # An account no journey signs in as, since a hand sign-in enrols a passkey that the journey's own
   # sign-in then fails on.
   detail "Open:               http://localhost:3000" \
          "Run the journeys:   (cd fl_frontend && pnpm run e2e), once per start of this stack" \
-         "Sign in as:         admin.umzug@example.com, its code in .tmp-e2e/mail" \
+         "Sign in as:         admin.hand@example.com, its code in .tmp-e2e/mail" \
          "Logs:               ${BY_HAND} logs -f frontend" \
          "Stop:               ${STOP_COMMAND}"
   finish "The end-to-end stack is up at http://localhost:3000."
