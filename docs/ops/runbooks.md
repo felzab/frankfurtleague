@@ -1471,6 +1471,10 @@ repository's settings, the two packages' and his own account's, after any change
   into it.
 - **Actions, General: "Require approval for all external contributors"**, so a stranger's pull
   request runs no workflow unread.
+- **Actions, General, Actions permissions: selected actions alone allowed**, the list
+  `gh api repos/felzab/frankfurtleague/actions/permissions/selected-actions` prints read against the
+  `uses:` lines under `.github/`. A pattern no line uses is removed there, and an action the list
+  does not name fails its run with GitHub's own message.
 - **Actions, General, Workflow permissions: the read-only token, and "Allow GitHub Actions to create
   and approve pull requests" off**, so no workflow writes beyond the job that declares it.
 - **Each package's settings, Manage Actions access: this repository alone**, so no other
