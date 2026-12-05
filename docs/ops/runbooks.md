@@ -8,32 +8,32 @@ The services, scripts and gate scopes these procedures rest on are [`spec.md`](s
 **A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
 renumbering would repoint every citation of a section, the scripts' own messages among them.
 
-| Section                                                                                                                       | Answers                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand    |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back       |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                    |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows           |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered       |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish           |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one    |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                       |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them           |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of           |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves             |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can            |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                 |
-| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                     |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it             |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                    |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                     |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step     |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing      |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold  |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
-| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live               |
+| Section                                                                                                                       | Answers                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand                           |
+| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back                              |
+| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                                           |
+| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                                  |
+| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered                              |
+| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                                  |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one                           |
+| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's steps in a season's first weeks |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                                  |
+| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                                  |
+| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                                    |
+| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                                   |
+| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                                        |
+| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs                        |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                                            |
+| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                                    |
+| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                                           |
+| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                                            |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step                            |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing                             |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold                         |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                                          |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                                      |
+| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                                      |
 
 ---
 
@@ -913,17 +913,15 @@ them at the next pass.
 **The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
 hourly passes as the pass's deadline needs, so a long first pass then is expected.
 
-**A season's first weeks owe three steps of the owner's:**
+**The owner's steps in a season's first weeks:**
 
-- **Before its first fixture confirmations, the mail provider's plan is raised above the Free plan's
-  100 mails a day.** The burst would spend a day's 100, and a sign-in code refused that day is not
-  sent again.
-- **Once its first registration round has run, the `scheduler.pass` lines are read for the most
-  pupils' erasures one pass took**, and for any `transactions.pass_cut` beside them: the erasure's
-  hourly load is sized on the code's own figures until a round gives a real one.
-- **Once a referee holds a booked fixture and a mail carrying „Widersprechen“ has gone out, the
-  referee's match report and that mail's page are each opened on an iPhone and on one other phone**,
-  which no automated run reaches.
+- **Once, before a season's fixture confirmations first go out, the mail provider's plan is raised
+  above the Free plan's 100 mails a day.** The burst would spend a day's 100, and a sign-in code
+  refused that day is not sent again.
+- **Once, when a referee first holds a booked fixture and a mail carrying „Widersprechen“ has gone
+  out, the referee's match report and that mail's page are each opened on an iPhone and on one other
+  phone**, which no automated run reaches. A page failing on either phone is a defect to fix, and
+  the line goes once both are opened.
 
 ## 10. The mail provider's dashboard
 
