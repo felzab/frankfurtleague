@@ -253,7 +253,7 @@ checkout still holds the configuration nginx refused, which a restart of nginx, 
 loads and fails on."
     else
       ok "nginx -t passed it"
-      step "Restarting nginx on it"
+      step "Recreating nginx on it"
       failure="nginx did not come up on this checkout's configuration"
       read_rc=3
       if restart_nginx; then
