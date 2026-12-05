@@ -470,8 +470,8 @@ references the address ([section 9](#9-checking-that-the-hourly-passes-have-run)
 address's included. While a record still references a barred address, its person cannot sign in to
 delete it, so an administrator's erasure on their request is what deletes it. Read the store for an
 access request: the `user` row whose `email` is the address as the sign-in box folds it, in lower
-case (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session`, `account`
-and `passkey` rows whose `userId` is that row's `_id`.
+case (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session` and `passkey`
+rows whose `userId` is that row's `_id`.
 
 **A contact person's fixture confirmations are found from the seats they hold.** A seat's answer
 stores neither the address nor a name, only the seat it came from (`answer.by.seat`) beside the
@@ -1118,9 +1118,9 @@ restore took away:
   ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)), so no line names
   it.
 - **Anybody who had signed in, whatever their role.** The `auth` database is on the same cluster, so
-  a restore of the cluster brings back their `user`, `session`, `account` and `passkey` rows with
-  everything else. Once the erasure above has run again, the account sweep's first pass after the
-  hold deletes each, a barred address's included (section 5).
+  a restore of the cluster brings back their `user`, `session` and `passkey` rows with everything
+  else. Once the erasure above has run again, the account sweep's first pass after the hold deletes
+  each, a barred address's included (section 5).
 
 **Then re-enter the squad rows and registrations written since the snapshot**, from the clubs' mail
 threads. The pupils' deletion runs on the state the last steps leave, so a returning pupil whose row
