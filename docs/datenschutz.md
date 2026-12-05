@@ -306,8 +306,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
 - **What outlives an erasure:**
-  - the database's snapshots, about 8 days, taken daily (the provider's console, read 2026-09-01). A
-    restore runs every erasure since its snapshot again, found by the ids its lines name
+  - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
+    since its snapshot again, found by the ids its lines name
     ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot));
   - Resend's copies of every message, for its own period (section 7);
   - a message the person wrote to the league, deleted from the league's mailbox on request, for
@@ -483,7 +483,9 @@ bound's conditions follow the table.
 ## 7. Processors and third parties
 
 Each entry mirrors that provider's own pages as read on the day given, which move without us, but
-the host's, which rests on its signed agreement.
+the host's, which rests on its signed agreement. The four storage periods the notice states are read
+once a year, and [`ops/runbooks.md`](ops/runbooks.md#25-the-providers-storage-periods) keeps the day
+each was last read.
 
 - **Hetzner Online, the host.**
   - What reaches it: everything on the server, the edge's logs included.
@@ -492,8 +494,8 @@ the host's, which rests on its signed agreement.
   - Where: Nuremberg.
 - **Cloudflare.**
   - What reaches it: every request, in plaintext at the edge. Turnstile's signals on three forms, in
-    analytics for 7 days: the window the Turnstile dashboard showed on 2026-11-04, rather than a
-    period Cloudflare states.
+    analytics for 7 days: the window the Turnstile dashboard shows, rather than a period Cloudflare
+    states.
   - Agreement: its standard addendum, every service included (read 2026-10-25). For Turnstile it is
     a processor for the check and a controller of the same signals for its own bot detection (read
     2026-10-04).
@@ -575,14 +577,13 @@ the host's, which rests on its signed agreement.
 Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
-  longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>, read
-  2026-10-16), and this account is on the Free plan (the owner, 2026-11-28). No erasure reaches
-  those copies.
+  longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>), and this
+  account is on the Free plan. No erasure reaches those copies.
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
-  (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>,
-  read 2026-11-12). It deletes what nobody can restore any longer from its systems within 180 days
-  at most (the addendum's section 6.1).
+  (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>).
+  It deletes what nobody can restore any longer from its systems within 180 days at most (the
+  addendum's section 6.1).
 - **The agreements are on file**: Resend's executed addendum, Hetzner's Art. 28 agreement with its
   technical and organisational measures, and Cloudflare's and MongoDB's addenda, each saved and held
   by the owner (2026-11-04).
