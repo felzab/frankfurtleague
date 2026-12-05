@@ -1386,8 +1386,7 @@ const eslintConfig = defineConfig([
   ...BAN_BLOCKS,
 
   // The one write path: every server action built by `src/core/action.ts`, which runs its lane's guard, and the
-  // route handlers no browser form posts to: four that a page's script, a service or the browser's own reporting
-  // calls, and the GET dispatchers, each answering an address with one redirect before anything renders: the
+  // route handlers no browser form posts to: three that a page's script or a service calls, and the GET dispatchers, each answering an address with one redirect before anything renders: the
   // sign-in's landing, `/area`, and the five addresses naming no season.
   {
     files: ["src/**/*.{ts,tsx}"],
@@ -1401,7 +1400,6 @@ const eslintConfig = defineConfig([
             "src/app/api/auth/[...all]/route.ts",
             "src/app/api/mail/delivery/route.ts",
             "src/app/api/client-error/route.ts",
-            "src/app/api/csp-report/route.ts",
             "src/app/(classic)/signin/continue/route.ts",
             "src/app/area/(person)/(landing)/route.ts",
             "src/app/saisons/route.ts",
