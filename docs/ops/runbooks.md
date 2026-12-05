@@ -78,7 +78,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    service can fail after it has passed. A service the compose file defines with no running
    container, or with a healthcheck reading anything but healthy, fails the deploy, named, before
    nginx is touched.
-6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
+6. **It tests nginx's configuration in the running container, then recreates nginx on it** and reads
    every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
    untouched. Visitors meet Cloudflare's error page for the second or two nginx is down, longer by
    any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
@@ -247,8 +247,7 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
-6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
-   check the change's files hold for after the boot.
+6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0.
 7. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
@@ -699,9 +698,8 @@ and is matched to the request by it later.
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
 owner. An address another address's pending change would move to is refused at the final press
-alone, where that address holds a grant and the administrator is not the owner
-(`foreign_address_change`). **A referee row whose address a hand edit emptied is reached once the
-person's own address stands on it again**
+alone, where the changing address holds a grant and the administrator is not the owner. **A referee
+row whose address a hand edit emptied is reached once the person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
 has not confirmed, save that address in the referee editor, which on a row still in service mails
 them a confirmation link first, then erase it; a confirmed row's editor refuses the save and the
