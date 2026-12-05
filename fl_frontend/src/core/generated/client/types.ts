@@ -1474,7 +1474,7 @@ export interface FLBewerbungEinwilligungDeclined {
   token: string;
 }
 
-export type FLWhatsappTextVersion = "2026-11-whatsapp-1";
+export type FLWhatsappTextVersion = "2026-12-whatsapp-2";
 
 /**
  * A contact seat's two wordings: the WhatsApp switch and the media switch.
@@ -1904,9 +1904,12 @@ export interface FLDeletionNoticeData {
 
 export type FLDeliveryDeadlineDays = 2;
 
+export type FLWhatsappRetiredTextVersion = "2026-11-whatsapp-1";
+
 export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
 
-export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion =
+  FLWhatsappTextVersion | FLWhatsappRetiredTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 

@@ -896,7 +896,7 @@ export const SERVER_COPY = catalogue({
         forwarding:
           "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
         whatsapp:
-          "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten.",
+          "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
         meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Dort löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
       },
       published: {
@@ -925,6 +925,7 @@ export const SERVER_COPY = catalogue({
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
           "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
+          "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
         ],

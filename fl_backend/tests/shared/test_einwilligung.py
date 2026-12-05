@@ -13,6 +13,7 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, FLEinwilligungChoice, compose_mail_withdrawal, compose_renewed
 from app.shared.schemas.einwilligung import FLEinwilligungTextVersion, labels_of
 from tests.documents import (
+    RETIRED_TEXT_VERSIONS,
     SCHIEDSRICHTER_TEXT_VERSIONS,
     SEAT_TEXT_VERSIONS,
     SPIELER_TEXT_VERSIONS,
@@ -87,20 +88,26 @@ class TestARecordCitesItsKindsWordings:
         choice: FLEinwilligungChoice,
         cited_by: str,
     ):
-        others = labels_of(FLEinwilligungTextVersion) - {labels[choice]}
+        others = labels_of(FLEinwilligungTextVersion) - {labels[choice]} - RETIRED_TEXT_VERSIONS.get(labels[choice], frozenset())
         assert others, "every kind's choice shares its words with no other choice"
         for other in others:
             stored = document()
-            receipt = block(stored)[EVIDENCE][choice]
-            if cited_by == "the grant it ended":
-                receipt["given_before"] = {"at": receipt["at"], "text_version": other}
-            elif cited_by == "the grant a withdrawal by mail ended":
-                block(stored)[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": other})
-            else:
-                receipt["text_version"] = other
+            _cite(block(stored), choice, other, cited_by)
             with pytest.raises(ValidationError) as refused:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
+
+    @pytest.mark.parametrize("cited_by", ["the act", "the grant it ended", "the grant a withdrawal by mail ended"])
+    def test_a_seats_whatsapp_evidence_under_a_retired_wording_reads(self, cited_by: str):
+        """A record stamped before a rewording proves what its person was shown, so the read-back takes it."""
+
+        retired = RETIRED_TEXT_VERSIONS[SEAT_TEXT_VERSIONS["scope"]]
+        assert retired, "the seat's WhatsApp wording was never reworded, so this case proves nothing"
+        for label in retired:
+            stored = kontaktperson_document("Kim", confirmed_at=STAMP)["einwilligung"]
+            _cite(stored, "scope", label, cited_by)
+
+            FLKontaktKenntnisnahme.model_validate(stored)
 
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
     @pytest.mark.parametrize("choice", CHOICES)
@@ -119,6 +126,18 @@ class TestARecordCitesItsKindsWordings:
         block(stored)[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": labels[choice]})
 
         model.model_validate(stored)
+
+
+def _cite(block: dict[str, Any], choice: FLEinwilligungChoice, label: str, cited_by: str) -> None:
+    """`block`'s evidence for `choice` citing `label` where `cited_by` names, the rest as its document wrote it."""
+
+    receipt = block[EVIDENCE][choice]
+    if cited_by == "the grant it ended":
+        receipt["given_before"] = {"at": receipt["at"], "text_version": label}
+    elif cited_by == "the grant a withdrawal by mail ended":
+        block[EVIDENCE][choice] = _by_mail(receipt, given_before={"at": receipt["at"], "text_version": label})
+    else:
+        receipt["text_version"] = label
 
 
 def _by_mail(receipt: Mapping[str, Any], *, given_before: Mapping[str, Any]) -> dict[str, Any]:

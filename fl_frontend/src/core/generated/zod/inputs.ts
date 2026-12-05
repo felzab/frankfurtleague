@@ -625,7 +625,7 @@ export const BewerbungenPostConfirmationBody = zod.union([
       text_versions: zod
         .object({
           media: zod.literal("2026-11-media-1"),
-          scope: zod.literal("2026-11-whatsapp-1"),
+          scope: zod.literal("2026-12-whatsapp-2"),
         })
         .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
       token: zod
@@ -792,7 +792,7 @@ export const BewerbungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-whatsapp-1"),
+        scope: zod.literal("2026-12-whatsapp-2"),
       })
       .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
   })
@@ -2912,7 +2912,7 @@ export const TeamsPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-whatsapp-1"),
+        scope: zod.literal("2026-12-whatsapp-2"),
       })
       .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
   })
