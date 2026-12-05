@@ -202,17 +202,20 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       line adds its choices, and a seat's withdrawal or objection the seats it took. No line holds
       an address or a name.
   - Recipients: administrators.
-- **Mail** (`outbox`; the league's mailbox; WhatsApp; the messages of the league's Instagram account
-  and Threads profile; the repository's private vulnerability reports).
+- **Mail** (`outbox`; the league's mailbox; WhatsApp and the league's WhatsApp community; the
+  messages of the league's Instagram account and Threads profile; the repository's private
+  vulnerability reports).
   - Purpose and basis: telling people what concerns them, and answering them; Art. 6(1)(f), WhatsApp
     on consent.
   - Data: each message's recipient, facts until it is sent, and its delivery state; what anyone
     writes to a league address, which arrives in the league's mailbox; a number and messages on
-    WhatsApp; what anyone sends the league on Instagram or Threads, with the account it comes from,
-    which arrives in the league's account there; a vulnerability report sent through GitHub's
-    private form, which `SECURITY.md` names first, with its reporter's GitHub account, read by those
-    who maintain the repository.
-  - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7).
+    WhatsApp, and in each group of the league's WhatsApp community a member's name and number; what
+    anyone sends the league on Instagram or Threads, with the account it comes from, which arrives
+    in the league's account there; a vulnerability report sent through GitHub's private form, which
+    `SECURITY.md` names first, with its reporter's GitHub account, read by those who maintain the
+    repository.
+  - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
+    members of each WhatsApp group a person is in.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -542,7 +545,11 @@ each was last read.
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.
 - **WhatsApp (the consumer app).**
-  - What reaches it: numbers and messages of the people the league writes to there, one by one.
+  - What reaches it: the numbers and messages of the people the league writes to there. A contact
+    person who allows WhatsApp may also be added to the league's WhatsApp community, in a group for
+    each Gruppe of the season and in others. Each group's other members see their name and number,
+    and so are recipients of them too. A withdrawal of the WhatsApp consent also takes the person
+    out of the groups. Nothing in the code reaches WhatsApp, so that is a step by hand.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
@@ -596,8 +603,9 @@ Beside the list:
   contacts.** Every number saved on such a phone can therefore reach WhatsApp, the number of a
   league person who did not allow WhatsApp included. The gap is accepted and put to a
   Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
-- **WhatsApp is not a league channel**: the league writes there only to people who chose it, never
-  as a requirement, e-mail always standing beside it.
+- **WhatsApp is the league's channel only for people who chose it**: the league writes there only to
+  them, and adds to its community only those who allowed it, never as a requirement, e-mail always
+  standing beside it.
 
 ## 8. Technical and organisational measures
 
