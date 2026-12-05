@@ -41,8 +41,8 @@ which it shares with the connector, and `frankfurtleague-app`, which it shares w
 naming `backend:8000` therefore resolves to nothing, where on one network it would publish the whole
 API past nginx.
 
-**Each service's image, restart policy, logging, init, stop grace, capabilities, resource limits and
-healthcheck are `docker-compose.yml`'s own**, each reason at its key.
+**Each service's image, logging, init, stop grace, capabilities, resource limits and healthcheck are
+`docker-compose.yml`'s own**, each reason at its key.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
@@ -214,8 +214,8 @@ prefix; order in the file decides nothing.
 **Each zone's figure and key, each location's reason and each answer the edge writes itself are
 argued at their lines in `nginx/shared/`.** What holds them:
 
-- `scripts/checks/edge_test.py` drives every zone and every body cap past the figure it reads off
-  the configuration it judges.
+- `scripts/checks/edge_test.py` drives every zone past the burst it reads off `site.conf`, and every
+  body cap at and one byte past a figure it writes itself rather than reads off that file.
 - `scripts/checks/check_compose_model.py :: trusted_connector` holds `set_real_ip_from`, in both
   edges, to the address the rendered model gives the connector, and `:: upstreams` holds each
   `proxy_pass` to a name nginx resolves as it serves.
@@ -245,12 +245,13 @@ on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the pa
 
 ### 1.4 Security headers
 
-Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`:
+Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`,
+whose comments give the reasons for leaving out `preload`, for `strict-origin`, for
+`script-src-attr 'none'` and for `frame-ancestors 'none'`:
 
 - `Strict-Transport-Security`, two years with `includeSubDomains` and no `preload`
 - `X-Content-Type-Options`
-- `Referrer-Policy`, `strict-origin` on every response, so a page hands on its origin and never its
-  address, a mailed link's token among it
+- `Referrer-Policy`, `strict-origin`
 - `Content-Security-Policy`
 
 **The policy is written once.** `nginx/shared/site.conf` includes the file at server level and again
@@ -266,11 +267,6 @@ through them:
 
 - `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse.
 - `frame-src` names the bot check's widget and nothing else, the site's own pages included.
-- `script-src-attr 'none'` refuses every event-handler attribute, which no page writes, so the
-  `'unsafe-inline'` on `script-src` admits inline `<script>` elements alone.
-
-**`frame-ancestors 'none'` is the one framing rule.** CSP3 has it override `X-Frame-Options`, which
-a browser enforcing the policy ignores, so the edge sends no `X-Frame-Options`.
 
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
 or a hash on the inline hydration scripts of a prerendered shell**, and every page here is one
@@ -463,8 +459,8 @@ prefix names the class, the stem names the subject, and the extension names the 
 The scheme names the scripts alone: a module under `scripts/lib/` is named for what it holds, and a
 test or a configuration file as its tool looks for it.
 
-**The output standard is `_lib.sh`'s verbs and helpers**, one verb per meaning, each described at
-its function, and no script writes formatting of its own.
+**The output standard is `_lib.sh`'s verbs and helpers**, one verb per meaning, and no script writes
+formatting of its own.
 
 **A run has exactly one ending, and its exit code names which.** A caller that cannot tell "the
 change needs work" from "the check never ran" acts on the wrong one.

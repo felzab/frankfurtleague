@@ -8,32 +8,32 @@ The services, scripts and gate scopes these procedures rest on are [`spec.md`](s
 **A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
 renumbering would repoint every citation of a section, the scripts' own messages among them.
 
-| Section                                                                                                                       | Answers                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand    |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back       |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                    |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows           |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered       |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish           |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one    |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                       |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them           |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of           |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves             |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can            |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                 |
-| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                     |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it             |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                    |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                     |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step     |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing      |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold  |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
-| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live               |
+| Section                                                                                                                       | Answers                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand                           |
+| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back                              |
+| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                                           |
+| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                                  |
+| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered                              |
+| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                                  |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one                           |
+| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's steps in a season's first weeks |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                                  |
+| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                                  |
+| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                                    |
+| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                                   |
+| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                                        |
+| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs                        |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                                            |
+| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                                    |
+| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                                           |
+| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                                            |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step                            |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing                             |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold                         |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                                          |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                                      |
+| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                                      |
 
 ---
 
@@ -78,7 +78,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    service can fail after it has passed. A service the compose file defines with no running
    container, or with a healthcheck reading anything but healthy, fails the deploy, named, before
    nginx is touched.
-6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
+6. **It tests nginx's configuration in the running container, then recreates nginx on it** and reads
    every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
    untouched. Visitors meet Cloudflare's error page for the second or two nginx is down, longer by
    any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
@@ -247,8 +247,7 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
-6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
-   check the change's files hold for after the boot.
+6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0.
 7. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
@@ -609,9 +608,10 @@ mail came from, and never by an erasure or an edit by hand.** Paste that address
 the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. The entry reaches every record the address holds, and where the page's
-question says that nothing of it is granted, tell the person so. Only the person can consent again,
-on Konto's „Deine Einträge“, `/account/entries`.
+naming one ticks all three. Where „WhatsApp“ is ticked, also remove the person from every group of
+the league's WhatsApp community. The entry reaches every record the address holds, and where the
+page's question says that nothing of it is granted, tell the person so. Only the person can consent
+again, on Konto's „Deine Einträge“, `/account/entries`.
 
 **„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
 „Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
@@ -699,9 +699,8 @@ and is matched to the request by it later.
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
 owner. An address another address's pending change would move to is refused at the final press
-alone, where that address holds a grant and the administrator is not the owner
-(`foreign_address_change`). **A referee row whose address a hand edit emptied is reached once the
-person's own address stands on it again**
+alone, where the changing address holds a grant and the administrator is not the owner. **A referee
+row whose address a hand edit emptied is reached once the person's own address stands on it again**
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
 has not confirmed, save that address in the referee editor, which on a row still in service mails
 them a confirmation link first, then erase it; a confirmed row's editor refuses the save and the
@@ -915,17 +914,15 @@ them at the next pass.
 **The first passes to meet a running season's unasked fixtures are a burst**, spread over as many
 hourly passes as the pass's deadline needs, so a long first pass then is expected.
 
-**A season's first weeks owe three steps of the owner's:**
+**The owner's steps in a season's first weeks:**
 
-- **Before its first fixture confirmations, the mail provider's plan is raised above the Free plan's
-  100 mails a day.** The burst would spend a day's 100, and a sign-in code refused that day is not
-  sent again.
-- **Once its first registration round has run, the `scheduler.pass` lines are read for the most
-  pupils' erasures one pass took**, and for any `transactions.pass_cut` beside them: the erasure's
-  hourly load is sized on the code's own figures until a round gives a real one.
-- **Once a referee holds a booked fixture and a mail carrying „Widersprechen“ has gone out, the
-  referee's match report and that mail's page are each opened on an iPhone and on one other phone**,
-  which no automated run reaches.
+- **Once, before a season's fixture confirmations first go out, the mail provider's plan is raised
+  above the Free plan's 100 mails a day.** The burst would spend a day's 100, and a sign-in code
+  refused that day is not sent again.
+- **Once, when a referee first holds a booked fixture and a mail carrying „Widersprechen“ has gone
+  out, the referee's match report and that mail's page are each opened on an iPhone and on one other
+  phone**, which no automated run reaches. A page failing on either phone is a defect to fix, and
+  the line goes once both are opened.
 
 ## 10. The mail provider's dashboard
 
@@ -1301,15 +1298,18 @@ closes it to other users. Each file's own mode guards its value either way.
 
 **On the server, each file is owned by the user that reads it**
 ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2): a new value is written without ever existing
-under another owner or mode, and without passing through the shell's history. For a value its
-provider's dashboard issues, run the line for its owner, paste the value from the dashboard, press
-Enter, then Ctrl-D, which ends the input only on an empty line:
+under another owner or mode, and without passing through the shell's history. Each line writes the
+value under a new name and renames it over the old, so the old value stands until the new one is
+whole, and Ubuntu 26.04's `install` refuses to replace a file
+([Launchpad bug 2146464](https://bugs.launchpad.net/ubuntu/+source/rust-coreutils/+bug/2146464),
+read 2026-12-05). For a value its provider's dashboard issues, run the line for its owner, paste the
+value from the dashboard, press Enter, then Ctrl-D, which ends the input only on an empty line:
 
 ```bash
-sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
-sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>
-sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>
-sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>
+sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token.new && sudo mv secrets/tunnel_token.new secrets/tunnel_token
+sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/<a frontend file>.new && sudo mv secrets/<a frontend file>.new secrets/<a frontend file>
+sudo install -o 1002 -g 1002 -m 400 /dev/stdin secrets/<a backend file>.new && sudo mv secrets/<a backend file>.new secrets/<a backend file>
+sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<an internal key>.new && sudo mv secrets/<an internal key>.new secrets/<an internal key>
 ```
 
 **Each service reads its files once, as it boots**, and Compose recreates a container for a changed
@@ -1337,7 +1337,7 @@ and a blank one is written again.
 **Where it names an `INTERNAL_API_KEY_*`, that key carries a character outside the class or holds
 another internal key's value** ([`spec.md`](spec.md#12-mounts-and-secrets) §1.2). Generate all three
 again on the server, each with
-`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`.
+`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>.new && sudo mv secrets/<key>.new secrets/<key>`.
 Both containers are recreated by the command above, so the new keys never meet the old.
 
 **After a suspected leak of `internal_api_key_admin`, generate all three the same way.** Its holder,
@@ -1413,8 +1413,7 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors),
   read 2026-12-05). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
-  branch. At the next release of `next` or `react-aria-components`, both patched, the log says
-  whether that refusal stops the whole update group or the patched package alone: read it then.
+  branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
   `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
   where a newer one is out: the image's offline install fails where the two differ.
@@ -1589,8 +1588,9 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
      origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
      `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`: Docker's `Release`
      file names its origin `Docker` and its suite the release's own codename, which apt fills in.
-   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00, since
-     Ubuntu's default is never to restart: a second drop-in sets Ubuntu's two settings for it
+   - Then let an update that needs a restart, a kernel's say, restart the server at 04:00 on its own
+     clock, the zone `timedatectl` names, since Ubuntu's default is never to restart: a second
+     drop-in sets Ubuntu's two settings for it
      ([Ubuntu's page on automatic updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/)).
 
      ```bash
@@ -1631,7 +1631,8 @@ there.
 
 - **The server installs its security updates itself.**
   `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
-- **An update that needs a restart restarts the server at 04:00**, by step 1's second drop-in:
+- **An update that needs a restart restarts the server at 04:00 on its own clock**, the zone
+  `timedatectl` names, by step 1's second drop-in:
   `apt-config dump Unattended-Upgrade::Automatic-Reboot` prints `"true"`, and
   `apt-config dump Unattended-Upgrade::Automatic-Reboot-Time` prints `"04:00"`.
 - **The server takes an SSH sign-in by key alone.**
@@ -1692,7 +1693,8 @@ that section's entries has its step.
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
 4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail in their private
-   mailbox**, which no account's deletion reaches. With the Workspace gone, nothing more is
+   mailbox**, which no account's deletion reaches, after removing every member but the organisers
+   from each group of the league's WhatsApp community. With the Workspace gone, nothing more is
    forwarded.
 5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
