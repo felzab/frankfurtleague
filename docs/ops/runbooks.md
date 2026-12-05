@@ -582,8 +582,8 @@ registration and grant the address holds, so one sign-in stays whole.
   the change's new address: discard the change there, which takes the address out of the change's
   record. Where the holder asked for their data to be deleted, the erasure itself ends the change
   alone and leaves the records standing, the holders told where it was a holder's confirmed change.
-  The link's own „Das ist nicht meine Adresse“ does the same as the discard, past its deadline too,
-  and the address on file's own link does it from the other side.
+  The link's own „Ablehnen“ ends the change while the link is valid, and the address on file's own
+  link does it from the other side.
 - **A retired referee who has not confirmed.** Correct `kontakt.email` in the referee editor. The
   save stores the address, mails nothing and kills the old link, since a retired referee takes no
   booking to consent for; reactivating them later mints a fresh link and mails it to the corrected
