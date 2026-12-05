@@ -978,7 +978,6 @@
           "saison.activated",
           "saison.gruppen_swapped",
           "saison.spielplan_created",
-          "saison.spielplan_recreated",
           "saison.spielplan_deleted",
           "saison.invitations_dispatched",
           "spieltag.changed",

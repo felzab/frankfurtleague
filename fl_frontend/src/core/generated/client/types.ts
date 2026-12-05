@@ -500,7 +500,6 @@ export const FLAction = {
   saisonactivated: "saison.activated",
   saisongruppen_swapped: "saison.gruppen_swapped",
   saisonspielplan_created: "saison.spielplan_created",
-  saisonspielplan_recreated: "saison.spielplan_recreated",
   saisonspielplan_deleted: "saison.spielplan_deleted",
   saisoninvitations_dispatched: "saison.invitations_dispatched",
   spieltagchanged: "spieltag.changed",
