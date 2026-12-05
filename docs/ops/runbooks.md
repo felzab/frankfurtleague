@@ -45,14 +45,9 @@ it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the
 **Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
 [section 16](#16-the-secret-files) says. A service missing one does not start.
 
-**Before the first run on a server, two more things:**
-
-- **The journal's two drop-ins are in place** ([section 7](#7-the-journals-age-limit)). The run
-  refuses where the settings that hold differ from that section's, and warns where it cannot read
-  them.
-- **The `.env` beside the compose file holds `TAG` and nothing else but a `RESTORE_HOLD` line**
-  ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)). The run writes its pin
-  and keeps that line. `sed 's/=.*//' .env` lists its names without their values.
+**Before the first run on a server, the journal's two drop-ins are in place**
+([section 7](#7-the-journals-age-limit)). The run refuses where the settings that hold differ from
+that section's, and warns where it cannot read them.
 
 **A change to a stored shape deploys in
 [section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)'s order**, which holds the
@@ -104,9 +99,12 @@ HTTP and the URL `nginx:80` ([`spec.md`](spec.md) §1.8). A route naming anythin
 visitor while the run says live: the connector's healthcheck reads its connection to Cloudflare,
 never one to nginx. `docker compose logs cloudflared` names the origin it dialled.
 
-**The pin is the stack's own memory.** Compose reads `.env` for every command, so
-`docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails names the way back: the build it pins, or [Going back by hand](#going-back-by-hand).
+**The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
+`TAG` line and any `RESTORE_HOLD` line the file held
+([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)), and drops every other
+line. Compose reads `.env` for every command, so `docker compose ps`, `logs` and `exec` typed in the
+checkout reach the build that runs. A later run that fails names the way back: the build it pins, or
+[Going back by hand](#going-back-by-hand).
 
 | Ending                             | Exit      | What stands afterwards                                                                                                            |
 | ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1679,9 +1677,7 @@ links says how and why.
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-3. **The `.env` beside the compose file and the journal's two drop-ins**, as
-   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
-   [section 7](#7-the-journals-age-limit) say.
+3. **The journal's two drop-ins**, as [section 7](#7-the-journals-age-limit) says.
 4. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
