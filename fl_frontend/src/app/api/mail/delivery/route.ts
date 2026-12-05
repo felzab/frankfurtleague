@@ -25,7 +25,7 @@ const SIGNING_HEADERS = [
 ] as const;
 
 /**
- * Each answer's status carries the meaning, since anything but 200 starts a retry schedule of about thirty-two hours,
+ * Each answer's status carries the meaning, since anything but 200 starts a retry schedule of more than a day,
  * after which Resend disables the endpoint and notifies the account.
  */
 // Built per call and never held at module scope: a `Response` carries a body stream that is consumed once, so a shared
