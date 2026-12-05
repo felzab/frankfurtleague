@@ -3,8 +3,7 @@
 **Scope:** `docker-compose*.yml`, `nginx/`, `scripts/`, both Dockerfiles
 
 Four containers on one host, reached through a tunnel connector rather than a published port and
-deployed by pulling the images CI published. There is no orchestrator and no build on the server —
-deliberately, because a server that builds is a server that can fail a build.
+deployed by pulling the images CI published. There is no orchestrator and no build on the server.
 
 ## How it is organised
 
@@ -46,8 +45,8 @@ otherwise.
 
 **The two arrows into the cluster are two different database users**: the backend on the application
 database alone, the sign-in library on `auth` alone. Both grants are made by hand in the Atlas
-console, which no file here records, so they are a check under
-[the host and the accounts](#the-host-and-the-accounts), and a sitting that runs a file against the
+console, which no file here records, so they are a check in
+[`runbooks.md`](runbooks.md#the-host-and-the-accounts), and a sitting that runs a file against the
 cluster works through a user of its own
 ([`runbooks.md`](runbooks.md#23-a-sitting-against-the-cluster)). **Never give the two a shared
 login** — that makes the boundary a matter of trust rather than of configuration. The backend's user
@@ -72,15 +71,8 @@ visible from a configuration file in this repository.
   on a static file measured smaller than Cloudflare's zstd (2026-08-01: 35,862 against 38,671 bytes
   for one 330,847-byte file). So Next keeps compressing at the origin, nginx passing its answers on
   as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
-- **The AI-crawler opt-out is an enforcement in one edge setting and a request in a second.**
-  Cloudflare's AI-bot controls block the AI-training crawlers. Its managed `robots.txt` puts their
-  list before the rules `fl_frontend/src/app/robots.ts` writes, which each crawler chooses whether
-  to obey ([`spec.md`](spec.md#18-the-edges-declared-state) records whether each is on). **The
-  failure to watch for is a link preview that silently stops rendering**, because previews are
-  fetched by `facebookexternalhit`, an agent neither setting is aimed at: consolidation moving
-  preview fetching behind one they name would break every WhatsApp and Facebook preview with nothing
-  here to explain it. `curl -A` against the live site, one agent at a time, separates an edge block
-  from a markup problem.
+- **The AI-crawler opt-out is two edge settings**, which
+  [`spec.md`](spec.md#18-the-edges-declared-state) records with the failure they can cause.
 
 **Edge settings deliberately off**, each looking like free performance:
 
@@ -114,36 +106,6 @@ the app with FastAPI's `openapi_url=None`, so the running app serves neither the
 sign-in's landing is. A server action, the sign-in's among them, whose id ships in a client chunk,
 is metered at whatever path it is posted to. Which location carries which zone, and what carries
 none, is [`spec.md`](spec.md) §1.3.
-
-## The host and the accounts
-
-The server, at Hetzner, and every provider account are configured outside this repository, so what
-follows is what must be true there, a check the owner makes.
-
-- **The server installs its security updates itself.**
-  `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
-- **The server takes an SSH sign-in by key alone.**
-  `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '` prints `no` for
-  both.
-- **Docker Engine updates with the system's packages**, from Docker's own repository, which a
-  drop-in admits among the origins the security updates install from:
-  - `apt-cache policy docker-ce` names `download.docker.com`.
-  - `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`.
-  - Each such update restarts the engine, so the site is down for seconds at the hour it runs, and
-    the containers come back by their `unless-stopped` policy.
-- **Hetzner's firewall in front of the server admits SSH alone**: its rules in the Hetzner console
-  name port 22 and nothing else.
-- **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
-  the Atlas console's IP Access List.
-- **The cluster holds two standing database users**, the backend's with `readWrite` on the
-  application database alone and the sign-in store's with `readWrite` on `auth` alone, and outside a
-  sitting no user holds an `*AnyDatabase` role: the Atlas console's Database Users list shows it.
-- **Every operator account signs in with a second factor that is not its own recovery mailbox**,
-  which each account's security settings show:
-  - Cloudflare, Hetzner, Resend, Better Stack, the domain's registrar, GitHub and the password
-    manager, 1Password, with a code from Proton Authenticator;
-  - MongoDB Atlas, with an authenticator app, a security key or a passkey, and no mailed code;
-  - the Proton account holding Proton Authenticator, with an authenticator app or a security key.
 
 ## Images and deployment
 

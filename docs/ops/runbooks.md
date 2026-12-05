@@ -30,7 +30,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                     |
 | [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step     |
 | [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing      |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                       |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold  |
 | [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                   |
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                               |
 
@@ -1622,8 +1622,7 @@ links says how and why.
      file names its origin `Docker` and its suite the release's own codename, which apt fills in.
 
    The step holds once `apt-cache policy docker-ce` names `download.docker.com` and
-   `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, the
-   overview's checks ([`overview.md`](overview.md#the-host-and-the-accounts)), and
+   `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, and
    `docker version --format '{{.Server.Version}}'`, `docker compose version --short` and
    `docker buildx version` each print a version, run without `sudo`.
 
@@ -1632,7 +1631,7 @@ links says how and why.
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
 3. **The journal's two drop-ins**, as [section 7](#7-the-journals-age-limit) says.
-4. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
+4. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
 5. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
@@ -1644,6 +1643,34 @@ links says how and why.
    ([section 19](#19-the-databases-storage-alert)).
 8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
+
+### The host and the accounts
+
+The server, at Hetzner, and every provider account are configured outside this repository, so this
+is what must be true there, a check the owner makes after the steps above and after any change
+there.
+
+- **The server installs its security updates itself.**
+  `apt-config dump APT::Periodic::Unattended-Upgrade` prints the value `"1"`.
+- **The server takes an SSH sign-in by key alone.**
+  `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '` prints `no` for
+  both.
+- **Docker Engine updates with the system's packages**, by step 1's two `apt` checks. Each such
+  update restarts the engine, so the site is down for seconds at the hour it runs, and the
+  containers come back by their `unless-stopped` policy.
+- **Hetzner's firewall in front of the server admits SSH alone**: its rules in the Hetzner console
+  name port 22 and nothing else.
+- **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
+  the Atlas console's IP Access List.
+- **The cluster holds two standing database users**, the backend's with `readWrite` on the
+  application database alone and the sign-in store's with `readWrite` on `auth` alone, and outside a
+  sitting no user holds an `*AnyDatabase` role: the Atlas console's Database Users list shows it.
+- **Every operator account signs in with a second factor that is not its own recovery mailbox**,
+  which each account's security settings show:
+  - Cloudflare, Hetzner, Resend, Better Stack, the domain's registrar, GitHub and the password
+    manager, 1Password, with a code from Proton Authenticator;
+  - MongoDB Atlas, with an authenticator app, a security key or a passkey, and no mailed code;
+  - the Proton account holding Proton Authenticator, with an authenticator app or a security key.
 
 ## 25. The providers' storage periods
 
