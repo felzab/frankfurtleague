@@ -4,7 +4,7 @@ import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_J
 import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
+import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -17,6 +17,8 @@ import type {
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
+  FLWithdrawalNoticeChoice,
+  FLWithdrawalNoticeSeat,
   Rule,
 } from "./generated/client/types";
 import type { ROUTES } from "./routes";
@@ -526,6 +528,30 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
+     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand, or
+     * erased their account holding one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“
+     * ticks it; a seat's names its club and season.
+     */
+    withdrawalNotice: {
+      subject: (name: string) => `Widerruf: ${name}`,
+      erased: (name: string) => [{ strong: name }, " hat das Konto gelöscht."] as const,
+      lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
+        const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
+
+        return [
+          { strong: name },
+          ` hat${where} ${withdrawn.length === 1 ? "die Einwilligung" : "die Einwilligungen"} ${consents} widerrufen.`,
+        ] as const;
+      },
+      /** What the holder does, one sentence per consent withdrawn. */
+      act: {
+        whatsapp: "Entferne die Person aus allen WhatsApp-Gruppen der Liga.",
+        media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
+      } satisfies Record<FLWithdrawalNoticeChoice, string>,
+    },
+
+    /**
      * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
      * or an application's that did not come about, to each seat that confirmed.
      */
@@ -923,8 +949,8 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
-          "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name bei einem Widerruf oder der Löschung deines Kontos und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
           "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
@@ -955,6 +981,7 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
+          { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
           {
             name: "Registrierung",
             content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
@@ -1070,7 +1097,8 @@ export const SERVER_COPY = catalogue({
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
-          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben;",
+          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung über deinen Widerruf oder die Löschung deines Kontos;",
+          "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,

@@ -35,6 +35,13 @@ const FACTS: DataPerKind = {
     new_address: null,
     effective_from: null,
   },
+  withdrawal_notice: {
+    kind: "withdrawal_notice",
+    name: "Nora Neu",
+    seat: { team: "Lessing", saison_id: "2627" },
+    withdrawn: ["whatsapp", "media"],
+    erased: false,
+  },
   address_change_link: { kind: "address_change_link", way: "account", holder: null },
   address_change_notice: { kind: "address_change_notice", way: "account", holder: null },
   address_change_effective: { kind: "address_change_effective", instant: "2026-10-17T10:00:00Z" },

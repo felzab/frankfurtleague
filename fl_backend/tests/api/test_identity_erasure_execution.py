@@ -335,6 +335,36 @@ class TestTheMail:
         assert found == ["deletion_notice"]
 
 
+class TestTheHoldersNotice:
+    async def test_an_own_erasure_of_a_whatsapp_seat_and_a_media_consent_tells_every_holder(self, mongo_replica_set_url: str):
+        """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or the photos shown."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"saison_id": SAISON_ID, "team_id": HOME_TEAM_OID},
+                {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
+            )
+            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
+            response = await erased_over_http(mongo_replica_set_url)
+
+            found = [(row["to"], row["data"]) async for row in database[Collection.OUTBOX].find({"kind": "withdrawal_notice"})]
+
+        assert response.status_code == 204, response.text
+        # `ELSEWHERE`'s grant is the one in effect.
+        assert found == [
+            (
+                ELSEWHERE,
+                {
+                    "kind": "withdrawal_notice",
+                    "name": f"{FIRST_NAME} {LAST_NAME}",
+                    "seat": None,
+                    "withdrawn": ["whatsapp", "media"],
+                    "erased": True,
+                },
+            )
+        ]
+
+
 class TestTheJournal:
     @pytest.mark.parametrize("route", ["the person's own", "an administrator's"])
     async def test_one_line_per_erasure_names_its_records_by_id_and_no_address(

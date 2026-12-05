@@ -63,6 +63,31 @@ class FLGrantData(BaseReadModel):
     effective_from: AwareDatetime | None
 
 
+# What a person's own press withdrew that a holder carries out by hand: no code reaches the WhatsApp groups, or the photos
+# and videos already shown.
+type FLWithdrawalNoticeChoice = Literal["whatsapp", "media"]
+
+
+class FLWithdrawalNoticeSeat(BaseReadModel):
+    """The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season."""
+
+    team: str
+    saison_id: str
+
+
+class FLWithdrawalNoticeData(BaseReadModel):
+    """Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page."""
+
+    kind: Literal["withdrawal_notice"]
+    # The person as their record names them, the name an administrator reads on its page.
+    name: str
+    # Null on a pupil's, a referee's or a registration's record, and on an erasure.
+    seat: FLWithdrawalNoticeSeat | None
+    withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
+    # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
+    erased: bool
+
+
 class FLAddressChangeLinkData(BaseReadModel):
     """The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`."""
 
@@ -330,6 +355,7 @@ FLOutboxData = Annotated[
     | FLAccountErasureData
     | FLBanData
     | FLGrantData
+    | FLWithdrawalNoticeData
     | FLAddressChangeLinkData
     | FLAddressChangeNoticeData
     | FLAddressChangeEffectiveData
@@ -364,6 +390,7 @@ type FLOutboxKind = Literal[
     "account_erasure",
     "ban",
     "grant",
+    "withdrawal_notice",
     "address_change_link",
     "address_change_notice",
     "address_change_effective",
