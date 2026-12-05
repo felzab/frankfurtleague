@@ -1102,8 +1102,8 @@ restore took away:
 - **A record holding no address.** No erasure reaches one
   ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)), so no line names
   it.
-- **Anybody who had signed in, whatever their role.** The `auth` database is on the same cluster ,
-  so a restore of the cluster brings back their `user`, `session`, `account` and `passkey` rows with
+- **Anybody who had signed in, whatever their role.** The `auth` database is on the same cluster, so
+  a restore of the cluster brings back their `user`, `session`, `account` and `passkey` rows with
   everything else. Once the erasure above has run again, the account sweep's first pass after the
   hold deletes each, a barred address's included (section 5).
 
