@@ -6,8 +6,9 @@ data on, and a change that collects, shows, sends, keeps or deletes data another
 false with nothing failing.
 
 **Read first.** `docs/datenschutz.md`, the record of processing and the deletion concept, and the
-notice it is published as, `fl_frontend/src/app/(classic)/datenschutz/page.tsx`. Then each change
-that stores, reads, shows, mails, logs, keeps or deletes a person's data.
+notice it is published as, `fl_frontend/src/app/(classic)/datenschutz/page.tsx`, which renders the
+words of `fl_frontend/src/core/serverCopy.ts :: legal.privacyNotice` and the constants it imports.
+Then each change that stores, reads, shows, mails, logs, keeps or deletes a person's data.
 
 **Checklist.**
 
@@ -25,7 +26,8 @@ that stores, reads, shows, mails, logs, keeps or deletes a person's data.
    consent and the notice say?
 7. Does each symbol the record's retention table names still exist, under that name in that file,
    and still enforce its row's bound?
-8. Where the change touches the notice or the record, do the two still say the same?
+8. Where the change touches the notice (`page.tsx`, `legal.privacyNotice`, or a constant `page.tsx`
+   imports) or the record, do the two still say the same?
 
 Name each statement the change makes false by its section and the line that falsifies it. A
 statement the record leaves to a Datenschutzexperte goes to the owner as a question, with no repair.
