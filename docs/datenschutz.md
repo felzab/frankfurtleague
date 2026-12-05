@@ -76,11 +76,9 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
   the Stellvertretung**, the two seats that commit the school. That 18 is contractual capacity
   rather than a consent. A grant to the administration judges no age and stores no birthdate
   (`fl_backend/app/api/grants/admin_router.py :: post_grant`). A contact person's date reaches the
-  database only through their own confirmation. A stored date no confirmation stamped is judged by
-  nothing, and clearing one is
-  [a runbook step](ops/runbooks.md#11-a-contact-seats-birthdate-that-no-confirmation-stamped). Each
-  confirmation judges the typed birthdate before anything is written, by
-  `fl_backend/app/shared/links.py :: find_age_refusal` against its own floor:
+  database only through their own confirmation. Each confirmation judges the typed birthdate before
+  anything is written, by `fl_backend/app/shared/links.py :: find_age_refusal` against its own
+  floor:
   - a pupil's against `fl_backend/app/shared/schemas/bounds.py :: REGISTRIERUNG_MIN_AGE_YEARS`;
   - a referee's against `fl_backend/app/shared/schemas/bounds.py :: SCHIEDSRICHTER_MIN_AGE_YEARS`;
   - a contact person's against the floor per seat in

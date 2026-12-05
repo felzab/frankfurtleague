@@ -584,7 +584,11 @@ deliberately off.
   `/robots.txt`
   (<https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/>). The
   declaration has to come from that list, since `fl_frontend/src/app/robots.ts` writes one rule for
-  every crawler alike. The block above enforces what this declares.
+  every crawler alike. The block above enforces what this declares. **The failure to watch for is a
+  link preview that silently stops rendering**: previews are fetched by `facebookexternalhit`, an
+  agent neither setting is aimed at, so a change moving preview fetching behind an agent they name
+  would break every WhatsApp and Facebook preview with nothing here to explain it. `curl -A` against
+  the live site, one agent at a time, separates an edge block from a markup problem.
 - **No cache rule caches an HTML page or an RSC response.** A save clears Next's own cache through
   its one tag, which reaches no copy held at the edge, so an edge copy would serve the page as it
   was before the save until its own lifetime ran out (Next's installed guide,
@@ -626,8 +630,8 @@ be true there, a check the owner makes in its list of monitors:
     green, and asks with `GET`, a `HEAD` being answered 405
     (`fl_backend/app/api/system/router.py :: check_is_ready`). It asks no oftener than every two
     seconds, its location's zone allowing no more (§1.3).
-  - **The heartbeat** fails where an hourly pass fails or none runs ([`runbooks.md`](runbooks.md)
-    §9).
+  - **The heartbeat** fails where an hourly pass fails or none runs
+    ([`runbooks.md`](runbooks.md#9-checking-that-the-hourly-passes-have-run) §9).
 - **Every monitor alerts the owner's personal address, and nobody else.**
 - **No alert reads a log line**
   ([`../logging/overview.md`](../logging/overview.md#where-the-logs-are-and-how-long-they-stay)).
