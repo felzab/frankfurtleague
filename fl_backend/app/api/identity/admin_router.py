@@ -63,7 +63,7 @@ async def get_erasure_view(
 ) -> FLErasureViewResponse:
     """Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.
 
-    It is refused as that erasure refuses the address, and leaves out of `address_change` a grant holder's change only an owner's erasure ends.
+    It is refused as that erasure refuses the address, and counts a grant holder's change naming it only for the owner, whose erasure ends it.
     """
 
     identifier = sign_in_identifier(view_data.email)
