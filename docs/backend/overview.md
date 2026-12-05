@@ -162,9 +162,10 @@ one of `FieldCode`'s, each of which the frontend words on its box. A check that 
 another failed sits in the same call behind a guard on that check. The collected answer's code and
 status are its first fault's.
 
-A `find_*_refusal` function in a slice's `services.py` returns a gate or `None`, or the faults it
-finds: one or `None`, or several, empty where it finds none. It exists where it judges data, orders
-several conditions, has several callers or tells a page in advance what a press would meet.
+A `find_*_refusal` function, mostly in a slice's `services.py`, returns a gate or `None`, or the
+faults it finds: one or `None`, or several, empty where it finds none. It exists where it judges
+data, orders several conditions, has several callers or tells a page in advance what a press would
+meet.
 
 ## Time
 
