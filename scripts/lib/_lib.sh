@@ -122,6 +122,7 @@ _emit() {
   done <<< "$*"
 }
 
+# Neutral detail, on stdout.
 info() { _emit "$C_BLUE"   "   ·" "$*"; }
 
 # An advisory, never a finding — use `fail` where the run must not stay green.
@@ -146,6 +147,7 @@ fail() {
   _STEP_MS0=""
 }
 
+# A finding that ends the run, on stderr.
 die() {
   local s; s="$(_step_suffix)"
   if [[ "${1-}" == --summary ]]; then shift; else _annotate "$*"; fi
@@ -156,6 +158,7 @@ die() {
   exit 1
 }
 
+# Opens a step and starts the timer its verdict reads.
 step() {
   _STEP_MS0="$(_now_ms)"
   _STEP_LABEL="$*"
@@ -257,6 +260,7 @@ _step_suffix() {
   return 0
 }
 
+# Opens a phase group, closing the one before it, and one fold in the Actions log.
 section() {
   # `IFS` is $'\n\t' repo-wide, so an unlocalised `$*` joins a two-word name with a newline. Not
   # localised in `_emit`, whose newline-joining is what gives every verb its multi-line message.

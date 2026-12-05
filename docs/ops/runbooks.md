@@ -181,6 +181,9 @@ and `healthy`. A service still `starting` is read again a minute later. The four
 build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
 reaches it, and a later failing deploy names it as the build before.
 
+**The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
+and the one before it**, the builds a way back pulls.
+
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and once its `publish` job has pushed that tag,
 `git pull` and deploy it. A revert of a change to a stored shape is itself one, so it deploys in
@@ -976,7 +979,8 @@ new address beyond the hour the privacy notice gives it, and a change past its w
 until the next pass (`fl_frontend/src/features/address-change/sweep.ts :: runAddressChangeSweep`).
 Nor does the account sweep, which deletes each sign-in account no record references any longer, and
 the passkeys and sessions of every address holding no grant
-([`spec.md`](spec.md#11-service-inventory)), so a grant removed by hand loses them at the next pass.
+(`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`), so a grant removed by hand loses
+them at the next pass.
 
 **The first passes to meet a running season's unasked fixtures are a burst**: they ask about every
 dated fixture inside the answer window, every mailbox of both clubs' seats and each booked referee,
@@ -1519,8 +1523,8 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
   naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
   hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
   holds them
-  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
-  read 2026-12-02). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
+  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors),
+  read 2026-12-05). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
   branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and

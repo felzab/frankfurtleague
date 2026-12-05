@@ -89,6 +89,10 @@ visible from a configuration file in this repository.
   so there are none.
 - **Shared Dictionary Compression** deltas a file against an older version of itself, and every
   chunk here is content-hashed, so a rebuild produces a new filename instead.
+- **Speed Brain** has the browser prefetch the next page from Cloudflare's cache alone, and no page
+  here is cached at the edge ([`spec.md`](spec.md#18-the-edges-declared-state)), so each prefetch
+  would fail with a `503`
+  ([Cloudflare's Speed Brain page](https://developers.cloudflare.com/speed/optimization/content/speed-brain/)).
 
 ## Routing
 
@@ -151,7 +155,8 @@ runtime.
 A deploy pulls the build's images, lets Compose recreate each service whose image or definition
 moved, and then recreates nginx on the pulled configuration, so the connector meets no nginx while
 it restarts and a visitor meets Cloudflare's error page. How long that lasts, what each ending
-leaves running, and how to go back to an earlier build are [`runbooks.md`](runbooks.md) §1.
+leaves running, and how to go back to an earlier build are
+[`runbooks.md`](runbooks.md#1-deploying-a-build-and-going-back-to-an-earlier-one) §1.
 
 ## Read next
 
