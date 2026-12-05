@@ -179,7 +179,6 @@ describe("the sessions a removal ends, against a real database", () => {
     assert.ok(first);
     arriveWith({ ...ORIGIN, cookie: own.cookie });
 
-    cacheCalls.length = 0;
     expect(await removePasskey({ id: first, holder: ADMIN_EMAIL })).toStrictEqual({ ok: true, value: "otherDevices" });
     expect([await opens(other.cookie), await opens(third.cookie), await opens(byCode), await opens(own.cookie)]).toStrictEqual([
       false,
