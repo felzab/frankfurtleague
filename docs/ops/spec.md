@@ -208,50 +208,21 @@ prefix; order in the file decides nothing.
 | `= /confirm`                        | `frontend`                   | `action`              | 1m       |
 | `/`                                 | `frontend`                   | `action`              | 1m       |
 
-**The three zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
+**Each zone's figure and key, each location's reason and each answer the edge writes itself are
+argued at their lines in `nginx/shared/`.** What holds them:
 
-- `form`, 6 a minute, POST alone: the two public writes a route handler answers, a typed sign-in
-  code's check and a crash report.
-- `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
-  probe, each reading a database. The code check spends it too, so a GET there meets a meter.
-- `action`, 60 a minute, POST alone: every POST to a location naming it, none a route handler's,
-  which Next runs as a server action whatever its headers, or refuses. Every other method's key is
-  empty, so it meters no page load or asset. No location raises its burst, which would raise every
-  action's ceiling, the sign-in's among them.
+- `scripts/checks/edge_test.py` drives every zone and every body cap past the figure it reads off
+  the configuration it judges.
+- `scripts/checks/check_compose_model.py :: trusted_connector` holds `set_real_ip_from`, in both
+  edges, to the address the rendered model gives the connector, and `:: upstreams` holds each
+  `proxy_pass` to a name nginx resolves as it serves.
 
-**Every refusal is a `429`**, so one access line's `status` means the same thing whichever zone
-refused. `scripts/checks/edge_test.py` drives each past the figure it reads off the configuration it
-judges.
+**A link page's location writes no error line at all**, its frontend failing included, which
+`scripts/checks/edge_test.py` holds, **and a refusal writes none anywhere. Every other error line
+repeats its request line whole**, its query and referrer with it, an upstream failure's among them.
 
-**`$remote_addr` is the visitor rather than the connector**: nginx takes `CF-Connecting-IP` from the
-one address it trusts, the connector's, and from nothing else
-(`nginx/shared/http.conf :: set_real_ip_from`), which
-`scripts/checks/check_compose_model.py :: trusted_connector` holds, in both edges, to the address
-the rendered model gives the connector. Cloudflare's published ranges could never serve here, being
-every customer's egress rather than this account's. Where the header is absent or does not parse,
-the connector's own address stands, and every visitor shares one key.
-
-**The key is a network rather than an address**: the whole address on IPv4 and the /64 on IPv6
-(`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
-is allocated.
-
-**No page load meets a meter at this edge, a link page's included, but the sign-in's landing**: a
-zone keyed on every request would stall page loads, so one network fetching pages fast shows as a
-slow site for as long as it lasts.
-
-**A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
-included, which `scripts/checks/edge_test.py` holds. nginx writes every error line with the request
-line whole, the query and the referrer with it, and the open-source build has no switch over what a
-line carries, so a failing frontend or a body past the cap would write a live token. Its access line
-still carries the path, the status, both durations and the trace id. **A refusal writes no error
-line anywhere**, `limit_req_log_level` sitting below the error log's own level. **Every other error
-line repeats its request line**, an upstream failure's among them.
-
-**`/confirm/` is a prefix because every page under it is a link page** or the done page its answer
-leads to, so a page added there writes no error line the day it exists; a link page anywhere else
-needs an exact match, as `/registrierung` and `/erasure` have.
-`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names the link pages, and nothing compares
-it with nginx's locations.
+**`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names the link pages, and nothing
+compares it with nginx's locations.**
 
 **Every route handler is accounted for against these locations, public or not**
 (`scripts/checks/check_public_routes.py`): an exact match metering it, a prefix recorded at
@@ -265,35 +236,9 @@ server action's body (`serverActions.bodySizeLimit`, left at its default in
 `fl_frontend/next.config.ts`). A server action is posted at any path, so the bound holds everywhere.
 A route handler bounding its body tighter takes its own cap at its location, its reason at the line.
 
-**Every `429` the edge answers itself is one ASCII sentence under exactly
-`Content-Type: text/plain`, but a page load's.** The server block's `error_page 429` sends a refusal
-by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`): a request naming
-`text/html` gets a plain page with its way back to the site, in the browser's own colours
-(`color-scheme: light dark`) and written inline in `nginx/shared/site.conf`, and anything else the
-sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
-that type, and the frontend reads the sentence as a press that wrote nothing
-(`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
-unclear save. Cloudflare's tunnel hands both answers on unchanged, as refused requests showed on
-2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
+**Cloudflare's tunnel hands the edge's own `429` answers on unchanged**, as refused requests showed
+on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
 `text/html; charset=utf-8`, each with the edge's own status and body.
-
-**Every upstream failure nginx raises itself leaves as a `503` with the edge's outage page**
-(`error_page 502 504 =503 @edge_outage_page`, inline beside the 429 page): a connection refused or
-closed unanswered, a name Docker's DNS no longer holds, or an answer past nginx's wait. Cloudflare
-passes a `503`'s body on, where it would replace a `502` or a `504` with its own page. An upstream's
-own answer passes as sent, so the readiness probe's `503` reaches its monitor as the backend wrote
-it.
-
-**The edge reaches each upstream by its service name as it serves**, never by an address read at
-load: each `proxy_pass` names a variable, and nginx asks Docker's DNS again once its answer is ten
-seconds old (`nginx/shared/http.conf :: resolver`), which
-`scripts/checks/check_compose_model.py :: upstreams` holds in both edges. A recreated container
-comes back at another address with no reload; until the cached answer lapses, a request sent to the
-old address is answered with the outage page.
-
-**Every `/api/...` path but the readiness probe and `/api/auth` itself reaches Next**, some through
-a location naming it and the rest through `location /`, which answers Next's 404 where nothing
-routes the path, and the edge answers `/api/auth` itself with its own `404`.
 
 ### 1.4 Security headers
 
