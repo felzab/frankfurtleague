@@ -1,4 +1,4 @@
-"""A scope's status read into the exit contract, alone or beside others, since an ending on the wrong class prints the same lines."""
+"""A scope's status read into the exit contract, alone or beside others, since a wrong class prints the same lines and no reader sees it."""
 
 from __future__ import annotations
 

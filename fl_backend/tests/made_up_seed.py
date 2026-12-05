@@ -471,6 +471,8 @@ class MadeUpLeague:
             grant_document(administrators["moving"], "administration", effective_from=self.in_effect),
             grant_document(administrators["banning"], "administration", effective_from=self.in_effect),
             grant_document(administrators["access"], "administration", effective_from=self.in_effect),
+            # The account a person signs in as by hand, which no journey uses.
+            grant_document(administrators["byHand"], "administration", effective_from=self.in_effect),
         ]
 
     def booked(self, spielort_index: int, schiedsrichter: Mapping[str, Any]) -> dict[str, Any]:

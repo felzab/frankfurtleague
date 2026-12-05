@@ -71,7 +71,7 @@ const operations = Object.fromEntries(
 const SERVER_ONLY = () => "import 'server-only';\n";
 
 // Prettier formats what each project writes, reading the config and never `.prettierignore`, since Orval's own
-// `types.ts` ends in a blank line, which the docs scope's `git diff --check` refuses.
+// `types.ts` ends in a blank line, which the format scope's `git diff --check` refuses.
 export default defineConfig({
   client: {
     input: {

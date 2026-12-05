@@ -9,7 +9,8 @@
     "successor": "admin.nachfolge@example.com",
     "moving": "admin.umzug@example.com",
     "banning": "admin.sperre@example.com",
-    "access": "admin.zugang@example.com"
+    "access": "admin.zugang@example.com",
+    "byHand": "admin.hand@example.com"
   },
   "projects": {
     "desktop": {
