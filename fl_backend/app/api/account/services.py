@@ -13,9 +13,12 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name
+from app.api.grants.crud import read_holders_in_effect
 from app.api.identity.schemas import FLEinwilligungWithdrawalReport, FLSubjectSeat
 from app.api.identity.services import holds_a_seat, is_own_registrierung, own_seats
 from app.api.kontakte.services import rows_seating
+from app.api.outbox.schemas import FLWithdrawalNoticeChoice, FLWithdrawalNoticeData, FLWithdrawalNoticeSeat
+from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
@@ -126,6 +129,55 @@ def withdrawal_line(
     )
 
 
+def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, on_a_seat: bool) -> list[FLWithdrawalNoticeChoice]:
+    """What an own press or erasure ends that holders carry out: a seat's scope is WhatsApp, a person's the name the site withholds itself."""
+
+    withdrawn: list[FLWithdrawalNoticeChoice] = []
+    if on_a_seat and "scope" in moved:
+        withdrawn.append("whatsapp")
+    if "media" in moved:
+        withdrawn.append("media")
+
+    return withdrawn
+
+
+def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "last_name")) -> str:
+    """A person as their record names them, its name fields joined."""
+
+    return " ".join(str(person.get(field) or "").strip() for field in fields).strip()
+
+
+async def tell_the_holders_of_the_withdrawal_in_session(
+    *,
+    collection: AsyncCollection,
+    # The record the person is named from, as `collection/id`, which keys the notice and never names an address.
+    about: str,
+    name: str,
+    seat: FLWithdrawalNoticeSeat | None,
+    withdrawn: Sequence[FLWithdrawalNoticeChoice],
+    erased: bool,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
+
+    if not withdrawn:
+        return
+    # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
+    holders = await read_holders_in_effect(grants_collection=collection.database[DbCollection.GRANTS], now=now, session=session)
+    data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased)
+    await enqueue_mails(
+        outbox_collection=collection.database[DbCollection.OUTBOX],
+        session=session,
+        mails=[
+            # Each holder keyed by its grant, and the act by its own instant, which a retried transaction keeps.
+            OwedMail(key=f"withdrawal/{about}/{now.isoformat()}/{grant_id}", to=address, data=data)
+            for address, grant_id in sorted(holders.items())
+        ],
+        now=now,
+    )
+
+
 def find_own_entry_refusal(*, held: bool) -> APIError | None:
     """`role_not_held` on a person's own record: the address holds no record this operation may read or change."""
 
@@ -231,6 +283,14 @@ class OwnWrite(Protocol):
     ) -> Awaitable[object]: ...
 
 
+# The fields naming the person on each kind of record `press_own_einwilligung` serves, read beside the caller's projection.
+_NAMED_BY: Final[Mapping[DbCollection, tuple[str, ...]]] = {
+    DbCollection.SPIELER: ("first_name", "last_name"),
+    DbCollection.SCHIEDSRICHTER: ("name",),
+    DbCollection.REGISTRIERUNGEN: ("first_name", "last_name"),
+}
+
+
 async def press_own_einwilligung(
     *,
     einwilligung_data: FLAccountEinwilligungPayload | FLSchiedsrichterAccountEinwilligungPayload,
@@ -246,7 +306,8 @@ async def press_own_einwilligung(
 ) -> None:
     """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
 
-    `giving` is `None` for a kind taking withdrawals alone, and what the press withdrew is journalled once its transaction lands.
+    `giving` is `None` for a kind taking withdrawals alone. What the press withdrew is journalled once its transaction lands,
+    and a withdrawn media consent is told to every holder inside it.
     """
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
@@ -255,9 +316,11 @@ async def press_own_einwilligung(
     at = utc_stamp(now)
     journal = Journal()
 
+    named_by = _NAMED_BY[kind]
+
     @journal.attempted
     async def write_the_press(session: AsyncClientSession) -> None:
-        row = await collection.find_one(own_entry, projection=projection, session=session)
+        row = await collection.find_one(own_entry, projection={**projection, **dict.fromkeys(named_by, 1)}, session=session)
         refuse(find_own_entry_refusal(held=row is not None and owns(row)))
         assert row is not None
         saved = row["einwilligung"]
@@ -279,6 +342,16 @@ async def press_own_einwilligung(
             await write(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
         if moved := withdrawal_line(blocks=[saved], chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=collection,
+                about=f"{kind}/{row['_id']}",
+                name=name_of(row, named_by),
+                seat=None,
+                withdrawn=withdrawn_by_hand(moved, on_a_seat=False),
+                erased=False,
+                now=now,
+                session=session,
+            )
 
     async with journal:
         await transact(db, write_the_press)

@@ -144,7 +144,7 @@ describe("POST /api/mail/delivery's signature", () => {
     expect(unreadable.status, "an unverified body is parsed before it is refused").toBe(400);
   });
 
-  /* 400 and not 503: a forgery is not worth the provider's thirty-two hours of retries, and the schedule ends with the
+  /* 400 and not 503: a forgery is not worth the provider's retries, and the schedule ends with the
      endpoint disabled for every real event too. */
   it("answers 400 for a signature that is not this secret's, or with any one signing header missing", async () => {
     const body = JSON.stringify(eventFor("email.delivered"));

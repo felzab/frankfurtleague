@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · test the scripts themselves: every runnable shell script is executable in git, and
+# Tests the scripts themselves: every runnable shell script is executable in git, and
 # neither shellcheck finds anything in the scripts nor actionlint in the workflows. Both linters run
 # in Docker, from the images scripts/gate/tools.Dockerfile pins.
 #
@@ -18,11 +18,12 @@ done
 
 FAILURES=0
 note_fail() { fail "$*"; FAILURES=$(( FAILURES + 1 )); }
-# A linter that could not run judged nothing, which the exit contract spells 2 once no finding outranks it.
+# A linter that could not run judged nothing, which the exit contract spells 2 once no finding
+# outranks it.
 UNRUN=()
 
-# Asked of the tree rather than written down, so a script landing anywhere is checked. `--others`, so
-# a script is covered the moment it exists.
+# Asked of the tree, untracked files included, so a script is checked wherever it lands and from
+# the moment it exists.
 SHELL_FILES=()
 listed="$(git ls-files --cached --others --exclude-standard)"
 while IFS= read -r f; do
@@ -39,8 +40,8 @@ if (( ${#SHELL_FILES[@]} == 0 )); then
 fi
 
 step "1. Executable bit is set in git"
-# The mode git records, not the filesystem's: on Windows `core.fileMode` is false, so `chmod +x` is
-# cosmetic and the script reaches the Linux server non-executable. `scripts/lib/` is sourced, never run.
+# The mode git records, which a `chmod +x` on Windows never reaches, for every script but the
+# sourced ones of `scripts/lib/`.
 modes="$(git ls-files -s -- "${SHELL_FILES[@]}")"
 while IFS=$'\t' read -r meta path; do
   if [[ "$path" == scripts/* && "$path" != scripts/lib/* && "${meta%% *}" != 100755 ]]; then
@@ -59,9 +60,7 @@ linted() { # $1 the linter · $2 its status · $3 the caller's line
   esac
 }
 
-# Each linter is the image its stage names in the tools file (`tool_image`), so a release reaches the
-# gate by a named bump alone and runs the same on every machine. Docker not answering is no guard's
-# refusal here, since a finding of the first step outranks it.
+# No guard asks for Docker here, since a finding of the first step outranks Docker not answering.
 sc_rc=0
 al_rc=0
 if ! docker version >/dev/null 2>&1; then

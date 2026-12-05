@@ -86,7 +86,8 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "name": 1,
                 # Whole: the clearing nulls a seat's bookkeeping only where the block exists.
                 "confirmations": 1,
-                **{f"kontakte.{seat}.einwilligung.confirmed_at": 1 for seat in KONTAKT_SEATS},
+                # With the choices an own erasure tells the holders of where they grant.
+                **{f"kontakte.{seat}.einwilligung.{field}": 1 for seat in KONTAKT_SEATS for field in ("confirmed_at", "scope", "media")},
                 **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ERASURE_SEAT_FIELDS},
             }
         },
@@ -97,19 +98,23 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
 def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_self_schiedsrichter_filter(identifier)},
-        {"$project": {"name": 1, "kontakt.email": 1, "inactive_since": 1}},
+        {"$project": {"name": 1, "kontakt.email": 1, "inactive_since": 1, "einwilligung.media": 1}},
         {"$sort": {"_id": 1}},
     ]
 
 
 def build_erasure_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    return [{"$match": build_self_pupil_filter(identifier)}, {"$project": {"first_name": 1, "last_name": 1}}, {"$sort": {"_id": 1}}]
+    return [
+        {"$match": build_self_pupil_filter(identifier)},
+        {"$project": {"first_name": 1, "last_name": 1, "einwilligung.media": 1}},
+        {"$sort": {"_id": 1}},
+    ]
 
 
 def build_erasure_registrierung_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_erasure_registrierung_filter(identifier)},
-        {"$project": {"saison_id": 1, "team_id": 1, "status": 1, "email": 1, "first_name": 1, "last_name": 1}},
+        {"$project": {"saison_id": 1, "team_id": 1, "status": 1, "email": 1, "first_name": 1, "last_name": 1, "einwilligung.media": 1}},
         {"$sort": {"saison_id": 1, "_id": 1}},
     ]
 

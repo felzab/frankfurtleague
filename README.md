@@ -28,15 +28,15 @@ seasons with. The site is in German; the code and its documentation are in Engli
 
 ## What the site does
 
-| Who                    | What they do on the site                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------------------- |
-| **Visitors**           | Fixtures and results, group tables, the knockout bracket, teams and squads, and a match search |
-| **Schools**            | Apply to play a season                                                                         |
-| **Contact people**     | Keep their team's squad list, and accept or decline the pupils who registered                  |
-| **Pupils**             | Register through their team's link, and choose what is published about them                    |
-| **Referees**           | Confirm the details the league holds for them                                                  |
-| **Everyone signed in** | Manage their details, sign-ins and consents, or delete their account                           |
-| **Administrators**     | Run the season, its draw and results, and the clubs, referees, venues, applications and access |
+| Who                    | What they do on the site                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Visitors**           | Fixtures and results, group tables, the knockout bracket, teams and squads, and a match search                    |
+| **Schools**            | Apply to play a season                                                                                            |
+| **Contact people**     | Keep their team's squad, answer its fixtures, enter its line-ups, and accept or decline its pupils' registrations |
+| **Pupils**             | Register through their team's link, and choose what is published about them                                       |
+| **Referees**           | Confirm the details the league holds for them, answer their bookings, and write each match's report               |
+| **Everyone signed in** | Manage their details, sign-ins and consents, or delete their account                                              |
+| **Administrators**     | Run the season, its draw and results, and the clubs, referees, venues, applications and access                    |
 
 ## Built with
 
@@ -52,13 +52,28 @@ the end-to-end journeys, from formatting to the database tests and both Docker i
 the same checks and the journeys on every pull request and every push to `main`;
 [`docs/ops/spec.md`](docs/ops/spec.md#16-the-verification-gate) lists them.
 
+## Run it locally
+
+The local stack runs on Windows, from Git Bash, with Docker Desktop running. At the repository's
+root:
+
+```bash
+./scripts/ops/local.sh --seed-made-up
+```
+
+It builds the production images from this tree, starts them behind nginx with a database of their
+own holding a made-up league, and serves the site at `http://localhost:3000`. The local stack sends
+no mail, so a sign-in code lands in `.tmp-mail/`. The made-up league's owner signs in as
+`inhaber@example.com`. [`docs/ops/spec.md`](docs/ops/spec.md#15-the-environments) says what the
+local stack holds and how a sign-in reaches the administration there.
+
 ## Who builds it
 
 I'm [@felzab](https://github.com/felzab), a member of Frankfurt League e. V., and this software is
 my own project. I work closely with AI: Anthropic's
 [Claude Code](https://claude.com/product/claude-code) writes code under my direction, and I design
 the site, decide what gets built, review the work and merge every change. The agents' working rules
-are in [`.claude/`](.claude).
+are in `.claude/`.
 
 ## Documentation
 

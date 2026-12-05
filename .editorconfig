@@ -1,6 +1,4 @@
-# The file conventions Prettier does not reach: Python, shell, TOML, nginx and the Dockerfiles.
-# Where both apply, Prettier's configuration wins, so the values here restate what Prettier already
-# produces rather than competing with it.
+# For the files Prettier does not reach; where both apply, these values match Prettier's.
 
 root = true
 
@@ -14,8 +12,7 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-# 4 and 144 are what `ruff format` and `[tool.ruff] line-length` in `fl_backend/pyproject.toml`
-# produce, so an editor honouring this file and the gate agree on a Python file neither has seen.
+# `ruff format`'s indent and the backend's ruff `line-length`, so an editor and the gate agree.
 [*.py]
 indent_size = 4
 max_line_length = 144

@@ -1,14 +1,4 @@
-"""The deploy's verdict, driven through `scripts/ops/deploy.sh` itself behind a stand-in engine
-
-No case can run the script against a real engine or host, which are the server's alone. Each copies
-it with `_lib.sh` into a fixture tree of its own, where it `cd`s and writes `.env`, and puts a
-stand-in `docker`, `uname` and `systemd-analyze` first on PATH. The stand-in answers
-`docker compose ps` as Docker documents it
-(https://docs.docker.com/reference/cli/docker/compose/ps/): only running containers by default, and
-with `--all` the stopped ones too, a one-off container `docker compose run` left among them. Its
-nginx answers each case's `nginx -t`, and its restart, an `up` naming nginx alone, answers the
-case's code and leaves the containers the case gives for after it.
-"""
+"""The deploy's verdict, driven through `scripts/ops/deploy.sh` itself in a fixture tree, behind stand-ins for the server's engine and host."""
 
 from __future__ import annotations
 
@@ -34,12 +24,8 @@ PULL_A_COMMIT: Final = (
 # What it names first where the connector fails without nginx, whose token file no commit carries.
 TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."
 
-# Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
-# containers, `service state health` a line, and prints the stopped ones and the one-offs only under
-# `--all`. `unread` names the read that fails. A `config` that fails answers 1, as Compose 5.7.0 does
-# for a service naming a secret nobody declared: its source hands such an error to the CLI's plugin
-# runner, which answers 1. nginx's restart, the `up` that names it, answers `restart` and puts
-# `restarted` in place of the containers.
+# The engine, logging each call with its tag, its `ps` answering as Docker documents it
+# (https://docs.docker.com/reference/cli/docker/compose/ps/), the stopped and one-off containers under `--all` alone.
 DOCKER: Final = r"""#!/usr/bin/env bash
 d="$FL_DEPLOY_DIR"
 printf '%s TAG=%s\n' "$*" "${TAG-}" >> "$d/calls"
@@ -50,8 +36,8 @@ case "$1" in
   version) exit "$(cat "$d/compose-version")" ;;
   up)
     if [[ "${!#}" == nginx ]]; then
-      if [[ -f "$d/restarted" ]]; then cp "$d/restarted" "$d/containers"; fi
-      exit "$(cat "$d/restart")"
+      if [[ -f "$d/recreated" ]]; then cp "$d/recreated" "$d/containers"; fi
+      exit "$(cat "$d/recreate")"
     fi
     exit "$(cat "$d/up")" ;;
   pull) exit "$(cat "$d/pull" 2>/dev/null || printf 0)" ;;
@@ -99,7 +85,7 @@ d="$FL_DEPLOY_DIR"
 if [[ ! -f "$d/journal" ]]; then printf '%s\n' 'bash: systemd-analyze: command not found' >&2; exit 127; fi
 cat "$d/journal"
 """
-# The frontend's line for an index the store refused, as `fl_frontend/src/core/authIndexes.ts :: logUnbuilt` logs it.
+# The frontend's line for an index the store refused, as the frontend logs it.
 UNBUILT: Final = (
     '{"timestamp":"2026-11-28T10:00:01.000Z","level":"ERROR","service":"fl_frontend","trace_id":"SYSTEM",'
     '"message":"auth.index_unbuilt","index":"user_email_uidx","name":"MongoServerError","code":11000,"codeName":"DuplicateKey"}\n'
@@ -120,8 +106,8 @@ def deploy(
     one_offs: str = "",
     unread: str = "",
     nginx_t: int = 0,
-    restart: int = 0,
-    restarted: str | None = None,
+    recreate: int = 0,
+    recreated: str | None = None,
     pin: str | None = PREVIOUS,
     pull: int = 0,
     deployed: str | None = NEW,
@@ -130,13 +116,7 @@ def deploy(
     frontend_log: str = "",
     env_lines: str = "",
 ) -> tuple[int, str, str, list[str], str | None]:
-    """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
-
-    `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
-    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`. The
-    checkout and the stand-in engine are two folders under `scratch`.
-    Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
-    """
+    """One run deploying `NEW` over a stack whose `.env` pins `pin`, answering its code, its streams, the engine's calls and the `.env` left."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     root = scratch / "checkout"
     for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh"):
@@ -155,9 +135,9 @@ def deploy(
     (engine / "containers").write_bytes(new.encode())
     (engine / "up").write_bytes(str(new_up).encode())
     (engine / "nginx-t").write_bytes(str(nginx_t).encode())
-    (engine / "restart").write_bytes(str(restart).encode())
-    if restarted is not None:
-        (engine / "restarted").write_bytes(restarted.encode())
+    (engine / "recreate").write_bytes(str(recreate).encode())
+    if recreated is not None:
+        (engine / "recreated").write_bytes(recreated.encode())
     (engine / "pull").write_bytes(str(pull).encode())
     (engine / "compose-version").write_bytes(str(compose_version).encode())
     if one_offs:
@@ -175,12 +155,8 @@ def last_line(stream: str) -> str:
     return [line for line in stream.splitlines() if line.strip()][-1]
 
 
-def restarted_nginx(calls: list[str]) -> bool:
-    """Whether nginx was restarted on this checkout's `nginx/`.
-
-    Recreated, since Compose recreates only a service whose definition or image moved, and a mounted directory's
-    content is neither: without `--force-recreate` nginx would keep the configuration it had.
-    """
+def recreated_nginx(calls: list[str]) -> bool:
+    """Whether nginx was recreated on this checkout's `nginx/`, since Compose recreates only a service whose definition or image moved."""
     return any(call.startswith("compose up ") and "--force-recreate" in call and f" nginx TAG={NEW}" in call for call in calls)
 
 
@@ -201,7 +177,7 @@ def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(n
     assert named in last_line(err) and GO_BACK in last_line(err), err
     assert f"compose logs --tail=60 {named} TAG={NEW}" in calls, calls
     assert SAID_HEALTHY not in out + err
-    assert not restarted_nginx(calls), calls
+    assert not recreated_nginx(calls), calls
 
 
 @pytest.mark.parametrize(
@@ -232,7 +208,7 @@ def test_an_nginx_or_connector_the_start_leaves_failing_names_the_commit_to_pull
 
     assert code == 1, out + err
     assert f"compose logs --tail=60 {logged} TAG={NEW}" in calls, calls
-    assert not restarted_nginx(calls), calls
+    assert not recreated_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
     assert (TOKEN_FILE_FIRST in last_line(err)) == ("nginx" not in logged), err
@@ -240,14 +216,14 @@ def test_an_nginx_or_connector_the_start_leaves_failing_names_the_commit_to_pull
 
 
 def test_a_stopped_one_off_container_names_nothing(tmp_path: Path):
-    """`ps --all` lists the container a `docker compose run` left under its service's name; the read must not."""
+    """`ps --all` lists the container a `docker compose run` left under its service's name, which the read must not."""
     code, out, err, calls, pinned = deploy(tmp_path, one_offs="backend exited \n")
 
     assert code == 0, out + err
     assert f"{NEW} is live." in last_line(out), out
     assert SAID_HEALTHY in out
     assert pinned == f"TAG={NEW}\n"
-    assert restarted_nginx(calls), calls
+    assert recreated_nginx(calls), calls
 
 
 @pytest.mark.parametrize("read", ["ps-fails", "config-fails"])
@@ -259,7 +235,7 @@ def test_a_read_compose_cannot_answer_judges_nothing_live(read: str, tmp_path: P
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "compose could not read each service's state" in last_line(err) and GO_BACK in last_line(err), err
     assert SAID_HEALTHY not in out + err
-    assert not restarted_nginx(calls), calls
+    assert not recreated_nginx(calls), calls
 
 
 def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own(tmp_path: Path):
@@ -272,12 +248,12 @@ def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own(tmp
     assert f"{NEW} did not come up." in last_line(err) and GO_BACK in last_line(err), err
 
 
-def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: Path):
-    """A restart on a refused configuration would leave the site down, where the nginx serving keeps the one it had."""
+def test_a_configuration_nginx_t_refuses_fails_with_nginx_not_recreated(tmp_path: Path):
+    """A recreation on a refused configuration would leave the site down, where the nginx serving keeps the one it had."""
     code, out, err, calls, pinned = deploy(tmp_path, nginx_t=1)
 
     assert code == 1, out + err
-    assert not restarted_nginx(calls), calls
+    assert not recreated_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "still holds the configuration nginx refused" in err, err
     assert "still runs the one it had." in last_line(err) and PULL_A_COMMIT in last_line(err), err
@@ -285,7 +261,7 @@ def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: 
 
 
 @pytest.mark.parametrize(
-    ("restart", "restarted", "said"),
+    ("recreate", "recreated", "said"),
     [
         pytest.param(1, None, "nginx did not come up on this checkout's configuration.", id="the-wait-fails"),
         # The wait judges each service once, so it can answer 0 with nginx still starting.
@@ -297,11 +273,11 @@ def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: 
         ),
     ],
 )
-def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(restart: int, restarted: str | None, said: str, tmp_path: Path):
-    code, out, err, calls, pinned = deploy(tmp_path, restart=restart, restarted=restarted)
+def test_an_nginx_that_does_not_come_up_after_its_recreation_fails_the_deploy(recreate: int, recreated: str | None, said: str, tmp_path: Path):
+    code, out, err, calls, pinned = deploy(tmp_path, recreate=recreate, recreated=recreated)
 
     assert code == 1, out + err
-    assert restarted_nginx(calls), calls
+    assert recreated_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
     assert GO_BACK not in err, err
@@ -309,10 +285,10 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
 
 def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_path: Path):
     """nginx has taken the checkout's configuration, so the build before runs under it."""
-    code, out, err, calls, pinned = deploy(tmp_path, restarted=containers(backend="running unhealthy"))
+    code, out, err, calls, pinned = deploy(tmp_path, recreated=containers(backend="running unhealthy"))
 
     assert code == 1, out + err
-    assert restarted_nginx(calls), calls
+    assert recreated_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "the last read finds backend not running" in last_line(err) and GO_BACK in last_line(err), err
     assert PULL_A_COMMIT not in err, err

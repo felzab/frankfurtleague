@@ -43,6 +43,7 @@ Software stays with the holder named above.
      fl_frontend/src/app/share-image.png
      fl_frontend/public/icons/manifest/
      fl_frontend/public/mail/logo.png
+     fl_frontend/src/kit/BrandSprite.tsx
      fl_frontend/src/kit/FLLogo.tsx
 
    The Instagram and Threads logos, fl_frontend/public/icons/instagram.svg and

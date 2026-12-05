@@ -894,6 +894,29 @@ class TestAHoldersOwnChange:
         assert found == []
 
     @pytest.mark.parametrize(
+        ("held", "confirmed"),
+        [
+            pytest.param(True, False, id="a holder's change its new mailbox has not confirmed"),
+            pytest.param(False, True, id="a confirmed change of an address holding no grant"),
+        ],
+    )
+    async def test_an_ending_of_a_wait_the_holders_were_never_told_of_tells_them_nothing(
+        self, mongo_replica_set_url: str, held: bool, confirmed: bool
+    ):
+        """Told of its end, every holder would read a parent's address, or of a change they never heard begin."""
+
+        async with on_a_person(mongo_replica_set_url) as (database, client):
+            if held:
+                await granted(database)
+            minted = await (start(database, client) if held else administrator_starts(database, client))
+            if confirmed:
+                await answer(database, client, minted.token)
+            await erase(database, client, NEW_EMAIL)
+            found = await told(database)
+
+        assert found == []
+
+    @pytest.mark.parametrize(
         ("erased", "named", "recipients"),
         [
             pytest.param(NEW_EMAIL, EMAIL, (*ADMINISTRATORS, EMAIL), id="the new address's owner"),

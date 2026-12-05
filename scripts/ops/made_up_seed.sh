@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SCRIPTS · load the made-up league into a running stack's database.
+# Loads the made-up league into a running stack's database.
 #
 #   ./scripts/ops/made_up_seed.sh                    seed fl_backend/tests/made_up_seed.py as written, inside the
 #                                                    running backend container, into the database its settings name
@@ -9,11 +9,15 @@
 #
 # Compose reaches the stack through the caller's COMPOSE_FILE and TAG, and only the local and the end-to-end stacks are
 # seeded: the script refuses any stack not running the mongo service, and the seed any server but that one.
-# The seed reads every document through its record model before it empties anything. Exit 0 seeded; 1 an insert the
-# database refused, named by the seed's own account; 2 refused, Docker not responding, no backend running, another stack,
-# another server, a state the seed does not hold, or a seed that could not load its settings or write the database; 130
-# interrupted; 3 or more a step that crashed, a document its model refuses among them, its own status kept where it is 3
-# or more.
+# The seed reads every document through its record model before it empties anything.
+#
+# Exit codes:
+#   0          seeded
+#   1          an insert the database refused, named by the seed's own account
+#   2          refused, Docker not responding, no backend running, another stack, another server, a state the seed
+#              does not hold, or a seed that could not load its settings or write the database
+#   130        interrupted
+#   3 or more  a step that crashed, a document its model refuses among them, its own status kept where it is 3 or more
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -37,9 +41,8 @@ require_docker
 require_compose
 
 step "The stack the seed loads into"
-# Judged by what runs, whichever files a checkout's Compose reads: the local and the end-to-end stacks each run a mongo
-# service, and production runs none. `--all` lists a stopped container too, and a one-off one `docker compose run`
-# labels, which does none of its service's own work but writes as its service does.
+# Judged by what runs, since the local and the end-to-end stacks each run a mongo service and production none, and a
+# one-off container `--all` lists is left out, as it does none of its service's own work.
 listed="$(docker compose ps --all --format '{{.Service}} {{.State}} {{.Label "com.docker.compose.oneoff"}}')"
 running=" "
 while IFS=' ' read -r service state oneoff; do
@@ -61,8 +64,6 @@ done
 # Without a state the seed reads none and writes itself as written.
 state=()
 if (( GIVEN )); then state=(--env "SEED_LANDING=${LANDING}"); fi
-# The seed's own refusal, a state it does not hold, a server not the local stack's or settings it could not load, its
-# account above saying which.
 run_contract \
   "the made-up seed did not load; its own account is above. A refused insert names the index's key: correct
 fl_backend/tests/made_up_seed.py." \

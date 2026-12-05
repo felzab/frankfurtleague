@@ -3,10 +3,8 @@ name = "fl_backend"
 version = "0.1.0"
 description = "The backend of https://frankfurtleague.de"
 requires-python = ">=3.15"
-# What the application imports, plus what starts it. Everything those packages need in turn is
-# `uv.lock`'s to pin -- naming a transitive package here freezes a second copy of the graph that
-# nothing checks against the real one, and puts a row on the dependabot dashboard for code no
-# module in `app/` reaches. Each line below is either an import or a comment saying why it is not.
+# What `app/` imports and what starts it, each other line saying why; a transitive package is
+# `uv.lock`'s to pin.
 dependencies = [
     "anyio>=4.16.0",
     "email-validator>=2.3.0",
@@ -21,8 +19,8 @@ dependencies = [
     # Where the system holds no zone database, as on Windows, `ZoneInfo` reads this package, declared
     # for every platform as the `zoneinfo` documentation recommends.
     "tzdata>=2026.6",
-    # The container's entrypoint -- the image's CMD runs uvicorn itself, so no module imports it and
-    # nothing else would declare it. Bare: the CMD names the loop and the parser it runs on.
+    # The image's `CMD` runs it, so no module imports it, and bare since that `CMD` names its loop and
+    # parser.
     "uvicorn>=0.54.0",
 ]
 
@@ -36,21 +34,18 @@ dev = [
     # Distributes the `db` tier and the gate's other suites over workers. The suite's node hook is
     # marked optional, so a venv without this plugin still collects.
     "pytest-xdist>=3.8.0",
-    # `starlette.testclient` imports `httpx2` and reaches `httpx` only under
-    # `StarletteDeprecationWarning`. The API tests import both that client and this package's own
-    # `ASGITransport`, so they fail at collection without it. No module in app/ touches it.
+    # The API tests import starlette's test client, which imports this, and this package's own
+    # `ASGITransport`, so they fail at collection without it.
     "httpx2>=2.16.0",
     # Starts a real mongod for the `db`-marked tests, which are deselected by default, so a normal
     # `pytest` run never loads it or touches Docker.
     "testcontainers>=4.15.0",
-    # Holds `dependencies` to what `app/` imports: an import reaching a package only through
-    # another's requirements, or a package there nothing imports, fails the backend scope. This group
-    # is outside the unused-package rule (DEP002), which deptry applies to `dependencies` alone.
+    # Fails the backend scope on an import `dependencies` does not declare, or a declared package
+    # nothing imports.
     "deptry>=0.25.1",
     # Runs the `async def` cases, each as a task of its own in a copy of pytest's context, on one
     # loop the session shares (`asyncio_default_test_loop_scope` below).
     "pytest-asyncio>=1.5.0",
-    # The ops scope's audit of `.github/`.
     "zizmor>=1.32.0",
 ]
 
@@ -67,65 +62,57 @@ no-build = true
 
 [tool.ruff]
 line-length = 144
-# The packages below `app`, the test tree and the gate's three script folders carry no `__init__.py`
-# (pytest's importlib mode needs none), and ruff judges a module's name (N999) only inside a package it
-# can see. Paths resolve from this file, for the scripts' configuration extending it too, but `src`,
-# which it resolves from its own.
+# These trees carry no `__init__.py`, and ruff judges a module's name (N999) only inside a package it
+# sees; the paths resolve from this file, for the scripts' configuration extending it too.
 namespace-packages = ["app", "tests", "../scripts/checks", "../scripts/lib", "../scripts/tests"]
 
 [tool.ruff.lint]
 select = [
-    "E",  # pycodestyle errors
-    "W",  # pycodestyle warnings
-    "F",  # pyflakes
-    "I",  # isort
-    "B",  # flake8-bugbear
-    # FastAPI's dependencies in its one documented form, `Annotated[T, Depends(f)]` (FAST002). FAST001,
-    # a `response_model=` restating the return annotation, reports nothing on a Python 3.14 or later target.
-    "FAST",  # FastAPI
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    # FastAPI's dependencies in its one documented form, `Annotated[T, Depends(f)]` (FAST002).
+    "FAST",
     # Fixes with no judgment in them. Stable subset only: ruff holds part of FURB behind `preview`,
     # and turning that on moves every other family too.
-    "FURB",  # refurb — mechanical modernisations
-    # One pass over the whole package rather than per module: a tree half on `collections.abc` and
-    # half on `typing` reads as an unfinished rename, and the next writer copies whichever module
-    # they opened.
-    "UP",  # pyupgrade
-    # Docstring formatting only, never the D1xx missing-docstring family: requiring a
-    # docstring on every symbol manufactures boilerplate, and prose belongs where there is a reason
-    # to record, not coverage for its own sake.
-    "D200",  # one-line docstring should fit on one line
-    "D205",  # blank line required between summary line and description
-    "D209",  # multi-line docstring closing quotes on their own line
-    "D210",  # no surrounding whitespace in docstrings
-    "D212",  # multi-line docstring summary on the first line
-    "D419",  # docstring is empty
+    "FURB",
+    # Over the whole package, since a tree half on `typing` and half on `collections.abc` is copied
+    # both ways.
+    "UP",
+    # Docstring formatting only, never the D1xx family, whose required docstrings are boilerplate.
+    "D200",
+    "D205",
+    "D209",
+    "D210",
+    "D212",
+    "D419",
     # A `noqa` that suppresses nothing still reads as a reason the line needs one, and the reason
     # written beside it is then untrue.
-    "RUF100",  # unused noqa directive
-    "TID251",  # banned-api, the list below
+    "RUF100",
+    "TID251",
     # A log message is a constant `<slice>.<event>` with its values in `extra=` fields: G004 refuses
     # a value formatted into the message.
-    "G",  # flake8-logging-format
+    "G",
     # A raw control character in a string changes its value unseen in a diff.
-    "PLE2510",  # invalid-character-backspace
-    "PLE2512",  # invalid-character-sub
-    "PLE2513",  # invalid-character-esc
-    "PLE2514",  # invalid-character-nul
+    "PLE2510",
+    "PLE2512",
+    "PLE2513",
+    "PLE2514",
     # A module or package name is snake_case, the one case a Python file's name takes here.
-    "N999",  # invalid-module-name
+    "N999",
 ]
 # The `G` rules read only a call on a receiver they know to be a logger, and `fl_logger.info(f"…")`
 # passes unread without these names.
 logger-objects = ["app.core.logging.fl_logger"]
 
 [tool.ruff.lint.per-file-ignores]
-# Every entry guards the application, and a test reads the clock and the environment freely: it stages stored
-# instants against the wall clock it runs under, and it builds settings from the environment to judge them.
+# The bans guard the application, and a test reads the clock and the environment to stage and judge it.
 "tests/**" = ["TID251"]
 
-# A handler reading the environment's settings answers with those whatever the app was built with.
-# The ban reaches every spelling of a read, an import, an attribute through `app.core.config` and a
-# dependency alike, which makes it the one guard against a route reading them.
+# A handler reading the environment's settings ignores those the app was built with, and the ban
+# reaches every spelling of that read.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # A rule's kind is one the contract publishes, so a raise names it through the one helper taking that
 # type; a direct one would word a kind the frontend cannot key.
@@ -143,29 +130,15 @@ logger-objects = ["app.core.logging.fl_logger"]
 "time.time".msg = "Read the clock through `app.core.clock.now`, or in a request through `get_germany_now`."
 # `gather` leaves the other awaitables running once one raises, so a refused read outlives its request.
 "asyncio.gather".msg = "Run awaitables together through `app.core.concurrency.concurrently`, which stops the rest when one raises."
-# `EmailStr` never turns `allow_smtputf8` off, so a field typed with it stores a Unicode local part
-# the league's rule refuses, and a ban keyed on that address misses its folded twin. Both spellings,
-# since the ban matches the path an import names.
+# `EmailStr` keeps `allow_smtputf8` on, storing a Unicode local part the league's rule refuses; both
+# spellings, since the ban matches the path an import names.
 "pydantic.EmailStr".msg = "Type an address `app.shared.schemas.kontakt.CustomEmail`, which runs the league's address rule."
 "pydantic.networks.EmailStr".msg = "Type an address `app.shared.schemas.kontakt.CustomEmail`, which runs the league's address rule."
 
 [tool.pytest]
-# importlib is pytest's recommended import mode for new suites: no sys.path manipulation, and test
-# modules sharing a basename across directories cannot collide. It is why tests/ needs no
-# __init__.py files.
-#
-# -ra prints a reason line for every non-passing test, so a failure names itself in the summary
-# rather than only in the scrollback. --showlocals puts the fixture values in the traceback.
-# Deliberately NOT -q: quiet mode suppresses precisely the detail you need when something breaks,
-# and this suite is fast enough that verbosity costs nothing.
-#
-# -m "not db" keeps the default suite off the container tier, and a command-line -m overrides it
-#
-# --dist loadfile keeps each file on one xdist worker wherever a run passes -n, a bare one included:
-# MongoDB holds one configuration of a fail point for the whole server the workers share, so the
-# fail-point cases spread over workers take each other's. Without -n it changes nothing, xdist
-# reading the mode only where it starts workers.
-
+# -m "not db" keeps the default suite off the container tier; a command-line -m overrides it.
+# --dist loadfile keeps each file on one worker, since MongoDB holds one fail point for the whole
+# server the workers share.
 addopts = ["--import-mode=importlib", "-ra", "--showlocals", "-m", "not db", "--dist", "loadfile"]
 strict = true
 testpaths = ["tests"]
@@ -185,9 +158,6 @@ asyncio_default_test_loop_scope = "session"
 asyncio_default_fixture_loop_scope = "session"
 
 [tool.pyright]
-# The type checker the EDITOR already runs. ruff lints and pytest executes and neither checks a
-# type, so without this section a type error reaches only whoever has the file open in Pylance,
-# while the gate goes green past it.
 include = ["app", "tests"]
 # Off alone: every payload schema narrowing a base model's field, the shape it exists for, would
 # report it.
@@ -196,9 +166,8 @@ reportIncompatibleVariableOverride = false
 # replacement stands beside it rather than found at the release that removes it.
 reportDeprecated = "error"
 
-# The application's code names a type for every parameter: one left bare is `Any` to pyright, so a write through a
-# collection it is handed passes with nothing reported. Not the tests, which take fixtures and
-# parametrised values bare, as pytest's own examples do. Rooted lower than the project, so told where `app.…` resolves from.
+# Every parameter in `app` typed, since a bare one is `Any` and hides a wrong write; the tests take
+# fixtures bare, and `extraPaths` says where `app.…` resolves from.
 [[tool.pyright.executionEnvironments]]
 root = "app"
 extraPaths = ["."]

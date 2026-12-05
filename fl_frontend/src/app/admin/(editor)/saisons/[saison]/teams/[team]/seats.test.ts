@@ -61,8 +61,8 @@ describe("where a team's seat stands", () => {
   });
 });
 
-/* The answers decide whom the administrator may add to the team's WhatsApp group, and nothing on screen tells a
-   declined answer shown as given from a true one. */
+/* The answers decide whom the administrator may write to on WhatsApp and add to the groups of the league's WhatsApp
+   community, and nothing on screen tells a declined answer shown as given from a true one. */
 describe("a seat's consent answers", () => {
   const factsOf = (ansprechperson: FLKontaktpersonAdmin) =>
     seatsOf({ kontakte: { ...NOBODY, ansprechperson }, confirmations: null }).find((seat) => seat.id === "ansprechperson")?.facts;
