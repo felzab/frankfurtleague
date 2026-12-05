@@ -408,7 +408,9 @@ ticket system: the mail thread is the record, and the action log records the wri
 than the request that asked for them. **Once its matter is closed, delete the thread from the
 league's mailbox by hand, and the matter's conversation on WhatsApp, Instagram or Threads where it
 has one**, as the published notice promises: no setting deletes the league's mail or its messages
-there.
+there. **Every other message the league exchanges, by mail or on WhatsApp, Instagram or Threads, one
+to one or in a WhatsApp group, is deleted the same way once its matter is closed**, by whoever holds
+it; an organiser deletes a WhatsApp chat's messages on their own phone.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -703,7 +705,7 @@ and a note in the dialog that the account may stand means pressing „Löschen�
 account left standing. **Type the request's date and channel into the required „Referenz der
 Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`,
 which outlives the person and is matched to the request by it later. **Then stop writing to the
-person on WhatsApp, take them out of the WhatsApp groups**
+person on WhatsApp, delete the league's chats with them, take them out of the WhatsApp groups**
 ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down any photo,
 video or interview of them** on the website or the league's Instagram.
 

@@ -14,11 +14,14 @@ export function buildWithdrawalNoticeEmail({ name, seat, withdrawn, erased }: FL
   const [first, ...rest] = withdrawn.map((choice): Sentence => WORDS.act[choice]);
   if (first === undefined) throw new ContractBreakError("A withdrawal notice was handed out naming no consent.");
 
+  // An erasure's subject already names the act and the person, so its body opens on what to do.
+  if (erased) return { audience: "notice", subjectLine: WORDS.erasedSubject(name), origin, paragraphs: [[first, ...rest]] };
+
   return {
     audience: "notice",
-    subjectLine: erased ? WORDS.erasedSubject(name) : WORDS.subject(name),
+    subjectLine: WORDS.subject(name),
     origin,
     opensOnNoun: true,
-    paragraphs: [[erased ? WORDS.erased(name) : WORDS.lead(name, withdrawn, seat)], [first, ...rest]],
+    paragraphs: [[WORDS.lead(name, withdrawn, seat)], [first, ...rest]],
   };
 }

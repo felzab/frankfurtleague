@@ -535,7 +535,6 @@ export const SERVER_COPY = catalogue({
     withdrawalNotice: {
       subject: (name: string) => `Widerruf: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
-      erased: (name: string) => [{ strong: name }, " hat das Konto gelöscht."] as const,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
@@ -924,7 +923,7 @@ export const SERVER_COPY = catalogue({
           "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
-        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Im Postfach der Liga, auf WhatsApp, Instagram und Threads löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta.",
       },
       published: {
         heading: "Was wir veröffentlichen",
@@ -950,7 +949,7 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn in deinem Konto deine Einwilligung zu WhatsApp oder zu Fotos, Videos und Interviews endet, bei einem Widerruf auch dein Sitz, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn in deinem Konto deine Einwilligung zu WhatsApp oder zu Fotos, Videos und Interviews endet, bei einem Widerruf für einen Sitz auch Team und Saison, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
           "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
           "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
@@ -1108,7 +1107,7 @@ export const SERVER_COPY = catalogue({
         ],
         // The stores that outlive a deletion whose period a row of the table states.
         remainsBounded:
-          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, die Protokolle des Servers und eine Sperre deiner Adresse.",
+          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, deine Nachrichten auf WhatsApp, Instagram und Threads, die Protokolle des Servers und eine Sperre deiner Adresse.",
         log: (logYears: number) =>
           `Was die Verwaltung an den Daten der Liga ändert, halten wir ${boundBy(monthsOf(logYears), "Monate")} im Protokoll der Liga fest. Ebenso halten wir fest, was Kontaktpersonen und Schiedsrichter für andere ändern, und die Löschung von Einträgen. Ein Eintrag sagt, wer es war, was geschah und wann, ohne alten oder neuen Inhalt. Beim Zugang zur Verwaltung steht darin die Adresse der genannten Person, auch wenn der Zugang nie galt. Die Verwaltung steht darin mit ihrer Adresse, alle anderen ohne Namen und Adresse. Zu einer Löschung stehen dort, wer sie veranlasst hat, und ein Verweis auf die Anfrage. Löschen wir deine Daten, ersetzt ein fester Vermerk deine Adresse.`,
       },
