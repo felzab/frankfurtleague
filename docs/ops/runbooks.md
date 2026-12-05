@@ -406,8 +406,9 @@ Workspace, which a board member reads and which passes each message on to a memb
 association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
 ticket system: the mail thread is the record, and the action log records the writes you make rather
 than the request that asked for them. **Once its matter is closed, delete the thread from the
-league's mailbox by hand, and the matter's conversation on Instagram or Threads where it has one**,
-as the published notice promises: no setting deletes the league's mail or its messages there.
+league's mailbox by hand, and the matter's conversation on WhatsApp, Instagram or Threads where it
+has one**, as the published notice promises: no setting deletes the league's mail or its messages
+there.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -687,22 +688,24 @@ the notice states, no erasure reaching it
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
 league is deleted on request from the league's mailbox and from the mailbox of the member of the
 association it was passed on to, while Google keeps it restorable for its own period and a private
-provider's backups stay beyond reach, and every message they sent the league on Instagram or
-Threads, from the account they name, is deleted from the league's account there, while Meta keeps
-what it keeps as a controller of its own; and an erasure is keyed on an email address, so it clears
-every record that address holds, in every season and every collection. **The erasure takes the
-address typed, and reaches a record only where that record's address folds to the same spelling**
-once its capitals are lowered. **Erase only for the address the request came from**, as a withdrawal
-is entered (above), or point the person to deleting their data on Konto after signing in with it.
-**Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks over a count of each
-kind of record the address holds, the account and its passkeys among them, and names nobody;
-„Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in
-the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
-standing. **Type the request's date and channel into the required „Referenz der Anfrage“**, as „Mail
-vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`, which outlives the person
-and is matched to the request by it later. **Then stop writing to the person on WhatsApp, take them
-out of the WhatsApp groups** ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person))
-**and take down any photo, video or interview of them** on the website or the league's Instagram.
+provider's backups stay beyond reach, every message they sent the league on Instagram or Threads,
+from the account they name, is deleted from the league's account there, while Meta keeps what it
+keeps as a controller of its own, and every message on WhatsApp is deleted from the league's chats,
+while WhatsApp and a group's other members keep what they keep; and an erasure is keyed on an email
+address, so it clears every record that address holds, in every season and every collection. **The
+erasure takes the address typed, and reaches a record only where that record's address folds to the
+same spelling** once its capitals are lowered. **Erase only for the address the request came from**,
+as a withdrawal is entered (above), or point the person to deleting their data on Konto after
+signing in with it. **Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks
+over a count of each kind of record the address holds, the account and its passkeys among them, and
+names nobody; „Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards,
+and a note in the dialog that the account may stand means pressing „Löschen“ again, which deletes an
+account left standing. **Type the request's date and channel into the required „Referenz der
+Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`,
+which outlives the person and is matched to the request by it later. **Then stop writing to the
+person on WhatsApp, take them out of the WhatsApp groups**
+([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down any photo,
+video or interview of them** on the website or the league's Instagram.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the

@@ -920,10 +920,10 @@ export const SERVER_COPY = catalogue({
         heading: "E-Mail und Nachrichten",
         resend: "Unsere E-Mails verschicken wir über Resend. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.",
         forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
-        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Dort löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
+        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Im Postfach der Liga, auf WhatsApp, Instagram und Threads löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
       },
       published: {
         heading: "Was wir veröffentlichen",
@@ -1074,7 +1074,7 @@ export const SERVER_COPY = catalogue({
             period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           {
-            name: "Nachrichten auf Instagram und Threads",
+            name: "Nachrichten auf WhatsApp, Instagram und Threads",
             content: "Absender, Inhalt, Anhänge",
             period: "bis ihr Anliegen erledigt ist",
           },
@@ -1092,6 +1092,7 @@ export const SERVER_COPY = catalogue({
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
           "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
+          "von deinen Nachrichten auf WhatsApp, was WhatsApp und die anderen Mitglieder unserer WhatsApp-Gruppen davon behalten;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
           "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
