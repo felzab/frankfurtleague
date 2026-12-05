@@ -1,16 +1,7 @@
-# The production images, built from source, behind nginx, with a database of its own.
-#
-# Invariants:
-# - An override of docker-compose.yml, never a stack on its own: compose merges this file over that
-#   one by its documented rules, and everything this file does not write is production's, so every
-#   key below IS a difference.
-# - Paths resolve against docker-compose.yml's directory, the first file named, not this one's.
-# - Never renamed to docker-compose.override.yml or compose.override.yaml: compose merges a file of
-#   either name unasked, and the server's checkout holds this file.
+# An override of docker-compose.yml, never named `docker-compose.override.yml` or
+# `compose.override.yaml`, which compose merges unasked on the server.
 
-# Docker's own json-file driver for every service this stack starts, capped at 30 MB a service: Docker
-# Desktop refuses the journald driver production's file names ("journald is not enabled on this
-# host"). A `logging` naming another driver replaces the base's whole, journald's `tag` with it.
+# json-file, capped at 30 MB a service, since Docker Desktop refuses production's journald driver.
 x-logging: &local-logging
   driver: json-file
   options:
@@ -23,22 +14,20 @@ services:
     # image name would tag this tree's image as the published one on this machine.
     image: !reset null
     build:
+      # Against docker-compose.yml's directory, as every path here resolves, not this file's.
       context: ./fl_frontend
       dockerfile: Dockerfile
     environment:
-      # Replaces production's value, which the base file writes for every stack. With it, and with no
-      # provider key among the secrets below, every mail lands in the sink.
+      # With no provider key among the secrets below, every mail lands in the sink.
       - APP_ENV=local
-      # http:// and localhost specifically: the frontend's settings refuse a non-loopback http URL,
-      # because the sign-in library derives the session cookie's Secure prefix from this protocol.
-      # Loopback is the one exemption.
+      # Loopback, the one host the frontend's settings take over http, since the session cookie's
+      # `Secure` prefix follows this protocol.
       - AUTH_URL=http://localhost:3000
       # Cloudflare's published site key that always passes, which the published secret the frontend
       # reads where no file is handed over verifies; production refuses both at boot.
       - TURNSTILE_SITE_KEY=1x00000000000000000000AA
-    # Production's list without `auth_resend_key`, `resend_webhook_secret`, `turnstile_secret_key` and
-    # `betterstack_heartbeat_url`: this stack mails nothing, is sent no provider event, verifies the bot
-    # check with Cloudflare's published secret and pings no monitor. The login is the config below.
+    # Without the provider, bot check and monitor secrets, as this stack mails nothing, uses
+    # Cloudflare's published secret and pings no monitor; the login is the config below.
     secrets: !override
       - auth_secret
       - internal_api_key_base
@@ -49,9 +38,8 @@ services:
       - source: local_mongodb_uri
         target: /run/secrets/frontend_mongodb_uri
     volumes:
-      # The mail sink a withheld send writes into, in the checkout so the developer opens the file
-      # rather than copying it out. Without it the sink has nowhere to write: `/app` is root-owned
-      # and the container runs as `nextjs`.
+      # The mail sink, in the checkout so the developer opens it there, and mounted since `/app` is
+      # root-owned and the container runs as `nextjs`.
       - ./.tmp-mail:/app/.tmp-mail
     logging: *local-logging
     depends_on:
@@ -80,9 +68,8 @@ services:
 
   # Production declares no database service and must not gain one.
   mongo:
-    # The one place the mongo pin is typed, in the release series the managed cluster runs, so nothing
-    # passes here on a feature production lacks. Both database test tiers start their server from this
-    # line as it stands, one plain `image:` at this indent, and refuse any other shape.
+    # The managed cluster's release series, typed here alone: both database test tiers start their
+    # server from this line, one plain `image:` at this indent, and refuse any other shape.
     image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
     # A single-node replica set rather than a standalone: every transactional endpoint runs
     # `session.with_transaction`, and a standalone answers one with `IllegalOperation`.
@@ -133,9 +120,7 @@ services:
       - ./nginx/shared:/etc/nginx/shared:ro
     logging: *local-logging
 
-  # The tunnel is production's only route in; this stack is reached on this host. A profile nothing
-  # here activates keeps compose from starting it, where the merge rules offer no way to delete a
-  # service the base declares.
+  # Behind a profile nothing activates, since the merge rules cannot delete a service the base declares.
   cloudflared:
     profiles:
       - production-tunnel

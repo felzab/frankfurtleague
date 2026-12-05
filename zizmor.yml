@@ -1,22 +1,11 @@
-# GITHUB · zizmor's rules for this repository's Actions surface
-# That surface is the workflows, the composite actions under `.github/actions/` and
-# `.github/dependabot.yml`. zizmor discovers this file from the repository root, and the persona
-# and `--offline` are the call site's to spell, never this file's.
-#
-# Invariants:
-# - A rule is disabled here only with its reason and the condition that would re-open it. A
-#   suppression nobody can re-decide is worse than a finding nobody fixed.
-# - Nothing here relaxes `unpinned-uses`. Its default policy refuses a tag-pinned action for every
-#   owner this repository depends on: every `uses:` names a commit, its release in a comment.
-
+# Each rule set here names its reason and when to re-open it, and nothing relaxes `unpinned-uses`,
+# so every `uses:` names a commit.
 rules:
   self-repository:
-    # actionlint refuses `$/` as a `uses:` format, so taking zizmor's fix reddens
-    # `scripts/gate/selfcheck.sh`'s actionlint step. Re-open when actionlint accepts it, which
-    # rhysd/actionlint#711 tracks.
+    # Off while actionlint refuses the `$/` form zizmor's fix writes (rhysd/actionlint#711).
     disable: true
   dependabot-cooldown:
-    # One day, the wait `.github/dependabot.yml` sets in every ecosystem; the audit's own floor is
-    # seven. Re-open when that file's wait moves.
+    # One day, the wait Dependabot's config sets in every ecosystem, where the audit's own floor is
+    # seven; re-open when that wait moves.
     config:
       days: 1

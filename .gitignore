@@ -23,39 +23,27 @@ credentials.json
 kubeconfig
 secrets/
 
-# Where the list stops, deliberately: private-key and keystore containers plus OpenSSH's default
-# key names -- the shapes that leak by being committed. Not public material, not $HOME files, not
-# names too generic to pattern. Widen it here.
-
-# Not a key file but one that grows a key: a registry auth token lands here on `pnpm login`, in a
-# file unremarkable enough to commit without a second look. No .npmrc is tracked, so this hides
-# nothing -- a deliberate one needs `git add -f`.
+# A registry token lands here on `pnpm login`, and no .npmrc is tracked.
 .npmrc
 
 # What a run leaves in the checkout: the gate's fixtures, whose EXIT trap misses Ctrl-C, and a mail
 # sink holding sign-in codes. Unignored, a leftover is an untracked change a scoped run refuses over.
 .tmp-*/
 
-# Docker Desktop on Windows creates these when Git Bash MSYS conversion mangles a bind-mount path
-# (":" separators become ";C:\..."). Empty and useless. Prevent one by prefixing a hand-typed
-# bind mount with MSYS_NO_PATHCONV=1.
+# Empty folders Docker Desktop makes where Git Bash rewrites a bind-mount path typed without
+# MSYS_NO_PATHCONV=1.
 *;C
 *;C/
 
-# Python bytecode. scripts/ holds scripts that are run rather than imported, so this fills only
-# when something imports one -- a test harness, or a REPL. A build artifact either way.
 __pycache__/
 *.pyc
 
-# The gate runs ruff and pytest from the root, from scripts/ and from fl_backend/, and each
-# working directory grows its own cache. Both tools write a .gitignore inside one; coverage here
-# does not rest on their continuing to.
+# Each tool writes a .gitignore inside these, which this list does not rely on.
 .pytest_cache/
 .ruff_cache/
 
-# Editor settings. The two workspace files are tracked, because they point the editor at the same
-# prettier, configuration and ignore file the gate runs -- a save then produces what CI checks.
-# Everything else here is one developer's: a launch profile, a window layout, a local override.
+# The two workspace files are tracked, since they point the editor at the formatter and the
+# configuration the gate runs.
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
