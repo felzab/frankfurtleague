@@ -245,12 +245,13 @@ on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the pa
 
 ### 1.4 Security headers
 
-Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`:
+Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`,
+whose comments give the reasons for leaving out `preload`, for `strict-origin`, for
+`script-src-attr 'none'` and for `frame-ancestors 'none'`:
 
 - `Strict-Transport-Security`, two years with `includeSubDomains` and no `preload`
 - `X-Content-Type-Options`
-- `Referrer-Policy`, `strict-origin` on every response, so a page hands on its origin and never its
-  address, a mailed link's token among it
+- `Referrer-Policy`, `strict-origin`
 - `Content-Security-Policy`
 
 **The policy is written once.** `nginx/shared/site.conf` includes the file at server level and again
@@ -266,11 +267,6 @@ through them:
 
 - `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse.
 - `frame-src` names the bot check's widget and nothing else, the site's own pages included.
-- `script-src-attr 'none'` refuses every event-handler attribute, which no page writes, so the
-  `'unsafe-inline'` on `script-src` admits inline `<script>` elements alone.
-
-**`frame-ancestors 'none'` is the one framing rule.** CSP3 has it override `X-Frame-Options`, which
-a browser enforcing the policy ignores, so the edge sends no `X-Frame-Options`.
 
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
 or a hash on the inline hydration scripts of a prerendered shell**, and every page here is one
