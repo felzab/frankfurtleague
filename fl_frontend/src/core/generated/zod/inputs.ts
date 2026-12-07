@@ -2594,96 +2594,76 @@ export const SpieltagePatchSpieltagBody = zod.object({
 });
 
 /**
- * Enter a club into a `future` season in a group and a colour, founding it first where it is new.
+ * Create a club of the league, entered into no season.
  *
- * A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
- * @summary Enter a club into a season, one the league holds or a new one
+ * A `shorthand` another club holds, a retired one included, is refused.
+ * @summary Create a team
+ */
+export const teamsPostTeamBodyAddressCityMin = 1;
+export const teamsPostTeamBodyAddressCityMax = 80;
+
+export const teamsPostTeamBodyAddressDistrictMax = 80;
+
+export const teamsPostTeamBodyAddressHouseNumberMax = 16;
+
+export const teamsPostTeamBodyAddressHouseNumberRegExp = new RegExp("^([0-9\\-abcABC]+)?$");
+export const teamsPostTeamBodyAddressPostcodeMin = 5;
+export const teamsPostTeamBodyAddressPostcodeMax = 5;
+
+export const teamsPostTeamBodyAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const teamsPostTeamBodyAddressStreetMin = 1;
+export const teamsPostTeamBodyAddressStreetMax = 120;
+
+export const teamsPostTeamBodyDescriptionMax = 4096;
+
+export const teamsPostTeamBodyFullNameMin = 1;
+export const teamsPostTeamBodyFullNameMax = 120;
+
+export const teamsPostTeamBodyFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPostTeamBodyNameMin = 1;
+export const teamsPostTeamBodyNameMax = 60;
+
+export const teamsPostTeamBodyNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPostTeamBodyShorthandRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
+export const teamsPostTeamBodyWebsiteUrlOneMax = 300;
+
+export const TeamsPostTeamBody = zod.object({
+  address: zod.object({
+    city: zod.string().min(teamsPostTeamBodyAddressCityMin).max(teamsPostTeamBodyAddressCityMax),
+    district: zod.string().max(teamsPostTeamBodyAddressDistrictMax),
+    house_number: zod.string().max(teamsPostTeamBodyAddressHouseNumberMax).regex(teamsPostTeamBodyAddressHouseNumberRegExp),
+    postcode: zod
+      .string()
+      .min(teamsPostTeamBodyAddressPostcodeMin)
+      .max(teamsPostTeamBodyAddressPostcodeMax)
+      .regex(teamsPostTeamBodyAddressPostcodeRegExp),
+    street: zod.string().min(teamsPostTeamBodyAddressStreetMin).max(teamsPostTeamBodyAddressStreetMax),
+  }),
+  description: zod.string().max(teamsPostTeamBodyDescriptionMax),
+  full_name: zod.string().min(teamsPostTeamBodyFullNameMin).max(teamsPostTeamBodyFullNameMax).regex(teamsPostTeamBodyFullNameRegExp),
+  name: zod.string().min(teamsPostTeamBodyNameMin).max(teamsPostTeamBodyNameMax).regex(teamsPostTeamBodyNameRegExp),
+  schulform: zod.union([
+    zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+    zod.null(),
+  ]),
+  shorthand: zod.string().regex(teamsPostTeamBodyShorthandRegExp),
+  website_url: zod.union([zod.string().max(teamsPostTeamBodyWebsiteUrlOneMax), zod.null()]),
+});
+
+/**
+ * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ * @summary Enter a club of the league into a season
  */
 export const TeamsPostTeamEntryParams = zod.object({
   saison_id: zod.string(),
 });
 
-export const teamsPostTeamEntryBodyTeamOneTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressCityMin = 1;
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressCityMax = 80;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressDistrictMax = 80;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressHouseNumberMax = 16;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressHouseNumberRegExp = new RegExp("^([0-9\\-abcABC]+)?$");
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMin = 5;
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMax = 5;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMin = 1;
-export const teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMax = 120;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamDescriptionMax = 4096;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamFullNameMin = 1;
-export const teamsPostTeamEntryBodyTeamTwoTeamFullNameMax = 120;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
-export const teamsPostTeamEntryBodyTeamTwoTeamNameMin = 1;
-export const teamsPostTeamEntryBodyTeamTwoTeamNameMax = 60;
-
-export const teamsPostTeamEntryBodyTeamTwoTeamNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
-export const teamsPostTeamEntryBodyTeamTwoTeamShorthandRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
-export const teamsPostTeamEntryBodyTeamTwoTeamWebsiteUrlOneMax = 300;
+export const teamsPostTeamEntryBodyTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const TeamsPostTeamEntryBody = zod
   .object({
     gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
-    team: zod.union([
-      zod
-        .object({
-          kind: zod.literal("known").meta({ title: "Kind" }),
-          team_id: zod.string().regex(teamsPostTeamEntryBodyTeamOneTeamIdRegExp),
-        })
-        .describe("A club the league holds, picked from the list's create dialog."),
-      zod
-        .object({
-          kind: zod.literal("new").meta({ title: "Kind" }),
-          team: zod.object({
-            address: zod.object({
-              city: zod.string().min(teamsPostTeamEntryBodyTeamTwoTeamAddressCityMin).max(teamsPostTeamEntryBodyTeamTwoTeamAddressCityMax),
-              district: zod.string().max(teamsPostTeamEntryBodyTeamTwoTeamAddressDistrictMax),
-              house_number: zod
-                .string()
-                .max(teamsPostTeamEntryBodyTeamTwoTeamAddressHouseNumberMax)
-                .regex(teamsPostTeamEntryBodyTeamTwoTeamAddressHouseNumberRegExp),
-              postcode: zod
-                .string()
-                .min(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMin)
-                .max(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMax)
-                .regex(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeRegExp),
-              street: zod
-                .string()
-                .min(teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMin)
-                .max(teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMax),
-            }),
-            description: zod.string().max(teamsPostTeamEntryBodyTeamTwoTeamDescriptionMax),
-            full_name: zod
-              .string()
-              .min(teamsPostTeamEntryBodyTeamTwoTeamFullNameMin)
-              .max(teamsPostTeamEntryBodyTeamTwoTeamFullNameMax)
-              .regex(teamsPostTeamEntryBodyTeamTwoTeamFullNameRegExp),
-            name: zod
-              .string()
-              .min(teamsPostTeamEntryBodyTeamTwoTeamNameMin)
-              .max(teamsPostTeamEntryBodyTeamTwoTeamNameMax)
-              .regex(teamsPostTeamEntryBodyTeamTwoTeamNameRegExp),
-            schulform: zod.union([
-              zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
-              zod.null(),
-            ]),
-            shorthand: zod.string().regex(teamsPostTeamEntryBodyTeamTwoTeamShorthandRegExp),
-            website_url: zod.union([zod.string().max(teamsPostTeamEntryBodyTeamTwoTeamWebsiteUrlOneMax), zod.null()]),
-          }),
-        })
-        .describe("A club the entry founds, in the transaction that enters it."),
-    ]),
+    team_id: zod.string().regex(teamsPostTeamEntryBodyTeamIdRegExp),
     trikot_farbe: zod.union([
       zod.enum([
         "schwarz",
@@ -2714,7 +2694,7 @@ export const TeamsPostTeamEntryBody = zod
       zod.null(),
     ]),
   })
-  .describe("One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.");
+  .describe("One club's entry into a season, the club one the league holds.");
 
 /**
  * Retire a club from the league, its rows of the seasons it played left as they are.
@@ -2756,7 +2736,7 @@ export const TeamsGetTeamSaisonAdminParams = zod.object({
  * Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
  *
  * A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
- * are judged as an entry's.
+ * are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
  * @summary Save the team editor: the club and its row of the season, in one transaction
  */
 export const teamsPatchTeamSaisonPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2815,7 +2795,7 @@ export const TeamsPatchTeamSaisonBody = zod
       .min(teamsPatchTeamSaisonBodyFullNameMin)
       .max(teamsPatchTeamSaisonBodyFullNameMax)
       .regex(teamsPatchTeamSaisonBodyFullNameRegExp),
-    gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
+    gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]),
     name: zod.string().min(teamsPatchTeamSaisonBodyNameMin).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
     schulform: zod.union([
       zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),

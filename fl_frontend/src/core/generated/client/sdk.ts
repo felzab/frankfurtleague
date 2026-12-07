@@ -98,6 +98,7 @@ import type {
   FLPostSchiedsrichterResponse,
   FLPostSpielortPayload,
   FLPostTeamEntryPayload,
+  FLPostTeamPayload,
   FLReferencesPayload,
   FLReferencesResponse,
   FLRegistrierungAdmitPayload,
@@ -2882,8 +2883,8 @@ export const getTeamsGetTeamsAdminUrl = (params: TeamsGetTeamsAdminParams) => {
 /**
  * One season's clubs, a `future` season's included, each with its state, and what entering another offers.
  *
- * `state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`
- * is true where the season, not being `future`, takes no entry.
+ * `state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no
+ * row of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.
  * @summary One season's Teams list and what its create dialog offers
  */
 export const teamsGetTeamsAdmin = async (
@@ -2896,15 +2897,32 @@ export const teamsGetTeamsAdmin = async (
   });
 };
 
+export const getTeamsPostTeamUrl = () => {
+  return `/api/teams`;
+};
+
+/**
+ * Create a club of the league, entered into no season.
+ *
+ * A `shorthand` another club holds, a retired one included, is refused.
+ * @summary Create a team
+ */
+export const teamsPostTeam = async (fLPostTeamPayload: FLPostTeamPayload, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostTeamUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLPostTeamPayload),
+  });
+};
+
 export const getTeamsPostTeamEntryUrl = (saisonId: string) => {
   return `/api/teams/saisons/${encodeURIComponent(String(saisonId))}/entry`;
 };
 
 /**
- * Enter a club into a `future` season in a group and a colour, founding it first where it is new.
- *
- * A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
- * @summary Enter a club into a season, one the league holds or a new one
+ * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ * @summary Enter a club of the league into a season
  */
 export const teamsPostTeamEntry = async (
   saisonId: string,
@@ -2981,7 +2999,7 @@ export const getTeamsPatchTeamSaisonUrl = (teamId: string, saisonId: string) => 
  * Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
  *
  * A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
- * are judged as an entry's.
+ * are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
  * @summary Save the team editor: the club and its row of the season, in one transaction
  */
 export const teamsPatchTeamSaison = async (

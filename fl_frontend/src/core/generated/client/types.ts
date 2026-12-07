@@ -513,6 +513,7 @@ export const FLAction = {
   spielbestaetigunganswered: "spielbestaetigung.answered",
   spielberichtsaved: "spielbericht.saved",
   aufstellungsaved: "aufstellung.saved",
+  teamcreated: "team.created",
   teamentered: "team.entered",
   teamchanged: "team.changed",
   teamretired: "team.retired",
@@ -1951,45 +1952,6 @@ export interface FLEmailPayload {
    * @maxLength 254
    */
   email: string;
-}
-
-/**
- * A club the league holds, picked from the list's create dialog.
- */
-export interface FLEntryKnownTeam {
-  kind: "known";
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  team_id: string;
-}
-
-export interface FLPostTeamPayload {
-  address: FLAddressPayload;
-  /** @maxLength 4096 */
-  description: string;
-  /**
-   * @minLength 1
-   * @maxLength 120
-   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
-   */
-  full_name: string;
-  /**
-   * @minLength 1
-   * @maxLength 60
-   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
-   */
-  name: string;
-  schulform: FLSchulform | null;
-  /** @pattern ^\s*[A-Za-z]{3}\s*$ */
-  shorthand: string;
-  website_url: string | null;
-}
-
-/**
- * A club the entry founds, in the transaction that enters it.
- */
-export interface FLEntryNewTeam {
-  kind: "new";
-  team: FLPostTeamPayload;
 }
 
 export type FLErasedActorMarker = "ERASED";
@@ -3569,7 +3531,7 @@ export interface FLPatchTeamSaisonPayload {
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   full_name: string;
-  gruppe: FLGruppenNames;
+  gruppe: FLGruppenNames | null;
   /**
    * @minLength 1
    * @maxLength 60
@@ -3699,12 +3661,35 @@ export interface FLPostSpielortPayload {
 }
 
 /**
- * One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.
+ * One club's entry into a season, the club one the league holds.
  */
 export interface FLPostTeamEntryPayload {
   gruppe: FLGruppenNames;
-  team: FLEntryKnownTeam | FLEntryNewTeam;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
   trikot_farbe: FLTrikotFarbe | null;
+}
+
+export interface FLPostTeamPayload {
+  address: FLAddressPayload;
+  /** @maxLength 4096 */
+  description: string;
+  /**
+   * @minLength 1
+   * @maxLength 120
+   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
+   */
+  full_name: string;
+  /**
+   * @minLength 1
+   * @maxLength 60
+   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
+   */
+  name: string;
+  schulform: FLSchulform | null;
+  /** @pattern ^\s*[A-Za-z]{3}\s*$ */
+  shorthand: string;
+  website_url: string | null;
 }
 
 /**
@@ -5137,6 +5122,7 @@ export type FLTeamListState = (typeof FLTeamListState)[keyof typeof FLTeamListSt
 export const FLTeamListState = {
   active: "active",
   departed: "departed",
+  outside: "outside",
   retired: "retired",
 } as const;
 

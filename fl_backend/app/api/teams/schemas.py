@@ -403,30 +403,17 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
     which owes mail.
     """
 
-    gruppe: FLGruppenNames
+    # Null from an editor showing a club with no row of the season, and then neither it nor the colour is written.
+    gruppe: FLGruppenNames | None
     trikot_farbe: FLTrikotFarbe | None
     # The `version` the editor was served.
     version: CustomVersion
 
 
-class FLEntryKnownTeam(BasePayload):
-    """A club the league holds, picked from the list's create dialog."""
-
-    kind: Literal["known"]
-    team_id: CustomObjectId
-
-
-class FLEntryNewTeam(BasePayload):
-    """A club the entry founds, in the transaction that enters it."""
-
-    kind: Literal["new"]
-    team: FLPostTeamPayload
-
-
 class FLPostTeamEntryPayload(BasePayload):
-    """One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both."""
+    """One club's entry into a season, the club one the league holds."""
 
-    team: Annotated[FLEntryKnownTeam | FLEntryNewTeam, Field(discriminator="kind")]
+    team_id: CustomObjectId
     gruppe: FLGruppenNames
     trikot_farbe: FLTrikotFarbe | None
 
@@ -448,8 +435,8 @@ class FLKontaktSeatPayload(_KontaktpersonWritablePayload):
     version: CustomVersion
 
 
-# The list's status filter: in the season, out of it, or out of the league.
-type FLTeamListState = Literal["active", "departed", "retired"]
+# The list's status filter: in the season, gone from it, holding no row of it, or out of the league.
+type FLTeamListState = Literal["active", "departed", "outside", "retired"]
 
 
 class FLTeamsAdminFilterParams(BaseModel):

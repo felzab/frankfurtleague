@@ -1,23 +1,10 @@
-"use client";
-
-import { useState } from "react";
-
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { schulformOptions } from "@/features/teams/options";
-import { SHORTHAND_LENGTH } from "@/features/teams/team";
-import { AddressFields } from "@/kit/AddressFields";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Select } from "@/kit/Select";
-import { TextField } from "@/kit/TextField";
-
-import { NEW_TEAM } from "./newTeam";
 
 import type { Option } from "@/kit/OptionList";
 
-const WORDS = ADMIN_COPY.team;
-
-/** A new school's own fields open under its name and post only while they stand open. */
 export function TeamEntryFields({
   saison,
   teams,
@@ -30,54 +17,14 @@ export function TeamEntryFields({
   gruppen: readonly Option[];
   colours: readonly Option[];
 }) {
-  // A league knowing no other club has one way to enter a team.
-  const [team, setTeam] = useState<string | null>(teams.length === 0 ? NEW_TEAM : null);
   return (
     <>
       <Select
         label={COPY.shared.facts.team}
-        name="team"
-        description={WORDS.enterDescription}
-        options={[...teams, { id: NEW_TEAM, label: ADMIN_COPY.newSchool }]}
-        value={team}
-        onChange={setTeam}
+        name="team_id"
+        options={teams}
       />
-      {team === NEW_TEAM && (
-        <FieldGroup name={ADMIN_COPY.newSchool}>
-          <TextField
-            label={COPY.shared.name}
-            name="name"
-            kind="text"
-          />
-          <TextField
-            label={COPY.team.shorthand}
-            name="shorthand"
-            holds={5}
-            kind="text"
-            description={COPY.team.shorthandDescription(SHORTHAND_LENGTH)}
-          />
-          <TextField
-            label={COPY.team.fullName}
-            name="full_name"
-            kind="text"
-          />
-          <Select
-            label={COPY.team.schulform}
-            name="schulform"
-            options={schulformOptions()}
-            defaultValue=""
-          />
-          <FieldGroup name={COPY.shared.address.title}>
-            <AddressFields />
-          </FieldGroup>
-          <TextField
-            label={COPY.team.website}
-            name="website_url"
-            kind="url"
-          />
-        </FieldGroup>
-      )}
-      <FieldGroup name={WORDS.inSaison(saison)}>
+      <FieldGroup name={ADMIN_COPY.team.inSaison(saison)}>
         <Select
           label={COPY.team.gruppe}
           name="gruppe"

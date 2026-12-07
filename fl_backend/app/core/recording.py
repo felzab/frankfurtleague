@@ -40,6 +40,7 @@ type FLAction = Literal[
     "spielbestaetigung.answered",
     "spielbericht.saved",
     "aufstellung.saved",
+    "team.created",
     "team.entered",
     "team.changed",
     "team.retired",

@@ -67,10 +67,13 @@ one operation that writes both, the season's draw, writes them as a season's dec
 
 **An application, a pupil's registration and a log row are each held true against nothing.** An
 application's `status` says a junction row _was written_, not that one still stands. Accepting an
-application does write outside its own boundary, creating the club and its `saison_teams` row in one
-transaction. What holds those writes to the season's rules is
+application does write outside its own boundary, writing the `saison_teams` row and founding a new
+school's club in one transaction. What holds those writes to the season's rules is
 `fl_backend/app/api/teams/services.py :: find_entry_refusal`, which belongs to the season's boundary
 and is reused rather than restated.
+
+**Creating a club is an act of its own**, `POST /teams`, which enters it into no season. The
+acceptance of a new school's application is the one other place a club is founded.
 
 **A fixture confirmation is held true against nothing too, and is not in the season's boundary
 however close it sits.** A row states what one party answered about one Ansetzung, which stays true
@@ -106,7 +109,8 @@ removed outright, with no row here brought up to date.
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
   without moving either. It is judged apart from the application window above, so the two may run in
   any order or not at all.
-- **Entry** — a club takes a place in a group only while the season is `future`
+- **Entry** — a direct entry takes a club the league already holds, created beforehand and apart
+  from any season. A club takes a place in a group only while the season is `future`
   (`entry_saison_not_future`), only in a group the season runs (`entry_gruppe_not_offered`), and
   only while that group has room (`entry_gruppe_full`).
 - **The draw** — `POST /saisons/{saison_id}/spielplan` composes every matchday and every fixture of

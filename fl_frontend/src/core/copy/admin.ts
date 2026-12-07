@@ -407,6 +407,7 @@ export const ADMIN_COPY = catalogue({
       "spielbestaetigung.answered": "Termin beantwortet",
       "spielbericht.saved": "Spielbericht eingetragen",
       "aufstellung.saved": "Aufstellung eingetragen",
+      "team.created": "Team angelegt",
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
       "team.retired": "Team stillgelegt",

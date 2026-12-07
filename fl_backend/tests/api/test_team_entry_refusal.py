@@ -73,7 +73,7 @@ async def on_a_league(url: str, *, saison_status: str = "future") -> AsyncGenera
 
 
 async def enter(database: AsyncDatabase, team_id: ObjectId) -> None:
-    await enter_the_team(database, saison_id=SAISON_ID, team={"kind": "known", "team_id": team_id}, gruppe="A", trikot_farbe=None)
+    await enter_the_team(database, saison_id=SAISON_ID, team_id=team_id, gruppe="A", trikot_farbe=None)
 
 
 async def junction_rows(database: AsyncDatabase) -> list[dict[str, Any]]:
