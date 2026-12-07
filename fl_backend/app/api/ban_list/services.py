@@ -1,7 +1,6 @@
 from collections.abc import Iterable
 from http import HTTPStatus
 
-from app.api.ban_list.schemas import FLBanListSeatTeam
 from app.api.identity.schemas import FLSubjectSeat
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault
@@ -15,12 +14,12 @@ def compose_barred_until_saison_id(*, running_saison_id: str) -> str:
     return str(int(running_saison_id) + BAN_DURATION_SAISONS)
 
 
-def seat_teams(seats: Iterable[FLSubjectSeat]) -> list[FLBanListSeatTeam]:
-    """Each club once, in the seats' order: one person may hold two seats of a club, and its seat in two seasons."""
+def seat_teams(seats: Iterable[FLSubjectSeat]) -> list[str]:
+    """Each club's name once, in the seats' order: one person may hold two seats of a club, and its seat in two seasons."""
 
     names = {seat.team_id: seat.team_name for seat in seats}
 
-    return [FLBanListSeatTeam(team_id=team_id, name=name) for team_id, name in names.items()]
+    return list(names.values())
 
 
 def find_no_saison_refusal(*, running_saison_id: str | None) -> APIError | None:

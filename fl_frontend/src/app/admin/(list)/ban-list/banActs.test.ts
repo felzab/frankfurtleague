@@ -183,19 +183,17 @@ describe("a ban", () => {
   // The harm: a ban of a club's contact person silently ends that club's requests, or one confirmed for a club bans an
   // address typed since, whose other club nobody was warned of.
   it("is held back by its dry run until the very clubs it names are confirmed", async () => {
-    const ADLER = { team_id: "6890a1b2c3d4e5f607930001", name: "Adler" };
-    const BIBER = { team_id: "6890a1b2c3d4e5f607930002", name: "Biber" };
     const answering = (...teams: FLPostBanListEntryResponse["teams"]) =>
       backend.answerWith(({ method, path }) => (method === "POST" && path === "/ban_list" ? naming(...teams) : undefined));
-    answering(ADLER);
+    answering("Adler");
 
     const held = await enterBan(BAN, true);
-    const question = { subject: ADMIN_COPY.banList.seatOf([{ record: "Adler" }]), confirm: ADLER.team_id };
+    const question = { subject: ADMIN_COPY.banList.seatOf([{ record: "Adler" }]), confirm: "Adler" };
     expect(held).toStrictEqual({ ok: false, ask: question });
 
     expect(await enterBan({ ...BAN, confirm: question.confirm }, true)).toStrictEqual({ ok: true, value: undefined });
 
-    answering(ADLER, BIBER);
+    answering("Adler", "Biber");
     expect(await enterBan({ ...BAN, confirm: question.confirm }, true)).toMatchObject({
       ok: false,
       ask: { subject: ADMIN_COPY.banList.seatOf([{ record: "Adler" }, { record: "Biber" }]) },

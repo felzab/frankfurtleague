@@ -511,8 +511,8 @@ async def patch_team_saison(
 ) -> FLVersionResponse:
     """Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
 
-    Where `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season
-    refuses a change to either, and any other judges the two as an entry does.
+    Where the club holds no row of the season, neither group nor colour is written; a `past` season refuses a change to
+    either, and any other judges the two as an entry does.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -531,8 +531,6 @@ async def patch_team_saison(
         row_part = {"gruppe": team_data.gruppe, "trikot_farbe": team_data.trikot_farbe}
         moves_the_row = False
         trikot_farbe_fault = None
-        # A null group comes from a page that showed no row, so a row entered since keeps its group and its colour: the new
-        # row's count is 0, which leaves the version that page holds standing.
         if row_raw is not None and team_data.gruppe is not None:
             moves_the_row = any(row_raw.get(field) != value for field, value in row_part.items())
             # Judged per part: a finished season's table and podium are read off its rows, so only a save moving the row is

@@ -172,7 +172,7 @@ class TestTheClubsABanEndsTheRequestsOf:
 
             report = await ban_through_the_route(database, client, email=BANNED, ban_reason=BAN_REASON, by=ADMIN, today=TODAY, dry_run=True)
 
-        assert [(team.team_id, team.name) for team in report.teams] == [(adler, "Adler")]
+        assert report.teams == ["Adler"]
 
 
 class TestTheList:

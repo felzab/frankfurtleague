@@ -574,8 +574,6 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
         "$or": [
             build_discardable_filter(),
             {**open, "deadline": {"$lt": today}},
-            # Due today and asked today or never: `asked_at` stands in for the mint day no row stores.
-            {**open, "deadline": today, "asked_at": {"$in": [None, today]}},
             # Due today at short notice, whenever asked: listed only once lapsed, a match two days off first shows on its day.
             {**open, "deadline": today, "ansetzung.date": {"$lt": days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS)}},
         ],
@@ -661,7 +659,7 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
 
     schiedsrichter = spiel.get("schiedsrichter")
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
-    if due_on < asked_on:
+    if due_on <= asked_on:
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
 
     return Kostenbeitrag(

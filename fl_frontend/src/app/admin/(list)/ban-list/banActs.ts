@@ -12,7 +12,6 @@ import { BanListDeleteBanListEntryParams, BanListPostBanListEntryBody } from "@/
 import { AddressSchema } from "@/features/auth/schemas";
 
 import type { LaneAnswer } from "@/core/action";
-import type { FLBanListSeatTeam } from "@/core/generated/client/types";
 
 /** Judged by the fault's own kind, since a refusal naming several faults carries its first one's code, whichever it is. */
 const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refusedFields.some(({ kind }) => kind === "address_barred") ?? false;
@@ -21,7 +20,7 @@ const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refused
 const BanForm = z.object({
   email: AddressSchema,
   ban_reason: BanListPostBanListEntryBody.shape.ban_reason,
-  /** The clubs the person was warned of, by their ids: the token of the question the dry run held the ban back for. */
+  /** The names of the clubs the person was warned of: the token of the question the dry run held the ban back for. */
   confirm: z.string().optional(),
   ...PAGE_HOLDER,
 });
@@ -29,10 +28,10 @@ const BanForm = z.object({
 const LiftInput = z.object({ id: BanListDeleteBanListEntryParams.shape.ban_list_entry_id, ...PAGE_HOLDER });
 
 /** A passing dry run's answer: the ban is held back until the person confirms the very clubs it names. */
-function warnedOf(teams: readonly FLBanListSeatTeam[], confirmed: string | undefined): LaneAnswer {
-  const confirm = teams.map(({ team_id }) => team_id).join(" ");
+function warnedOf(teams: readonly string[], confirmed: string | undefined): LaneAnswer {
+  const confirm = teams.join(" ");
   if (teams.length === 0 || confirmed === confirm) return { ok: true, value: undefined };
-  return { ok: false, ask: { subject: ADMIN_COPY.banList.seatOf(teams.map(({ name }) => ({ record: name }))), confirm } };
+  return { ok: false, ask: { subject: ADMIN_COPY.banList.seatOf(teams.map((record) => ({ record }))), confirm } };
 }
 
 /**

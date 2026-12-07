@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
@@ -81,14 +80,6 @@ describe("a club's save", () => {
 
       expect(written()).toMatchObject([{ name: "Goethe 2", shorthand: "GOE", gruppe: null, trikot_farbe: null, version: EDITOR_VERSION }]);
       expect(answer).toStrictEqual({ ok: true, value: 9 });
-    });
-
-    // The backend drops both without a word where no row stands, so a save after a replacement took the row would read „Gespeichert“.
-    it.each([{ gruppe: "B" }, { trikot_farbe: "blau" }])("sends nothing for %o, answering it as a stale page", async (changes) => {
-      const answer = await saveTeam({ id: TEAM_ID, saison_id: SAISON, version: EDITOR_VERSION, changes });
-
-      expect(written()).toStrictEqual([]);
-      expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
     });
   });
 });

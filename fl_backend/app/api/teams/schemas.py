@@ -407,7 +407,7 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
     which owes mail.
     """
 
-    # Null from an editor showing a club with no row of the season, and then neither it nor the colour is written.
+    # Null where the club holds no row of the season.
     gruppe: FLGruppenNames | None
     trikot_farbe: FLTrikotFarbe | None
     # The `version` the editor was served.
