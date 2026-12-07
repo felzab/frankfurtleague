@@ -4424,48 +4424,6 @@
         "title": "FLEmailPayload",
         "type": "object"
       },
-      "FLEntryKnownTeam": {
-        "additionalProperties": false,
-        "description": "A club the league holds, picked from the list's create dialog.",
-        "properties": {
-          "kind": {
-            "const": "known",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Team Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "team_id"
-        ],
-        "title": "FLEntryKnownTeam",
-        "type": "object"
-      },
-      "FLEntryNewTeam": {
-        "additionalProperties": false,
-        "description": "A club the entry founds, in the transaction that enters it.",
-        "properties": {
-          "kind": {
-            "const": "new",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team": {
-            "$ref": "#/components/schemas/FLPostTeamPayload"
-          }
-        },
-        "required": [
-          "kind",
-          "team"
-        ],
-        "title": "FLEntryNewTeam",
-        "type": "object"
-      },
       "FLErasedActorMarker": {
         "const": "ERASED",
         "type": "string"
@@ -7882,28 +7840,15 @@
       },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
-        "description": "One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.",
+        "description": "One club's entry into a season, the club one the league holds.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
           },
-          "team": {
-            "discriminator": {
-              "mapping": {
-                "known": "#/components/schemas/FLEntryKnownTeam",
-                "new": "#/components/schemas/FLEntryNewTeam"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FLEntryKnownTeam"
-              },
-              {
-                "$ref": "#/components/schemas/FLEntryNewTeam"
-              }
-            ],
-            "title": "Team"
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
           },
           "trikot_farbe": {
             "anyOf": [
@@ -7917,7 +7862,7 @@
           }
         },
         "required": [
-          "team",
+          "team_id",
           "gruppe",
           "trikot_farbe"
         ],
@@ -21563,7 +21508,7 @@
     },
     "/api/teams/saisons/{saison_id}/entry": {
       "post": {
-        "description": "Enter a club into a `future` season in a group and a colour, founding it first where it is new.\n\nA club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.",
+        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.",
         "operationId": "teams_post_team_entry",
         "parameters": [
           {
@@ -21600,7 +21545,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Enter a club into a season, one the league holds or a new one",
+        "summary": "Enter a club of the league into a season",
         "tags": [
           "teams"
         ]

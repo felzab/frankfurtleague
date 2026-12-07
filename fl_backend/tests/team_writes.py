@@ -211,13 +211,13 @@ async def create_the_team(database: AsyncDatabase, team: Mapping[str, Any]) -> N
 
 
 async def enter_the_team(
-    database: AsyncDatabase, *, saison_id: str, team: Mapping[str, Any], gruppe: str, trikot_farbe: str | None, **replaced: Any
+    database: AsyncDatabase, *, saison_id: str, team_id: Any, gruppe: str, trikot_farbe: str | None, **replaced: Any
 ) -> None:
-    """`POST .../entry` of `team`, a club the league holds or a new one as the dialog sends it, any collection replaced by name."""
+    """`POST .../entry` of a club the league holds, any collection replaced by name."""
 
     await post_team_entry(
         saison_id=saison_id,
-        entry_data=FLPostTeamEntryPayload.model_validate({"team": dict(team), "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
+        entry_data=FLPostTeamEntryPayload.model_validate({"team_id": team_id, "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
         **wired(post_team_entry, database, **replaced),
         db=database.client,
     )

@@ -409,24 +409,10 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
     version: CustomVersion
 
 
-class FLEntryKnownTeam(BasePayload):
-    """A club the league holds, picked from the list's create dialog."""
-
-    kind: Literal["known"]
-    team_id: CustomObjectId
-
-
-class FLEntryNewTeam(BasePayload):
-    """A club the entry founds, in the transaction that enters it."""
-
-    kind: Literal["new"]
-    team: FLPostTeamPayload
-
-
 class FLPostTeamEntryPayload(BasePayload):
-    """One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both."""
+    """One club's entry into a season, the club one the league holds."""
 
-    team: Annotated[FLEntryKnownTeam | FLEntryNewTeam, Field(discriminator="kind")]
+    team_id: CustomObjectId
     gruppe: FLGruppenNames
     trikot_farbe: FLTrikotFarbe | None
 

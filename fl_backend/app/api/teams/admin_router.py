@@ -396,7 +396,7 @@ async def post_team(
 @router.post(
     "/saisons/{saison_id}/entry",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Enter a club into a season, one the league holds or a new one",
+    summary="Enter a club of the league into a season",
 )
 async def post_team_entry(
     saison_id: str,
@@ -406,19 +406,15 @@ async def post_team_entry(
     saisons_collection: SaisonsCollection,
     db: DBClient,
 ) -> None:
-    """Enter a club into a `future` season in a group and a colour, founding it first where it is new.
+    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows."""
 
-    A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
-    """
-
-    async def found_and_enter(session: AsyncClientSession) -> None:
-        picked = entry_data.team
+    async def enter_the_team(session: AsyncClientSession) -> None:
         row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
-            team_id=picked.team_id if picked.kind == "known" else None,
-            new_team=None if picked.kind == "known" else picked.team.model_dump(mode="json"),
+            team_id=entry_data.team_id,
+            new_team=None,
             saison_id=saison_id,
             gruppe=entry_data.gruppe,
             trikot_farbe=entry_data.trikot_farbe,
@@ -429,8 +425,7 @@ async def post_team_entry(
             collection=saison_teams_collection, action="team.entered", record_id=row["team_id"], label=str(row["name"]), session=session
         )
 
-    # One transaction: a refused entry leaves no new club behind it, which the list would then offer as if chosen.
-    await transact(db, found_and_enter)
+    await transact(db, enter_the_team)
 
 
 @router.delete(

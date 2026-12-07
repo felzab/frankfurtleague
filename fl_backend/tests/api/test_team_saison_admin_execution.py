@@ -115,8 +115,10 @@ async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = No
     )
 
 
-async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = "A", trikot_farbe: str | None = "rot") -> None:
-    await enter_the_team(database, saison_id=SAISON_ID, team=team, gruppe=gruppe, trikot_farbe=trikot_farbe)
+async def enter(database: AsyncDatabase, team_id: ObjectId) -> None:
+    """The club's entry into A, in red."""
+
+    await enter_the_team(database, saison_id=SAISON_ID, team_id=team_id, gruppe="A", trikot_farbe="rot")
 
 
 async def team_now(database: AsyncDatabase) -> Mapping[str, Any]:
@@ -261,46 +263,22 @@ class TestTheCreation:
 
 
 class TestTheEntry:
-    async def test_a_refused_entry_founds_no_team(self, mongo_replica_set_url: str):
-        """The club is written first, so outside one transaction a full group leaves it in the league for nobody's asking."""
-
+    async def test_a_team_is_entered_with_its_trikot_farbe(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
-            code, founded = (
-                await refused_code(enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="ESC")}, gruppe="B")),
-                await database[Collection.TEAMS].count_documents({"name": "Eschborn"}),
-            )
+            await enter(database, CRONBERG)
+            row = await the_row(database, Collection.SAISON_TEAMS, {"team_id": CRONBERG})
+            act = await the_row(database, Collection.ACTION_LOG, {"action": "team.entered"})
 
-        assert (code, founded) == (Code.ENTRY_GRUPPE_FULL, 0)
-
-    async def test_a_new_team_is_founded_and_entered_with_its_trikot_farbe(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as database:
-            await enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="ESC")})
-            founded = await database[Collection.TEAMS].find_one({"shorthand": "ESC"}, {"_id": 1})
-            assert founded is not None, "the entry founded no club"
-            acts = database[Collection.ACTION_LOG].find({"action": "team.entered"})
-
-            row, acts = await database[Collection.SAISON_TEAMS].find_one({"team_id": founded["_id"]}), [act["label"] async for act in acts]
-
-        assert row is not None
-        assert (row["name"], row["shorthand"], row["gruppe"], row["trikot_farbe"], row["version"]) == ("Eschborn", "ESC", "A", "rot", 0)
+        assert (row["name"], row["shorthand"], row["gruppe"], row["trikot_farbe"], row["version"]) == ("Cronberg", "CRO", "A", "rot", 0)
         # The Protokoll's one word for which club entered.
-        assert acts == ["Eschborn"]
-
-    async def test_a_taken_shorthand_is_refused_on_its_box(self, mongo_replica_set_url: str):
-        """A retired club's among them, which the unique index would answer with no field."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            with pytest.raises(APIError) as refused:
-                await enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="DOR")})
-
-        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.DUPLICATE_KEY, (("shorthand",),))
+        assert act["label"] == "Cronberg"
 
     async def test_a_team_the_saison_holds_is_refused_by_its_code(self, mongo_replica_set_url: str):
         """A dialog left open over an acceptance: named by its code, so the screen words it where the unique index would not."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             code, rows = (
-                await refused_code(enter(database, {"kind": "known", "team_id": str(ADLER)})),
+                await refused_code(enter(database, ADLER)),
                 await database[Collection.SAISON_TEAMS].count_documents({"team_id": ADLER, "saison_id": SAISON_ID}),
             )
 
@@ -310,17 +288,17 @@ class TestTheEntry:
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.TEAMS].update_one({"_id": CRONBERG}, {"$set": {"name": "Bieber"}})
             with pytest.raises(APIError) as refused:
-                await enter(database, {"kind": "known", "team_id": str(CRONBERG)})
+                await enter(database, CRONBERG)
 
             refusal, rows = refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
 
-        assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TEAM_NAME_TAKEN, (("team",),), 0)
+        assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TEAM_NAME_TAKEN, (("team_id",),), 0)
 
     async def test_a_trikot_farbe_another_row_holds_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "rot"}})
             with pytest.raises(APIError) as refused:
-                await enter(database, {"kind": "known", "team_id": str(CRONBERG)}, trikot_farbe="rot")
+                await enter(database, CRONBERG)
 
             refusal, rows = refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
 

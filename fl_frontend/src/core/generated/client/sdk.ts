@@ -2921,10 +2921,8 @@ export const getTeamsPostTeamEntryUrl = (saisonId: string) => {
 };
 
 /**
- * Enter a club into a `future` season in a group and a colour, founding it first where it is new.
- *
- * A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
- * @summary Enter a club into a season, one the league holds or a new one
+ * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ * @summary Enter a club of the league into a season
  */
 export const teamsPostTeamEntry = async (
   saisonId: string,
