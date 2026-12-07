@@ -145,8 +145,9 @@ server from the two `tore` values. A shoot-out is never part of it.\
 ### `Elfmeterschießen`
 
 **Is:** `elfmeterschiessen` on a match, the penalty shoot-out's own scoreline, null on every match
-that did not finish level and on every no-show. It decides who advances in the bracket and never
-counts in the table, which scores the match as the draw it was.\
+that did not finish level and on every no-show. In the knockout it decides who advances. A group
+match holds one only in a season whose rules set `elfmeterschiessen_win_points`, and the table then
+counts the match by it.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielElfmeterschiessen`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
@@ -404,15 +405,17 @@ every read and stored nowhere.\
 ### `Sieg` · `Unentschieden` · `Niederlage`
 
 **Is:** a win, a draw and a loss, what a played match gives a club, each worth the points the
-season's rules set.\
-**In code:** counted as `siege`, `unentschieden` and `niederlagen` on
-`fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`, worth `win_points`, `draw_points` and
-`loss_points` on `fl_backend/app/api/saisons/schemas.py :: FLSaisonRules`.
+season's rules set. A group match decided by an `Elfmeterschießen` is a win or a loss in the
+shoot-out, counted apart from the three.\
+**In code:** counted as `siege`, `unentschieden`, `niederlagen`, `siege_elfmeterschiessen` and
+`niederlagen_elfmeterschiessen` on `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`, worth
+`win_points`, `draw_points`, `loss_points`, `elfmeterschiessen_win_points` and `draw_points` on
+`fl_backend/app/api/saisons/schemas.py :: FLSaisonRules`.
 
 ### `punkte`
 
 **Is:** what a club holds in one season's table, its points: the sum of what its wins, draws and
-losses are worth. The three worths are spelled `points`.\
+losses are worth, those in a shoot-out included. The worths are spelled `points`.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`'s `punkte`.
 
 ### `mietpreis` · `default_mietpreis`
