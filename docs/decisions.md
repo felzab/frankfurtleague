@@ -19,8 +19,7 @@ commit that makes the change.
   would stay unplayed for good._
 - **spiele** — Denormalise season-scoped state into `spiele`. _A copy on each fixture goes stale
   when the season's row changes._
-- **spiele** — Store a shoot-out's winner; let the table read the shoot-out. _A stored winner can
-  contradict the counts, and kicks after the match are no league result._
+- **spiele** — Store a shoot-out's winner. _A stored winner can contradict the counts._
 - **spiele** — Refuse a `sonderereignis` that would overwrite a stored result; keep it out of the
   dry run's report. _A result a save destroys is named to the administrator before it is lost._
 - **spiele** — Add a POST or a DELETE to `/spiele`. _The draw creates every fixture, and the bracket

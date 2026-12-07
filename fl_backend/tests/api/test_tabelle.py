@@ -138,6 +138,18 @@ class TestTheChain:
 
         assert order(teams, [played(1, 1, 2, 0, 2)]) == ["Team 2", "Team 1"]
 
+    def test_an_elfmeterschiessen_decides_the_head_to_head_where_the_saison_plays_them(self, a_team: TeamFactory, played: SpielFactory):
+        """Two level on points and goals whose meeting Team 2 won in the shoot-out, a tie where a group draw stands."""
+
+        teams = [a_team(1, punkte=6, scored=5, conceded=5), a_team(2, punkte=6, scored=5, conceded=5)]
+        met = [played(1, 1, 2, 1, 1, elfmeterschiessen={"team1": 3, "team2": 4})]
+
+        assert platz_by_team_id(teams, met, RULES.model_copy(update={"elfmeterschiessen_win_points": 2})) == {
+            TEAM_ID.format(2): 1,
+            TEAM_ID.format(1): 2,
+        }
+        assert platz_by_team_id(teams, met, RULES) == {TEAM_ID.format(1): 1, TEAM_ID.format(2): 1}
+
     def test_uses_the_mini_table_when_three_teams_are_level(self, a_team: TeamFactory, played: SpielFactory):
         """The results cycle, so who beat whom answers nothing and only a mini-table separates them."""
 

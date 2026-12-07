@@ -7,7 +7,7 @@ from itertools import combinations, product
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielCommon
 from app.api.teams.schemas import FLAustritt, FLGruppenTeam, FLTabelle, FLTabelleRow, FLTeam
-from app.api.teams.services import counted_tore, offered_gruppen
+from app.api.teams.services import counted_tore, decided_elfmeterschiessen, offered_gruppen
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
@@ -62,8 +62,9 @@ def _head_to_head_table(
         conceded[team2_id] += tore1
 
         if tore1 == tore2:
-            punkte[team1_id] += rules.draw_points
-            punkte[team2_id] += rules.draw_points
+            side, worth = decided_elfmeterschiessen(spiel, rules) or (None, rules.draw_points)
+            punkte[team1_id] += worth if side == "team1" else rules.draw_points
+            punkte[team2_id] += worth if side == "team2" else rules.draw_points
         else:
             winner, loser = (team1_id, team2_id) if tore1 > tore2 else (team2_id, team1_id)
             punkte[winner] += rules.win_points
@@ -259,6 +260,8 @@ class DecidedTabelle:
 def _endings(rules: FLSaisonRules) -> tuple[tuple[int, int, bool], ...]:
     """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play."""
 
+    # No ending for a shoot-out, whose points lie between the call-off's and a win's: among clubs still in the season, a
+    # place those three endings leave standing is one no points between them move.
     return (
         (rules.win_points, rules.loss_points, True),
         (rules.draw_points, rules.draw_points, True),
