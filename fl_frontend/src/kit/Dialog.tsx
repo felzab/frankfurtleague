@@ -25,6 +25,7 @@ import { tv } from "./tv";
 import { answering, statusOf, useFormAction } from "./useFormAction";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 import { usePasskeyTouch } from "./usePasskeyTouch";
+import { useNavigate } from "./WholePage";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
@@ -168,6 +169,7 @@ function ActDialog({
   label,
   done,
   run,
+  leadsTo,
   send,
   opened,
   carry = {},
@@ -179,7 +181,7 @@ function ActDialog({
   danger,
   rules,
   children,
-}: Pick<DialogAct, "title" | "carry" | "lead" | "consequence" | "facts" | "tone" | "locked" | "danger" | "rules" | "children"> & {
+}: Pick<DialogAct, "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "tone" | "locked" | "danger" | "rules" | "children"> & {
   label: Copy;
   /** The done act's toast where its answer brings no note: its verb's done word. */
   done: Copy;
@@ -189,6 +191,7 @@ function ActDialog({
   /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch. */
   send: ((formData: FormData) => void) | null;
 }) {
+  const navigate = useNavigate();
   const close = () => opened.onOpenChange(false);
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
     async (formData: FormData) => {
@@ -198,6 +201,8 @@ function ActDialog({
         // A form's action runs in a transition, and an update after its `await` commits outside it.
         startTransition(close);
         toastAnswer(answered, done);
+        // As a filter moves its list.
+        if (leadsTo !== undefined) navigate(leadsTo, { replace: true, scroll: false });
       }
       return answered;
     },
