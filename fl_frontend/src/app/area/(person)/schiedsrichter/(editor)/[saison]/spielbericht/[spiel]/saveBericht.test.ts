@@ -172,5 +172,8 @@ describe("a shoot-out the save sends", () => {
 
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
     expect(sentPayload()?.bericht.ergebnis_vorschlag).toStrictEqual({ sonderereignis: "abgebrochen", elfmeterschiessen: null });
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "3" } });
+    expect(writes()[1]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
   });
 });

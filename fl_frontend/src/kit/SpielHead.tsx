@@ -107,7 +107,7 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
 /** The match head over the pop-up's facts and over a match page's, the one block naming a match by its two sides. */
 export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "dialog" }: SpielHeadProps & { placement?: "dialog" | "page" }) {
   const score = figures(result);
-  const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
+  const elfmeterschiessen = result?.elfmeterschiessen === undefined ? null : COPY.shared.afterElfmeterschiessenFrom(result.tore);
   const style = head({ placement });
   return (
     <div className={style.root()}>

@@ -5307,7 +5307,6 @@ export interface FLTeamPageTeam {
  * pupil's consent does not publish them.
  */
 export interface FLTeamPageResponse {
-  elfmeterschiessen_in_gruppenphase: boolean;
   kader: FLSpielerPublic[];
   spiele: FLTeamPageSpiel[];
   standing: FLTabelleRow | null;

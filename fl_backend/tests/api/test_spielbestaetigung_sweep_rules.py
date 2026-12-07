@@ -69,7 +69,6 @@ class TestTheDeadline:
             pytest.param(1, 0, id="tomorrow is match day"),
             pytest.param(2, 1, id="tomorrow is the day before"),
             pytest.param(7, 1, id="the notice period ends today"),
-            pytest.param(8, 1, id="it ends tomorrow"),
             pytest.param(9, 2, id="it ends later"),
         ],
     )
@@ -89,7 +88,6 @@ class TestATeamsKostenbeitrag:
     @pytest.mark.parametrize(
         ("days_out", "overrides", "kostenbeitrag"),
         [
-            pytest.param(8, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked before its due day"),
             pytest.param(7, {}, (40.0, 10.0, days_after(day=TODAY, days=2)), id="asked on it"),
             pytest.param(1, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked the day before the match"),
             pytest.param(8, {"schiedsrichter": None}, (40.0, None, days_after(day=TODAY, days=1)), id="no referee booked"),

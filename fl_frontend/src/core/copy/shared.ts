@@ -284,6 +284,8 @@ export const COPY = catalogue({
     /** A knockout matchday where its phase spans several. */
     knockoutRound: (phase: Copy, position: number) => `${phase} (${formatNumber(position)})`,
     afterElfmeterschiessen: AFTER_ELFMETERSCHIESSEN,
+    /** The mark under a match head's score with the goals before the shoot-out, „n. E. (0:0)“, never parted either. */
+    afterElfmeterschiessenFrom: (tore: Pair) => `${AFTER_ELFMETERSCHIESSEN}\u00A0(${formatErgebnis(tore)})`,
     /**
      * The two routes out of a season, each in its three wordings: `label` names the record, `state` the club's
      * resulting state, `shorthand` the badge.

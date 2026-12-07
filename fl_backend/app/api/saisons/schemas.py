@@ -373,7 +373,6 @@ class FLTeamPageResponse(BaseReadModel):
 
     team: FLTeamPageTeam
     standing: FLTabelleRow | None
-    elfmeterschiessen_in_gruppenphase: bool
     spiele: list[FLTeamPageSpiel]
     kader: list[FLSpielerPublic]
 

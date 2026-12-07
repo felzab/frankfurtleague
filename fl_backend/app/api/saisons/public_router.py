@@ -483,7 +483,6 @@ async def get_team(
         {
             "team": FLTeamPageTeam.model_validate(team_raw[0]),
             "standing": standing,
-            "elfmeterschiessen_in_gruppenphase": saison.rules.elfmeterschiessen_win_points is not None,
             "spiele": [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in spiele_raw],
             "kader": FLSpielerListAdapter.validate_python(kader_raw),
         }

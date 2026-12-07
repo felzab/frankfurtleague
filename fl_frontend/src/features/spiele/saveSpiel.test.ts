@@ -252,6 +252,9 @@ describe("the match editor's save", () => {
 
     expect(await saveSpiel(saving({ sonderereignis: "abgebrochen" }))).toEqual({ ok: true, value: 4 });
     expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
+
+    await saveSpiel(saving({ elfmeterschiessen1: "4", elfmeterschiessen2: "3" }));
+    expect(state.sent[1]).toMatchObject({ elfmeterschiessen: { team1: 4, team2: 3 } });
   });
 
   // The harm: a double booking, a retired venue, an unconfirmed referee or a departed club marks no box, its phrase

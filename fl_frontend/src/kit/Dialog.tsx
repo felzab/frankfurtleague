@@ -211,8 +211,10 @@ function ActDialog({
   );
   const refused = answer !== null && !answer.ok ? answer : null;
   const status = statusOf(refused, isBlocked, isPending);
-  // What the server held the act back for, which stands until the next answer, its press confirming it.
-  const held = refused?.ask;
+  // The refusal standing as an input last changed, whose question was about the inputs as they were.
+  const [outdated, setOutdated] = useState<typeof refused>(null);
+  // What the server held the act back for, which stands until an input changes or the next answer, its press confirming it.
+  const held = refused === outdated ? undefined : refused?.ask;
 
   const form = useRef<HTMLFormElement>(null);
   // The inputs as the dialog opened, taken once its form stands, which a way out compares to count what it would lose.
@@ -253,6 +255,7 @@ function ActDialog({
             fieldErrors={refused?.fieldErrors}
             rules={rules}
             onBlock={block}
+            onEdit={() => setOutdated(refused)}
             isBusy={isPending}
             onSend={(formData) => {
               for (const [name, value] of Object.entries(carry)) formData.set(name, value);

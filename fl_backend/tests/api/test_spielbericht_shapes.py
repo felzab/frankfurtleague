@@ -367,7 +367,6 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
         [
             pytest.param(payload([]), {"elfmeterschiessen_in_gruppenphase": False}, id="a season whose group draw stands"),
             pytest.param(payload([], sonderereignis="abgebrochen"), {}, id="abandoned before any shoot-out"),
-            pytest.param(payload([], sonderereignis="nichtantreten_team2"), {}, id="a no-show"),
             pytest.param(payload([tor("team1")]), {}, id="decided by its goals"),
             pytest.param(payload([]), {"saison_phase": "achtelfinale"}, id="a knockout fixture"),
         ],

@@ -1127,6 +1127,7 @@ export const SERVER_COPY = catalogue({
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
           "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
+          "die Hälfte deines Honorars in E-Mails, die Kontaktpersonen schon erhalten haben;",
           "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
           "Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",

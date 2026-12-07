@@ -14656,10 +14656,6 @@
       "FLTeamPageResponse": {
         "description": "One club's page in one season: the club, its row of the Tabelle, its matches and its squad.\n\n`standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the\ndraw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the\npupil's consent does not publish them.",
         "properties": {
-          "elfmeterschiessen_in_gruppenphase": {
-            "title": "Elfmeterschiessen In Gruppenphase",
-            "type": "boolean"
-          },
           "kader": {
             "items": {
               "$ref": "#/components/schemas/FLSpielerPublic"
@@ -14691,7 +14687,6 @@
         "required": [
           "team",
           "standing",
-          "elfmeterschiessen_in_gruppenphase",
           "spiele",
           "kader"
         ],
