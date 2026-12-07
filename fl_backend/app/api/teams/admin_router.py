@@ -248,7 +248,7 @@ async def write_the_kontakte_block(
 
 @router.get(
     "",
-    summary="One season's Teams list and what its create dialog offers",
+    summary="One season's Teams list and what its entry dialog offers",
 )
 async def get_teams_admin(
     teams_collection: TeamsReadCollection,

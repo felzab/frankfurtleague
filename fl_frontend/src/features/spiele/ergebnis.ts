@@ -31,16 +31,16 @@ type Side = { readonly tore: number | null } | null;
 
 /**
  * Whether a fixture takes a shoot-out, a match with both sides' goals entered and level that no no-show decided, in the
- * group only where `inGruppenphase` says the season plays one there: the one case where the write keeps it.
+ * group only where `elfmeterschiessenInGruppenphase` says the season plays one there: the one case where the write keeps it.
  */
 export function admitsElfmeterschiessen(
   saisonPhase: FLSaisonPhase,
-  inGruppenphase: boolean,
+  elfmeterschiessenInGruppenphase: boolean,
   team1: Side,
   team2: Side,
   sonderereignis: FLSonderereignis | null,
 ): boolean {
-  if (saisonPhase === "gruppenphase" && !inGruppenphase) return false;
+  if (saisonPhase === "gruppenphase" && !elfmeterschiessenInGruppenphase) return false;
 
   // A no-show's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
   // kept shoot-out would credit the club that never appeared.

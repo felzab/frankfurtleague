@@ -87,7 +87,7 @@ const storedFigure = (text: string) => (text === "" ? null : Number(text));
 
 /** The fixture with the editor's changes over it, every field it leaves sent as stored, since the write replaces the whole fixture. */
 function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FLPatchSpielDataPayload, "version"> | LaneAnswer<never> {
-  const { spiel: saved, elfmeterschiessen_in_gruppenphase: inGruppenphase } = read;
+  const { spiel: saved, elfmeterschiessen_in_gruppenphase: elfmeterschiessenInGruppenphase } = read;
   const stored = valuesOf(saved);
 
   const spielort = changes.spielort === undefined ? stored.spielort : changes.spielort;
@@ -109,7 +109,7 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   const required = requiredOf(
     { ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis },
     saved.saison_phase,
-    inGruppenphase,
+    elfmeterschiessenInGruppenphase,
   );
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
@@ -119,7 +119,7 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);
   // A shoot-out typed before the goals moved off level is dropped, as the write drops it.
-  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, inGruppenphase, team1, team2, sonderereignis);
+  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, elfmeterschiessenInGruppenphase, team1, team2, sonderereignis);
   const elfmeterschiessen =
     !takesElfmeterschiessen || elfmeterschiessen1 === null || elfmeterschiessen2 === null
       ? null

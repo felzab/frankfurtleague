@@ -201,7 +201,7 @@ function ActDialog({
         // A form's action runs in a transition, and an update after its `await` commits outside it.
         startTransition(close);
         toastAnswer(answered, done);
-        // As a filter moves its list.
+        // Replaced, so the browser's Back leaves the list rather than showing it as it stood before the act.
         if (leadsTo !== undefined) navigate(leadsTo, { replace: true, scroll: false });
       }
       return answered;

@@ -478,7 +478,7 @@ class FLTeamEntryTeam(BaseReadModel):
 
 
 class FLTeamEntryOffer(BaseReadModel):
-    """What the list's create dialog offers, and why the entry would be refused now."""
+    """What the list's entry dialog offers, and why the entry would be refused now."""
 
     teams: list[FLTeamEntryTeam]
     gruppen: list[FLTeamGruppeOffer]
@@ -489,7 +489,7 @@ class FLTeamEntryOffer(BaseReadModel):
 
 
 class FLTeamsAdminListResponse(BaseReadModel):
-    """One season's Teams list, and what its create dialog offers."""
+    """One season's Teams list, and what its entry dialog offers."""
 
     teams: list[FLTeamsAdminRow]
     entry: FLTeamEntryOffer

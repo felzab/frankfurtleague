@@ -2885,7 +2885,7 @@ export const getTeamsGetTeamsAdminUrl = (params: TeamsGetTeamsAdminParams) => {
  *
  * `state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no
  * row of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.
- * @summary One season's Teams list and what its create dialog offers
+ * @summary One season's Teams list and what its entry dialog offers
  */
 export const teamsGetTeamsAdmin = async (
   params: TeamsGetTeamsAdminParams,

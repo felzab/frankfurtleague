@@ -5117,7 +5117,7 @@ export interface FLTeamEntryTeam {
 }
 
 /**
- * What the list's create dialog offers, and why the entry would be refused now.
+ * What the list's entry dialog offers, and why the entry would be refused now.
  */
 export interface FLTeamEntryOffer {
   closed: boolean;
@@ -5427,7 +5427,7 @@ export interface FLTeamsAdminRow {
 }
 
 /**
- * One season's Teams list, and what its create dialog offers.
+ * One season's Teams list, and what its entry dialog offers.
  */
 export interface FLTeamsAdminListResponse {
   entry: FLTeamEntryOffer;

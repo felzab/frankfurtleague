@@ -71,7 +71,7 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
 const state = {
   read: null as unknown,
   // Whether the fixture's season decides a level group match by a shoot-out.
-  inGruppenphase: false,
+  elfmeterschiessenInGruppenphase: false,
   // The later fixtures the dry run names, by id, which the question's rows read.
   later: {} as Record<string, FLSpielJoinedAdmin>,
   sent: [] as unknown[],
@@ -97,7 +97,8 @@ function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
 // The backend answers the reads, the dry run and the write, refusing a write that names other results to delete than its
 // dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
-  if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read, elfmeterschiessen_in_gruppenphase: state.inGruppenphase };
+  if (method === "GET" && path === `/spiele/${SPIEL_ID}`)
+    return { spiel: state.read, elfmeterschiessen_in_gruppenphase: state.elfmeterschiessenInGruppenphase };
   if (method === "GET" && path.startsWith("/spiele/")) {
     const later = state.later[path.slice("/spiele/".length)];
     return later === undefined ? refusal("document_not_found") : { spiel: later };
@@ -120,7 +121,7 @@ const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 beforeEach(() => {
   calls.length = 0;
   state.read = STORED;
-  state.inGruppenphase = false;
+  state.elfmeterschiessenInGruppenphase = false;
   state.later = {};
   state.sent = [];
   state.answer = NOTHING_MOVED;
@@ -240,7 +241,7 @@ describe("the match editor's save", () => {
   // abandoned match, which never reached its shoot-out, held back for one.
   it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's excepted", async () => {
     state.read = { ...STORED, saison_phase: "gruppenphase", elfmeterschiessen: null } satisfies FLSpielJoinedAdmin;
-    state.inGruppenphase = true;
+    state.elfmeterschiessenInGruppenphase = true;
 
     const required = COPY.shared.field.required;
     expect(await saveSpiel(saving({ time: "18:00:00" }))).toStrictEqual({
