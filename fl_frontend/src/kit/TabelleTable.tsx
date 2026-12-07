@@ -68,7 +68,7 @@ export type TabelleTableProps = {
 /** The standing's heads and columns, which a page states once, beside each group's rows. */
 export type TabelleTableHead = Pick<TabelleTableProps, "platzLabel" | "nameLabel" | "columns">;
 
-/** Each row stays one line at every width, since a phone holds its figures only at 6 px a side, narrower than a list's padding. */
+/** Each row stays one line at every width, since a phone holds its figures only at less than a list's padding. */
 const tabelle = tv({
   extend: tableBase,
   slots: {
@@ -82,6 +82,10 @@ const tabelle = tv({
     end: "@max-2xl:hidden",
   },
   variants: {
+    // The four counts in columns of their own, which the narrowest phones hold only at 4 px a side.
+    fourCounts: {
+      true: { head: "@max-2xl:px-1", cell: "@max-2xl:px-1", name: "@max-2xl:px-1" },
+    },
     align: {
       platz: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
       start: { head: "text-start" },
@@ -151,8 +155,8 @@ function Cell({ cell, slot }: { cell: TabelleCell | undefined; slot: boolean }) 
  * The cut name's words count nothing towards the column's least width, so the column keeps a floor of its own: the
  * plaque, the name's 5 rem and their gap.
  */
-function NameCell({ row }: { row: TabelleTableRow }) {
-  const s = tabelle();
+function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boolean }) {
+  const s = tabelle({ fourCounts });
   const name = textOf(row.name);
   const held = nameWithChips({ led: true });
   return (
@@ -189,7 +193,9 @@ function NameCell({ row }: { row: TabelleTableRow }) {
 
 /** A group's standing in the Tabelle, every row opening its club. */
 export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empty }: TabelleTableProps) {
-  const s = tabelle();
+  // Only a count in a column of its own on a phone names its outcome: „S-U-N“ holds three in one.
+  const fourCounts = columns.some((column) => column.outcome !== undefined);
+  const s = tabelle({ fourCounts });
   // The columns where some row carries the mark of fixtures that ended without a result.
   const marked = new Set(
     columns
@@ -249,7 +255,10 @@ export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empt
                           stands in the read text, never beside the centred place. */}
                       {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.saisonPages.qualifies[row.qualifies]}</span>}
                     </td>
-                    <NameCell row={row} />
+                    <NameCell
+                      row={row}
+                      fourCounts={fourCounts}
+                    />
                     {columns.map((column) => (
                       <td
                         key={column.key}
