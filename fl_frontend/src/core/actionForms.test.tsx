@@ -180,6 +180,26 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /saisons", { start_date: "2027-03-06", end_date: "2027-07-03" }]]);
   });
 
+  it("loses no box of the club create dialog", async () => {
+    const { createTeam } = await import("@/app/admin/(list)/saisons/[saison]/teams/createTeam");
+    const { TeamFields } = await import("@/app/admin/(list)/saisons/[saison]/teams/TeamFields");
+    const names = namesIn(<TeamFields />);
+    const address = { street: "Friedrich-Ebert-Anlage", house_number: "22", postcode: "60325", district: "Westend", city: "Frankfurt am Main" };
+    const team = {
+      name: "Goethe",
+      shorthand: "GOE",
+      full_name: "Goethe-Gymnasium Frankfurt",
+      schulform: "gymnasium_g9",
+      website_url: "https://goethe.example.org",
+    };
+    const typed = { ...team, ...address };
+    everyBoxTyped(names, typed);
+    takes(["POST", "/teams", new Response(null, { status: 204 })]);
+
+    expect(await createTeam(formOf(names, typed))).toStrictEqual({ ok: true, value: undefined });
+    expect(requestsSent()).toStrictEqual([["POST /teams", { ...team, description: "", address }]]);
+  });
+
   // `media` renders once a birthdate stands.
   it("loses no box of the referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");

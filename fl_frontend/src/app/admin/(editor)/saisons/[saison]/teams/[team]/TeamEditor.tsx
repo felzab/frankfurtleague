@@ -85,7 +85,7 @@ export function TeamEditor({
   austrittRules: BoxRules;
   /** The danger box's league-wide act: the retiring, closed where a season holds the club, or the return. */
   retirement: { kind: "retire"; locked?: Copy } | { kind: "reactivate" };
-  /** `null` for a retired club holding no row of the season. */
+  /** `null` for a club holding no row of the season. */
   row: TeamRow | null;
 }) {
   const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
