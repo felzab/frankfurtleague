@@ -252,13 +252,12 @@ export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empt
                   {/* The club's link stretches over the row, so the pointer never reaches the cut name, and the row gives its tooltip. */}
                   <CutRow>
                     <td className={s.cell({ align: "platz", qualifies: row.qualifies })}>
-                      <span className={row.chip === undefined ? undefined : "@max-2xl:sr-only"}>
+                      <span className={row.chip === undefined ? undefined : "@max-2xl:hidden"}>
                         {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
                       </span>
                       {/* On a phone the chip stands for the place, since beside the plaque a narrow one holds it only on a second line. */}
                       {row.chip !== undefined && (
                         <span className="font-primary @2xl:hidden">
-                          {" "}
                           <Chip {...row.chip} />
                         </span>
                       )}

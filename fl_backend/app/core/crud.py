@@ -133,7 +133,7 @@ VERSION_FIELD: Final = "version"
 
 
 def composite_version(*documents: Mapping[str, Any]) -> int:
-    """The one count an editor saves on: its documents' versions added, each only rising, so the sum stands while none moves."""
+    """The one count an editor saves on: its documents' versions added, which over the same documents stands only while none has moved."""
 
     return sum(int(document[VERSION_FIELD]) for document in documents)
 
