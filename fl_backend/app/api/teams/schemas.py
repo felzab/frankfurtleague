@@ -302,10 +302,7 @@ type FLTabelle = Mapping[FLGruppenNames, list[FLTabelleRow]]
 
 
 class FLTabelleResponse(BaseReadModel):
-    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
-
-    `elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.
-    """
+    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance."""
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)

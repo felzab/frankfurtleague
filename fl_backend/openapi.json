@@ -14349,7 +14349,7 @@
         "type": "object"
       },
       "FLTabelleResponse": {
-        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.\n\n`elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.",
+        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.",
         "properties": {
           "elfmeterschiessen_in_gruppenphase": {
             "title": "Elfmeterschiessen In Gruppenphase",
@@ -14674,7 +14674,7 @@
         "type": "object"
       },
       "FLTeamPageResponse": {
-        "description": "One club's page in one season: the club, its row of the Tabelle, its matches and its squad.\n\n`standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the\ndraw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the\npupil's consent does not publish them. `elfmeterschiessen_in_gruppenphase` is true where the season decides a level\ngroup match by a shoot-out.",
+        "description": "One club's page in one season: the club, its row of the Tabelle, its matches and its squad.\n\n`standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the\ndraw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the\npupil's consent does not publish them.",
         "properties": {
           "elfmeterschiessen_in_gruppenphase": {
             "title": "Elfmeterschiessen In Gruppenphase",
@@ -16981,7 +16981,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It\nanswers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same\nand writes nothing.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -21797,7 +21797,7 @@
         ]
       },
       "patch": {
-        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.",
+        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nWhere `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season\nrefuses a change to either, and any other judges the two as an entry does.",
         "operationId": "teams_patch_team_saison",
         "parameters": [
           {

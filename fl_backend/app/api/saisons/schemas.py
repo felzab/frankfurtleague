@@ -368,8 +368,7 @@ class FLTeamPageResponse(BaseReadModel):
 
     `standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the
     draw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the
-    pupil's consent does not publish them. `elfmeterschiessen_in_gruppenphase` is true where the season decides a level
-    group match by a shoot-out.
+    pupil's consent does not publish them.
     """
 
     team: FLTeamPageTeam

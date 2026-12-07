@@ -111,8 +111,7 @@ MAILBOX_ANCHOR_RETENTION_SECONDS: Final = MAILBOX_ANCHOR_RETENTION_HOURS * 60 * 
 # Published as schemas of their own: the privacy notice states each, and the frontend checks its constants against them.
 RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLAddressChangeRetentionDays, FLMailboxAnchorRetentionHours)
 
-# A row stores the deadline it was given, so raising this moves no request already sent; a fixture
-# dated inside it is due the day it is asked.
+# A row stores the deadline it was given, so raising this moves no request already sent.
 SPIELBESTAETIGUNG_DEADLINE_DAYS: Final = 7
 # How long before its deadline a fixture's parties are first asked about it; a fixture moved after they were asked is
 # asked about again at once, however far out.

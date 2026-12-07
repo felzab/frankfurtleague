@@ -159,7 +159,7 @@ async def enter_a_team(
     teams_collection: AsyncCollection,
     saison_teams_collection: AsyncCollection,
     saisons_collection: AsyncCollection,
-    # The club the league holds, or `None` where `new_team` is the club to found, as an acceptance alone founds one.
+    # The club the league holds, or `None` where `new_team` is the club to found.
     team_id: Any,
     new_team: Mapping[str, Any] | None,
     saison_id: str,

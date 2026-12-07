@@ -208,8 +208,7 @@ export const saveSpiel = action({
   lane: "admin",
   name: "saveSpiel",
   input: SaveSpiel,
-  // The write nests each resource's id under its booking or its side, and a shoot-out's figures under it, where each is a
-  // box of its own here.
+  // The write nests each resource's id and each shoot-out figure, where the editor has a flat box for each.
   paths: {
     "spielort.spielort_id": "changes.spielort",
     "schiedsrichter.schiedsrichter_id": "changes.schiedsrichter",

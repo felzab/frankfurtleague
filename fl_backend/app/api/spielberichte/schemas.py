@@ -235,7 +235,6 @@ class FLSpielberichtSchiedsrichterResponse(BaseReadModel):
     # Whether the referee writes the report now: played, from the kick-off or the day where it holds no time, not called
     # off or struck out, its season running.
     reportable: bool
-    # Whether the fixture's season decides a level group match by a shoot-out, which its report then proposes.
     elfmeterschiessen_in_gruppenphase: bool
 
 
