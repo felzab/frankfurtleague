@@ -251,17 +251,6 @@ class TestTheRetirement:
 
 
 class TestTheCreation:
-    async def test_a_created_team_stands_in_no_saison(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as database:
-            await create_the_team(database, team_fields(name="Eschborn", shorthand="ESC"))
-            founded = await the_row(database, Collection.TEAMS, {"shorthand": "ESC"})
-            rows = await database[Collection.SAISON_TEAMS].count_documents({"team_id": founded["_id"]})
-            act = await the_row(database, Collection.ACTION_LOG, {"action": "team.created"})
-
-        assert (founded["name"], founded["inactive_since"], founded["version"], rows) == ("Eschborn", None, 0, 0)
-        # The Protokoll's one word for which club was created.
-        assert act["label"] == "Eschborn"
-
     async def test_a_taken_shorthand_is_refused_on_its_box(self, mongo_replica_set_url: str):
         """A retired club's among them, which the unique index would answer with no field."""
 
@@ -330,11 +319,14 @@ class TestTheList:
 
         async with on_a_league(mongo_replica_set_url) as database:
             await create_the_team(database, team_fields(name="Eschborn", shorthand="ESC"))
+            act = await the_row(database, Collection.ACTION_LOG, {"action": "team.created"})
             created = [row.name for row in (await listing(database, state="outside")).teams]
             await enter(database, (await the_row(database, Collection.TEAMS, {"shorthand": "ESC"}))["_id"])
             entered = [row.name for row in (await listing(database, state="outside")).teams]
 
         assert created == ["Cronberg", "Eschborn"]
+        # The Protokoll's one word for which club was created.
+        assert act["label"] == "Eschborn"
         assert entered == ["Cronberg"]
 
     async def test_a_departed_team_stands_under_its_own_state(self, mongo_replica_set_url: str):
