@@ -45,6 +45,8 @@ const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
+const SIEG = "Sieg";
+const NIEDERLAGE = "Niederlage";
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -142,9 +144,11 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (spielplan: boolean, activation: boolean) =>
       spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
-    winPoints: "Sieg",
+    winPoints: SIEG,
     drawPoints: "Unentschieden",
-    lossPoints: "Niederlage",
+    lossPoints: NIEDERLAGE,
+    elfmeterschiessenWinPoints: `${SIEG} im ${COPY.spielplan.elfmeterschiessen}`,
+    elfmeterschiessenLossPoints: `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`,
     tiebreak: "Bei Punktgleichheit",
     tordifferenz: "Tordifferenz",
     direkterVergleich: "Direkter Vergleich",
@@ -251,6 +255,10 @@ export const ADMIN_COPY = catalogue({
     withArticle: "Das Team",
     ofSaison: "Alle Teams der Saison",
     gruppeFull: "Voll",
+    /** A club of the league with no row in the season shown. */
+    outside: "Nicht eingetragen",
+    /** Why an entry is locked: no club is left to enter. */
+    allEntered: "Alle Teams eingetragen",
     enterDescription: "Ein bekanntes Team oder eine neue Schule",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
@@ -315,6 +323,8 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
+    /** The clubs whose contact seat the address holds, which lose their requests. */
+    seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),

@@ -291,6 +291,13 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Any seat of the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
+      /** The team's half of each cost its request states. */
+      kostenbeitrag: {
+        payment: `Anteil am ${COPY.shared.payment}`,
+        /** A cost the fixture has not booked yet: a dash would read as nothing owed. */
+        unsettled: "Steht noch nicht fest",
+        dueOn: "Fällig am",
+      },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
       movedSubject: (day: CalendarDay) => `Verlegt: Spiel auf den ${formatDateLong(day)}`,
@@ -517,6 +524,8 @@ export const SERVER_COPY = catalogue({
         },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
+      /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) GDPR). */
+      instruction: "Die Daten, die du in der Verwaltung siehst, nutzt du nur für die Aufgaben der Liga und nach ihren Weisungen.",
       warn: `Stimmt das nicht, melde dich sofort bei der ${ownerTier}.`,
       button: "Zur Verwaltung",
       /** An erased person's address, in the subject's place. */
@@ -787,10 +796,14 @@ export const SERVER_COPY = catalogue({
       team: TEAM,
       spiele: SPIELE_SHORT,
       siege: "S",
+      siegeElfmeterschiessen: "SE",
+      niederlagenElfmeterschiessen: "NE",
       unentschieden: "U",
       niederlagen: "N",
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
+      /** The same for the four counts of a season scoring a shoot-out apart from a draw. */
+      recordElfmeterschiessen: "S-SE-NE-N",
       differenz: DIFFERENZ,
       punkte: "Pkt.",
       nummer: "Nr.",
