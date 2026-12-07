@@ -51,7 +51,10 @@ export function admitsElfmeterschiessen(
   return tore1 !== null && tore2 !== null && tore1 === tore2;
 }
 
-/** Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment ended it. */
+/**
+ * Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment
+ * ended it.
+ */
 export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase, sonderereignis: FLSonderereignis | null): boolean =>
   saisonPhase === "gruppenphase" && sonderereignis === null;
 

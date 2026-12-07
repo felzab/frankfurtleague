@@ -56,7 +56,10 @@ function toreOf(spiel: Played): Pair | null {
   return spiel.ergebnis === null || team1 === null || team2 === null ? null : { team1, team2 };
 }
 
-/** How a match went for one of its clubs by its goals, drawn where a shoot-out decided it, as the Tabelle colours it, and `none` without a result. */
+/**
+ * How a match went for one of its clubs by its goals, drawn where a shoot-out decided it, as the Tabelle colours it, and
+ * `none` without a result.
+ */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {
   const tore = toreOf(spiel);
   if (tore === null) return "none";
