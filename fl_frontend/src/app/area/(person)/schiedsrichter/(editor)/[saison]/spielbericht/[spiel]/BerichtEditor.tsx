@@ -55,6 +55,7 @@ export function BerichtEditor({
   record,
   save,
   phase,
+  elfmeterschiessenInGruppenphase,
   sides,
   kader,
   rules,
@@ -70,6 +71,8 @@ export function BerichtEditor({
   record: EditorRecord<BerichtValues, number | null>;
   save: (sent: EditorSave<BerichtValues, number | null>) => Promise<ActionAnswer<number>>;
   phase: FLSaisonPhase;
+  /** The season decides a level group match by a shoot-out, which the report then needs. */
+  elfmeterschiessenInGruppenphase: boolean;
   sides: Readonly<Record<FLSpielSide, Side>>;
   /** Each side's pupils to pick from, its squad's and any a stored row names beside them, each by number and name. */
   kader: Readonly<Record<FLSpielSide, readonly Option[]>>;
@@ -87,7 +90,8 @@ export function BerichtEditor({
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   const noShow = isNoShow(sonderereignis);
   const tore = counted(draft.scorers);
-  const elfmeterschiessen = !noShow && admitsElfmeterschiessen(phase, { tore: tore.team1 }, { tore: tore.team2 }, sonderereignis);
+  const elfmeterschiessen =
+    !noShow && admitsElfmeterschiessen(phase, elfmeterschiessenInGruppenphase, { tore: tore.team1 }, { tore: tore.team2 }, sonderereignis);
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
 
   /** What the counted goals decide, after a shoot-out with its goals added; nothing while a shoot-out figure is missing. */
@@ -167,8 +171,8 @@ export function BerichtEditor({
       lead={lead}
       editor={editor}
       rules={rules}
-      // A shoot-out's two figures once either is typed, where the fixture takes one.
-      requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase)}
+      // A shoot-out's two figures, where the fixture takes one and either is typed or the group needs it.
+      requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
       sections={[
@@ -181,7 +185,7 @@ export function BerichtEditor({
                 <ScoreRows
                   sides={[sides.team1, sides.team2]}
                   tore={{ label: COPY.shared.tore, counted: [tore.team1, tore.team2] }}
-                  // By itself on level knockout goals, and optional: left empty, the report proposes no winner.
+                  // By itself on level goals; a knockout match's may stay empty, the report then proposing no winner.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

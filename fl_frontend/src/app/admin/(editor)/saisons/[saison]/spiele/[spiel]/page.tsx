@@ -306,6 +306,7 @@ export default async function SpielEditorPage({ params }: Props) {
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
       phase={saved.saison_phase}
+      elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={begun}
       sides={{
         team1: saved.team1 === null ? null : { name: { record: saved.team1.name }, plaque: { record: saved.team1.shorthand } },

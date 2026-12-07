@@ -1,5 +1,5 @@
 import { FLSpielberichtSonderereignis } from "@/core/generated/client/types";
-import { admitsElfmeterschiessen, creditedSide } from "@/features/spiele/ergebnis";
+import { admitsElfmeterschiessen, creditedSide, needsElfmeterschiessen } from "@/features/spiele/ergebnis";
 
 import type {
   FLCardColour,
@@ -92,14 +92,18 @@ export type RequiredValues = {
 const isBlank = (value: Figure) => value === null || value === "";
 
 /**
- * Once either of a shoot-out's figures is typed where the fixture takes one, both are required; the editor's draft holds
- * the same values, so the browser's pass asks the same.
+ * Where the fixture takes a shoot-out, both its figures are required once either is typed or the write needs the pair;
+ * the editor's draft holds the same values, so the browser's pass asks the same.
  */
-export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly ("elfmeterschiessen1" | "elfmeterschiessen2")[] {
+export function requiredOf(
+  values: RequiredValues,
+  saisonPhase: FLSaisonPhase,
+  elfmeterschiessenInGruppenphase: boolean,
+): readonly ("elfmeterschiessen1" | "elfmeterschiessen2")[] {
   const score = counted(values.scorers);
   const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
-  if (!admitsElfmeterschiessen(saisonPhase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis)) return [];
-  const [one, two] = [isBlank(values.elfmeterschiessen1), isBlank(values.elfmeterschiessen2)];
-  if (one === two) return [];
-  return one ? ["elfmeterschiessen1"] : ["elfmeterschiessen2"];
+  if (!admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis))
+    return [];
+  const empty = (["elfmeterschiessen1", "elfmeterschiessen2"] as const).filter((box) => isBlank(values[box]));
+  return empty.length === 1 || needsElfmeterschiessen(saisonPhase, sonderereignis) ? empty : [];
 }

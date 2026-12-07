@@ -95,12 +95,13 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
   const elfmeterschiessen2 = changes.elfmeterschiessen2 === undefined ? (storedElfmeterschiessen?.team2 ?? null) : changes.elfmeterschiessen2;
 
   const phase = read.spiel.saison_phase;
-  for (const box of requiredOf({ scorers: tore, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, phase))
+  const inGruppenphase = read.elfmeterschiessen_in_gruppenphase;
+  for (const box of requiredOf({ scorers: tore, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, phase, inGruppenphase))
     faults.push(fault(`changes.${box}`, "required"));
   if (faults.length > 0) return { ok: false, faults };
 
   const score = counted(tore);
-  const takesElfmeterschiessen = admitsElfmeterschiessen(phase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis);
+  const takesElfmeterschiessen = admitsElfmeterschiessen(phase, inGruppenphase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis);
 
   return {
     ergebnis_vorschlag: {
@@ -127,8 +128,12 @@ export const saveBericht = action({
   claim: "record",
   name: "saveBericht",
   input: SaveBericht,
-  // The no-show's rule judges the whole block, so the backend names the block, which this form shows as the goals.
-  paths: { bericht: "changes.scorers" },
+  paths: {
+    // The no-show's rule judges the whole block, so the backend names the block, which this form shows as the goals.
+    bericht: "changes.scorers",
+    "bericht.ergebnis_vorschlag.elfmeterschiessen.team1": "changes.elfmeterschiessen1",
+    "bericht.ergebnis_vorschlag.elfmeterschiessen.team2": "changes.elfmeterschiessen2",
+  },
   examples: {
     "changes.scorers.*.minute": AREA_COPY.schiedsrichter.spielbericht.minuteExample,
     "changes.cards.*.minute": AREA_COPY.schiedsrichter.spielbericht.minuteExample,

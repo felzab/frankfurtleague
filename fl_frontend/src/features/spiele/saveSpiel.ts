@@ -21,7 +21,7 @@ import type {
   Code,
   FLPatchSpielDataPayload,
   FLPatchSpielDataResponse,
-  FLSpielJoinedAdmin,
+  FLSpieleAdminSingleResponse,
   FLSpielVoidedErgebnis,
 } from "@/core/generated/client/types";
 
@@ -86,7 +86,8 @@ type Changes = Save["changes"];
 const storedFigure = (text: string) => (text === "" ? null : Number(text));
 
 /** The fixture with the editor's changes over it, every field it leaves sent as stored, since the write replaces the whole fixture. */
-function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpielDataPayload, "version"> | LaneAnswer<never> {
+function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FLPatchSpielDataPayload, "version"> | LaneAnswer<never> {
+  const { spiel: saved, elfmeterschiessen_in_gruppenphase: inGruppenphase } = read;
   const stored = valuesOf(saved);
 
   const spielort = changes.spielort === undefined ? stored.spielort : changes.spielort;
@@ -105,7 +106,11 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
     return picked === undefined ? (saved[side]?.team_id ?? null) : picked;
   };
   const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasErgebnis };
-  const required = requiredOf({ ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, saved.saison_phase);
+  const required = requiredOf(
+    { ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis },
+    saved.saison_phase,
+    inGruppenphase,
+  );
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
   // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
@@ -114,7 +119,7 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);
   // A shoot-out typed before the goals moved off level is dropped, as the write drops it.
-  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, team1, team2, sonderereignis);
+  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, inGruppenphase, team1, team2, sonderereignis);
   const elfmeterschiessen =
     !takesElfmeterschiessen || elfmeterschiessen1 === null || elfmeterschiessen2 === null
       ? null
@@ -143,7 +148,7 @@ const numbersOf = (numbers: readonly number[]) => [...new Set(numbers)].toSorted
 /** The fixture as stored, read for the fields the editor does not show, which the wholesale write sends as stored. */
 async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> | Omit<FLPatchSpielDataPayload, "version">> {
   const read = await getAdminSpiel(id);
-  return read === null ? { ok: false, reason: COPY.shared.failure.stale } : payloadOf(read.spiel, changes);
+  return read === null ? { ok: false, reason: COPY.shared.failure.stale } : payloadOf(read, changes);
 }
 
 /** The result a save deletes, as a match's row shows one; a no-show alone, which only a hand edit stores, as a dash. */
@@ -203,12 +208,15 @@ export const saveSpiel = action({
   lane: "admin",
   name: "saveSpiel",
   input: SaveSpiel,
-  // The write nests each resource's id under its booking or its side, where the editor's box is the choice alone.
+  // The write nests each resource's id under its booking or its side, and a shoot-out's figures under it, where each is a
+  // box of its own here.
   paths: {
     "spielort.spielort_id": "changes.spielort",
     "schiedsrichter.schiedsrichter_id": "changes.schiedsrichter",
     "team1.team_id": "changes.team1",
     "team2.team_id": "changes.team2",
+    "elfmeterschiessen.team1": "changes.elfmeterschiessen1",
+    "elfmeterschiessen.team2": "changes.elfmeterschiessen2",
   },
   run: async ({ id, version, adoptsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
     const payload = await sending(id, changes);
