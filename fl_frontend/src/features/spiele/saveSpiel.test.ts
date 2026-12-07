@@ -254,17 +254,15 @@ describe("the match editor's save", () => {
     expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
   });
 
-  // The harm: a double booking, a retired venue, an unconfirmed referee, a departed club or a missing shoot-out marks no
-  // box, its phrase shown nowhere, since the write names each by the path its payload nests the value under.
-  it("stands each fault the write names on the box of the value it nests, by the write's own paths", async () => {
+  // The harm: a double booking, a retired venue, an unconfirmed referee or a departed club marks no box, its phrase
+  // shown nowhere, since the write names each by the path its payload nests the resource under.
+  it("stands each fault the write names on the box of the resource it nests, by the write's own paths", async () => {
     const body = { ctx: {}, in: "body" } as const;
     state.answer = refusal("spiel_double_booked", {
       status: 409,
       fields: [
         { ...body, kind: "spiel_double_booked", path: ["spielort", "spielort_id"] },
         { ...body, kind: "eligibility_disqualified", path: ["team1", "team_id"] },
-        { ...body, kind: "payload_refused", path: ["elfmeterschiessen", "team1"] },
-        { ...body, kind: "payload_refused", path: ["elfmeterschiessen", "team2"] },
       ],
     });
 
@@ -273,18 +271,8 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: {
-        "changes.spielort": COPY.shared.field.taken,
-        "changes.team1": ADMIN_COPY.departed,
-        "changes.elfmeterschiessen1": COPY.shared.field.required,
-        "changes.elfmeterschiessen2": COPY.shared.field.required,
-      },
-      kinds: {
-        "changes.spielort": "spiel_double_booked",
-        "changes.team1": "eligibility_disqualified",
-        "changes.elfmeterschiessen1": "payload_refused",
-        "changes.elfmeterschiessen2": "payload_refused",
-      },
+      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
+      kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
   });
 });

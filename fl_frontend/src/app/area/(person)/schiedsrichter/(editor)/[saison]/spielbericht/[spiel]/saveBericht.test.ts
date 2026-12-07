@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { refusal, serveBackend } from "@/test-support/backend";
+import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
 import { UNKNOWN_SPIELER } from "./berichtValues";
 
-import type { FLRefusedField, FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
+import type { FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
 const SPIEL_ID = "64b000000000000000000001";
 const MIA = "64b00000000000000000000a";
@@ -46,12 +46,12 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   version: 3,
 };
 
-const state = { read: READ, written: { version: 4 } as unknown };
+const state = { read: READ };
 
 const backend = serveBackend(({ method, path }) => {
   if (path !== `/spielberichte/spiele/${SPIEL_ID}`) return undefined;
   if (method === "GET") return state.read;
-  return method === "PUT" ? state.written : undefined;
+  return method === "PUT" ? { version: 4 } : undefined;
 });
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "64b0000000000000000000aa" }] } });
 
@@ -59,7 +59,6 @@ const { saveBericht } = await import("./saveBericht");
 
 beforeEach(() => {
   state.read = READ;
-  state.written = { version: 4 };
 });
 
 const writes = () => backend.sent.filter(({ method }) => method !== "GET");
@@ -160,11 +159,10 @@ describe("a shoot-out the save sends", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  const required = COPY.shared.field.required;
-
   it("is asked for whole on a level group match where its season plays one, an abandoned match's excepted", async () => {
     state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
 
+    const required = COPY.shared.field.required;
     expect(await saveBericht({ id: SPIEL_ID, version: 3, changes: {} })).toStrictEqual({
       ok: false,
       fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
@@ -174,22 +172,5 @@ describe("a shoot-out the save sends", () => {
 
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
     expect(sentPayload()?.bericht.ergebnis_vorschlag).toStrictEqual({ sonderereignis: "abgebrochen", elfmeterschiessen: null });
-  });
-
-  it("stands each figure the write asks for on its own box", async () => {
-    const asked = (side: string): FLRefusedField => ({
-      ctx: {},
-      in: "body",
-      kind: "payload_refused",
-      path: ["bericht", "ergebnis_vorschlag", "elfmeterschiessen", side],
-    });
-    state.written = refusal("payload_refused", { fields: [asked("team1"), asked("team2")] });
-
-    expect(await saveBericht({ id: SPIEL_ID, version: 3, changes: {} })).toStrictEqual({
-      ok: false,
-      errorCode: "payload_refused",
-      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
-      kinds: { "changes.elfmeterschiessen1": "payload_refused", "changes.elfmeterschiessen2": "payload_refused" },
-    });
   });
 });

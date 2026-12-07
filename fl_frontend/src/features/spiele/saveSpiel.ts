@@ -208,14 +208,12 @@ export const saveSpiel = action({
   lane: "admin",
   name: "saveSpiel",
   input: SaveSpiel,
-  // The write nests each resource's id and each shoot-out figure, where the editor has a flat box for each.
+  // The write nests each resource's id under its booking or its side, where the editor's box is the choice alone.
   paths: {
     "spielort.spielort_id": "changes.spielort",
     "schiedsrichter.schiedsrichter_id": "changes.schiedsrichter",
     "team1.team_id": "changes.team1",
     "team2.team_id": "changes.team2",
-    "elfmeterschiessen.team1": "changes.elfmeterschiessen1",
-    "elfmeterschiessen.team2": "changes.elfmeterschiessen2",
   },
   run: async ({ id, version, adoptsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
     const payload = await sending(id, changes);
