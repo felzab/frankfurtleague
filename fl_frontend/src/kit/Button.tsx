@@ -139,18 +139,16 @@ function LockedReason({
   );
 }
 
-/**
- * A text box left as the press starts is judged then, and its message coming or going moves the button from under the
- * pointer, so the press leaves it as it ends; a date or a combo box finishes its value as it is left.
- */
-const keepTextBoxFocus = (event: MouseEvent) => {
-  if (document.activeElement?.matches('input:not([role="combobox"]), textarea') === true) event.preventDefault();
-};
+/** Whether the focus is in a text box, which a date or a combo box is not, since each finishes its value as it is left. */
+const isInTextBox = () => document.activeElement?.matches('input:not([role="combobox"]), textarea') === true;
 
 /** The one control that acts. */
 export function Button(props: ButtonProps) {
   const { onPress, type = "button", isDisabled = false, isBusy = false, label, slot, locked, lockedEdge = "end" } = props;
   const reasonId = useId();
+  // Whether this press leaves a text box only as it ends: left as it starts, the box is judged then, and its message
+  // coming or going moves the button from under the pointer. Enter in the box presses too, and never leaves it.
+  const keepsBox = useRef(false);
   const isLocked = locked !== undefined;
   const reason = locked === true ? undefined : locked;
   // `aria-disabled` rather than `isDisabled`, which takes the focus and the hover the reason opens on, and a locked
@@ -162,10 +160,17 @@ export function Button(props: ButtonProps) {
       ? undefined
       : ({ target }: PressEvent) => {
           // Ahead of the submit, so the browser judges the text box left, whose message would else be the last press's.
-          if (type === "submit" && target instanceof HTMLElement) target.focus({ preventScroll: true });
+          if (keepsBox.current && target instanceof HTMLElement) target.focus({ preventScroll: true });
+          keepsBox.current = false;
           onPress?.();
         },
-    onMouseDown: type === "submit" && !isLocked ? keepTextBoxFocus : undefined,
+    onMouseDown:
+      type === "submit" && !isLocked
+        ? (event: MouseEvent) => {
+            keepsBox.current = isInTextBox();
+            if (keepsBox.current) event.preventDefault();
+          }
+        : undefined,
     isDisabled: !isLocked && isDisabled,
     isPending: isBusy,
     "aria-disabled": isLocked || undefined,
