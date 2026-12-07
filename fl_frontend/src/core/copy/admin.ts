@@ -68,7 +68,6 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
-    mietpreis: "Mietpreis",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */

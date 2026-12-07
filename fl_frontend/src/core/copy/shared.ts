@@ -155,6 +155,7 @@ export const COPY = catalogue({
     administration: "Verwaltung",
     owner: OWNER_TIER,
     payment: "Honorar",
+    mietpreis: "Mietpreis",
 
     emailAddress: "E-Mail-Adresse",
     nothingAtAddress: "Unter dieser Adresse steht nichts.",

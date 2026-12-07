@@ -1,10 +1,7 @@
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { AddressFields } from "@/kit/AddressFields";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { TextField } from "@/kit/TextField";
-
-const WORDS = ADMIN_COPY.spielort;
 
 /** A new venue's inputs, which every dialog creating a venue shares. */
 export function SpielortFields({
@@ -22,7 +19,7 @@ export function SpielortFields({
         defaultValue={name}
       />
       <TextField
-        label={WORDS.mietpreis}
+        label={COPY.shared.mietpreis}
         name="default_mietpreis"
         holds={5}
         kind="digits"

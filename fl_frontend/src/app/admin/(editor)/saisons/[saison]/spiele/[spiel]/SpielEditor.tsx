@@ -42,7 +42,6 @@ import type { EditorRecord } from "@/kit/useEditor";
 import type { Route } from "next";
 
 const WORDS = ADMIN_COPY.spiel;
-const ORT = ADMIN_COPY.spielort;
 
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
@@ -271,7 +270,7 @@ export function SpielEditor({
               {/* Revealed with the venue that decides it: a match at a venue pays for it, one with none pays nothing. */}
               {draft.spielort !== null && (
                 <TextField
-                  label={ORT.mietpreis}
+                  label={COPY.shared.mietpreis}
                   name="mietpreis"
                   holds={5}
                   kind="digits"

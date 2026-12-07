@@ -293,6 +293,7 @@ export const SERVER_COPY = catalogue({
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
       /** The team's half of each cost its request states. */
       kostenbeitrag: {
+        mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
         /** A cost the fixture has not booked yet: a dash would read as nothing owed. */
         unsettled: "Steht noch nicht fest",
@@ -344,7 +345,7 @@ export const SERVER_COPY = catalogue({
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
 
       /** A club's proposal the league discarded, around the moment that stands. */
-      keptSubject: (day: CalendarDay) => `Termin bleibt: Spiel am ${formatDateLong(day)}`,
+      keptSubject: (day: CalendarDay) => `${COPY.shared.state.kept}: Spiel am ${formatDateLong(day)}`,
       kept: (spiel: Words, moment: string) => [`${textOf(spiel)} bleibt am `, { strong: moment }, "."] as const,
     },
 
