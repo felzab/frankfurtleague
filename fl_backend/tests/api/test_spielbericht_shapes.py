@@ -22,7 +22,7 @@ from app.api.spielberichte.services import (
 )
 from app.core import clock
 from app.core.codes import Code
-from app.core.exceptions import APIError
+from app.core.exceptions import APIError, FieldPath
 from app.shared.schemas.literals import FLSpielSide
 from tests.documents import bericht_document
 
@@ -68,9 +68,10 @@ def spiel(**fields: Any) -> dict[str, Any]:
     }
 
 
-def context(*, saison_status: str = "active", **spiel_fields: Any) -> BerichtContext:
+def context(*, saison_status: str = "active", elfmeterschiessen_in_gruppenphase: bool = False, **spiel_fields: Any) -> BerichtContext:
     return BerichtContext(
         saison_status=saison_status,
+        elfmeterschiessen_in_gruppenphase=elfmeterschiessen_in_gruppenphase,
         spiel=spiel(**spiel_fields),
         kader=[
             {"spieler_id": LIVE1, "team_id": TEAM1, "first_name": "Lina", "last_name": "Krause", "nummer": "7", "inactive_since": None},
@@ -313,7 +314,7 @@ def level(team1: int, team2: int, elfmeterschiessen: dict[str, int] | None) -> F
 
 
 class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
-    """`apply_payload_to_spiel` keeps a shoot-out on a level knockout and discards it everywhere else."""
+    """By its counts, as `apply_payload_to_spiel` stored them."""
 
     @pytest.mark.parametrize(
         ("stored", "state"),
@@ -334,18 +335,45 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
         assert bericht_state_of(level(1, 1, None), spiel) == "differing"
 
 
-class TestAGruppeSpielTakesNoElfmeterschiessen:
-    def test_a_gruppe_unentschieden_proposing_one_is_refused(self):
-        vorschlag = FLSpielberichtBerichtPayload.model_validate(payload([], elfmeterschiessen={"team1": 4, "team2": 3}))
+class TestAGruppeUnentschiedenFollowsItsSaison:
+    """Through the judgement the write asks, so each rule is held where it is called as well as where it is written."""
 
+    def refusal_of(self, body: dict[str, Any], **judged: Any) -> tuple[str, list[FieldPath]] | None:
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
+        try:
+            judge_bericht(context=context(**judged), payload=FLSpielberichtBerichtPayload.model_validate(body), new=none_new, now=NOW)
+        except APIError as refusal:
+            return refusal.error_code, [fault.path for fault in refusal.faults]
 
-        # Through the judgement the write asks twice, so the rule is held where it is called as well as where it is written.
-        with pytest.raises(APIError) as refused:
-            judge_bericht(context=context(), payload=vorschlag, new=none_new, now=NOW)
-        judge_bericht(context=context(saison_phase="achtelfinale"), payload=vorschlag, new=none_new, now=NOW)
+        return None
 
-        assert refused.value.error_code == Code.BERICHT_ELFMETER_IN_THE_GRUPPE
+    def test_where_a_draw_stands_a_proposed_elfmeterschiessen_is_refused(self):
+        proposing = payload([], elfmeterschiessen={"team1": 4, "team2": 3})
+
+        assert self.refusal_of(proposing) == (Code.BERICHT_ELFMETER_IN_THE_GRUPPE, [])
+        assert self.refusal_of(proposing, saison_phase="achtelfinale") is None
+        assert self.refusal_of(proposing, elfmeterschiessen_in_gruppenphase=True) is None
+
+    def test_where_an_elfmeterschiessen_decides_one_a_missing_one_is_refused_on_both_boxes(self):
+        vorschlag = ("bericht", "ergebnis_vorschlag", "elfmeterschiessen")
+
+        assert self.refusal_of(payload([]), elfmeterschiessen_in_gruppenphase=True) == (
+            Code.PAYLOAD_REFUSED,
+            [(*vorschlag, "team1"), (*vorschlag, "team2")],
+        )
+
+    @pytest.mark.parametrize(
+        ("body", "judged"),
+        [
+            pytest.param(payload([]), {"elfmeterschiessen_in_gruppenphase": False}, id="a season whose group draw stands"),
+            pytest.param(payload([], sonderereignis="abgebrochen"), {}, id="abandoned before any shoot-out"),
+            pytest.param(payload([], sonderereignis="nichtantreten_team2"), {}, id="a no-show"),
+            pytest.param(payload([tor("team1")]), {}, id="decided by its goals"),
+            pytest.param(payload([]), {"saison_phase": "achtelfinale"}, id="a knockout fixture"),
+        ],
+    )
+    def test_every_other_proposal_without_one_passes(self, body: dict[str, Any], judged: dict[str, Any]):
+        assert self.refusal_of(body, **{"elfmeterschiessen_in_gruppenphase": True, **judged}) is None
 
 
 class TestALaterWriteClearsTheAdoption:

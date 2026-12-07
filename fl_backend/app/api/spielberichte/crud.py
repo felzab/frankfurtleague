@@ -52,7 +52,7 @@ async def pull_bericht_context(
     spiel_id: ObjectId,
     session: AsyncClientSession | None,
 ) -> BerichtContext:
-    """The fixture, its season's status and both clubs' squads, under `session`, or `document_not_found` for no fixture."""
+    """The fixture, what its report reads of its season and both clubs' squads, under `session`, or `document_not_found` for no fixture."""
 
     # Through the name join, which the form's heading reads.
     found = await aggregate_many_from_db(
@@ -71,11 +71,18 @@ async def pull_bericht_context(
         session=session,
     )
 
-    saison = await saisons_collection.find_one({"_id": saison_id}, projection={"_id": 0, "status": 1}, session=session)
+    saison = await saisons_collection.find_one(
+        {"_id": saison_id}, projection={"_id": 0, "status": 1, "rules.elfmeterschiessen_win_points": 1}, session=session
+    )
     # A fixture's season row stands for as long as the fixture does.
     assert saison is not None
 
-    return BerichtContext(spiel=spiel, kader=kader, saison_status=saison["status"])
+    return BerichtContext(
+        spiel=spiel,
+        kader=kader,
+        saison_status=saison["status"],
+        elfmeterschiessen_in_gruppenphase=saison["rules"]["elfmeterschiessen_win_points"] is not None,
+    )
 
 
 async def pull_named(

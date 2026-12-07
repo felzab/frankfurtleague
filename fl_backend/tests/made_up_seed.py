@@ -494,10 +494,11 @@ class MadeUpLeague:
         dates: Sequence[tuple[str | None, str | None]],
         play: Callable[[int], Mapping[str, Any]],
         knockout: Mapping[int, tuple[str, str]] | None = None,
+        elfmeterschiessen_win_points: int | None = None,
     ) -> Saison:
         """One season drawn by the backend's draw over `gruppen`, then dated by `dates`, played by `play` and filled by `knockout`."""
 
-        rules = rules_document(number_of_gruppen=len(gruppen))
+        rules = rules_document(number_of_gruppen=len(gruppen), elfmeterschiessen_win_points=elfmeterschiessen_win_points)
         entries = [(gruppe, name) for gruppe, names in gruppen.items() for name in names]
         rows = [
             saison_team_document(
@@ -597,7 +598,13 @@ class MadeUpLeague:
                     return {"date": self.day(-14), "time": "15:00:00", "booking": booking, "tore": (2, 1)}
                 case 2:
                     # The desktop's booked referee's report to write, as match 5 is the phone's.
-                    return {"date": self.day(-14), "time": "15:00:00", "booking": self.booked(2, desktop), "tore": (0, 0)}
+                    return {
+                        "date": self.day(-14),
+                        "time": "15:00:00",
+                        "booking": self.booked(2, desktop),
+                        "tore": (0, 0),
+                        "elfmeterschiessen": {"team1": 4, "team2": 3},
+                    }
                 case 3:
                     # The away side never turned up: the season's award, as the editor composes it.
                     return {
@@ -653,6 +660,7 @@ class MadeUpLeague:
                 (self.day(35), self.day(35)),
             ],
             play=running_play,
+            elfmeterschiessen_win_points=2,
         )
         # The registration window ended the day before the season began, and its link stays open: an entry now is a
         # nominee (`entry_is_a_nominee`).
@@ -1489,7 +1497,7 @@ def decided(league: MadeUpLeague) -> None:
     running.spiel(15).update(date=league.day(-3), time="13:00:00")
     running.spiel(16).update(date=league.day(-3), time="15:00:00")
     # Fielded as the knockout's sources name them from the tables these results give: A Ahorn 9, Ulme 4, Kastanie 3,
-    # Eiche 1; B Esche 9, Birke 6, Linde and Weide 0.
+    # Eiche 2; B Esche 9, Birke 6, Linde and Weide 0.
     played(league, running.spiel(13), (2, 0), sides=("Ahorn", "Birke"))
     played(league, running.spiel(14), (1, 2), sides=("Esche", "Ulme"))
     played(league, running.spiel(15), (3, 1), sides=("Birke", "Esche"))

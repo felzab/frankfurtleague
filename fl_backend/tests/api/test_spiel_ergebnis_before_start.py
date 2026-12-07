@@ -117,14 +117,16 @@ class TestWhatTheRulePasses:
     @pytest.mark.parametrize(
         "fields",
         [
-            pytest.param({"team1": side(HOME, 2), "team2": side(AWAY, 2), "ergebnis": "2:2"}, id="a group fixture"),
+            pytest.param(
+                {"team1": side(HOME, 2), "team2": side(AWAY, 2), "ergebnis": "2:2"}, id="a group fixture of a season whose group draw stands"
+            ),
             pytest.param(
                 {"saison_phase": "achtelfinale", "team1": side(HOME, 2), "team2": side(AWAY, 1), "ergebnis": "2:1"}, id="a won knockout"
             ),
         ],
     )
     def test_an_elfmeterschiessen_the_save_drops_passes(self, fields: dict[str, Any]):
-        """Only a level knockout result keeps a shoot-out, so on any other the save stores none."""
+        """A shoot-out the composed fixture does not keep is no record, whatever the payload holds."""
 
         assert judged(stored(**fields), started=False, elfmeterschiessen={"team1": 4, "team2": 3}) is None
 
