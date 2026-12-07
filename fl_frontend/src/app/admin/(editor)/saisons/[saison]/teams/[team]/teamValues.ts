@@ -17,7 +17,7 @@ export type TeamValues = {
   trikot_farbe: string;
 };
 
-/** The editor's values as a stored club and its season's row give them; a retired club holding no row shows its own alone. */
+/** The editor's values as a stored club and its season's row give them; a club holding no row shows its own alone. */
 export function valuesOf(team: FLTeamRecord, membership: FLTeamMembership | null): TeamValues {
   const { street, house_number, postcode, district, city } = team.address;
   return {
