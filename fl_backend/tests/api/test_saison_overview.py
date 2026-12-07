@@ -41,8 +41,8 @@ NEW_SCHOOL, PICKED_TEAM, DECIDED = ObjectId(OID.format(0x301)), ObjectId(OID.for
 CLASH_SPIELTAG = ObjectId(OID.format(0x400))
 
 # One fixture per kind, numbered so a failure names it.
-OVERDUE, DUE_TODAY, MOVED, UNPLAYED, REPORTED, PROPOSED, UNDATED, DECLINED, OPEN_SIDE = range(1, 10)
-CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, DUE_ASKED, SHORT_NOTICE = 10, 11, 12, 13, 14, 15, 16
+OVERDUE, MOVED, UNPLAYED, REPORTED, PROPOSED, UNDATED, DECLINED, OPEN_SIDE = range(1, 9)
+CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, SHORT_NOTICE = range(9, 15)
 
 # As `spiele` stores them: every name the Übersicht serves is joined from the rows seeded beside them.
 ORT = {"spielort_id": SPIELORT, "mietpreis": 40}
@@ -78,7 +78,6 @@ SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRI
 
 SPIELE = {
     OVERDUE: spiel(OVERDUE, "2026-03-20"),
-    DUE_TODAY: spiel(DUE_TODAY, "2026-03-22"),
     MOVED: spiel(MOVED, "2026-03-21"),
     UNPLAYED: spiel(UNPLAYED, "2026-03-10"),
     REPORTED: spiel(REPORTED, "2026-03-08", ergebnis="2:1", team1=_side(HOME, 2), team2=_side(AWAY, 1)),
@@ -92,13 +91,11 @@ SPIELE = {
     CALLED_OFF: spiel(CALLED_OFF, None, sonderereignis="ausgefallen"),
     OTHER_SAISONS: spiel(OTHER_SAISONS, None, saison_id=OTHER_SAISON),
     SCHIEDSRICHTER_OWED: spiel(SCHIEDSRICHTER_OWED, "2026-03-19"),
-    DUE_ASKED: spiel(DUE_ASKED, "2026-03-22", time="19:00:00"),
     SHORT_NOTICE: spiel(SHORT_NOTICE, "2026-03-17"),
 }
 
 ROWS = [
     team_row(SPIELE[OVERDUE], HOME, deadline="2026-03-14", asked_at="2026-03-10"),
-    team_row(SPIELE[DUE_TODAY], AWAY, deadline=TODAY, asked_at=None),
     # Minted for the day the fixture was set for before it moved: it speaks for an Ansetzung the fixture has left.
     team_row({**SPIELE[MOVED], "date": "2026-03-22"}, HOME, deadline="2026-03-14", asked_at="2026-03-10"),
     team_row(
@@ -124,8 +121,6 @@ ROWS = [
     documents.spielbestaetigung_document(SPIELE[OVERDUE], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-14", asked_at="2026-03-10"),
     # The referee alone still to answer, past the clubs' deadline: a referee answers until the kick-off, so nothing lapsed.
     documents.spielbestaetigung_document(SPIELE[SCHIEDSRICHTER_OWED], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-12", asked_at="2026-03-05"),
-    # Due the day it was asked, its club holding no confirmed seat until then.
-    team_row(SPIELE[DUE_ASKED], HOME, deadline=TODAY, asked_at=TODAY),
     # Asked yesterday inside the notice period, so due today.
     team_row(SPIELE[SHORT_NOTICE], HOME, deadline=TODAY, asked_at="2026-03-14"),
 ]
@@ -213,8 +208,6 @@ class TestEachKindLandsOnItsCard:
                 ("spielbestaetigung_overdue", OVERDUE),
                 ("spielbestaetigung_due", SHORT_NOTICE),
                 ("spielbestaetigung_due", SCHIEDSRICHTER_OWED),
-                ("spielbestaetigung_due", DUE_TODAY),
-                ("spielbestaetigung_due", DUE_ASKED),
             ],
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
@@ -243,7 +236,7 @@ class TestEachKindLandsOnItsCard:
         riedberg = rows[("bewerbung", "Riedberg")]
 
         assert (proposed["spielbestaetigung_id"], proposed["team_id"], proposed["vorschlag"]) == (
-            str(ROWS[3]["_id"]),
+            str(ROWS[2]["_id"]),
             str(AWAY),
             {"date": "2026-03-27", "time": "16:00:00"},
         )
@@ -263,7 +256,7 @@ class TestEachKindLandsOnItsCard:
                 },
                 # The clubs' deadline binds no referee, who answers until the kick-off: due by the fixture's day.
                 {
-                    "spielbestaetigung_id": str(ROWS[5]["_id"]),
+                    "spielbestaetigung_id": str(ROWS[4]["_id"]),
                     "party": schiedsrichter,
                     "name": "Anna Körner",
                     "asked_at": "2026-03-10",

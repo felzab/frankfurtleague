@@ -574,8 +574,6 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
         "$or": [
             build_discardable_filter(),
             {**open, "deadline": {"$lt": today}},
-            # Due today and asked today or never: `asked_at` stands in for the mint day no row stores.
-            {**open, "deadline": today, "asked_at": {"$in": [None, today]}},
             # Due today at short notice, whenever asked: listed only once lapsed, a match two days off first shows on its day.
             {**open, "deadline": today, "ansetzung.date": {"$lt": days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS)}},
         ],
