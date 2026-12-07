@@ -292,7 +292,7 @@ export function SaisonEditor({
             />
             {/* Left empty, the season's group draws stand. */}
             <TextField
-              label={WORDS.elfmeterschiessenWinPoints}
+              label={COPY.spielplan.siegElfmeterschiessen}
               name="rules.elfmeterschiessen_win_points"
               holds={2}
               kind="digits"

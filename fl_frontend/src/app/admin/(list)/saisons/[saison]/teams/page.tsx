@@ -150,6 +150,8 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         act: { verb: "create", object: TEAM },
         run: createTeam,
         rules: boxRulesOf(createTeam),
+        // No group filter beside it, which would hide a school that has no group.
+        leadsTo: `${ROUTES.adminTeams.path(saison)}?state=${FLTeamListState.outside}`,
         children: <TeamFields />,
       },
     ],

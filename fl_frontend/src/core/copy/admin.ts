@@ -12,11 +12,13 @@ import {
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
+  NIEDERLAGE,
   OWNER_TIER,
   REGISTRIERUNGEN,
   saisonNameBound,
   SCHIEDSRICHTER,
   searchLabel,
+  SIEG,
   spieleNamed,
   SPIELER,
   textOf,
@@ -45,8 +47,6 @@ const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
-const SIEG = "Sieg";
-const NIEDERLAGE = "Niederlage";
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -146,8 +146,6 @@ export const ADMIN_COPY = catalogue({
     winPoints: SIEG,
     drawPoints: "Unentschieden",
     lossPoints: NIEDERLAGE,
-    elfmeterschiessenWinPoints: `${SIEG} im ${COPY.spielplan.elfmeterschiessen}`,
-    elfmeterschiessenLossPoints: `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`,
     tiebreak: "Bei Punktgleichheit",
     tordifferenz: "Tordifferenz",
     direkterVergleich: "Direkter Vergleich",

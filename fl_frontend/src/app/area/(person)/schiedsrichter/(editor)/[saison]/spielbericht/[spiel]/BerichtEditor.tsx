@@ -197,7 +197,9 @@ export function BerichtEditor({
                       : null
                   }
                   outcome={outcome()}
-                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: SPIEL.elfmeterschiessenMissing } : {})}
+                  {...(phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
+                    ? { consequence: SPIEL.elfmeterschiessenMissing }
+                    : {})}
                 />
               )}
               {!noShow && <SectionRule />}

@@ -21,6 +21,7 @@ import {
   SCHIEDSRICHTER,
   searchLabel,
   seatsText,
+  SIEG,
   spieleNamed,
   SPIELER,
   spieltagName,
@@ -52,6 +53,7 @@ import type {
 } from "../generated/client/types";
 
 const infinitive = (verb: Verb): string => `${VERB[verb].charAt(0).toLowerCase()}${VERB[verb].slice(1)}`;
+const ELFMETERSCHIESSEN = "Elfmeterschießen";
 // A no-break space, so a narrow row never parts the mark.
 const AFTER_ELFMETERSCHIESSEN = "n.\u00A0E.";
 const SIGN_IN = "Anmeldung";
@@ -508,8 +510,9 @@ export const COPY = catalogue({
     scorers: "Torschützen",
     goal: "Tor",
     minute: "Minute",
-    elfmeterschiessen: "Elfmeterschießen",
-    /** Level goals without a shoot-out: a knockout match and the bracket after it wait, and a group match has no winner. */
+    elfmeterschiessen: ELFMETERSCHIESSEN,
+    siegElfmeterschiessen: `${SIEG} im ${ELFMETERSCHIESSEN}`,
+    /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     bySonderereignis: "Folgt aus dem Sonderereignis",

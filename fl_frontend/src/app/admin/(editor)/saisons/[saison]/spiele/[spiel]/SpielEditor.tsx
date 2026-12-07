@@ -373,7 +373,9 @@ export function SpielEditor({
                     [draft.tore1, draft.tore2],
                     elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
                   )}
-                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: COPY.spielplan.elfmeterschiessenMissing } : {})}
+                  {...(phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
+                    ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
+                    : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}

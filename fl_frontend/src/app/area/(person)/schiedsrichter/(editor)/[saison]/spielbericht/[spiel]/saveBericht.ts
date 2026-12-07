@@ -128,12 +128,8 @@ export const saveBericht = action({
   claim: "record",
   name: "saveBericht",
   input: SaveBericht,
-  paths: {
-    // The no-show's rule judges the whole block, so the backend names the block, which this form shows as the goals.
-    bericht: "changes.scorers",
-    "bericht.ergebnis_vorschlag.elfmeterschiessen.team1": "changes.elfmeterschiessen1",
-    "bericht.ergebnis_vorschlag.elfmeterschiessen.team2": "changes.elfmeterschiessen2",
-  },
+  // The no-show's rule judges the whole block, so the backend names the block, which this form shows as the goals.
+  paths: { bericht: "changes.scorers" },
   examples: {
     "changes.scorers.*.minute": AREA_COPY.schiedsrichter.spielbericht.minuteExample,
     "changes.cards.*.minute": AREA_COPY.schiedsrichter.spielbericht.minuteExample,

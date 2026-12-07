@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -35,6 +35,7 @@ const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
+const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
@@ -493,7 +494,7 @@ export const SERVER_COPY = catalogue({
         ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
-    /** The notice to every holder and the person named, one body for every reader, by what changed. */
+    /** The notice to every holder and the person named, by what changed. */
     grant: {
       subject: {
         granted: "Neuer Zugang zur Verwaltung",
@@ -827,8 +828,8 @@ export const SERVER_COPY = catalogue({
           `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
           ...(elfmeterschiessenInGruppenphase
             ? [
-                `${SIEGE_ELFMETERSCHIESSEN}: ${ADMIN_COPY.saison.elfmeterschiessenWinPoints}`,
-                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${ADMIN_COPY.saison.elfmeterschiessenLossPoints}`,
+                `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
+                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
               ]
             : []),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
