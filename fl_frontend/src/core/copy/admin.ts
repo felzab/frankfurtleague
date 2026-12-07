@@ -258,7 +258,6 @@ export const ADMIN_COPY = catalogue({
     outside: "Nicht eingetragen",
     /** Why an entry is locked: no club is left to enter. */
     allEntered: "Alle Teams eingetragen",
-    enterDescription: "Ein bekanntes Team oder eine neue Schule",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
