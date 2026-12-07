@@ -61,7 +61,8 @@ type Said = {
 /** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
 export type SaveQuestion = {
   subject: Copy;
-  consequence: Copy;
+  /** None where the subject says all there is. */
+  consequence?: Copy;
   facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
   /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;

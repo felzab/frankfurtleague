@@ -330,8 +330,9 @@ export const AufstellungenPutAufstellungBody = zod
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
- * `dry_run` is refused as the ban would be, and writes nothing.
+ * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It
+ * answers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same
+ * and writes nothing.
  * @summary Ban an email address
  */
 export const banListPostBanListEntryBodyBanReasonMin = 1;

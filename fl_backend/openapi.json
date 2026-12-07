@@ -2794,6 +2794,26 @@
         "title": "FLBanListRow",
         "type": "object"
       },
+      "FLBanListSeatTeam": {
+        "description": "A club whose requests go to the address, by the name its season row holds.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name"
+        ],
+        "title": "FLBanListSeatTeam",
+        "type": "object"
+      },
       "FLBewerbung": {
         "description": "One school's application to play one season, as stored.",
         "properties": {
@@ -7592,6 +7612,23 @@
           "ban_reason"
         ],
         "title": "FLPostBanListEntryPayload",
+        "type": "object"
+      },
+      "FLPostBanListEntryResponse": {
+        "description": "Each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "properties": {
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLBanListSeatTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "title": "FLPostBanListEntryResponse",
         "type": "object"
       },
       "FLPostBewerbungPayload": {
@@ -16897,7 +16934,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A\n`dry_run` is refused as the ban would be, and writes nothing.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It\nanswers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same\nand writes nothing.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -16924,7 +16961,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostBanListEntryResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {

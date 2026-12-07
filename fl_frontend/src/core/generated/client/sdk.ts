@@ -91,6 +91,7 @@ import type {
   FLPatchSpieltagPayload,
   FLPatchTeamSaisonPayload,
   FLPostBanListEntryPayload,
+  FLPostBanListEntryResponse,
   FLPostBewerbungPayload,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
@@ -649,16 +650,17 @@ export const getBanListPostBanListEntryUrl = (params?: BanListPostBanListEntryPa
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
- * `dry_run` is refused as the ban would be, and writes nothing.
+ * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It
+ * answers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same
+ * and writes nothing.
  * @summary Ban an email address
  */
 export const banListPostBanListEntry = async (
   fLPostBanListEntryPayload: FLPostBanListEntryPayload,
   params?: BanListPostBanListEntryParams,
   options?: Parameters<typeof adminKeyDryRunTransport>[1],
-): Promise<void> => {
-  return adminKeyDryRunTransport<void>(getBanListPostBanListEntryUrl(params), {
+): Promise<FLPostBanListEntryResponse> => {
+  return adminKeyDryRunTransport<FLPostBanListEntryResponse>(getBanListPostBanListEntryUrl(params), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),

@@ -1267,6 +1267,15 @@ export interface FLBanListResponse {
   ban_list: FLBanListRow[];
 }
 
+/**
+ * A club whose requests go to the address, by the name its season row holds.
+ */
+export interface FLBanListSeatTeam {
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export type FLBewerbungSeatState = (typeof FLBewerbungSeatState)[keyof typeof FLBewerbungSeatState];
 
 export const FLBewerbungSeatState = {
@@ -3566,6 +3575,13 @@ export interface FLPostBanListEntryPayload {
    */
   email: string;
   notify: boolean;
+}
+
+/**
+ * Each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.
+ */
+export interface FLPostBanListEntryResponse {
+  teams: FLBanListSeatTeam[];
 }
 
 /**

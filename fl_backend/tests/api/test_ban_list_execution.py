@@ -18,7 +18,15 @@ from tests.acts import acting_as
 from tests.bans import ban_through_the_route
 from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
-from tests.documents import address_change_document, rules_document, saison_document, spieler_document
+from tests.documents import (
+    address_change_document,
+    kontakte_document,
+    kontaktperson_document,
+    rules_document,
+    saison_document,
+    saison_team_document,
+    spieler_document,
+)
 from tests.erasure import erased
 from tests.handles import wired
 from tests.isolation import refused_code
@@ -137,6 +145,34 @@ class TestABanOfAnAdministratorsAddress:
             found = code, await database[Collection.BAN_LIST].count_documents({})
 
         assert found == (Code.BAN_LIST_ADMIN, 1)
+
+
+class TestTheClubsABanEndsTheRequestsOf:
+    async def test_the_dry_run_names_each_club_of_a_confirmed_seat_in_an_open_saison_once(self, mongo_replica_set_url: str):
+        """Left out, a ban silently ends a club's requests; named beyond these, it warns of a club the address is not mailed for."""
+
+        seat = kontaktperson_document("Zora", confirmed_at="2026-03-21", email=BANNED_RETYPED)
+        unconfirmed = kontaktperson_document("Zora", email=BANNED_RETYPED)
+        another = kontaktperson_document("Quilla", confirmed_at="2026-03-21", email=OTHER)
+        adler, biber, past, foreign = (ObjectId() for _ in range(4))
+
+        async with on_a_clean_list(mongo_replica_set_url) as (database, client):
+            await database[Collection.SAISONS].insert_many([saison_document("2025", "past"), saison_document("2027", "future")])
+            await database[Collection.SAISON_TEAMS].insert_many(
+                [
+                    saison_team_document(
+                        ACTIVE_SAISON_ID, adler, "Adler", "ADX", kontakte=kontakte_document(trainer=seat, ansprechperson=seat)
+                    ),
+                    saison_team_document("2027", adler, "Adler", "ADX", kontakte=kontakte_document(ansprechperson=seat)),
+                    saison_team_document(ACTIVE_SAISON_ID, biber, "Biber", "BIX", kontakte=kontakte_document(ansprechperson=unconfirmed)),
+                    saison_team_document("2025", past, "Dachs", "DAX", kontakte=kontakte_document(ansprechperson=seat)),
+                    saison_team_document(ACTIVE_SAISON_ID, foreign, "Falke", "FAX", kontakte=kontakte_document(ansprechperson=another)),
+                ]
+            )
+
+            report = await ban_through_the_route(database, client, email=BANNED, ban_reason=BAN_REASON, by=ADMIN, today=TODAY, dry_run=True)
+
+        assert [(team.team_id, team.name) for team in report.teams] == [(adler, "Adler")]
 
 
 class TestTheList:

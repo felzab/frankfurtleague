@@ -24,6 +24,7 @@ from app.api.spieler.schemas import (
 from app.api.spieler.services import (
     build_held_rollen_filter,
     build_kader_pipeline,
+    find_kader_nummer_refusal,
     find_kader_stufe_refusal,
     mark_shared_nummern,
 )
@@ -204,6 +205,7 @@ async def patch_spieler_saison(
                 rolle=spieler_data.rolle,
                 session=session,
             ),
+            find_kader_nummer_refusal(nummer=spieler_data.nummer, stored_nummer=row_raw.get("nummer")),
         )
 
         # A part left as stored is not written. The sum above judged both, on reads this transaction's writes conflict with.
