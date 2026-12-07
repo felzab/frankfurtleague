@@ -6,10 +6,12 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.services import build_incoming_filter
 from app.api.ban_list.crud import find_address_barred_refusal, read_ban_list
-from app.api.ban_list.schemas import FLBanListResponse, FLBanListRow, FLPostBanListEntryPayload
-from app.api.ban_list.services import compose_barred_until_saison_id, find_admin_refusal, find_no_saison_refusal
+from app.api.ban_list.schemas import FLBanListResponse, FLBanListRow, FLPostBanListEntryPayload, FLPostBanListEntryResponse
+from app.api.ban_list.services import compose_barred_until_saison_id, find_admin_refusal, find_no_saison_refusal, seat_teams
 from app.api.grants.crud import pull_the_list_to_judge, read_grants
 from app.api.grants.guard import ADMIN_TIER
+from app.api.identity.crud import roles_of
+from app.api.identity.lookup import SubjectLookup
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.crud import pull_governing_saison_id
@@ -49,7 +51,6 @@ async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FL
 
 @router.post(
     "",
-    status_code=status.HTTP_204_NO_CONTENT,
     summary="Ban an email address",
     openapi_extra=SAFE_WHEN,
 )
@@ -60,21 +61,23 @@ async def post_ban_list_entry(
     grants_collection: GrantsCollection,
     address_changes_collection: AddressChangeReadCollection,
     outbox_collection: OutboxCollection,
+    records: SubjectLookup,
     db: DBClient,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
     dry_run: DryRun = False,
-) -> None:
+) -> FLPostBanListEntryResponse:
     """Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
 
-    The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
-    `dry_run` is refused as the ban would be, and writes nothing.
+    The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It
+    answers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same
+    and writes nothing.
     """
 
     address = str(ban_list_data.email)
 
-    async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> str:
+    async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> tuple[str, FLPostBanListEntryResponse]:
         # Through the session: a season read outside it counts a ban one season short against a list the rollover swept.
         running_saison_id = await pull_governing_saison_id(saisons_collection=saisons_collection, session=session)
         refuse(find_no_saison_refusal(running_saison_id=running_saison_id))
@@ -90,18 +93,21 @@ async def post_ban_list_entry(
             await find_address_barred_refusal(ban_list_collection=ban_list_collection, address=address, session=session),
         )
 
+        # The sign-in's own judgement of who holds a seat, so a warning never names a club the address is not mailed for.
+        report = FLPostBanListEntryResponse(teams=seat_teams((await roles_of(address, records, session=session)).seats))
+
         # `str` past the refusal: the composer refuses the spelling `None` would take rather than
         # storing a bound off it.
-        return str(running_saison_id)
+        return str(running_saison_id), report
 
     if dry_run:
-        await judge(await read_grants(grants_collection=grants_collection, session=session), session)
-        return
+        _, report = await judge(await read_grants(grants_collection=grants_collection, session=session), session)
+        return report
 
-    async def judge_and_ban(session: AsyncClientSession) -> None:
+    async def judge_and_ban(session: AsyncClientSession) -> FLPostBanListEntryResponse:
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
-        running_saison_id = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
+        running_saison_id, report = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
         barred_until_saison_id = compose_barred_until_saison_id(running_saison_id=running_saison_id)
 
         document: dict[str, Any] = {
@@ -129,7 +135,9 @@ async def post_ban_list_entry(
                 now=germany_now,
             )
 
-    await transact(db, judge_and_ban)
+        return report
+
+    return await transact(db, judge_and_ban)
 
 
 @router.delete(
