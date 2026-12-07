@@ -36,15 +36,15 @@ const PAGE: FLTeamPageResponse = {
     austritt_type: null,
     statistik: {
       count_cancelled_spiele: 0,
-      count_played_spiele: 3,
+      count_played_spiele: 4,
       siege: 0,
-      unentschieden: 0,
+      unentschieden: 1,
       siege_elfmeterschiessen: 1,
       niederlagen_elfmeterschiessen: 1,
       niederlagen: 1,
-      tore_scored: 2,
-      tore_conceded: 3,
-      punkte: 3,
+      tore_scored: 3,
+      tore_conceded: 4,
+      punkte: 4,
     },
   },
   spiele: [],
@@ -62,7 +62,7 @@ const { default: TeamPage } = await import("./page");
 
 // The harm: a match a shoot-out decided missing from a club's record, which then counts fewer matches than it played.
 describe("the club page's record", () => {
-  it("counts a shoot-out won and one lost as drawn", async () => {
+  it("counts a draw, a shoot-out won and one lost as drawn", async () => {
     const page = await drawnOnServer(
       underNext(
         <TeamPage
@@ -73,6 +73,6 @@ describe("the club page's record", () => {
       ),
     );
 
-    expect([...page.querySelectorAll("dd")].map((line) => line.textContent)).toContain("0-2-1");
+    expect([...page.querySelectorAll("dd")].map((line) => line.textContent)).toContain("0-3-1");
   });
 });
