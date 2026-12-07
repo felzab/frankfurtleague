@@ -55,8 +55,6 @@ export const saveTeam = action({
 
     const { team, membership } = read;
     const { schulform, website_url, trikot_farbe, gruppe, ...text } = changes;
-    // The backend saves a club without a row alone, so a group or colour typed before the row went would be dropped in silence.
-    if (membership === null && (gruppe !== undefined || trikot_farbe !== undefined)) return { ok: false, reason: COPY.shared.failure.stale };
     const { name, shorthand, full_name, description, street, house_number, postcode, district, city } = {
       ...valuesOf(team, membership),
       ...text,
