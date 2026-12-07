@@ -236,19 +236,6 @@ class TestTheOneSave:
 
         assert (team["name"], rows, answer.version) == ("Cronberg neu", 0, team["version"])
 
-    async def test_a_null_gruppe_leaves_a_row_entered_since_as_it_stands(self, mongo_replica_set_url: str):
-        """The editor opened before the entry, whose row at count 0 stales nothing: written, its two nulls would clear the entry's choices."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            opened = (await editor(database, CRONBERG)).version
-            await enter(database, CRONBERG)
-            await save_the_team(
-                database, team_id=CRONBERG, saison_id=SAISON_ID, name="Cronberg neu", gruppe=None, trikot_farbe=None, version=opened
-            )
-            row = await the_row(database, Collection.SAISON_TEAMS, {"team_id": CRONBERG})
-
-        assert (row["name"], row["gruppe"], row["trikot_farbe"]) == ("Cronberg neu", "A", "rot")
-
 
 class TestTheRetirement:
     async def test_a_team_in_a_running_saison_stays_in_the_league(self, mongo_replica_set_url: str):

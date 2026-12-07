@@ -21797,7 +21797,7 @@
         ]
       },
       "patch": {
-        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nWhere `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season\nrefuses a change to either, and any other judges the two as an entry does.",
+        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nWhere the club holds no row of the season, neither group nor colour is written; a `past` season refuses a change to\neither, and any other judges the two as an entry does.",
         "operationId": "teams_patch_team_saison",
         "parameters": [
           {

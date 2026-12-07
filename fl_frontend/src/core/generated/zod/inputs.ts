@@ -2737,8 +2737,8 @@ export const TeamsGetTeamSaisonAdminParams = zod.object({
 /**
  * Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
  *
- * Where `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season
- * refuses a change to either, and any other judges the two as an entry does.
+ * Where the club holds no row of the season, neither group nor colour is written; a `past` season refuses a change to
+ * either, and any other judges the two as an entry does.
  * @summary Save the team editor: the club and its row of the season, in one transaction
  */
 export const teamsPatchTeamSaisonPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
