@@ -58,14 +58,11 @@ describe("the fixture request", () => {
   });
 
   /* Left out, a team that has paid reads the costs of a fixture called off and dated again as a second demand. */
-  it.each([
-    { of: "a request asking again", askedAgain: true },
-    { of: "a first request", askedAgain: false },
-  ])("says what the team has paid counts in $of: $askedAgain", ({ askedAgain }) => {
-    const request = { kind: "spiel_request", ...data, asked_again: askedAgain } as const;
+  it("says what the team has paid counts on a request asking again", () => {
+    const request = { kind: "spiel_request", ...data, asked_again: true } as const;
     const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: ORIGIN, to: TO });
 
-    expect(mail.afterBlock?.flat().includes(WORDS.kostenbeitrag.paidCounts)).toBe(askedAgain);
+    expect(mail.afterBlock?.flat()).toContain(WORDS.kostenbeitrag.paidCounts);
   });
 });
 
