@@ -450,9 +450,10 @@ describe("the focus once a dialog's act is done", () => {
   });
 });
 
-// The harm: a ban of a club's contact person asks the passkey with the club never named, or can never be confirmed.
+// The harm: a ban of a club's contact person asks the passkey with the club never named, or can never be confirmed, or
+// the club stands named beside another address.
 describe("a touched act its dry run holds back", () => {
-  it("shows what it would set off and asks no passkey, which the next press of the same button does", async () => {
+  it("shows what it would set off until an input changes and asks no passkey, which the next press of the same button does", async () => {
     passkey.prompt.mockReset().mockResolvedValue({ data: null, error: null });
     const asked = COPY.shared.failure.stale;
     const run = vi.fn(async (formData: FormData, dryRun?: boolean): Promise<ActionAnswer> =>
@@ -478,13 +479,20 @@ describe("a touched act its dry run holds back", () => {
     await createThroughTheDialog();
     const dialog = screen.getByRole("dialog");
     await within(dialog).findByText(asked);
+    const confirm = within(dialog).getByRole("button", { name: COPY.shared.withObject(NAME, "create") });
+
+    // Asked afresh about the changed input, the earlier question's token gone with it.
+    await userEvent.type(within(dialog).getByRole("textbox", { name: INPUT }), "!");
+    expect(within(dialog).queryByText(asked)).toBeNull();
+    await userEvent.click(confirm);
+    await within(dialog).findByText(asked);
     expect(passkey.prompt).not.toHaveBeenCalled();
 
-    await userEvent.click(within(dialog).getByRole("button", { name: COPY.shared.withObject(NAME, "create") }));
+    await userEvent.click(confirm);
     await waitFor(() => expect(passkey.prompt).toHaveBeenCalledOnce());
     expect(screen.queryByRole("dialog")).toBeNull();
-    // Its dry run twice, then the write itself.
-    await waitFor(() => expect(run.mock.calls.map(([, dryRun]) => dryRun)).toStrictEqual([true, true, undefined]));
+    // Its dry run three times, then the write itself.
+    await waitFor(() => expect(run.mock.calls.map(([, dryRun]) => dryRun)).toStrictEqual([true, true, true, undefined]));
   });
 });
 

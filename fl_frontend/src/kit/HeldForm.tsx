@@ -10,7 +10,7 @@ import type { BoxRule, BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
 import type { ComponentProps, SyntheticEvent } from "react";
 
-/** React Aria's `Form` types neither a capture handler nor `noValidate`, and hands the DOM what it is spread. */
+/** React Aria's `Form` types no `onChange`, capture handler or `noValidate`, and hands the DOM what it is spread. */
 const FORM_ATTRIBUTES = {
   // The browser's own check would stop a press before hydration in silence on a control it cannot show, so `onSubmit` asks for it.
   noValidate: true,
@@ -79,6 +79,7 @@ export function HeldForm({
   rules,
   required,
   onBlock,
+  onEdit,
   children,
   ...form
 }: Omit<ComponentProps<typeof Form>, "action" | "onSubmit" | "validationErrors" | "validationBehavior" | "onInvalid"> & {
@@ -93,8 +94,11 @@ export function HeldForm({
   required?: readonly string[];
   /** The browser's pass held the press back, which a status line points at the boxes for. */
   onBlock?: () => void;
+  /** An input of the form changed, at each keystroke. */
+  onEdit?: () => void;
 }) {
   const element = useObjectRef(ref);
+  const attributes = { ...FORM_ATTRIBUTES, onChange: onEdit };
   // One object while the rules and the needed boxes stand, so a form's own render renders no field again for them.
   const needed = required?.join(" ") ?? "";
   const held = useMemo<Held>(() => ({ rules, required: new Set(needed.split(" ").filter(Boolean)) }), [rules, needed]);
@@ -123,7 +127,7 @@ export function HeldForm({
   return (
     <Form
       {...form}
-      {...FORM_ATTRIBUTES}
+      {...attributes}
       ref={element}
       validationErrors={standing}
       onInvalid={() => {
