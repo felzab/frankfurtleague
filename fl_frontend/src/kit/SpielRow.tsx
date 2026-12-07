@@ -82,7 +82,8 @@ export const spielSubgrid = tv({ base: "col-span-full grid grid-cols-subgrid" })
  */
 const forms = tv({
   slots: {
-    line: `${spielSubgrid()} min-h-14 grid-rows-[1.5rem_1rem] content-center items-center gap-x-3 px-4 text-sm @max-2xl:hidden`,
+    // A set height, since Chromium leaves a subgrid's rows at the top of a least height, uncentred.
+    line: `${spielSubgrid()} h-14 grid-rows-[1.5rem_1rem] content-center items-center gap-x-3 px-4 text-sm @max-2xl:hidden`,
     card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[1.25rem_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
   },
 });
