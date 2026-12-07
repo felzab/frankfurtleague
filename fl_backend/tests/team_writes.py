@@ -1,4 +1,4 @@
-"""The team editor's writes as a test drives them: its one save, a seat's write and its block, a club's exit, replacement, creation and entry."""
+"""The team editor's writes as a test drives them: its one save, a seat's write and block, a club's exit, replacement, creation and entry."""
 
 import secrets
 from collections.abc import Mapping
@@ -49,15 +49,15 @@ async def save_the_team(
     saisons_collection: Any = None,
     **changes: Any,
 ) -> Any:
-    """The editor's save on the club and its row as stored, with `changes` over them, on the count the editor would hold."""
+    """The editor's save on the club and its row, if it holds one, as stored, with `changes` over them, on the count the editor would hold."""
 
     team = await database[Collection.TEAMS].find_one({"_id": team_id})
-    row = await database[Collection.SAISON_TEAMS].find_one({"team_id": team_id, "saison_id": saison_id})
-    assert team is not None and row is not None, "the seed holds no club or no row to save"
+    assert team is not None, "the seed holds no club to save"
+    row = await database[Collection.SAISON_TEAMS].find_one({"team_id": team_id, "saison_id": saison_id}) or {}
 
     body = {
         **{field: team[field] for field in TEAM_FIELDS},
-        "gruppe": row["gruppe"],
+        "gruppe": row.get("gruppe"),
         "trikot_farbe": row.get("trikot_farbe"),
         "version": team.get("version", 0) + row.get("version", 0),
         **changes,

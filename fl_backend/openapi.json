@@ -7487,7 +7487,14 @@
             "type": "string"
           },
           "gruppe": {
-            "$ref": "#/components/schemas/FLGruppenNames"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLGruppenNames"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "maxLength": 60,
@@ -21676,7 +21683,7 @@
         ]
       },
       "patch": {
-        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's.",
+        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.",
         "operationId": "teams_patch_team_saison",
         "parameters": [
           {

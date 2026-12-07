@@ -2736,7 +2736,7 @@ export const TeamsGetTeamSaisonAdminParams = zod.object({
  * Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
  *
  * A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
- * are judged as an entry's.
+ * are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
  * @summary Save the team editor: the club and its row of the season, in one transaction
  */
 export const teamsPatchTeamSaisonPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2795,7 +2795,7 @@ export const TeamsPatchTeamSaisonBody = zod
       .min(teamsPatchTeamSaisonBodyFullNameMin)
       .max(teamsPatchTeamSaisonBodyFullNameMax)
       .regex(teamsPatchTeamSaisonBodyFullNameRegExp),
-    gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
+    gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]),
     name: zod.string().min(teamsPatchTeamSaisonBodyNameMin).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
     schulform: zod.union([
       zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
