@@ -314,7 +314,7 @@ type FLSpielQuelle = Annotated[FLSpielQuelleGruppe | FLSpielQuelleSpiel, Field(d
 
 # No `sieger`: a stored one could contradict the counts.
 class FLSpielElfmeterschiessen(BaseModel):
-    """The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won."""
+    """The penalty shoot-out that settled a level fixture: the side with more goals in it won."""
 
     team1: int = Field(ge=0)
     team2: int = Field(ge=0)
@@ -492,7 +492,7 @@ class FLPatchSpielDataPayload(BasePayload):
     team2_quelle: FLSpielQuelle | None
 
     # Required too, since the `$set` overwrites a field the request omits; the handler discards it unless the goals are
-    # level.
+    # level and the fixture is a knockout's or its season's group phase plays shoot-outs.
     elfmeterschiessen: FLSpielElfmeterschiessenPayload | None
 
     date: CustomOptionalDateString

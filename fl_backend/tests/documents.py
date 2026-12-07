@@ -94,6 +94,7 @@ _RULES: Final[Mapping[str, Any]] = {
     "win_points": 3,
     "draw_points": 1,
     "loss_points": 0,
+    "elfmeterschiessen_win_points": None,
     "qualifiers_per_gruppe": 2,
     "number_of_gruppen": 4,
     "teams_per_gruppe": 4,

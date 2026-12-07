@@ -44,6 +44,7 @@ FROZEN_CASES: tuple[tuple[str, dict[str, Any]], ...] = (
     ("win_points", {"win_points": 2}),
     ("draw_points", {"draw_points": 0}),
     ("loss_points", {"loss_points": 1}),
+    ("elfmeterschiessen_win_points", {"elfmeterschiessen_win_points": 2}),
     ("qualifiers_per_gruppe", {"qualifiers_per_gruppe": 1}),
     ("tiebreak_order", {"tiebreak_order": "direkter_vergleich"}),
 )
@@ -154,6 +155,20 @@ class TestEachRefusalNamesItsBound:
                 id="a loss is worth at most a draw",
             ),
             pytest.param(
+                {"proposed": rules(win_points=3, draw_points=1, elfmeterschiessen_win_points=4)},
+                Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
+                ("rules", "elfmeterschiessen_win_points"),
+                {"min": 1, "max": 3},
+                id="a shoot-out won is worth at most a win",
+            ),
+            pytest.param(
+                {"proposed": rules(win_points=3, draw_points=1, elfmeterschiessen_win_points=0)},
+                Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
+                ("rules", "elfmeterschiessen_win_points"),
+                {"min": 1, "max": 3},
+                id="a shoot-out won is worth at least a draw",
+            ),
+            pytest.param(
                 {"stored": rules(max_kader_size=18), "proposed": rules(max_kader_size=10), "largest_kader": 12},
                 Code.RULES_KADER_BELOW_USE,
                 ("rules", "max_kader_size"),
@@ -200,9 +215,9 @@ class TestEveryBoxAtFaultIsNamedOnce:
                 id="independent boxes, each named",
             ),
             pytest.param(
-                {"proposed": rules(win_points=1, draw_points=3, loss_points=5)},
+                {"proposed": rules(win_points=1, draw_points=3, loss_points=5, elfmeterschiessen_win_points=2)},
                 [("rules", "draw_points")],
-                id="the loss waits on the draw its bound reads",
+                id="the loss and the shoot-out wait on the draw their bounds read",
             ),
             pytest.param(
                 {

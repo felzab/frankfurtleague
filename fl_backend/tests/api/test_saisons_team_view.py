@@ -5,7 +5,7 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.public_router import get_team, get_teams
+from app.api.saisons.public_router import get_tabelle, get_team, get_teams
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
@@ -51,8 +51,9 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     maxim, nadja = pupil("Maxim"), pupil("Nadja")
 
     async def seed(database: AsyncDatabase) -> None:
+        rules = documents.rules_document(elfmeterschiessen_win_points=2)
         await database[Collection.SAISONS].insert_many(
-            [documents.saison_document(SAISON, "active"), documents.saison_document(EARLIER, "past")]
+            [documents.saison_document(SAISON, "active", rules=rules), documents.saison_document(EARLIER, "past")]
         )
         await database[Collection.TEAMS].insert_many([documents.team_document(oid, name, name[:3].upper()) for name, oid in TEAMS.items()])
         await database[Collection.SAISON_TEAMS].insert_many(
@@ -94,3 +95,12 @@ async def test_the_team_page_holds_its_own_row_spiele_and_kader(seeded_url: str)
     assert (response.team.name, response.standing.id, response.standing.platz) == ("Delta", TEAMS["Delta"], 2)
     assert [(match.spiel_nr, match.spieltag_position, match.count_spieltage_in_phase) for match in response.spiele] == [(2, 2, 1), (3, 2, 1)]
     assert [row.first_name for row in response.kader] == ["Nadja"]
+    assert response.elfmeterschiessen_in_gruppenphase is True
+
+
+@pytest.mark.db
+async def test_the_tabelle_says_whether_its_saison_plays_elfmeterschiessen_in_the_gruppenphase(seeded_url: str):
+    served = wired(get_tabelle, shared_client(seeded_url)[DATABASE_NAME])
+    tabellen = [await get_tabelle(saison_id=saison_id, **served) for saison_id in (SAISON, EARLIER)]
+
+    assert [tabelle.elfmeterschiessen_in_gruppenphase for tabelle in tabellen] == [True, False]

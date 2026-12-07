@@ -13,7 +13,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_activation_refusal, find_saison_span_refusal, has_started
 from app.api.spielberichte.services import find_cancelled_refusal, find_not_played_refusal
 from app.api.spiele.schemas import FLSpiel, is_unplayed
-from app.api.spiele.services import find_ergebnis_before_start_refusal, find_spiel_date_refusal
+from app.api.spiele.services import find_ergebnis_before_start_refusal, find_missing_elfmeterschiessen_refusal, find_spiel_date_refusal
 from app.api.spieltage.services import find_spieltag_order_refusal, find_spieltag_span_refusal
 from app.api.teams.services import find_austritt_refusal
 from app.core import clock
@@ -159,12 +159,14 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                 what,
             )
         spans = {row["_id"]: row for row in seeded.spieltage}
+        rules = FLSaisonRules.model_validate(saison["rules"])
         started = has_started(start_date=saison["start_date"], today=league.today)
         for spiel in seeded.spiele:
             what = f"{label}, match {spiel['spiel_nr']}"
             span = spans[spiel["spieltag_id"]]
             judge(find_spiel_date_refusal(date=spiel["date"], spieltag_start=span["start"], spieltag_end=span["end"]), what)
             judge(find_ergebnis_before_start_refusal(drawn(spiel), FLSpiel.model_validate(spiel), started=started), what)
+            judge(find_missing_elfmeterschiessen_refusal(FLSpiel.model_validate(spiel), rules), what)
         for row in seeded.rows:
             if row["austritt"] is not None:
                 judge(find_austritt_refusal(start_date=saison["start_date"], started=started), f"{label}, {row['name']}'s exit")

@@ -51,6 +51,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   },
   saison_status: "active",
   saison_begun: true,
+  elfmeterschiessen_in_gruppenphase: false,
   schiedsrichter: [],
   spielbericht: null,
   spielbestaetigungen: [],

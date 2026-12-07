@@ -15,6 +15,8 @@ const STATISTIK = {
   count_played_spiele: 3,
   siege: 1,
   unentschieden: 1,
+  siege_elfmeterschiessen: 0,
+  niederlagen_elfmeterschiessen: 0,
   niederlagen: 1,
   tore_scored: 4,
   tore_conceded: 4,
@@ -47,7 +49,7 @@ doubleNextRequest();
 const { default: TabellePage } = await import("./page");
 
 async function landed(gruppen: FLTabelleResponse["gruppen"]) {
-  tabelle = { gruppen, qualifiers_per_gruppe: 2 };
+  tabelle = { gruppen, qualifiers_per_gruppe: 2, elfmeterschiessen_in_gruppenphase: false };
   return drawnOnServer(
     underNext(
       <TabellePage

@@ -449,7 +449,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
 
 
 class TestTheStateRefusalIsReachedThroughTheRoute:
-    """That `find_state_refusal` is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
+    """That each state refusal is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
 
     async def test_tore_on_a_spiel_that_awards_nothing_are_refused(self, mongo_replica_set_url: str):
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
@@ -463,6 +463,18 @@ class TestTheStateRefusalIsReachedThroughTheRoute:
         assert refused.value.error_code == Code.STATE_ERGEBNIS_ON_A_NON_EVENT
         # The whole save is taken back, so the event does not land without the refusal that judges it.
         assert spiele[VIERTELFINALE_NR]["sonderereignis"] is None
+
+    async def test_a_level_gruppe_ergebnis_without_its_elfmeterschiessen_is_refused(self, mongo_replica_set_url: str):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, client):
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.elfmeterschiessen_win_points": 2}})
+            before = await spiele_now(database)
+            spiel_data = await payload_for(database, HELD, team1=side(ALPHA, 1), team2=side(GAMMA, 1))
+
+            outcome = await outcome_of(call_patch(database, client, HELD, spiel_data))
+            after = await spiele_now(database)
+
+        assert outcome == Code.PAYLOAD_REFUSED
+        assert after[HELD_NR] == before[HELD_NR]
 
 
 class TestASonderereignisOverAStoredErgebnisIsSaved:

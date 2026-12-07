@@ -2255,7 +2255,7 @@ export interface FLKaderResponse {
 }
 
 /**
- * The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won.
+ * The penalty shoot-out that settled a level fixture: the side with more goals in it won.
  */
 export interface FLSpielElfmeterschiessen {
   /** @minimum 0 */
@@ -3332,6 +3332,7 @@ export interface FLSaisonRules {
   allowed_stufen: FLSpielerStufe[];
   /** @minimum 0 */
   draw_points: number;
+  elfmeterschiessen_win_points: number | null;
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
   /** @minimum 0 */
   loss_points: number;
@@ -4557,6 +4558,7 @@ export interface FLSpielberichtSpiel {
 export interface FLSpielberichtSchiedsrichterResponse {
   bericht: FLSpielberichtBericht | null;
   completed: boolean;
+  elfmeterschiessen_in_gruppenphase: boolean;
   kader: FLSpielberichtKader;
   named: FLSpielberichtSpieler[];
   reportable: boolean;
@@ -4741,6 +4743,7 @@ export interface FLSpielbestaetigungViewAnsetzung {
 export interface FLSpieleAdminSingleResponse {
   aufstellung_marks: FLSpielEditorAufstellungMarks;
   aufstellungen: FLSpielEditorAufstellungen;
+  elfmeterschiessen_in_gruppenphase: boolean;
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -5063,9 +5066,13 @@ export interface FLTeamStatistik {
   /** @minimum 0 */
   niederlagen: number;
   /** @minimum 0 */
+  niederlagen_elfmeterschiessen: number;
+  /** @minimum 0 */
   punkte: number;
   /** @minimum 0 */
   siege: number;
+  /** @minimum 0 */
+  siege_elfmeterschiessen: number;
   /** @minimum 0 */
   tore_conceded: number;
   /** @minimum 0 */
@@ -5093,8 +5100,11 @@ export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
 
 /**
  * One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
+ *
+ * `elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.
  */
 export interface FLTabelleResponse {
+  elfmeterschiessen_in_gruppenphase: boolean;
   gruppen: FLTabelle;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
@@ -5305,9 +5315,11 @@ export interface FLTeamPageTeam {
  *
  * `standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the
  * draw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the
- * pupil's consent does not publish them.
+ * pupil's consent does not publish them. `elfmeterschiessen_in_gruppenphase` is true where the season decides a level
+ * group match by a shoot-out.
  */
 export interface FLTeamPageResponse {
+  elfmeterschiessen_in_gruppenphase: boolean;
   kader: FLSpielerPublic[];
   spiele: FLTeamPageSpiel[];
   standing: FLTabelleRow | null;

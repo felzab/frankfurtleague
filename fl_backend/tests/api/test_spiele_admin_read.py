@@ -177,8 +177,9 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         # Finished, the one status that closes the editor, so the served status is this row's and no default's; a later
         # season stored ahead of it, so a status read off whichever season comes first shows.
+        rules = documents.rules_document(elfmeterschiessen_win_points=2)
         await database[Collection.SAISONS].insert_many(
-            [documents.saison_document(LATER_SAISON_ID, "future"), documents.saison_document(SAISON_ID, "past")]
+            [documents.saison_document(LATER_SAISON_ID, "future"), documents.saison_document(SAISON_ID, "past", rules=rules)]
         )
         await database[Collection.SPIELE].insert_one(spiel_document())
         spiele = other_spiele()
@@ -217,6 +218,7 @@ async def test_the_admin_key_gets_the_spiel_with_the_mietpreis_and_the_payment(s
     assert (spiel["team1"]["name"], spiel["team2"]["name"]) == ("Alpha", "Beta")
     # The season's status, read off the fixture's own season, which closes the editor once past.
     assert response.json()["saison_status"] == "past"
+    assert response.json()["elfmeterschiessen_in_gruppenphase"] is True
 
 
 @pytest.mark.db

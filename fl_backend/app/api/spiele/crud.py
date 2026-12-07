@@ -56,6 +56,7 @@ from app.api.spiele.services import (
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
     find_ergebnis_removal_refusal,
+    find_missing_elfmeterschiessen_refusal,
     find_retired_bookings,
     find_schiedsrichter_to_anchor,
     find_slot_claims,
@@ -679,6 +680,7 @@ async def _judge_spiel_save(
     )
     refuse_faults(
         find_state_refusal(payload),
+        find_missing_elfmeterschiessen_refusal(patched, rules),
         find_eligibility_refusal(spiel_id, payload, saison, membership),
         None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, spieltag_end=span.end),
         bookings,

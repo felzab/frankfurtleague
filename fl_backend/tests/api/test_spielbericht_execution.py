@@ -436,9 +436,11 @@ class TestTheReads:
             await put(database, client, bericht())
             played = await form_read(database, client)
             await move_to_tomorrow(database)
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.elfmeterschiessen_win_points": 2}})
             form = await form_read(database, client)
 
         assert (played.reportable, form.reportable) == (True, False)
+        assert (played.elfmeterschiessen_in_gruppenphase, form.elfmeterschiessen_in_gruppenphase) == (False, True)
         assert (form.kader.team1, form.kader.team2) == ([], [])
         assert form.bericht is not None
         assert sorted((spieler.spieler_id, spieler.last_name) for spieler in form.named) == [(LINA, "Krause"), (MIA, "Westphal")]

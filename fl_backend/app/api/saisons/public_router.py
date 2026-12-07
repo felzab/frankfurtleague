@@ -395,7 +395,11 @@ async def get_tabelle(
         teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
     )
 
-    return FLTabelleResponse(gruppen=tabelle, qualifiers_per_gruppe=saison.rules.qualifiers_per_gruppe)
+    return FLTabelleResponse(
+        gruppen=tabelle,
+        qualifiers_per_gruppe=saison.rules.qualifiers_per_gruppe,
+        elfmeterschiessen_in_gruppenphase=saison.rules.elfmeterschiessen_win_points is not None,
+    )
 
 
 async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list[FLSaisonTeamEntry]:
@@ -479,6 +483,7 @@ async def get_team(
         {
             "team": FLTeamPageTeam.model_validate(team_raw[0]),
             "standing": standing,
+            "elfmeterschiessen_in_gruppenphase": saison.rules.elfmeterschiessen_win_points is not None,
             "spiele": [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in spiele_raw],
             "kader": FLSpielerListAdapter.validate_python(kader_raw),
         }

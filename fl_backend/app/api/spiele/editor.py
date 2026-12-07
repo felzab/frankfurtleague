@@ -170,6 +170,8 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     # `has_started` on the season's start, as the save judges it: before it the save takes no result, so the editor
     # locks the result's fields.
     saison_begun: bool
+    # Whether the season decides a level group match by a shoot-out, which its save then takes and asks for.
+    elfmeterschiessen_in_gruppenphase: bool
     # Every live venue and referee, and the fixture's own where it has retired, so a booking stays named.
     spielorte: list[FLSpielEditorSpielort]
     schiedsrichter: list[FLSpielEditorSchiedsrichter]
@@ -366,7 +368,11 @@ async def read_spiel_editor(
     # The rest named by the fixture alone, so read beside one another.
     saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, spielbestaetigungen_raw, (aufstellungen, marks) = await concurrently(
         # Read as the save's judgement reads it, so the editor opens read-only on exactly the season the write refuses.
-        pull_one_from_db(collection=saisons_collection, db_filter={"_id": spiel.saison_id}, projection=["status", "start_date"]),
+        pull_one_from_db(
+            collection=saisons_collection,
+            db_filter={"_id": spiel.saison_id},
+            projection=["status", "start_date", "rules.elfmeterschiessen_win_points"],
+        ),
         pull_many_from_db(
             collection=spielorte_collection,
             db_filter=_offered(booked_spielort),
@@ -417,6 +423,7 @@ async def read_spiel_editor(
         spiel=spiel,
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
+        elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["elfmeterschiessen_win_points"] is not None,
         spielorte=[FLSpielEditorSpielort.model_validate(row) for row in spielorte_raw],
         schiedsrichter=[
             FLSpielEditorSchiedsrichter.model_validate({**row, "confirmed": is_confirmed(row.get("einwilligung"))})

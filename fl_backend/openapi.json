@@ -8901,6 +8901,18 @@
             "title": "Draw Points",
             "type": "integer"
           },
+          "elfmeterschiessen_win_points": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elfmeterschiessen Win Points"
+          },
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
           },
@@ -8950,6 +8962,7 @@
           "win_points",
           "draw_points",
           "loss_points",
+          "elfmeterschiessen_win_points",
           "qualifiers_per_gruppe",
           "number_of_gruppen",
           "teams_per_gruppe",
@@ -10357,7 +10370,7 @@
         "type": "object"
       },
       "FLSpielElfmeterschiessen": {
-        "description": "The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won.",
+        "description": "The penalty shoot-out that settled a level fixture: the side with more goals in it won.",
         "properties": {
           "team1": {
             "minimum": 0.0,
@@ -11809,6 +11822,10 @@
             "title": "Completed",
             "type": "boolean"
           },
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "kader": {
             "$ref": "#/components/schemas/FLSpielberichtKader"
           },
@@ -11853,7 +11870,8 @@
           "sides_changed",
           "version",
           "completed",
-          "reportable"
+          "reportable",
+          "elfmeterschiessen_in_gruppenphase"
         ],
         "title": "FLSpielberichtSchiedsrichterResponse",
         "type": "object"
@@ -12829,6 +12847,10 @@
           "aufstellungen": {
             "$ref": "#/components/schemas/FLSpielEditorAufstellungen"
           },
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -12889,6 +12911,7 @@
           "spiel",
           "saison_status",
           "saison_begun",
+          "elfmeterschiessen_in_gruppenphase",
           "spielorte",
           "schiedsrichter",
           "teams",
@@ -14326,8 +14349,12 @@
         "type": "object"
       },
       "FLTabelleResponse": {
-        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.",
+        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.\n\n`elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.",
         "properties": {
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "gruppen": {
             "$ref": "#/components/schemas/FLTabelle"
           },
@@ -14339,7 +14366,8 @@
         },
         "required": [
           "gruppen",
-          "qualifiers_per_gruppe"
+          "qualifiers_per_gruppe",
+          "elfmeterschiessen_in_gruppenphase"
         ],
         "title": "FLTabelleResponse",
         "type": "object"
@@ -14646,8 +14674,12 @@
         "type": "object"
       },
       "FLTeamPageResponse": {
-        "description": "One club's page in one season: the club, its row of the Tabelle, its matches and its squad.\n\n`standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the\ndraw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the\npupil's consent does not publish them.",
+        "description": "One club's page in one season: the club, its row of the Tabelle, its matches and its squad.\n\n`standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the\ndraw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the\npupil's consent does not publish them. `elfmeterschiessen_in_gruppenphase` is true where the season decides a level\ngroup match by a shoot-out.",
         "properties": {
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "kader": {
             "items": {
               "$ref": "#/components/schemas/FLSpielerPublic"
@@ -14679,6 +14711,7 @@
         "required": [
           "team",
           "standing",
+          "elfmeterschiessen_in_gruppenphase",
           "spiele",
           "kader"
         ],
@@ -15639,6 +15672,12 @@
             "title": "Niederlagen",
             "type": "integer"
           },
+          "niederlagen_elfmeterschiessen": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Niederlagen Elfmeterschiessen",
+            "type": "integer"
+          },
           "punkte": {
             "default": 0,
             "minimum": 0.0,
@@ -15649,6 +15688,12 @@
             "default": 0,
             "minimum": 0.0,
             "title": "Siege",
+            "type": "integer"
+          },
+          "siege_elfmeterschiessen": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Siege Elfmeterschiessen",
             "type": "integer"
           },
           "tore_conceded": {
@@ -15675,6 +15720,8 @@
           "siege",
           "niederlagen",
           "unentschieden",
+          "siege_elfmeterschiessen",
+          "niederlagen_elfmeterschiessen",
           "tore_scored",
           "tore_conceded",
           "punkte",
