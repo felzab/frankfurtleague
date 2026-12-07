@@ -226,6 +226,9 @@ class FLTeamStatistik(BaseReadModel):
     siege: int = Field(default=0, ge=0)
     niederlagen: int = Field(default=0, ge=0)
     unentschieden: int = Field(default=0, ge=0)
+    # A level match its season decided by a shoot-out, counted here and never as an `unentschieden`.
+    siege_elfmeterschiessen: int = Field(default=0, ge=0)
+    niederlagen_elfmeterschiessen: int = Field(default=0, ge=0)
     tore_scored: int = Field(default=0, ge=0)
     tore_conceded: int = Field(default=0, ge=0)
     punkte: int = Field(default=0, ge=0)
@@ -299,10 +302,14 @@ type FLTabelle = Mapping[FLGruppenNames, list[FLTabelleRow]]
 
 
 class FLTabelleResponse(BaseReadModel):
-    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance."""
+    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
+
+    `elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.
+    """
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)
+    elfmeterschiessen_in_gruppenphase: bool
 
 
 class FLSaisonTeamEntry(BaseReadModel):

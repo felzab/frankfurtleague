@@ -1359,6 +1359,8 @@ export const saisonsPatchSaisonBodyRulesAllowedStufenMin = 1;
 
 export const saisonsPatchSaisonBodyRulesDrawPointsMin = 0;
 
+export const saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin = 0;
+
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin = 0;
 
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisVerliererToreMin = 0;
@@ -1409,6 +1411,7 @@ export const SaisonsPatchSaisonBody = zod.object({
   rules: zod.object({
     allowed_stufen: zod.array(zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"])).min(saisonsPatchSaisonBodyRulesAllowedStufenMin),
     draw_points: zod.int().min(saisonsPatchSaisonBodyRulesDrawPointsMin),
+    elfmeterschiessen_win_points: zod.union([zod.int().min(saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin), zod.null()]),
     forfeit_ergebnis: zod
       .object({
         sieger_tore: zod.int().min(saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin),
@@ -2228,7 +2231,7 @@ export const SpielePatchSpielBody = zod.object({
                 team1: zod.int().min(spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam1Min),
                 team2: zod.int().min(spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam2Min),
               })
-              .describe("The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won."),
+              .describe("The penalty shoot-out that settled a level fixture: the side with more goals in it won."),
             zod.null(),
           ]),
           voided_ergebnis: zod.union([zod.string().regex(spielePatchSpielBodyVoidedErgebnisseItemVoidedErgebnisOneRegExp), zod.null()]),

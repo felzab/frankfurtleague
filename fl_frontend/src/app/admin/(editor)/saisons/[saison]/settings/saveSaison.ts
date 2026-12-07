@@ -76,6 +76,7 @@ function payloadOf(saison: FLSaisonAdmin, changes: Changes): Omit<FLPatchSaisonP
       win_points: either(changes["rules.win_points"], stored.win_points),
       draw_points: either(changes["rules.draw_points"], stored.draw_points),
       loss_points: either(changes["rules.loss_points"], stored.loss_points),
+      elfmeterschiessen_win_points: stored.elfmeterschiessen_win_points,
       tiebreak_order: either(changes["rules.tiebreak_order"], stored.tiebreak_order),
       number_of_gruppen: either(changes["rules.number_of_gruppen"], stored.number_of_gruppen),
       teams_per_gruppe: either(changes["rules.teams_per_gruppe"], stored.teams_per_gruppe),

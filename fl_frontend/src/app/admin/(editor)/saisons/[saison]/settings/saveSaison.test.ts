@@ -15,6 +15,7 @@ const STORED: FLSaisonAdmin = {
     win_points: 3,
     draw_points: 1,
     loss_points: 0,
+    elfmeterschiessen_win_points: 2,
     tiebreak_order: "tordifferenz",
     number_of_gruppen: 4,
     teams_per_gruppe: 4,

@@ -45,6 +45,7 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   sides_changed: ["team1"],
   completed: false,
   reportable: true,
+  elfmeterschiessen_in_gruppenphase: false,
   version: 3,
 };
 

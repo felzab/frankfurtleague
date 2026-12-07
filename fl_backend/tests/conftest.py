@@ -144,6 +144,8 @@ def statistik() -> PayloadFactory:
             "siege": 2,
             "niederlagen": 1,
             "unentschieden": 0,
+            "siege_elfmeterschiessen": 0,
+            "niederlagen_elfmeterschiessen": 0,
             "tore_scored": 7,
             "tore_conceded": 4,
             "punkte": 6,
