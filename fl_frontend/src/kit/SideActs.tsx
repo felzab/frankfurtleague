@@ -27,7 +27,7 @@ export type SideAct = {
   onPress: () => void;
 };
 
-const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
+export const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
   locked === undefined
     ? { kind: "action", label, ...(tone === undefined ? {} : { tone }), onAction: onPress }
     : { kind: "locked", label, reason: locked };
