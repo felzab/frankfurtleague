@@ -527,7 +527,7 @@ export const SERVER_COPY = catalogue({
         },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
-      /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) GDPR). */
+      /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
       instruction: "Die Daten, die du in der Verwaltung siehst, nutzt du nur für die Aufgaben der Liga und nach ihren Weisungen.",
       warn: `Stimmt das nicht, melde dich sofort bei der ${ownerTier}.`,
       button: "Zur Verwaltung",

@@ -75,9 +75,9 @@ next:
   touch, so its refusal stands on a field while the input does, and its dry run answers 204 beside
   the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): nothing is written
   yet for it to answer, and the caller sends the write on a pass. A dry run whose report the person
-  confirms before the touch answers that report instead, as the ban's names the clubs whose requests
-  the ban ends. A touched write with no typed input, such as a removal or a re-send, takes no dry
-  run, since its refusal has no field to stand on and no input to keep.
+  confirms before the touch answers that report instead, as the ban's names the clubs whose contact
+  person the address is. A touched write with no typed input, such as a removal or a re-send, takes
+  no dry run, since its refusal has no field to stand on and no input to keep.
 
 The shared models are in `fl_backend/app/shared/schemas/responses.py`.
 

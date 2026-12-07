@@ -81,8 +81,7 @@ TEAMS = {ADLER: "Adler", BIEBER: "Bieber", CRONBERG: "Cronberg", DORNBUSCH: "Dor
 
 RULES = FLSaisonRules.model_validate(documents.rules_document())
 
-# A season whose level group matches go to a shoot-out.
-SHOOT_OUT_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 2})
+ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 2})
 
 # A forfeit is composed from the season's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
 # 3:0 would satisfy the one and fail the other.
@@ -260,7 +259,7 @@ class TestApplyingThePayload:
         ("rules", "kept"),
         [
             pytest.param(RULES, None, id="a season whose group draw stands"),
-            pytest.param(SHOOT_OUT_RULES, (4, 3), id="a season deciding one by a shoot-out"),
+            pytest.param(ELFMETERSCHIESSEN_RULES, (4, 3), id="a season deciding one by a shoot-out"),
         ],
     )
     def test_a_gruppe_spiel_keeps_an_elfmeterschiessen_where_its_saison_plays_them(
@@ -1298,17 +1297,17 @@ class TestALevelGruppeErgebnisNeedsItsElfmeterschiessen:
         return [fault.path for fault in find_missing_elfmeterschiessen_refusal(patched, rules)]
 
     def test_a_missing_one_is_refused_on_both_boxes(self, saison):
-        assert self.refused_on(saison, 1, SHOOT_OUT_RULES) == [("elfmeterschiessen", "team1"), ("elfmeterschiessen", "team2")]
+        assert self.refused_on(saison, 1, ELFMETERSCHIESSEN_RULES) == [("elfmeterschiessen", "team1"), ("elfmeterschiessen", "team2")]
 
     @pytest.mark.parametrize(
         ("nr", "rules", "overrides"),
         [
             pytest.param(1, RULES, {}, id="a season whose group draw stands"),
-            pytest.param(1, SHOOT_OUT_RULES, {"sonderereignis": "abgebrochen"}, id="abandoned before any shoot-out"),
-            pytest.param(1, SHOOT_OUT_RULES, {"elfmeterschiessen": {"team1": 4, "team2": 3}}, id="holding its shoot-out"),
-            pytest.param(1, SHOOT_OUT_RULES, {"team1": team(ADLER, "Adler", tore=2)}, id="decided by its goals"),
-            pytest.param(1, SHOOT_OUT_RULES, {"team1": team(ADLER, "Adler"), "team2": team(BIEBER, "Bieber")}, id="not yet played"),
-            pytest.param(29, SHOOT_OUT_RULES, {}, id="a knockout fixture"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"sonderereignis": "abgebrochen"}, id="abandoned before any shoot-out"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"elfmeterschiessen": {"team1": 4, "team2": 3}}, id="holding its shoot-out"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler", tore=2)}, id="decided by its goals"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler"), "team2": team(BIEBER, "Bieber")}, id="not yet played"),
+            pytest.param(29, ELFMETERSCHIESSEN_RULES, {}, id="a knockout fixture"),
         ],
     )
     def test_every_other_fixture_passes(self, saison, nr: int, rules: FLSaisonRules, overrides: dict[str, Any]):

@@ -81,7 +81,6 @@ export function SpielEditor({
   preview: Copy;
   record: EditorRecord<SpielValues>;
   phase: FLSaisonPhase;
-  /** The season decides a level group match by a shoot-out, which the save then asks for. */
   elfmeterschiessenInGruppenphase: boolean;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;

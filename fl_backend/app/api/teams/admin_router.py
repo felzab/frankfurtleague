@@ -511,8 +511,8 @@ async def patch_team_saison(
 ) -> FLVersionResponse:
     """Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
 
-    A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
-    are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
+    Where `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season
+    refuses a change to either, and any other judges the two as an entry does.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}

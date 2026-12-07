@@ -48,7 +48,6 @@ class BerichtContext(NamedTuple):
     # Every squad row of the two clubs in the season, ausgetragen ones too, each joined to its pupil's names.
     kader: Sequence[Mapping[str, Any]]
     saison_status: str
-    # Whether the season's group phase decides a level match by a shoot-out.
     elfmeterschiessen_in_gruppenphase: bool
 
 

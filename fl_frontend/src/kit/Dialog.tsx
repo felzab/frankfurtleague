@@ -324,8 +324,7 @@ type Opening<T extends Tone> =
 
 /**
  * One act done where its record shows, in a centred dialog, a touched act's passing dry run closing it before the
- * touch, since its modal makes the page inert and a password manager draws its prompt in the page. An act the server
- * holds back for a question stays, showing it, and its next press confirms it.
+ * touch, since its modal makes the page inert and a password manager draws its prompt in the page.
  */
 export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening<T>) {
   const { act, trigger, open, touch, run, transition, ...form } = props;

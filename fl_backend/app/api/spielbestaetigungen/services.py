@@ -643,8 +643,7 @@ def deadline_of(*, date: str, today: str) -> str:
     return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
-# The agreement's two due days of a team's Kostenbeitrag: counted back from match day, and on from the day the team was
-# asked where that day had passed. Its notice period is seven days too, under a clause of its own.
+# The league's contract sets both, the first in another clause than `SPIELBESTAETIGUNG_DEADLINE_DAYS`, seven days too.
 KOSTENBEITRAG_DUE_DAYS: Final = 7
 KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
 

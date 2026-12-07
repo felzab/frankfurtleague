@@ -43,7 +43,7 @@ export function admitsElfmeterschiessen(
   if (saisonPhase === "gruppenphase" && !inGruppenphase) return false;
 
   // A no-show's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
-  // kept shoot-out would advance the club that never appeared.
+  // kept shoot-out would credit the club that never appeared.
   if (isNoShow(sonderereignis)) return false;
 
   const tore1 = team1?.tore ?? null;
@@ -51,10 +51,7 @@ export function admitsElfmeterschiessen(
   return tore1 !== null && tore2 !== null && tore1 === tore2;
 }
 
-/**
- * Whether the write refuses a match that takes a shoot-out without one, as it does in the group, where no event such as
- * an abandonment ended the match before it; a knockout match may wait for its own.
- */
+/** Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment ended it. */
 export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase, sonderereignis: FLSonderereignis | null): boolean =>
   saisonPhase === "gruppenphase" && sonderereignis === null;
 

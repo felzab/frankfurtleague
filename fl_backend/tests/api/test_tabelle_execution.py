@@ -177,7 +177,7 @@ class TestEachBranchOfTheCountingRule:
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
 
-SHOOT_OUT_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 3})
+ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 3})
 
 
 class TestALevelGruppeSpielFollowsItsSaison:
@@ -188,20 +188,20 @@ class TestALevelGruppeSpielFollowsItsSaison:
         [
             pytest.param(RULES, {"team1": 3, "team2": 4}, ("unentschieden", 2), ("unentschieden", 2), id="a season whose group draw stands"),
             pytest.param(
-                SHOOT_OUT_RULES,
+                ELFMETERSCHIESSEN_RULES,
                 {"team1": 3, "team2": 4},
                 ("niederlagen_elfmeterschiessen", 2),
                 ("siege_elfmeterschiessen", 3),
                 id="won by the second side",
             ),
             pytest.param(
-                SHOOT_OUT_RULES,
+                ELFMETERSCHIESSEN_RULES,
                 {"team1": 4, "team2": 3},
                 ("siege_elfmeterschiessen", 3),
                 ("niederlagen_elfmeterschiessen", 2),
                 id="won by the first side",
             ),
-            pytest.param(SHOOT_OUT_RULES, None, ("unentschieden", 2), ("unentschieden", 2), id="abandoned before its shoot-out"),
+            pytest.param(ELFMETERSCHIESSEN_RULES, None, ("unentschieden", 2), ("unentschieden", 2), id="abandoned before its shoot-out"),
         ],
     )
     def test_each_side_counts_it_once_for_its_punkte(

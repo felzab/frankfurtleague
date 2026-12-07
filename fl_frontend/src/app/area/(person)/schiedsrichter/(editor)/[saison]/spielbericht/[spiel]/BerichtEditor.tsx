@@ -71,7 +71,6 @@ export function BerichtEditor({
   record: EditorRecord<BerichtValues, number | null>;
   save: (sent: EditorSave<BerichtValues, number | null>) => Promise<ActionAnswer<number>>;
   phase: FLSaisonPhase;
-  /** The season decides a level group match by a shoot-out, which the report then needs. */
   elfmeterschiessenInGruppenphase: boolean;
   sides: Readonly<Record<FLSpielSide, Side>>;
   /** Each side's pupils to pick from, its squad's and any a stored row names beside them, each by number and name. */

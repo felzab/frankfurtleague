@@ -243,9 +243,8 @@ def find_rules_refusal(
 ) -> tuple[FieldFault, ...]:
     """Every box these rules must be refused on, or none, asked once `find_shape_refusal` has passed them."""
 
-    # Each box's rule is asked whatever another found, save a bound read off a box another fault refuses, which would
-    # name a figure the repair moves: the qualifiers' bound is the teams per group, the loss's and the shoot-out's the
-    # draw's points.
+    # A bound read off a box another fault refuses would name a figure the repair moves, so the qualifiers wait on the
+    # capacity, the loss and the shoot-out on the draw.
     capacity = None if stored is None else _capacity_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe)
     draw = _draw_refusal(proposed)
 

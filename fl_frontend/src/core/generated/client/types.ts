@@ -5100,8 +5100,6 @@ export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
 
 /**
  * One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
- *
- * `elfmeterschiessen_in_gruppenphase` is true where the season decides a level group match by a shoot-out.
  */
 export interface FLTabelleResponse {
   elfmeterschiessen_in_gruppenphase: boolean;
@@ -5315,8 +5313,7 @@ export interface FLTeamPageTeam {
  *
  * `standing` is null for a club no group of the Tabelle lists, one that left the league; `spiele` are in the order the
  * draw numbered them, each with its matchday's `position`; the squad is the base tier's, names withheld where the
- * pupil's consent does not publish them. `elfmeterschiessen_in_gruppenphase` is true where the season decides a level
- * group match by a shoot-out.
+ * pupil's consent does not publish them.
  */
 export interface FLTeamPageResponse {
   elfmeterschiessen_in_gruppenphase: boolean;

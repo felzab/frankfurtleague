@@ -11,8 +11,8 @@ from app.api.teams.services import counted_tore, decided_elfmeterschiessen, offe
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
-# How much enumeration the bracket's advance will pay for inside the write transaction it holds open.
-# Counted in combinations of endings: eight open fixtures, or six in a season whose group phase plays shoot-outs.
+# How many combinations of endings the bracket's advance walks inside the write transaction it holds open: those of
+# eight open fixtures, or of six where the group phase plays shoot-outs.
 CERTAINTY_WALK_LIMIT = 4**8
 
 

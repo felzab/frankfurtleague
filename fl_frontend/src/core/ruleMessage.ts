@@ -70,7 +70,7 @@ const PATTERNED = {
   trikot_farbe_taken: taken,
   team_name_taken: taken,
   kader_rolle_taken: taken,
-  // The reserve keeper's 99 is taken too, and only a refused number shows the phrase.
+  // The phrase leaves out the reserve keeper's 99, which the write accepts too.
   kader_nummer_outside_range: between,
   spiel_double_booked: taken,
   address_change_taken: taken,

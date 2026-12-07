@@ -170,7 +170,6 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     # `has_started` on the season's start, as the save judges it: before it the save takes no result, so the editor
     # locks the result's fields.
     saison_begun: bool
-    # Whether the season decides a level group match by a shoot-out, which its save then takes and asks for.
     elfmeterschiessen_in_gruppenphase: bool
     # Every live venue and referee, and the fixture's own where it has retired, so a booking stays named.
     spielorte: list[FLSpielEditorSpielort]

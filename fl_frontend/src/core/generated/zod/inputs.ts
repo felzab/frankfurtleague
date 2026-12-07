@@ -330,9 +330,7 @@ export const AufstellungenPutAufstellungBody = zod
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It
- * answers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same
- * and writes nothing.
+ * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.
  * @summary Ban an email address
  */
 export const banListPostBanListEntryBodyBanReasonMin = 1;
@@ -2739,8 +2737,8 @@ export const TeamsGetTeamSaisonAdminParams = zod.object({
 /**
  * Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
  *
- * A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
- * are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
+ * Where `gruppe` is null or the club holds no row of the season, neither group nor colour is written; a `past` season
+ * refuses a change to either, and any other judges the two as an entry does.
  * @summary Save the team editor: the club and its row of the season, in one transaction
  */
 export const teamsPatchTeamSaisonPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

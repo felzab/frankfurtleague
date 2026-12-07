@@ -13,9 +13,7 @@ const RECORD_JOIN = "-";
 /** The first count's colour a win's, the last one's a loss's, and every count between them a draw's. */
 const hueOf = (index: number, { length }: Counts) => (index === 0 ? "text-success" : index === length - 1 ? "text-danger" : "text-warn");
 
-/**
- * A club's won, drawn and lost counts, „3-1-0“, each in its own colour, the hyphens between them in the text's.
- */
+/** A club's counts, „3-1-0“, each in its result's colour, the hyphens between them in the text's. */
 export function RecordFigures({ counts }: { counts: Counts }) {
   return counts.map((count, index) => (
     // A count's place is its identity: the counts are fixed in number and order.
