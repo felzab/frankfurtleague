@@ -304,7 +304,8 @@ question: may this caller see a value that legitimately does?** Neither the mode
 functions can settle it, both judging a document and never a caller. The guard on the router decides
 who may make a read at all, and the response model decides what that read serves. Which tier is
 served which field is therefore the response models' to decide: a base-tier fixture read is served
-neither money figure, though the document holds both.
+neither money figure, though the document holds both. A club learns its half of each from the mail
+asking it to confirm the fixture, where the fee reads as open while no referee is booked.
 
 ---
 
@@ -318,9 +319,12 @@ and never stored, so no later feature can come to depend on a flag.
   at that count and `rules_shape_after_spielplan` holds the shape to the fixtures drawn from it, so
   only a stored row no current write produces holds the gap. Refusing it on the rules patch would
   latch such a season shut, its dates included. The matchday editor names both counts.
-- **Two players of one squad wearing the same number.** A number is worn rather than assigned, and a
-  squad fields several keepers wearing 1. The two squad reads a team's representative is served
-  report it, comparing the number as typed, because `07` is a printed shirt and not `7`.
+- **Two players of one squad wearing the same number.** The contract gives out each number from 1 to
+  30 once a squad, 1 being the playing keeper's, and 99 to the reserve keeper. A save bringing any
+  other number is refused (`kader_nummer_outside_range`), while a second use of one is only
+  reported, since two players trading numbers are saved one after the other. The two squad reads a
+  team's representative is served report it, comparing the number as typed, because `07` is a
+  printed shirt and not `7`.
 - **A bracket slot the resolution filled with a club that later left.** `eligibility_disqualified`
   judges a side a request fields; a slot no request touched is reported as a fault, since only a
   person chooses between a forfeit and a replacement.
@@ -347,8 +351,9 @@ and never stored, so no later feature can come to depend on a flag.
   one-way activation a precondition for recording a match already played, so both windows that
   destroy a draw judge the recorded count and the status apart.
 - **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
-  score awarded or the match replayed, and this competition names no rule between them; the editor
-  warns that a decided score counts for the table.
+  score awarded or the match replayed, and the disciplinary committee decides between them by its
+  „Spielwertung“, which no write can judge; the editor warns that a decided score counts for the
+  table.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists

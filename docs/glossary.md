@@ -220,7 +220,8 @@ newest `Spielbestätigung` row asking them about it.\
 
 **Is:** `answer.vorschlag`, the date and hour a club's decline proposes instead of the Ansetzung;
 and, as a row's state, what a club still to answer sees while the other club's decline proposes a
-date. The state never means this club proposed anything, and a proposal moves nothing.\
+date. The state never means this club proposed anything, and a proposal moves nothing: one the
+league turns down leaves the date standing, which counts as settled, „Termin bleibt“ on screen.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungState` and
 `:: FLSpielbestaetigungAppointment`.
 
@@ -430,6 +431,14 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielSchiedsrichterFieldPayload`;
 `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichter`.\
 **See:** [`domain.md`](domain.md#what-is-stored-and-what-is-computed).
+
+### `Kostenbeitrag`
+
+**Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
+its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
+stores it.\
+**In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
+`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`.
 
 ### `saison_teams` · `saison_spieler`
 
