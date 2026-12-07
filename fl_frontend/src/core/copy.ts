@@ -116,6 +116,8 @@ export type Verb = keyof typeof VERB;
 export const K_O_RUNDE = "K.-o.-Runde";
 export const GRUPPE = (gruppe: string) => `Gruppe ${gruppe}`;
 
+export const SIEG = "Sieg";
+export const NIEDERLAGE = "Niederlage";
 export const DATE_OPEN = "Termin offen";
 export const SPIELER = "Spieler";
 export const SCHIEDSRICHTER = "Schiedsrichter";
