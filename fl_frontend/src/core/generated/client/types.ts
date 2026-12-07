@@ -513,6 +513,7 @@ export const FLAction = {
   spielbestaetigunganswered: "spielbestaetigung.answered",
   spielberichtsaved: "spielbericht.saved",
   aufstellungsaved: "aufstellung.saved",
+  teamcreated: "team.created",
   teamentered: "team.entered",
   teamchanged: "team.changed",
   teamretired: "team.retired",

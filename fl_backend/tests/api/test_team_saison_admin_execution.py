@@ -25,7 +25,7 @@ from tests.documents import (
 from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
-from tests.team_writes import enter_the_team, save_the_team
+from tests.team_writes import create_the_team, enter_the_team, save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -236,6 +236,28 @@ class TestTheRetirement:
             )
 
         assert (code, retired_on) == (Code.RETIRE_BLOCKED, None)
+
+
+class TestTheCreation:
+    async def test_a_created_team_stands_in_no_saison(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as database:
+            await create_the_team(database, team_fields(name="Eschborn", shorthand="ESC"))
+            founded = await the_row(database, Collection.TEAMS, {"shorthand": "ESC"})
+            rows = await database[Collection.SAISON_TEAMS].count_documents({"team_id": founded["_id"]})
+            act = await the_row(database, Collection.ACTION_LOG, {"action": "team.created"})
+
+        assert (founded["name"], founded["inactive_since"], founded["version"], rows) == ("Eschborn", None, 0, 0)
+        # The Protokoll's one word for which club was created.
+        assert act["label"] == "Eschborn"
+
+    async def test_a_taken_shorthand_is_refused_on_its_box(self, mongo_replica_set_url: str):
+        """A retired club's among them, which the unique index would answer with no field."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            with pytest.raises(APIError) as refused:
+                await create_the_team(database, team_fields(name="Eschborn", shorthand="DOR"))
+
+        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.DUPLICATE_KEY, (("shorthand",),))
 
 
 class TestTheEntry:

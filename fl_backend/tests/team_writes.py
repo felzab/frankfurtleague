@@ -1,4 +1,4 @@
-"""The team editor's writes as a test drives them: its one save, a seat's write and its block, a club's exit, replacement and entry."""
+"""The team editor's writes as a test drives them: its one save, a seat's write and its block, a club's exit, replacement, creation and entry."""
 
 import secrets
 from collections.abc import Mapping
@@ -12,6 +12,7 @@ from app.api.bewerbungen.services import compose_einwilligung
 from app.api.teams.admin_router import (
     KONTAKT_WRITE_FIELDS,
     patch_team_saison,
+    post_team,
     post_team_entry,
     put_austritt,
     put_kontakt_seat,
@@ -25,6 +26,7 @@ from app.api.teams.schemas import (
     FLKontaktSeatResponse,
     FLPatchTeamSaisonPayload,
     FLPostTeamEntryPayload,
+    FLPostTeamPayload,
     FLReplaceSaisonTeamPayload,
 )
 from app.core import clock
@@ -200,6 +202,12 @@ async def replace_the_team(
         today=today,
         germany_now=clock.german_instant(today, "12:00:00"),
     )
+
+
+async def create_the_team(database: AsyncDatabase, team: Mapping[str, Any]) -> None:
+    """`POST /teams` of `team`, as the create dialog sends it."""
+
+    await post_team(team_data=FLPostTeamPayload.model_validate(dict(team)), **wired(post_team, database), db=database.client)
 
 
 async def enter_the_team(

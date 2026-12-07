@@ -98,6 +98,7 @@ import type {
   FLPostSchiedsrichterResponse,
   FLPostSpielortPayload,
   FLPostTeamEntryPayload,
+  FLPostTeamPayload,
   FLReferencesPayload,
   FLReferencesResponse,
   FLRegistrierungAdmitPayload,
@@ -2893,6 +2894,25 @@ export const teamsGetTeamsAdmin = async (
   return adminKeyTransport<FLTeamsAdminListResponse>(getTeamsGetTeamsAdminUrl(params), {
     ...options,
     method: "GET",
+  });
+};
+
+export const getTeamsPostTeamUrl = () => {
+  return `/api/teams`;
+};
+
+/**
+ * Create a club of the league, entered into no season.
+ *
+ * A `shorthand` another club holds, a retired one included, is refused.
+ * @summary Create a team
+ */
+export const teamsPostTeam = async (fLPostTeamPayload: FLPostTeamPayload, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostTeamUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLPostTeamPayload),
   });
 };
 

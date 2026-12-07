@@ -2594,6 +2594,63 @@ export const SpieltagePatchSpieltagBody = zod.object({
 });
 
 /**
+ * Create a club of the league, entered into no season.
+ *
+ * A `shorthand` another club holds, a retired one included, is refused.
+ * @summary Create a team
+ */
+export const teamsPostTeamBodyAddressCityMin = 1;
+export const teamsPostTeamBodyAddressCityMax = 80;
+
+export const teamsPostTeamBodyAddressDistrictMax = 80;
+
+export const teamsPostTeamBodyAddressHouseNumberMax = 16;
+
+export const teamsPostTeamBodyAddressHouseNumberRegExp = new RegExp("^([0-9\\-abcABC]+)?$");
+export const teamsPostTeamBodyAddressPostcodeMin = 5;
+export const teamsPostTeamBodyAddressPostcodeMax = 5;
+
+export const teamsPostTeamBodyAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const teamsPostTeamBodyAddressStreetMin = 1;
+export const teamsPostTeamBodyAddressStreetMax = 120;
+
+export const teamsPostTeamBodyDescriptionMax = 4096;
+
+export const teamsPostTeamBodyFullNameMin = 1;
+export const teamsPostTeamBodyFullNameMax = 120;
+
+export const teamsPostTeamBodyFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPostTeamBodyNameMin = 1;
+export const teamsPostTeamBodyNameMax = 60;
+
+export const teamsPostTeamBodyNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPostTeamBodyShorthandRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
+export const teamsPostTeamBodyWebsiteUrlOneMax = 300;
+
+export const TeamsPostTeamBody = zod.object({
+  address: zod.object({
+    city: zod.string().min(teamsPostTeamBodyAddressCityMin).max(teamsPostTeamBodyAddressCityMax),
+    district: zod.string().max(teamsPostTeamBodyAddressDistrictMax),
+    house_number: zod.string().max(teamsPostTeamBodyAddressHouseNumberMax).regex(teamsPostTeamBodyAddressHouseNumberRegExp),
+    postcode: zod
+      .string()
+      .min(teamsPostTeamBodyAddressPostcodeMin)
+      .max(teamsPostTeamBodyAddressPostcodeMax)
+      .regex(teamsPostTeamBodyAddressPostcodeRegExp),
+    street: zod.string().min(teamsPostTeamBodyAddressStreetMin).max(teamsPostTeamBodyAddressStreetMax),
+  }),
+  description: zod.string().max(teamsPostTeamBodyDescriptionMax),
+  full_name: zod.string().min(teamsPostTeamBodyFullNameMin).max(teamsPostTeamBodyFullNameMax).regex(teamsPostTeamBodyFullNameRegExp),
+  name: zod.string().min(teamsPostTeamBodyNameMin).max(teamsPostTeamBodyNameMax).regex(teamsPostTeamBodyNameRegExp),
+  schulform: zod.union([
+    zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+    zod.null(),
+  ]),
+  shorthand: zod.string().regex(teamsPostTeamBodyShorthandRegExp),
+  website_url: zod.union([zod.string().max(teamsPostTeamBodyWebsiteUrlOneMax), zod.null()]),
+});
+
+/**
  * Enter a club into a `future` season in a group and a colour, founding it first where it is new.
  *
  * A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.

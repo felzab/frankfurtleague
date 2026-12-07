@@ -991,6 +991,7 @@
           "spielbestaetigung.answered",
           "spielbericht.saved",
           "aufstellung.saved",
+          "team.created",
           "team.entered",
           "team.changed",
           "team.retired",
@@ -21523,6 +21524,38 @@
           }
         ],
         "summary": "One season's Teams list and what its create dialog offers",
+        "tags": [
+          "teams"
+        ]
+      },
+      "post": {
+        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, a retired one included, is refused.",
+        "operationId": "teams_post_team",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLPostTeamPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Create a team",
         "tags": [
           "teams"
         ]

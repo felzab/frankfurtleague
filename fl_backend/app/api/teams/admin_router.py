@@ -45,6 +45,7 @@ from app.api.teams.crud import (
     find_taken_name_refusal,
     find_taken_shorthand_refusal,
     find_taken_trikot_farbe_refusal,
+    found_a_team,
     pull_a_team_to_enter,
     refuse_a_gruppe_move,
     write_the_team,
@@ -57,6 +58,7 @@ from app.api.teams.schemas import (
     FLKontaktSeatResponse,
     FLPatchTeamSaisonPayload,
     FLPostTeamEntryPayload,
+    FLPostTeamPayload,
     FLReplaceSaisonTeamPayload,
     FLTeamEntryOffer,
     FLTeamEntryTeam,
@@ -368,6 +370,27 @@ async def get_team_saison_admin(
         retire_blocked_by=saison_blocking_retirement(held_saisons),
         link=link,
     )
+
+
+@router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="Create a team")
+async def post_team(
+    team_data: FLPostTeamPayload,
+    teams_collection: TeamsCollection,
+    db: DBClient,
+) -> None:
+    """Create a club of the league, entered into no season.
+
+    A `shorthand` another club holds, a retired one included, is refused.
+    """
+
+    async def create_the_team(session: AsyncClientSession) -> None:
+        refuse_faults(
+            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session)
+        )
+        team_id = await found_a_team(teams_collection=teams_collection, team=team_data.model_dump(mode="json"), session=session)
+        await record_act(collection=teams_collection, action="team.created", record_id=team_id, label=team_data.name, session=session)
+
+    await transact(db, create_the_team)
 
 
 @router.post(
