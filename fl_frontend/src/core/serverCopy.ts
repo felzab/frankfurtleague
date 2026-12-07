@@ -33,6 +33,8 @@ const PLATZ = "Platz";
 const TEAM = "Team";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
+const SIEGE_ELFMETERSCHIESSEN = "SE";
+const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 const SPIELBETRIEB = "Spielbetrieb";
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
@@ -800,14 +802,12 @@ export const SERVER_COPY = catalogue({
       team: TEAM,
       spiele: SPIELE_SHORT,
       siege: "S",
-      siegeElfmeterschiessen: "SE",
-      niederlagenElfmeterschiessen: "NE",
+      siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
+      niederlagenElfmeterschiessen: NIEDERLAGEN_ELFMETERSCHIESSEN,
       unentschieden: "U",
       niederlagen: "N",
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
-      /** The same for the four counts of a season scoring a shoot-out apart from a draw. */
-      recordElfmeterschiessen: "S-SE-NE-N",
       differenz: DIFFERENZ,
       punkte: "Pkt.",
       nummer: "Nr.",
@@ -818,15 +818,25 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      /** A key to the standing's marks, one short line each: each mark, then what it says. */
-      help: [
-        `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-        // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
-        `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
-        `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
-        `Grüner Rand: ${COPY.shared.saisonPages.qualifies.settled}`,
-        `Grauer Rand: ${COPY.shared.saisonPages.qualifies.level}`,
-      ],
+      /**
+       * A key to the standing's marks, one short line each: each mark, then what it says, a shoot-out's two columns only
+       * where the season's group phase plays one and the table draws them.
+       */
+      help: (elfmeterschiessenInGruppenphase: boolean) =>
+        [
+          `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
+          ...(elfmeterschiessenInGruppenphase
+            ? [
+                `${SIEGE_ELFMETERSCHIESSEN}: ${ADMIN_COPY.saison.elfmeterschiessenWinPoints}`,
+                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${ADMIN_COPY.saison.elfmeterschiessenLossPoints}`,
+              ]
+            : []),
+          // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
+          `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
+          `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
+          `Grüner Rand: ${COPY.shared.saisonPages.qualifies.settled}`,
+          `Grauer Rand: ${COPY.shared.saisonPages.qualifies.level}`,
+        ] as const,
     },
 
     /** Teams' group filter, and „Alle“ (all), the choice a filter opens on where no entry of its own names a narrower one. */

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { underNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
@@ -48,8 +49,8 @@ doubleNextRequest();
 
 const { default: TabellePage } = await import("./page");
 
-async function landed(gruppen: FLTabelleResponse["gruppen"]) {
-  tabelle = { gruppen, qualifiers_per_gruppe: 2, elfmeterschiessen_in_gruppenphase: false };
+async function landed(gruppen: FLTabelleResponse["gruppen"], elfmeterschiessenInGruppenphase = false) {
+  tabelle = { gruppen, qualifiers_per_gruppe: 2, elfmeterschiessen_in_gruppenphase: elfmeterschiessenInGruppenphase };
   return drawnOnServer(
     underNext(
       <TabellePage
@@ -113,5 +114,43 @@ describe("the Tabelle's groups", () => {
     expect(platzOf(page, "a".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
     expect(platzOf(page, "d".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
     expect(platzOf(page, "b".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.level);
+  });
+});
+
+// The harm: a past season's table losing its draws, or a shoot-out's win counted under its loss.
+describe("the Tabelle's counts", () => {
+  const { column } = SERVER_COPY.saison;
+  const counted = {
+    ...row("a", 1),
+    statistik: { ...STATISTIK, siege: 5, unentschieden: 4, siege_elfmeterschiessen: 3, niederlagen_elfmeterschiessen: 1, niederlagen: 2 },
+  };
+
+  /** The row's figure under each head between the matches played and the goals. */
+  async function countsOf(elfmeterschiessenInGruppenphase: boolean) {
+    const page = await landed({ A: [counted] }, elfmeterschiessenInGruppenphase);
+    const cells = [...page.querySelectorAll("tbody td")].map((cell) => cell.textContent);
+    const heads = [...page.querySelectorAll("thead th")].map((head, index) => [head.textContent, cells[index]]);
+    return heads.slice(
+      3,
+      heads.findIndex(([head]) => head === COPY.shared.tore),
+    );
+  }
+
+  it("are the wins, draws and losses where a group draw stands, a phone's one column after them", async () => {
+    expect(await countsOf(false)).toStrictEqual([
+      [column.siege, "5"],
+      [column.unentschieden, "4"],
+      [column.niederlagen, "2"],
+      [column.record, "5-4-2"],
+    ]);
+  });
+
+  it("tell a shoot-out's wins and losses apart where the season's group phase plays one, with no other column", async () => {
+    expect(await countsOf(true)).toStrictEqual([
+      [column.siege, "5"],
+      [column.siegeElfmeterschiessen, "3"],
+      [column.niederlagenElfmeterschiessen, "1"],
+      [column.niederlagen, "2"],
+    ]);
   });
 });
