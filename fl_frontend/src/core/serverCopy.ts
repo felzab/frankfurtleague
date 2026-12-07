@@ -494,7 +494,7 @@ export const SERVER_COPY = catalogue({
         ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
-    /** The notice to every holder and the person named, one body for every reader, by what changed. */
+    /** The notice to every holder and the person named, by what changed. */
     grant: {
       subject: {
         granted: "Neuer Zugang zur Verwaltung",
