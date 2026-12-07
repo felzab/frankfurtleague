@@ -109,10 +109,9 @@ removed outright, with no row here brought up to date.
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
   without moving either. It is judged apart from the application window above, so the two may run in
   any order or not at all.
-- **Entry** — a direct entry takes a club the league already holds, created beforehand and apart
-  from any season. A club takes a place in a group only while the season is `future`
-  (`entry_saison_not_future`), only in a group the season runs (`entry_gruppe_not_offered`), and
-  only while that group has room (`entry_gruppe_full`).
+- **Entry** — a direct entry takes a club the league already holds. A club takes a place in a group
+  only while the season is `future` (`entry_saison_not_future`), only in a group the season runs
+  (`entry_gruppe_not_offered`), and only while that group has room (`entry_gruppe_full`).
 - **The draw** — `POST /saisons/{saison_id}/spielplan` composes every matchday and every fixture of
   the season in one operation, from the rules and the clubs entered. Nothing it writes carries a
   date; dating a matchday is a separate write afterwards.
@@ -130,17 +129,16 @@ row. A club leaves a season by an `austritt` record, or by a replacement repoint
 another club, and the row survives both.
 
 **Retirement everywhere else is a date and never a delete, and it never cascades.** `inactive_since`
-retires a row and clearing it revives one; a played fixture keeps the team name it recorded at the
-time. A new club, venue or referee whose shorthand or name a retired row holds is refused
-`duplicate_key`, while a registration's admission rewrites its person's retired squad row of that
-season. What a retired row loses is new work. A retired club is entered into no season
-(`team_retired`). A retired venue or referee is assigned to no fixture that does not already hold
-it, nor kept on one a save makes unplayed again (`booking_unknown_resource`). Both judge the
-reference being made rather than one merely stored, and reopening a fixture makes its references
-again. That is what lets a venue retire while played or called-off fixtures still name it. A bracket
-resolution, or a side emptied for a Spieltag clash, reopening such a fixture is no save and refuses
-nothing: the retired row stays booked and is reported. `retire_blocked`, `spielort_still_booked` and
-`schiedsrichter_still_assigned` are every refusal a retirement meets.
+retires a row and clearing it revives one. A new club, venue or referee whose shorthand or name a
+retired row holds is refused `duplicate_key`, while a registration's admission rewrites its person's
+retired squad row of that season. What a retired row loses is new work. A retired club is entered
+into no season (`team_retired`). A retired venue or referee is assigned to no fixture that does not
+already hold it, nor kept on one a save makes unplayed again (`booking_unknown_resource`). Both
+judge the reference being made rather than one merely stored, and reopening a fixture makes its
+references again. That is what lets a venue retire while played or called-off fixtures still name
+it. A bracket resolution, or a side emptied for a Spieltag clash, reopening such a fixture is no
+save and refuses nothing: the retired row stays booked and is reported. `retire_blocked`,
+`spielort_still_booked` and `schiedsrichter_still_assigned` are every refusal a retirement meets.
 
 **Where a document really is removed, the removal is what the operation is for.** An undraw takes a
 season's matchdays and fixtures away and writes nothing back, and what it is for is
@@ -327,12 +325,12 @@ and never stored, so no later feature can come to depend on a flag.
   at that count and `rules_shape_after_spielplan` holds the shape to the fixtures drawn from it, so
   only a stored row no current write produces holds the gap. Refusing it on the rules patch would
   latch such a season shut, its dates included. The matchday editor names both counts.
-- **Two players of one squad wearing the same number.** The contract gives out each number from 1 to
-  30 once a squad, 1 being the playing keeper's, and 99 to the reserve keeper. A save bringing any
-  other number is refused (`kader_nummer_outside_range`), while a second use of one is only
-  reported, since two players trading numbers are saved one after the other. The two squad reads a
-  team's representative is served report it, comparing the number as typed, because `07` is a
-  printed shirt and not `7`.
+- **Two players of one squad wearing the same number.** The league's contract with the schools gives
+  out each number from 1 to 30 once a squad, and 99 to the reserve keeper. A save bringing any other
+  number is refused (`kader_nummer_outside_range`), while a second use of one is only reported,
+  since two players trading numbers are saved one after the other. The two squad reads a team's
+  representative is served report it, comparing the number as typed, because `07` is a printed shirt
+  and not `7`.
 - **A bracket slot the resolution filled with a club that later left.** `eligibility_disqualified`
   judges a side a request fields; a slot no request touched is reported as a fault, since only a
   person chooses between a forfeit and a replacement.
