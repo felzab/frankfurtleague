@@ -35,7 +35,7 @@ from app.api.registrierungen.services import (
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import entry_is_a_nominee
 from app.api.spieler.crud import pull_kader_room
-from app.api.spieler.services import find_full_kader_refusal
+from app.api.spieler.services import find_full_kader_refusal, find_kader_nummer_refusal
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, post_one_to_db, pull_by_token, pull_one_from_db, refuse, refuse_faults
@@ -240,6 +240,7 @@ async def post_registrierung(
         # The squad write's own `kader_full`, the answer the link's `kader_free` gives: it carries no figure, so a stranger
         # holding a link learns nothing about a squad's size.
         refuse(find_full_kader_refusal(room=room, nominee=entry_is_a_nominee(registrierung=saison_raw.get("registrierung"), day=today)))
+        refuse_faults(find_kader_nummer_refusal(nummer=registrierung_data.nummer, stored_nummer=None))
 
         # A mailbox already holding its most open links is owed nothing, and nothing refuses the press: the row
         # stands unmailed and lapses on its deadline, so the answer cannot tell anybody what that mailbox holds.
