@@ -301,6 +301,8 @@ export const SERVER_COPY = catalogue({
         /** A cost the fixture has not booked yet: a dash would read as nothing owed. */
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
+        /** On a request after a move, which states the costs again: the site knows no payment, so it says one made counts. */
+        paidCounts: "Was dein Team für dieses Spiel schon gezahlt hat, zählt.",
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */

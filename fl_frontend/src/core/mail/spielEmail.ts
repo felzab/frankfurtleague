@@ -116,7 +116,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
     paragraphs: [lead],
     ...(moved ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom, kostenbeitragFacts(data)),
-    afterBlock: [answerParagraph(deadline)],
+    afterBlock: movedFrom === null ? [answerParagraph(deadline)] : [[WORDS.kostenbeitrag.paidCounts], answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };
 }

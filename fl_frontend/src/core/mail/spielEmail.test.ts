@@ -55,6 +55,17 @@ describe("the fixture request", () => {
       { label: WORDS.kostenbeitrag.dueOn, value: "13. November 2026" },
     ]);
   });
+
+  /* Left out, a team that has paid reads the costs of a moved fixture as a second demand. */
+  it.each([
+    { of: "a move", movedFrom: { ...data.ansetzung, date: "2026-11-27" }, says: true },
+    { of: "a first request", movedFrom: null, says: false },
+  ])("says what the team has paid counts after $of: $says", ({ movedFrom, says }) => {
+    const request = { kind: "spiel_request", ...data, moved_from: movedFrom } as const;
+    const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: ORIGIN, to: TO });
+
+    expect(mail.afterBlock?.flat().includes(WORDS.kostenbeitrag.paidCounts)).toBe(says);
+  });
 });
 
 /* Told a void request in place of a move, or the reverse, a staying referee reads that they no longer referee, or a
