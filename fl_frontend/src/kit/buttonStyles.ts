@@ -4,7 +4,7 @@ import { tv } from "./tv";
 /** The look of a button, kept apart from `Button` and `Link` so a server-rendered link and a client button read one recipe. */
 export const buttonLook = tv({
   // The border colour is named on every variant: a border naming none takes its element's text colour.
-  base: "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:h-10",
+  base: "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 border text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:h-10",
   variants: {
     look: {
       primary: "border-transparent bg-brand-solid px-3.5 text-on-brand",
@@ -24,6 +24,12 @@ export const buttonLook = tv({
       aria: "",
       link: "",
     },
+    // A split button's two parts round their outer corners alone, the part opening its menu a square around its glyph.
+    joined: {
+      none: "rounded-lg",
+      main: "rounded-s-lg",
+      menu: "w-8 rounded-e-lg px-0 pointer-coarse:w-10",
+    },
     // A locked act dims and shows the arrow, as a read-only field does, since a press runs nothing; read from the recipe
     // rather than `aria-disabled:`, which React Aria sets on a busy button too.
     locked: {
@@ -41,7 +47,7 @@ export const buttonLook = tv({
     { look: "quiet", host: "aria", locked: false, class: hoverLook({ host: "aria", answer: "words" }) },
     { look: "quiet", host: "link", class: hoverLook({ host: "link", answer: "words" }) },
   ],
-  defaultVariants: { locked: false },
+  defaultVariants: { joined: "none", locked: false },
 });
 
 /**
