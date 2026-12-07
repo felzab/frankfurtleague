@@ -38,17 +38,10 @@ class FLPostBanListEntryPayload(BasePayload):
     ban_reason: Annotated[str, StringConstraints(min_length=1, max_length=BAN_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
-class FLBanListSeatTeam(BaseModel):
-    """A club whose requests go to the address, by the name its season row holds."""
-
-    team_id: CustomObjectId
-    name: str
-
-
 class FLPostBanListEntryResponse(BaseReadModel):
-    """Each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order."""
+    """The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order."""
 
-    teams: list[FLBanListSeatTeam]
+    teams: list[str]
 
 
 class FLBanListResponse(BaseReadModel):

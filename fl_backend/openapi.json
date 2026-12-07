@@ -2794,26 +2794,6 @@
         "title": "FLBanListRow",
         "type": "object"
       },
-      "FLBanListSeatTeam": {
-        "description": "A club whose requests go to the address, by the name its season row holds.",
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "team_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Team Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "team_id",
-          "name"
-        ],
-        "title": "FLBanListSeatTeam",
-        "type": "object"
-      },
       "FLBewerbung": {
         "description": "One school's application to play one season, as stored.",
         "properties": {
@@ -7615,11 +7595,11 @@
         "type": "object"
       },
       "FLPostBanListEntryResponse": {
-        "description": "Each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "description": "The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
         "properties": {
           "teams": {
             "items": {
-              "$ref": "#/components/schemas/FLBanListSeatTeam"
+              "type": "string"
             },
             "title": "Teams",
             "type": "array"
