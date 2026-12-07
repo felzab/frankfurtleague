@@ -651,15 +651,18 @@ export const SERVER_COPY = catalogue({
     about: {
       who: {
         title: "Wer spielt",
-        text: "Nur der Abi-Jahrgang, für den das Team antritt, in jeder Zusammensetzung. Lehrkräfte sind als Fans willkommen.",
+        text: "Der Abi-Jahrgang, für den das Team antritt, in Ausnahmen auch der Jahrgang darunter oder darüber. Lehrkräfte sind als Fans willkommen.",
       },
       rules: {
         title: "Die Regeln",
-        text: "11 gegen 11 über 90\u00A0Minuten, bei jedem Wetter. Die Schiedsrichter kommen, soweit möglich, von außerhalb.",
+        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen. Die Schiedsrichter kommen, soweit möglich, von außerhalb.",
       },
-      purpose: { title: "Wofür", text: "Beide Teams verdienen an Tickets und am Verkauf vor Ort und teilen den Erlös." },
+      purpose: {
+        title: "Wofür",
+        text: "Vom Verkauf vor Ort gehen je 40\u00A0% an beide Teams, der Rest an das Preisgeld und die Liga. Was ein Team im Vorverkauf einnimmt, behält es.",
+      },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: "2 bis 5\u00A0€, je nach Spiel. Im Vorverkauf meist günstiger." },
+      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf der Teams 3 bis 5\u00A0€. Mitglieder des Vereins haben freien Eintritt." },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -697,7 +700,7 @@ export const SERVER_COPY = catalogue({
       eyebrow: SPIELBETRIEB,
       title: "So läuft eine Saison",
       gruppenphase: "Die Teams spielen in Gruppen jeder gegen jeden.",
-      kORunde: "Wer verliert, scheidet aus. Bei Gleichstand entscheidet das Elfmeterschießen.",
+      kORunde: "Wer verliert, scheidet aus.",
       platz3: "Die beiden Verlierer der Halbfinale spielen um Platz 3.",
       finale: "Das Spiel um den Titel.",
     },

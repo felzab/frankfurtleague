@@ -635,8 +635,10 @@ Beside the list:
 
 - **Access.** An administrator acts only with a passkey session inside both of the administrator's
   figures. A grant is granted and revoked as
-  [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. A person reaches
-  only the records under their own address.
+  [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. Every administrator
+  runs the whole league, and so needs all of its data. The mail that tells a new administrator of
+  their access instructs them to use the data only for the league's tasks and on its instructions
+  (Art. 29 and 32(4) GDPR). A person reaches only the records under their own address.
 - **The origin.** A remotely managed tunnel is the only route to the origin, so every request passes
   Cloudflare first ([`ops/spec.md`](ops/spec.md#18-the-edges-declared-state)).
 - **Hashing.** A mailbox's document holds an unkeyed SHA-256 hash of the address rather than the

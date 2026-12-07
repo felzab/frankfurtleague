@@ -44,8 +44,8 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 /**
  * **Every holder reads the same body**, whenever it is sent: every holder is owed the same notice. An addition's start
  * is a first contact for the address it names alone, that address having come from the owner and perhaps been
- * mistyped, so that copy alone ends without the holders' warning and carries the Art. 21 line and its „Nicht du?“.
- * No holder in office shares the address, which the grants hold once each.
+ * mistyped, so that copy alone carries the Art. 21 line and its „Nicht du?“, and, in place of the holders' warning, the
+ * instruction a new administrator works under. No holder in office shares the address, which the grants hold once each.
  */
 export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient): Mail {
   const { effective_from: effectiveFrom } = data;
@@ -56,8 +56,8 @@ export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient
     audience: firstContact ? "firstContact" : "notice",
     subjectLine: subjectOf(data),
     origin,
-    // One instruction a copy: the named address's footer already tells it what to do if the addition is wrong.
-    paragraphs: [[leadOf(data)], ...takesEffect, ...(firstContact ? [] : [[WORDS.warn] as const])],
+    // The named address's footer already tells it what to do if the addition is wrong.
+    paragraphs: [[leadOf(data)], ...takesEffect, [firstContact ? WORDS.instruction : WORDS.warn]],
     ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
 }
