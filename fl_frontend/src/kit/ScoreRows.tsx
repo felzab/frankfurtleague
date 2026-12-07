@@ -117,7 +117,7 @@ export function ScoreRows({
   /** The two clubs, home first. */
   sides: readonly [ScoreSide, ScoreSide];
   tore: ScoreColumn | CountedColumn;
-  /** The shoot-out's column, on a level knockout score alone. */
+  /** The shoot-out's column, on a level score whose match takes one. */
   elfmeterschiessen: ScoreColumn | null;
   /** What the score's present value sets off beyond it, in the warn colour of a field's consequence. */
   consequence?: Copy;

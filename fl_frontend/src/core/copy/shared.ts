@@ -509,7 +509,7 @@ export const COPY = catalogue({
     goal: "Tor",
     minute: "Minute",
     elfmeterschiessen: "Elfmeterschießen",
-    /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
+    /** Level goals without a shoot-out: a knockout match and the bracket after it wait, and a group match has no winner. */
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     bySonderereignis: "Folgt aus dem Sonderereignis",

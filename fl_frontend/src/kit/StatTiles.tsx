@@ -16,7 +16,7 @@ import type { Counts } from "./RecordFigures";
 export type StatTile = {
   label: Copy;
   value: Words;
-  /** The line under the value: its own words, or a club's won, drawn and lost counts as the Tabelle draws them. */
+  /** The line under the value: its own words, or a club's three or four counts as its season's Tabelle draws them. */
   line?: Words | { counts: Counts };
   words?: true;
   href?: Route;
