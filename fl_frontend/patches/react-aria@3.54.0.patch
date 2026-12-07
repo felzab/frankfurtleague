@@ -1,0 +1,36 @@
+diff --git a/dist/private/utils/scrollIntoView.cjs b/dist/private/utils/scrollIntoView.cjs
+index 2d12bf2ce3344d04d0bee2d9e6a1e064e89a4d2f..fe5bacfdb5393a2dbd4af1081ad375a14ba23ed4 100644
+--- a/dist/private/utils/scrollIntoView.cjs
++++ b/dist/private/utils/scrollIntoView.cjs
+@@ -68,6 +68,7 @@ function $9a1324d6ffd8bbb0$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (viewStyle.direction === 'rtl') scrollPortLeft += scrollBarWidth;
+     let shouldScrollBlock = scrollAreaTop < scrollPortTop || scrollAreaBottom > scrollPortBottom;
+     let shouldScrollInline = scrollAreaLeft < scrollPortLeft || scrollAreaRight > scrollPortRight;
++    if (!shouldScrollBlock && !shouldScrollInline) return;
+     if (shouldScrollBlock && block === 'start') y += scrollAreaTop - scrollPortTop;
+     else if (shouldScrollBlock && block === 'center') y += (scrollAreaTop + scrollAreaBottom) / 2 - (scrollPortTop + scrollPortBottom) / 2;
+     else if (shouldScrollBlock && block === 'end') y += scrollAreaBottom - scrollPortBottom;
+diff --git a/dist/private/utils/scrollIntoView.js b/dist/private/utils/scrollIntoView.js
+index 8e4ef078dca666490bf7cfac63b9944f74453fec..2d9d1c7d93f640b61e4b6475f4bcd7716a549541 100644
+--- a/dist/private/utils/scrollIntoView.js
++++ b/dist/private/utils/scrollIntoView.js
+@@ -60,6 +60,7 @@ function $6507765bd7f5ad94$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (viewStyle.direction === 'rtl') scrollPortLeft += scrollBarWidth;
+     let shouldScrollBlock = scrollAreaTop < scrollPortTop || scrollAreaBottom > scrollPortBottom;
+     let shouldScrollInline = scrollAreaLeft < scrollPortLeft || scrollAreaRight > scrollPortRight;
++    if (!shouldScrollBlock && !shouldScrollInline) return;
+     if (shouldScrollBlock && block === 'start') y += scrollAreaTop - scrollPortTop;
+     else if (shouldScrollBlock && block === 'center') y += (scrollAreaTop + scrollAreaBottom) / 2 - (scrollPortTop + scrollPortBottom) / 2;
+     else if (shouldScrollBlock && block === 'end') y += scrollAreaBottom - scrollPortBottom;
+diff --git a/dist/private/utils/scrollIntoView.mjs b/dist/private/utils/scrollIntoView.mjs
+index e0042df004dabe75c5d0a06ee8a50a60db9b020e..2ea49420f59d1de5457cf448fbbb47f34e84daf2 100644
+--- a/dist/private/utils/scrollIntoView.mjs
++++ b/dist/private/utils/scrollIntoView.mjs
+@@ -60,6 +60,7 @@ function $51a3e22a5186a962$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (viewStyle.direction === 'rtl') scrollPortLeft += scrollBarWidth;
+     let shouldScrollBlock = scrollAreaTop < scrollPortTop || scrollAreaBottom > scrollPortBottom;
+     let shouldScrollInline = scrollAreaLeft < scrollPortLeft || scrollAreaRight > scrollPortRight;
++    if (!shouldScrollBlock && !shouldScrollInline) return;
+     if (shouldScrollBlock && block === 'start') y += scrollAreaTop - scrollPortTop;
+     else if (shouldScrollBlock && block === 'center') y += (scrollAreaTop + scrollAreaBottom) / 2 - (scrollPortTop + scrollPortBottom) / 2;
+     else if (shouldScrollBlock && block === 'end') y += scrollAreaBottom - scrollPortBottom;
