@@ -170,7 +170,6 @@ export function BerichtEditor({
       lead={lead}
       editor={editor}
       rules={rules}
-      // A shoot-out's two figures, where the fixture takes one and either is typed or the group needs it.
       requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -184,7 +183,7 @@ export function BerichtEditor({
                 <ScoreRows
                   sides={[sides.team1, sides.team2]}
                   tore={{ label: COPY.shared.tore, counted: [tore.team1, tore.team2] }}
-                  // By itself on level goals; a knockout match's may stay empty, the report then proposing no winner.
+                  // Shown where the match takes a shoot-out; a knockout match's may stay empty, the report then proposing no winner.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

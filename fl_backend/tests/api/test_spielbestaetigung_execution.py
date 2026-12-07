@@ -345,7 +345,7 @@ async def let_the_opponent_leave_by_the_spiel_day(database: AsyncDatabase, _: As
 
 class TestAVorschlagOfAPastDayIsRefusedThroughTheRoute:
     async def test_yesterday_inside_the_spieltag_writes_nothing(self, mongo_replica_set_url: str):
-        """A deadline of today, as a fixture inside the notice period is minted with, on a matchday admitting yesterday: this rule refuses."""
+        """A row due today, on a matchday admitting yesterday: this rule refuses."""
 
         today = "2126-05-12"
 

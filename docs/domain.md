@@ -328,9 +328,9 @@ and never stored, so no later feature can come to depend on a flag.
 - **Two players of one squad wearing the same number.** The league's contract with the schools gives
   out each number from 1 to 30 once a squad, and 99 to the reserve keeper. A save bringing any other
   number is refused (`kader_nummer_outside_range`), while a second use of one is only reported,
-  since two players trading numbers are saved one after the other. The two squad reads a team's
-  representative is served report it, comparing the number as typed, because `07` is a printed shirt
-  and not `7`.
+  since two players trading numbers are saved one after the other. The administration's player list,
+  the team's squad and its open registrations report it, comparing the number as typed, because `07`
+  is a printed shirt and not `7`.
 - **A bracket slot the resolution filled with a club that later left.** `eligibility_disqualified`
   judges a side a request fields; a slot no request touched is reported as a fault, since only a
   person chooses between a forfeit and a replacement.
@@ -358,8 +358,7 @@ and never stored, so no later feature can come to depend on a flag.
   destroy a draw judge the recorded count and the status apart.
 - **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
   score awarded or the match replayed, and the disciplinary committee decides between them by its
-  „Spielwertung“, which no write can judge; the editor warns that a decided score counts for the
-  table.
+  „Spielwertung“, which no write can judge. The match's page says whether an entered result counts.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists

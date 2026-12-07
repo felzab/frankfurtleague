@@ -356,7 +356,7 @@ export function SpielEditor({
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
                     isLocked: ergebnisLocked,
                   }}
-                  // By itself on level goals; a knockout match may leave it empty, it and the bracket after it waiting.
+                  // Shown where the match takes a shoot-out; a knockout match may leave it empty, it and the bracket after it waiting.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

@@ -136,7 +136,7 @@ async function FiltersOnceRead({ filters }: { filters: Promise<ReadonlyArray<Fil
  */
 export type ListCreate = DialogAct extends infer Act ? (Act extends DialogAct ? Omit<Act, "locked"> & { locked?: Copy } : never) : never;
 
-/** The create act, its button a split one where `more` acts share it: its „▾“ opens a menu of them all. */
+/** The create act, its button a split one where `more` acts share it. */
 type SplitCreate = ListCreate & { more?: readonly ListCreate[] };
 
 /**
