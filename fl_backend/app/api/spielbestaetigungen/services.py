@@ -576,6 +576,8 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
             {**open, "deadline": {"$lt": today}},
             # Due today and asked today or never: `asked_at` stands in for the mint day no row stores.
             {**open, "deadline": today, "asked_at": {"$in": [None, today]}},
+            # Due today at short notice, whenever asked: listed only once lapsed, a match two days off first shows on its day.
+            {**open, "deadline": today, "ansetzung.date": {"$lt": days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS)}},
         ],
     }
 
@@ -634,9 +636,40 @@ def compose_schiedsrichter_answer_update(*, answer: FLSpielbestaetigungAnswerKin
 
 
 def deadline_of(*, date: str, today: str) -> str:
-    """The deadline a row minted today is given: a fixture already inside the notice period is due today."""
+    """The deadline a row minted today is given: inside the notice period the end of tomorrow, or of today where tomorrow is match day."""
 
-    return max(today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
+    tomorrow = days_after(day=today, days=1)
+
+    return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
+
+
+# The agreement's two due days of a team's Kostenbeitrag: counted back from match day, and on from the day the team was
+# asked where that day had passed. Its notice period is seven days too, under a clause of its own.
+KOSTENBEITRAG_DUE_DAYS: Final = 7
+KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
+
+
+class Kostenbeitrag(NamedTuple):
+    """One team's half of what its fixture costs; `payment` is null while no referee is booked."""
+
+    mietpreis: float
+    payment: float | None
+    due_on: str
+
+
+def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
+    """Off a fixture holding its day and its ground, as every one a team is asked about does."""
+
+    schiedsrichter = spiel.get("schiedsrichter")
+    due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
+    if due_on < asked_on:
+        due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
+
+    return Kostenbeitrag(
+        mietpreis=spiel["spielort"]["mietpreis"] / 2,
+        payment=None if schiedsrichter is None else schiedsrichter["payment"] / 2,
+        due_on=due_on,
+    )
 
 
 def last_request_day(*, today: str) -> str:

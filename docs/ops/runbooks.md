@@ -732,9 +732,11 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
    as the new address of a holder's running change, is refused until that ends
-   ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
-   holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
-   schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
+   ([section 3](#3-granting-or-revoking-admin-access)). Where the address holds a team's confirmed
+   contact seat, the first press names the team in a warning and the second goes on to the passkey.
+   The write mails the person where the address holds a sign-in account and ends its live sign-ins;
+   a press that fails with „Etwas ist schiefgelaufen“ is entered again, which also ends a sign-in a
+   failed sign-out left running.
 3. **Take away what the address holds**, read first on „Löschungen“, since the ban takes nothing
    away: a referee is retired once their unplayed fixtures are reassigned, a pupil's squad row is
    taken out, a contact seat is replaced or cleared on the team's season, a seat on an application

@@ -991,6 +991,7 @@
           "spielbestaetigung.answered",
           "spielbericht.saved",
           "aufstellung.saved",
+          "team.created",
           "team.entered",
           "team.changed",
           "team.retired",
@@ -2793,6 +2794,26 @@
         "title": "FLBanListRow",
         "type": "object"
       },
+      "FLBanListSeatTeam": {
+        "description": "A club whose requests go to the address, by the name its season row holds.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name"
+        ],
+        "title": "FLBanListSeatTeam",
+        "type": "object"
+      },
       "FLBewerbung": {
         "description": "One school's application to play one season, as stored.",
         "properties": {
@@ -4421,48 +4442,6 @@
           "email"
         ],
         "title": "FLEmailPayload",
-        "type": "object"
-      },
-      "FLEntryKnownTeam": {
-        "additionalProperties": false,
-        "description": "A club the league holds, picked from the list's create dialog.",
-        "properties": {
-          "kind": {
-            "const": "known",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Team Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "team_id"
-        ],
-        "title": "FLEntryKnownTeam",
-        "type": "object"
-      },
-      "FLEntryNewTeam": {
-        "additionalProperties": false,
-        "description": "A club the entry founds, in the transaction that enters it.",
-        "properties": {
-          "kind": {
-            "const": "new",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team": {
-            "$ref": "#/components/schemas/FLPostTeamPayload"
-          }
-        },
-        "required": [
-          "kind",
-          "team"
-        ],
-        "title": "FLEntryNewTeam",
         "type": "object"
       },
       "FLErasedActorMarker": {
@@ -7528,7 +7507,14 @@
             "type": "string"
           },
           "gruppe": {
-            "$ref": "#/components/schemas/FLGruppenNames"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLGruppenNames"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "maxLength": 60,
@@ -7626,6 +7612,23 @@
           "ban_reason"
         ],
         "title": "FLPostBanListEntryPayload",
+        "type": "object"
+      },
+      "FLPostBanListEntryResponse": {
+        "description": "Each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "properties": {
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLBanListSeatTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "title": "FLPostBanListEntryResponse",
         "type": "object"
       },
       "FLPostBewerbungPayload": {
@@ -7881,28 +7884,15 @@
       },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
-        "description": "One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.",
+        "description": "One club's entry into a season, the club one the league holds.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
           },
-          "team": {
-            "discriminator": {
-              "mapping": {
-                "known": "#/components/schemas/FLEntryKnownTeam",
-                "new": "#/components/schemas/FLEntryNewTeam"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FLEntryKnownTeam"
-              },
-              {
-                "$ref": "#/components/schemas/FLEntryNewTeam"
-              }
-            ],
-            "title": "Team"
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
           },
           "trikot_farbe": {
             "anyOf": [
@@ -7916,7 +7906,7 @@
           }
         },
         "required": [
-          "team",
+          "team_id",
           "gruppe",
           "trikot_farbe"
         ],
@@ -11142,6 +11132,26 @@
             "title": "Kind",
             "type": "string"
           },
+          "kostenbeitrag_due_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Kostenbeitrag Due On",
+            "type": "string"
+          },
+          "kostenbeitrag_mietpreis": {
+            "title": "Kostenbeitrag Mietpreis",
+            "type": "number"
+          },
+          "kostenbeitrag_payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kostenbeitrag Payment"
+          },
           "moved_from": {
             "anyOf": [
               {
@@ -11173,6 +11183,9 @@
           "saison_id",
           "ansetzung",
           "deadline",
+          "kostenbeitrag_mietpreis",
+          "kostenbeitrag_payment",
+          "kostenbeitrag_due_on",
           "moved_from"
         ],
         "title": "FLSpielRequestData",
@@ -14507,6 +14520,7 @@
         "enum": [
           "active",
           "departed",
+          "outside",
           "retired"
         ],
         "type": "string"
@@ -16920,7 +16934,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A\n`dry_run` is refused as the ban would be, and writes nothing.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. It\nanswers the clubs whose contact person the address is, and a `dry_run`, refused as the ban would be, answers the same\nand writes nothing.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -16947,7 +16961,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostBanListEntryResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -21456,7 +21477,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`\nis true where the season, not being `future`, takes no entry.",
+        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no\nrow of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.",
         "operationId": "teams_get_teams_admin",
         "parameters": [
           {
@@ -21526,11 +21547,43 @@
         "tags": [
           "teams"
         ]
+      },
+      "post": {
+        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, a retired one included, is refused.",
+        "operationId": "teams_post_team",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLPostTeamPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Create a team",
+        "tags": [
+          "teams"
+        ]
       }
     },
     "/api/teams/saisons/{saison_id}/entry": {
       "post": {
-        "description": "Enter a club into a `future` season in a group and a colour, founding it first where it is new.\n\nA club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.",
+        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.",
         "operationId": "teams_post_team_entry",
         "parameters": [
           {
@@ -21567,7 +21620,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Enter a club into a season, one the league holds or a new one",
+        "summary": "Enter a club of the league into a season",
         "tags": [
           "teams"
         ]
@@ -21697,7 +21750,7 @@
         ]
       },
       "patch": {
-        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's.",
+        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.",
         "operationId": "teams_patch_team_saison",
         "parameters": [
           {

@@ -26,6 +26,7 @@ from app.api.outbox.schemas import (
 )
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.crud import (
+    ASKED_SPIEL_FIELDS,
     JUDGED_SPIEL_FIELDS,
     anchor_the_schiedsrichter_told,
     anchor_the_spiele_acted_on,
@@ -55,6 +56,7 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     decision_of,
     junction_names_of,
+    kostenbeitrag_of,
     notice_owed,
     parties_of,
     party_key,
@@ -129,7 +131,7 @@ async def _spiele(
         await pull_named_spiele(
             spiele_collection=spiele_collection,
             db_filter={"saison_id": saison_id, "_id": {"$in": wanted}},
-            projection=JUDGED_SPIEL_FIELDS,
+            projection=ASKED_SPIEL_FIELDS,
             limit=LIST_LIMIT_DEFAULT,
             session=session,
         ),
@@ -193,12 +195,15 @@ def _request(
     spiel: Mapping[str, Any],
     kontakte: Any,
     kind: Literal["spiel_request", "spiel_reminder"],
+    today: str,
     moved_from: FLSpielMailAppointment | None = None,
 ) -> list[OwedMail]:
     """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
 
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
+    # A request's row is stamped only once its mails are composed, so one unstamped is asked today.
+    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=row["asked_at"] or today)
     data = FLSpielRequestData(
         kind=kind,
         team=team,
@@ -206,6 +211,9 @@ def _request(
         saison_id=row["saison_id"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
+        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
+        kostenbeitrag_payment=kostenbeitrag.payment,
+        kostenbeitrag_due_on=kostenbeitrag.due_on,
         moved_from=moved_from,
     )
 
@@ -407,7 +415,7 @@ async def sweep_spielbestaetigungen(
             return await pull_named_spiele(
                 spiele_collection=spiele_collection,
                 db_filter=db_filter,
-                projection=JUDGED_SPIEL_FIELDS,
+                projection=ASKED_SPIEL_FIELDS,
                 # Soonest first, so the fixture whose deadline comes first is asked first.
                 sort_by=[("date", ASCENDING), ("time", ASCENDING), ("_id", ASCENDING)],
                 limit=LIST_LIMIT_DEFAULT,
@@ -514,7 +522,9 @@ async def sweep_spielbestaetigungen(
                         own_row = compose_spielbestaetigung(
                             row_id=ObjectId(), saison_id=saison_id, spiel=spiel, party=party, today=today, asked=False
                         )
-                        requests = _request(row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", moved_from=moved_from)
+                        requests = _request(
+                            row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", today=today, moved_from=moved_from
+                        )
                         # Stamped where a mail is owed now; a club holding no confirmed seat is asked once it holds one.
                         if requests:
                             own_row["asked_at"] = today
@@ -529,7 +539,9 @@ async def sweep_spielbestaetigungen(
                             and own_row.get("asked_at") is None
                             and today <= own_row["deadline"]
                         ):
-                            requests = _request(row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", moved_from=moved_from)
+                            requests = _request(
+                                row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", today=today, moved_from=moved_from
+                            )
                             if requests:
                                 plan.updates.append(({"_id": own_row["_id"], **build_unasked_filter()}, compose_asked_update(today=today)))
 
@@ -628,7 +640,9 @@ async def sweep_spielbestaetigungen(
                 if reason_to_close(row=row, spiel=spiel, austritte=austritte, now=germany_now) is not None:
                     return []
 
-                return _request(row=row, spiel=spiel, kontakte=junctions[row["party"]["team_id"]].get("kontakte"), kind="spiel_reminder")
+                return _request(
+                    row=row, spiel=spiel, kontakte=junctions[row["party"]["team_id"]].get("kontakte"), kind="spiel_reminder", today=today
+                )
 
             return reminder_of, junctions
 

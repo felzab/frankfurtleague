@@ -160,6 +160,12 @@ class FLSpielRequestData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
+    # The club's half of the fixture's rent and of its booked referee's fee, in euros: each cost is whole euros, so a
+    # float holds its half exactly. The fee's is null where no referee is booked.
+    kostenbeitrag_mietpreis: float
+    kostenbeitrag_payment: float | None
+    # The day both halves are due, counted from the day the club was asked, so a reminder repeats the request's.
+    kostenbeitrag_due_on: CustomDateString
     # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
     # of the move; null on every other request and on a reminder.
     moved_from: FLSpielMailAppointment | None

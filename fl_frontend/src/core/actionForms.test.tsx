@@ -180,67 +180,6 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /saisons", { start_date: "2027-03-06", end_date: "2027-07-03" }]]);
   });
 
-  it("loses no box of a new school's entry", async () => {
-    const { enterTeam } = await import("@/app/admin/(list)/saisons/[saison]/teams/enterTeam");
-    const { NEW_TEAM } = await import("@/app/admin/(list)/saisons/[saison]/teams/newTeam");
-    const { TeamEntryFields } = await import("@/app/admin/(list)/saisons/[saison]/teams/TeamEntryFields");
-    const names = namesIn(
-      <TeamEntryFields
-        saison="2027"
-        teams={[]}
-        gruppen={[]}
-        colours={[]}
-      />,
-    );
-    const typed = {
-      team: NEW_TEAM,
-      gruppe: "B",
-      trikot_farbe: "rot",
-      name: "Goethe",
-      shorthand: "GOE",
-      full_name: "Goethe-Gymnasium Frankfurt",
-      schulform: "gymnasium_g9",
-      website_url: "https://goethe.example.org",
-      street: "Friedrich-Ebert-Anlage",
-      house_number: "22",
-      postcode: "60325",
-      district: "Westend",
-      city: "Frankfurt am Main",
-    };
-    everyBoxTyped(names, typed);
-    takes(["POST", "/teams/saisons/2027/entry", new Response(null, { status: 204 })]);
-
-    // The season the dialog carries beside its boxes.
-    expect(await enterTeam(formOf([...names, "saison_id"], { ...typed, saison_id: "2027" }))).toStrictEqual({ ok: true, value: undefined });
-    expect(requestsSent()).toStrictEqual([
-      [
-        "POST /teams/saisons/2027/entry",
-        {
-          team: {
-            kind: "new",
-            team: {
-              name: "Goethe",
-              shorthand: "GOE",
-              full_name: "Goethe-Gymnasium Frankfurt",
-              schulform: "gymnasium_g9",
-              website_url: "https://goethe.example.org",
-              description: "",
-              address: {
-                street: "Friedrich-Ebert-Anlage",
-                house_number: "22",
-                postcode: "60325",
-                district: "Westend",
-                city: "Frankfurt am Main",
-              },
-            },
-          },
-          gruppe: "B",
-          trikot_farbe: "rot",
-        },
-      ],
-    ]);
-  });
-
   // `media` renders once a birthdate stands.
   it("loses no box of the referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");

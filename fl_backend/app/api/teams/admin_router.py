@@ -45,6 +45,7 @@ from app.api.teams.crud import (
     find_taken_name_refusal,
     find_taken_shorthand_refusal,
     find_taken_trikot_farbe_refusal,
+    found_a_team,
     pull_a_team_to_enter,
     refuse_a_gruppe_move,
     write_the_team,
@@ -57,6 +58,7 @@ from app.api.teams.schemas import (
     FLKontaktSeatResponse,
     FLPatchTeamSaisonPayload,
     FLPostTeamEntryPayload,
+    FLPostTeamPayload,
     FLReplaceSaisonTeamPayload,
     FLTeamEntryOffer,
     FLTeamEntryTeam,
@@ -256,8 +258,8 @@ async def get_teams_admin(
 ) -> FLTeamsAdminListResponse:
     """One season's clubs, a `future` season's included, each with its state, and what entering another offers.
 
-    `state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`
-    is true where the season, not being `future`, takes no entry.
+    `state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no
+    row of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": filters.saison_id}, projection=["status", "rules"])
@@ -370,10 +372,31 @@ async def get_team_saison_admin(
     )
 
 
+@router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="Create a team")
+async def post_team(
+    team_data: FLPostTeamPayload,
+    teams_collection: TeamsCollection,
+    db: DBClient,
+) -> None:
+    """Create a club of the league, entered into no season.
+
+    A `shorthand` another club holds, a retired one included, is refused.
+    """
+
+    async def create_the_team(session: AsyncClientSession) -> None:
+        refuse_faults(
+            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session)
+        )
+        team_id = await found_a_team(teams_collection=teams_collection, team=team_data.model_dump(mode="json"), session=session)
+        await record_act(collection=teams_collection, action="team.created", record_id=team_id, label=team_data.name, session=session)
+
+    await transact(db, create_the_team)
+
+
 @router.post(
     "/saisons/{saison_id}/entry",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Enter a club into a season, one the league holds or a new one",
+    summary="Enter a club of the league into a season",
 )
 async def post_team_entry(
     saison_id: str,
@@ -383,19 +406,15 @@ async def post_team_entry(
     saisons_collection: SaisonsCollection,
     db: DBClient,
 ) -> None:
-    """Enter a club into a `future` season in a group and a colour, founding it first where it is new.
+    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows."""
 
-    A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
-    """
-
-    async def found_and_enter(session: AsyncClientSession) -> None:
-        picked = entry_data.team
+    async def enter_the_team(session: AsyncClientSession) -> None:
         row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
-            team_id=picked.team_id if picked.kind == "known" else None,
-            new_team=None if picked.kind == "known" else picked.team.model_dump(mode="json"),
+            team_id=entry_data.team_id,
+            new_team=None,
             saison_id=saison_id,
             gruppe=entry_data.gruppe,
             trikot_farbe=entry_data.trikot_farbe,
@@ -406,8 +425,7 @@ async def post_team_entry(
             collection=saison_teams_collection, action="team.entered", record_id=row["team_id"], label=str(row["name"]), session=session
         )
 
-    # One transaction: a refused entry leaves no new club behind it, which the list would then offer as if chosen.
-    await transact(db, found_and_enter)
+    await transact(db, enter_the_team)
 
 
 @router.delete(
@@ -494,17 +512,16 @@ async def patch_team_saison(
     """Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.
 
     A `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour
-    are judged as an entry's.
+    are judged as an entry's. A club holding no row of the season is saved alone, and a null `gruppe` leaves a row as stored.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
 
     async def save_the_team_and_its_row(session: AsyncClientSession) -> FLVersionResponse:
         team_raw = await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection=[VERSION_FIELD], session=session)
-        row_raw = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter=row_filter, projection=["gruppe", "trikot_farbe", VERSION_FIELD], session=session
-        )
-        refuse(find_stale_save_refusal(team_raw, row_raw, version=team_data.version))
+        # `find_one` rather than `pull_one_from_db`: a club created and not entered legitimately holds no row, which is no 404.
+        row_raw = await saison_teams_collection.find_one(row_filter, {"gruppe": 1, "trikot_farbe": 1, VERSION_FIELD: 1}, session=session)
+        refuse(find_stale_save_refusal(team_raw, *([] if row_raw is None else [row_raw]), version=team_data.version))
 
         # Unanchored here: `write_the_team` below anchors every season it reads as open on every save, this one among them
         # while it is not `past`, and `activate_saison` writes this document, so a rollover landing under the save
@@ -512,36 +529,42 @@ async def patch_team_saison(
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
         row_part = {"gruppe": team_data.gruppe, "trikot_farbe": team_data.trikot_farbe}
-        moves_the_row = any(row_raw.get(field) != value for field, value in row_part.items())
-        # Judged per part: a finished season's table and podium are read off its rows, so only a save moving the row is
-        # refused there.
-        if moves_the_row:
-            refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
+        moves_the_row = False
+        trikot_farbe_fault = None
+        # A null group comes from a page that showed no row, so a row entered since keeps its group and its colour: the new
+        # row's count is 0, which leaves the version that page holds standing.
+        if row_raw is not None and team_data.gruppe is not None:
+            moves_the_row = any(row_raw.get(field) != value for field, value in row_part.items())
+            # Judged per part: a finished season's table and podium are read off its rows, so only a save moving the row is
+            # refused there.
+            if moves_the_row:
+                refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
-        if team_data.gruppe != row_raw["gruppe"]:
-            await refuse_a_gruppe_move(
-                spiele_collection=spiele_collection,
-                saison_teams_collection=saison_teams_collection,
-                saisons_collection=saisons_collection,
-                team_id=team_id,
-                saison_id=saison_id,
-                gruppe=team_data.gruppe,
-                rules=FLSaisonRules.model_validate(saison_raw["rules"]),
-                session=session,
-            )
+            if team_data.gruppe != row_raw["gruppe"]:
+                await refuse_a_gruppe_move(
+                    spiele_collection=spiele_collection,
+                    saison_teams_collection=saison_teams_collection,
+                    saisons_collection=saisons_collection,
+                    team_id=team_id,
+                    saison_id=saison_id,
+                    gruppe=team_data.gruppe,
+                    rules=FLSaisonRules.model_validate(saison_raw["rules"]),
+                    session=session,
+                )
 
-        refuse_faults(
             # Judged only where the save moves it: a colour a row already stores beside another's must not lock the
             # club's other fields.
-            await find_taken_trikot_farbe_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=saison_id,
-                trikot_farbe=team_data.trikot_farbe,
-                own_id=row_raw["_id"],
-                session=session,
-            )
-            if team_data.trikot_farbe != row_raw.get("trikot_farbe")
-            else None,
+            if team_data.trikot_farbe != row_raw.get("trikot_farbe"):
+                trikot_farbe_fault = await find_taken_trikot_farbe_refusal(
+                    saison_teams_collection=saison_teams_collection,
+                    saison_id=saison_id,
+                    trikot_farbe=team_data.trikot_farbe,
+                    own_id=row_raw["_id"],
+                    session=session,
+                )
+
+        refuse_faults(
+            trikot_farbe_fault,
             await find_taken_shorthand_refusal(
                 teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=team_id, session=session
             ),
@@ -567,11 +590,11 @@ async def patch_team_saison(
                 return_document=ReturnDocument.AFTER,
             )
             if moves_the_row
-            else await pull_one_from_db(collection=saison_teams_collection, db_filter=row_filter, projection=[VERSION_FIELD], session=session)
+            else await saison_teams_collection.find_one(row_filter, {VERSION_FIELD: 1}, session=session)
         )
         await record_act(collection=teams_collection, action="team.changed", record_id=team_id, label=team_data.name, session=session)
 
-        return FLVersionResponse(version=composite_version(stored_team, stored_row))
+        return FLVersionResponse(version=composite_version(stored_team, *([] if stored_row is None else [stored_row])))
 
     # One transaction, or a refusal of the row's part leaves the club's half saved under an editor reading it as failed.
     return await transact(db, save_the_team_and_its_row)

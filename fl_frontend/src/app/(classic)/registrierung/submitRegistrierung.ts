@@ -49,7 +49,7 @@ export const submitRegistrierung = action({
   botCheck: true,
   name: "submitRegistrierung",
   input: Registrierung,
-  boxes: ["email"],
+  boxes: ["email", "nummer"],
   examples: { first_name: exampleFirstName, last_name: exampleLastName },
   run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...registrierung }) => {
     try {

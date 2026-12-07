@@ -11,6 +11,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
+import { Callout } from "./Callout";
 import { ConfirmDialog, TriggerButton } from "./ConfirmDialog";
 import { actLabel } from "./dialogAct";
 import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
@@ -205,6 +206,8 @@ function ActDialog({
   );
   const refused = answer !== null && !answer.ok ? answer : null;
   const status = statusOf(refused, isBlocked, isPending);
+  // What the server held the act back for, which stands until the next answer, its press confirming it.
+  const held = refused?.ask;
 
   const form = useRef<HTMLFormElement>(null);
   // The inputs as the dialog opened, taken once its form stands, which a way out compares to count what it would lose.
@@ -248,6 +251,7 @@ function ActDialog({
             isBusy={isPending}
             onSend={(formData) => {
               for (const [name, value] of Object.entries(carry)) formData.set(name, value);
+              if (held !== undefined) formData.set("confirm", held.confirm);
               submit(formData);
             }}>
             <Heading
@@ -267,6 +271,18 @@ function ActDialog({
             )}
             {consequence !== undefined && <p className="text-sm text-fg-muted">{consequence}</p>}
             {facts !== undefined && facts.length > 0 && <Facts facts={facts} />}
+            {/* There from the first render, since a live region drawn with its first words is not reliably heard. */}
+            <div
+              role="status"
+              className="empty:sr-only">
+              {held !== undefined && (
+                <Callout
+                  tone="warn"
+                  title={held.subject}
+                  text={held.consequence}
+                />
+              )}
+            </div>
             <FormFooter status={status}>
               <Button
                 variant="secondary"
@@ -308,7 +324,8 @@ type Opening<T extends Tone> =
 
 /**
  * One act done where its record shows, in a centred dialog, a touched act's passing dry run closing it before the
- * touch, since its modal makes the page inert and a password manager draws its prompt in the page.
+ * touch, since its modal makes the page inert and a password manager draws its prompt in the page. An act the server
+ * holds back for a question stays, showing it, and its next press confirms it.
  */
 export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening<T>) {
   const { act, trigger, open, touch, run, transition, ...form } = props;

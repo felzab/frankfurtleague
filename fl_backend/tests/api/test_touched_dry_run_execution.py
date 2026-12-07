@@ -120,6 +120,8 @@ class Write:
     headers: Mapping[str, str] = field(default_factory=lambda: ADMIN_AUTH)
     # Where the input taken is sent, where the path itself names what the write refuses.
     taken_path: str | None = None
+    # The report its passing dry run answers for the person to confirm before the touch, where it answers one.
+    report: Mapping[str, Any] | None = None
 
 
 SEAT_PATH = f"/api/teams/{TEAM_OID}/saisons/{SAISON_ID}/kontakte/stellvertretung"
@@ -132,6 +134,7 @@ WRITES = (
         refused={"email": BARRED, "ban_reason": "Spam", "notify": False},
         taken={"email": "new.barred@example.com", "ban_reason": "Spam", "notify": False},
         refusal=(409, Code.ADDRESS_BARRED),
+        report={"teams": []},
     ),
     Write(
         "administrator added",
@@ -228,9 +231,12 @@ async def test_the_dry_run_refuses_what_the_write_refuses(seeded_url: str, write
 
 
 @pytest.mark.parametrize("write", WRITES, ids=lambda write: write.name)
-async def test_a_dry_run_the_write_would_take_answers_204(seeded_url: str, write: Write):
+async def test_a_dry_run_the_write_would_take_answers_its_report_or_204(seeded_url: str, write: Write):
     """Its premise beside the refusal's: the input the write takes, which the module's comparison holds unwritten."""
 
     response = await sent(seeded_url, write, write.taken_path or write.path, write.taken, dry_run=True)
 
-    assert (response.status_code, response.content) == (204, b""), response.text
+    if write.report is None:
+        assert (response.status_code, response.content) == (204, b""), response.text
+    else:
+        assert (response.status_code, response.json()) == (200, write.report), response.text

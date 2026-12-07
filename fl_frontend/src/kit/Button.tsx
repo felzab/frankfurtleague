@@ -41,6 +41,8 @@ type ButtonProps =
       isDisabled?: boolean;
       /** A glyph before the label, such as the filter's; the spinner takes its place while busy. */
       leadingIcon?: IconName;
+      /** A split button's main part, its end squared against the part opening the menu. */
+      joined?: true;
       icon?: never;
       /** The id of the words that describe the act, such as the notice a form's send rests on. */
       "aria-describedby"?: string;
@@ -52,6 +54,8 @@ type ButtonProps =
   | (Act & {
       icon: IconName;
       label: Copy;
+      /** The part opening a split button's menu, in the primary fill of the main part it is squared against. */
+      joined?: true;
       variant?: never;
       leadingIcon?: never;
       isDisabled?: never;
@@ -162,7 +166,7 @@ export function Button(props: ButtonProps) {
         aria-expanded={props["aria-expanded"]}
         aria-controls={props["aria-controls"]}
         aria-describedby={described()}
-        className={buttonLook({ look: "icon", host: "aria", locked: isLocked })}>
+        className={buttonLook({ look: props.joined ? "primary" : "icon", joined: props.joined && "menu", host: "aria", locked: isLocked })}>
         {isBusy ? (
           <Spinner />
         ) : (
@@ -178,7 +182,7 @@ export function Button(props: ButtonProps) {
         {...act}
         {...press}
         aria-describedby={described(props["aria-describedby"])}
-        className={buttonLook({ look: props.variant, host: "aria", locked: isLocked })}>
+        className={buttonLook({ look: props.variant, joined: props.joined && "main", host: "aria", locked: isLocked })}>
         {isBusy ? (
           <Spinner />
         ) : (

@@ -102,7 +102,7 @@ async def enter_the_gruppe(database: AsyncDatabase, team_index: int, saisons: An
     await enter_the_team(
         database,
         saison_id=SAISON,
-        team={"kind": "known", "team_id": oid(team_index)},
+        team_id=oid(team_index),
         gruppe="A",
         trikot_farbe=None,
         saisons_collection=saisons,

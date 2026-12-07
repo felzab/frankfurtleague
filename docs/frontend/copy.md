@@ -222,7 +222,8 @@ space. A moment in a list's form, „07.11.2026, 18:04“, is one fact the same 
 
 - **A dash appears in three places**: a range's, which the locale writes, dropping what both ends
   share; a value not there yet, `noValue`; and between a pairing's two sides where no score stands,
-  `versus`.
+  `versus`. A cost a fixture mail states that is not booked yet reads `kostenbeitrag.unsettled`,
+  since a dash there reads as nothing owed.
 - **After a shoot-out** a score is each side's goals and shoot-out goals added, with
   `afterElfmeterschiessen` beside it.
 

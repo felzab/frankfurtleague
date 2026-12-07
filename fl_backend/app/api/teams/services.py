@@ -524,7 +524,7 @@ def teams_admin_rows(
     state: FLTeamListState | None,
     gruppe: FLGruppenNames | None,
 ) -> list[FLTeamsAdminRow]:
-    """The Teams list, off `rows` and `teams` sorted by name: the season's rows, or under `retired` the league's retired clubs."""
+    """The Teams list, off `rows` and `teams` sorted by name: the season's rows, or the clubs `retired` or `outside` finds past them."""
 
     retired = {team["_id"]: team["inactive_since"] for team in teams if team.get("inactive_since") is not None}
     entered = {row["team_id"]: row for row in rows}
@@ -540,23 +540,24 @@ def teams_admin_rows(
             inactive_since=retired.get(row["team_id"]),
         )
 
+    def listed_without_a_row(team: Mapping[str, Any]) -> FLTeamsAdminRow:
+        return FLTeamsAdminRow(
+            id=team["_id"],
+            name=team["name"],
+            shorthand=team["shorthand"],
+            gruppe=None,
+            trikot_farbe=None,
+            austritt_type=None,
+            inactive_since=team["inactive_since"],
+        )
+
     # A club retires from the league rather than a season, so this reads past the season's rows, a club in none holding no group.
     if state == "retired":
         chosen = [
-            listed(entered[team["_id"]])
-            if team["_id"] in entered
-            else FLTeamsAdminRow(
-                id=team["_id"],
-                name=team["name"],
-                shorthand=team["shorthand"],
-                gruppe=None,
-                trikot_farbe=None,
-                austritt_type=None,
-                inactive_since=team["inactive_since"],
-            )
-            for team in teams
-            if team["_id"] in retired
+            listed(entered[team["_id"]]) if team["_id"] in entered else listed_without_a_row(team) for team in teams if team["_id"] in retired
         ]
+    elif state == "outside":
+        chosen = [listed_without_a_row(team) for team in teams if team["_id"] not in entered and team["_id"] not in retired]
     else:
         chosen = [listed(row) for row in rows]
         if state == "active":
