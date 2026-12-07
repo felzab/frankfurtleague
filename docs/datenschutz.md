@@ -336,6 +336,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     address it concerns, beyond reach as section 7 says;
   - the holders' notices of the person's own withdrawals and of an own erasure, naming the person,
     their facts until sent and the delivered copies beyond reach as section 7 says;
+  - half of their fee in the request and reminder mails to the two teams' contact people, naming
+    nobody: in one still owed until it is sent or given up, and in the delivered copies, beyond
+    reach;
   - their name and number in each group of the league's WhatsApp community, until an organiser
     removes them (section 7);
   - the photos, videos and interviews of them published on this site and the league's Instagram
