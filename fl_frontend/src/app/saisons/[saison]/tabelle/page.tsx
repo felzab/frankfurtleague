@@ -37,22 +37,35 @@ export default function TabellePage({ params }: Props) {
 
 const { column } = SERVER_COPY.saison;
 
-const COLUMNS: TabelleTableProps["columns"] = [
-  { key: "spiele", label: column.spiele, width: "marked" },
+type Columns = TabelleTableProps["columns"];
+
+/** A phone draws the three counts as one column. */
+const COUNTS: Columns = [
   { key: "siege", label: column.siege, phone: "hidden", width: "count" },
   { key: "unentschieden", label: column.unentschieden, phone: "hidden", width: "count" },
   { key: "niederlagen", label: column.niederlagen, phone: "hidden", width: "count" },
   { key: "record", label: column.record, phone: "only", width: "pair" },
-  { key: "tore", label: COPY.shared.tore, width: "pair" },
-  { key: "differenz", label: column.differenz, phone: "hidden" },
-  { key: "punkte", label: column.punkte, strong: true },
 ];
 
-const HEAD: TabelleTableHead = {
+/** A season deciding a level group match by a shoot-out, whose four counts keep their own columns on a phone too. */
+const COUNTS_ELFMETERSCHIESSEN: Columns = [
+  { key: "siege", label: column.siege, width: "count", outcome: "won" },
+  { key: "siegeElfmeterschiessen", label: column.siegeElfmeterschiessen, width: "count", outcome: "drawn" },
+  { key: "niederlagenElfmeterschiessen", label: column.niederlagenElfmeterschiessen, width: "count", outcome: "drawn" },
+  { key: "niederlagen", label: column.niederlagen, width: "count", outcome: "lost" },
+];
+
+const headOf = (elfmeterschiessenInGruppenphase: boolean): TabelleTableHead => ({
   platzLabel: column.platz,
   nameLabel: column.team,
-  columns: COLUMNS,
-};
+  columns: [
+    { key: "spiele", label: column.spiele, width: "marked" },
+    ...(elfmeterschiessenInGruppenphase ? COUNTS_ELFMETERSCHIESSEN : COUNTS),
+    { key: "tore", label: COPY.shared.tore, width: "pair" },
+    { key: "differenz", label: column.differenz, phone: "hidden" },
+    { key: "punkte", label: column.punkte, strong: true },
+  ],
+});
 
 /**
  * A club that has played no match holds no place, and the cell of the matches it played carries the mark of those that
@@ -77,6 +90,8 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
       spiele: statistik.count_cancelled_spiele > 0 ? { value: played, cancelled: statistik.count_cancelled_spiele } : played,
       siege: { record: formatNumber(statistik.siege) },
       unentschieden: { record: formatNumber(statistik.unentschieden) },
+      siegeElfmeterschiessen: { record: formatNumber(statistik.siege_elfmeterschiessen) },
+      niederlagenElfmeterschiessen: { record: formatNumber(statistik.niederlagen_elfmeterschiessen) },
       niederlagen: { record: formatNumber(statistik.niederlagen) },
       record: { counts: [statistik.siege, statistik.unentschieden, statistik.niederlagen] },
       tore: { record: formatErgebnis({ team1: statistik.tore_scored, team2: statistik.tore_conceded }) },
@@ -92,6 +107,7 @@ async function readGruppen(params: Props["params"]) {
   const saison = await resolvePublicSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) notFound();
+  const elfmeterschiessenInGruppenphase = tabelle.elfmeterschiessen_in_gruppenphase;
   const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
   if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
   return (
@@ -101,10 +117,10 @@ async function readGruppen(params: Props["params"]) {
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}
           // One ⓘ for each group's card, each explaining the marks its standing draws.
-          help={SERVER_COPY.saison.tabelle.help}
+          help={SERVER_COPY.saison.tabelle.help(elfmeterschiessenInGruppenphase)}
           count={rows.length}>
           <TabelleTable
-            {...HEAD}
+            {...headOf(elfmeterschiessenInGruppenphase)}
             label={SERVER_COPY.saison.gruppe(gruppe)}
             rows={rows.map((row) => rowOf(saison, row, tabelle.qualifiers_per_gruppe, rows))}
             empty={EMPTY}

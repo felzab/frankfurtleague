@@ -1,16 +1,20 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLPostBanListEntryPayload, FLRefusedField } from "@/core/generated/client/types";
+import type { FLPostBanListEntryPayload, FLPostBanListEntryResponse, FLRefusedField } from "@/core/generated/client/types";
 
 const ADDRESS = "max@example.org";
 const BAN = { email: ADDRESS, ban_reason: "Ein Grund", holder: ADMIN_EMAIL };
 const FAILED = { ok: false, reason: COPY.shared.failure.unexpected };
 const MAX_ID = "64c000000000000000000005";
+
+/** The ban's answer, its dry run's too: the clubs whose contact person the address is. */
+const naming = (...teams: FLPostBanListEntryResponse["teams"]): FLPostBanListEntryResponse => ({ teams });
 
 /** The sessions of the banned address's account the store held as the backend took the ban, one entry per ban posted. */
 const atThePost: number[] = [];
@@ -18,9 +22,8 @@ const atThePost: number[] = [];
 // The store is read as the write arrives, so a case sees whether the sessions were ended before the write stood.
 const backend = serveBackend(({ method, path, search }) => {
   if (method !== "POST" || path !== "/ban_list") return undefined;
-  if (search.get("dry_run") === "true") return new Response(null, { status: 204 });
-  atThePost.push(sessionsOfMax().length);
-  return new Response(null, { status: 204 });
+  if (search.get("dry_run") !== "true") atThePost.push(sessionsOfMax().length);
+  return naming();
 });
 const { store } = signedInRequest();
 
@@ -175,6 +178,26 @@ describe("a ban", () => {
     expect(bansPosted(true)).toStrictEqual([{ email: ADDRESS, ban_reason: "Ein Grund", notify: false }]);
     expect(bansPosted()).toStrictEqual([]);
     expect(sessionsOfMax()).toHaveLength(1);
+  });
+
+  // The harm: a ban of a club's contact person silently ends that club's requests, or one confirmed for a club bans an
+  // address typed since, whose other club nobody was warned of.
+  it("is held back by its dry run until the very clubs it names are confirmed", async () => {
+    const answering = (...teams: FLPostBanListEntryResponse["teams"]) =>
+      backend.answerWith(({ method, path }) => (method === "POST" && path === "/ban_list" ? naming(...teams) : undefined));
+    answering("Adler");
+
+    const held = await enterBan(BAN, true);
+    const question = { subject: ADMIN_COPY.banList.seatOf([{ record: "Adler" }]), confirm: "Adler" };
+    expect(held).toStrictEqual({ ok: false, ask: question });
+
+    expect(await enterBan({ ...BAN, confirm: question.confirm }, true)).toStrictEqual({ ok: true, value: undefined });
+
+    answering("Adler", "Biber");
+    expect(await enterBan({ ...BAN, confirm: question.confirm }, true)).toMatchObject({
+      ok: false,
+      ask: { subject: ADMIN_COPY.banList.seatOf([{ record: "Adler" }, { record: "Biber" }]) },
+    });
   });
 
   // A write the backend refused stands nowhere, so there is nothing for a sign-out to follow.

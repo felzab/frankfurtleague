@@ -70,13 +70,16 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
       { label: COPY.shared.tore, value: COPY.shared.noValue },
     ];
   const { statistik } = standing;
+  // Three counts in every season, the form fans know without letters beside it; `unentschieden` leaves out a match a
+  // shoot-out decided.
+  const drawn = statistik.unentschieden + statistik.siege_elfmeterschiessen + statistik.niederlagen_elfmeterschiessen;
   return [
     { label: words.platz, value: standing.platz === null ? COPY.shared.noValue : { record: formatOrdinal(standing.platz) }, line: gruppe },
     { label: COPY.shared.punkte, value: { record: formatNumber(statistik.punkte) } },
     {
       label: COPY.page.spiele,
       value: { record: formatNumber(statistik.count_played_spiele) },
-      line: { counts: [statistik.siege, statistik.unentschieden, statistik.niederlagen] },
+      line: { counts: [statistik.siege, drawn, statistik.niederlagen] },
     },
     {
       label: COPY.shared.tore,

@@ -683,8 +683,7 @@ def winner_and_loser[Side: FLSpielTeamField](
         return None
 
     if team1.tore == team2.tore:
-        # Read only here, so the bracket and the table disagree about this fixture on purpose. No group
-        # fixture reaches this: a group feeder is a fault the walk reports before asking its outcome.
+        # No group fixture reaches this: a group feeder is a fault the walk reports before asking its outcome.
         if elfmeterschiessen is None:
             return None
 
@@ -860,11 +859,11 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
     if schiedsrichter is not None and schiedsrichter.schiedsrichter_id is None and not is_played(date=payload.date, time=payload.time, now=now):
         schiedsrichter = None
 
-    is_knockout = stored.saison_phase != "gruppenphase"
+    plays_elfmeterschiessen = stored.saison_phase != "gruppenphase" or rules.elfmeterschiessen_win_points is not None
     # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0 composes a level one,
-    # which would keep a submitted shoot-out and advance the club that never appeared.
+    # which would keep a submitted shoot-out and credit the club that never appeared.
     keeps_elfmeterschiessen = (
-        is_knockout and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
+        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
     )
 
     return stored.model_copy(
@@ -913,6 +912,24 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
     return None
 
 
+def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRules) -> tuple[FieldFault, ...]:
+    """A fault on each shoot-out box where a level group result lacks the shoot-out its season decides it by, or none."""
+
+    if rules.elfmeterschiessen_win_points is None or patched.saison_phase != "gruppenphase" or patched.elfmeterschiessen is not None:
+        return ()
+
+    # Any event passes: an abandoned match never reached its shoot-out, and a no-show's award is the season's own.
+    if patched.sonderereignis is not None or patched.ergebnis is None or patched.team1 is None or patched.team2 is None:
+        return ()
+
+    if patched.team1.tore != patched.team2.tore:
+        return ()
+
+    return tuple(
+        FieldFault(path=("elfmeterschiessen", side), code=Code.PAYLOAD_REFUSED, status=HTTPStatus.UNPROCESSABLE_CONTENT) for side in SIDES
+    )
+
+
 def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, started: bool) -> APIError | None:
     """`ergebnis_before_saison_start`: goals, a shoot-out, a no-show or an abandonment a save would newly store before the season's start."""
 
@@ -926,7 +943,7 @@ def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, sta
         for saved, held in ((patched.team1, stored.team1), (patched.team2, stored.team2))
     )
     new_record = patched.sonderereignis in SONDEREREIGNIS_PRODUCING_A_RECORD and patched.sonderereignis != stored.sonderereignis
-    # A shoot-out decides a level knockout result, compared by its counts: the composed fixture carries the payload's
+    # A shoot-out decides a level result, compared by its counts: the composed fixture carries the payload's
     # model, and two models of different classes never compare equal.
     saved_elfmeterschiessen, held_elfmeterschiessen = patched.elfmeterschiessen, stored.elfmeterschiessen
     new_elfmeterschiessen = saved_elfmeterschiessen is not None and (

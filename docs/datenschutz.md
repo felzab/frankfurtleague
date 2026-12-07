@@ -149,7 +149,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - People and data: referees from 16, with name, address, telephone number, school, fee, birthdate,
     the consent record with its evidence and the link. The address is required, since the link is
     how they learn of their entry (Art. 14(3)).
-  - Recipients: administrators; the public, as section 4 says.
+  - Recipients: administrators; the confirmed contact seats of a fixture's two teams, whose request
+    and reminder mails state half of the booked referee's fee, which doubled is the whole; the
+    public, as section 4 says.
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
@@ -159,7 +161,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       never its holder;
     - each club's line-up by pupil (`aufstellungen`);
     - a report's goals and cards by pupil, and the remarks (free text).
-  - Recipients: administrators; the booked referee; the public, as section 4 says.
+  - Recipients: administrators; the booked referee; the two teams' confirmed contact seats, mailed
+    half of the `payment`; the public, as section 4 says.
 - **Clubs and seasons** (`teams`, `saison_teams`, `saisons`).
   - Purpose and basis: the league's public record; Art. 6(1)(f).
   - Data: a club's name, school, address and description, and a team's reason for leaving a season,
@@ -333,6 +336,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     address it concerns, beyond reach as section 7 says;
   - the holders' notices of the person's own withdrawals and of an own erasure, naming the person,
     their facts until sent and the delivered copies beyond reach as section 7 says;
+  - half of their fee in the request and reminder mails to the two teams' contact people, naming
+    nobody: in one still owed until it is sent or given up, and in the delivered copies, beyond
+    reach;
   - their name and number in each group of the league's WhatsApp community, until an organiser
     removes them (section 7);
   - the photos, videos and interviews of them published on this site and the league's Instagram
@@ -635,8 +641,10 @@ Beside the list:
 
 - **Access.** An administrator acts only with a passkey session inside both of the administrator's
   figures. A grant is granted and revoked as
-  [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. A person reaches
-  only the records under their own address.
+  [`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access) says. Every administrator
+  runs the whole league, and so needs all of its data. The mail that tells a new administrator of
+  their access instructs them to use the data only for the league's tasks and on its instructions
+  (Art. 29 and 32(4) DSGVO). A person reaches only the records under their own address.
 - **The origin.** A remotely managed tunnel is the only route to the origin, so every request passes
   Cloudflare first ([`ops/spec.md`](ops/spec.md#18-the-edges-declared-state)).
 - **Hashing.** A mailbox's document holds an unkeyed SHA-256 hash of the address rather than the

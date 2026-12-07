@@ -130,6 +130,30 @@ describe("what the browser takes and the server refuses", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
+  // Left as the press starts, the box redraws its message and moves the button away, so nothing is sent; never left, it
+  // keeps the last press's message.
+  it("is left as a press on the submit button ends, its message then the new one", async () => {
+    const sent = await pressing(
+      <TextField
+        label={COPY.shared.emailAddress}
+        name="email"
+        kind="email"
+      />,
+      "lena",
+    );
+    const box = screen.getByRole("textbox");
+    const save = screen.getByRole("button", { name: COPY.shared.verb.save });
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.type(box, "@verein.example");
+    const press = userEvent.setup();
+    await press.pointer({ keys: "[MouseLeft>]", target: save });
+    expect(document.activeElement).toBe(box);
+    await press.pointer({ keys: "[/MouseLeft]", target: save });
+    expect(box.getAttribute("aria-invalid")).toBeNull();
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
   it("refuses a required box holding only spaces on the press", async () => {
     const sent = await pressing(
       <TextField

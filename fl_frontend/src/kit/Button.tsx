@@ -14,7 +14,8 @@ import { Tooltip } from "./Tooltip";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 
 import type { Copy } from "@/core/copy";
-import type { ReactElement, RefObject } from "react";
+import type { MouseEvent, ReactElement, RefObject } from "react";
+import type { PressEvent } from "react-aria-components/Button";
 import type { IconName } from "./Icon";
 
 type Act = {
@@ -41,6 +42,8 @@ type ButtonProps =
       isDisabled?: boolean;
       /** A glyph before the label, such as the filter's; the spinner takes its place while busy. */
       leadingIcon?: IconName;
+      /** A split button's main part, its end squared against the part opening the menu. */
+      joined?: true;
       icon?: never;
       /** The id of the words that describe the act, such as the notice a form's send rests on. */
       "aria-describedby"?: string;
@@ -52,6 +55,8 @@ type ButtonProps =
   | (Act & {
       icon: IconName;
       label: Copy;
+      /** The part opening a split button's menu, in the primary fill of the main part it is squared against. */
+      joined?: true;
       variant?: never;
       leadingIcon?: never;
       isDisabled?: never;
@@ -134,10 +139,16 @@ function LockedReason({
   );
 }
 
+/** Whether the focus is in a text box, which a date or a combo box is not, since each finishes its value as it is left. */
+const isInTextBox = () => document.activeElement?.matches('input:not([role="combobox"]), textarea') === true;
+
 /** The one control that acts. */
 export function Button(props: ButtonProps) {
   const { onPress, type = "button", isDisabled = false, isBusy = false, label, slot, locked, lockedEdge = "end" } = props;
   const reasonId = useId();
+  // Whether this press leaves a text box only as it ends: left as it starts, the box is judged then, and its message
+  // coming or going moves the button from under the pointer. Enter in the box presses too, and never leaves it.
+  const keepsBox = useRef(false);
   const isLocked = locked !== undefined;
   const reason = locked === true ? undefined : locked;
   // `aria-disabled` rather than `isDisabled`, which takes the focus and the hover the reason opens on, and a locked
@@ -145,7 +156,21 @@ export function Button(props: ButtonProps) {
   const act = {
     type: isLocked ? "button" : type,
     slot,
-    onPress: isLocked ? undefined : onPress,
+    onPress: isLocked
+      ? undefined
+      : ({ target }: PressEvent) => {
+          // Ahead of the submit, so the browser judges the text box left, whose message would else be the last press's.
+          if (keepsBox.current && target instanceof HTMLElement) target.focus({ preventScroll: true });
+          keepsBox.current = false;
+          onPress?.();
+        },
+    onMouseDown:
+      type === "submit" && !isLocked
+        ? (event: MouseEvent) => {
+            keepsBox.current = isInTextBox();
+            if (keepsBox.current) event.preventDefault();
+          }
+        : undefined,
     isDisabled: !isLocked && isDisabled,
     isPending: isBusy,
     "aria-disabled": isLocked || undefined,
@@ -162,7 +187,7 @@ export function Button(props: ButtonProps) {
         aria-expanded={props["aria-expanded"]}
         aria-controls={props["aria-controls"]}
         aria-describedby={described()}
-        className={buttonLook({ look: "icon", host: "aria", locked: isLocked })}>
+        className={buttonLook({ look: props.joined ? "primary" : "icon", joined: props.joined && "menu", host: "aria", locked: isLocked })}>
         {isBusy ? (
           <Spinner />
         ) : (
@@ -178,7 +203,7 @@ export function Button(props: ButtonProps) {
         {...act}
         {...press}
         aria-describedby={described(props["aria-describedby"])}
-        className={buttonLook({ look: props.variant, host: "aria", locked: isLocked })}>
+        className={buttonLook({ look: props.variant, joined: props.joined && "main", host: "aria", locked: isLocked })}>
         {isBusy ? (
           <Spinner />
         ) : (

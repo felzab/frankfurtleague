@@ -193,6 +193,7 @@ class Code(StrEnum):
     RULES_QUALIFIERS_ABOVE_GRUPPE = auto()
     RULES_UNENTSCHIEDEN_OUTVALUES_WIN = auto()
     RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN = auto()
+    RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER = auto()
     RULES_KADER_BELOW_USE = auto()
     RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT = auto()
     RULES_SHAPE_AFTER_SPIELPLAN = auto()
@@ -223,6 +224,7 @@ class Code(StrEnum):
     # One code for both roles, as `booking_unknown_resource` covers a venue and a referee: this is one rule read
     # against two values rather than two failure modes.
     KADER_ROLLE_TAKEN = auto()
+    KADER_NUMMER_OUTSIDE_RANGE = auto()
     # A representative's edit is held to the season's list, where the administrator's form is trusted to
     # offer it.
     KADER_STUFE_NOT_ALLOWED = auto()
@@ -286,6 +288,7 @@ type FieldCode = Literal[
     Code.TRIKOT_FARBE_TAKEN,
     Code.TEAM_NAME_TAKEN,
     Code.KADER_ROLLE_TAKEN,
+    Code.KADER_NUMMER_OUTSIDE_RANGE,
     Code.SPIEL_DOUBLE_BOOKED,
     Code.ADDRESS_CHANGE_TAKEN,
     Code.ADDRESS_BARRED,
@@ -309,6 +312,7 @@ type FieldCode = Literal[
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
     Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
     Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
+    Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
     Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
     Code.RULES_GRUPPEN_IN_USE,
     Code.RULES_CAPACITY_BELOW_USE,

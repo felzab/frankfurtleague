@@ -69,6 +69,7 @@ function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Pa
       preview={ADOPTION.text}
       record={{ id: SPIEL_ID, version: 3, values }}
       phase="gruppenphase"
+      elfmeterschiessenInGruppenphase={false}
       begun
       sides={{
         team1: { name: { record: "Ahorn" }, plaque: { record: "AHO" } },

@@ -51,6 +51,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   },
   saison_status: "active",
   saison_begun: true,
+  elfmeterschiessen_in_gruppenphase: false,
   schiedsrichter: [],
   spielbericht: null,
   spielbestaetigungen: [],
@@ -205,14 +206,17 @@ describe("the match editor's answers", () => {
       shown: { chip: agreed, line: { record: "05.11.2026" } },
     },
     {
-      // The fixture counts a decline whose proposal the league discarded as the club's agreement to the date it kept.
+      // The fixture counts it as agreed, but read so, the club would have agreed to the date it declined.
       reads: "agreed by its discarded proposal",
       rows: [
         row("agreed", {
           answer: { ...agreement, kind: "declined", vorschlag: { date: "2026-11-21", time: "16:00:00" } },
         }),
       ],
-      shown: { chip: agreed, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"] },
+      shown: {
+        chip: { tone: "success", label: COPY.shared.state.kept },
+        line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"],
+      },
     },
     {
       // Newer than the agreement under it, which was about the slot the match has left.

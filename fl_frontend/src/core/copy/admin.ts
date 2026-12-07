@@ -12,11 +12,13 @@ import {
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
+  NIEDERLAGE,
   OWNER_TIER,
   REGISTRIERUNGEN,
   saisonNameBound,
   SCHIEDSRICHTER,
   searchLabel,
+  SIEG,
   spieleNamed,
   SPIELER,
   textOf,
@@ -66,7 +68,6 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
-    mietpreis: "Mietpreis",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */
@@ -142,9 +143,9 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (spielplan: boolean, activation: boolean) =>
       spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
-    winPoints: "Sieg",
+    winPoints: SIEG,
     drawPoints: "Unentschieden",
-    lossPoints: "Niederlage",
+    lossPoints: NIEDERLAGE,
     tiebreak: "Bei Punktgleichheit",
     tordifferenz: "Tordifferenz",
     direkterVergleich: "Direkter Vergleich",
@@ -251,7 +252,10 @@ export const ADMIN_COPY = catalogue({
     withArticle: "Das Team",
     ofSaison: "Alle Teams der Saison",
     gruppeFull: "Voll",
-    enterDescription: "Ein bekanntes Team oder eine neue Schule",
+    /** A club of the league with no row in the season shown. */
+    outside: "Nicht eingetragen",
+    /** Why an entry is locked: no club is left to enter. */
+    allEntered: "Alle Teams eingetragen",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
@@ -315,6 +319,8 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
+    /** The clubs whose contact seat the address holds. */
+    seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
@@ -398,6 +404,7 @@ export const ADMIN_COPY = catalogue({
       "spielbestaetigung.answered": "Termin beantwortet",
       "spielbericht.saved": "Spielbericht eingetragen",
       "aufstellung.saved": "Aufstellung eingetragen",
+      "team.created": "Team angelegt",
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
       "team.retired": "Team stillgelegt",

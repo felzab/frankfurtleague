@@ -20,6 +20,10 @@ KADER_NUMMER_MAX_LENGTH = 4
 # `[0-9]`, never `\d`: Python's `\d` matches Unicode decimal digits where the frontend mirror's
 # does not, and the two ends must accept and refuse the same shirt.
 KADER_NUMMER_PATTERN = rf"^[0-9]{{1,{KADER_NUMMER_MAX_LENGTH}}}$"
+# The shirts the league allows, judged by the writes rather than a payload, so a row stored outside them stays editable.
+KADER_NUMMER_MIN = 1
+KADER_NUMMER_MAX = 30
+KADER_NUMMER_RESERVE_KEEPER = 99
 
 # Slugs rather than the German `position` and `stufe` store: a role also has a label and a badge
 # Kuerzel, and a stored German word would be a third spelling for those two to drift from.

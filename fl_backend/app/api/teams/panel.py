@@ -101,7 +101,7 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     version: int = Field(ge=0)
     team: FLTeamRecord
     saison: FLTeamSaisonFacts
-    # Null for a club holding no row of the season, a retired one reached through the list's filter.
+    # Null for a club holding no row of the season.
     membership: FLTeamMembership | None
     gruppen: list[FLTeamGruppeOffer]
     # Whether the group's write would refuse a move, the club's fixtures being drawn.

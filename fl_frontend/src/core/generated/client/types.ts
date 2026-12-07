@@ -113,6 +113,7 @@ export const Code = {
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_unentschieden_outvalues_win: "rules_unentschieden_outvalues_win",
   rules_niederlage_outvalues_unentschieden: "rules_niederlage_outvalues_unentschieden",
+  rules_elfmeterschiessen_out_of_order: "rules_elfmeterschiessen_out_of_order",
   rules_kader_below_use: "rules_kader_below_use",
   rules_forfeit_unentschieden_in_a_knockout: "rules_forfeit_unentschieden_in_a_knockout",
   rules_shape_after_spielplan: "rules_shape_after_spielplan",
@@ -131,6 +132,7 @@ export const Code = {
   kader_team_not_in_saison: "kader_team_not_in_saison",
   kader_full: "kader_full",
   kader_rolle_taken: "kader_rolle_taken",
+  kader_nummer_outside_range: "kader_nummer_outside_range",
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
@@ -511,6 +513,7 @@ export const FLAction = {
   spielbestaetigunganswered: "spielbestaetigung.answered",
   spielberichtsaved: "spielbericht.saved",
   aufstellungsaved: "aufstellung.saved",
+  teamcreated: "team.created",
   teamentered: "team.entered",
   teamchanged: "team.changed",
   teamretired: "team.retired",
@@ -1951,45 +1954,6 @@ export interface FLEmailPayload {
   email: string;
 }
 
-/**
- * A club the league holds, picked from the list's create dialog.
- */
-export interface FLEntryKnownTeam {
-  kind: "known";
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  team_id: string;
-}
-
-export interface FLPostTeamPayload {
-  address: FLAddressPayload;
-  /** @maxLength 4096 */
-  description: string;
-  /**
-   * @minLength 1
-   * @maxLength 120
-   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
-   */
-  full_name: string;
-  /**
-   * @minLength 1
-   * @maxLength 60
-   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
-   */
-  name: string;
-  schulform: FLSchulform | null;
-  /** @pattern ^\s*[A-Za-z]{3}\s*$ */
-  shorthand: string;
-  website_url: string | null;
-}
-
-/**
- * A club the entry founds, in the transaction that enters it.
- */
-export interface FLEntryNewTeam {
-  kind: "new";
-  team: FLPostTeamPayload;
-}
-
 export type FLErasedActorMarker = "ERASED";
 
 /**
@@ -2282,7 +2246,7 @@ export interface FLKaderResponse {
 }
 
 /**
- * The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won.
+ * The penalty shoot-out that settled a level fixture: the side with more goals in it won.
  */
 export interface FLSpielElfmeterschiessen {
   /** @minimum 0 */
@@ -2738,9 +2702,14 @@ export interface FLSpielMailAppointment {
  */
 export interface FLSpielRequestData {
   ansetzung: FLSpielMailAnsetzung;
+  asked_again: boolean;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: FLSpielRequestDataKind;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  kostenbeitrag_due_on: string;
+  kostenbeitrag_mietpreis: number;
+  kostenbeitrag_payment: number | null;
   moved_from: FLSpielMailAppointment | null;
   saison_id: string;
   team: string;
@@ -3355,6 +3324,7 @@ export interface FLSaisonRules {
   allowed_stufen: FLSpielerStufe[];
   /** @minimum 0 */
   draw_points: number;
+  elfmeterschiessen_win_points: number | null;
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
   /** @minimum 0 */
   loss_points: number;
@@ -3567,7 +3537,7 @@ export interface FLPatchTeamSaisonPayload {
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   full_name: string;
-  gruppe: FLGruppenNames;
+  gruppe: FLGruppenNames | null;
   /**
    * @minLength 1
    * @maxLength 60
@@ -3598,6 +3568,13 @@ export interface FLPostBanListEntryPayload {
    */
   email: string;
   notify: boolean;
+}
+
+/**
+ * The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.
+ */
+export interface FLPostBanListEntryResponse {
+  teams: string[];
 }
 
 /**
@@ -3697,12 +3674,35 @@ export interface FLPostSpielortPayload {
 }
 
 /**
- * One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.
+ * One club's entry into a season, the club one the league holds.
  */
 export interface FLPostTeamEntryPayload {
   gruppe: FLGruppenNames;
-  team: FLEntryKnownTeam | FLEntryNewTeam;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
   trikot_farbe: FLTrikotFarbe | null;
+}
+
+export interface FLPostTeamPayload {
+  address: FLAddressPayload;
+  /** @maxLength 4096 */
+  description: string;
+  /**
+   * @minLength 1
+   * @maxLength 120
+   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
+   */
+  full_name: string;
+  /**
+   * @minLength 1
+   * @maxLength 60
+   * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
+   */
+  name: string;
+  schulform: FLSchulform | null;
+  /** @pattern ^\s*[A-Za-z]{3}\s*$ */
+  shorthand: string;
+  website_url: string | null;
 }
 
 /**
@@ -4550,6 +4550,7 @@ export interface FLSpielberichtSpiel {
 export interface FLSpielberichtSchiedsrichterResponse {
   bericht: FLSpielberichtBericht | null;
   completed: boolean;
+  elfmeterschiessen_in_gruppenphase: boolean;
   kader: FLSpielberichtKader;
   named: FLSpielberichtSpieler[];
   reportable: boolean;
@@ -4734,6 +4735,7 @@ export interface FLSpielbestaetigungViewAnsetzung {
 export interface FLSpieleAdminSingleResponse {
   aufstellung_marks: FLSpielEditorAufstellungMarks;
   aufstellungen: FLSpielEditorAufstellungen;
+  elfmeterschiessen_in_gruppenphase: boolean;
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -5056,9 +5058,13 @@ export interface FLTeamStatistik {
   /** @minimum 0 */
   niederlagen: number;
   /** @minimum 0 */
+  niederlagen_elfmeterschiessen: number;
+  /** @minimum 0 */
   punkte: number;
   /** @minimum 0 */
   siege: number;
+  /** @minimum 0 */
+  siege_elfmeterschiessen: number;
   /** @minimum 0 */
   tore_conceded: number;
   /** @minimum 0 */
@@ -5088,6 +5094,7 @@ export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
  * One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
  */
 export interface FLTabelleResponse {
+  elfmeterschiessen_in_gruppenphase: boolean;
   gruppen: FLTabelle;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
@@ -5111,7 +5118,7 @@ export interface FLTeamEntryTeam {
 }
 
 /**
- * What the list's create dialog offers, and why the entry would be refused now.
+ * What the list's entry dialog offers, and why the entry would be refused now.
  */
 export interface FLTeamEntryOffer {
   closed: boolean;
@@ -5135,6 +5142,7 @@ export type FLTeamListState = (typeof FLTeamListState)[keyof typeof FLTeamListSt
 export const FLTeamListState = {
   active: "active",
   departed: "departed",
+  outside: "outside",
   retired: "retired",
 } as const;
 
@@ -5420,7 +5428,7 @@ export interface FLTeamsAdminRow {
 }
 
 /**
- * One season's Teams list, and what its create dialog offers.
+ * One season's Teams list, and what its entry dialog offers.
  */
 export interface FLTeamsAdminListResponse {
   entry: FLTeamEntryOffer;
@@ -5457,6 +5465,7 @@ export const FieldCode = {
   trikot_farbe_taken: "trikot_farbe_taken",
   team_name_taken: "team_name_taken",
   kader_rolle_taken: "kader_rolle_taken",
+  kader_nummer_outside_range: "kader_nummer_outside_range",
   spiel_double_booked: "spiel_double_booked",
   address_change_taken: "address_change_taken",
   address_barred: "address_barred",
@@ -5480,6 +5489,7 @@ export const FieldCode = {
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_unentschieden_outvalues_win: "rules_unentschieden_outvalues_win",
   rules_niederlage_outvalues_unentschieden: "rules_niederlage_outvalues_unentschieden",
+  rules_elfmeterschiessen_out_of_order: "rules_elfmeterschiessen_out_of_order",
   rules_forfeit_unentschieden_in_a_knockout: "rules_forfeit_unentschieden_in_a_knockout",
   rules_gruppen_in_use: "rules_gruppen_in_use",
   rules_capacity_below_use: "rules_capacity_below_use",

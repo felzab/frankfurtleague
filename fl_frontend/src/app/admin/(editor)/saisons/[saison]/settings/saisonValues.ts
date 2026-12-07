@@ -9,6 +9,7 @@ export type SaisonValues = {
   "rules.win_points": string;
   "rules.draw_points": string;
   "rules.loss_points": string;
+  "rules.elfmeterschiessen_win_points": string;
   "rules.tiebreak_order": string;
   "rules.number_of_gruppen": string;
   "rules.teams_per_gruppe": string;
@@ -32,6 +33,7 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
     "rules.win_points": String(rules.win_points),
     "rules.draw_points": String(rules.draw_points),
     "rules.loss_points": String(rules.loss_points),
+    "rules.elfmeterschiessen_win_points": rules.elfmeterschiessen_win_points === null ? "" : String(rules.elfmeterschiessen_win_points),
     "rules.tiebreak_order": rules.tiebreak_order,
     "rules.number_of_gruppen": String(rules.number_of_gruppen),
     "rules.teams_per_gruppe": String(rules.teams_per_gruppe),

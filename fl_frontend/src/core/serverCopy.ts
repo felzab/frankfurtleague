@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -33,6 +33,9 @@ const PLATZ = "Platz";
 const TEAM = "Team";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
+const SIEGE_ELFMETERSCHIESSEN = "SE";
+const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
+const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
@@ -291,6 +294,16 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Any seat of the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
+      /** The team's half of each cost its request states. */
+      kostenbeitrag: {
+        mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
+        payment: `Anteil am ${COPY.shared.payment}`,
+        /** A cost the fixture has not booked yet: a dash would read as nothing owed. */
+        unsettled: "Steht noch nicht fest",
+        dueOn: "Fällig am",
+        /** On a request asking a team about a fixture again, its costs stated again: the site knows no payment, so it says one made counts. */
+        paidCounts: "Was dein Team für dieses Spiel schon gezahlt hat, zählt.",
+      },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
       movedSubject: (day: CalendarDay) => `Verlegt: Spiel auf den ${formatDateLong(day)}`,
@@ -337,7 +350,7 @@ export const SERVER_COPY = catalogue({
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
 
       /** A club's proposal the league discarded, around the moment that stands. */
-      keptSubject: (day: CalendarDay) => `Termin bleibt: Spiel am ${formatDateLong(day)}`,
+      keptSubject: (day: CalendarDay) => `${COPY.shared.state.kept}: Spiel am ${formatDateLong(day)}`,
       kept: (spiel: Words, moment: string) => [`${textOf(spiel)} bleibt am `, { strong: moment }, "."] as const,
     },
 
@@ -483,7 +496,7 @@ export const SERVER_COPY = catalogue({
         ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
-    /** The notice to every holder and the person named, one body for every reader, by what changed. */
+    /** The notice to every holder and the person named, by what changed. */
     grant: {
       subject: {
         granted: "Neuer Zugang zur Verwaltung",
@@ -517,6 +530,8 @@ export const SERVER_COPY = catalogue({
         },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
+      /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
+      instruction: "Die Daten, die du in der Verwaltung siehst, nutzt du nur für die Aufgaben der Liga und nach ihren Weisungen.",
       warn: `Stimmt das nicht, melde dich sofort bei der ${ownerTier}.`,
       button: "Zur Verwaltung",
       /** An erased person's address, in the subject's place. */
@@ -642,15 +657,18 @@ export const SERVER_COPY = catalogue({
     about: {
       who: {
         title: "Wer spielt",
-        text: "Nur der Abi-Jahrgang, für den das Team antritt, in jeder Zusammensetzung. Lehrkräfte sind als Fans willkommen.",
+        text: "Der Abi-Jahrgang, für den das Team antritt, in Ausnahmen auch der Jahrgang darunter oder darüber. Lehrkräfte sind als Fans willkommen.",
       },
       rules: {
         title: "Die Regeln",
-        text: "11 gegen 11 über 90\u00A0Minuten, bei jedem Wetter. Die Schiedsrichter kommen, soweit möglich, von außerhalb.",
+        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen. Die Schiedsrichter kommen, soweit möglich, von außerhalb.",
       },
-      purpose: { title: "Wofür", text: "Beide Teams verdienen an Tickets und am Verkauf vor Ort und teilen den Erlös." },
+      purpose: {
+        title: "Wofür",
+        text: "Vom Verkauf vor Ort gehen je 40\u00A0% an beide Teams, der Rest an das Preisgeld und die Liga. Was ein Team im Vorverkauf einnimmt, behält es.",
+      },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: "2 bis 5\u00A0€, je nach Spiel. Im Vorverkauf meist günstiger." },
+      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf der Teams 3 bis 5\u00A0€. Mitglieder des Vereins haben freien Eintritt." },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -688,7 +706,7 @@ export const SERVER_COPY = catalogue({
       eyebrow: SPIELBETRIEB,
       title: "So läuft eine Saison",
       gruppenphase: "Die Teams spielen in Gruppen jeder gegen jeden.",
-      kORunde: "Wer verliert, scheidet aus. Bei Gleichstand entscheidet das Elfmeterschießen.",
+      kORunde: "Wer verliert, scheidet aus.",
       platz3: "Die beiden Verlierer der Halbfinale spielen um Platz 3.",
       finale: "Das Spiel um den Titel.",
     },
@@ -787,6 +805,8 @@ export const SERVER_COPY = catalogue({
       team: TEAM,
       spiele: SPIELE_SHORT,
       siege: "S",
+      siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
+      niederlagenElfmeterschiessen: NIEDERLAGEN_ELFMETERSCHIESSEN,
       unentschieden: "U",
       niederlagen: "N",
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
@@ -801,15 +821,25 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      /** A key to the standing's marks, one short line each: each mark, then what it says. */
-      help: [
-        `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-        // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
-        `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
-        `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
-        `Grüner Rand: ${COPY.shared.saisonPages.qualifies.settled}`,
-        `Grauer Rand: ${COPY.shared.saisonPages.qualifies.level}`,
-      ],
+      /**
+       * A key to the standing's marks, one short line each: each mark, then what it says, a shoot-out's two columns only
+       * where the season's group phase plays one and the table draws them.
+       */
+      help: (elfmeterschiessenInGruppenphase: boolean) =>
+        [
+          `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
+          ...(elfmeterschiessenInGruppenphase
+            ? [
+                `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
+                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
+              ]
+            : []),
+          // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
+          `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
+          `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
+          `Grüner Rand: ${COPY.shared.saisonPages.qualifies.settled}`,
+          `Grauer Rand: ${COPY.shared.saisonPages.qualifies.level}`,
+        ] as const,
     },
 
     /** Teams' group filter, and „Alle“ (all), the choice a filter opens on where no entry of its own names a narrower one. */
@@ -891,7 +921,7 @@ export const SERVER_COPY = catalogue({
       schiedsrichter: {
         heading: "Schiedsrichterinnen und Schiedsrichter",
         text: (days: number, minAge: number) =>
-          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. ${OBJECTION_DELETES_ENTRY}`,
+          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. Die Kontaktpersonen beider Teams erfahren die Hälfte deines Honorars, weil jedes Team eine Hälfte zahlt. ${OBJECTION_DELETES_ENTRY}`,
       },
       spiele: {
         heading: "Spiele und Spielberichte",
@@ -1099,6 +1129,7 @@ export const SERVER_COPY = catalogue({
           `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
           `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
           "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
+          "die Hälfte deines Honorars in E-Mails, die Kontaktpersonen schon erhalten haben;",
           "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
           "Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",

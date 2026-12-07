@@ -95,12 +95,23 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
   const elfmeterschiessen2 = changes.elfmeterschiessen2 === undefined ? (storedElfmeterschiessen?.team2 ?? null) : changes.elfmeterschiessen2;
 
   const phase = read.spiel.saison_phase;
-  for (const box of requiredOf({ scorers: tore, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, phase))
+  const elfmeterschiessenInGruppenphase = read.elfmeterschiessen_in_gruppenphase;
+  for (const box of requiredOf(
+    { scorers: tore, elfmeterschiessen1, elfmeterschiessen2, sonderereignis },
+    phase,
+    elfmeterschiessenInGruppenphase,
+  ))
     faults.push(fault(`changes.${box}`, "required"));
   if (faults.length > 0) return { ok: false, faults };
 
   const score = counted(tore);
-  const takesElfmeterschiessen = admitsElfmeterschiessen(phase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis);
+  const takesElfmeterschiessen = admitsElfmeterschiessen(
+    phase,
+    elfmeterschiessenInGruppenphase,
+    { tore: score.team1 },
+    { tore: score.team2 },
+    sonderereignis,
+  );
 
   return {
     ergebnis_vorschlag: {

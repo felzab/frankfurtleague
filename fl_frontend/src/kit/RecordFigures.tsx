@@ -6,9 +6,7 @@ export type Counts = readonly [won: number, drawn: number, lost: number];
 /** The hyphen between a record's counts, „3-1-0“, as its head „S-U-N“ joins their letters. */
 const RECORD_JOIN = "-";
 
-/**
- * A club's won, drawn and lost counts, „3-1-0“, each in its own colour, the hyphens between them in the text's.
- */
+/** A club's counts, „3-1-0“, each in its result's colour, the hyphens between them in the text's. */
 export function RecordFigures({ counts }: { counts: Counts }) {
   const [won, drawn, lost] = counts;
   return (

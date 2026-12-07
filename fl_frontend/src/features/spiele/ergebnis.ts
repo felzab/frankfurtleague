@@ -30,25 +30,33 @@ export const byMinute = (one: string, other: string): number => {
 type Side = { readonly tore: number | null } | null;
 
 /**
- * Whether a fixture takes a shoot-out, a knockout match with both sides' goals entered and level that no no-show decided,
- * the one case where the write keeps it, so the match editor and the referee's report offer the pair only there.
+ * Whether a fixture takes a shoot-out, a match with both sides' goals entered and level that no no-show decided, in the
+ * group only where `elfmeterschiessenInGruppenphase` says the season plays one there: the one case where the write keeps it.
  */
 export function admitsElfmeterschiessen(
   saisonPhase: FLSaisonPhase,
+  elfmeterschiessenInGruppenphase: boolean,
   team1: Side,
   team2: Side,
   sonderereignis: FLSonderereignis | null,
 ): boolean {
-  if (saisonPhase === "gruppenphase") return false;
+  if (saisonPhase === "gruppenphase" && !elfmeterschiessenInGruppenphase) return false;
 
   // A no-show's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
-  // kept shoot-out would advance the club that never appeared.
+  // kept shoot-out would credit the club that never appeared.
   if (isNoShow(sonderereignis)) return false;
 
   const tore1 = team1?.tore ?? null;
   const tore2 = team2?.tore ?? null;
   return tore1 !== null && tore2 !== null && tore1 === tore2;
 }
+
+/**
+ * Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment
+ * ended it.
+ */
+export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase, sonderereignis: FLSonderereignis | null): boolean =>
+  saisonPhase === "gruppenphase" && sonderereignis === null;
 
 export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
   const words = COPY.spielplan;

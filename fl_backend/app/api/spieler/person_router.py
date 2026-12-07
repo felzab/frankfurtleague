@@ -22,6 +22,7 @@ from app.api.spieler.services import (
     build_self_pupil_filter,
     build_self_saison_pipeline,
     build_self_saisons_pipeline,
+    find_kader_nummer_refusal,
     find_kader_stufe_refusal,
     mark_shared_nummern,
 )
@@ -153,7 +154,9 @@ async def patch_kader_row(
 
         # The 404 before any rule: a rule judged on a row this team does not hold would tell the
         # caller something about another team's squad.
-        stored_raw = await pull_one_from_db(collection=saison_spieler_collection, db_filter=row, projection=["stufe"], session=session)
+        stored_raw = await pull_one_from_db(
+            collection=saison_spieler_collection, db_filter=row, projection=["nummer", "stufe"], session=session
+        )
 
         refuse(
             find_kader_stufe_refusal(
@@ -174,6 +177,7 @@ async def patch_kader_row(
                 rolle=row_data.rolle,
                 session=session,
             ),
+            find_kader_nummer_refusal(nummer=row_data.nummer, stored_nummer=stored_raw.get("nummer")),
         )
 
         await patch_one_in_db(

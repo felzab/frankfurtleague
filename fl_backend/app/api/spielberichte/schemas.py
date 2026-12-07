@@ -235,6 +235,7 @@ class FLSpielberichtSchiedsrichterResponse(BaseReadModel):
     # Whether the referee writes the report now: played, from the kick-off or the day where it holds no time, not called
     # off or struck out, its season running.
     reportable: bool
+    elfmeterschiessen_in_gruppenphase: bool
 
 
 class FLSpielberichtSpielerPublic(BaseReadModel):

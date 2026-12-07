@@ -9,14 +9,13 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import FLTeamStatistik
-from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_tore
+from app.api.teams.services import build_statistik_by_team, build_team_pipeline
 from app.core.collections import Collection
 from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import held_corpus
 from tests.documents import AUSTRITT
 from tests.handles import wired
-from tests.payloads import PayloadFactory
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_tabelle_test")
@@ -177,21 +176,47 @@ class TestEachBranchOfTheCountingRule:
 
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
-    def test_an_elfmeterschiessen_leaves_the_tore_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
-        """A shoot-out decides the bracket and never the table, asked of `counted_tore` since no standing reaches a knockout tie."""
-        level = FLSpiel.model_validate(
-            spiel(saison_phase="halbfinale", team1=spiel_team_field(tore=1), ergebnis="1:1", elfmeterschiessen={"team1": 4, "team2": 3})
-        )
 
-        counted = counted_tore(level)
+ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 3})
 
-        assert counted is not None
-        _, tore1, _, tore2 = counted
 
-        assert (tore1, tore2) == (1, 1)
-        # A draw for each side, whoever won the kicks after it.
-        each_side = build_statistik_by_team([level], RULES)
-        assert [(row.siege, row.unentschieden, row.niederlagen) for row in each_side.values()] == [(0, 1, 0)] * 2
+class TestALevelGruppeSpielFollowsItsSaison:
+    """A shoot-out counted the wrong way, or in a season whose group draw stands, moves who advances with nothing failing."""
+
+    @pytest.mark.parametrize(
+        ("rules", "elfmeterschiessen", "anna", "bodo"),
+        [
+            pytest.param(RULES, {"team1": 3, "team2": 4}, ("unentschieden", 2), ("unentschieden", 2), id="a season whose group draw stands"),
+            pytest.param(
+                ELFMETERSCHIESSEN_RULES,
+                {"team1": 3, "team2": 4},
+                ("niederlagen_elfmeterschiessen", 2),
+                ("siege_elfmeterschiessen", 3),
+                id="won by the second side",
+            ),
+            pytest.param(
+                ELFMETERSCHIESSEN_RULES,
+                {"team1": 4, "team2": 3},
+                ("siege_elfmeterschiessen", 3),
+                ("niederlagen_elfmeterschiessen", 2),
+                id="won by the first side",
+            ),
+            pytest.param(ELFMETERSCHIESSEN_RULES, None, ("unentschieden", 2), ("unentschieden", 2), id="abandoned before its shoot-out"),
+        ],
+    )
+    def test_each_side_counts_it_once_for_its_punkte(
+        self, rules: FLSaisonRules, elfmeterschiessen: dict[str, int] | None, anna: tuple[str, int], bodo: tuple[str, int]
+    ):
+        document = spiel_document(1, "gruppenphase", ANNA, BODO, 1, 1, ergebnis="1:1")
+        derived = build_statistik_by_team([FLSpiel.model_validate({**document, "elfmeterschiessen": elfmeterschiessen})], rules)
+
+        # Every other count zero, so the counts add up to the one match played, and the shoot-out's goals are no goals.
+        assert derived == {
+            team_id: FLTeamStatistik.model_validate(
+                {"count_played_spiele": 1, "tore_scored": 1, "tore_conceded": 1, counted_as: 1, "punkte": punkte}
+            )
+            for team_id, (counted_as, punkte) in ((ANNA, anna), (BODO, bodo))
+        }
 
 
 @pytest.fixture(scope="module")

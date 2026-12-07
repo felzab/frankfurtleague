@@ -6,7 +6,7 @@ from typing import Any, Final, NamedTuple
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.spieler.schemas import FLSpielerRolle
+from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerRolle
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -244,6 +244,24 @@ def find_kader_stufe_refusal(*, stufe: str | None, stored_stufe: str | None, all
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.KADER_STUFE_NOT_ALLOWED)
+
+
+def find_kader_nummer_refusal(*, nummer: str | None, stored_nummer: str | None) -> FieldFault | None:
+    """`kader_nummer_outside_range` on the number's box: the write brings a number the league's contract does not allow."""
+
+    # The stored value passes, since refusing it would lock the row's and its person's other fields too.
+    if nummer is None or nummer == stored_nummer:
+        return None
+    # As a figure: `07` is a printed shirt.
+    if KADER_NUMMER_MIN <= int(nummer) <= KADER_NUMMER_MAX or int(nummer) == KADER_NUMMER_RESERVE_KEEPER:
+        return None
+
+    return FieldFault(
+        path=("nummer",),
+        code=Code.KADER_NUMMER_OUTSIDE_RANGE,
+        status=HTTPStatus.UNPROCESSABLE_CONTENT,
+        bounds={"min": KADER_NUMMER_MIN, "max": KADER_NUMMER_MAX},
+    )
 
 
 def build_self_pupil_filter(*identifiers: str) -> Mapping[str, Any]:

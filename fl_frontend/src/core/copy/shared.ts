@@ -21,6 +21,7 @@ import {
   SCHIEDSRICHTER,
   searchLabel,
   seatsText,
+  SIEG,
   spieleNamed,
   SPIELER,
   spieltagName,
@@ -52,6 +53,7 @@ import type {
 } from "../generated/client/types";
 
 const infinitive = (verb: Verb): string => `${VERB[verb].charAt(0).toLowerCase()}${VERB[verb].slice(1)}`;
+const ELFMETERSCHIESSEN = "Elfmeterschießen";
 // A no-break space, so a narrow row never parts the mark.
 const AFTER_ELFMETERSCHIESSEN = "n.\u00A0E.";
 const SIGN_IN = "Anmeldung";
@@ -137,6 +139,8 @@ export const COPY = catalogue({
       /** A club's decline and a referee's alike; a match called off reads as its event, „Ausgefallen“. */
       declined: DECLINED,
       nominee: "Nachnominiert",
+      /** A turned-down date proposal: the fixture keeps its date. */
+      kept: "Termin bleibt",
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
     },
@@ -153,6 +157,7 @@ export const COPY = catalogue({
     administration: "Verwaltung",
     owner: OWNER_TIER,
     payment: "Honorar",
+    mietpreis: "Mietpreis",
 
     emailAddress: "E-Mail-Adresse",
     nothingAtAddress: "Unter dieser Adresse steht nichts.",
@@ -279,6 +284,8 @@ export const COPY = catalogue({
     /** A knockout matchday where its phase spans several. */
     knockoutRound: (phase: Copy, position: number) => `${phase} (${formatNumber(position)})`,
     afterElfmeterschiessen: AFTER_ELFMETERSCHIESSEN,
+    /** The mark under a match head's score, „n. E. (0:0)“, the goals before the shoot-out kept on its line by a no-break space. */
+    afterElfmeterschiessenFrom: (tore: Pair) => `${AFTER_ELFMETERSCHIESSEN}\u00A0(${formatErgebnis(tore)})`,
     /**
      * The two routes out of a season, each in its three wordings: `label` names the record, `state` the club's
      * resulting state, `shorthand` the badge.
@@ -505,7 +512,8 @@ export const COPY = catalogue({
     scorers: "Torschützen",
     goal: "Tor",
     minute: "Minute",
-    elfmeterschiessen: "Elfmeterschießen",
+    elfmeterschiessen: ELFMETERSCHIESSEN,
+    siegElfmeterschiessen: `${SIEG} im ${ELFMETERSCHIESSEN}`,
     /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */

@@ -208,6 +208,20 @@ class TestTheOneSave:
         assert before.get("version") == after.get("version")
         assert person_before.get("version") == person_after.get("version")
 
+    async def test_a_stored_number_outside_the_range_is_kept_and_a_new_one_refused(self, mongo_replica_set_url: str):
+        """Judged on every save, an old row's 42 would lock its person's name; judged on none, the contract holds nobody."""
+
+        async with on_a_database(mongo_replica_set_url) as database:
+            spieler_id = await self.seated(database)
+            await database.saison_spieler.update_one({"spieler_id": spieler_id}, {"$set": {"nummer": "42"}})
+
+            await save(database, spieler_id, first_name="Maximilian")
+            code = await refused_code(save(database, spieler_id, nummer="43"))
+            person = await the_row(database, Collection.SPIELER, spieler_id)
+            row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id})
+
+        assert (person["first_name"], code, row["nummer"]) == ("Maximilian", Code.KADER_NUMMER_OUTSIDE_RANGE, "42")
+
     async def test_a_stufe_the_saison_does_not_offer_is_refused(self, mongo_replica_set_url: str):
         """The box offers the season's levels, so only a season narrowed under the open page reaches this."""
 

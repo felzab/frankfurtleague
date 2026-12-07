@@ -42,7 +42,6 @@ import type { EditorRecord } from "@/kit/useEditor";
 import type { Route } from "next";
 
 const WORDS = ADMIN_COPY.spiel;
-const ORT = ADMIN_COPY.spielort;
 
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
@@ -60,6 +59,7 @@ export function SpielEditor({
   preview,
   record,
   phase,
+  elfmeterschiessenInGruppenphase,
   begun,
   sides,
   quellen,
@@ -81,6 +81,7 @@ export function SpielEditor({
   preview: Copy;
   record: EditorRecord<SpielValues>;
   phase: FLSaisonPhase;
+  elfmeterschiessenInGruppenphase: boolean;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;
   sides: { team1: ScoreSide | null; team2: ScoreSide | null };
@@ -144,7 +145,15 @@ export function SpielEditor({
   const ergebnisLocked = !begun;
   const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
   const elfmeterschiessen =
-    scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
+    scored &&
+    bothSides &&
+    admitsElfmeterschiessen(
+      phase,
+      elfmeterschiessenInGruppenphase,
+      { tore: toreCount(draft.tore1) },
+      { tore: toreCount(draft.tore2) },
+      sonderereignis,
+    );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
     record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
@@ -224,7 +233,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -271,7 +280,7 @@ export function SpielEditor({
               {/* Revealed with the venue that decides it: a match at a venue pays for it, one with none pays nothing. */}
               {draft.spielort !== null && (
                 <TextField
-                  label={ORT.mietpreis}
+                  label={COPY.shared.mietpreis}
                   name="mietpreis"
                   holds={5}
                   kind="digits"
@@ -347,7 +356,7 @@ export function SpielEditor({
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
                     isLocked: ergebnisLocked,
                   }}
-                  // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
+                  // Shown where the match takes a shoot-out; a knockout match may leave it empty, it and the bracket after it waiting.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {
@@ -364,7 +373,9 @@ export function SpielEditor({
                     [draft.tore1, draft.tore2],
                     elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
                   )}
-                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: COPY.spielplan.elfmeterschiessenMissing } : {})}
+                  {...(phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
+                    ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
+                    : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}

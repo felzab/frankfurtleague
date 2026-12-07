@@ -10,7 +10,7 @@ const { shape } = SpielerPatchKaderRowBody;
 
 /**
  * The write replaces all four values, so each is posted as it stands, an empty box as none, and a role another row
- * took since the page was read is refused on the role's box.
+ * took since the page was read, or a new number outside the league's range, is refused on its box.
  */
 export const saveKaderRow = action({
   lane: "person",
@@ -24,7 +24,7 @@ export const saveKaderRow = action({
     rolle: blankIsNull(shape.rolle),
     version: numberBox(shape.version),
   }),
-  boxes: ["rolle"],
+  boxes: ["nummer", "rolle"],
   run: async ({ team_id, saison_id, spieler_id, ...row }) => {
     await spielerPatchKaderRow(spieler_id, team_id, saison_id, row);
     return { ok: true, value: undefined };

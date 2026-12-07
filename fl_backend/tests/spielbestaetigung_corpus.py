@@ -172,6 +172,10 @@ class Request:
     team: str
     ansetzung: Ansetzung
     recipients: list[Recipient]
+    # The team's half of the rent and of the referee's fee, and the day both are due.
+    kostenbeitrag: tuple[float, float | None, str]
+    # Whether an earlier request asked the club about the fixture.
+    asked_again: bool
     # The slot a move left, as the request telling of it names it: its two clubs, its day and its hour.
     moved_from: Mapping[str, Any] | None = None
 
@@ -278,6 +282,8 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
                     team=data["team"],
                     ansetzung=Ansetzung(date=data["ansetzung"]["date"], time=data["ansetzung"]["time"]),
                     recipients=[],
+                    kostenbeitrag=(data["kostenbeitrag_mietpreis"], data["kostenbeitrag_payment"], data["kostenbeitrag_due_on"]),
+                    asked_again=data["asked_again"],
                     moved_from=data["moved_from"],
                 )
                 (pass_.requests if kind == "spiel_request" else pass_.reminders).append(grouped[key])

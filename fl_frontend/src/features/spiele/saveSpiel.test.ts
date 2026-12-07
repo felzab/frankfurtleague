@@ -70,6 +70,8 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
  */
 const state = {
   read: null as unknown,
+  // Whether the fixture's season decides a level group match by a shoot-out.
+  elfmeterschiessenInGruppenphase: false,
   // The later fixtures the dry run names, by id, which the question's rows read.
   later: {} as Record<string, FLSpielJoinedAdmin>,
   sent: [] as unknown[],
@@ -95,7 +97,8 @@ function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
 // The backend answers the reads, the dry run and the write, refusing a write that names other results to delete than its
 // dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
-  if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read };
+  if (method === "GET" && path === `/spiele/${SPIEL_ID}`)
+    return { spiel: state.read, elfmeterschiessen_in_gruppenphase: state.elfmeterschiessenInGruppenphase };
   if (method === "GET" && path.startsWith("/spiele/")) {
     const later = state.later[path.slice("/spiele/".length)];
     return later === undefined ? refusal("document_not_found") : { spiel: later };
@@ -118,6 +121,7 @@ const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 beforeEach(() => {
   calls.length = 0;
   state.read = STORED;
+  state.elfmeterschiessenInGruppenphase = false;
   state.later = {};
   state.sent = [];
   state.answer = NOTHING_MOVED;
@@ -231,6 +235,27 @@ describe("the match editor's save", () => {
       kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(state.sent).toEqual([]);
+  });
+
+  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses; or an
+  // abandoned match, which never reached its shoot-out, held back for one.
+  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's excepted", async () => {
+    state.read = { ...STORED, saison_phase: "gruppenphase", elfmeterschiessen: null } satisfies FLSpielJoinedAdmin;
+    state.elfmeterschiessenInGruppenphase = true;
+
+    const required = COPY.shared.field.required;
+    expect(await saveSpiel(saving({ time: "18:00:00" }))).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+    });
+    expect(state.sent).toEqual([]);
+
+    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen" }))).toEqual({ ok: true, value: 4 });
+    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
+
+    await saveSpiel(saving({ elfmeterschiessen1: "4", elfmeterschiessen2: "3" }));
+    expect(state.sent[1]).toMatchObject({ elfmeterschiessen: { team1: 4, team2: 3 } });
   });
 
   // The harm: a double booking, a retired venue, an unconfirmed referee or a departed club marks no box, its phrase

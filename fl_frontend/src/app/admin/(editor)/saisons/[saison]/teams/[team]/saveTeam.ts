@@ -51,7 +51,7 @@ export const saveTeam = action({
   },
   run: async ({ id, saison_id, version, changes }): Promise<LaneAnswer<number>> => {
     const read = await getTeamSaisonAdmin(id, saison_id);
-    if (read?.membership == null) return { ok: false, reason: COPY.shared.failure.stale };
+    if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const { team, membership } = read;
     const { schulform, website_url, trikot_farbe, gruppe, ...text } = changes;
@@ -67,8 +67,9 @@ export const saveTeam = action({
       schulform: schulform === undefined ? team.schulform : schulform,
       website_url: website_url === undefined ? team.website_url : website_url,
       address: { street, house_number, postcode, district, city },
-      gruppe: gruppe ?? membership.gruppe,
-      trikot_farbe: trikot_farbe === undefined ? membership.trikot_farbe : trikot_farbe,
+      // Null only without a row, since a null group beside one leaves its colour unwritten too.
+      gruppe: gruppe ?? membership?.gruppe ?? null,
+      trikot_farbe: trikot_farbe === undefined ? (membership?.trikot_farbe ?? null) : trikot_farbe,
       version,
     });
     return { ok: true, value: written.version };

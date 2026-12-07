@@ -44,6 +44,7 @@ from app.api.spiele.services import (
     find_double_entries,
     find_eligibility_refusal,
     find_ergebnis_removal_refusal,
+    find_missing_elfmeterschiessen_refusal,
     find_retired_bookings,
     find_schiedsrichter_to_anchor,
     find_slot_claims,
@@ -79,6 +80,8 @@ DORNBUSCH = "6890a1b2c3d4e5f607220004"
 TEAMS = {ADLER: "Adler", BIEBER: "Bieber", CRONBERG: "Cronberg", DORNBUSCH: "Dornbusch"}
 
 RULES = FLSaisonRules.model_validate(documents.rules_document())
+
+ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 2})
 
 # A forfeit is composed from the season's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
 # 3:0 would satisfy the one and fail the other.
@@ -252,18 +255,29 @@ class TestApplyingThePayload:
         assert patched.ergebnis is None
         assert patched.team1 is not None and patched.team1.tore is None
 
-    def test_an_elfmeterschiessen_is_discarded_on_a_gruppe_spiel(self, saison):
-        """A group draw is a final result and has no tie to break."""
+    @pytest.mark.parametrize(
+        ("rules", "kept"),
+        [
+            pytest.param(RULES, None, id="a season whose group draw stands"),
+            pytest.param(ELFMETERSCHIESSEN_RULES, (4, 3), id="a season deciding one by a shoot-out"),
+        ],
+    )
+    def test_a_gruppe_spiel_keeps_an_elfmeterschiessen_where_its_saison_plays_them(
+        self, saison, rules: FLSaisonRules, kept: tuple[int, int] | None
+    ):
         patched = patched_spiel(
             saison,
             1,
+            rules=rules,
             team1=team(ADLER, "Adler", tore=2),
             team2=team(BIEBER, "Bieber", tore=2),
             elfmeterschiessen={"team1": 4, "team2": 3},
         )
 
+        stored = patched.elfmeterschiessen
+
         assert patched.ergebnis == "2:2"
-        assert patched.elfmeterschiessen is None
+        assert (None if stored is None else (stored.team1, stored.team2)) == kept
 
     def test_an_elfmeterschiessen_is_discarded_when_the_tore_already_decided_it(self, saison):
         patched = patched_spiel(
@@ -1269,6 +1283,35 @@ class TestASonderereignisThatAwardsNothingCarriesNoErgebnis:
 
         assert refusal is not None
         assert refusal.code == Code.STATE_ERGEBNIS_ON_A_NON_EVENT
+
+
+class TestALevelGruppeErgebnisNeedsItsElfmeterschiessen:
+    """A forgotten shoot-out would cost its winner a point in the table with nothing failing."""
+
+    def refused_on(self, saison_docs: list[dict[str, Any]], nr: int, rules: FLSaisonRules, **overrides: Any) -> list[FieldPath]:
+        """The boxes refused on a 1:1 saved with `overrides`."""
+
+        sides = {"team1": team(ADLER, "Adler", tore=1), "team2": team(BIEBER, "Bieber", tore=1)}
+        patched = patched_spiel(saison_docs, nr, rules=rules, **{**sides, **overrides})
+
+        return [fault.path for fault in find_missing_elfmeterschiessen_refusal(patched, rules)]
+
+    def test_a_missing_one_is_refused_on_both_boxes(self, saison):
+        assert self.refused_on(saison, 1, ELFMETERSCHIESSEN_RULES) == [("elfmeterschiessen", "team1"), ("elfmeterschiessen", "team2")]
+
+    @pytest.mark.parametrize(
+        ("nr", "rules", "overrides"),
+        [
+            pytest.param(1, RULES, {}, id="a season whose group draw stands"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"sonderereignis": "abgebrochen"}, id="abandoned before any shoot-out"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"elfmeterschiessen": {"team1": 4, "team2": 3}}, id="holding its shoot-out"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler", tore=2)}, id="decided by its goals"),
+            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler"), "team2": team(BIEBER, "Bieber")}, id="not yet played"),
+            pytest.param(29, ELFMETERSCHIESSEN_RULES, {}, id="a knockout fixture"),
+        ],
+    )
+    def test_every_other_fixture_passes(self, saison, nr: int, rules: FLSaisonRules, overrides: dict[str, Any]):
+        assert self.refused_on(saison, nr, rules, **overrides) == []
 
 
 class TestANoShowNeedsBothSides:

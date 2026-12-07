@@ -48,6 +48,9 @@ class FLSaisonRules(BaseModel):
     win_points: int = Field(gt=0)
     draw_points: int = Field(ge=0)
     loss_points: int = Field(ge=0)
+    # Null where a group draw stands; a number sends a level group match to a shoot-out, its winner getting that number
+    # and its loser `draw_points`.
+    elfmeterschiessen_win_points: Annotated[int, Field(ge=0)] | None
     qualifiers_per_gruppe: QualifiersPerGruppe
 
     number_of_gruppen: NumberOfGruppen
@@ -203,6 +206,7 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
     win_points=3,
     draw_points=1,
     loss_points=0,
+    elfmeterschiessen_win_points=2,
     qualifiers_per_gruppe=2,
     number_of_gruppen=2,
     teams_per_gruppe=5,

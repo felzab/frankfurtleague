@@ -77,7 +77,7 @@ export function SpielortEditor({
                 onChange={(name) => set("name", name)}
               />
               <TextField
-                label={WORDS.mietpreis}
+                label={COPY.shared.mietpreis}
                 name="default_mietpreis"
                 holds={5}
                 kind="digits"

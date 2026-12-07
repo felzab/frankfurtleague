@@ -11,6 +11,7 @@ import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { Tabs } from "./Tabs";
 import { TeamHead } from "./TeamHead";
+import { ToolbarMenu } from "./ToolbarMenu";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
@@ -135,6 +136,9 @@ async function FiltersOnceRead({ filters }: { filters: Promise<ReadonlyArray<Fil
  */
 export type ListCreate = DialogAct extends infer Act ? (Act extends DialogAct ? Omit<Act, "locked"> & { locked?: Copy } : never) : never;
 
+/** The create act, its button a split one where `more` acts share it. */
+type SplitCreate = ListCreate & { more?: readonly ListCreate[] };
+
 /**
  * An act at the toolbar row's end, its button opening the dialog over the list: the create act, or as `side` the second
  * act before it, a secondary button.
@@ -154,11 +158,17 @@ function ToolbarAct({ act: { locked, ...act }, side = false }: { act: ListCreate
 }
 
 /** A toolbar act as stated or as the read words it, `locked` while the list as read, or the reader's role, shuts it. */
-async function ToolbarActOnceRead({ act, side = false }: { act: ListCreate | Promise<ListCreate>; side?: boolean }) {
-  return (
+async function ToolbarActOnceRead({ act, side = false }: { act: SplitCreate | Promise<SplitCreate>; side?: boolean }) {
+  const { more, ...main } = await act;
+  return more === undefined ? (
     <ToolbarAct
-      act={await act}
+      act={main}
       side={side}
+    />
+  ) : (
+    <ToolbarMenu
+      main={main}
+      more={more}
     />
   );
 }
@@ -274,7 +284,7 @@ export function ListPage({
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;
   /** A record created where its list shows, read with the list where what it makes, or whether it stands, is the list's to say. */
-  create?: ListCreate | Promise<ListCreate>;
+  create?: SplitCreate | Promise<SplitCreate>;
   /**
    * A second act on the list as a whole, a secondary button before the create act, such as Administratoren's handover:
    * stated or read as the create act is, and shown to every reader, locked with its reason for one it does not serve.

@@ -147,6 +147,7 @@
           "rules_qualifiers_above_gruppe",
           "rules_unentschieden_outvalues_win",
           "rules_niederlage_outvalues_unentschieden",
+          "rules_elfmeterschiessen_out_of_order",
           "rules_kader_below_use",
           "rules_forfeit_unentschieden_in_a_knockout",
           "rules_shape_after_spielplan",
@@ -165,6 +166,7 @@
           "kader_team_not_in_saison",
           "kader_full",
           "kader_rolle_taken",
+          "kader_nummer_outside_range",
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
           "state_ergebnis_on_a_non_event",
@@ -989,6 +991,7 @@
           "spielbestaetigung.answered",
           "spielbericht.saved",
           "aufstellung.saved",
+          "team.created",
           "team.entered",
           "team.changed",
           "team.retired",
@@ -4421,48 +4424,6 @@
         "title": "FLEmailPayload",
         "type": "object"
       },
-      "FLEntryKnownTeam": {
-        "additionalProperties": false,
-        "description": "A club the league holds, picked from the list's create dialog.",
-        "properties": {
-          "kind": {
-            "const": "known",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Team Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "team_id"
-        ],
-        "title": "FLEntryKnownTeam",
-        "type": "object"
-      },
-      "FLEntryNewTeam": {
-        "additionalProperties": false,
-        "description": "A club the entry founds, in the transaction that enters it.",
-        "properties": {
-          "kind": {
-            "const": "new",
-            "title": "Kind",
-            "type": "string"
-          },
-          "team": {
-            "$ref": "#/components/schemas/FLPostTeamPayload"
-          }
-        },
-        "required": [
-          "kind",
-          "team"
-        ],
-        "title": "FLEntryNewTeam",
-        "type": "object"
-      },
       "FLErasedActorMarker": {
         "const": "ERASED",
         "type": "string"
@@ -7526,7 +7487,14 @@
             "type": "string"
           },
           "gruppe": {
-            "$ref": "#/components/schemas/FLGruppenNames"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLGruppenNames"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "maxLength": 60,
@@ -7624,6 +7592,23 @@
           "ban_reason"
         ],
         "title": "FLPostBanListEntryPayload",
+        "type": "object"
+      },
+      "FLPostBanListEntryResponse": {
+        "description": "The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "properties": {
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "title": "FLPostBanListEntryResponse",
         "type": "object"
       },
       "FLPostBewerbungPayload": {
@@ -7879,28 +7864,15 @@
       },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
-        "description": "One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both.",
+        "description": "One club's entry into a season, the club one the league holds.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
           },
-          "team": {
-            "discriminator": {
-              "mapping": {
-                "known": "#/components/schemas/FLEntryKnownTeam",
-                "new": "#/components/schemas/FLEntryNewTeam"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FLEntryKnownTeam"
-              },
-              {
-                "$ref": "#/components/schemas/FLEntryNewTeam"
-              }
-            ],
-            "title": "Team"
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
           },
           "trikot_farbe": {
             "anyOf": [
@@ -7914,7 +7886,7 @@
           }
         },
         "required": [
-          "team",
+          "team_id",
           "gruppe",
           "trikot_farbe"
         ],
@@ -8909,6 +8881,18 @@
             "title": "Draw Points",
             "type": "integer"
           },
+          "elfmeterschiessen_win_points": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elfmeterschiessen Win Points"
+          },
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
           },
@@ -8958,6 +8942,7 @@
           "win_points",
           "draw_points",
           "loss_points",
+          "elfmeterschiessen_win_points",
           "qualifiers_per_gruppe",
           "number_of_gruppen",
           "teams_per_gruppe",
@@ -10365,7 +10350,7 @@
         "type": "object"
       },
       "FLSpielElfmeterschiessen": {
-        "description": "The penalty shoot-out that settled a level knockout fixture: the side with more goals in it won.",
+        "description": "The penalty shoot-out that settled a level fixture: the side with more goals in it won.",
         "properties": {
           "team1": {
             "minimum": 0.0,
@@ -11127,6 +11112,10 @@
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
           },
+          "asked_again": {
+            "title": "Asked Again",
+            "type": "boolean"
+          },
           "deadline": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Deadline",
@@ -11139,6 +11128,26 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "kostenbeitrag_due_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Kostenbeitrag Due On",
+            "type": "string"
+          },
+          "kostenbeitrag_mietpreis": {
+            "title": "Kostenbeitrag Mietpreis",
+            "type": "number"
+          },
+          "kostenbeitrag_payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kostenbeitrag Payment"
           },
           "moved_from": {
             "anyOf": [
@@ -11171,7 +11180,11 @@
           "saison_id",
           "ansetzung",
           "deadline",
-          "moved_from"
+          "kostenbeitrag_mietpreis",
+          "kostenbeitrag_payment",
+          "kostenbeitrag_due_on",
+          "moved_from",
+          "asked_again"
         ],
         "title": "FLSpielRequestData",
         "type": "object"
@@ -11794,6 +11807,10 @@
             "title": "Completed",
             "type": "boolean"
           },
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "kader": {
             "$ref": "#/components/schemas/FLSpielberichtKader"
           },
@@ -11838,7 +11855,8 @@
           "sides_changed",
           "version",
           "completed",
-          "reportable"
+          "reportable",
+          "elfmeterschiessen_in_gruppenphase"
         ],
         "title": "FLSpielberichtSchiedsrichterResponse",
         "type": "object"
@@ -12814,6 +12832,10 @@
           "aufstellungen": {
             "$ref": "#/components/schemas/FLSpielEditorAufstellungen"
           },
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -12874,6 +12896,7 @@
           "spiel",
           "saison_status",
           "saison_begun",
+          "elfmeterschiessen_in_gruppenphase",
           "spielorte",
           "schiedsrichter",
           "teams",
@@ -14313,6 +14336,10 @@
       "FLTabelleResponse": {
         "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.",
         "properties": {
+          "elfmeterschiessen_in_gruppenphase": {
+            "title": "Elfmeterschiessen In Gruppenphase",
+            "type": "boolean"
+          },
           "gruppen": {
             "$ref": "#/components/schemas/FLTabelle"
           },
@@ -14324,7 +14351,8 @@
         },
         "required": [
           "gruppen",
-          "qualifiers_per_gruppe"
+          "qualifiers_per_gruppe",
+          "elfmeterschiessen_in_gruppenphase"
         ],
         "title": "FLTabelleResponse",
         "type": "object"
@@ -14385,7 +14413,7 @@
         "type": "object"
       },
       "FLTeamEntryOffer": {
-        "description": "What the list's create dialog offers, and why the entry would be refused now.",
+        "description": "What the list's entry dialog offers, and why the entry would be refused now.",
         "properties": {
           "closed": {
             "title": "Closed",
@@ -14505,6 +14533,7 @@
         "enum": [
           "active",
           "departed",
+          "outside",
           "retired"
         ],
         "type": "string"
@@ -15623,6 +15652,12 @@
             "title": "Niederlagen",
             "type": "integer"
           },
+          "niederlagen_elfmeterschiessen": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Niederlagen Elfmeterschiessen",
+            "type": "integer"
+          },
           "punkte": {
             "default": 0,
             "minimum": 0.0,
@@ -15633,6 +15668,12 @@
             "default": 0,
             "minimum": 0.0,
             "title": "Siege",
+            "type": "integer"
+          },
+          "siege_elfmeterschiessen": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Siege Elfmeterschiessen",
             "type": "integer"
           },
           "tore_conceded": {
@@ -15659,6 +15700,8 @@
           "siege",
           "niederlagen",
           "unentschieden",
+          "siege_elfmeterschiessen",
+          "niederlagen_elfmeterschiessen",
           "tore_scored",
           "tore_conceded",
           "punkte",
@@ -15668,7 +15711,7 @@
         "type": "object"
       },
       "FLTeamsAdminListResponse": {
-        "description": "One season's Teams list, and what its create dialog offers.",
+        "description": "One season's Teams list, and what its entry dialog offers.",
         "properties": {
           "entry": {
             "$ref": "#/components/schemas/FLTeamEntryOffer"
@@ -15920,6 +15963,7 @@
           "trikot_farbe_taken",
           "team_name_taken",
           "kader_rolle_taken",
+          "kader_nummer_outside_range",
           "spiel_double_booked",
           "address_change_taken",
           "address_barred",
@@ -15943,6 +15987,7 @@
           "rules_qualifiers_above_gruppe",
           "rules_unentschieden_outvalues_win",
           "rules_niederlage_outvalues_unentschieden",
+          "rules_elfmeterschiessen_out_of_order",
           "rules_forfeit_unentschieden_in_a_knockout",
           "rules_gruppen_in_use",
           "rules_capacity_below_use",
@@ -16916,7 +16961,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A\n`dry_run` is refused as the ban would be, and writes nothing.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -16943,7 +16988,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostBanListEntryResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -21452,7 +21504,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`\nis true where the season, not being `future`, takes no entry.",
+        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no\nrow of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.",
         "operationId": "teams_get_teams_admin",
         "parameters": [
           {
@@ -21518,7 +21570,39 @@
             "AdminKey": []
           }
         ],
-        "summary": "One season's Teams list and what its create dialog offers",
+        "summary": "One season's Teams list and what its entry dialog offers",
+        "tags": [
+          "teams"
+        ]
+      },
+      "post": {
+        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, a retired one included, is refused.",
+        "operationId": "teams_post_team",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLPostTeamPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Create a team",
         "tags": [
           "teams"
         ]
@@ -21526,7 +21610,7 @@
     },
     "/api/teams/saisons/{saison_id}/entry": {
       "post": {
-        "description": "Enter a club into a `future` season in a group and a colour, founding it first where it is new.\n\nA club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.",
+        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.",
         "operationId": "teams_post_team_entry",
         "parameters": [
           {
@@ -21563,7 +21647,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Enter a club into a season, one the league holds or a new one",
+        "summary": "Enter a club of the league into a season",
         "tags": [
           "teams"
         ]
@@ -21693,7 +21777,7 @@
         ]
       },
       "patch": {
-        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nA `past` season keeps the club's fields open and fixes the row's group and colour, and a group move and a colour\nare judged as an entry's.",
+        "description": "Save the team editor's one version: the club, its name on its unfinished seasons' rows, and this season's group and colour.\n\nWhere the club holds no row of the season, neither group nor colour is written; a `past` season refuses a change to\neither, and any other judges the two as an entry does.",
         "operationId": "teams_patch_team_saison",
         "parameters": [
           {

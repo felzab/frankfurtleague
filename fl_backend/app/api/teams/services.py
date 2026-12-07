@@ -24,7 +24,7 @@ from app.shared.einwilligung import seat_is_confirmed
 from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
 
 AS_NAME = "saison_data"
 SAISON_PAST_AS_NAME = "saison_past_data"
@@ -34,7 +34,7 @@ ZERO_STATISTIK: Mapping[str, int] = {field_name: 0 for field_name in FLTeamStati
 
 
 def counting_spiele_match() -> dict[str, Any]:
-    """Whether a fixture counts, a forfeit by its awarded result and a shoot-out as the draw it settled."""
+    """Whether a fixture counts, a forfeit by its awarded result."""
 
     return {
         "ergebnis": {"$ne": None},
@@ -137,6 +137,17 @@ def counted_tore(spiel: FLSpielCommon) -> tuple[CustomObjectId, int, CustomObjec
     return spiel.team1.team_id, spiel.team1.tore, spiel.team2.team_id, spiel.team2.tore
 
 
+def decided_elfmeterschiessen(spiel: FLSpielCommon, rules: FLSaisonRules) -> tuple[FLSpielSide, int] | None:
+    """The side that won a level group match's shoot-out and what that is worth, or `None` where its draw stands."""
+
+    if rules.elfmeterschiessen_win_points is None or spiel.elfmeterschiessen is None:
+        return None
+
+    side = "team1" if spiel.elfmeterschiessen.team1 > spiel.elfmeterschiessen.team2 else "team2"
+
+    return side, rules.elfmeterschiessen_win_points
+
+
 def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> Mapping[CustomObjectId, FLTeamStatistik]:
     """Every team's figures over the fixtures given, the one count the Tabelle and the bracket share.
 
@@ -160,6 +171,7 @@ def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRule
             continue
 
         team1_id, tore1, _, tore2 = counted
+        elfmeterschiessen = decided_elfmeterschiessen(spiel, rules)
         for team_id in sides:
             # Slot one first, so the fixture holding one club twice is oriented one way.
             tore_self, tore_opponent = (tore1, tore2) if team_id == team1_id else (tore2, tore1)
@@ -172,12 +184,17 @@ def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRule
             if tore_self > tore_opponent:
                 row["siege"] += 1
                 row["punkte"] += rules.win_points
-            elif tore_self == tore_opponent:
+            elif tore_self < tore_opponent:
+                row["niederlagen"] += 1
+                row["punkte"] += rules.loss_points
+            elif elfmeterschiessen is None:
                 row["unentschieden"] += 1
                 row["punkte"] += rules.draw_points
             else:
-                row["niederlagen"] += 1
-                row["punkte"] += rules.loss_points
+                winner, worth = elfmeterschiessen
+                won = winner == ("team1" if team_id == team1_id else "team2")
+                row["siege_elfmeterschiessen" if won else "niederlagen_elfmeterschiessen"] += 1
+                row["punkte"] += worth if won else rules.draw_points
 
     return {team_id: FLTeamStatistik.model_validate(row) for team_id, row in figures.items()}
 
@@ -524,7 +541,7 @@ def teams_admin_rows(
     state: FLTeamListState | None,
     gruppe: FLGruppenNames | None,
 ) -> list[FLTeamsAdminRow]:
-    """The Teams list, off `rows` and `teams` sorted by name: the season's rows, or under `retired` the league's retired clubs."""
+    """The Teams list, off `rows` and `teams` sorted by name: the season's rows, or the clubs `retired` or `outside` finds past them."""
 
     retired = {team["_id"]: team["inactive_since"] for team in teams if team.get("inactive_since") is not None}
     entered = {row["team_id"]: row for row in rows}
@@ -540,23 +557,24 @@ def teams_admin_rows(
             inactive_since=retired.get(row["team_id"]),
         )
 
+    def listed_without_a_row(team: Mapping[str, Any]) -> FLTeamsAdminRow:
+        return FLTeamsAdminRow(
+            id=team["_id"],
+            name=team["name"],
+            shorthand=team["shorthand"],
+            gruppe=None,
+            trikot_farbe=None,
+            austritt_type=None,
+            inactive_since=team["inactive_since"],
+        )
+
     # A club retires from the league rather than a season, so this reads past the season's rows, a club in none holding no group.
     if state == "retired":
         chosen = [
-            listed(entered[team["_id"]])
-            if team["_id"] in entered
-            else FLTeamsAdminRow(
-                id=team["_id"],
-                name=team["name"],
-                shorthand=team["shorthand"],
-                gruppe=None,
-                trikot_farbe=None,
-                austritt_type=None,
-                inactive_since=team["inactive_since"],
-            )
-            for team in teams
-            if team["_id"] in retired
+            listed(entered[team["_id"]]) if team["_id"] in entered else listed_without_a_row(team) for team in teams if team["_id"] in retired
         ]
+    elif state == "outside":
+        chosen = [listed_without_a_row(team) for team in teams if team["_id"] not in entered and team["_id"] not in retired]
     else:
         chosen = [listed(row) for row in rows]
         if state == "active":

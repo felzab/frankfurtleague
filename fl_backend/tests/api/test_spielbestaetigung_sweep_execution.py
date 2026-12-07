@@ -195,6 +195,17 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         assert {row["asked_at"] for row in stored} == {TODAY}
 
 
+class TestTheRequestStatesItsKostenbeitrag:
+    async def test_each_half_and_the_due_day_reach_both_teams(self, mongo_replica_set_url: str):
+        """At short notice, so the due day is not the answer's deadline: swapped, every team pays the wrong figure or by the wrong day."""
+
+        soon = a_spiel(SPIEL, 1, days_after(day=TODAY, days=6))
+        async with on_a_league(mongo_replica_set_url, spiele=[soon]) as (database, client):
+            asked = await sweep(database, client)
+
+        assert [request.kostenbeitrag for request in asked.requests] == [(40.0, 10.0, days_after(day=TODAY, days=2))] * 2
+
+
 class TestTheWindow:
     """A request answers at most its answer window, so a fixture is asked once its deadline is that window away and not before."""
 
@@ -541,7 +552,7 @@ class TestAMovedSpielAsksAgain:
         assert sorted(recipient.address for recipient in alpha_request.recipients) == sorted(address(ALPHA, seat) for seat in KONTAKT_SEATS)
 
     async def test_a_team_never_asked_about_the_slot_left_is_asked_naming_none(self, mongo_replica_set_url: str):
-        """A club first mailed after the move was never told the old slot, so its first request names no slot it left."""
+        """A club first mailed after the move was asked nothing before, so its request names no slot left and speaks of no payment made."""
 
         unconfirmed = {**{seat: kontaktperson_document(first_name) for seat, first_name in SEATS[ALPHA].items()}, "trainer_is_also": None}
 
@@ -557,7 +568,10 @@ class TestAMovedSpielAsksAgain:
             second = await sweep(database, client)
 
         left = {"team1": "Alpha", "team2": "Beta", "date": NEXT_WEEK, "time": "18:00:00"}
-        assert sorted((request.side, request.moved_from) for request in second.requests) == [("team1", None), ("team2", left)]
+        assert sorted((request.side, request.moved_from, request.asked_again) for request in second.requests) == [
+            ("team1", None, False),
+            ("team2", left, True),
+        ]
 
 
 class TestAMovePastTheWindowIsAskedAtOnce:
@@ -1136,6 +1150,11 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
         assert told_mailboxes(replayed.spiel_reinstated, replayed.schiedsrichter_spiel_reinstated) == told, "not each told once"
         reinstated = [*replayed.spiel_reinstated, *replayed.schiedsrichter_spiel_reinstated]
         assert {(notice.old.date, notice.old.time) for notice in reinstated} == {(replay, "18:00:00")}
+        # Asked afresh, naming no slot left: only `asked_again` keeps a club that paid from reading a second demand.
+        assert sorted((request.side, request.ansetzung.date, request.moved_from, request.asked_again) for request in replayed.requests) == [
+            ("team1", replay, None, True),
+            ("team2", replay, None, True),
+        ]
 
     async def test_a_party_whose_address_moved_since_the_call_off_is_told_at_the_address_it_holds(self, mongo_replica_set_url: str):
         """An address change deletes the call-off's mails sent to the replaced address, so a lift judged by them tells that party nothing."""

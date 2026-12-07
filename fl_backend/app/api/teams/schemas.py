@@ -226,6 +226,9 @@ class FLTeamStatistik(BaseReadModel):
     siege: int = Field(default=0, ge=0)
     niederlagen: int = Field(default=0, ge=0)
     unentschieden: int = Field(default=0, ge=0)
+    # A level match its season decided by a shoot-out, counted here and never as an `unentschieden`.
+    siege_elfmeterschiessen: int = Field(default=0, ge=0)
+    niederlagen_elfmeterschiessen: int = Field(default=0, ge=0)
     tore_scored: int = Field(default=0, ge=0)
     tore_conceded: int = Field(default=0, ge=0)
     punkte: int = Field(default=0, ge=0)
@@ -303,6 +306,7 @@ class FLTabelleResponse(BaseReadModel):
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)
+    elfmeterschiessen_in_gruppenphase: bool
 
 
 class FLSaisonTeamEntry(BaseReadModel):
@@ -403,30 +407,17 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
     which owes mail.
     """
 
-    gruppe: FLGruppenNames
+    # Null where the club holds no row of the season.
+    gruppe: FLGruppenNames | None
     trikot_farbe: FLTrikotFarbe | None
     # The `version` the editor was served.
     version: CustomVersion
 
 
-class FLEntryKnownTeam(BasePayload):
-    """A club the league holds, picked from the list's create dialog."""
-
-    kind: Literal["known"]
-    team_id: CustomObjectId
-
-
-class FLEntryNewTeam(BasePayload):
-    """A club the entry founds, in the transaction that enters it."""
-
-    kind: Literal["new"]
-    team: FLPostTeamPayload
-
-
 class FLPostTeamEntryPayload(BasePayload):
-    """One club's entry into a season, the club known or new. One field rather than two nullable ones, so no body names both."""
+    """One club's entry into a season, the club one the league holds."""
 
-    team: Annotated[FLEntryKnownTeam | FLEntryNewTeam, Field(discriminator="kind")]
+    team_id: CustomObjectId
     gruppe: FLGruppenNames
     trikot_farbe: FLTrikotFarbe | None
 
@@ -448,8 +439,8 @@ class FLKontaktSeatPayload(_KontaktpersonWritablePayload):
     version: CustomVersion
 
 
-# The list's status filter: in the season, out of it, or out of the league.
-type FLTeamListState = Literal["active", "departed", "retired"]
+# The list's status filter: in the season, gone from it, holding no row of it, or out of the league.
+type FLTeamListState = Literal["active", "departed", "outside", "retired"]
 
 
 class FLTeamsAdminFilterParams(BaseModel):
@@ -487,7 +478,7 @@ class FLTeamEntryTeam(BaseReadModel):
 
 
 class FLTeamEntryOffer(BaseReadModel):
-    """What the list's create dialog offers, and why the entry would be refused now."""
+    """What the list's entry dialog offers, and why the entry would be refused now."""
 
     teams: list[FLTeamEntryTeam]
     gruppen: list[FLTeamGruppeOffer]
@@ -498,7 +489,7 @@ class FLTeamEntryOffer(BaseReadModel):
 
 
 class FLTeamsAdminListResponse(BaseReadModel):
-    """One season's Teams list, and what its create dialog offers."""
+    """One season's Teams list, and what its entry dialog offers."""
 
     teams: list[FLTeamsAdminRow]
     entry: FLTeamEntryOffer

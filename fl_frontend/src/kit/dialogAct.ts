@@ -3,6 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, Verb, Words } from "@/core/copy";
+import type { Route } from "next";
 import type { ReactNode } from "react";
 import type { ConfirmQuestion, Tone } from "./ConfirmDialog";
 import type { Fact } from "./Facts";
@@ -40,7 +41,13 @@ export type ActWords<V extends Verb> = { verb: V; object?: Copy };
  * act's dry run goes first with the dialog standing, which closes only once it passes.
  */
 type DialogRun =
-  { run: (formData: FormData) => Promise<ActionAnswer>; touch?: never } | { run: DryRunAction<FormData>; touch: { holder: string } };
+  | {
+      run: (formData: FormData) => Promise<ActionAnswer>;
+      touch?: never;
+      /** Where the done act leads: the list as it shows a record just made that the list as it stands would hide. */
+      leadsTo?: Route;
+    }
+  | { run: DryRunAction<FormData>; touch: { holder: string }; leadsTo?: never };
 
 /** A dialog's act, whatever opens it: its title, its verb, the action doing it and its inputs. */
 export type DialogAct<T extends Tone = Tone> = DialogRun & {

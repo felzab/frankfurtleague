@@ -68,14 +68,16 @@ next:
   reads only whether the write would be refused answers 204.
 - An operation whose dry run answers a report answers it on its write too, where its caller may
   discard it, since its caller reads the report: the fixture save
-  (`fl_backend/app/api/spiele/admin_router.py :: patch_spiel`) and the withdrawal
-  (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`).
+  (`fl_backend/app/api/spiele/admin_router.py :: patch_spiel`), the withdrawal
+  (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`) and the ban
+  (`fl_backend/app/api/ban_list/admin_router.py :: post_ban_list_entry`).
 - A write behind the passkey touch whose typed input the backend judges is sent dry before the
   touch, so its refusal stands on a field while the input does, and its dry run answers 204 beside
   the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): nothing is written
-  yet for it to answer, and the caller sends the write on a pass. A touched write with no typed
-  input, such as a removal or a re-send, takes no dry run, since its refusal has no field to stand
-  on and no input to keep.
+  yet for it to answer, and the caller sends the write on a pass. A dry run whose report the person
+  confirms before the touch answers that report instead, as the ban's names the clubs whose contact
+  person the address is. A touched write with no typed input, such as a removal or a re-send, takes
+  no dry run, since its refusal has no field to stand on and no input to keep.
 
 The shared models are in `fl_backend/app/shared/schemas/responses.py`.
 

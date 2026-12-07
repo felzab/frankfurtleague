@@ -23,6 +23,7 @@ import { TeamEditor } from "./TeamEditor";
 import { valuesOf } from "./teamValues";
 
 import type { FLTeamLinkState, FLTeamMembership, FLTeamSaisonAdminResponse } from "@/core/generated/client/types";
+import type { ChipProps } from "@/kit/Chip";
 import type { Metadata } from "next";
 import type { TeamRow } from "./TeamEditor";
 
@@ -85,7 +86,10 @@ export default async function TeamEditorPage({ params }: Props) {
   const retired = team.inactive_since !== null;
   const row = membership === null || link === null ? null : rowOf(read, membership, link);
   const closed = retired ? SERVER_COPY.refusalLine.team_retired : saison.status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
-  const chip = adminTeamChip(team.inactive_since, membership?.austritt?.type ?? null);
+  const chip: ChipProps =
+    !retired && membership === null
+      ? { tone: "neutral", label: WORDS.outside }
+      : adminTeamChip(team.inactive_since, membership?.austritt?.type ?? null);
 
   return (
     <TeamEditor

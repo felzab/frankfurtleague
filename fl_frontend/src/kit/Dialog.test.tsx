@@ -450,6 +450,52 @@ describe("the focus once a dialog's act is done", () => {
   });
 });
 
+// The harm: a ban of a club's contact person asks the passkey with the club never named, or can never be confirmed, or
+// the club stands named beside another address.
+describe("a touched act its dry run holds back", () => {
+  it("shows what it would set off until an input changes and asks no passkey, which the next press of the same button does", async () => {
+    passkey.prompt.mockReset().mockResolvedValue({ data: null, error: null });
+    const asked = COPY.shared.failure.stale;
+    const run = vi.fn(async (formData: FormData, dryRun?: boolean): Promise<ActionAnswer> =>
+      dryRun === true && formData.get("confirm") !== "adler" ? { ok: false, ask: { subject: asked, confirm: "adler" } } : DONE,
+    );
+    renderUnderNext(
+      <Dialog
+        rules={{}}
+        title={NAME}
+        act={{ verb: "create", object: NAME }}
+        // The mark is the type's alone, which only the action builder gives a server action.
+        run={run as unknown as DryRunAction<FormData>}
+        touch={{ holder: "anna@example.com" }}
+        trigger={{ label: COPY.shared.verb.create }}>
+        <TextField
+          label={INPUT}
+          name="created"
+          kind="text"
+        />
+      </Dialog>,
+    );
+
+    await createThroughTheDialog();
+    const dialog = screen.getByRole("dialog");
+    await within(dialog).findByText(asked);
+    const confirm = within(dialog).getByRole("button", { name: COPY.shared.withObject(NAME, "create") });
+
+    // Asked afresh about the changed input, the earlier question's token gone with it.
+    await userEvent.type(within(dialog).getByRole("textbox", { name: INPUT }), "!");
+    expect(within(dialog).queryByText(asked)).toBeNull();
+    await userEvent.click(confirm);
+    await within(dialog).findByText(asked);
+    expect(passkey.prompt).not.toHaveBeenCalled();
+
+    await userEvent.click(confirm);
+    await waitFor(() => expect(passkey.prompt).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Its dry run three times, then the write itself.
+    await waitFor(() => expect(run.mock.calls.map(([, dryRun]) => dryRun)).toStrictEqual([true, true, true, undefined]));
+  });
+});
+
 /** The control beside the dialog's button, which its act leaves standing. */
 const STAYS = COPY.shared.verb.retire;
 

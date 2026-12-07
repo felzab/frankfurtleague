@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
@@ -65,5 +65,21 @@ describe("a club's save", () => {
     await saveTeam({ id: TEAM_ID, saison_id: SAISON, version: EDITOR_VERSION, changes: { schulform: "", website_url: "", trikot_farbe: "" } });
 
     expect(written()).toMatchObject([{ schulform: null, website_url: null, trikot_farbe: null, gruppe: "A", name: "Goethe" }]);
+  });
+
+  describe("of a club holding no row of the season", () => {
+    beforeEach(() =>
+      backend.answerWith(({ method, path }) => {
+        if (path !== ENDPOINT) return undefined;
+        return method === "GET" ? { ...STORED, membership: null } : { version: 9 };
+      }),
+    );
+
+    it("sends the club's own fields, its group and colour null", async () => {
+      const answer = await saveTeam({ id: TEAM_ID, saison_id: SAISON, version: EDITOR_VERSION, changes: { name: "Goethe 2" } });
+
+      expect(written()).toMatchObject([{ name: "Goethe 2", shorthand: "GOE", gruppe: null, trikot_farbe: null, version: EDITOR_VERSION }]);
+      expect(answer).toStrictEqual({ ok: true, value: 9 });
+    });
   });
 });

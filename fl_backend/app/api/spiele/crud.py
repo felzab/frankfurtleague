@@ -56,6 +56,7 @@ from app.api.spiele.services import (
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
     find_ergebnis_removal_refusal,
+    find_missing_elfmeterschiessen_refusal,
     find_retired_bookings,
     find_schiedsrichter_to_anchor,
     find_slot_claims,
@@ -679,6 +680,7 @@ async def _judge_spiel_save(
     )
     refuse_faults(
         find_state_refusal(payload),
+        find_missing_elfmeterschiessen_refusal(patched, rules),
         find_eligibility_refusal(spiel_id, payload, saison, membership),
         None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, spieltag_end=span.end),
         bookings,
@@ -814,7 +816,8 @@ async def save_spiel_in_session(
     # fields already hold, raises no version that would refuse every other open editor, and the Protokoll records no
     # change nobody made. Only where resolving the bracket would move nothing either, as the dry run resolves it: on a
     # stale bracket it names results the resolution voids, and a save skipping it would refuse their confirmation.
-    unchanged = document == stored.model_dump(context={"keep_oid": True}, include=written)
+    held = stored.model_dump(context={"keep_oid": True}, include=written)
+    unchanged = document == held
     if unchanged and not judged.releases and not await _bracket_moves(judged, collections=collections, session=session):
         return await _save_moving_nothing(
             spiel_id=spiel_id,
@@ -847,7 +850,7 @@ async def save_spiel_in_session(
             await drop_nameless_entries(aufstellungen_collection=collections.aufstellungen_collection, spiel_id=spiel_id, session=session)
 
         # Split on the stored result, so the Protokoll tells a result from a re-dating without holding either value.
-        ergebnis_moved = judged.patched.ergebnis != stored.ergebnis
+        ergebnis_moved = any(document[field] != held[field] for field in ("ergebnis", "elfmeterschiessen"))
         await record_act(
             collection=collections.spiele_collection,
             action=act or ("spiel.ergebnis_changed" if ergebnis_moved else "spiel.changed"),

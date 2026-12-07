@@ -213,7 +213,7 @@ async def enter_a_team(
             saison_teams_collection=saison_teams_collection,
             saison_id=saison_id,
             name=name,
-            path=("team",) if new_team is None else ("name",),
+            path=("team_id",) if new_team is None else ("name",),
             own_team_id=None,
             session=session,
         ),

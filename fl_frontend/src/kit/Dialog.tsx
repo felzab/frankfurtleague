@@ -11,6 +11,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
+import { Callout } from "./Callout";
 import { ConfirmDialog, TriggerButton } from "./ConfirmDialog";
 import { actLabel } from "./dialogAct";
 import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
@@ -24,6 +25,7 @@ import { tv } from "./tv";
 import { answering, statusOf, useFormAction } from "./useFormAction";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 import { usePasskeyTouch } from "./usePasskeyTouch";
+import { useNavigate } from "./WholePage";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
@@ -167,6 +169,7 @@ function ActDialog({
   label,
   done,
   run,
+  leadsTo,
   send,
   opened,
   carry = {},
@@ -178,7 +181,7 @@ function ActDialog({
   danger,
   rules,
   children,
-}: Pick<DialogAct, "title" | "carry" | "lead" | "consequence" | "facts" | "tone" | "locked" | "danger" | "rules" | "children"> & {
+}: Pick<DialogAct, "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "tone" | "locked" | "danger" | "rules" | "children"> & {
   label: Copy;
   /** The done act's toast where its answer brings no note: its verb's done word. */
   done: Copy;
@@ -188,6 +191,7 @@ function ActDialog({
   /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch. */
   send: ((formData: FormData) => void) | null;
 }) {
+  const navigate = useNavigate();
   const close = () => opened.onOpenChange(false);
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
     async (formData: FormData) => {
@@ -197,6 +201,8 @@ function ActDialog({
         // A form's action runs in a transition, and an update after its `await` commits outside it.
         startTransition(close);
         toastAnswer(answered, done);
+        // Replaced, so the browser's Back leaves the list rather than showing it as it stood before the act.
+        if (leadsTo !== undefined) navigate(leadsTo, { replace: true, scroll: false });
       }
       return answered;
     },
@@ -205,6 +211,10 @@ function ActDialog({
   );
   const refused = answer !== null && !answer.ok ? answer : null;
   const status = statusOf(refused, isBlocked, isPending);
+  // The refusal standing as an input last changed, whose question was about the inputs as they were.
+  const [outdated, setOutdated] = useState<typeof refused>(null);
+  // What the server held the act back for, which stands until an input changes or the next answer, its press confirming it.
+  const held = refused === outdated ? undefined : refused?.ask;
 
   const form = useRef<HTMLFormElement>(null);
   // The inputs as the dialog opened, taken once its form stands, which a way out compares to count what it would lose.
@@ -245,9 +255,11 @@ function ActDialog({
             fieldErrors={refused?.fieldErrors}
             rules={rules}
             onBlock={block}
+            onEdit={() => setOutdated(refused)}
             isBusy={isPending}
             onSend={(formData) => {
               for (const [name, value] of Object.entries(carry)) formData.set(name, value);
+              if (held !== undefined) formData.set("confirm", held.confirm);
               submit(formData);
             }}>
             <Heading
@@ -267,6 +279,18 @@ function ActDialog({
             )}
             {consequence !== undefined && <p className="text-sm text-fg-muted">{consequence}</p>}
             {facts !== undefined && facts.length > 0 && <Facts facts={facts} />}
+            {/* There from the first render, since a live region drawn with its first words is not reliably heard. */}
+            <div
+              role="status"
+              className="empty:sr-only">
+              {held !== undefined && (
+                <Callout
+                  tone="warn"
+                  title={held.subject}
+                  text={held.consequence}
+                />
+              )}
+            </div>
             <FormFooter status={status}>
               <Button
                 variant="secondary"

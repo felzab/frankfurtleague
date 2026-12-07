@@ -222,9 +222,10 @@ space. A moment in a list's form, „07.11.2026, 18:04“, is one fact the same 
 
 - **A dash appears in three places**: a range's, which the locale writes, dropping what both ends
   share; a value not there yet, `noValue`; and between a pairing's two sides where no score stands,
-  `versus`.
+  `versus`. A mail writes a missing value in words, never as a dash.
 - **After a shoot-out** a score is each side's goals and shoot-out goals added, with
-  `afterElfmeterschiessen` beside it.
+  `afterElfmeterschiessen` beside it. A match's head adds the goals before the shoot-out in
+  brackets, „n. E. (0:0)“.
 
 A date field shows „TT.MM.JJJJ“ and a time field „––:––“ while empty: the field's locale writes
 both, and the kit sets the date's letters in capitals

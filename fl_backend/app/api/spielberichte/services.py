@@ -18,8 +18,8 @@ from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOU
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.crud import VERSION_FIELD, refuse
-from app.core.exceptions import APIError
+from app.core.crud import VERSION_FIELD, refuse, refuse_faults
+from app.core.exceptions import APIError, FieldFault
 from app.shared.schemas.literals import SIDES, FLSpielSide
 
 # What the report's judges and its form read off the fixture, each side with its name joined; no money, no notice.
@@ -42,12 +42,13 @@ SPIEL_FIELDS: Final[Mapping[str, int]] = {
 
 
 class BerichtContext(NamedTuple):
-    """What one report is judged against: the fixture, both clubs' squad rows of the season, and the season's status."""
+    """What one report is judged against: the fixture, both clubs' squad rows of the season, and what it reads of the season."""
 
     spiel: Mapping[str, Any]
     # Every squad row of the two clubs in the season, ausgetragen ones too, each joined to its pupil's names.
     kader: Sequence[Mapping[str, Any]]
     saison_status: str
+    elfmeterschiessen_in_gruppenphase: bool
 
 
 def build_bericht_kader_pipeline(*, saison_id: str, team_ids: Sequence[ObjectId]) -> list[Mapping[str, Any]]:
@@ -208,13 +209,35 @@ def find_cancelled_refusal(*, sonderereignis: str | None) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.BERICHT_CANCELLED)
 
 
-def find_elfmeter_in_gruppe_refusal(*, spiel_raw: Mapping[str, Any], payload: FLSpielberichtBerichtPayload) -> APIError | None:
-    """`bericht_elfmeter_in_the_gruppe`: a group fixture keeps no shoot-out, so a proposal holding one could never read adopted."""
+def find_elfmeter_in_gruppe_refusal(*, context: BerichtContext, payload: FLSpielberichtBerichtPayload) -> APIError | None:
+    """`bericht_elfmeter_in_the_gruppe`: where a group draw stands the fixture keeps no shoot-out, so a proposal could never read adopted."""
 
-    if spiel_raw["saison_phase"] != "gruppenphase" or payload.ergebnis_vorschlag.elfmeterschiessen is None:
+    if context.spiel["saison_phase"] != "gruppenphase" or context.elfmeterschiessen_in_gruppenphase:
+        return None
+    if payload.ergebnis_vorschlag.elfmeterschiessen is None:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.BERICHT_ELFMETER_IN_THE_GRUPPE)
+
+
+def find_missing_elfmeterschiessen_refusal(*, context: BerichtContext, payload: FLSpielberichtBerichtPayload) -> tuple[FieldFault, ...]:
+    """A fault on each shoot-out box where the proposal is a level group result the save would refuse without one, or none."""
+
+    if context.spiel["saison_phase"] != "gruppenphase" or not context.elfmeterschiessen_in_gruppenphase:
+        return ()
+
+    proposed = payload.proposed()
+    if proposed.elfmeterschiessen is not None or proposed.sonderereignis is not None or proposed.team1_tore != proposed.team2_tore:
+        return ()
+
+    return tuple(
+        FieldFault(
+            path=("bericht", "ergebnis_vorschlag", "elfmeterschiessen", side),
+            code=Code.PAYLOAD_REFUSED,
+            status=HTTPStatus.UNPROCESSABLE_CONTENT,
+        )
+        for side in SIDES
+    )
 
 
 def takes_a_bericht(spiel_raw: Mapping[str, Any], *, now: datetime) -> bool:
@@ -253,8 +276,9 @@ def judge_bericht(
 
     refuse(find_not_played_refusal(date=context.spiel.get("date"), time=context.spiel.get("time"), now=now))
     refuse(find_cancelled_refusal(sonderereignis=context.spiel.get("sonderereignis")))
-    refuse(find_elfmeter_in_gruppe_refusal(spiel_raw=context.spiel, payload=payload))
+    refuse(find_elfmeter_in_gruppe_refusal(context=context, payload=payload))
     refuse(find_not_in_kader_refusal(context=context, new=new))
+    refuse_faults(find_missing_elfmeterschiessen_refusal(context=context, payload=payload))
 
 
 def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str, Any]) -> bool:
@@ -267,7 +291,7 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     if tore != (vorschlag.team1_tore, vorschlag.team2_tore) or spiel_raw.get("sonderereignis") != vorschlag.sonderereignis:
         return False
 
-    # A level knockout keeps its shoot-out, so one saved without the proposed shoot-out is not the proposal.
+    # A level match that went to a shoot-out keeps it, so one saved without the proposed shoot-out is not the proposal.
     saved = spiel_raw.get("elfmeterschiessen")
 
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
@@ -339,6 +363,7 @@ def compose_view(
         # Served rather than re-derived by the forms, which mark these sides' entries and offer none of their old pupils.
         "sides_changed": [] if bericht is None else sorted(sides_changed(bericht["sides"], spiel)),
         "version": None if document is None else document[VERSION_FIELD],
+        "elfmeterschiessen_in_gruppenphase": context.elfmeterschiessen_in_gruppenphase,
     }
 
 

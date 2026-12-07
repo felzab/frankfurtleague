@@ -28,6 +28,8 @@ type TabelleColumn = {
   width?: "count" | "pair" | "marked";
   /** Left out on a phone, a box narrower than 42 rem, or drawn there alone, as „S-U-N“ stands for S, U and N. */
   phone?: "hidden" | "only";
+  /** The result the column counts, whose colour its figures take on a phone, as „S-U-N“ sets its own. */
+  outcome?: "won" | "drawn" | "lost";
 };
 
 /**
@@ -48,7 +50,7 @@ export type TabelleTableRow = {
   qualifies?: "settled" | "level";
   /** A club that no longer counts, such as a disqualified one. */
   muted?: boolean;
-  /** Where the club stands in the season, such as its exit. */
+  /** Where the club stands in the season, such as its exit, which a phone shows in the place's column. */
   chip?: ChipProps;
   /** The row's figures, by column key. */
   cells: Readonly<Record<string, TabelleCell>>;
@@ -66,7 +68,7 @@ export type TabelleTableProps = {
 /** The standing's heads and columns, which a page states once, beside each group's rows. */
 export type TabelleTableHead = Pick<TabelleTableProps, "platzLabel" | "nameLabel" | "columns">;
 
-/** Each row stays one line at every width, since a phone holds its figures only at 6 px a side, narrower than a list's padding. */
+/** Each row stays one line at every width, since a phone holds its figures only at less than a list's padding. */
 const tabelle = tv({
   extend: tableBase,
   slots: {
@@ -80,8 +82,16 @@ const tabelle = tv({
     end: "@max-2xl:hidden",
   },
   variants: {
+    // The four counts in columns of their own, which the narrowest phones hold only at 4 px a side.
+    fourCounts: {
+      true: { head: "@max-2xl:px-1", cell: "@max-2xl:px-1", name: "@max-2xl:px-1" },
+    },
     align: {
-      platz: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
+      platz: {
+        head: "w-11 text-center @max-2xl:w-7",
+        // 2 px a side on a phone, so a departed club's chip is no wider than the column's head and widens nothing.
+        cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7 @max-2xl:px-0.5",
+      },
       start: { head: "text-start" },
       // Centred, since a head wider than its figures, „Pkt.“ over „4“, reads as their column only centred over them;
       // the tabular figures still line up the digits.
@@ -93,9 +103,15 @@ const tabelle = tv({
     },
     // A column's least width, on its head cell, which sets it for the whole column.
     width: {
-      count: { head: "min-w-12" },
+      // None on a phone, where four counts in columns of their own fit only at their figures' width.
+      count: { head: "@2xl:min-w-12" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
       marked: { head: "min-w-16 @max-2xl:min-w-11" },
+    },
+    outcome: {
+      won: { cell: "@max-2xl:font-semibold @max-2xl:text-success" },
+      drawn: { cell: "@max-2xl:font-semibold @max-2xl:text-warn" },
+      lost: { cell: "@max-2xl:font-semibold @max-2xl:text-danger" },
     },
     strong: {
       true: { cell: "font-semibold" },
@@ -143,24 +159,22 @@ function Cell({ cell, slot }: { cell: TabelleCell | undefined; slot: boolean }) 
  * The cut name's words count nothing towards the column's least width, so the column keeps a floor of its own: the
  * plaque, the name's 5 rem and their gap.
  */
-function NameCell({ row }: { row: TabelleTableRow }) {
-  const s = tabelle();
+function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boolean }) {
+  const s = tabelle({ fourCounts });
   const name = textOf(row.name);
   const held = nameWithChips({ led: true });
   return (
     <td className={s.name()}>
-      <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:flex-wrap">
+      <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:gap-0">
         <TeamPlaque
           plaque={row.plaque}
           muted={row.muted === true}
         />
-        {/* On a phone the line gives way to its parts, so a chip wraps beside the plaque and the column's least width is
-            the wider of the two, never their sum. */}
-        <span className={held.line({ class: "@max-2xl:contents" })}>
-          <span className={held.head({ class: "@max-2xl:contents" })}>
+        <span className={held.line()}>
+          <span className={held.head()}>
             <CutText
               text={name}
-              className="min-w-0 truncate @max-2xl:-ms-2">
+              className="min-w-0 truncate">
               <Link
                 href={row.href}
                 placement="row">
@@ -169,7 +183,7 @@ function NameCell({ row }: { row: TabelleTableRow }) {
             </CutText>
           </span>
           {row.chip !== undefined && (
-            <span className={held.chips()}>
+            <span className={held.chips({ class: "@max-2xl:hidden" })}>
               <Chip {...row.chip} />
             </span>
           )}
@@ -181,7 +195,9 @@ function NameCell({ row }: { row: TabelleTableRow }) {
 
 /** A group's standing in the Tabelle, every row opening its club. */
 export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empty }: TabelleTableProps) {
-  const s = tabelle();
+  // Only a count in a column of its own on a phone names its outcome: „S-U-N“ holds three in one.
+  const fourCounts = columns.some((column) => column.outcome !== undefined);
+  const s = tabelle({ fourCounts });
   // The columns where some row carries the mark of fixtures that ended without a result.
   const marked = new Set(
     columns
@@ -236,16 +252,27 @@ export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empt
                   {/* The club's link stretches over the row, so the pointer never reaches the cut name, and the row gives its tooltip. */}
                   <CutRow>
                     <td className={s.cell({ align: "platz", qualifies: row.qualifies })}>
-                      {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
+                      <span className={row.chip === undefined ? undefined : "@max-2xl:hidden"}>
+                        {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
+                      </span>
+                      {/* On a phone the chip stands for the place, since beside the plaque a narrow one holds it only on a second line. */}
+                      {row.chip !== undefined && (
+                        <span className="font-primary @2xl:hidden">
+                          <Chip {...row.chip} />
+                        </span>
+                      )}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
                       {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.saisonPages.qualifies[row.qualifies]}</span>}
                     </td>
-                    <NameCell row={row} />
+                    <NameCell
+                      row={row}
+                      fourCounts={fourCounts}
+                    />
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        className={s.cell({ ...columnLook(column), strong: column.strong === true })}>
+                        className={s.cell({ ...columnLook(column), outcome: column.outcome, strong: column.strong === true })}>
                         <Cell
                           cell={row.cells[column.key]}
                           slot={marked.has(column.key)}

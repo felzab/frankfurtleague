@@ -49,7 +49,7 @@ const HEAD: TableHead = {
   state: { label: COPY.shared.facts.state },
   columns: [
     { key: "adresse", label: COPY.shared.address.title, hideOnPhone: true, width: "line", cut: true },
-    { key: "mietpreis", label: WORDS.mietpreis, figures: true, narrow: true },
+    { key: "mietpreis", label: COPY.shared.mietpreis, figures: true, narrow: true },
   ],
 };
 

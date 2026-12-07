@@ -42,6 +42,7 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   sides_changed: [],
   completed: false,
   reportable: true,
+  elfmeterschiessen_in_gruppenphase: false,
   version: 3,
 };
 
@@ -142,7 +143,8 @@ describe("each row the save sends", () => {
   });
 });
 
-// The harm: a shoot-out sent with one figure, which the write refuses as the stale-page line, the box left unmarked.
+// The harm: a shoot-out sent with one figure, or a level group match's left out where its season needs it, which the
+// write refuses, the boxes left unmarked.
 describe("a shoot-out the save sends", () => {
   it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
     // A final with no report yet, so level: no goal on either side.
@@ -155,5 +157,23 @@ describe("a shoot-out the save sends", () => {
       kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(writes()).toHaveLength(0);
+  });
+
+  it("is asked for whole on a level group match where its season plays one, an abandoned match's excepted", async () => {
+    state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
+
+    const required = COPY.shared.field.required;
+    expect(await saveBericht({ id: SPIEL_ID, version: 3, changes: {} })).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+    });
+    expect(writes()).toHaveLength(0);
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
+    expect(sentPayload()?.bericht.ergebnis_vorschlag).toStrictEqual({ sonderereignis: "abgebrochen", elfmeterschiessen: null });
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "3" } });
+    expect(writes()[1]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
   });
 });

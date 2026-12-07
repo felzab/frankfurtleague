@@ -430,7 +430,7 @@ Where each role's data is read:
     erasure does not reach and which stands until the season-end strip. Read it in the reports on
     their team's fixtures of each season they played for it, against their number then.
 - **Referee.**
-  - `/admin/schiedsrichter/{schiedsrichter_id}`, and every past fixture that embeds the name.
+  - `/admin/schiedsrichter/{schiedsrichter_id}`, and every fixture booked to them.
   - A fixture confirmation row for every fixture they were booked on and asked about
     (`spielbestaetigungen.party.schiedsrichter_id`). No page renders it; a read-only query on that
     field finds it, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
@@ -496,9 +496,10 @@ recorded, which is the period an answer gives for it.
 
 **There is no export route, so an access request is answered by composing what those pages show.**
 Send the categories, the values, where each came from, who receives them
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)'s processor list), how long
-they are kept, and the address for a complaint to the supervisory authority. Point at the published
-notice at `/datenschutz` for the standing text rather than restating it in the mail.
+([`../datenschutz.md`](../datenschutz.md#3-the-processing-activities)'s recipients and its
+[processor list](../datenschutz.md#7-processors-and-third-parties)), how long they are kept, and the
+address for a complaint to the supervisory authority. Point at the published notice at
+`/datenschutz` for the standing text rather than restating it in the mail.
 
 **A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
 the row's reason, its day and the last season it covers.
@@ -507,14 +508,13 @@ the row's reason, its day and the last season it covers.
 [`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen) gives each.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
-reading before you save: a club rename fans out into the matches of every season that is not `past`
-([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every season's
-matches, a referee not being season-scoped. A contact seat on a row whose season has ended or whose
-club has left it takes no edit, since the contacts editor refuses such a row. The owner corrects
-such a seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster),
-which reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves
-only as the next paragraph says. An erasure is no rectification: it deletes what the person asked to
-have corrected.
+reading before you save: a club's new name shows on the matches of every season that is not `past`
+([`../glossary.md`](../glossary.md#spiel)), and a referee's on every season's, a referee not being
+season-scoped. A contact seat on a row whose season has ended or whose club has left it takes no
+edit, since the contacts editor refuses such a row. The owner corrects such a seat by a hand write
+in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which reaches the site as
+[section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves only as the next paragraph
+says. An erasure is no rectification: it deletes what the person asked to have corrected.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
@@ -732,9 +732,10 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
    as the new address of a holder's running change, is refused until that ends
-   ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
-   holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
-   schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
+   ([section 3](#3-granting-or-revoking-admin-access)). Where the first press warns that the address
+   is a team's contact person, the second goes on to the passkey. The write mails the person where
+   the address holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas
+   ist schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
 3. **Take away what the address holds**, read first on „Löschungen“, since the ban takes nothing
    away: a referee is retired once their unplayed fixtures are reassigned, a pupil's squad row is
    taken out, a contact seat is replaced or cleared on the team's season, a seat on an application
