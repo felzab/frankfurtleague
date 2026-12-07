@@ -153,6 +153,7 @@ export default async function SpielberichtPage({ params }: Props) {
       record={{ id: spiel.spiel_id, version: found.version, values: valuesOf(found) }}
       save={saveBericht}
       phase={spiel.saison_phase}
+      elfmeterschiessenInGruppenphase={found.elfmeterschiessen_in_gruppenphase}
       sides={{ team1: sideOf("team1"), team2: sideOf("team2") }}
       kader={kaderOf(found)}
       rules={boxRulesOf(saveBericht)}

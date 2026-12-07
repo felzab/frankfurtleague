@@ -70,6 +70,8 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
  */
 const state = {
   read: null as unknown,
+  // Whether the fixture's season decides a level group match by a shoot-out.
+  inGruppenphase: false,
   // The later fixtures the dry run names, by id, which the question's rows read.
   later: {} as Record<string, FLSpielJoinedAdmin>,
   sent: [] as unknown[],
@@ -95,7 +97,7 @@ function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
 // The backend answers the reads, the dry run and the write, refusing a write that names other results to delete than its
 // dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
-  if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read };
+  if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read, elfmeterschiessen_in_gruppenphase: state.inGruppenphase };
   if (method === "GET" && path.startsWith("/spiele/")) {
     const later = state.later[path.slice("/spiele/".length)];
     return later === undefined ? refusal("document_not_found") : { spiel: later };
@@ -118,6 +120,7 @@ const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 beforeEach(() => {
   calls.length = 0;
   state.read = STORED;
+  state.inGruppenphase = false;
   state.later = {};
   state.sent = [];
   state.answer = NOTHING_MOVED;
@@ -233,15 +236,35 @@ describe("the match editor's save", () => {
     expect(state.sent).toEqual([]);
   });
 
-  // The harm: a double booking, a retired venue, an unconfirmed referee or a departed club marks no box, its phrase
-  // shown nowhere, since the write names each by the path its payload nests the resource under.
-  it("stands each fault the write names on the box of the resource it nests, by the write's own paths", async () => {
+  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses; or an
+  // abandoned match, which never reached its shoot-out, held back for one.
+  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's excepted", async () => {
+    state.read = { ...STORED, saison_phase: "gruppenphase", elfmeterschiessen: null } satisfies FLSpielJoinedAdmin;
+    state.inGruppenphase = true;
+
+    const required = COPY.shared.field.required;
+    expect(await saveSpiel(saving({ time: "18:00:00" }))).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+    });
+    expect(state.sent).toEqual([]);
+
+    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen" }))).toEqual({ ok: true, value: 4 });
+    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
+  });
+
+  // The harm: a double booking, a retired venue, an unconfirmed referee, a departed club or a missing shoot-out marks no
+  // box, its phrase shown nowhere, since the write names each by the path its payload nests the value under.
+  it("stands each fault the write names on the box of the value it nests, by the write's own paths", async () => {
     const body = { ctx: {}, in: "body" } as const;
     state.answer = refusal("spiel_double_booked", {
       status: 409,
       fields: [
         { ...body, kind: "spiel_double_booked", path: ["spielort", "spielort_id"] },
         { ...body, kind: "eligibility_disqualified", path: ["team1", "team_id"] },
+        { ...body, kind: "payload_refused", path: ["elfmeterschiessen", "team1"] },
+        { ...body, kind: "payload_refused", path: ["elfmeterschiessen", "team2"] },
       ],
     });
 
@@ -250,8 +273,18 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
-      kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
+      fieldErrors: {
+        "changes.spielort": COPY.shared.field.taken,
+        "changes.team1": ADMIN_COPY.departed,
+        "changes.elfmeterschiessen1": COPY.shared.field.required,
+        "changes.elfmeterschiessen2": COPY.shared.field.required,
+      },
+      kinds: {
+        "changes.spielort": "spiel_double_booked",
+        "changes.team1": "eligibility_disqualified",
+        "changes.elfmeterschiessen1": "payload_refused",
+        "changes.elfmeterschiessen2": "payload_refused",
+      },
     });
   });
 });

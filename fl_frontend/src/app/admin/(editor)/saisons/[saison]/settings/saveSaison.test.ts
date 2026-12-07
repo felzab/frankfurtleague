@@ -73,6 +73,14 @@ describe("the season editor's save", () => {
     ]);
   });
 
+  /* A blank sent as 0, or kept as stored, would go on sending the season's level group matches to a shoot-out. */
+  it("sends the shoot-out's points as typed, and a cleared box as none", async () => {
+    await saveSaison({ id: "2027", version: 3, changes: { "rules.elfmeterschiessen_win_points": "3" } });
+    await saveSaison({ id: "2027", version: 3, changes: { "rules.elfmeterschiessen_win_points": "" } });
+
+    expect(state.sent).toMatchObject([{ rules: { elfmeterschiessen_win_points: 3 } }, { rules: { elfmeterschiessen_win_points: null } }]);
+  });
+
   /* The write replaces the window whole: a pause dropped from it would open a form the league closed, in silence. */
   it("sets the application form's pause alone and keeps a stored one through a save that leaves it", async () => {
     await saveSaison({ id: "2027", version: 3, changes: { bewerbungPaused: true } });

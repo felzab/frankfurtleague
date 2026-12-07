@@ -28,6 +28,8 @@ type TabelleColumn = {
   width?: "count" | "pair" | "marked";
   /** Left out on a phone, a box narrower than 42 rem, or drawn there alone, as „S-U-N“ stands for S, U and N. */
   phone?: "hidden" | "only";
+  /** The result the column counts, whose colour its figures take on a phone, as „S-U-N“ sets its own. */
+  outcome?: "won" | "drawn" | "lost";
 };
 
 /**
@@ -93,9 +95,15 @@ const tabelle = tv({
     },
     // A column's least width, on its head cell, which sets it for the whole column.
     width: {
-      count: { head: "min-w-12" },
+      // None on a phone, where four counts in columns of their own fit only at their figures' width.
+      count: { head: "@2xl:min-w-12" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
       marked: { head: "min-w-16 @max-2xl:min-w-11" },
+    },
+    outcome: {
+      won: { cell: "@max-2xl:font-semibold @max-2xl:text-success" },
+      drawn: { cell: "@max-2xl:font-semibold @max-2xl:text-warn" },
+      lost: { cell: "@max-2xl:font-semibold @max-2xl:text-danger" },
     },
     strong: {
       true: { cell: "font-semibold" },
@@ -245,7 +253,7 @@ export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empt
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        className={s.cell({ ...columnLook(column), strong: column.strong === true })}>
+                        className={s.cell({ ...columnLook(column), outcome: column.outcome, strong: column.strong === true })}>
                         <Cell
                           cell={row.cells[column.key]}
                           slot={marked.has(column.key)}

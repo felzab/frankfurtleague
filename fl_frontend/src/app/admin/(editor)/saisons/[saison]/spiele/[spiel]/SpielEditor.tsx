@@ -59,6 +59,7 @@ export function SpielEditor({
   preview,
   record,
   phase,
+  elfmeterschiessenInGruppenphase,
   begun,
   sides,
   quellen,
@@ -80,6 +81,8 @@ export function SpielEditor({
   preview: Copy;
   record: EditorRecord<SpielValues>;
   phase: FLSaisonPhase;
+  /** The season decides a level group match by a shoot-out, which the save then asks for. */
+  elfmeterschiessenInGruppenphase: boolean;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;
   sides: { team1: ScoreSide | null; team2: ScoreSide | null };
@@ -143,7 +146,15 @@ export function SpielEditor({
   const ergebnisLocked = !begun;
   const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
   const elfmeterschiessen =
-    scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
+    scored &&
+    bothSides &&
+    admitsElfmeterschiessen(
+      phase,
+      elfmeterschiessenInGruppenphase,
+      { tore: toreCount(draft.tore1) },
+      { tore: toreCount(draft.tore2) },
+      sonderereignis,
+    );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
     record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
@@ -223,7 +234,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -346,7 +357,7 @@ export function SpielEditor({
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
                     isLocked: ergebnisLocked,
                   }}
-                  // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
+                  // By itself on level goals; a knockout match may leave it empty, it and the bracket after it waiting.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {
