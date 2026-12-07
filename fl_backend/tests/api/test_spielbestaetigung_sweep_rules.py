@@ -62,14 +62,24 @@ SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRI
 
 
 class TestTheDeadline:
-    def test_a_row_minted_inside_the_notice_period_is_due_today(self):
+    @pytest.mark.parametrize(
+        ("days_out", "due_in"),
+        [
+            pytest.param(1, 0, id="tomorrow is match day"),
+            pytest.param(2, 1, id="tomorrow is the day before"),
+            pytest.param(7, 1, id="the notice period ends today"),
+            pytest.param(8, 1, id="it ends tomorrow"),
+            pytest.param(9, 2, id="it ends later"),
+        ],
+    )
+    def test_a_short_notice_row_is_due_tomorrow_and_never_on_match_day(self, days_out: int, due_in: int):
         """Read off the row the mint writes, so the deadline it stores is the one judged."""
 
         minted = compose_spielbestaetigung(
-            row_id=ObjectId(), saison_id="2026", spiel=spiel(date=days_after(day=TODAY, days=3)), party=TEAM, today=TODAY, asked=True
+            row_id=ObjectId(), saison_id="2026", spiel=spiel(date=days_after(day=TODAY, days=days_out)), party=TEAM, today=TODAY, asked=True
         )
 
-        assert minted["deadline"] == TODAY
+        assert minted["deadline"] == days_after(day=TODAY, days=due_in)
 
 
 class TestTheMintFirstAsksInsideItsWindow:

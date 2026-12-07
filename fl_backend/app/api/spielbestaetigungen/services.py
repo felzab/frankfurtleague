@@ -576,6 +576,8 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
             {**open, "deadline": {"$lt": today}},
             # Due today and asked today or never: `asked_at` stands in for the mint day no row stores.
             {**open, "deadline": today, "asked_at": {"$in": [None, today]}},
+            # Due today at short notice, whenever asked: listed only once lapsed, a match two days off first shows on its day.
+            {**open, "deadline": today, "ansetzung.date": {"$lt": days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS)}},
         ],
     }
 
@@ -634,9 +636,11 @@ def compose_schiedsrichter_answer_update(*, answer: FLSpielbestaetigungAnswerKin
 
 
 def deadline_of(*, date: str, today: str) -> str:
-    """The deadline a row minted today is given: a fixture already inside the notice period is due today."""
+    """The deadline a row minted today is given: inside the notice period the end of tomorrow, or of today where tomorrow is match day."""
 
-    return max(today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
+    tomorrow = days_after(day=today, days=1)
+
+    return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
 def last_request_day(*, today: str) -> str:
