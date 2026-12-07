@@ -908,7 +908,7 @@ export const SERVER_COPY = catalogue({
       schiedsrichter: {
         heading: "Schiedsrichterinnen und Schiedsrichter",
         text: (days: number, minAge: number) =>
-          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. ${OBJECTION_DELETES_ENTRY}`,
+          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. Die Kontaktpersonen beider Teams erfahren die Hälfte deines Honorars, weil jedes Team eine Hälfte zahlt. ${OBJECTION_DELETES_ENTRY}`,
       },
       spiele: {
         heading: "Spiele und Spielberichte",
