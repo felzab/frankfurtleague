@@ -11095,6 +11095,26 @@
             "title": "Kind",
             "type": "string"
           },
+          "kostenbeitrag_due_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Kostenbeitrag Due On",
+            "type": "string"
+          },
+          "kostenbeitrag_mietpreis": {
+            "title": "Kostenbeitrag Mietpreis",
+            "type": "number"
+          },
+          "kostenbeitrag_payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kostenbeitrag Payment"
+          },
           "moved_from": {
             "anyOf": [
               {
@@ -11126,6 +11146,9 @@
           "saison_id",
           "ansetzung",
           "deadline",
+          "kostenbeitrag_mietpreis",
+          "kostenbeitrag_payment",
+          "kostenbeitrag_due_on",
           "moved_from"
         ],
         "title": "FLSpielRequestData",

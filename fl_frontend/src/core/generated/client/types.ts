@@ -2705,6 +2705,10 @@ export interface FLSpielRequestData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: FLSpielRequestDataKind;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  kostenbeitrag_due_on: string;
+  kostenbeitrag_mietpreis: number;
+  kostenbeitrag_payment: number | null;
   moved_from: FLSpielMailAppointment | null;
   saison_id: string;
   team: string;

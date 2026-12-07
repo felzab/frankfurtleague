@@ -1,7 +1,7 @@
 import "server-only";
 
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatInstant, formatTime, timeOf } from "../format";
+import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -60,13 +60,31 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
   from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
 
-/** The fixture under its pairing, its ground last; after a move, the move's rows in the day's and the time's place. */
-function ansetzungBlock(ansetzung: FLSpielMailAnsetzung, movedFrom: FLSpielMailAppointment | null): NonNullable<Mail["block"]> {
+/** The fixture under its pairing, its ground and then `more`; after a move, the move's rows in the day's and the time's place. */
+function ansetzungBlock(
+  ansetzung: FLSpielMailAnsetzung,
+  movedFrom: FLSpielMailAppointment | null,
+  more: readonly Fact[] = [],
+): NonNullable<Mail["block"]> {
   const when = movedFrom === null ? whenFacts(ansetzung) : moveFacts(movedFrom, ansetzung);
 
   // A ground nobody assigned, in words: a mail has no glyph for it.
-  return { title: paarung(ansetzung), facts: [...when, { label: FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided }] };
+  return {
+    title: paarung(ansetzung),
+    facts: [...when, { label: FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided }, ...more],
+  };
 }
+
+/** The team's half of each cost, one to a row, so a reader sees which cost is still open, and the day both are due. */
+const kostenbeitragFacts = ({
+  kostenbeitrag_mietpreis: mietpreis,
+  kostenbeitrag_payment: payment,
+  kostenbeitrag_due_on: dueOn,
+}: FLSpielRequestData): Fact[] => [
+  { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
+  { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
+  { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
+];
 
 /** A notice whose lead opens on a pairing or a club's name, which the shell keeps capitalised under the greeting. */
 const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });
@@ -78,10 +96,8 @@ const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(form
  * A club's request to confirm a fixture, its reminder, or the request about the slot a move went to, which is then the
  * one mail telling the club of the move; no token, since the reader answers on the team's own pages, signed in.
  */
-export function buildSpielRequestEmail(
-  { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom }: FLSpielRequestData,
-  { origin }: MailOrigin,
-): Mail {
+export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: MailOrigin): Mail {
+  const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom } = data;
   const day = dayOf(ansetzung.date);
   const ask = WORDS.confirmAsk({ record: team });
   // A reminder carries no move: the move's own request is the one mail telling of it. A new pairing at its slot is asked
@@ -99,7 +115,7 @@ export function buildSpielRequestEmail(
     origin,
     paragraphs: [lead],
     ...(moved ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom),
+    block: ansetzungBlock(ansetzung, movedFrom, kostenbeitragFacts(data)),
     afterBlock: [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };

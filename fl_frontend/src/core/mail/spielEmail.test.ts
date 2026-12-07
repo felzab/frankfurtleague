@@ -19,22 +19,41 @@ const ORIGIN = "http://localhost:3000";
 const TO = "kontakt@schule.example.org";
 
 describe("the fixture request", () => {
+  const data = {
+    team: "Goethe-Gymnasium",
+    team_id: "6890a1b2c3d4e5f607000001",
+    saison_id: "2026",
+    ansetzung: { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null },
+    deadline: "2026-11-13",
+    kostenbeitrag_mietpreis: 42.5,
+    kostenbeitrag_payment: 10,
+    kostenbeitrag_due_on: "2026-11-13",
+    moved_from: null,
+  };
+
   /* The request carries no link: the club answers on its own Übersicht, signed in. Built from a token the hand-out no
      longer mints, it would throw at the drain and no club would hear of its fixture, with nothing else failing. */
   it("leads to the team's Übersicht on the serving origin with no token handed out", () => {
-    const data = {
-      kind: "spiel_request",
-      team: "Goethe-Gymnasium",
-      team_id: "6890a1b2c3d4e5f607000001",
-      saison_id: "2026",
-      ansetzung: { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null },
-      deadline: "2026-11-10",
-      moved_from: null,
-    } as const;
-
-    const mail = mailFor("spiel_request", data, { token: null, secret: null, origin: `${ORIGIN}/`, to: TO });
+    const request = { kind: "spiel_request", ...data } as const;
+    const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: `${ORIGIN}/`, to: TO });
 
     expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
+  });
+
+  /* A half left out, rounded, or an unbooked referee's fee read as nothing owed, is noticed only by a team that asks. */
+  it.each([
+    { kind: "spiel_request" as const, of: "a booked referee's fee", payment: 10, reads: "10,00\u00A0€" },
+    { kind: "spiel_reminder" as const, of: "a fee still open", payment: null, reads: WORDS.kostenbeitrag.unsettled },
+  ])("states the team's half of an odd rent and of $of, and the day both are due, in a $kind", ({ kind, payment, reads }) => {
+    const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, { token: null, secret: null, origin: ORIGIN, to: TO });
+    const block = mail.block;
+    const facts = block !== undefined && "facts" in block ? block.facts : [];
+
+    expect(facts.slice(-3)).toStrictEqual([
+      { label: WORDS.kostenbeitrag.mietpreis, value: "42,50\u00A0€" },
+      { label: WORDS.kostenbeitrag.payment, value: reads },
+      { label: WORDS.kostenbeitrag.dueOn, value: "13. November 2026" },
+    ]);
   });
 });
 
@@ -92,6 +111,7 @@ describe("the notice of a move", () => {
     const mails = [
       {
         subject: WORDS.requestSubject(day),
+        more: [WORDS.kostenbeitrag.mietpreis, WORDS.kostenbeitrag.payment, WORDS.kostenbeitrag.dueOn],
         mail: mailFor(
           "spiel_request",
           {
@@ -101,6 +121,9 @@ describe("the notice of a move", () => {
             saison_id: "2026",
             ansetzung: replaced,
             deadline: "2026-11-13",
+            kostenbeitrag_mietpreis: 40,
+            kostenbeitrag_payment: null,
+            kostenbeitrag_due_on: "2026-11-13",
             moved_from: left,
           },
           origin,
@@ -108,15 +131,17 @@ describe("the notice of a move", () => {
       },
       {
         subject: WORDS.bookedSubject(day),
+        more: [],
         mail: mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, moved_from: left }, origin),
       },
       {
         subject: WORDS.keptSubject(day),
+        more: [],
         mail: mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
       },
     ];
 
-    for (const { subject, mail } of mails) {
+    for (const { subject, more, mail } of mails) {
       const block = mail.block;
       const labels = block !== undefined && "facts" in block ? block.facts.map((fact) => fact.label) : [];
 
@@ -127,6 +152,7 @@ describe("the notice of a move", () => {
         COPY.spielplan.fact.time,
         COPY.shared.facts.before,
         COPY.spielplan.fact.spielort,
+        ...more,
       ]);
       expect(JSON.stringify(mail)).toContain(left.team1);
       // The lead opens on the change the mail exists for, the new pairing at the slot it keeps.
