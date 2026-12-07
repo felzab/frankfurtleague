@@ -57,7 +57,7 @@ function toreOf(spiel: Played): Pair | null {
 }
 
 /**
- * How a match went for one of its clubs as the Tabelle counts it, by its goals with a shoot-out deciding nothing, and
+ * How a match went for one of its clubs by its goals, one a shoot-out decided being drawn, as the Tabelle colours it, and
  * `none` while it has no result, as a match called off or struck out never has.
  */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {

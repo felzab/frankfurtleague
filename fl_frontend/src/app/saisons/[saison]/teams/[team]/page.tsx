@@ -59,7 +59,11 @@ export default function TeamPage({ params }: Props) {
   );
 }
 
-function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
+function tilesOf({
+  team,
+  standing,
+  elfmeterschiessen_in_gruppenphase: inGruppenphase,
+}: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
   const words = SERVER_COPY.saison.team;
   const gruppe = SERVER_COPY.saison.gruppe(team.gruppe);
   if (standing === null)
@@ -76,7 +80,12 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
     {
       label: COPY.page.spiele,
       value: { record: formatNumber(statistik.count_played_spiele) },
-      line: { counts: [statistik.siege, statistik.unentschieden, statistik.niederlagen] },
+      // The Tabelle's own counts, whichever of its two forms the season draws.
+      line: {
+        counts: inGruppenphase
+          ? [statistik.siege, statistik.siege_elfmeterschiessen, statistik.niederlagen_elfmeterschiessen, statistik.niederlagen]
+          : [statistik.siege, statistik.unentschieden, statistik.niederlagen],
+      },
     },
     {
       label: COPY.shared.tore,
