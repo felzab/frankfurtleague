@@ -41,6 +41,9 @@ JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     **dict.fromkeys(("ergebnis", "sonderereignis", "schiedsrichter.schiedsrichter_id"), 1),
 }
 
+# The pass's read of a fixture it may ask a club about: what is judged, and the two costs the club's Kostenbeitrag halves.
+ASKED_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "spielort.mietpreis": 1, "schiedsrichter.payment": 1}
+
 
 async def pull_named_spiele(
     *,

@@ -643,6 +643,35 @@ def deadline_of(*, date: str, today: str) -> str:
     return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
+# The agreement's two due days of a team's Kostenbeitrag: counted back from match day, and on from the day the team was
+# asked where that day had passed. Its notice period is seven days too, under a clause of its own.
+KOSTENBEITRAG_DUE_DAYS: Final = 7
+KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
+
+
+class Kostenbeitrag(NamedTuple):
+    """One team's half of what its fixture costs; `payment` is null while no referee is booked."""
+
+    mietpreis: float
+    payment: float | None
+    due_on: str
+
+
+def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
+    """Off a fixture holding its day and its ground, as every one a team is asked about does."""
+
+    schiedsrichter = spiel.get("schiedsrichter")
+    due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
+    if due_on < asked_on:
+        due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
+
+    return Kostenbeitrag(
+        mietpreis=spiel["spielort"]["mietpreis"] / 2,
+        payment=None if schiedsrichter is None else schiedsrichter["payment"] / 2,
+        due_on=due_on,
+    )
+
+
 def last_request_day(*, today: str) -> str:
     """The latest fixture day a pass run today asks about: the request goes out once its deadline is the answer window away."""
 

@@ -9,6 +9,7 @@ from app.api.spielbestaetigungen.services import (
     asked_with_its_move,
     compose_ansetzung,
     compose_spielbestaetigung,
+    kostenbeitrag_of,
     notice_owed,
     reason_to_close,
     request_is_due,
@@ -80,6 +81,31 @@ class TestTheDeadline:
         )
 
         assert minted["deadline"] == days_after(day=TODAY, days=due_in)
+
+
+class TestATeamsKostenbeitrag:
+    """A wrong, rounded or missing figure reaches every team asked, and nobody checks it."""
+
+    @pytest.mark.parametrize(
+        ("days_out", "overrides", "kostenbeitrag"),
+        [
+            pytest.param(8, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked before its due day"),
+            pytest.param(7, {}, (40.0, 10.0, TODAY), id="asked on it"),
+            pytest.param(6, {}, (40.0, 10.0, days_after(day=TODAY, days=2)), id="asked after it"),
+            pytest.param(1, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked the day before the match"),
+            pytest.param(8, {"schiedsrichter": None}, (40.0, None, days_after(day=TODAY, days=1)), id="no referee booked"),
+            pytest.param(
+                8,
+                {"spielort": {"mietpreis": 85}, "schiedsrichter": {"payment": 25}},
+                (42.5, 12.5, days_after(day=TODAY, days=1)),
+                id="odd costs",
+            ),
+        ],
+    )
+    def test_its_halves_and_its_due_day(self, days_out: int, overrides: dict[str, Any], kostenbeitrag: tuple[float, float | None, str]):
+        asked_about = spiel(date=days_after(day=TODAY, days=days_out), **overrides)
+
+        assert kostenbeitrag_of(spiel=asked_about, asked_on=TODAY) == kostenbeitrag
 
 
 class TestTheMintFirstAsksInsideItsWindow:

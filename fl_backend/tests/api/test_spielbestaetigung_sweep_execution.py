@@ -195,6 +195,17 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         assert {row["asked_at"] for row in stored} == {TODAY}
 
 
+class TestTheRequestStatesItsKostenbeitrag:
+    async def test_each_half_and_the_due_day_reach_both_teams(self, mongo_replica_set_url: str):
+        """At short notice, so the due day is not the answer's deadline: swapped, every team pays the wrong figure or by the wrong day."""
+
+        soon = a_spiel(SPIEL, 1, days_after(day=TODAY, days=6))
+        async with on_a_league(mongo_replica_set_url, spiele=[soon]) as (database, client):
+            asked = await sweep(database, client)
+
+        assert [request.kostenbeitrag for request in asked.requests] == [(40.0, 10.0, days_after(day=TODAY, days=2))] * 2
+
+
 class TestTheWindow:
     """A request answers at most its answer window, so a fixture is asked once its deadline is that window away and not before."""
 

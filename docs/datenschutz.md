@@ -149,7 +149,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - People and data: referees from 16, with name, address, telephone number, school, fee, birthdate,
     the consent record with its evidence and the link. The address is required, since the link is
     how they learn of their entry (Art. 14(3)).
-  - Recipients: administrators; the public, as section 4 says.
+  - Recipients: administrators; the confirmed contact seats of a fixture's two teams, whose request
+    and reminder mails state half of the booked referee's fee, which doubled is the whole; the
+    public, as section 4 says.
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
@@ -159,7 +161,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       never its holder;
     - each club's line-up by pupil (`aufstellungen`);
     - a report's goals and cards by pupil, and the remarks (free text).
-  - Recipients: administrators; the booked referee; the public, as section 4 says.
+  - Recipients: administrators; the booked referee; the two teams' confirmed contact seats, mailed
+    half of the `payment`; the public, as section 4 says.
 - **Clubs and seasons** (`teams`, `saison_teams`, `saisons`).
   - Purpose and basis: the league's public record; Art. 6(1)(f).
   - Data: a club's name, school, address and description, and a team's reason for leaving a season,
