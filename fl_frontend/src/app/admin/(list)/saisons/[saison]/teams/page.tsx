@@ -14,8 +14,10 @@ import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { createTeam } from "./createTeam";
 import { enterTeam } from "./enterTeam";
 import { TeamEntryFields } from "./TeamEntryFields";
+import { TeamFields } from "./TeamFields";
 
 import type { FLTeamsAdminListResponse, FLTeamsAdminRow } from "@/core/generated/client/types";
 import type { Filter } from "@/kit/Filters";
@@ -27,7 +29,6 @@ type Props = PageProps<"/admin/saisons/[saison]/teams">;
 
 const WORDS = ADMIN_COPY.team;
 const TEAM = COPY.shared.facts.team;
-const ACT = { verb: "enter", object: TEAM } as const;
 
 /** What a read takes as a filter's options, its enum's values: the read's own answer says which of them the list offers. */
 const taken = <Value extends string>(allowed: Readonly<Record<string, Value>>) => Object.values(allowed).map((id) => ({ id }));
@@ -60,7 +61,11 @@ function rowOf(saison: string, team: FLTeamsAdminRow): TableRow {
     name: { record: team.name },
     plaque: { record: team.shorthand },
     href: ROUTES.adminTeam.path(saison, team.id),
-    chip: adminTeamChip(team.inactive_since, team.austritt_type),
+    // Every row of a season holds a group, so a club without one is not entered.
+    chip:
+      team.inactive_since === null && team.gruppe === null
+        ? { tone: "neutral", label: WORDS.outside }
+        : adminTeamChip(team.inactive_since, team.austritt_type),
     muted: team.inactive_since !== null || team.austritt_type !== null,
     cells: {
       gruppe: team.gruppe === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(team.gruppe),
@@ -78,7 +83,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/** The state „Stillgelegt“ is the one way to a retired club, which the read finds past the season's rows. */
+/** The states „Stillgelegt“ and „Nicht eingetragen“ are the one way to a club the season holds no row of. */
 export default function AdminTeamsPage({ params, searchParams }: Props) {
   const list = readOrNotFound({ params, searchParams });
   return (
@@ -113,6 +118,7 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
       options: [
         { id: FLTeamListState.active, label: COPY.shared.state.active },
         { id: FLTeamListState.departed, label: ADMIN_COPY.departed },
+        { id: FLTeamListState.outside, label: WORDS.outside },
         { id: FLTeamListState.retired, label: COPY.shared.retired },
       ],
       value: state,
@@ -120,11 +126,12 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
   ];
 }
 
-async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props["params"]): Promise<ListCreate> {
+async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props["params"]): Promise<ListCreate & { more: ListCreate[] }> {
   const [{ entry }, { saison }] = await Promise.all([list, params]);
+  const locked = entry.closed ? ADMIN_COPY.onlyPlanned : entry.teams.length === 0 ? WORDS.allEntered : undefined;
   return {
-    title: COPY.shared.withObject(TEAM, ACT.verb),
-    act: ACT,
+    title: COPY.shared.withObject(TEAM, "enter"),
+    act: { verb: "enter", object: TEAM },
     run: enterTeam,
     rules: boxRulesOf(enterTeam),
     carry: { saison_id: saison },
@@ -136,7 +143,16 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         colours={trikotOptions(entry.taken)}
       />
     ),
-    ...(entry.closed ? { locked: ADMIN_COPY.onlyPlanned } : {}),
+    ...(locked === undefined ? {} : { locked }),
+    more: [
+      {
+        title: COPY.shared.withObject(TEAM, "create"),
+        act: { verb: "create", object: TEAM },
+        run: createTeam,
+        rules: boxRulesOf(createTeam),
+        children: <TeamFields />,
+      },
+    ],
   };
 }
 
