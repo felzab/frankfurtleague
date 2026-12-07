@@ -7,7 +7,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLBracketFaultGruppe, FLSpielListAdapter
 from app.api.spiele.services import BracketResolution, resolve_bracket
 from app.api.teams.schemas import FLTabelleRow, FLTeam
-from app.api.teams.tabelle import CERTAINTY_SPIEL_LIMIT, build_decided_tabellen, build_tabelle
+from app.api.teams.tabelle import CERTAINTY_WALK_LIMIT, build_decided_tabellen, build_tabelle
 from tests.documents import rules_document
 from tests.payloads import PayloadFactory
 
@@ -484,7 +484,7 @@ class TestWhenAPlatzIsFinal:
         teams = [a_team(1, punkte=50), *(a_team(seed) for seed in seeds[1:])]
         decided = decided_tabelle(teams, [played(number + 1, home, away) for number, (home, away) in enumerate(all_pairs(seeds))])
 
-        assert len(all_pairs(seeds)) > CERTAINTY_SPIEL_LIMIT
+        assert 4 ** len(all_pairs(seeds)) > CERTAINTY_WALK_LIMIT
         assert (decided.eligible, decided.is_complete, decided.by_platz) == (5, False, {})
 
     def test_the_walk_runs_at_the_spiel_limit_and_not_one_past_it(self, a_team: TeamFactory, played: SpielFactory):
@@ -506,9 +506,34 @@ class TestWhenAPlatzIsFinal:
         at_the_cap = spiele(pairs.index((3, 4)))
         one_past_it = spiele()
 
-        assert sum(1 for spiel in at_the_cap if spiel["ergebnis"] is None and spiel["sonderereignis"] is None) == CERTAINTY_SPIEL_LIMIT
+        still_open = sum(1 for spiel in at_the_cap if spiel["ergebnis"] is None and spiel["sonderereignis"] is None)
+
+        assert 4**still_open == CERTAINTY_WALK_LIMIT
         assert decided_tabelle(teams, at_the_cap).by_platz[1].name == "Team 1"
         assert decided_tabelle(teams, one_past_it).by_platz == {}
+
+
+class TestAnElfmeterschiessenIsAnEndingToo:
+    def test_a_platz_only_a_departed_teams_elfmeterschiessen_could_move_is_not_decided(self, a_team: TeamFactory, played: SpielFactory):
+        """Team 3, gone, reaches Teams 1 and 2 on 4 points by a shoot-out alone, and level with both it turns their order round."""
+
+        rules = DIREKTER_VERGLEICH.model_copy(update={"elfmeterschiessen_win_points": 2})
+        teams = [
+            a_team(1, punkte=4, scored=0, conceded=0),
+            a_team(2, punkte=4, scored=1, conceded=1),
+            a_team(3, punkte=2, scored=0, conceded=1, played=2, austritt=EXITED),
+            a_team(4, punkte=5, scored=1, conceded=0, played=2),
+        ]
+        spiele = [
+            played(1, 1, 2, 0, 0, elfmeterschiessen={"team1": 4, "team2": 3}),
+            played(2, 1, 3, 0, 0, elfmeterschiessen={"team1": 3, "team2": 4}),
+            played(3, 1, 4, 0, 0, elfmeterschiessen={"team1": 3, "team2": 4}),
+            played(4, 2, 3, 1, 0),
+            played(5, 2, 4, 0, 1),
+            played(6, 3, 4),
+        ]
+
+        assert {platz: team.name for platz, team in decided_tabelle(teams, spiele, rules).by_platz.items()} == {1: "Team 4"}
 
 
 class TestACallOffIsAnEndingToo:

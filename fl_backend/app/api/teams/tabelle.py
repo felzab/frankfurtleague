@@ -12,8 +12,8 @@ from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
 # How much enumeration the bracket's advance will pay for inside the write transaction it holds open.
-# Past it the group decides no placing yet, and seeds once no more than this many fixtures stay open.
-CERTAINTY_SPIEL_LIMIT = 8
+# Counted in combinations of endings: eight open fixtures, or six in a season whose group phase plays shoot-outs.
+CERTAINTY_WALK_LIMIT = 4**8
 
 
 def _goal_key(team: FLTeam) -> tuple[int, int]:
@@ -260,14 +260,17 @@ class DecidedTabelle:
 def _endings(rules: FLSaisonRules) -> tuple[tuple[int, int, bool], ...]:
     """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play."""
 
-    # No ending for a shoot-out, whose points lie between the call-off's and a win's: among clubs still in the season, a
-    # place those three endings leave standing is one no points between them move.
-    return (
+    endings = (
         (rules.win_points, rules.loss_points, True),
         (rules.draw_points, rules.draw_points, True),
         (rules.loss_points, rules.win_points, True),
         (0, 0, False),
     )
+    by_elfmeterschiessen = rules.elfmeterschiessen_win_points
+    if by_elfmeterschiessen is None:
+        return endings
+
+    return (*endings, (by_elfmeterschiessen, rules.draw_points, True), (rules.draw_points, by_elfmeterschiessen, True))
 
 
 def _decide_one_gruppe(
@@ -276,7 +279,7 @@ def _decide_one_gruppe(
     rules: FLSaisonRules,
     still_to_play: Mapping[CustomObjectId, int],
 ) -> DecidedTabelle:
-    """One group's decided placings, by walking every ending of its open fixtures; none while more than `CERTAINTY_SPIEL_LIMIT` are open."""
+    """One group's decided placings, by walking every ending of its open fixtures; none while they combine past `CERTAINTY_WALK_LIMIT`."""
 
     # `_spiele_by_gruppe` attributes only fixtures with both sides known, so the two side checks
     # below narrow the type rather than branch.
@@ -294,7 +297,8 @@ def _decide_one_gruppe(
     placeable = frozenset(team.id for team in teams if _may_hold_a_platz(team, still_to_play.get(team.id, 0), decided_on))
     is_complete = not open_pairs
 
-    if len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
+    each_ending = _endings(rules)
+    if len(each_ending) ** len(open_pairs) > CERTAINTY_WALK_LIMIT:
         return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz={})
 
     # Every member, never `placeable` alone: filtering before the ranking drops a departed club's
@@ -313,7 +317,7 @@ def _decide_one_gruppe(
     # this runs inside the write transaction.
     decided: Mapping[int, FLTeam] | None = None
     seen: set[tuple[tuple[int, ...], frozenset[CustomObjectId]]] = set()
-    for endings in product(_endings(rules), repeat=len(open_pairs)):
+    for endings in product(each_ending, repeat=len(open_pairs)):
         punkte = dict(base)
         # A result leaves this count alone rather than moving the fixture into `count_played_spiele`:
         # the walk hypothesises no `statistik`, and `_may_hold_a_platz` reads the two together.
