@@ -95,7 +95,6 @@ async def test_the_team_page_holds_its_own_row_spiele_and_kader(seeded_url: str)
     assert (response.team.name, response.standing.id, response.standing.platz) == ("Delta", TEAMS["Delta"], 2)
     assert [(match.spiel_nr, match.spieltag_position, match.count_spieltage_in_phase) for match in response.spiele] == [(2, 2, 1), (3, 2, 1)]
     assert [row.first_name for row in response.kader] == ["Nadja"]
-    assert response.elfmeterschiessen_in_gruppenphase is True
 
 
 @pytest.mark.db

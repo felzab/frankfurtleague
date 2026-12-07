@@ -36,40 +36,33 @@ const PAGE: FLTeamPageResponse = {
     austritt_type: null,
     statistik: {
       count_cancelled_spiele: 0,
-      count_played_spiele: 11,
-      siege: 5,
-      unentschieden: 4,
-      siege_elfmeterschiessen: 3,
+      count_played_spiele: 3,
+      siege: 0,
+      unentschieden: 0,
+      siege_elfmeterschiessen: 1,
       niederlagen_elfmeterschiessen: 1,
-      niederlagen: 2,
-      tore_scored: 20,
-      tore_conceded: 10,
-      punkte: 22,
+      niederlagen: 1,
+      tore_scored: 2,
+      tore_conceded: 3,
+      punkte: 3,
     },
   },
-  elfmeterschiessen_in_gruppenphase: false,
   spiele: [],
   kader: [],
 };
 
-let served = PAGE;
-
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/saisons/frame") return FRAME;
-  return path === `/saisons/2027/teams/${TEAM_ID}` ? served : undefined;
+  return path === `/saisons/2027/teams/${TEAM_ID}` ? PAGE : undefined;
 });
 doubleNextRequest();
 
 const { default: TeamPage } = await import("./page");
 
-// The harm: a club's record counting other results than its row of the Tabelle.
+// The harm: a match a shoot-out decided missing from a club's record, which then counts fewer matches than it played.
 describe("the club page's record", () => {
-  it.each([
-    { inGruppenphase: false, record: "5-4-2" },
-    { inGruppenphase: true, record: "5-3-1-2" },
-  ])("reads $record with the season's group flag $inGruppenphase", async ({ inGruppenphase, record }) => {
-    served = { ...PAGE, elfmeterschiessen_in_gruppenphase: inGruppenphase };
+  it("counts a shoot-out won and one lost as drawn", async () => {
     const page = await drawnOnServer(
       underNext(
         <TeamPage
@@ -80,6 +73,6 @@ describe("the club page's record", () => {
       ),
     );
 
-    expect([...page.querySelectorAll("dd")].map((line) => line.textContent)).toContain(record);
+    expect([...page.querySelectorAll("dd")].map((line) => line.textContent)).toContain("0-2-1");
   });
 });
