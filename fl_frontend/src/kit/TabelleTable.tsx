@@ -50,7 +50,7 @@ export type TabelleTableRow = {
   qualifies?: "settled" | "level";
   /** A club that no longer counts, such as a disqualified one. */
   muted?: boolean;
-  /** Where the club stands in the season, such as its exit. */
+  /** Where the club stands in the season, such as its exit, which a phone shows in the place's column. */
   chip?: ChipProps;
   /** The row's figures, by column key. */
   cells: Readonly<Record<string, TabelleCell>>;
@@ -87,7 +87,11 @@ const tabelle = tv({
       true: { head: "@max-2xl:px-1", cell: "@max-2xl:px-1", name: "@max-2xl:px-1" },
     },
     align: {
-      platz: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
+      platz: {
+        head: "w-11 text-center @max-2xl:w-7",
+        // 2 px a side on a phone, so a departed club's chip is no wider than the column's head and widens nothing.
+        cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7 @max-2xl:px-0.5",
+      },
       start: { head: "text-start" },
       // Centred, since a head wider than its figures, „Pkt.“ over „4“, reads as their column only centred over them;
       // the tabular figures still line up the digits.
@@ -161,18 +165,16 @@ function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boole
   const held = nameWithChips({ led: true });
   return (
     <td className={s.name()}>
-      <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:flex-wrap">
+      <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:gap-0">
         <TeamPlaque
           plaque={row.plaque}
           muted={row.muted === true}
         />
-        {/* On a phone the line gives way to its parts, so a chip wraps beside the plaque and the column's least width is
-            the wider of the two, never their sum. */}
-        <span className={held.line({ class: "@max-2xl:contents" })}>
-          <span className={held.head({ class: "@max-2xl:contents" })}>
+        <span className={held.line()}>
+          <span className={held.head()}>
             <CutText
               text={name}
-              className="min-w-0 truncate @max-2xl:-ms-2">
+              className="min-w-0 truncate">
               <Link
                 href={row.href}
                 placement="row">
@@ -181,7 +183,7 @@ function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boole
             </CutText>
           </span>
           {row.chip !== undefined && (
-            <span className={held.chips()}>
+            <span className={held.chips({ class: "@max-2xl:hidden" })}>
               <Chip {...row.chip} />
             </span>
           )}
@@ -250,7 +252,16 @@ export function TabelleTable({ label, platzLabel, nameLabel, columns, rows, empt
                   {/* The club's link stretches over the row, so the pointer never reaches the cut name, and the row gives its tooltip. */}
                   <CutRow>
                     <td className={s.cell({ align: "platz", qualifies: row.qualifies })}>
-                      {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
+                      <span className={row.chip === undefined ? undefined : "@max-2xl:sr-only"}>
+                        {row.platz === null ? COPY.shared.noValue : formatOrdinal(row.platz)}
+                      </span>
+                      {/* On a phone the chip stands for the place, since beside the plaque a narrow one holds it only on a second line. */}
+                      {row.chip !== undefined && (
+                        <span className="font-primary @2xl:hidden">
+                          {" "}
+                          <Chip {...row.chip} />
+                        </span>
+                      )}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
                       {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.saisonPages.qualifies[row.qualifies]}</span>}
