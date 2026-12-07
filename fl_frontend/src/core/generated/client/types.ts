@@ -2702,6 +2702,7 @@ export interface FLSpielMailAppointment {
  */
 export interface FLSpielRequestData {
   ansetzung: FLSpielMailAnsetzung;
+  asked_again: boolean;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: FLSpielRequestDataKind;

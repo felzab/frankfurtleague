@@ -189,6 +189,24 @@ async def _schiedsrichter_addresses(
     return {record["_id"]: record["kontakt"]["email"] for record in schiedsrichter}
 
 
+async def _asked_teams(
+    *, spielbestaetigungen_collection: AsyncCollection, saison_id: str, spiel_ids: list[Any], session: AsyncClientSession | None
+) -> set[tuple[Any, Any]]:
+    """Each fixture with each club asked about it, a closed row's included: a club that held no confirmed seat was asked nothing."""
+
+    if not spiel_ids:
+        return set()
+
+    asked = await pull_whole_from_db(
+        collection=spielbestaetigungen_collection,
+        db_filter={"saison_id": saison_id, "spiel_id": {"$in": spiel_ids}, "party.kind": "team", "asked_at": {"$ne": None}},
+        projection=["spiel_id", "party.team_id"],
+        session=session,
+    )
+
+    return {(row["spiel_id"], row["party"]["team_id"]) for row in asked}
+
+
 def _request(
     *,
     row: Mapping[str, Any],
@@ -197,6 +215,7 @@ def _request(
     kind: Literal["spiel_request", "spiel_reminder"],
     today: str,
     moved_from: FLSpielMailAppointment | None = None,
+    asked_again: bool = False,
 ) -> list[OwedMail]:
     """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
 
@@ -214,6 +233,7 @@ def _request(
         kostenbeitrag_payment=kostenbeitrag.payment,
         kostenbeitrag_due_on=kostenbeitrag.due_on,
         moved_from=moved_from,
+        asked_again=asked_again,
     )
 
     return team_mails(spielbestaetigung_raw=row, kontakte=kontakte, data=data, occasion="request" if kind == "spiel_request" else "reminder")
@@ -457,6 +477,10 @@ async def sweep_spielbestaetigungen(
                 session=session,
             )
 
+            asked_teams = await _asked_teams(
+                spielbestaetigungen_collection=spielbestaetigungen_collection, saison_id=saison_id, spiel_ids=list(by_id), session=session
+            )
+
             def plan_of(spiel: Mapping[str, Any]) -> _MintPlan:
                 plan = _MintPlan()
                 asked_before = any(spiel_id == spiel["_id"] for spiel_id, _ in moved)
@@ -515,6 +539,7 @@ async def sweep_spielbestaetigungen(
 
                     junction = junctions[party["team_id"]]
                     kontakte = junction.get("kontakte")
+                    asked_again = (spiel["_id"], party["team_id"]) in asked_teams
                     own_row: dict[str, Any]
                     requests: list[OwedMail] = []
                     if existing is None:
@@ -522,7 +547,13 @@ async def sweep_spielbestaetigungen(
                             row_id=ObjectId(), saison_id=saison_id, spiel=spiel, party=party, today=today, asked=False
                         )
                         requests = _request(
-                            row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", today=today, moved_from=moved_from
+                            row=own_row,
+                            spiel=spiel,
+                            kontakte=kontakte,
+                            kind="spiel_request",
+                            today=today,
+                            moved_from=moved_from,
+                            asked_again=asked_again,
                         )
                         # Stamped where a mail is owed now; a club holding no confirmed seat is asked once it holds one.
                         if requests:
@@ -539,7 +570,13 @@ async def sweep_spielbestaetigungen(
                             and today <= own_row["deadline"]
                         ):
                             requests = _request(
-                                row=own_row, spiel=spiel, kontakte=kontakte, kind="spiel_request", today=today, moved_from=moved_from
+                                row=own_row,
+                                spiel=spiel,
+                                kontakte=kontakte,
+                                kind="spiel_request",
+                                today=today,
+                                moved_from=moved_from,
+                                asked_again=asked_again,
                             )
                             if requests:
                                 plan.updates.append(({"_id": own_row["_id"], **build_unasked_filter()}, compose_asked_update(today=today)))

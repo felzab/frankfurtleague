@@ -97,7 +97,7 @@ const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(form
  * one mail telling the club of the move; no token, since the reader answers on the team's own pages, signed in.
  */
 export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: MailOrigin): Mail {
-  const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom } = data;
+  const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom, asked_again: askedAgain } = data;
   const day = dayOf(ansetzung.date);
   const ask = WORDS.confirmAsk({ record: team });
   // A reminder carries no move: the move's own request is the one mail telling of it. A new pairing at its slot is asked
@@ -116,7 +116,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
     paragraphs: [lead],
     ...(moved ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom, kostenbeitragFacts(data)),
-    afterBlock: movedFrom === null ? [answerParagraph(deadline)] : [[WORDS.kostenbeitrag.paidCounts], answerParagraph(deadline)],
+    afterBlock: askedAgain ? [[WORDS.kostenbeitrag.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };
 }

@@ -29,6 +29,7 @@ describe("the fixture request", () => {
     kostenbeitrag_payment: 10,
     kostenbeitrag_due_on: "2026-11-13",
     moved_from: null,
+    asked_again: false,
   };
 
   /* The request carries no link: the club answers on its own Übersicht, signed in. Built from a token the hand-out no
@@ -56,15 +57,15 @@ describe("the fixture request", () => {
     ]);
   });
 
-  /* Left out, a team that has paid reads the costs of a moved fixture as a second demand. */
+  /* Left out, a team that has paid reads the costs of a fixture called off and dated again as a second demand. */
   it.each([
-    { of: "a move", movedFrom: { ...data.ansetzung, date: "2026-11-27" }, says: true },
-    { of: "a first request", movedFrom: null, says: false },
-  ])("says what the team has paid counts after $of: $says", ({ movedFrom, says }) => {
-    const request = { kind: "spiel_request", ...data, moved_from: movedFrom } as const;
+    { of: "a request asking again", askedAgain: true },
+    { of: "a first request", askedAgain: false },
+  ])("says what the team has paid counts in $of: $askedAgain", ({ askedAgain }) => {
+    const request = { kind: "spiel_request", ...data, asked_again: askedAgain } as const;
     const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: ORIGIN, to: TO });
 
-    expect(mail.afterBlock?.flat().includes(WORDS.kostenbeitrag.paidCounts)).toBe(says);
+    expect(mail.afterBlock?.flat().includes(WORDS.kostenbeitrag.paidCounts)).toBe(askedAgain);
   });
 });
 
@@ -136,6 +137,7 @@ describe("the notice of a move", () => {
             kostenbeitrag_payment: null,
             kostenbeitrag_due_on: "2026-11-13",
             moved_from: left,
+            asked_again: true,
           },
           origin,
         ),

@@ -11112,6 +11112,10 @@
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
           },
+          "asked_again": {
+            "title": "Asked Again",
+            "type": "boolean"
+          },
           "deadline": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Deadline",
@@ -11179,7 +11183,8 @@
           "kostenbeitrag_mietpreis",
           "kostenbeitrag_payment",
           "kostenbeitrag_due_on",
-          "moved_from"
+          "moved_from",
+          "asked_again"
         ],
         "title": "FLSpielRequestData",
         "type": "object"

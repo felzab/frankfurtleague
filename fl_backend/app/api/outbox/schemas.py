@@ -169,6 +169,9 @@ class FLSpielRequestData(BaseReadModel):
     # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
     # of the move; null on every other request and on a reminder.
     moved_from: FLSpielMailAppointment | None
+    # Whether an earlier request asked the club about this fixture, whatever became of it, so it may have paid already;
+    # false on a reminder, which repeats a request that said so.
+    asked_again: bool
 
 
 class FLSpielEinteilungData(BaseReadModel):
