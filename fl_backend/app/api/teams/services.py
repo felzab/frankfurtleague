@@ -34,7 +34,7 @@ ZERO_STATISTIK: Mapping[str, int] = {field_name: 0 for field_name in FLTeamStati
 
 
 def counting_spiele_match() -> dict[str, Any]:
-    """Whether a fixture counts, a forfeit by its awarded result and a shoot-out as the draw it settled."""
+    """Whether a fixture counts, a forfeit by its awarded result."""
 
     return {
         "ergebnis": {"$ne": None},

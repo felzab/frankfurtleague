@@ -207,8 +207,9 @@ closed.
   whose loser gets the draw's points. The number lies between a draw's points and a win's
   (`rules_elfmeterschiessen_out_of_order`), and the table and the head-to-head count the match by
   it. The save and the referee's report then refuse a level group result without its shoot-out,
-  since a forgotten one would cost the winner points in silence. An abandoned match needs none and
-  scores as a draw.
+  since a forgotten one would cost the winner points in silence. An abandoned match needs none: the
+  disciplinary committee decides it, and it counts as entered, a level one without a shoot-out as a
+  draw.
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
   (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
