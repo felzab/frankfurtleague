@@ -14453,6 +14453,7 @@
         "enum": [
           "active",
           "departed",
+          "outside",
           "retired"
         ],
         "type": "string"
@@ -21402,7 +21403,7 @@
     },
     "/api/teams": {
       "get": {
-        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`\nis true where the season, not being `future`, takes no entry.",
+        "description": "One season's clubs, a `future` season's included, each with its state, and what entering another offers.\n\n`state=retired` reads past the season's rows to every retired club and `state=outside` to every other club holding no\nrow of it, the way to one no season lists; `entry.closed` is true where the season, not being `future`, takes no entry.",
         "operationId": "teams_get_teams_admin",
         "parameters": [
           {

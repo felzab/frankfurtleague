@@ -434,8 +434,8 @@ class FLKontaktSeatPayload(_KontaktpersonWritablePayload):
     version: CustomVersion
 
 
-# The list's status filter: in the season, out of it, or out of the league.
-type FLTeamListState = Literal["active", "departed", "retired"]
+# The list's status filter: in the season, gone from it, holding no row of it, or out of the league.
+type FLTeamListState = Literal["active", "departed", "outside", "retired"]
 
 
 class FLTeamsAdminFilterParams(BaseModel):

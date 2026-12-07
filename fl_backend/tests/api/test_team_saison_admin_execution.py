@@ -306,7 +306,7 @@ class TestTheEntry:
 
 
 class TestTheList:
-    async def test_only_the_retired_filter_reads_past_the_saisons_rows(self, mongo_replica_set_url: str):
+    async def test_the_retired_filter_reads_past_the_saisons_rows(self, mongo_replica_set_url: str):
         """A retired club holds no row of the season, so nothing else leads to the page that brings it back."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -314,6 +314,18 @@ class TestTheList:
 
         assert everyone == ["Adler", "Bieber", "Eule"]
         assert retired == ["Dornbusch"]
+
+    async def test_a_created_team_stands_outside_the_saison_until_it_is_entered(self, mongo_replica_set_url: str):
+        """A club in no season is on no other list, so nothing else leads to the page that corrects or retires it."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await create_the_team(database, team_fields(name="Eschborn", shorthand="ESC"))
+            created = [row.name for row in (await listing(database, state="outside")).teams]
+            await enter(database, (await the_row(database, Collection.TEAMS, {"shorthand": "ESC"}))["_id"])
+            entered = [row.name for row in (await listing(database, state="outside")).teams]
+
+        assert created == ["Cronberg", "Eschborn"]
+        assert entered == ["Cronberg"]
 
     async def test_a_departed_team_stands_under_its_own_state(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:

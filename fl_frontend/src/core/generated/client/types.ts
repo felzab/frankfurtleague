@@ -5122,6 +5122,7 @@ export type FLTeamListState = (typeof FLTeamListState)[keyof typeof FLTeamListSt
 export const FLTeamListState = {
   active: "active",
   departed: "departed",
+  outside: "outside",
   retired: "retired",
 } as const;
 
