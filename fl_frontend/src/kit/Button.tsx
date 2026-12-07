@@ -14,7 +14,7 @@ import { Tooltip } from "./Tooltip";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 
 import type { Copy } from "@/core/copy";
-import type { ReactElement, RefObject } from "react";
+import type { MouseEvent, ReactElement, RefObject } from "react";
 import type { IconName } from "./Icon";
 
 type Act = {
@@ -138,6 +138,14 @@ function LockedReason({
   );
 }
 
+/**
+ * A text box left by the press is judged before the press ends, and its message coming or going moves the button from
+ * under the pointer; a date or a combo box still needs leaving, which is when it finishes its value.
+ */
+const keepTextBoxFocus = (event: MouseEvent) => {
+  if (document.activeElement?.matches('input:not([role="combobox"]), textarea') === true) event.preventDefault();
+};
+
 /** The one control that acts. */
 export function Button(props: ButtonProps) {
   const { onPress, type = "button", isDisabled = false, isBusy = false, label, slot, locked, lockedEdge = "end" } = props;
@@ -150,6 +158,7 @@ export function Button(props: ButtonProps) {
     type: isLocked ? "button" : type,
     slot,
     onPress: isLocked ? undefined : onPress,
+    onMouseDown: type === "submit" && !isLocked ? keepTextBoxFocus : undefined,
     isDisabled: !isLocked && isDisabled,
     isPending: isBusy,
     "aria-disabled": isLocked || undefined,
