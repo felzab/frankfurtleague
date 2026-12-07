@@ -202,8 +202,7 @@ def _request(
 
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
-    # A request's row is stamped only once its mails are composed, so one unstamped is asked today.
-    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=row["asked_at"] or today)
+    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
     data = FLSpielRequestData(
         kind=kind,
         team=team,

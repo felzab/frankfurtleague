@@ -164,7 +164,7 @@ class FLSpielRequestData(BaseReadModel):
     # since each cost is whole euros.
     kostenbeitrag_mietpreis: float
     kostenbeitrag_payment: float | None
-    # The day both halves are due, counted from the day the club was asked, so a reminder repeats the request's.
+    # The day both halves are due.
     kostenbeitrag_due_on: CustomDateString
     # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
     # of the move; null on every other request and on a reminder.
