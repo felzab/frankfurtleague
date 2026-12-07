@@ -16,7 +16,7 @@ import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
-import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
+import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, KEPT_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -180,12 +180,12 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
     return answer.kind === "agreed" ? { ...shown, chip: AGREED_CHIP, line: left } : { ...shown, chip: DECLINED_CHIP, line: left, ...reason };
   }
   const day: Words = answer.by.kind === "admin" ? WORDS.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
-  // The chip follows the state, so a decline whose proposal the league discarded reads as the agreement it counts as.
   if (row.state === "invalid" && answer.kind === "agreed") return { ...shown, chip: AGREED_CHIP, line: day };
   if (row.state === "agreed") {
+    // A decline whose proposal the league discarded counts as agreed, but its club never agreed.
     return answer.kind === "agreed"
       ? { ...shown, chip: AGREED_CHIP, line: day }
-      : { ...shown, chip: AGREED_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
+      : { ...shown, chip: KEPT_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
   }
   const { vorschlag } = answer;
   const line =
