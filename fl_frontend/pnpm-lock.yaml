@@ -184,6 +184,7 @@ settings:
 patchedDependencies:
   next@16.5.0: f722a8232f7d220f9a8bcbce6669b1ad63950005d278b16a5c77a4b2697c118e
   react-aria-components@1.23.0: 666f2f27155233772a3d0354d84c838278b49b89095deca0f747869c8c4b9639
+  react-aria@3.54.0: 99ee5bbaa70995634613f69cf84a4942593c9f5f18f95df8f532614dd3395311
 
 importers:
 
@@ -221,7 +222,7 @@ importers:
         version: 19.3.1
       react-aria:
         specifier: ^3.54.0
-        version: 3.54.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.54.0(patch_hash=99ee5bbaa70995634613f69cf84a4942593c9f5f18f95df8f532614dd3395311)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-aria-components:
         specifier: ^1.23.0
         version: 1.23.0(patch_hash=666f2f27155233772a3d0354d84c838278b49b89095deca0f747869c8c4b9639)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8983,14 +8984,14 @@ snapshots:
       '@swc/helpers': 0.5.24
       client-only: 0.0.1
       react: 19.3.1
-      react-aria: 3.54.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-aria: 3.54.0(patch_hash=99ee5bbaa70995634613f69cf84a4942593c9f5f18f95df8f532614dd3395311)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-dom: 19.3.1(react@19.3.1)
       react-stately: 3.52.0(@types/react@19.3.3)(react@19.3.1)
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
 
-  react-aria@3.54.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-aria@3.54.0(patch_hash=99ee5bbaa70995634613f69cf84a4942593c9f5f18f95df8f532614dd3395311)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@internationalized/date': 3.12.4
       '@internationalized/number': 3.6.10

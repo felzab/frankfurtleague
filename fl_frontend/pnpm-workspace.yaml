@@ -47,3 +47,8 @@ patchedDependencies:
   # the observer's edge before its rise, so every such opening meets that frame first.
   # Never dropped: without it the sheet does not open.
   react-aria-components@1.23.0: patches/react-aria-components@1.23.0.patch
+  # https://github.com/adobe/react-spectrum/issues/11015 -- a menu opened by a key scrolls its entry
+  # into view where nothing needs scrolling, which stops its sheet's rise below the window's edge.
+  # A release whose `scrollRectIntoView` returns there, or whose sheet ends an interrupted rise,
+  # removes this.
+  react-aria@3.54.0: patches/react-aria@3.54.0.patch
