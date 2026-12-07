@@ -173,7 +173,14 @@ def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
 
 # What a started season holds fixed, its scoring and its seeding; `allowed_stufen` stays editable, since it bounds what
 # a form offers and never what a stored squad row holds.
-FROZEN_RULES_FIELDS: tuple[str, ...] = ("win_points", "draw_points", "loss_points", "qualifiers_per_gruppe", "tiebreak_order")
+FROZEN_RULES_FIELDS: tuple[str, ...] = (
+    "win_points",
+    "draw_points",
+    "loss_points",
+    "elfmeterschiessen_win_points",
+    "qualifiers_per_gruppe",
+    "tiebreak_order",
+)
 
 # The three the fixtures were drawn from: changed either way, the rules would imply other matches than the ones drawn.
 SHAPE_RULES_FIELDS: tuple[str, ...] = ("number_of_gruppen", "teams_per_gruppe", "qualifiers_per_gruppe")
@@ -217,7 +224,7 @@ def find_shape_refusal(
 
     # Only where the numbers agree with each other: the narrower rule names two boxes an admin can compare, where the
     # bracket's answer is a property of their product.
-    if _qualifiers_refusal(proposed) is not None or _draw_refusal(proposed) is not None or _loss_refusal(proposed) is not None:
+    if any(judge(proposed) is not None for judge in (_qualifiers_refusal, _draw_refusal, _loss_refusal, _elfmeterschiessen_refusal)):
         return None
 
     if not knockout_phases_for(qualifier_count(proposed)):
@@ -237,7 +244,8 @@ def find_rules_refusal(
     """Every box these rules must be refused on, or none, asked once `find_shape_refusal` has passed them."""
 
     # Each box's rule is asked whatever another found, save a bound read off a box another fault refuses, which would
-    # name a figure the repair moves: the qualifiers' bound is the teams per group, the loss's the draw's points.
+    # name a figure the repair moves: the qualifiers' bound is the teams per group, the loss's and the shoot-out's the
+    # draw's points.
     capacity = None if stored is None else _capacity_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe)
     draw = _draw_refusal(proposed)
 
@@ -246,6 +254,7 @@ def find_rules_refusal(
             None if capacity else _qualifiers_refusal(proposed),
             draw,
             None if draw else _loss_refusal(proposed),
+            None if draw else _elfmeterschiessen_refusal(proposed),
             _forfeit_refusal(proposed),
             None if stored is None else _gruppen_in_use_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe),
             capacity,
@@ -345,6 +354,21 @@ def _loss_refusal(proposed: FLSaisonRules) -> FieldFault | None:
         code=Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
         status=HTTPStatus.UNPROCESSABLE_CONTENT,
         bounds={"max": proposed.draw_points},
+    )
+
+
+def _elfmeterschiessen_refusal(proposed: FLSaisonRules) -> FieldFault | None:
+    """Winning a shoot-out is worth at least losing it, which is worth a draw, and at most winning the match."""
+
+    points = proposed.elfmeterschiessen_win_points
+    if points is None or proposed.draw_points <= points <= proposed.win_points:
+        return None
+
+    return FieldFault(
+        path=("rules", "elfmeterschiessen_win_points"),
+        code=Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
+        status=HTTPStatus.UNPROCESSABLE_CONTENT,
+        bounds={"min": proposed.draw_points, "max": proposed.win_points},
     )
 
 
