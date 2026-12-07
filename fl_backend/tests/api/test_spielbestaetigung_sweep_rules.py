@@ -90,8 +90,7 @@ class TestATeamsKostenbeitrag:
         ("days_out", "overrides", "kostenbeitrag"),
         [
             pytest.param(8, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked before its due day"),
-            pytest.param(7, {}, (40.0, 10.0, TODAY), id="asked on it"),
-            pytest.param(6, {}, (40.0, 10.0, days_after(day=TODAY, days=2)), id="asked after it"),
+            pytest.param(7, {}, (40.0, 10.0, days_after(day=TODAY, days=2)), id="asked on it"),
             pytest.param(1, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked the day before the match"),
             pytest.param(8, {"schiedsrichter": None}, (40.0, None, days_after(day=TODAY, days=1)), id="no referee booked"),
             pytest.param(

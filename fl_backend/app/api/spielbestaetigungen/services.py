@@ -661,7 +661,7 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
 
     schiedsrichter = spiel.get("schiedsrichter")
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
-    if due_on < asked_on:
+    if due_on <= asked_on:
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
 
     return Kostenbeitrag(
