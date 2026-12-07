@@ -15,6 +15,7 @@ import { useOpenUntilHidden } from "./useOpenUntilHidden";
 
 import type { Copy } from "@/core/copy";
 import type { MouseEvent, ReactElement, RefObject } from "react";
+import type { PressEvent } from "react-aria-components/Button";
 import type { IconName } from "./Icon";
 
 type Act = {
@@ -139,8 +140,8 @@ function LockedReason({
 }
 
 /**
- * A text box left by the press is judged before the press ends, and its message coming or going moves the button from
- * under the pointer; a date or a combo box still needs leaving, which is when it finishes its value.
+ * A text box left as the press starts is judged then, and its message coming or going moves the button from under the
+ * pointer, so the press leaves it as it ends; a date or a combo box finishes its value as it is left.
  */
 const keepTextBoxFocus = (event: MouseEvent) => {
   if (document.activeElement?.matches('input:not([role="combobox"]), textarea') === true) event.preventDefault();
@@ -157,7 +158,13 @@ export function Button(props: ButtonProps) {
   const act = {
     type: isLocked ? "button" : type,
     slot,
-    onPress: isLocked ? undefined : onPress,
+    onPress: isLocked
+      ? undefined
+      : ({ target }: PressEvent) => {
+          // Ahead of the submit, so the browser judges the text box left, whose message would else be the last press's.
+          if (type === "submit" && target instanceof HTMLElement) target.focus({ preventScroll: true });
+          onPress?.();
+        },
     onMouseDown: type === "submit" && !isLocked ? keepTextBoxFocus : undefined,
     isDisabled: !isLocked && isDisabled,
     isPending: isBusy,

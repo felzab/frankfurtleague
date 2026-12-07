@@ -130,6 +130,26 @@ describe("what the browser takes and the server refuses", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
+  // A submit button that keeps the focus in the box through the press also keeps the last press's message.
+  it("says what is wrong now at each further press from the same box", async () => {
+    const sent = await pressing(
+      <TextField
+        label={COPY.shared.emailAddress}
+        name="email"
+        kind="email"
+      />,
+      "lena",
+    );
+    const box = screen.getByRole("textbox");
+    const save = screen.getByRole("button", { name: COPY.shared.verb.save });
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.type(box, "@verein.example");
+    await userEvent.click(save);
+    expect(box.getAttribute("aria-invalid")).toBeNull();
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
   it("refuses a required box holding only spaces on the press", async () => {
     const sent = await pressing(
       <TextField
