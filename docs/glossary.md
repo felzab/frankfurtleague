@@ -263,7 +263,7 @@ rank on the Torschützen, which pupils level on goals share.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielQuelle`;
 `fl_backend/app/api/teams/schemas.py :: FLTabelleRow`; the podium
 `fl_backend/app/api/saisons/schemas.py :: FLLandingDecided`; the scorer's
-`fl_backend/app/api/saisons/scorers.py :: FLTorschuetze`.
+`fl_backend/app/api/saisons/torschuetzen.py :: FLTorschuetze`.
 
 ### `Ausgang`
 
@@ -470,8 +470,8 @@ drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 listing them, whose address segment is `torschuetzen`. A past season's list shrinks as its pupils'
 data is erased, since their goals then name nobody.\
 **In code:** `fl_frontend/src/core/routes.ts :: ROUTES.torschuetzen`; the count and the ranking are
-`fl_backend/app/api/saisons/scorers.py :: count_tore` and `:: rank_torschuetzen`; the rows are drawn
-by `fl_frontend/src/kit/TorschuetzenTable.tsx :: TorschuetzenTable`.\
+`fl_backend/app/api/saisons/torschuetzen.py :: count_tore` and `:: rank_torschuetzen`; the rows are
+drawn by `fl_frontend/src/kit/TorschuetzenTable.tsx :: TorschuetzenTable`.\
 **See:** [`domain.md`](domain.md#what-is-stored-and-what-is-computed).
 
 ### `Vorstand` · `amt`

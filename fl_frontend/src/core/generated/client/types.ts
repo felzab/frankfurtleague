@@ -4342,7 +4342,7 @@ export const FLSpielSide = {
 } as const;
 
 /**
- * One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds.
+ * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;
@@ -5519,10 +5519,9 @@ export interface FLTokenPayload {
 }
 
 /**
- * One pupil's goals of a season, under the club their squad row of it names.
+ * One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
  *
- * The surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the
- * name.
+ * Both names, the number and the position are null where the pupil's consent withholds the name.
  */
 export interface FLTorschuetze {
   first_name: string | null;
@@ -5540,10 +5539,9 @@ export interface FLTorschuetze {
 }
 
 /**
- * Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.
+ * Every scorer of one season by goals, counted from reports that read adopted, an own goal and a goal naming nobody counting for no one.
  *
- * Pupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads
- * adopted, as the match's page shows it.
+ * Pupils level on goals share a `platz`, the named ahead of the nameless.
  */
 export interface FLTorschuetzenResponse {
   torschuetzen: FLTorschuetze[];

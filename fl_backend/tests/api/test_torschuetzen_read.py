@@ -4,7 +4,7 @@ import pytest
 from bson import ObjectId
 
 from app.api.saisons.public_router import get_torschuetzen
-from app.api.saisons.scorers import count_tore, rank_torschuetzen
+from app.api.saisons.torschuetzen import count_tore, rank_torschuetzen
 from app.core.collections import Collection
 from tests.database import held_corpus, shared_client
 from tests.documents import (

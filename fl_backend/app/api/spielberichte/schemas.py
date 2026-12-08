@@ -55,7 +55,7 @@ class FLSpielberichtVorschlag(BaseModel):
 
 
 class FLSpielberichtScorer(BaseModel):
-    """One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds."""
+    """One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds."""
 
     side: FLSpielSide
     spieler_id: CustomObjectId | None
