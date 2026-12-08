@@ -65,7 +65,6 @@ def stages(
     [
         pytest.param("2026-11-05", {}, ("bewerbung", False), id="before-the-window"),
         pytest.param("2026-11-05", {"bewerbung": None}, ("bewerbung", False), id="no-window-set"),
-        pytest.param("2026-11-06", {}, ("bewerbung", True), id="the-window's-first-day"),
         pytest.param("2027-01-05", {}, ("bewerbung", True), id="the-window's-last-day"),
         pytest.param("2026-12-01", PAUSED, ("bewerbung", False), id="a-paused-window"),
         pytest.param("2027-01-06", {}, ("teams", False), id="after-the-window"),

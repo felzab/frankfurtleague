@@ -175,6 +175,13 @@ class TestEveryReadScopedByASaisonResolvesIt:
         assert response.status_code == 404, response.text
 
 
+@pytest.mark.db
+async def test_the_frame_lists_every_saison_newest_first_beside_the_active_one(seeded_league: str):
+    frame = (await answered(seeded_league, f"{PREFIX}/saisons/frame")).json()
+
+    assert ([saison["id"] for saison in frame["saisons"]], frame["active_saison_id"]) == ([PLANNED, RUNNING, ARCHIVED], RUNNING)
+
+
 def test_the_inventory_is_read_off_the_app():
     """Not empty, so a security scheme or a parameter renamed past these filters cannot pass by matching nothing."""
 
