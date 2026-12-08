@@ -25,6 +25,7 @@ const PAGE: FLTeamPageResponse = {
     schulform: null,
     address: { street: "Ahornweg", house_number: "1", postcode: "60311", city: "Frankfurt am Main", district: "" },
     austritt: null,
+    logo_id: null,
     description: "",
     website_url: null,
   },
@@ -34,6 +35,7 @@ const PAGE: FLTeamPageResponse = {
     shorthand: "AHO",
     platz: 1,
     austritt_type: null,
+    logo_id: null,
     statistik: {
       count_cancelled_spiele: 0,
       count_played_spiele: 4,

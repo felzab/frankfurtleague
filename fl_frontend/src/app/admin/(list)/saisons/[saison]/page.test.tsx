@@ -13,8 +13,8 @@ import type { ReactElement } from "react";
 const SPIEL: FLSpielJoinedAdmin = {
   id: "64b000000000000000000001",
   spieltag_id: "64b000000000000000000002",
-  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", tore: null },
-  team2: { team_id: "64b000000000000000000004", name: "Eiche", shorthand: "EIC", tore: null },
+  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", logo_id: null, tore: null },
+  team2: { team_id: "64b000000000000000000004", name: "Eiche", shorthand: "EIC", logo_id: null, tore: null },
   team1_quelle: null,
   team2_quelle: null,
   date: "2026-11-14",

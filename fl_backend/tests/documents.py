@@ -215,7 +215,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
     """`spiel` as `build_spiele_pipeline` serves it, each joined name a stand-in unless `spiel` states the one a case reads."""
 
     def side(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, **stored}
+        return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, "logo_id": None, **stored}
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}

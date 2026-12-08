@@ -47,7 +47,7 @@ from app.api.spiele.schemas import (
     is_unplayed,
     records_an_absence,
 )
-from app.api.teams.services import offered_gruppen
+from app.api.teams.services import LOGO_ID, build_logo_lookup, offered_gruppen
 from app.api.teams.tabelle import DecidedTabelle, in_the_saison_when_decided
 from app.core.clock import days_after
 from app.core.codes import Code
@@ -73,6 +73,7 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
                 "name": "$$row.name",
                 "shorthand": "$$row.shorthand",
                 "austritt": {"$ifNull": ["$$row.austritt", None]},
+                "logo_id": "$$row.logo_id",
             },
         }
     }
@@ -335,7 +336,7 @@ def _joined_schiedsrichter() -> Mapping[str, Any]:
 
 
 def _junctions_lookup() -> Mapping[str, Any]:
-    """Both sides' rows of the fixture's own season: the name and shorthand each is played under, and the way it left."""
+    """Both sides' rows of the fixture's own season: the name and shorthand each is played under, the way it left and its logo."""
 
     return {
         "$lookup": {
@@ -360,7 +361,8 @@ def _junctions_lookup() -> Mapping[str, Any]:
                         }
                     }
                 },
-                {"$project": {"_id": 0, "team_id": 1, "name": 1, "shorthand": 1, "austritt": 1}},
+                build_logo_lookup("team_id"),
+                {"$project": {"_id": 0, "team_id": 1, "name": 1, "shorthand": 1, "austritt": 1, "logo_id": LOGO_ID}},
             ],
             "as": SAISON_TEAMS_AS_NAME,
         }

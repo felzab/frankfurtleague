@@ -77,8 +77,8 @@ def joined_document() -> dict[str, Any]:
 
     return {
         **document,
-        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None},
-        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT)},
+        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "logo_id": None, "austritt": None},
+        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "logo_id": None, "austritt": dict(AUSTRITT)},
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,
         "for_third_place": False,
@@ -164,7 +164,7 @@ class TestTheJoinedSideShapes:
     def test_the_served_side_declares_exactly_these_fields(self):
         """Pinned whole, since the internal shape inherits it and a subset relation against that survives a field added here."""
 
-        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore"}
+        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "logo_id", "tore"}
 
 
 # A withheld name reads `name` null, which the frontend words as „anonym“, and a published name keeps its surname's
@@ -227,17 +227,16 @@ class TestTheSpielShapes:
             assert AUSTRITT_DETAIL_KEYS & keys_under(dumped, side) == set()
 
 
-# (stored, what the base tier serves): the surname is everything after the first space, so a
-# particle and a double surname reduce whole rather than leaking their front half.
+# (stored, what the base tier serves): the first word and the last one's initial, whatever stands between them.
 SCHIEDSRICHTER_NAME_CASES = [
     pytest.param(SCHIEDSRICHTER_NAME, PUBLIC_SCHIEDSRICHTER_NAME, id="one surname"),
-    pytest.param("Ada van der Berg", "Ada v.", id="a particle"),
-    pytest.param("Anna Müller Schmidt", "Anna M.", id="a double surname"),
+    pytest.param("Anna Maria Schmidt", "Anna S.", id="a second forename"),
+    pytest.param("Ada van der Berg", "Ada B.", id="a particle"),
 ]
 
 
 class TestTheSurnameReduction:
-    """A rule taking the last word would serve `Ada van der B.` and `Anna Müller S.`, publishing a particle or half a surname."""
+    """A rule shortening the last word alone would serve `Ada van der B.`, publishing a particle or half a double surname."""
 
     @pytest.mark.parametrize(("stored", "served"), SCHIEDSRICHTER_NAME_CASES)
     def test_the_base_tier_shape_applies_it(self, stored: str, served: str):

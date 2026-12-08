@@ -2288,9 +2288,10 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * One side as a read serves it: its club's name and shorthand in the season.
+ * One side as a read serves it: its club's name and shorthand in the season, and its logo.
  */
 export interface FLSpielTeamFieldJoined {
+  logo_id: string | null;
   /** @minLength 1 */
   name: string;
   /** @pattern ^[A-Z]{3}$ */
@@ -3763,7 +3764,7 @@ export interface FLPostSpielortPayload {
 }
 
 /**
- * One club's entry into a season, the club one the league holds.
+ * One club's entry into a season.
  */
 export interface FLPostTeamEntryPayload {
   gruppe: FLGruppenNames;
@@ -5308,6 +5309,7 @@ export interface FLTabelleRow {
   austritt_type: FLAustrittType | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
+  logo_id: string | null;
   /** @minLength 1 */
   name: string;
   platz: number | null;
@@ -5373,6 +5375,15 @@ export const FLTeamListState = {
   outside: "outside",
   retired: "retired",
 } as const;
+
+/**
+ * A club's logo as its contact seats and the administration see it, `hidden` while a report on it is open.
+ */
+export interface FLTeamLogo {
+  hidden: boolean;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+}
 
 /**
  * One junction row as seen from its club: which season, which group, and the record if any.
@@ -5462,6 +5473,7 @@ export interface FLTeamOverviewResponse {
   aufstellungen: FLTeamPanelAufstellung[];
   /** @minLength 1 */
   full_name: string;
+  logo: FLTeamLogo | null;
   registrierungen: FLTeamPanelRegistrierung[];
   seats: FLTeamSeat[];
   /** @minLength 1 */
@@ -5521,6 +5533,7 @@ export interface FLTeamPageTeam {
   gruppe: FLGruppenNames;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
+  logo_id: string | null;
   /** @minLength 1 */
   name: string;
   schulform: FLSchulform | null;
@@ -5622,6 +5635,7 @@ export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
   link: FLTeamLinkState | null;
+  logo: FLTeamLogo | null;
   membership: FLTeamMembership | null;
   retire_blocked_by: string | null;
   saison: FLTeamSaisonFacts;

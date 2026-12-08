@@ -38,6 +38,7 @@ from app.api.spielbestaetigungen.services import (
     view_ansetzung_of,
 )
 from app.api.spiele.services import build_spiele_pipeline
+from app.api.teams.crud import pull_the_logo
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
@@ -54,6 +55,7 @@ from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, 
 from app.core.dependencies import (
     DBClient,
     GermanyNow,
+    PicturesReadCollection,
     RegistrierungenReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
@@ -331,6 +333,7 @@ async def get_team_overview(
     saison_teams_collection: SaisonTeamsReadCollection,
     spiele_collection: SpieleReadCollection,
     registrierungen_collection: RegistrierungenReadCollection,
+    pictures_collection: PicturesReadCollection,
     records: SubjectLookup,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -403,6 +406,7 @@ async def get_team_overview(
     return FLTeamOverviewResponse(
         shorthand=row["shorthand"],
         full_name=team["full_name"],
+        logo=await pull_the_logo(pictures_collection=pictures_collection, team_id=team_id, session=session),
         spielbestaetigungen=spielbestaetigungen,
         aufstellungen=aufstellungen,
         registrierungen=[
