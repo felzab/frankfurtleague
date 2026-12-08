@@ -14,6 +14,7 @@ import type {
   FLCardColour,
   FLGrantChange,
   FLGrantNoticeStage,
+  FLOutboxHandout,
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
@@ -30,7 +31,6 @@ const { team1, team2 } = COPY.shared.teamPair;
 const ownerTier = COPY.shared.owner;
 
 const PLATZ = "Platz";
-const TEAM = "Team";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
 const SIEGE_ELFMETERSCHIESSEN = "SE";
@@ -49,6 +49,37 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
+
+/** Every mail the outbox sends, by its kind. */
+type MailKind = FLOutboxHandout["data"]["kind"];
+
+// The words a mail's subject and its name in the administration share.
+const MAIL_NAME = {
+  request: "Anfrage",
+  booked: "Einteilung",
+  moved: "Verlegt",
+  reinstated: "Findet statt",
+  unbooked: "Nicht mehr eingeteilt",
+  objection: "Widerspruch zum Eintrag",
+  absage: "Absage",
+  departed: "Ausgeschieden",
+  passkeyAdded: "Passkey eingerichtet",
+  passkeyErased: "Passkey gelöscht",
+  addressChanged: "E-Mail-Adresse geändert",
+  addressUnchanged: "E-Mail-Adresse nicht geändert",
+};
+const MAIL_RECIPIENTS = {
+  teamSeats: "An die bestätigten Kontaktpersonen des Teams",
+  spielParties: "An alle, die zum Spiel schon angefragt oder eingeteilt sind",
+  bewerbungSeats: "An jede Kontaktperson der Bewerbung",
+  registered: "An die registrierte Person",
+  account: "An die Person des Kontos",
+  newAddress: "An die neue Adresse",
+  previousAddress: "An die bisherige Adresse",
+};
+const ADDRESS_CHANGE_OCCASION = "Jemand ändert eine E-Mail-Adresse, selbst oder durch die Verwaltung";
+const ERASURE = "Löschung";
+const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
 // The confirmation pages' shared sentences, each written once.
 const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist.`;
@@ -286,7 +317,7 @@ export const SERVER_COPY = catalogue({
      */
     spiel: {
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
-      requestSubject: (day: CalendarDay) => `Anfrage: Spiel am ${formatDateLong(day)}`,
+      requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
@@ -306,8 +337,8 @@ export const SERVER_COPY = catalogue({
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
-      movedSubject: (day: CalendarDay) => `Verlegt: Spiel auf den ${formatDateLong(day)}`,
-      movedFromSubject: (day: CalendarDay) => `Verlegt: Spiel am ${formatDateLong(day)}`,
+      movedSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel auf den ${formatDateLong(day)}`,
+      movedFromSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)}`,
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
       newPaarung: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
@@ -337,16 +368,16 @@ export const SERVER_COPY = catalogue({
       },
 
       /** A call-off lifted, to each party the call-off told, at its address as it stands, around the moment the match is set for. */
-      reinstatedSubject: (day: CalendarDay) => `Findet statt: Spiel am ${formatDateLong(day)}`,
+      reinstatedSubject: (day: CalendarDay) => `${MAIL_NAME.reinstated}: Spiel am ${formatDateLong(day)}`,
       reinstated: (spiel: Words, moment: string) => [`${textOf(spiel)} am `, { strong: moment }, " findet doch statt."] as const,
 
       /** The referee's Einteilung, which they answer on their own Übersicht, signed in. */
-      bookedSubject: (day: CalendarDay) => `Einteilung: Spiel am ${formatDateLong(day)}`,
+      bookedSubject: (day: CalendarDay) => `${MAIL_NAME.booked}: Spiel am ${formatDateLong(day)}`,
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
       /** The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“. */
       sayYesOrNo: "Sag zu oder lehne ab.",
       /** A referee taken off a fixture, around the moment they were booked for. */
-      unbookedSubject: (day: CalendarDay) => `Nicht mehr eingeteilt: Spiel am ${formatDateLong(day)}`,
+      unbookedSubject: (day: CalendarDay) => `${MAIL_NAME.unbooked}: Spiel am ${formatDateLong(day)}`,
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
 
       /** A club's proposal the league discarded, around the moment that stands. */
@@ -369,7 +400,7 @@ export const SERVER_COPY = catalogue({
      * a team names it last, as every mail's does: a name runs to 60 characters, and a cut subject keeps what it is about.
      */
     austrittNotice: {
-      subject: (team: string) => `Ausgeschieden: ${team}`,
+      subject: (team: string) => `${MAIL_NAME.departed}: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
       when: (day: CalendarDay | null, time: TimeOfDay | null) =>
@@ -396,14 +427,14 @@ export const SERVER_COPY = catalogue({
         missing: "Deine Antwort fehlt noch.",
       },
       zusage: {
-        subject: (saison: string) => `Zusage für die ${COPY.shared.saisonName(saison)}`,
+        subject: (saison: string) => `${ADMIN_COPY.overview.zusage} für die ${COPY.shared.saisonName(saison)}`,
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
-        subject: (saison: string) => `Absage für die ${COPY.shared.saisonName(saison)}`,
+        subject: (saison: string) => `${MAIL_NAME.absage} für die ${COPY.shared.saisonName(saison)}`,
         lead: (team: string, saison: string) =>
           ["Danke für die Bewerbung von ", { strong: team }, ` für die ${COPY.shared.saisonNameBound(saison)}.`] as const,
         decision: "In dieser Saison können wir das Team nicht aufnehmen.",
@@ -414,7 +445,7 @@ export const SERVER_COPY = catalogue({
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
       },
       objection: {
-        subject: (saison: string) => `Widerspruch zum Eintrag: ${COPY.shared.saisonName(saison)}`,
+        subject: (saison: string) => `${MAIL_NAME.objection}: ${COPY.shared.saisonName(saison)}`,
         lead: (seat: string) => ["Die Kontaktperson als ", { strong: seat }, " hat dem Eintrag widersprochen."] as const,
         // No pronoun: „Diese Angaben“ reads correctly for every seat.
         removed: "Diese Angaben haben wir aus der Bewerbung entfernt.",
@@ -440,11 +471,11 @@ export const SERVER_COPY = catalogue({
 
     /** A passkey set up or deleted, around the moment, set semibold. */
     passkeyAdded: {
-      subject: "Passkey eingerichtet",
+      subject: MAIL_NAME.passkeyAdded,
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey eingerichtet."] as const,
     },
     passkeyRemoved: {
-      subject: "Passkey gelöscht",
+      subject: MAIL_NAME.passkeyErased,
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
     },
 
@@ -467,11 +498,11 @@ export const SERVER_COPY = catalogue({
       holderWait: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem beide Adressen sie bestätigt haben.`,
       /** To the replaced address, around the moment, set semibold. */
       effective: {
-        subject: "E-Mail-Adresse geändert",
+        subject: MAIL_NAME.addressChanged,
         lead: (moment: string) => ["Seit ", { strong: moment }, " gilt für dein Konto eine neue E-Mail-Adresse."] as const,
       },
       /** To the new address, whose confirmed change did not take effect: never why, since its holder may be a stranger. */
-      discarded: { subject: "E-Mail-Adresse nicht geändert", lead: "Für dein Konto gilt weiter die bisherige Adresse." },
+      discarded: { subject: MAIL_NAME.addressUnchanged, lead: "Für dein Konto gilt weiter die bisherige Adresse." },
       administrator: {
         lead: "Die Verwaltung hat diese E-Mail-Adresse für ein Konto eingetragen.",
         noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
@@ -548,7 +579,7 @@ export const SERVER_COPY = catalogue({
      * ticks it; a seat's names its club and season.
      */
     withdrawalNotice: {
-      subject: (name: string) => `Widerruf: ${name}`,
+      subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
@@ -583,7 +614,7 @@ export const SERVER_COPY = catalogue({
      * while its season takes them, which can start or pause after the mail.
      */
     invitation: {
-      subject: (team: string) => `Registrierungslink: ${team}`,
+      subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       key: "Wer den Link hat, kann sich für dein Team registrieren.",
@@ -596,12 +627,12 @@ export const SERVER_COPY = catalogue({
      */
     registrierung: {
       confirmation: {
-        subject: (team: string) => `Registrierung bestätigen: ${team}`,
+        subject: (team: string) => `${COPY.page.registrierungConfirmation}: ${team}`,
         /** The page's deadline, around its day. */
         deadline: (day: string) => registrierungDeadline(day),
       },
       absage: {
-        subject: (team: string) => `Registrierung abgelehnt: ${team}`,
+        subject: (team: string) => `${ADMIN_COPY.actionLog.action["registrierung.declined"]}: ${team}`,
         /** The lead opens on the team's name, set semibold. */
         lead: (team: string, saison: string) =>
           [{ strong: team }, ` hat deine Registrierung für die ${COPY.shared.saisonNameBound(saison)} abgelehnt.`] as const,
@@ -613,6 +644,181 @@ export const SERVER_COPY = catalogue({
         deletion: (days: number) => `Die Registrierung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
       },
     },
+  },
+
+  /** The administration's pages on the mails the site sends: the list's and a mail's own. */
+  adminMails: {
+    occasion: "Anlass",
+    recipients: "An",
+    subject: "Betreff",
+    case: "Fall",
+    preview: "Vorschau",
+    /** After the subject of a grant's copy to the person it names, which the holders' copy shares. */
+    toNamedAddress: "An die genannte Adresse",
+    // The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
+    // it does not publish, so a change there is made here too.
+    kind: {
+      spiel_request: {
+        name: MAIL_NAME.request,
+        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel oder sobald die Verwaltung es verlegt",
+        recipients: "An die bestätigten Kontaktpersonen beider Teams",
+      },
+      spiel_reminder: {
+        name: "Erinnerung an die Anfrage",
+        occasion: "Automatisch, solange die Antwort eines Teams fehlt",
+        recipients: MAIL_RECIPIENTS.teamSeats,
+      },
+      spiel_einteilung: {
+        name: MAIL_NAME.booked,
+        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel, zu dem die Verwaltung jemanden einteilt",
+        recipients: "An die eingeteilte Person",
+      },
+      spiel_moved: {
+        name: MAIL_NAME.moved,
+        occasion: "Die Verwaltung verlegt ein Spiel",
+        recipients: MAIL_RECIPIENTS.spielParties,
+      },
+      spiel_cancelled: {
+        name: "Ausgefallen oder annulliert",
+        occasion: "Die Verwaltung trägt ein, dass ein Spiel ausfällt, annulliert ist oder ein Team nicht antritt",
+        recipients: MAIL_RECIPIENTS.spielParties,
+      },
+      spiel_reinstated: {
+        name: MAIL_NAME.reinstated,
+        occasion: "Die Verwaltung nimmt einen Ausfall zurück",
+        recipients: "An alle, die vom Ausfall erfahren haben",
+      },
+      spiel_einteilung_lifted: {
+        name: MAIL_NAME.unbooked,
+        occasion: "Die Verwaltung nimmt die eingeteilte Person vom Spiel",
+        recipients: "An die bisher eingeteilte Person",
+      },
+      spiel_vorschlag_discarded: {
+        name: COPY.shared.state.kept,
+        occasion: "Die Verwaltung verwirft den Vorschlag eines Teams",
+        recipients: MAIL_RECIPIENTS.teamSeats,
+      },
+      aufstellung_reminder: {
+        name: "Erinnerung an die Aufstellung",
+        occasion: "Automatisch, solange vor einem Spiel die Aufstellung fehlt",
+        recipients: MAIL_RECIPIENTS.teamSeats,
+      },
+      schiedsrichter_confirmation: {
+        name: "Eintrag als Schiedsrichter",
+        occasion: "Die Verwaltung legt eine Schiedsrichterin oder einen Schiedsrichter an, ändert die Adresse oder sendet den Link neu",
+        recipients: "An die Schiedsrichterin oder den Schiedsrichter",
+      },
+      bewerbung_confirmation: {
+        name: "Eintrag in der Bewerbung",
+        occasion: "Eine Schule bewirbt sich, oder die Verwaltung besetzt einen Sitz neu",
+        recipients: "An jede eingetragene Kontaktperson",
+      },
+      bewerbung_reminder: {
+        name: "Erinnerung an den Eintrag",
+        occasion: "Automatisch, solange eine Kontaktperson nicht geantwortet hat",
+        recipients: "An jede Kontaktperson ohne Antwort",
+      },
+      bewerbung_objection: {
+        name: MAIL_NAME.objection,
+        occasion: "Eine Kontaktperson widerspricht ihrem Eintrag",
+        recipients: "An die Ansprechperson der Bewerbung",
+      },
+      bewerbung_zusage: {
+        name: ADMIN_COPY.overview.zusage,
+        occasion: "Die Verwaltung nimmt eine Bewerbung an",
+        recipients: MAIL_RECIPIENTS.bewerbungSeats,
+      },
+      bewerbung_absage: {
+        name: MAIL_NAME.absage,
+        occasion: "Die Verwaltung lehnt eine Bewerbung ab",
+        recipients: MAIL_RECIPIENTS.bewerbungSeats,
+      },
+      kontakt_confirmation: {
+        name: "Eintrag im Team",
+        occasion: "Die Verwaltung besetzt einen Sitz eines Teams oder sendet den Link neu",
+        recipients: "An die eingetragene Kontaktperson",
+      },
+      invitation: {
+        name: ADMIN_COPY.team.registrierungLink,
+        occasion: "Die Verwaltung sendet den Registrierungslink",
+        recipients: MAIL_RECIPIENTS.teamSeats,
+      },
+      austritt_notice: {
+        name: MAIL_NAME.departed,
+        occasion: "Ein Team scheidet aus der Saison aus",
+        recipients: "An die Kontaktpersonen der Gegner",
+      },
+      registrierung_confirmation: {
+        name: COPY.page.registrierungConfirmation,
+        occasion: "Jemand registriert sich für ein Team",
+        recipients: MAIL_RECIPIENTS.registered,
+      },
+      registrierung_absage: {
+        name: ADMIN_COPY.actionLog.action["registrierung.declined"],
+        occasion: "Ein Team lehnt eine Registrierung ab",
+        recipients: MAIL_RECIPIENTS.registered,
+      },
+      sign_in_code: {
+        name: "Anmeldecode",
+        occasion: "Jemand fordert einen Anmeldecode an",
+        recipients: "An die eingegebene Adresse",
+      },
+      passkey_added: {
+        name: MAIL_NAME.passkeyAdded,
+        occasion: "Jemand richtet im eigenen Konto einen Passkey ein",
+        recipients: MAIL_RECIPIENTS.account,
+      },
+      passkey_erased: {
+        name: MAIL_NAME.passkeyErased,
+        occasion: "Jemand löscht einen Passkey des eigenen Kontos",
+        recipients: MAIL_RECIPIENTS.account,
+      },
+      account_erasure: {
+        name: COPY.page.accountErasure,
+        occasion: "Jemand will das eigene Konto löschen",
+        recipients: MAIL_RECIPIENTS.account,
+      },
+      deletion_notice: {
+        name: ERASURE,
+        occasion: "Ein Konto ist gelöscht, oder eine Bewerbung kommt nicht zustande",
+        recipients: "An die gelöschte Person, oder jede bestätigte Kontaktperson",
+      },
+      address_change_link: {
+        name: COPY.shared.withObject(COPY.shared.addressChange.new, "confirm"),
+        occasion: ADDRESS_CHANGE_OCCASION,
+        recipients: MAIL_RECIPIENTS.newAddress,
+      },
+      address_change_notice: {
+        name: "Änderung angekündigt",
+        occasion: ADDRESS_CHANGE_OCCASION,
+        recipients: MAIL_RECIPIENTS.previousAddress,
+      },
+      address_change_effective: {
+        name: MAIL_NAME.addressChanged,
+        occasion: "Eine von der Verwaltung eingetragene oder eine Adresse der Verwaltung ist geändert",
+        recipients: MAIL_RECIPIENTS.previousAddress,
+      },
+      address_change_discarded: {
+        name: MAIL_NAME.addressUnchanged,
+        occasion: "Automatisch, wenn eine bestätigte Adressänderung nicht gilt",
+        recipients: MAIL_RECIPIENTS.newAddress,
+      },
+      grant: {
+        name: ADMINISTRATION_ACCESS,
+        occasion: "Ein Zugang zur Verwaltung beginnt, endet oder geht über",
+        recipients: "An alle in der Verwaltung und die genannte Adresse",
+      },
+      ban: {
+        name: COPY.shared.ban,
+        occasion: "Die Verwaltung setzt eine Adresse auf die Sperrliste",
+        recipients: "An die gesperrte Adresse, wenn sie ein Konto hat",
+      },
+      withdrawal_notice: {
+        name: ADMIN_COPY.withdrawal.object,
+        occasion: "Jemand widerruft eine Einwilligung oder löscht das eigene Konto mit einer Einwilligung",
+        recipients: "An alle in der Verwaltung",
+      },
+    } satisfies Record<MailKind, { name: string; occasion: string; recipients: string }>,
   },
 
   /**
@@ -652,6 +858,7 @@ export const SERVER_COPY = catalogue({
       "Hinter jedem Team steht eine ganze Schule, die zu den Spielen kommt und mitfiebert. Ehrenamtliche aus den Jahrgängen organisieren die Liga, von der Bewerbung bis zum Finale.",
     ],
     toBewerbung: "Zur Bewerbung",
+    toSaison: "Zur Saison",
 
     /** The league's short facts, each written once. */
     about: {
@@ -717,6 +924,8 @@ export const SERVER_COPY = catalogue({
       title: "Die Liga in Zahlen",
     },
 
+    questions: { eyebrow: "Gut zu wissen", title: "Häufige Fragen" },
+
     organisers: {
       eyebrow: "Organisation",
       title: "Wer dahintersteht",
@@ -751,10 +960,6 @@ export const SERVER_COPY = catalogue({
       /** A place left vacant, its club having left the season before it was decided, beside the dashed open plaque. */
       vacant: "Nicht vergeben",
     },
-
-    contact: {
-      email: "E-Mail",
-    },
   },
 
   notFound: "Seite nicht gefunden",
@@ -779,7 +984,7 @@ export const SERVER_COPY = catalogue({
       /** Before the kick-off, named by its day and time as the match's row names them (`COPY.spielplan.when`). */
       spielberichtFrom: (when: Copy) => `Spielbericht ab ${when}`,
       /** A fixture another referee is booked onto, or one a club's exit took the booking off, on the list's chip too. */
-      unbooked: "Nicht mehr eingeteilt",
+      unbooked: MAIL_NAME.unbooked,
       /** A finished season's fixture whose report was never written, which its form takes no more of. */
       unreported: "Kein Spielbericht eingetragen",
     },
@@ -802,7 +1007,7 @@ export const SERVER_COPY = catalogue({
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {
       platz: PLATZ,
-      team: TEAM,
+      team: COPY.shared.facts.team,
       spiele: SPIELE_SHORT,
       siege: "S",
       siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
@@ -942,7 +1147,7 @@ export const SERVER_COPY = catalogue({
       },
       /** What holds only with access to the administration, the passkey among it: no other account holds one. */
       administration: {
-        heading: "Zugang zur Verwaltung",
+        heading: ADMINISTRATION_ACCESS,
         // The changes a grant's notice is about, each told to every holder and to the address it names.
         text: `Mit Zugang zur Verwaltung meldest du dich nur mit einem Passkey an. Seinen privaten Schlüssel speichern wir nie. Kommt ein Zugang hinzu, endet einer, ändert eine Person mit Zugang ihre Adresse oder soll die ${ownerTier} wechseln, erfahren alle mit Zugang und die Person, um die es geht, sofort davon. Mit der ${ownerTier} kannst du dein Konto erst nach ihrer Übergabe löschen, weil die Liga immer eine ${ownerTier} braucht. Deine Rechte unter „Deine Rechte“ bleiben davon unberührt.`,
       },
@@ -1052,7 +1257,7 @@ export const SERVER_COPY = catalogue({
           },
           // The tier by the words its chips show.
           {
-            name: "Zugang zur Verwaltung",
+            name: ADMINISTRATION_ACCESS,
             content: `Adresse, ${ownerTier} oder Verwaltung, Beginn, Passkeys`,
             period: "bis er endet",
           },
@@ -1112,7 +1317,7 @@ export const SERVER_COPY = catalogue({
         ],
       },
       erasure: {
-        heading: "Löschung",
+        heading: ERASURE,
         text: "Löschen wir Daten, auf deinen Wunsch oder nach ihrer Frist, verschwinden sie sofort aus der Datenbank. Aus den Sicherungskopien verschwinden sie nach etwa 8\u00A0Tagen. Spielen wir eine ältere Sicherung ein, löschen wir sie erneut.",
         remainsLead: "Es bleiben:",
         /**

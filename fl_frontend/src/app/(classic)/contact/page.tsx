@@ -18,7 +18,7 @@ export default function KontaktPage() {
         rows={[
           {
             glyph: "email",
-            label: SERVER_COPY.landing.contact.email,
+            label: COPY.shared.email,
             value: { record: KONTAKT_EMAIL },
             href: KONTAKT_MAILTO,
           },

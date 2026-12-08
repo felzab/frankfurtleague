@@ -150,6 +150,7 @@ export const COPY = catalogue({
     afterConfirmation: "Erst nach Bestätigung",
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
+    note: "Notiz",
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
     mediaFrom: (age: number) => `Erst ab ${boundBy(formatNumber(age), "Jahren")}`,
@@ -159,15 +160,24 @@ export const COPY = catalogue({
     payment: "Honorar",
     mietpreis: "Mietpreis",
 
+    email: "E-Mail",
     emailAddress: "E-Mail-Adresse",
     nothingAtAddress: "Unter dieser Adresse steht nichts.",
     link: "Link",
+    copyLink: "Link kopieren",
+    calendar: {
+      trigger: "Kalender-Abo",
+      subscribe: "Im Kalender abonnieren",
+      notice: (saison: string) =>
+        `Das Abo endet mit der ${saisonNameBound(saison)}. Ein geänderter Termin erreicht deinen Kalender erst nach Stunden, manchmal nach über einem Tag.`,
+    },
     addressChange: {
       change: "Änderung",
       current: "Bisherige E-Mail-Adresse",
       new: "Neue E-Mail-Adresse",
       previousStays: "Die bisherige Adresse bleibt.",
     },
+    mail: { show: "E-Mail anzeigen" },
     passkey: "Passkey",
     passkeys: "Passkeys",
 
