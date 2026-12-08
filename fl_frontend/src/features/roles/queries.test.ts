@@ -6,9 +6,9 @@ import { signedInRequest } from "@/test-support/session";
 import type { FLOwnSaisonsResponse, FLSaisonFrameResponse } from "@/core/generated/client/types";
 
 const SAISONS = {
-  "2027": { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" },
-  "2026": { id: "2026", start_date: "2025-09-01", end_date: "2026-07-31" },
-  "2025": { id: "2025", start_date: "2024-09-01", end_date: "2025-07-31" },
+  "2027": { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31", status: "future" },
+  "2026": { id: "2026", start_date: "2025-09-01", end_date: "2026-07-31", status: "active" },
+  "2025": { id: "2025", start_date: "2024-09-01", end_date: "2025-07-31", status: "past" },
 } as const;
 
 /** What the backend holds for the case: the referee's own seasons and the season the site is on. */

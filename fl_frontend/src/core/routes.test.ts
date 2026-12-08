@@ -1,9 +1,12 @@
 import path from "node:path";
 
+import { getRedirectUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server.js";
+
 import { describe, expect, it } from "vitest";
 
 import { filesUnder } from "@/test-support/treeWalk";
 
+import nextConfig from "../../next.config";
 import { addressOf, ROUTES } from "./routes";
 
 import type { RouteEntry } from "./routes";
@@ -28,6 +31,7 @@ const LEAGUE_WORDS = [
   "spiel",
   "spiele",
   "spieltage",
+  "spielplan",
   "aufstellung",
   "team",
   "teams",
@@ -42,6 +46,7 @@ const LEAGUE_WORDS = [
   "spielbericht",
   "tabelle",
   "ko-runde",
+  "torschuetzen",
   "kontakt",
 ];
 
@@ -61,6 +66,7 @@ const ADDRESS_WORDS = [
   "auth",
   "ban-list",
   "bulk",
+  "calendar",
   "client-error",
   "confirm",
   "contact",
@@ -72,6 +78,7 @@ const ADDRESS_WORDS = [
   "erasures",
   "log",
   "mail",
+  "mails",
   "passkey",
   // A Funktion's code word, `role`, in the plural.
   "roles",
@@ -113,5 +120,16 @@ describe("every address", () => {
       segments.filter((segment) => !segment.startsWith("[") && !allowed.has(segment)).map((segment) => `${where}: ${segment}`),
     );
     expect(strays).toStrictEqual([]);
+  });
+});
+
+// A matchday's link shared while the Spielplan stood at the season's own address would open the season beside its
+// matchday, which nobody reports.
+describe("a matchday's link to the season's own address", () => {
+  it("is sent on to that matchday of the Spielplan", async () => {
+    const origin = "https://example.com";
+    const response = await unstable_getResponseFromNextConfig({ url: `${origin}/saisons/2027?tab=gruppenphase-1`, nextConfig });
+
+    expect(getRedirectUrl(response)).toBe(`${origin}${ROUTES.spielplan.path("2027")}?tab=gruppenphase-1`);
   });
 });

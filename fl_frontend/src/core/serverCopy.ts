@@ -1507,6 +1507,8 @@ export const SERVER_COPY = catalogue({
   description: {
     home: COPY.brand.description,
     about: `Wer in der ${COPY.brand.name} spielt, nach welchen Regeln und wofür, und wer die Liga organisiert.`,
+    saison: (saison: string) =>
+      `Der Stand der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Bewerbung, Spielplan, Spieltage und K.-o.-Runde.`,
     spielplan: (saison: string) =>
       `Alle Spiele der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, Spieltag für Spieltag, mit Datum, Uhrzeit und Ort.`,
     tabelle: (saison: string) =>
@@ -1514,6 +1516,7 @@ export const SERVER_COPY = catalogue({
     teams: (saison: string) => `Alle Teams der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, mit Gruppe und Kader.`,
     team: (team: string, saison: string) => `${team} in der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Stand, Spiele und Kader.`,
     kORunde: (saison: string) => `Die K.-o.-Runde der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: der K.-o.-Baum bis zum Finale.`,
+    torschuetzen: (saison: string) => `Die Torschützen der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, nach Toren geordnet.`,
     spiel: (team1: Words, team2: Words, saison: string) =>
       `${COPY.page.spiel(team1, team2)} in der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Termin, Ort, Ergebnis und Aufstellungen.`,
     contact: `Die ${COPY.brand.name} erreichst du per E-Mail, auf Instagram und auf Threads.`,

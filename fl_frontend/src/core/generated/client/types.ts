@@ -2453,7 +2453,7 @@ export interface FLKontaktSeatResponse {
 }
 
 /**
- * A club as the landing names it, on the opening match or the podium, under the name and shorthand it plays the season under.
+ * A club on the landing's opening match or on a season's podium, under the name and shorthand it plays the season under.
  */
 export interface FLLandingSide {
   name: string;
@@ -2502,7 +2502,7 @@ export interface FLLandingBeforeStart {
 }
 
 /**
- * The league's four figures over every season the public reads, counted on every read and never stored.
+ * The league's four figures over every season but a planned one, counted on every read and never stored.
  *
  * `count_saisons` is those seasons; `count_schulen` the clubs that took part in any of them, each counted once;
  * `count_spiele` every match of any phase the Tabelle would count, one carrying an `ergebnis`, a forfeit among them;
@@ -3242,7 +3242,7 @@ export const FLOverviewGapKind = {
 } as const;
 
 /**
- * One season as a frame's season button lists it: its id and its span.
+ * One season as a frame's season button lists it: its id, its span and its status.
  */
 export interface FLSaisonFrameEntry {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -3250,13 +3250,11 @@ export interface FLSaisonFrameEntry {
   id: string;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   start_date: string;
+  status: FLSaisonStatus;
 }
 
 /**
  * The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers.
- *
- * A season the public frame withholds, a planned one, is served as any other: the person's row in it is what the
- * frame leads to.
  */
 export interface FLOwnSaisonsResponse {
   saisons: FLSaisonFrameEntry[];
@@ -3928,7 +3926,7 @@ export interface FLSaisonAdminResponse {
 }
 
 /**
- * Every season the public may read, the newest first, and the one the site is on.
+ * Every season, a planned one included, the newest first, and the one the site is on.
  *
  * `active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,
  * until the next is activated.
@@ -3947,6 +3945,76 @@ export interface FLSaisonOverviewResponse {
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
+}
+
+/**
+ * The season's application window and where it stands today, a paused one `closed` inside its dates.
+ */
+export interface FLStagesBewerbung {
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  end: string;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  start: string;
+  state: FLBewerbungWindowState;
+}
+
+export type FLStageNowStage = (typeof FLStageNowStage)[keyof typeof FLStageNowStage];
+
+export const FLStageNowStage = {
+  bewerbung: "bewerbung",
+  teams: "teams",
+  registrierung: "registrierung",
+  spieltag: "spieltag",
+} as const;
+
+/**
+ * The stage the season stands at, `spieltag` being the matchday whose `state` is `now`, and whether it runs today.
+ *
+ * `running` is true only while the day lies inside the stage's own dates, and never on a paused window.
+ */
+export interface FLStageNow {
+  running: boolean;
+  stage: FLStageNowStage;
+}
+
+export type FLStagesSpieltagState = (typeof FLStagesSpieltagState)[keyof typeof FLStagesSpieltagState];
+
+export const FLStagesSpieltagState = {
+  done: "done",
+  now: "now",
+  coming: "coming",
+} as const;
+
+/**
+ * One matchday as a stage, with none of its matches: `done` once nothing of it is left to play.
+ */
+export interface FLStagesSpieltag {
+  end: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  /** @minimum 1 */
+  position: number;
+  saison_phase: FLSaisonPhase;
+  start: string | null;
+  state: FLStagesSpieltagState;
+}
+
+/**
+ * One season as its stages, with no match.
+ *
+ * Until its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what
+ * its rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.
+ */
+export interface FLSaisonStagesResponse {
+  bewerbung: FLStagesBewerbung | null;
+  drawn_on: string | null;
+  now: FLStageNow | null;
+  phases: FLSaisonPhase[];
+  podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
+  registrierung_ends_on: string | null;
+  spieltage: FLStagesSpieltag[];
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  start_date: string;
 }
 
 /**
@@ -5445,6 +5513,37 @@ export interface FLTokenPayload {
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   token: string;
+}
+
+/**
+ * One pupil's goals of a season, under the club their squad row of it names.
+ *
+ * The surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the
+ * name.
+ */
+export interface FLTorschuetze {
+  first_name: string | null;
+  last_name: string | null;
+  nummer: string | null;
+  /** @minimum 1 */
+  platz: number;
+  position: FLSpielerPosition | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+  team_name: string;
+  team_shorthand: string;
+  /** @minimum 1 */
+  tore: number;
+}
+
+/**
+ * Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.
+ *
+ * Pupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads
+ * adopted, as the match's page shows it.
+ */
+export interface FLTorschuetzenResponse {
+  torschuetzen: FLTorschuetze[];
 }
 
 /**

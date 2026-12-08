@@ -34,6 +34,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        // A matchday's link shared while the Spielplan stood at the season's own address still opens that matchday.
+        source: "/saisons/:saison(\\d{4})",
+        has: [{ type: "query", key: "tab" }],
+        destination: "/saisons/:saison/spielplan",
+        permanent: true,
+      },
+    ];
+  },
   turbopack: {
     rules: { ...localeOptimization.rules },
   },

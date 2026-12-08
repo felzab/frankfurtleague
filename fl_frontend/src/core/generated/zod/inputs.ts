@@ -1540,6 +1540,16 @@ export const SaisonsPostSpielplanParams = zod.object({
 });
 
 /**
+ * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ *
+ * A planned season is served with nothing of its draw; 404 for an unknown one.
+ * @summary One Saison's stages
+ */
+export const SaisonsGetStagesParams = zod.object({
+  saison_id: zod.string(),
+});
+
+/**
  * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
@@ -1572,6 +1582,16 @@ export const saisonsGetTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const SaisonsGetTeamParams = zod.object({
   saison_id: zod.string(),
   team_id: zod.string().regex(saisonsGetTeamPathTeamIdRegExp),
+});
+
+/**
+ * Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+ *
+ * 404 for a season this tier may not read.
+ * @summary One Saison's Torschützen
+ */
+export const SaisonsGetTorschuetzenParams = zod.object({
+  saison_id: zod.string(),
 });
 
 /**
