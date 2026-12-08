@@ -13,7 +13,9 @@ import {
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
+  LOGO_OF,
   OWNER_TIER,
+  PHOTO_OF,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
   saisonName,
@@ -39,7 +41,7 @@ import {
   formatTime,
 } from "../format";
 
-import type { Copy, LockReason, Verb, Words } from "../copy";
+import type { Copy, LockReason, TextLink, Verb, Words } from "../copy";
 import type { CalendarDay, Pair, TimeOfDay } from "../format";
 import type {
   FLActionLogPageSize,
@@ -69,6 +71,8 @@ const DEREGISTERED = "Ausgetragen";
 const AGREED = "Zugesagt";
 const EXPIRED = "Abgelaufen";
 const FILTER = "Filter";
+const PHOTO = "Foto";
+const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`;
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
 /** The words more than one audience reads. */
@@ -143,6 +147,8 @@ export const COPY = catalogue({
       kept: "Termin bleibt",
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
+      /** A picture a report took off the site until the league decides. */
+      hidden: "Ausgeblendet",
     },
     expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,
@@ -152,10 +158,27 @@ export const COPY = catalogue({
     reason: "Grund",
     note: "Notiz",
     /** „2 von 3“, a figure under its column's or its fact's name, or a picture's place among several. */
-    ofTotal: (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`,
+    ofTotal,
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
     mediaFrom: (age: number) => `Erst ab ${boundBy(formatNumber(age), "Jahren")}`,
+
+    photo: PHOTO,
+    photos: "Fotos",
+    logo: "Logo",
+    photoOf: (name: Words) => `${PHOTO_OF} ${textOf(name)}`,
+    logoOf: (name: Words) => `${LOGO_OF} ${textOf(name)}`,
+    viewer: {
+      alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
+    },
+    /** Why a picture is reported or removed, one list for the report, the removal and the mail. */
+    pictureReason: {
+      person: "Person ohne Einwilligung",
+      sexual: "Nacktheit oder sexuelle Inhalte",
+      abuse: "Beleidigung oder Hetze",
+      other: "Unpassendes oder fremdes Bild",
+    },
+    termsLine: (terms: TextLink) => ["Mit dem Hochladen akzeptierst du die ", terms, "."] as const,
 
     administration: "Verwaltung",
     owner: OWNER_TIER,
@@ -213,6 +236,8 @@ export const COPY = catalogue({
         // A handover only starts its wait, as its row under „Angekündigt“ says.
         handOver: "Übergabe angekündigt",
         replace: "Ersetzt",
+        upload: "Hochgeladen",
+        report: "Gemeldet",
         swap: "Getauscht",
         create: "Angelegt",
         reactivate: "Reaktiviert",

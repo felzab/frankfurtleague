@@ -15,6 +15,7 @@ import Clock from "lucide-react/icons/clock";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import EyeOff from "lucide-react/icons/eye-off";
 import FileText from "lucide-react/icons/file-text";
+import Flag from "lucide-react/icons/flag";
 import Goal from "lucide-react/icons/goal";
 import GraduationCap from "lucide-react/icons/graduation-cap";
 import HandCoins from "lucide-react/icons/hand-coins";
@@ -118,6 +119,7 @@ const GLYPHS = {
   back: ChevronLeft,
   // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
+  report: Flag,
 
   // A frame's menu pages, one glyph each, so no two entries of a rail or a phone bar share a mark.
   overview: LayoutDashboard,

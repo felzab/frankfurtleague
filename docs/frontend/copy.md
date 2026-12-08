@@ -75,8 +75,7 @@ the reader would not think of it and can act on it, in as few words as say it.
   nouns disappear; the masculine only in a tight label.
 - **A message is short and plain.** Readers are not technical, and an unexpected failure is logged,
   so it says only that something went wrong.
-- **Numbers are digits**, in prose too („14 Tage“). The one exception is an answer under „Häufige
-  Fragen“, which writes a number up to 13 as a word, and a score and a larger number in digits.
+- **Numbers are digits**, in prose too („14 Tage“).
 - **German words**: „Ranking“, „Matchday“ and „&“ in running text are replaced; „Infos“ stays.
 
 ## Each kind of string has a ceiling
@@ -92,7 +91,7 @@ wraps and takes a second line, which moves what stands below it.
 | Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
 | Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
 | Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
-| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
+| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto or picture box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop      |
 | Tooltip                 | 5 words                                                         | names an icon-only control, or says why a locked act cannot run                                                                   |
 | Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
 | Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
@@ -105,8 +104,7 @@ wraps and takes a second line, which moves what stands below it.
 | List-truncation banner  | none                                                            | the load-more control instead                                                                                                     |
 | Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                              |
 | Callout                 | a title plus at most 1 sentence                                 | a state or a consequence                                                                                                          |
-| Question                | 1 sentence                                                      | a visitor's own, under „Häufige Fragen“                                                                                           |
-| Answer                  | 1 to 3 sentences                                                | under its question                                                                                                                |
+| Question and answer     | 1 sentence, and 1 to 3 sentences                                | under „Häufige Fragen“, the answer in the owner's own words                                                                       |
 | Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
@@ -119,10 +117,11 @@ fixture or a goal into a report. A control that only opens, folds out or leads o
 abonnieren“, takes plain words and no verb of the catalogue's set.
 
 Help text is a field description, a box description, one ⓘ per card or a callout, and text the
-reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
-title, since Konto's boxes are one shape whatever each holds. No ⓘ stands on a page title or a side
-panel, and no menu carries a hint save the calendar's, whose notice (`COPY.shared.calendar.notice`)
-says when the subscription ends and how late a changed date arrives.
+reader needs is never hidden behind an ⓘ. Konto's boxes and the picture box, which keeps their shape
+on a team's own page, are the only sections carrying a line under their title, since they are one
+shape whatever each holds. No ⓘ stands on a page title or a side panel, and no menu carries a hint
+save the calendar's, whose notice (`COPY.shared.calendar.notice`) says when the subscription ends
+and how late a changed date arrives.
 
 ## A recurring job takes its fixed pattern
 
@@ -135,10 +134,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
   box), with no full stop, no leading article and no field name. A new pattern joins `field` only
   where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
-  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“,
-  „Ausgetragen“ or „Erst ab 18 Jahren“ do, the box shows that entry, so one state reads one way on
-  every screen, the administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“
-  among them. Every code the backend raises on a box has its phrase in
+  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
+  „Ausgetragen“ do, the box shows that entry, so one state reads one way on every screen, the
+  administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“ among them. Every
+  code the backend raises on a box has its phrase in
   `fl_frontend/src/core/ruleMessage.ts :: PATTERNED`, which the type check holds to the backend's
   published set. The address example is `field.exampleAddress`, a reserved domain, never a school's
   address.
@@ -228,8 +227,7 @@ space. A moment in a list's form, „07.11.2026, 18:04“, is one fact the same 
   share; a value not there yet, `noValue`; and between a pairing's two sides where no score stands,
   `versus`. A mail writes a missing value in words, never as a dash.
 - **After a shoot-out** a score is each side's goals and shoot-out goals added, with
-  `afterElfmeterschiessen` beside it. A match's head adds the goals before the shoot-out in
-  brackets, „n. E. (0:0)“.
+  `afterElfmeterschiessen` beside it. A match's head adds the goals before it, „n. E. (0:0)“.
 
 A date field shows „TT.MM.JJJJ“ and a time field „––:––“ while empty: the field's locale writes
 both, and the kit sets the date's letters in capitals

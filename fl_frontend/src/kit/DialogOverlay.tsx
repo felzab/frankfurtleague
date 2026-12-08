@@ -17,15 +17,24 @@ const dim = tv({
 });
 
 /**
- * The centred box every dialog shares, capped at the visible window so that a long form's act stays in reach, its
+ * The centred box a question and a form share, capped at the visible window so that a long form's act stays in reach, its
  * padding a variable so that a part running out to its edges takes back the same measure.
  */
-const dialogBox = tv({
+const centredBox = tv({
   base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) text-fg shadow-dialog [--dialog-padding:var(--spacing-6)]",
+});
+
+const dialogBox = tv({
+  slots: {
+    window: "sticky top-0 left-0 grid h-(--visual-viewport-height) w-full place-items-center",
+    box: "",
+  },
   variants: {
     width: {
-      question: "max-w-question",
-      form: "max-w-dialog",
+      question: { window: "p-4", box: centredBox({ class: "max-w-question" }) },
+      form: { window: "p-4", box: centredBox({ class: "max-w-dialog" }) },
+      // The whole screen, its content drawing its own ground: the picture viewer's.
+      screen: { window: "grid-cols-1 grid-rows-1", box: "size-full min-h-0" },
     },
   },
 });
@@ -132,11 +141,12 @@ export function DialogOverlay({
   children,
   ...overlay
 }: Pick<ModalOverlayProps, "isOpen" | "isDismissable" | "isKeyboardDismissDisabled" | "onOpenChange"> & {
-  width: "question" | "form";
+  width: "question" | "form" | "screen";
   /** The React Aria `Dialog` the box holds. */
   children: ReactNode;
 }) {
   const scopes = useContext(ActScopes);
+  const slots = dialogBox({ width });
   return (
     <ModalOverlay
       {...overlay}
@@ -144,10 +154,10 @@ export function DialogOverlay({
       // title.
       restoreFocus={({ defaultTarget }) => defaultTarget ?? nearestTitle(scopes)}
       className={dim()}>
-      <div className="sticky top-0 left-0 grid h-(--visual-viewport-height) w-full place-items-center p-4">
+      <div className={slots.window()}>
         <Modal
           data-kit-focus
-          className={dialogBox({ width })}>
+          className={slots.box()}>
           {children}
         </Modal>
       </div>
