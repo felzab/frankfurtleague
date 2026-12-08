@@ -145,7 +145,7 @@ def live_kader(context: BerichtContext, side: FLSpielSide) -> list[Mapping[str, 
 
 
 def named_ids_of(bericht: Mapping[str, Any] | FLSpielberichtBerichtPayload | None) -> dict[FLSpielSide, set[ObjectId]]:
-    """Every pupil a block names, per side; a scorer nobody named is no id."""
+    """Every pupil a block names, per side; an entry naming nobody is no id."""
 
     named: dict[FLSpielSide, set[ObjectId]] = {side: set() for side in SIDES}
     if bericht is None:
@@ -265,11 +265,30 @@ def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSi
     return None
 
 
+def count_nameless(saved: Mapping[str, Any] | None) -> int:
+    """How many of the stored block's goals name nobody, the most a write may send."""
+
+    return 0 if saved is None else sum(tor["spieler_id"] is None for tor in saved["scorers"])
+
+
+def find_nameless_refusal(*, payload: FLSpielberichtBerichtPayload, nameless: int) -> tuple[FieldFault, ...]:
+    """`spieler_not_in_kader` on each goal naming nobody past the `nameless` ones the stored block holds."""
+
+    # Kept rather than refused, so a referee can still correct a report whose scorer an erasure took.
+    nobody = [index for index, tor in enumerate(payload.scorers) if tor.spieler_id is None]
+
+    return tuple(
+        FieldFault(path=("bericht", "scorers", index, "spieler_id"), code=Code.SPIELER_NOT_IN_KADER, status=HTTPStatus.CONFLICT)
+        for index in nobody[nameless:]
+    )
+
+
 def judge_bericht(
     *,
     context: BerichtContext,
     payload: FLSpielberichtBerichtPayload,
     new: Mapping[FLSpielSide, set[ObjectId]],
+    nameless: int,
     now: datetime,
 ) -> None:
     """Every refusal the report's write asks inside its transaction, in order."""
@@ -278,7 +297,9 @@ def judge_bericht(
     refuse(find_cancelled_refusal(sonderereignis=context.spiel.get("sonderereignis")))
     refuse(find_elfmeter_in_gruppe_refusal(context=context, payload=payload))
     refuse(find_not_in_kader_refusal(context=context, new=new))
-    refuse_faults(find_missing_elfmeterschiessen_refusal(context=context, payload=payload))
+    refuse_faults(
+        find_nameless_refusal(payload=payload, nameless=nameless), find_missing_elfmeterschiessen_refusal(context=context, payload=payload)
+    )
 
 
 def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str, Any]) -> bool:

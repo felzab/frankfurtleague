@@ -246,6 +246,10 @@ closed.
   the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
+- **Every goal a referee reports names its pupil, an own goal too.** The pupil is one of that side's
+  live squad, whether or not the line-up names them. A report keeps the nameless goals it already
+  stores, as an erasure leaves them, and takes no further one (`spieler_not_in_kader`). A card may
+  name nobody.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`).

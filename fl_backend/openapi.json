@@ -12028,7 +12028,7 @@
         "type": "object"
       },
       "FLSpielberichtScorer": {
-        "description": "One goal. A null `spieler_id` names nobody: a scorer the referee did not name, or a pupil erased since, read alike.",
+        "description": "One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds.",
         "properties": {
           "eigentor": {
             "title": "Eigentor",

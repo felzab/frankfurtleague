@@ -4342,7 +4342,7 @@ export const FLSpielSide = {
 } as const;
 
 /**
- * One goal. A null `spieler_id` names nobody: a scorer the referee did not name, or a pupil erased since, read alike.
+ * One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;

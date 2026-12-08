@@ -40,7 +40,13 @@ const MINUTE_UNIT = COPY.shared.unit.minute;
 /** `plaque` is `null` on a knockout slot no club fills yet, whose segment then carries its place's name. */
 type Side = { name: Words; plaque: RecordText | null };
 
-const UNKNOWN: Option = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
+const UNKNOWN = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
+
+/** A goal names its player, so „Anonym“ stands, not to be chosen, only on a goal stored without one. */
+const unknownScorer = (spielerId: string | null): Option[] => (spielerId === UNKNOWN_SPIELER ? [{ ...UNKNOWN, isDisabled: true }] : []);
+
+/** A card may go to a player nobody can name. */
+const unknownCarded = (): Option[] => [UNKNOWN];
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
@@ -143,8 +149,8 @@ export function BerichtEditor({
       />
     ),
   };
-  /** A row's player, from its side's squad, the list opening on „Anonym“, a player nobody can name. */
-  const spielerCell: Cells["main"] = {
+  /** A row's player, from its side's squad, the list opening on „Anonym“ where `unknown` gives it. */
+  const spielerCell = (unknown: (spielerId: string | null) => readonly Option[]): Cells["main"] => ({
     field: "spieler_id",
     label: COPY.shared.spieler,
     control: ({ row, name, label, change }) => (
@@ -152,13 +158,13 @@ export function BerichtEditor({
         label={label}
         labelHidden
         name={name}
-        options={row.side === null ? [] : [UNKNOWN, ...kader[row.side]]}
+        options={row.side === null ? [] : [...unknown(row.spieler_id), ...kader[row.side]]}
         plural={COPY.shared.spieler}
         value={row.spieler_id}
         onChange={(spielerId) => change({ spieler_id: spielerId })}
       />
     ),
-  };
+  });
 
   const goalNoun = SPIEL.goal;
   const cardNoun = WORDS.card;
@@ -237,7 +243,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: spielerCell,
+                    main: spielerCell(unknownScorer),
                     beside: {
                       field: "eigentor",
                       label: eigentor,
@@ -274,7 +280,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: spielerCell,
+                    main: spielerCell(unknownCarded),
                     // The goals' „Eigentor“ room, so a card's player field ends where a goal's does.
                     room: eigentor,
                     below: {
