@@ -509,7 +509,7 @@ the row's reason, its day and the last season it covers.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club's new name shows on the matches of every season that is not `past`
-([`../glossary.md`](../glossary.md#spiel)), and a referee's on every season's, a referee not being
+([`../glossary.md`](../glossary.md#team)), and a referee's on every season's, a referee not being
 season-scoped. A contact seat on a row whose season has ended or whose club has left it takes no
 edit, since the contacts editor refuses such a row. The owner corrects such a seat by a hand write
 in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which reaches the site as
