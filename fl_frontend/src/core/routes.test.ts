@@ -80,6 +80,7 @@ const ADDRESS_WORDS = [
   "mail",
   "mails",
   "passkey",
+  "photos",
   // A Funktion's code word, `role`, in the plural.
   "roles",
   "search",

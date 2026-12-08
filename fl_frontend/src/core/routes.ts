@@ -109,6 +109,8 @@ export const ROUTES = {
     title: null,
     crawl: "noindex",
   },
+  /** One picture's bytes: a route handler, kept from every crawler, since most show a pupil. */
+  photo: { path: (photo: string) => `/photos/${photo}` as const, title: null, crawl: "disallow" },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },
   sponsors: { path: () => "/sponsors" as const, title: COPY.page.sponsors, crawl: "index" },
