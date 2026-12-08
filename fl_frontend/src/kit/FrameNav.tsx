@@ -191,7 +191,7 @@ export function useFrameSaison(): FrameSaison | null {
 
 /**
  * The same page in season `to`, its query dropped since a filter names one season's choices; a record's page lands on
- * the list it lies under, and a page whose address names no season on the season's first page.
+ * the list it belongs to, and a page whose address names no season on the season's first page.
  */
 export function counterpart({
   path,
@@ -221,8 +221,9 @@ export function counterpart({
     const list = lists.find(
       (each) =>
         each.href ===
-        currentOf(
+        placeOf(
           path,
+          from,
           lists.map((one) => one.href),
         ),
     );
@@ -727,6 +728,6 @@ export function BandStart({ start }: { start: ReactNode }) {
   const path = usePathname();
   const isEditor = useSelectedLayoutSegments().includes("(editor)");
   const declared = declaredPlaceOf(path, typeof saison === "string" ? saison : undefined);
-  const href = declared ?? (isEditor ? current?.href : undefined);
+  const href = declared?.back === true ? declared.href : isEditor ? current?.href : undefined;
   return href === undefined ? start : <BackControl href={href} />;
 }

@@ -19,9 +19,10 @@ export type RouteEntry = {
   readonly crawl: Crawl;
   /**
    * The page this one belongs to where its address lies under another's, which the frame leads back to and marks:
-   * `entry` is its row, taking this page's dynamic segments in order, and `pattern` this page's folder path.
+   * `entry` is its row, taking this page's dynamic segments in order, `pattern` this page's folder path, and
+   * `back: false` a page whose entry is marked alone, with no way back in the phone's band.
    */
-  readonly place?: { readonly entry: string; readonly pattern: `/${string}` };
+  readonly place?: { readonly entry: string; readonly pattern: `/${string}`; readonly back?: false };
 };
 
 export const segmentCount = (row: RouteEntry): number => row.path.length;
@@ -76,6 +77,7 @@ export const ROUTES = {
     path: (saison: string, spiel: string) => `/saisons/${saison}/spiele/${spiel}` as const,
     title: COPY.page.spiel,
     crawl: "index",
+    place: { entry: "spielplan", pattern: "/saisons/[saison]/spiele/[spiel]", back: false },
   },
   kORunde: {
     path: (saison: string) => `/saisons/${saison}/ko-runde` as const,
@@ -87,6 +89,7 @@ export const ROUTES = {
     path: (saison: string) => `/saisons/${saison}/search` as const,
     title: COPY.page.spielSearch,
     crawl: "noindex",
+    place: { entry: "spielplan", pattern: "/saisons/[saison]/search", back: false },
   },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },

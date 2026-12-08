@@ -27,14 +27,15 @@ function isPageOf(row: (typeof PLACED)[number], saison: string | undefined, path
 
 /**
  * The address of the page the path's route declares its page belongs to, taking the path's dynamic segments in the
- * pattern's order, or `undefined` where it declares none.
+ * pattern's order, and whether the phone's band leads back there, or `undefined` where it declares none.
  */
-export function declaredPlaceOf(path: string, saison: string | undefined): string | undefined {
+export function declaredPlaceOf(path: string, saison: string | undefined): { href: string; back: boolean } | undefined {
   const row = PLACED.find((each) => isPageOf(each, saison, path));
   if (row === undefined) return undefined;
   const segments = path.split("/");
   const values = row.place.pattern.split("/").flatMap((segment, index) => (segment.startsWith("[") ? [segments[index] ?? ""] : []));
-  return (ROUTES[row.place.entry].path as (...given: string[]) => string)(...values);
+  const href = (ROUTES[row.place.entry].path as (...given: string[]) => string)(...values);
+  return { href, back: !("back" in row.place) };
 }
 
 /**
@@ -43,6 +44,5 @@ export function declaredPlaceOf(path: string, saison: string | undefined): strin
  */
 export function placeOf<Href extends string>(path: string, saison: string | undefined, hrefs: ReadonlyArray<Href>) {
   const declared = declaredPlaceOf(path, saison);
-  const own = declared === undefined ? undefined : hrefs.find((href) => href === declared);
-  return own ?? currentOf(path, hrefs);
+  return hrefs.find((href) => href === declared?.href) ?? currentOf(path, hrefs);
 }
