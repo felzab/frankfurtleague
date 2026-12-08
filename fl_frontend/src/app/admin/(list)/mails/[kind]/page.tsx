@@ -85,7 +85,7 @@ async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> 
         ],
       },
       {
-        title: WORDS.preview,
+        title: COPY.shared.preview,
         kind: "drawn",
         content: (
           <MailPreview

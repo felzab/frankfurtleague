@@ -657,7 +657,6 @@ export const SERVER_COPY = catalogue({
     recipients: "Empfänger",
     subject: "Betreff",
     case: "Fall",
-    preview: "Vorschau",
     /** After the subject of a grant's copy to the person it names, which the holders' copy shares. */
     toNamedAddress: "An die genannte Adresse",
     // The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which

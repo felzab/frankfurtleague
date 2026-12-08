@@ -169,9 +169,8 @@ export const COPY = catalogue({
     copyLink: "Link kopieren",
     calendar: {
       trigger: "Kalender-Abo",
-      subscribe: "Im Kalender abonnieren",
-      notice: (saison: string) =>
-        `Das Abo endet mit der ${saisonNameBound(saison)}. Ein geänderter Termin erreicht deinen Kalender erst nach Stunden, manchmal nach über einem Tag.`,
+      subscribe: "Abonnieren",
+      notice: "Ein geänderter Termin kommt oft erst am nächsten Tag an.",
     },
     addressChange: {
       change: "Änderung",
@@ -179,7 +178,7 @@ export const COPY = catalogue({
       new: "Neue E-Mail-Adresse",
       previousStays: "Die bisherige Adresse bleibt.",
     },
-    mail: { show: "E-Mail anzeigen" },
+    preview: "Vorschau",
     passkey: "Passkey",
     passkeys: "Passkeys",
 

@@ -133,10 +133,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
           ? {}
           : {
               end: (
-                <CalendarMenu
-                  saison={saison}
-                  address={calendarAddress(saison, team.id)}
-                />
+                <CalendarMenu address={calendarAddress(saison, team.id)} />
               ),
             }),
         kind: "timeline",

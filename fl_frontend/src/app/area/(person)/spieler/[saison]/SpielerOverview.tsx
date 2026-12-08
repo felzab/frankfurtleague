@@ -68,10 +68,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
         ...(isPublic && !(await isPastPublicSaison(saison))
           ? {
               end: (
-                <CalendarMenu
-                  saison={saison}
-                  address={calendarAddress(saison, kader.team_id)}
-                />
+                <CalendarMenu address={calendarAddress(saison, kader.team_id)} />
               ),
             }
           : {}),
