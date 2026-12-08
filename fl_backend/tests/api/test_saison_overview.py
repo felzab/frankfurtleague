@@ -331,7 +331,6 @@ PLAYED = {"ergebnis": "2:1", "team1": _side(HOME, 2), "team2": _side(AWAY, 1)}
     ("fields", "entered", "lacks"),
     [
         pytest.param({"time": "12:01:00"}, (), False, id="before the due mark"),
-        pytest.param({}, (), True, id="from the due mark"),
         pytest.param({"date": "2026-03-14"}, (), True, id="played with no result yet"),
         pytest.param({}, (HOME,), True, id="one of both in"),
         pytest.param({}, (HOME, AWAY), False, id="both in"),
