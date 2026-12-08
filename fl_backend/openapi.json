@@ -1804,10 +1804,6 @@
         ],
         "type": "string"
       },
-      "FLAddressChangeRetentionDays": {
-        "const": 30,
-        "type": "integer"
-      },
       "FLAddressChangeSweepResponse": {
         "description": "One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.",
         "properties": {
@@ -16917,7 +16913,7 @@
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
-        "description": "Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent.",
+        "description": "Every holder's word that a person ended a consent a holder carries out by hand.",
         "properties": {
           "erased": {
             "title": "Erased",
@@ -20226,7 +20222,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased. Nobody is mailed, save every\nadministrator where the registration's answers end a consent the person gave before.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and only the administrators\nare mailed, where its answers end a consent given before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {

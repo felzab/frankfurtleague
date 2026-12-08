@@ -128,10 +128,7 @@ class TestTheErasureRunsWhole:
     """The person's whole data on one pass, with no precondition about their state."""
 
     async def test_the_persons_own_route_leaves_the_same_database(self, mongo_replica_set_url: str):
-        """Fails where the two routes ever run different scopes or steps; the log's one row, who acted, is all that differs.
-
-        The `withdrawal_notice` mails are left out, since an administrator erasing for somebody acts without one.
-        """
+        """Fails where the two routes run different scopes or steps, the logged actor and the own route's `withdrawal_notice` mails aside."""
 
         async def after(request: Callable[[AsyncClient], Awaitable[Response]]) -> Any:
             async with on_a_league(mongo_replica_set_url) as (database, client):

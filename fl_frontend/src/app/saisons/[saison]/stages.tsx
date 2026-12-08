@@ -33,7 +33,6 @@ type Saison = {
   /** Empty for a season not yet activated, whose draw is withheld. */
   spieltage: readonly FLSpielplanSpieltag[];
   teams: readonly FLSaisonTeamEntry[];
-  /** Whether its start has passed, until which the line counts down to it. */
   started: boolean;
 };
 
@@ -84,7 +83,6 @@ function teamsCard(saison: Saison): Omit<Card, "chip"> {
 
 type Opening = Extract<ComponentProps<typeof SaisonBody>["state"], { kind: "countdown" }>["opening"];
 
-/** The matchday's first match as the countdown names it; none while no match has a day. */
 function openingOf(spiele: readonly FLSpielJoined[], title: SaisonStage["title"]): Opening {
   const spiel = spiele.toSorted(byAnpfiff)[0];
   if (spiel === undefined || spiel.date === null) return undefined;

@@ -27,7 +27,6 @@ const BanForm = z.object({
 
 const LiftInput = z.object({ id: BanListDeleteBanListEntryParams.shape.ban_list_entry_id, ...PAGE_HOLDER });
 
-/** A passing dry run's answer: the ban is held back until the person confirms the very clubs it names. */
 function warnedOf(teams: readonly string[], confirmed: string | undefined): LaneAnswer {
   const confirm = teams.join(" ");
   if (teams.length === 0 || confirmed === confirm) return { ok: true, value: undefined };

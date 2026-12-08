@@ -243,8 +243,8 @@ async def admit(
     """Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
 
     `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
-    the registration and every other pending one of its address this season are erased. Nobody is mailed, save every
-    administrator where the registration's answers end a consent the person gave before.
+    the registration and every other pending one of its address this season are erased, and only the administrators
+    are mailed, where its answers end a consent given before.
     """
 
     async def admit_the_pupil(session: AsyncClientSession) -> None:
@@ -318,7 +318,6 @@ async def admit(
                 expected_version=None,
                 return_document=ReturnDocument.BEFORE,
             )
-            # Only the choices the admission moved: one the person set later on their own record stands.
             renewed: dict[FLEinwilligungChoice, Any] = {
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }

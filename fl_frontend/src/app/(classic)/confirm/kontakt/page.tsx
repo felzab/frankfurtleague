@@ -58,9 +58,7 @@ function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): 
     facts: standsFor(view),
     sentence: SERVER_COPY.paragraph(
       WORDS.opening.saisonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
-      WORDS.closedStored,
       view.row === "exited" ? WORDS.teamDeparted(team) : SERVER_COPY.refusalLine.saison_past,
-      WORDS.objectionEffect.saisonRow,
     ),
     more: WORDS.more,
     run: objectKontakt,
@@ -80,9 +78,7 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSaisonRow
-      ? SERVER_COPY.paragraph(WORDS.opening.saisonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.saisonRow)
-      : SERVER_COPY.paragraph(WORDS.opening.named(view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.bewerbung),
+    sentence: onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats) : WORDS.opening.named(view.saison_id, seats),
     more: WORDS.more,
     // Last, as on every confirmation: the day the answer waits for.
     sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
@@ -98,7 +94,6 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
       <ConfirmationFields
         einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
-        ageCheck={WORDS.ageCheck(view.minimum_age)}
         // The range the write judges, as the link's view serves it.
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}

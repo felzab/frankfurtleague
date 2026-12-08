@@ -1290,8 +1290,8 @@ const eslintConfig = defineConfig([
   // Bans rather than test sweeps: a comment naming a spelling is no literal, so prose never trips one.
   ...BAN_BLOCKS,
 
-  // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; a kept route answers
-  // a page's script, a service or a calendar app, serves a picture's bytes, or sends a GET on with one redirect.
+  // The one write path is a server action, whose builder runs its lane's guard; a kept route answers what no server
+  // action can.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,

@@ -71,8 +71,8 @@ function Tore({ score, part }: { score: Figures; part: "team1" | "team2" }) {
 }
 
 /**
- * A side as the centred look sets it: the club's logo over its name, and under it where the club stands. A struck name
- * that is a link takes the strike on the link itself, in the link's own colour and kept under its hover's underline.
+ * A struck name that is a link takes the strike on the link itself, in its own colour and kept under its hover's
+ * underline.
  */
 function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figures; part: "team1" | "team2"; struck: boolean }) {
   const style = head({ ...look(score, part), struck: struck && side.href === undefined });

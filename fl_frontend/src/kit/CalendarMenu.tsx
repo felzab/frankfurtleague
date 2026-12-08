@@ -9,7 +9,6 @@ import { appToast } from "./Toast";
 
 const WORDS = COPY.shared.calendar;
 
-/** A club's matches of one season as a calendar subscription. */
 export function CalendarMenu({ address }: { address: string }) {
   const copy = () => {
     void copyTextToClipboard(address).then((copied) => {

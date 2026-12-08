@@ -39,13 +39,12 @@ const EMPTY = { kind: "search", plural: ROUTES.adminMails.title } as const;
 
 const KINDS = Object.keys(MAIL_SAMPLES) as MailKind[];
 
-/** When the mail goes out, where its name does not say it, and to whom. */
 function lineOf(kind: MailKind): Copy {
   const { occasion, recipients } = wordsOf(kind);
   return COPY.shared.line([occasion, recipients]);
 }
 
-/** One spelling of what is searched and what is typed, a no-break space among them being a space. */
+/** NFKC, so a typed space finds a no-break one. */
 const plain = (text: string) => text.normalize("NFKC").toLocaleLowerCase(SITE_LOCALE);
 
 function kindsFound(q: string, role: Role["kind"] | null): readonly MailKind[] {

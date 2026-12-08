@@ -80,7 +80,7 @@ ADDRESS_CHANGE_VALID_HOURS: Final[FLAddressChangeValidHours] = 24
 type FLAddressChangeWaitingPeriodDays = Literal[7]
 ADDRESS_CHANGE_WAITING_PERIOD_DAYS: Final[FLAddressChangeWaitingPeriodDays] = 7
 
-# Published as schemas of their own, so a bound moved here alone fails the frontend's type check rather than the notice
+# Published as schemas of their own, so a bound moved here alone fails the frontend's type check rather than a mail
 # stating a figure the backend does not keep.
 ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays)
 
@@ -99,8 +99,7 @@ OWNER_WAIT_DAYS: Final[FLOwnerWaitDays] = 7
 GRANT_BOUNDS: Final = (FLGrantWaitHours, FLOwnerWaitDays)
 
 # How long an ended change's record is kept, holding no address, so each link answers what became of it.
-type FLAddressChangeRetentionDays = Literal[30]
-ADDRESS_CHANGE_RETENTION_DAYS: Final[FLAddressChangeRetentionDays] = 30
+ADDRESS_CHANGE_RETENTION_DAYS: Final = 30
 
 # How long a mailbox's document outlives the last press naming it: far past a transaction's life, the one thing it must
 # outlast, and a document gone costs the next press an insert, which conflicts as the update does.
@@ -109,7 +108,7 @@ MAILBOX_ANCHOR_RETENTION_HOURS: Final[FLMailboxAnchorRetentionHours] = 1
 MAILBOX_ANCHOR_RETENTION_SECONDS: Final = MAILBOX_ANCHOR_RETENTION_HOURS * 60 * 60
 
 # Published as schemas of their own: the privacy notice states each, and the frontend checks its constants against them.
-RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLAddressChangeRetentionDays, FLMailboxAnchorRetentionHours)
+RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLMailboxAnchorRetentionHours)
 
 # A row stores the deadline it was given, so raising this moves no request already sent.
 SPIELBESTAETIGUNG_DEADLINE_DAYS: Final = 7

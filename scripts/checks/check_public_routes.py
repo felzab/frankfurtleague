@@ -109,8 +109,8 @@ UNMETERED: Final[tuple[Unmetered, ...]] = (
     ),
     Unmetered(
         "/photos/[id]",
-        "one picture, a GET a page sends once for each picture it shows, up to 30 of a match at once, so a zone would leave "
-        "a page's own pictures out; each costs one backend read of one document",
+        "one picture, a GET a page sends once for each picture it shows, so a zone would leave a page's own "
+        "pictures out; each costs one backend read of one document",
     ),
 )
 

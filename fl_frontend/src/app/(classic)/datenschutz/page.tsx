@@ -1,7 +1,5 @@
-import { ADDRESS_CHANGE_VALID_HOURS } from "@/core/addressChange";
 import {
   ACTION_LOG_RETENTION_YEARS,
-  ADDRESS_CHANGE_RETENTION_DAYS,
   BAN_DURATION_SAISONS,
   CONFIRMATION_DEADLINE_DAYS,
   MAILBOX_ANCHOR_RETENTION_HOURS,
@@ -75,12 +73,10 @@ export default function PrivacyNoticePage() {
                       ? row.period
                       : row.period({
                           confirmationDays: CONFIRMATION_DEADLINE_DAYS,
-                          addressChangeLinkHours: ADDRESS_CHANGE_VALID_HOURS,
                           codeMinutes: CODE_VALIDITY_MINUTES,
                           hashHours: MAILBOX_ANCHOR_RETENTION_HOURS satisfies typeof CODE_MAIL_WINDOW_HOURS,
                           sessionDays: SESSION_EXPIRES_IN_DAYS,
                           banSaisons: BAN_DURATION_SAISONS,
-                          addressChangeRetentionDays: ADDRESS_CHANGE_RETENTION_DAYS,
                           actionLogYears: ACTION_LOG_RETENTION_YEARS,
                           outboxRetentionDays: OUTBOX_RETENTION_DAYS,
                         }),

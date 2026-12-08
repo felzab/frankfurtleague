@@ -883,8 +883,6 @@ export const FLAddressChangePreviousState = {
   waiting_period: "waiting_period",
 } as const;
 
-export type FLAddressChangeRetentionDays = 30;
-
 /**
  * One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.
  */
@@ -2678,7 +2676,7 @@ export const FLWithdrawalNoticeChoice = {
 } as const;
 
 /**
- * Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent.
+ * Every holder's word that a person ended a consent a holder carries out by hand.
  */
 export interface FLWithdrawalNoticeData {
   erased: boolean;

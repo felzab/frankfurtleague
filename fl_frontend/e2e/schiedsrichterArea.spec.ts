@@ -31,10 +31,7 @@ function gameRow(page: Page, game: string): Locator {
     .getByRole("link", { name: new RegExp(game.replace(" vs. ", ".*")) });
 }
 
-/**
- * Picks a pupil from a row's player list, as a person opens it from the keyboard, and returns the pick's words, which the
- * field shows once chosen. `Anonym`, a card's first entry, is no pupil.
- */
+/** Picks the first pupil of a row's player list, never „Anonym“, and returns the words the field then shows. */
 async function pickPupil(page: Page, row: Locator): Promise<string> {
   await row.getByRole("combobox", { name: "Spieler" }).click();
   await page.keyboard.press("ArrowDown");

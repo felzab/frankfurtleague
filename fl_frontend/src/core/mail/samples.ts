@@ -14,7 +14,7 @@ import type { DataPerKind, mailFor } from "./mailKinds";
 
 type MailGroup = "saisonsAndSpiele" | "bewerbungen" | "teams" | "accessAndPrivacy";
 
-/** What a sample is built with beside its facts, all but the origin, which the page showing it serves from. */
+/** The page showing a sample gives its own origin. */
 type SampleHandout = Omit<Parameters<typeof mailFor>[2], "origin">;
 
 interface MailCase<A extends keyof DataPerKind> extends SampleHandout {

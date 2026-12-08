@@ -28,13 +28,11 @@ export type Stage = {
 const line = tv({
   extend: checkpoint,
   slots: {
-    // Every track shrinks to its room, so no card is wider than its side of the line.
     list: "max-w-160 lg:mx-auto lg:w-full lg:max-w-5xl",
     stage:
       "group/stage grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 pb-2 last:pb-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-6 lg:pb-3",
     // The point stands in the middle of a closed stage's 40-px row, and the line runs from under it to the next point.
     line: "relative pt-2 before:top-8 before:-bottom-4 before:left-[calc(50%-1px)] group-last/stage:before:hidden lg:col-start-2 lg:row-start-1 lg:before:-bottom-5",
-    // The list's order is the reading order.
     body: "grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-start-3 lg:row-start-1 lg:group-odd/stage:col-start-1",
     dot: "size-2 rounded-full bg-bg",
     foot: "flex flex-wrap gap-2 border-t border-border px-4 py-3 first:border-t-0",
@@ -42,7 +40,7 @@ const line = tv({
   variants: {
     state: {
       done: { point: "text-brand", line: "before:border-solid before:border-brand" },
-      // A 4-px halo around the point, behind it and, the line's box isolated, above the page.
+      // Isolated, so the halo behind the point still stands above the page.
       now: {
         point: "bg-brand before:absolute before:-inset-1.5 before:-z-10 before:rounded-full before:bg-brand/28",
         line: "isolate",

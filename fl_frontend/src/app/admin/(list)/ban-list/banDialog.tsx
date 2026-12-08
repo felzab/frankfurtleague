@@ -11,7 +11,6 @@ import type { DialogAct } from "@/kit/dialogAct";
 
 const WORDS = ADMIN_COPY.banList;
 
-/** The dialog entering a ban, for the administrator its page was drawn for, opening on `address` where one is known. */
 export const banDialog = (holder: string, address?: string) =>
   ({
     title: COPY.shared.withObject(COPY.shared.ban, "enter"),

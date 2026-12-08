@@ -1,7 +1,6 @@
 import { cache } from "react";
 
 import { boxRulesOf } from "@/core/action";
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
 import { frontend_config } from "@/core/config";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
@@ -19,7 +18,6 @@ import { endOf, readInvitation } from "./invitation";
 import { RegistrierungFields } from "./RegistrierungFields";
 import { submitRegistrierung } from "./submitRegistrierung";
 
-import type { EinwilligungLine as Line } from "@/core/einwilligungWordings";
 import type { MailedState } from "@/kit/MailedPage";
 import type { Metadata } from "next";
 
@@ -34,10 +32,7 @@ const SUBMIT = COPY.shared.withObject(COPY.page.registrierung, "submit");
 /** The notice's id, which describes the send: the page holds one form. */
 const NOTICE_ID = "registrierung-notice";
 
-const LINES: { objection: Line; notice: Line } = {
-  objection: WORDS.objection({ href: KONTAKT_MAILTO, label: KONTAKT_EMAIL }),
-  notice: PUBLIC_COPY.registrierung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice }),
-};
+const NOTICE = PUBLIC_COPY.registrierung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice });
 
 /** A team's link is opened by every pupil of the class, so the page has no state of having been answered. */
 export default function RegistrierungPage() {
@@ -75,15 +70,10 @@ const readState = cache(async (): Promise<MailedState> => {
     note: (
       <EinwilligungLine
         id={NOTICE_ID}
-        line={LINES.notice}
+        line={NOTICE}
       />
     ),
     describedBy: NOTICE_ID,
-    children: (
-      <RegistrierungFields
-        stufen={orderStufen(view.allowed_stufen)}
-        objection={LINES.objection}
-      />
-    ),
+    children: <RegistrierungFields stufen={orderStufen(view.allowed_stufen)} />,
   };
 });

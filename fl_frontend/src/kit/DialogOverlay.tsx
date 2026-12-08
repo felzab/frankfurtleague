@@ -33,7 +33,6 @@ const dialogBox = tv({
     width: {
       question: { window: "p-4", box: centredBox({ class: "max-w-question" }) },
       form: { window: "p-4", box: centredBox({ class: "max-w-dialog" }) },
-      // The whole screen, its content drawing its own ground: the picture viewer's.
       screen: { window: "grid-cols-1 grid-rows-1", box: "size-full min-h-0" },
     },
   },
