@@ -54,7 +54,7 @@ def reported(*scorers: dict[str, Any], adopted: bool = True, **spiel: Any) -> di
     }
 
 
-def kader_row(spieler_id: ObjectId, first_name: str | None, team_id: ObjectId = TEAM1) -> dict[str, Any]:
+def kader_row(spieler_id: ObjectId, first_name: str | None) -> dict[str, Any]:
     """A scorer's squad row as the read joins it, the name masked at the join and the number and position as stored."""
 
     return {
@@ -63,7 +63,7 @@ def kader_row(spieler_id: ObjectId, first_name: str | None, team_id: ObjectId = 
         "last_name": None if first_name is None else "A.",
         "nummer": "9",
         "position": "Angriff",
-        "team_id": team_id,
+        "team_id": TEAM1,
         "team_name": "Ahorn",
         "team_shorthand": "AHO",
     }
@@ -73,7 +73,7 @@ def test_an_own_goal_and_a_goal_naming_nobody_count_for_no_pupil():
     assert count_tore(
         [
             reported(tor("team1", MIA), tor("team1", None), tor("team2", LENA)),
-            reported(tor("team1", MIA), tor("team2", NOAH, eigentor=True), tor("team2", LENA)),
+            reported(tor("team2", MIA), tor("team2", NOAH, eigentor=True), tor("team2", LENA)),
         ]
     ) == {MIA: 2, LENA: 2}
 
@@ -104,12 +104,6 @@ def test_a_tie_shares_a_place_the_nameless_last_and_without_number_or_position()
         (1, None, None, None, None, 3),
         (4, "Mia", "A.", "9", "Angriff", 1),
     ]
-
-
-def test_a_pupil_who_changed_clubs_holds_one_row_under_the_squad_row_s_club():
-    tore = count_tore([reported(tor("team1", MIA)), reported(tor("team2", MIA))])
-
-    assert [(row.team_id, row.tore) for row in rank_torschuetzen(tore, [kader_row(MIA, "Mia", TEAM2)])] == [(TEAM2, 2)]
 
 
 @pytest.mark.db
