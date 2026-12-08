@@ -1018,12 +1018,13 @@ export const SERVER_COPY = catalogue({
       },
       published: {
         heading: "Was wir veröffentlichen",
-        record: "Auf der Website stehen Kader, Aufstellungen, Tore, Karten und freie Texte zu Teams und Spielen.",
+        record:
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
         organisers:
-          "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie behalten.",
+          "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
       },
       recipients: {
         heading: "Empfänger",
