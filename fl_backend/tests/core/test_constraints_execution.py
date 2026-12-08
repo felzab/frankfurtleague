@@ -26,6 +26,7 @@ from tests.documents import (
     kontaktperson_document,
     new_schule_document,
     outbox_document,
+    picture_document,
     registrierung_document,
     saison_document,
     saison_spieler_document,
@@ -271,6 +272,8 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
         outbox_document("ban/1", to="gesperrt@example.invalid", now=MAIL_NOW),
         outbox_document("ban/1", to="gesperrt@example.invalid", now=MAIL_NOW),
     ),
+    # Two photos of one pupil holding different bytes: the index refuses on the owner alone.
+    "uniq_picture_owner_id": (picture_document("spieler", SPIELER_OID), picture_document("spieler", SPIELER_OID, image=b"another")),
     # Two seasons, each `active`: a second row in any other status would pass while the filter matched nothing.
     "uniq_saison_active": (
         valid_documents()[Collection.SAISONS],

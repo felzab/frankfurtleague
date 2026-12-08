@@ -60,6 +60,8 @@ OutboxCollection = Annotated[AsyncCollection, Depends(collection_dependency(Coll
 
 MailboxAnchorsCollection = Annotated[AsyncCollection, Depends(collection_dependency(Collection.MAILBOX_ANCHORS))]
 
+PicturesCollection = Annotated[AsyncCollection, Depends(collection_dependency(Collection.PICTURES))]
+
 # The same collections typed for reading alone, for an operation the contract marks as writing nothing. The same
 # dependency as the writable alias, so an override and FastAPI's per-request cache both still key on it.
 SpieleReadCollection = Annotated[ReadCollection, Depends(collection_dependency(Collection.SPIELE))]
@@ -103,6 +105,8 @@ AddressChangeReadCollection = Annotated[ReadCollection, Depends(collection_depen
 
 
 OutboxReadCollection = Annotated[ReadCollection, Depends(collection_dependency(Collection.OUTBOX))]
+
+PicturesReadCollection = Annotated[ReadCollection, Depends(collection_dependency(Collection.PICTURES))]
 
 # Ended when the handler returns, before the response is sent (FastAPI's `scope="function"`), so no session outlives
 # the reads it served. Cached per request as every dependency is: an admin view shares its guard's, one after the other.

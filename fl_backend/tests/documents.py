@@ -311,6 +311,30 @@ def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Se
     )
 
 
+def picture_document(kind: str, owner_id: Any, *, saison_id: str | None = None, **fields: Any) -> dict[str, Any]:
+    """One shown picture as its upload stores it, a match picture given its season's id, its bytes no real JPEG's."""
+
+    return read_back_document(
+        Collection.PICTURES,
+        {
+            "_id": ObjectId(),
+            "kind": kind,
+            "owner_id": owner_id,
+            "saison_id": saison_id,
+            "image": b"image",
+            "preview": None if saison_id is None else b"preview",
+            "report": None,
+            **fields,
+        },
+    )
+
+
+def report_document(**fields: Any) -> dict[str, Any]:
+    """A picture's open report, which hides the picture while it stands."""
+
+    return {"reason": "other", "note": None, "email": None, "received_at": datetime(2026, 3, 15, 20, tzinfo=UTC), **fields}
+
+
 def kontakt_answer_document(seat: str, *, reason: str | None, at: str = "2026-04-01", **fields: Any) -> dict[str, Any]:
     """A seat's decline as its link stores it, proposing another date."""
 
