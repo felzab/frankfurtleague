@@ -314,7 +314,6 @@ export const SERVER_COPY = catalogue({
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
-      answerMissing: (team: Words) => `Die Antwort von ${textOf(team)} fehlt noch.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Any seat of the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
@@ -415,7 +414,6 @@ export const SERVER_COPY = catalogue({
       },
       reminder: {
         subject: (saison: string) => `Erinnerung: Eintrag für die ${COPY.shared.saisonName(saison)}`,
-        missing: "Deine Antwort fehlt noch.",
       },
       zusage: {
         subject: (saison: string) => `${MAIL_NAME.zusage} für die ${COPY.shared.saisonName(saison)}`,
@@ -429,8 +427,6 @@ export const SERVER_COPY = catalogue({
         lead: (team: string, saison: string) =>
           ["Danke für die Bewerbung von ", { strong: team }, ` für die ${COPY.shared.saisonNameBound(saison)}.`] as const,
         decision: "In dieser Saison können wir das Team nicht aufnehmen.",
-        /** After `decision`: the decline stands as the application's deletion notice, so no second mail follows. */
-        deletion: (days: number) => `Die Bewerbung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
       },
       erasure: {
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
@@ -438,8 +434,6 @@ export const SERVER_COPY = catalogue({
       objection: {
         subject: (saison: string) => `${MAIL_NAME.objection}: ${COPY.shared.saisonName(saison)}`,
         lead: (seat: string) => ["Die Kontaktperson als ", { strong: seat }, " hat dem Eintrag widersprochen."] as const,
-        // No pronoun: „Diese Angaben“ reads correctly for every seat.
-        removed: "Diese Angaben haben wir aus der Bewerbung entfernt.",
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,
@@ -470,10 +464,7 @@ export const SERVER_COPY = catalogue({
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
     },
 
-    /**
-     * The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`, and its
-     * consequence the deletion box's own sentence, `ACCOUNT_COPY.erasure.description`.
-     */
+    /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
     erasureLink: {
       lead: "Du hast angefordert, dein Konto zu löschen.",
     },
@@ -504,18 +495,12 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    /**
-     * A ban's notice, the one record its reader ever gets: Art. 14 asks the rights here, the transparency guidelines
-     * what would surprise the reader, and the shell's objection closes it.
-     */
+    /** A ban's notice, the one record its reader ever gets, which the shell's objection closes. */
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
-      afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
-      rights: (address: string) =>
-        ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
     /** The notice to every holder and the person named, by what changed. */
@@ -566,8 +551,7 @@ export const SERVER_COPY = catalogue({
 
     /**
      * Every holder's word that a person ended a consent a holder carries out by hand, or erased their account holding
-     * one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its
-     * club and season.
+     * one.
      */
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
@@ -610,14 +594,13 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
-     * or an application's that did not come about, to each seat that confirmed.
+     * The one notice of a deletion: an account's, which reads the deletion box's own sentence, or an application's that
+     * did not come about, to each seat that confirmed.
      */
     deletion: {
       bewerbung: {
         // True of a lapse and of an application undecided at its season's end alike.
         lead: (saison: string) => `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} kam nicht zustande.`,
-        deleted: "Wir haben sie mit allen Angaben gelöscht.",
       },
     },
 
@@ -629,7 +612,6 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
-      key: "Wer den Link hat, kann sich für dein Team registrieren.",
       admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
     },
 
@@ -652,8 +634,6 @@ export const SERVER_COPY = catalogue({
         /** In `askTeam`'s place where the team answered that the address is another person's. */
         otherPerson: "Unter dieser Adresse steht schon eine andere Person.",
         registerAgain: "Registriere dich mit deiner eigenen Adresse neu.",
-        /** The decline stands as the registration's deletion notice, as an application's does. */
-        deletion: (days: number) => `Die Registrierung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
       },
     },
   },

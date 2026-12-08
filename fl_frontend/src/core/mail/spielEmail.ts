@@ -106,7 +106,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
     ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
-      ? [WORDS.reminderSubject(day), [WORDS.answerMissing({ record: team }), ask]]
+      ? [WORDS.reminderSubject(day), [ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
 
   return {
