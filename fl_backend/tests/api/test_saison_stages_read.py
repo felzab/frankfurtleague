@@ -187,4 +187,4 @@ def test_a_drawn_planned_saison_answers_as_an_undrawn_one():
     )
 
     assert drawn == undrawn
-    assert (drawn.spieltage, drawn.phases) == ([], ["gruppenphase", "viertelfinale", "halbfinale", "finale"])
+    assert drawn.spieltage == []

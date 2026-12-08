@@ -507,17 +507,15 @@ class FLStageNow(BaseReadModel):
 
 
 class FLSaisonStagesResponse(BaseReadModel):
-    """One season as its stages, with no match.
+    """One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
 
-    Until its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what
-    its rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.
+    `now` is null once nothing is left to play, and `podium` until all four places are in.
     """
 
     bewerbung: FLStagesBewerbung | None
     drawn_on: CustomDateString | None
     registrierung_ends_on: CustomDateString | None
     starts_at: datetime
-    phases: list[FLSaisonPhase]
     spieltage: list[FLStagesSpieltag]
     now: FLStageNow | None
     podium: FLPodium | None

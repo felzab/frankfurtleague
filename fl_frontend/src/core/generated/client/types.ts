@@ -4006,16 +4006,14 @@ export interface FLStagesSpieltag {
 }
 
 /**
- * One season as its stages, with no match.
+ * One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
  *
- * Until its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what
- * its rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.
+ * `now` is null once nothing is left to play, and `podium` until all four places are in.
  */
 export interface FLSaisonStagesResponse {
   bewerbung: FLStagesBewerbung | null;
   drawn_on: string | null;
   now: FLStageNow | null;
-  phases: FLSaisonPhase[];
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
   registrierung_ends_on: string | null;
   spieltage: FLStagesSpieltag[];

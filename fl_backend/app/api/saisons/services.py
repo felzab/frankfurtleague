@@ -211,7 +211,6 @@ def compose_stages(
         drawn_on=None if withheld or saison.spielplan is None else saison.spielplan.generated_at,
         registrierung_ends_on=None if saison.registrierung is None else saison.registrierung.end,
         starts_at=saison_start(saison.start_date),
-        phases=[entry.phase for entry in schedule_for(saison.rules)],
         spieltage=[
             FLStagesSpieltag(
                 id=spieltag.id,

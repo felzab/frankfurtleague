@@ -21,14 +21,13 @@ const periodOf = (dates: { start: string | null; end: string | null } | null): {
   return { detail: { record: formatPeriod(dayOf(dates.start), dayOf(dates.end)) } };
 };
 
-/** A season's line as its read gives it; a season holding no matchday yet shows the phases its rules play. */
+/** A season's line as its read gives it; a season holding no matchday yet shows its two rounds. */
 export function stagesOf({
   bewerbung,
   drawn_on: drawnOn,
   registrierung_ends_on: registrierungEndsOn,
   starts_at: startsAt,
   now,
-  phases,
   spieltage,
 }: FLSaisonStagesResponse): SaisonStage[] {
   // A stage marked now outside its own dates carries no chip, since it neither runs nor is merely planned.
@@ -45,11 +44,9 @@ export function stagesOf({
   };
   const nameOf = spieltagNamer(spieltage);
   const rounds = [
-    ...(phases.includes("gruppenphase")
-      ? [{ id: "gruppenphase", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } }]
-      : []),
-    ...(phases.some((phase) => phase !== "gruppenphase") ? [{ id: "ko-runde", title: COPY.shared.kORunde }] : []),
-  ];
+    { id: "gruppenphase", state: "coming", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } },
+    { id: "ko-runde", state: "coming", title: COPY.shared.kORunde },
+  ] as const;
 
   return [
     ...EARLY.map((id, place) => {
@@ -64,7 +61,7 @@ export function stagesOf({
       ...periodOf(spieltag),
       spieltag,
     })),
-    ...(spieltage.length > 0 ? [] : rounds.map((round) => ({ ...round, state: now === null ? ("done" as const) : ("coming" as const) }))),
+    ...(spieltage.length > 0 ? [] : rounds),
   ];
 }
 

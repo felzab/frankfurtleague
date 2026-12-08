@@ -8988,7 +8988,7 @@
         "type": "object"
       },
       "FLSaisonStagesResponse": {
-        "description": "One season as its stages, with no match.\n\nUntil its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what\nits rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.",
+        "description": "One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.\n\n`now` is null once nothing is left to play, and `podium` until all four places are in.",
         "properties": {
           "bewerbung": {
             "anyOf": [
@@ -9021,13 +9021,6 @@
                 "type": "null"
               }
             ]
-          },
-          "phases": {
-            "items": {
-              "$ref": "#/components/schemas/FLSaisonPhase"
-            },
-            "title": "Phases",
-            "type": "array"
           },
           "podium": {
             "anyOf": [
@@ -9114,7 +9107,6 @@
           "drawn_on",
           "registrierung_ends_on",
           "starts_at",
-          "phases",
           "spieltage",
           "now",
           "podium"
