@@ -111,11 +111,10 @@ describe("the entry marked as the current page", () => {
 // A match and the Spielsuche lie under the season's own address, so an entry for that address takes their mark and
 // their season switch from the Spielplan, and every page still renders.
 describe("a page of the Spielplan's, in a menu that also holds the season's own address", () => {
-  const overviewOf = (saison: string) => `/saisons/${saison}` as const;
   const groups: RailGroup[] = [
     {
       entries: [
-        { id: "overview", label: COPY.shared.overview, href: overviewOf("2027"), icon: "overview" },
+        { id: "overview", label: COPY.shared.overview, href: ROUTES.saison.path("2027"), icon: "overview" },
         { id: "spielplan", label: ROUTES.spielplan.title, saison: "spielplan", icon: "spielplan" },
       ],
     },
@@ -153,8 +152,8 @@ describe("a page of the Spielplan's, in a menu that also holds the season's own 
         path: ROUTES.spiel.path("2027", "s1"),
         params: { saison: "2027", spiel: "s1" },
         to: "2026",
-        home: overviewOf,
-        pages: [overviewOf, ROUTES.spielplan.path],
+        home: ROUTES.saison.path,
+        pages: [ROUTES.saison.path, ROUTES.spielplan.path],
       }),
     ).toBe(ROUTES.spielplan.path("2026"));
   });

@@ -61,6 +61,7 @@ const MAIL_NAME = {
   reinstated: "Findet statt",
   unbooked: "Nicht mehr eingeteilt",
   objection: "Widerspruch zum Eintrag",
+  zusage: "Zusage",
   absage: "Absage",
   departed: "Ausgeschieden",
   passkeyAdded: "Passkey eingerichtet",
@@ -427,7 +428,7 @@ export const SERVER_COPY = catalogue({
         missing: "Deine Antwort fehlt noch.",
       },
       zusage: {
-        subject: (saison: string) => `${ADMIN_COPY.overview.zusage} für die ${COPY.shared.saisonName(saison)}`,
+        subject: (saison: string) => `${MAIL_NAME.zusage} für die ${COPY.shared.saisonName(saison)}`,
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
@@ -649,7 +650,7 @@ export const SERVER_COPY = catalogue({
   /** The administration's pages on the mails the site sends: the list's and a mail's own. */
   adminMails: {
     occasion: "Anlass",
-    recipients: "An",
+    recipients: "Empfänger",
     subject: "Betreff",
     case: "Fall",
     preview: "Vorschau",
@@ -724,7 +725,7 @@ export const SERVER_COPY = catalogue({
         recipients: "An die Ansprechperson der Bewerbung",
       },
       bewerbung_zusage: {
-        name: ADMIN_COPY.overview.zusage,
+        name: MAIL_NAME.zusage,
         occasion: "Die Verwaltung nimmt eine Bewerbung an",
         recipients: MAIL_RECIPIENTS.bewerbungSeats,
       },
@@ -961,7 +962,7 @@ export const SERVER_COPY = catalogue({
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Videos, Interviews und dein eigenes Foto zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Fotos von den Spielen zeigen wir auf der Website. Meldest du eins, nehmen wir es sofort herunter.",
+          "Dein eigenes Foto zeigen wir nur mit deinem Einverständnis und nur auf der Website. Videos und Interviews zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Fotos von den Spielen zeigen wir auf der Website. Meldest du eins, nehmen wir es sofort herunter.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",

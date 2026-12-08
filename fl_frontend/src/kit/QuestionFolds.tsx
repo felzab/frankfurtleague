@@ -19,7 +19,7 @@ export function QuestionFolds({ items }: { items: ReadonlyArray<Question> }) {
           title={question}
           level={3}>
           {/* The padding is the paragraph's, since a folded body still draws its own. */}
-          <p className="p-4 text-sm">
+          <p className="max-w-measure p-4 text-sm">
             {answer.map((part) =>
               typeof part === "string" ? (
                 part

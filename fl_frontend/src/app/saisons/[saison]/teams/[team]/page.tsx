@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { calendarAddress } from "@/features/calendar/address";
 import { getTeamPage } from "@/features/saisons/queries";
-import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
@@ -32,7 +32,7 @@ const kaderEmpty = (kind: "none" | "unrecorded"): EmptyStateProps => ({ kind, pl
 /** The club the address names, or `null` for a malformed id, a season the public may not read, or no such club in it. */
 async function findPage(params: Props["params"]): Promise<FLTeamPageResponse | null> {
   const team = await objectIdParamOf(params, "team");
-  const saison = await publicSaisonOf(params);
+  const saison = await listedSaisonOf(params);
   return team === null || saison === null ? null : getTeamPage(saison, team);
 }
 

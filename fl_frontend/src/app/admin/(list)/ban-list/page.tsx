@@ -84,15 +84,13 @@ export default function BanListPage() {
         consequence: WORDS.consequence,
         facts: [{ label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) }],
         touch: { holder: address },
-        children: (
-          <>
-            <BanFields />
-            <MailRow
-              kind="ban"
-              case="default"
-            />
-          </>
+        mail: (
+          <MailRow
+            kind="ban"
+            case="default"
+          />
         ),
+        children: <BanFields />,
       }))}
       list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: bans }}
     />

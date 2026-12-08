@@ -2,7 +2,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTorschuetzen } from "@/features/saisons/queries";
-import { isPastPublicSaison, publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielerName } from "@/features/spieler/spielerName";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
@@ -17,7 +17,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/torschuetzen">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.torschuetzen, ROUTES.torschuetzen.path(saison), { description: SERVER_COPY.description.torschuetzen(saison) }),
   );
 }
@@ -42,7 +42,7 @@ const rowOf = (saison: string, pupil: FLTorschuetze): TorschuetzenRow => ({
 });
 
 async function readTorschuetzen(params: Props["params"]) {
-  const saison = await resolvePublicSaisonParam(params);
+  const saison = await resolveListedSaisonParam(params);
   // A listed season the read answers with `null` is still to come, so it holds no goal yet.
   const torschuetzen = (await getTorschuetzen(saison))?.torschuetzen ?? [];
   if (torschuetzen.length > 0) return <TorschuetzenTable rows={torschuetzen.map((pupil) => rowOf(saison, pupil))} />;

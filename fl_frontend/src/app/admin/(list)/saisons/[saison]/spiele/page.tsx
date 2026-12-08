@@ -6,7 +6,7 @@ import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { adminSpielChipOf, spielRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
-import { spieltagNamer } from "@/features/spieltage/spieltagLabel";
+import { spieltagNamer, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
 import { ListPage } from "@/kit/ListPage";
@@ -54,7 +54,6 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
   if (spielplan === null) notFound();
   const { spieltage, current_spieltag_id: current } = spielplan;
   const nameOf = spieltagNamer(spieltage);
-  const keyOf = (spieltag: (typeof spieltage)[number]) => `${spieltag.saison_phase}-${String(spieltag.position)}`;
   const opening = spieltage.find((spieltag) => spieltag.id === current);
   return {
     tabs:
@@ -62,9 +61,9 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
         ? null
         : {
             label: COPY.spielplan.spieltage,
-            selectedKey: chosenTab(await searchParams, spieltage.map(keyOf), keyOf(opening)),
+            selectedKey: chosenTab(await searchParams, spieltage.map(spieltagTab), spieltagTab(opening)),
             tabs: spieltage.map((spieltag) => ({
-              id: keyOf(spieltag),
+              id: spieltagTab(spieltag),
               label: nameOf(spieltag),
               panel: (
                 <>

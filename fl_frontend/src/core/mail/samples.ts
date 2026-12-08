@@ -277,12 +277,12 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   },
   passkey_added: {
     group: "accessAndPrivacy",
-    roles: EVERY_ROLE,
+    roles: ["administration"],
     cases: [{ ...MAILED, key: "default", data: { kind: "passkey_added", instant: INSTANT } }],
   },
   passkey_erased: {
     group: "accessAndPrivacy",
-    roles: EVERY_ROLE,
+    roles: ["administration"],
     cases: [{ ...MAILED, key: "default", data: { kind: "passkey_erased", instant: INSTANT } }],
   },
   account_erasure: {

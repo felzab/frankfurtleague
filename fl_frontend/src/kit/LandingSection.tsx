@@ -11,7 +11,8 @@ import type { ReactNode } from "react";
 
 const section = tv({
   slots: {
-    root: "grid min-w-0 gap-6",
+    // A link to the section stops a gap under the frame's header rather than against it.
+    root: "grid min-w-0 scroll-mt-6 gap-6",
     head: "grid max-w-measure justify-items-start gap-2",
     eyebrow: smallCaps(),
     // A classic page's title at a card's rung, one step under the page's.

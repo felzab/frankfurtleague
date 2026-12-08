@@ -42,7 +42,7 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, or the next planned one while none is active, for a link that cannot know which: a route
+   * The season the site is on, or the planned one while none is active, for a link that cannot know which: a route
    * handler sending the request on to that season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
@@ -103,10 +103,7 @@ export const ROUTES = {
     crawl: "noindex",
     place: { entry: "spielplan", pattern: "/saisons/[saison]/search", back: false },
   },
-  /**
-   * A club's matches in one season as a calendar app fetches them, a route handler's file and no page. Never
-   * `disallow`: Google Calendar obeys robots.txt and would refuse the subscription.
-   */
+  /** A club's matches of one season as a file; never `disallow`, since Google Calendar obeys robots.txt. */
   calendar: {
     path: (saison: string, team: string) => `/calendar/${saison}/${team}` as const,
     title: null,
@@ -407,7 +404,12 @@ export const ROUTES = {
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
   adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
   /** One kind of mail the site sends, named by the kind. */
-  adminMail: { path: (kind: string) => `/admin/mails/${kind}` as const, title: null, crawl: "disallow" },
+  adminMail: {
+    path: (kind: string) => `/admin/mails/${kind}` as const,
+    title: null,
+    crawl: "disallow",
+    place: { entry: "adminMails", pattern: "/admin/mails/[kind]" },
+  },
 } as const satisfies Record<string, RouteEntry>;
 
 /** A season's public pages in the order the rail lists them. */
@@ -456,7 +458,7 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies R
 export const JOIN_SECTION = "bewerbung";
 
 /** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
-export const QUESTIONS_SECTION = "fragen";
+export const QUESTIONS_SECTION = "questions";
 
 /**
  * The query parameter a mailed link carries its token in: the name each page a mail opens reads, and the one the proxy's

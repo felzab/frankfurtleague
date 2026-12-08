@@ -12,9 +12,9 @@ export function selectSaison<T extends { id: string; status: FLSaisonStatus }>(s
   return saisons.find((saison) => saison.status === "active") ?? saisons[0];
 }
 
-/** The season a public address naming none leads to: the active one, else the next planned one, the frame's last. */
+/** The season a public address naming none leads to: the active one, else the planned one. */
 export function standardSaisonOf({ saisons, active_saison_id: active }: FLSaisonFrameResponse): string | null {
-  return active ?? saisons.findLast((saison) => saison.status === "future")?.id ?? null;
+  return active ?? saisons.find((saison) => saison.status === "future")?.id ?? null;
 }
 
 /** Whether the public reads a season's clubs and matches, which a planned one withholds until its activation. */
@@ -31,14 +31,14 @@ export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
  * A public season page's `[saison]` segment, a planned season's included, or `null` for an unknown or malformed one,
  * judged against the frame's one read so no such segment reaches the backend or keys a cache entry of its own.
  */
-export async function publicSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
+export async function listedSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
   const { saison } = await paramsPromise;
   return (await getSaisonFrame()).saisons.some(({ id }) => id === saison) ? saison : null;
 }
 
 /** A public season page's `[saison]` segment, or not-found, for the page's body. */
-export async function resolvePublicSaisonParam(paramsPromise: Promise<{ saison: string }>): Promise<string> {
-  const saison = await publicSaisonOf(paramsPromise);
+export async function resolveListedSaisonParam(paramsPromise: Promise<{ saison: string }>): Promise<string> {
+  const saison = await listedSaisonOf(paramsPromise);
   if (saison === null) notFound();
 
   return saison;

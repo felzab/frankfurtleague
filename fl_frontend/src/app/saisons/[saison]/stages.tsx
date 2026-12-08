@@ -4,7 +4,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
 import { sonderereignisChipOf, spielRowOf, whenOf } from "@/features/spiele/blocks";
-import { byAnpfiff } from "@/features/spieltage/spieltagLabel";
+import { byAnpfiff, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { austrittChip } from "@/features/teams/team";
 import { CardActRow } from "@/kit/Card";
 import { TAB_PARAM } from "@/kit/filterValue";
@@ -32,7 +32,7 @@ type Saison = {
   stages: FLSaisonStagesResponse;
   /** Empty for a season not yet activated, whose draw is withheld. */
   spieltage: readonly FLSpielplanSpieltag[];
-  /** Empty as `spieltage` is. */
+  /** Empty for a season not yet activated, whose clubs are withheld. */
   teams: readonly FLSaisonTeamEntry[];
   /** Whether its start has passed, until which the first matchday counts down. */
   started: boolean;
@@ -79,6 +79,7 @@ function teamsCard(saison: Saison): Omit<Card, "chip"> {
           key={team.id}
           href={ROUTES.team.path(id, team.id)}
           name={{ record: team.name }}
+          plaque={{ record: team.shorthand }}
           {...(team.austritt_type === null ? {} : { chip: austrittChip(team.austritt_type) })}
         />
       )),
@@ -153,12 +154,10 @@ function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], s
   }
 
   const card = spieltagBody(spieltag, title, saison) ?? emptyCard(saison, COPY.page.spiele);
-  // The Spielplan's tabs name a matchday by its phase and its position.
-  const tab = `${spieltag.saison_phase}-${String(spieltag.position)}`;
   return {
     ...card,
     links: [
-      { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${tab}`, label: COPY.page.spielplan },
+      { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${spieltagTab(spieltag)}`, label: COPY.page.spielplan },
       spieltag.saison_phase === "gruppenphase" ? tabelle : kORunde,
     ],
   };

@@ -78,10 +78,6 @@ function storedRows<Row>(schema: z.ZodType<readonly Row[]>, rows: unknown, name:
   return [];
 }
 
-/** The places of the goals naming nobody. */
-const namelessOf = (goals: readonly { spieler_id: string | null }[]) =>
-  goals.flatMap((goal, place) => (goal.spieler_id === UNKNOWN_SPIELER ? [place] : []));
-
 /**
  * Every field the form did not change is sent as the form opened at it, since the write replaces the whole block; a
  * shoot-out typed before the goals moved off level is dropped, as the write would refuse it.
@@ -93,10 +89,6 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
 
   const sonderereignis = changes.sonderereignis === undefined ? Event.parse(shown.sonderereignis) : changes.sonderereignis;
   const tore = changes.scorers ?? storedRows(Tore, shown.scorers, "scorers", faults);
-  // Judged here and not by `Goal`, since only the stored report says how many goals may name nobody, as the write counts them.
-  for (const place of namelessOf(tore).slice(namelessOf(shown.scorers).length)) {
-    faults.push(fault(`changes.scorers.${place}.spieler_id`, "required"));
-  }
   const cardRows = changes.cards ?? storedRows(Cards, shown.cards, "cards", faults);
   const storedElfmeterschiessen = stored?.ergebnis_vorschlag.elfmeterschiessen ?? null;
   const elfmeterschiessen1 = changes.elfmeterschiessen1 === undefined ? (storedElfmeterschiessen?.team1 ?? null) : changes.elfmeterschiessen1;

@@ -110,13 +110,17 @@ export const actRow = tv({
     // Above a row's stretched link, so a press on an act does the act; beside the words from 32 rem, the least box that
     // holds a name and its chip beside the widest two acts.
     acts: "relative z-10 col-start-1 row-start-2 mt-2 flex items-center gap-2 @lg:col-start-2 @lg:row-start-1 @lg:ms-3 @lg:mt-0",
-    end: "col-start-2 row-span-2 row-start-1 ms-3 flex self-stretch @lg:col-start-3 @lg:row-span-1",
+    end: "col-start-2 row-start-1 ms-3 flex self-stretch @lg:col-start-3",
     line: "text-xs text-fg-muted",
   },
   variants: {
     opens: {
       true: { frame: "grid-cols-[minmax(0,1fr)_auto] @lg:grid-cols-[minmax(0,1fr)_auto_auto]" },
       false: { frame: "grid-cols-[minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)_auto]" },
+    },
+    // The second row is the acts' line: spanned without acts, it would take half the least height and lift the name.
+    withActs: {
+      true: { end: "row-span-2 @lg:row-span-1" },
     },
     // Side acts stand at the row's end beside the words at every width, as a chevron does, folding into one „⋯“ in a
     // narrow box.

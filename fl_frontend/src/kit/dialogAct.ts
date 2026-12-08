@@ -4,7 +4,7 @@ import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, Verb, Words } from "@/core/copy";
 import type { Route } from "next";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { ConfirmQuestion, Tone } from "./ConfirmDialog";
 import type { Fact } from "./Facts";
 
@@ -66,6 +66,8 @@ export type DialogAct<T extends Tone = Tone> = DialogRun & {
   consequence?: Copy;
   /** What that sentence rests on, under it, as a question's `facts`. */
   facts?: ReadonlyArray<Fact>;
+  /** The kit's `MailRow`, where the act mails, after the sentence and its facts. */
+  mail?: ReactElement;
   /** `danger` for an act taking a record out of something, as a danger box's question names its verb's tone. */
   tone?: T;
   /** Why the act cannot run on the record as it stands: its button answers a press with it, and the form sends nothing. */

@@ -117,15 +117,13 @@ export default function AddressChangesPage() {
         rules: boxRulesOf(startLostMailboxChange),
         consequence: SERVER_COPY.mail.addressChange.administrator.waits(ADDRESS_CHANGE_WAITING_PERIOD),
         touch: { holder },
-        children: (
-          <>
-            <StartFields running={changes.map(({ address }) => address)} />
-            <MailRow
-              kind="address_change_notice"
-              case="waiting_period"
-            />
-          </>
+        mail: (
+          <MailRow
+            kind="address_change_notice"
+            case="waiting_period"
+          />
         ),
+        children: <StartFields running={changes.map(({ address }) => address)} />,
       }))}
       list={{
         kind: "table",

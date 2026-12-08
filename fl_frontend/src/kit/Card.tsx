@@ -8,12 +8,14 @@ import { CutText } from "./CutText";
 import { HelpPopover } from "./HelpPopover";
 import { Link } from "./Link";
 import { RowEnd } from "./RowEnd";
+import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
 import type { ChipProps } from "./Chip";
+import type { Plaque } from "./TeamPlaque";
 
 type CardProps = {
   /** Catalogue text such as the kind of open work, or a record's own name, such as a club's. */
@@ -145,6 +147,8 @@ export type CardActRowProps = {
    */
   href?: Route;
   name: Words;
+  /** A club's, before its name. */
+  plaque?: Plaque;
   chip?: ChipProps;
   line?: Words;
   /** A second muted line, a fact of its own that stands at one place down the rows, such as whom a mail goes to. */
@@ -157,34 +161,44 @@ export type CardActRowProps = {
  * One record in a card's rows whose open work is done where it shows, its one or two acts beside the words on a wide
  * card and under them on a narrow one.
  */
-export function CardActRow({ href, name, chip, line, secondLine, acts }: CardActRowProps) {
-  const s = actRow({ opens: href !== undefined });
-  const words = nameWithChips({ card: true });
+export function CardActRow({ href, name, plaque, chip, line, secondLine, acts }: CardActRowProps) {
+  const s = actRow({ opens: href !== undefined, withActs: acts !== undefined });
+  const words = nameWithChips({ card: true, led: plaque !== undefined });
+  const head = (
+    <span className={words.line()}>
+      <span className={words.head()}>
+        <CutText
+          text={textOf(name)}
+          className={words.name()}>
+          {/* With no link the cut text draws the name's words itself. */}
+          {href === undefined ? undefined : (
+            <Link
+              href={href}
+              placement="row"
+              label={name}
+            />
+          )}
+        </CutText>
+      </span>
+      {chip !== undefined && (
+        <span className={words.chips()}>
+          <Chip {...chip} />
+        </span>
+      )}
+    </span>
+  );
   return (
     <div className={cardRow({ class: href === undefined ? undefined : cardHover() })}>
       <span className={s.frame()}>
         <span className={s.words()}>
-          <span className={words.line()}>
-            <span className={words.head()}>
-              <CutText
-                text={textOf(name)}
-                className={words.name()}>
-                {/* With no link the cut text draws the name's words itself. */}
-                {href === undefined ? undefined : (
-                  <Link
-                    href={href}
-                    placement="row"
-                    label={name}
-                  />
-                )}
-              </CutText>
+          {plaque === undefined ? (
+            head
+          ) : (
+            <span className="flex min-w-0 items-center gap-2">
+              <TeamPlaque plaque={plaque} />
+              {head}
             </span>
-            {chip !== undefined && (
-              <span className={words.chips()}>
-                <Chip {...chip} />
-              </span>
-            )}
-          </span>
+          )}
           {line !== undefined && <span className={s.line()}>{textOf(line)}</span>}
           {secondLine !== undefined && <span className={s.line()}>{textOf(secondLine)}</span>}
         </span>
