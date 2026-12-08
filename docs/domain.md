@@ -27,7 +27,8 @@ chose for itself.
 **What decides where a fact goes is whether it outlives a season.**
 
 - **Season-independent** — the club, the person, the venue and the referee (`teams`, `spieler`,
-  `spielorte`, `schiedsrichter`). Each document is the row as it stands today.
+  `spielorte`, `schiedsrichter`). Each document is the row as it stands today. A logo is the club's,
+  not a season's: one stands for every season, whichever season's contact seat uploaded it.
 - **Season-scoped** — the season itself (`saisons`), and the two junctions that make a club and a
   person season-scoped at all (`saison_teams`, `saison_spieler`). A club's group, its kit colour,
   the three people the league reaches it through and the name it played one season under are all
@@ -41,6 +42,7 @@ chose for itself.
   - one party's answer about one fixture's Ansetzung (`spielbestaetigungen`);
   - one fixture's report by its referee (`spielberichte`);
   - one club's line-up for one fixture (`aufstellungen`);
+  - one picture, a pupil's photo, a club's logo or one of a match (`pictures`);
   - one change of the address a person signs in on (`address_changes`);
   - one barred address (`ban_list`);
   - one address's access to the administration (`grants`);

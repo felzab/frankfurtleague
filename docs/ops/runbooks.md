@@ -35,6 +35,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                     |
 | [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
 | [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
+| [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)                                 | Whom a match picture may show, and how a reported or illegal picture goes |
 
 ---
 
@@ -406,11 +407,12 @@ Workspace, which a board member reads and which passes each message on to a memb
 association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
 ticket system: the mail thread is the record, and the action log records the writes you make rather
 than the request that asked for them. **Once its matter is closed, delete the thread from the
-league's mailbox by hand, and the matter's conversation on WhatsApp, Instagram or Threads where it
-has one**, as the published notice promises: no setting deletes the league's mail or its messages
-there. **Every other message the league exchanges, by mail or on WhatsApp, Instagram or Threads, one
-to one or in a WhatsApp group, is deleted the same way once its matter is closed**, by whoever holds
-it; an organiser deletes a WhatsApp chat's messages on their own phone.
+league's mailbox by hand, the copies passed on to a member of the association from that member's,
+and the matter's conversation on WhatsApp, Instagram or Threads where it has one**, as the published
+notice promises: no setting deletes the league's mail or its messages there. **Every other message
+the league exchanges, by mail or on WhatsApp, Instagram or Threads, one to one or in a WhatsApp
+group, is deleted the same way once its matter is closed**, by whoever holds it; an organiser
+deletes a WhatsApp chat's messages on their own phone.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -418,7 +420,11 @@ One person can hold several — a referee is a pupil, and a contact person can b
 Where each role's data is read:
 
 - **Pupil.**
-  - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row.
+  - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
+    section „Foto“ stands while the person has a photo of their own, on the website or not. The
+    answer includes that photo, whole at `/photos/{photo_id}?view=admin`.
+  - The match pictures they are recognisable in, on the pages of their team's matches. Nothing
+    stores who is in one.
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
@@ -456,6 +462,8 @@ Where each role's data is read:
     into the sign-in form until the retention index removes the row (§14).
   - A pending address change someone typed it into as the new address (`address_changes.email`),
     found as the holder of a pending new address below.
+  - An open report of a picture they gave it with, on that report's page under „Meldungen“
+    ([section 29](#29-match-pictures-and-taking-a-picture-down)).
 
 **Whatever the role, a pending change of their address and its owed notices are read apart.** The
 address tool, `/admin/address-changes`, lists every running change with its new address, a holder's
@@ -607,9 +615,9 @@ empties an unconfirmed one past its own day.
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
 the mail withdraws, and press „Eintragen“: „Namensnennung“ for the name a pupil's, a referee's or a
 registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent, and „Fotos und
-Videos“ for the media consent on every record. A mail withdrawing its consent without naming one
-ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp and take
-them out of the WhatsApp groups
+Videos“ for the media consent on every record, which also deletes a pupil's own photo. A mail
+withdrawing its consent without naming one ticks all three. Where „WhatsApp“ is ticked, also stop
+writing to the person on WhatsApp and take them out of the WhatsApp groups
 ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
 record the address holds, and where the page's question says that nothing of it is granted, tell the
 person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
@@ -628,12 +636,13 @@ says what to remove.
   withdraws for another person.
 - **A mail withdrawing on one record alone**, one season's seat say, is pointed to „Deine Einträge“,
   which withdraws record by record: the page withdraws on every record the address holds.
-- **A withdrawn name** leaves the public squad page and the fixture list at the next read; check the
-  squad page before you answer. Take a pupil's name off the league's Instagram by hand. An admission
-  carries a registration's withdrawal onto the pupil.
-- **A withdrawn media consent** stops what is published from then on; take down by hand any photo,
-  video or interview of the person already on the website or the league's Instagram, as the privacy
-  notice promises.
+- **A withdrawn name** leaves the public squad page and the fixture list at the next read, and a
+  pupil's own photo with it; check the squad page before you answer. Take the name off the league's
+  Instagram by hand. An admission carries a registration's withdrawal onto the pupil.
+- **A withdrawn media consent** deletes a pupil's own photo in the same step. Take down by hand, as
+  the privacy notice promises, every match picture the person is recognisable in, with „Foto
+  entfernen“ in the match's editor, and every photo, video or interview of them on the league's
+  Instagram.
 
 **A squad post on Instagram names whom the squad page names, for seasons from 2027 alone**, since
 the pupils of earlier seasons were asked for the website alone. A post showing a face beside a name
@@ -709,7 +718,8 @@ Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's
 which outlives the person and is matched to the request by it later. **Then stop writing to the
 person on WhatsApp, delete the league's chats with them, take them out of the WhatsApp groups**
 ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down their name on
-the league's Instagram and any photo, video or interview of them** there or on the website.
+the league's Instagram, any photo, video or interview of them there and every match picture of them
+on the website.** The erasure itself deletes a pupil's own photo.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -951,7 +961,7 @@ in the mail provider's console, the last one's record in the zone's DNS.
 2. Subscribe exactly six events — `email.delivered`, `email.bounced`, `email.complained`,
    `email.suppressed`, `email.failed` and `email.delivery_delayed` — and **neither `email.opened`
    nor `email.clicked`**, which the record says are not subscribed
-   ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
+   ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)).
 3. Copy the signing secret into the server's `secrets/resend_webhook_secret`, owned as §16 says.
    **It begins `whsec_` and must be pasted with that prefix**: the verifier accepts the value either
    way, and the boot check does not, deliberately — refusing at start beats answering 400 to every
@@ -978,8 +988,8 @@ delivery event after it**, while the messages before carry a delivered or refuse
 
 ## 13. After a restore from a snapshot
 
-**The published notice promises that nothing comes back from a backup without the person's erasure
-being run again** (`/datenschutz`), and this section is how that promise is kept
+**An erasure, a withdrawal and a picture's removal must hold after a restore too**, which brings
+back what each took, so each is run again as this section says
 ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)). A restore is
 contemplated for two things: a hand-run migration that succeeded against a mistyped path (§2), and a
 mistaken erasure, for which the snapshot window is the only route back. The steps, in the order they
@@ -998,8 +1008,8 @@ are done, each explained below:
    their order, as §2 runs them. Then start the services with `docker compose up -d --wait`, and run
    §2's read-back: exit 0.
 6. **List the `journal.act` lines between the two moments.**
-7. **Set each withdrawal again, then run each erasure again**, a former owner's only after §3's
-   recovery.
+7. **Delete each removed picture again, set each withdrawal again, then run each erasure again**, a
+   former owner's only after §3's recovery.
 8. **Re-enter the squad rows and registrations written since the snapshot.**
 9. **Re-run every grant and ban change made inside the window.**
 10. **Activate again each season whose activation the snapshot predates.**
@@ -1031,13 +1041,15 @@ which every administrator holds and which the owner's steps ask for anyway.
 **The action log cannot be the list, because the restore rolls it back too; the backend's
 `journal.act` lines are.** Everything written between the snapshot and the restore is gone, the
 log's own rows about it included. Every erasure a person or an administrator asked for left its
-lines in the backend's stream. So did every consent a person withdrew and every Widerspruch made
-through a seat's link or a referee's, whether its commit landed or lost its answer. A line names its
-act, and where its person stood by id, with no address or name:
+lines in the backend's stream. So did every consent a person withdrew, every Widerspruch made
+through a seat's link or a referee's, and every removal of a picture by an administrator, its pupil
+or a team's contact person, whether its commit landed or lost its answer. A line names its act,
+`erasure`, `withdrawal`, `objection` or `removal`, and where its person stood by id, with no address
+or name:
 
 - **`records`**, as `collection/id`. On an erasure's line, each record one address alone holds. On a
   withdrawal's or a Widerspruch's, the record the act landed on, which on a seat's row or an
-  application holds other people too.
+  application holds other people too. On a removal's, the picture.
 - **`seats`**: a withdrawal's or a Widerspruch's seats by name. An erasure's are
   `collection/id/seat`, its row holding other people, and a confirmed seat's carries that seat's
   `einwilligung.confirmed_at` as a fourth part.
@@ -1069,12 +1081,16 @@ Workspace's administrator for 25 more
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)), longer than a snapshot's
 about 8 days. Delete each from the mailbox again once the steps that read it are done (§5).
 
-**Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
-([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
-evidence having gone with the lost window:
+**Each removed picture is deleted again first, since the restored site shows it**, by a file run
+with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)): the `pictures` documents
+whose ids the `removal` lines name. An id the snapshot does not hold needs nothing.
+
+**Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`** too, from the
+fields of its line, the person's evidence having gone with the lost window:
 
 - **A withdrawal** is set again on its record; a seat's in the `einwilligung` of each seat its
-  `seats` name, and no other.
+  `seats` name, and no other. A pupil's withdrawal of `media` also deletes the `pictures` document
+  whose `owner_id` is that pupil, as the withdrawal did.
 - **A seat's Widerspruch** empties its seats again.
 - **A referee's** erases the entry again: its file sets the record's `confirmation.deadline` to the
   day before the run, so the next hourly pass erases it as an objection does, its coming bookings
@@ -1110,9 +1126,9 @@ restore took away:
 - **A referee.** The whole row is back, with its name, school and contact members. Every booking the
   erasure had left naming nobody or taken off names them again, so nothing reads as erased and they
   are editable and bookable. The erasure does all of it again.
-- **A pupil.** The person and their squad rows are back and standing, and every line-up entry, goal
-  and card the erasure had left naming nobody names them again. The erasure takes them and clears
-  the entries again, asking no retirement first.
+- **A pupil.** The person, their photo and their squad rows are back and standing, and every line-up
+  entry, goal and card the erasure had left naming nobody names them again. The erasure takes them
+  and clears the entries again, asking no retirement first.
 - **A contact seat.** Every seat that address held is back and filled. The erasure is keyed on the
   address, so the matched address is the whole input — and its counts take in records written since
   the snapshot as well, which is why section 5 says to read them before pressing.
@@ -1751,3 +1767,65 @@ removes them from every group of the league's WhatsApp community by hand** when:
 - a season's contact seats are cleared, by the first hourly pass after the activation that ends the
   season following theirs. Before that activation, read the seats of the season before the one it
   ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.
+
+## 29. Match pictures, and taking a picture down
+
+**In a match picture, on the website and on Instagram, nobody without the media consent is
+recognisable.** A crowd in the background where nobody stands out needs none. Crop the picture, blur
+the person or leave the picture out. The card „Fotos“ in the match's editor lists under „Ohne
+Einwilligung“ everyone of the match without the consent: both squads, players taken out included,
+both teams' confirmed contact people and the referee. Anyone it cannot know, a guest or a spectator
+say, counts as without it. Nothing checks an upload, and „Fotos hochladen“ shows the pictures at
+once.
+
+### Deciding a report
+
+**A reported picture is off the website until an administrator decides it on „Meldungen“,
+`/admin/reports`.** No mail tells the administrators of a new report, so look there whenever you are
+in the administration. Open the report and choose:
+
+- **„Foto entfernen“ or „Logo entfernen“** where the picture breaks its rule. A match picture's is
+  the one above. A pupil's own photo and a team's logo are held to the terms, `/terms`: no other
+  person, nothing unlawful, sexual, insulting or otherwise unsuitable, and nobody else's picture.
+  The removal is for good. It is mailed to a reporter who gave an address, and with its reason to
+  the photo's pupil or the team's confirmed contact people.
+- **„Meldung ablehnen“** where it does not. The picture is back on the website, and a reporter who
+  gave an address is told.
+
+**A reported picture you remove also leaves the league's Instagram**, by hand and at once.
+
+**A person who says that a match picture shows them, by a report or a mail, need not prove it.**
+Where you cannot tell, ask once by mail which person they are, and never for an identity card. In
+doubt the picture goes. It goes for a person who gave the media consent too, whose other consents
+and pictures stay unless they withdraw.
+
+**For a serious or repeated breach by a pupil's own photo, enter the ban before you remove the
+photo**, since the report's page goes with it. „Schon entfernt“ counts the photos of theirs the
+administration removed in the last 12 months, and „Sperre eintragen“ opens the Sperrliste's dialog
+with their address, behind the passkey touch. The ban's mail then tells them the reason, and the
+removal's is not sent.
+
+### Removing a picture nobody reported
+
+- **A match's picture**: „Foto entfernen“ on it, in the card „Fotos“ of the match's editor.
+- **A pupil's own photo**: the section „Foto“ of `/admin/saisons/{saison}/spieler/{spieler}`.
+- **A team's logo**: the section „Logo“ of `/admin/saisons/{saison}/teams/{team_id}`.
+
+The last two ask a „Grund“, which the pupil or the team's contact people are mailed.
+
+### When a picture may be a crime
+
+**A sexual picture of somebody who is or may be under 18 is a matter for the police**, and even
+possessing or forwarding a copy can be an offence. Any other picture that may be a crime, a threat
+say, takes the same steps, which follow
+[the Bavarian interior ministry's leaflet](https://www.gymnasiale-oberstufe.bayern.de/download/4-24-05/flyer-kinder-und-jugendpornographie-was-tun-final.pdf)
+(June 2023, read 2026-12-08):
+
+1. **Take no screenshot, save no copy and send it to nobody**, another administrator included.
+2. **Where nobody has reported it, press „Melden“ on it**, which takes it off the website at once.
+3. **Call the police at once**, on 110 or at the nearest station, and ask what to do to secure the
+   evidence: whoever uploaded the picture can still remove it. Give them the address of the report's
+   page and, for a pupil's own photo, the pupil's e-mail address it shows. Tell them that the
+   database's snapshots hold the picture for about 8 days after its removal.
+4. **Decide nothing on „Meldungen“ until they have answered**, since a removal deletes the evidence.
+   Then remove the picture as they say, from Instagram too.

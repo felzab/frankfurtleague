@@ -585,6 +585,35 @@ confirms it by a link.\
 **In code:** `fl_backend/app/api/address_change/services.py :: compose_record`, moved by
 `fl_backend/app/api/address_change/crud.py :: move_the_address_in_session`.
 
+### `Foto` · `photo`
+
+**Is:** a photograph the site stores and shows: a pupil's, or one of a match. Beside match pictures
+the pupil's is the „eigenes Foto“. „Bild“ on screen, `picture` in code, means a Foto or a `Logo`
+alike, and the address `/photos/<id>` serves both.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureRecord`, told apart by
+`:: FLPictureKind`; `fl_frontend/src/core/routes.ts :: ROUTES.photo`.
+
+### `Logo` · `logo`
+
+**Is:** a club's one picture of itself, uploaded by any of its contact seats. It belongs to the
+`Team` and never to a season.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureRecord` of the kind `team`, written
+by `fl_backend/app/api/photos/person_router.py :: put_logo`.
+
+### `Meldung` · `report`
+
+**Is:** a visitor's report of one `Foto` or `Logo`, which hides it until an administrator decides.
+In the code of the pictures `report` means this alone and never a `Spielbericht`.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureReport`, decided in
+`fl_backend/app/api/photos/reports.py`.
+
+### `Nutzungsbedingungen` · `terms`
+
+**Is:** the terms whoever uploads a photo of themselves or their team's `Logo` accepts, and the
+public page stating them, `/terms`. They are neither the privacy notice nor a consent.\
+**In code:** `fl_frontend/src/core/routes.ts :: ROUTES.terms`; the text
+`fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `legal.terms`.
+
 ### `Fassung` · `wording`
 
 **Is:** one frozen consent wording a person was shown: the words of one consent under the label each
