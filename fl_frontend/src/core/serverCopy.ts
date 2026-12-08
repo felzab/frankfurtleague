@@ -736,7 +736,7 @@ export const SERVER_COPY = catalogue({
         text: "Jedes Team behält seinen Vorverkauf und bekommt 40\u00A0% vom Verkauf vor Ort. Der Rest geht an Preisgeld und Liga.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Vereinsmitglieder frei." },
+      admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -792,7 +792,7 @@ export const SERVER_COPY = catalogue({
       playerAge: {
         question: "Wie alt muss ich sein, um mitzuspielen?",
         answer: (minAge: number) =>
-          `Aus datenschutzrechtlichen Gründen musst du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Außerdem musst du in der Regel in der zwölften Klasse sein.`,
+          `Aus datenschutzrechtlichen Gründen musst du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Außerdem musst du in der Regel zum Abi-Jahrgang gehören.`,
       },
       joinKader: {
         question: "Wie komme ich in den Kader meines Teams?",
@@ -1228,8 +1228,6 @@ export const SERVER_COPY = catalogue({
         dsa: "Kontaktstelle nach Art.\u00A011 und 12 DSA, auf Deutsch und Englisch",
       },
       register: { heading: "Registereintrag", entry: VEREINSREGISTER },
-      /** Before the repository's link, which the page sets after it under `link`. */
-      licence: { heading: "Lizenz", lead: "Der Quellcode dieser Website steht unter der Elastic License 2.0: ", link: "Quellcode auf GitHub" },
     },
   },
 

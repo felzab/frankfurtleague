@@ -31,8 +31,6 @@ export const VORSTAND_JOINTLY = 2;
 
 export const VEREINSREGISTER = "Vereinsregister des Amtsgerichts Frankfurt am Main, VR 17757";
 
-export const SOURCE_URL = "https://github.com/felzab/frankfurtleague";
-
 /**
  * The brand's solid green, the `--brand-solid` token copied once into TypeScript because neither the web app's manifest
  * nor a mail can resolve a CSS token.
