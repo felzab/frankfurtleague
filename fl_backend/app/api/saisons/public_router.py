@@ -41,7 +41,7 @@ from app.api.spiele.services import build_named_spiele_pipeline, build_spiele_pi
 from app.api.spieler.schemas import FLSpielerListAdapter
 from app.api.spieler.services import build_spieler_pipeline
 from app.api.spieltage.schemas import FLKoRundeResponse, FLSpielplanResponse, FLSpielplanSpieltag, FLSpieltag
-from app.api.spieltage.services import build_spielplan, current_spieltag_id
+from app.api.spieltage.services import build_spielplan, next_spieltag_id
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import (
     FLSaisonTeamEntry,
@@ -316,14 +316,14 @@ async def get_stages(
         # By its id alone, past the rule a season's contents are read under: `compose_stages` withholds a planned one's draw.
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}),
         pull_whole_from_db(collection=spieltage_collection, db_filter=in_saison),
-        pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id"]),
+        pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id", "date"]),
         pull_finale_by_saison(spiele_collection=spiele_collection, saison_ids=[saison_id]),
     )
 
     return compose_stages(
         saison=FLSaisonRecord.model_validate(saison_raw),
         spieltage=[FLSpieltag.model_validate(raw) for raw in spieltage_raw],
-        unplayed_ids={raw["spieltag_id"] for raw in unplayed_raw},
+        unplayed=[(raw["spieltag_id"], raw["date"]) for raw in unplayed_raw],
         podium=public_podium(finale_by_saison.get(saison_id, [])),
         today=today,
     )
@@ -359,6 +359,7 @@ async def get_spielplan(
     saisons_collection: SaisonsReadCollection,
     spieltage_collection: SpieltageReadCollection,
     spiele_collection: SpieleReadCollection,
+    today: GermanDay,
 ) -> FLSpielplanResponse:
     """Every matchday of one season with its matches, in playing order, and the matchday to open on.
 
@@ -373,7 +374,7 @@ async def get_spielplan(
         phase_term={},
     )
 
-    return FLSpielplanResponse(spieltage=spieltage, current_spieltag_id=current_spieltag_id(spieltage, saison_status=saison.status))
+    return FLSpielplanResponse(spieltage=spieltage, current_spieltag_id=next_spieltag_id(spieltage, saison_status=saison.status, today=today))
 
 
 @router.get("/{saison_id}/ko_runde", summary="One Saison's K.-o.-Runde")

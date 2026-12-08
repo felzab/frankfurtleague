@@ -1,4 +1,4 @@
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from http import HTTPStatus
 from typing import Any
@@ -24,13 +24,14 @@ from app.api.saisons.schemas import (
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
 from app.api.spieltage.schemas import FLSpieltag
-from app.api.spieltage.services import order_spieltage
+from app.api.spieltage.services import find_next_spieltag, order_spieltage
 from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN
 from app.api.teams.services import offered_gruppen
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, Bound, FieldFault, faults_of
+from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 
 
@@ -147,8 +148,8 @@ def find_stage_now(
     # Finished, or its four places in.
     over: bool,
     bewerbung: FLStagesBewerbung | None,
-    # In playing order, the matchdays holding a match still to be played.
-    open_spieltage: Sequence[FLSpieltag],
+    # `None` where no match is left to play.
+    next_spieltag: FLSpieltag | None,
     today: str,
 ) -> FLStageNow | None:
     """The stage the season stands at on `today`: on a day inside no stage's dates the next one, not running."""
@@ -166,10 +167,10 @@ def find_stage_now(
     if registrierung is not None and today <= registrierung.end:
         return FLStageNow(stage="registrierung", running=registrierung.open)
 
-    if not open_spieltage:
+    if next_spieltag is None:
         return None
 
-    start, end = open_spieltage[0].start, open_spieltage[0].end
+    start, end = next_spieltag.start, next_spieltag.end
 
     return FLStageNow(stage="spieltag", running=start is not None and end is not None and start <= today <= end)
 
@@ -178,8 +179,8 @@ def compose_stages(
     *,
     saison: FLSaisonRecord,
     spieltage: Sequence[FLSpieltag],
-    # The matchdays holding a match still to be played.
-    unplayed_ids: Container[Any],
+    # Each match still to be played, as its matchday's id and its own day.
+    unplayed: Sequence[tuple[CustomObjectId, str | None]],
     podium: FLPodium | None,
     today: str,
 ) -> FLSaisonStagesResponse:
@@ -200,10 +201,10 @@ def compose_stages(
     )
     # Nothing is left to play once a season is finished or decided, whatever its fixtures still lack.
     over = saison.status == "past" or reached is not None
-    ahead = [] if over else [spieltag for spieltag in shown if spieltag.id in unplayed_ids]
-    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, open_spieltage=ahead, today=today)
-    ahead_ids = [spieltag.id for spieltag in ahead]
-    now_id = ahead_ids[0] if now is not None and now.stage == "spieltag" else None
+    open_ids = set() if over else {spieltag_id for spieltag_id, _ in unplayed}
+    next_spieltag = find_next_spieltag(shown, unplayed=unplayed, today=today)
+    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, next_spieltag=next_spieltag, today=today)
+    now_id = next_spieltag.id if next_spieltag is not None and now is not None and now.stage == "spieltag" else None
 
     return FLSaisonStagesResponse(
         bewerbung=bewerbung,
@@ -218,7 +219,7 @@ def compose_stages(
                 position=spieltag.position,
                 start=spieltag.start,
                 end=spieltag.end,
-                state="now" if spieltag.id == now_id else "coming" if spieltag.id in ahead_ids else "done",
+                state="now" if spieltag.id == now_id else "coming" if spieltag.id in open_ids else "done",
             )
             for spieltag in shown
         ],
