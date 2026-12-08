@@ -1,4 +1,4 @@
-import { KONTAKT_LINK, VORSTAND } from "@/core/brand";
+import { VORSTAND, VORSTAND_EMAIL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -35,7 +35,7 @@ export default function LegalNoticePage() {
           {
             heading: contact.heading,
             blocks: [
-              { kind: "paragraph", text: [contact.lead, KONTAKT_LINK] },
+              { kind: "paragraph", text: [contact.lead, { href: `mailto:${VORSTAND_EMAIL}`, label: { record: VORSTAND_EMAIL } }] },
               { kind: "paragraph", text: [contact.dsa] },
             ],
           },

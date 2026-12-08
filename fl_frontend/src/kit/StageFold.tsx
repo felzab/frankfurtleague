@@ -36,10 +36,10 @@ const stage = tv({
         title: "text-base",
         end: fold.end(),
       },
-      // Beside the middle line the hover band reaches towards the line alone, so it never leaves the block.
+      // Beside the middle line the hover band fits its words and reaches towards the line alone, so it never leaves the block.
       false: {
         root: "group/fold -mx-2 lg:mx-0 lg:group-odd/stage:-me-2 lg:group-even/stage:-ms-2",
-        head: `flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-fg lg:group-odd/stage:justify-end ${hoverLook({ host: "aria" })}`,
+        head: `flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-fg lg:w-fit lg:group-odd/stage:ms-auto ${hoverLook({ host: "aria" })}`,
         words: "max-lg:flex-1 lg:group-odd/stage:justify-end",
         title: "text-sm",
       },

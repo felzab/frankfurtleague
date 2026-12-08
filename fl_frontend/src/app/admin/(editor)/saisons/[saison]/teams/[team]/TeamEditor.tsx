@@ -86,7 +86,7 @@ export function TeamEditor({
   /** The address the page was drawn for, which a seat's write behind the passkey touch posts. */
   holder: string;
   /** The club's standing logo and its removal, open on a closed page too, since the logo outlives the season. */
-  logo?: ReactElement;
+  logo: ReactElement;
   austrittRules: BoxRules;
   /** The danger box's league-wide act: the retiring, closed where a season holds the club, or the return. */
   retirement: { kind: "retire"; locked?: Copy } | { kind: "reactivate" };
@@ -330,7 +330,7 @@ export function TeamEditor({
       rules={rules}
       {...(closed === undefined ? {} : { closed })}
       locks={locks}
-      sections={[teamBox, ...(logo === undefined ? [] : [{ id: "logo", title: COPY.shared.logo, fields: logo }]), adresse, ...saisonBoxes]}
+      sections={[teamBox, { id: "logo", title: COPY.shared.logo, fields: logo }, adresse, ...saisonBoxes]}
       danger={{
         title: WORDS.dangerBox(austrittAct !== null, true),
         acts: austrittAct === null ? [retirementAct] : [austrittAct, retirementAct],

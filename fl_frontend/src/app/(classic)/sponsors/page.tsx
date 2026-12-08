@@ -1,4 +1,4 @@
-import { KONTAKT_MAILTO } from "@/core/brand";
+import { SPONSORING_EMAIL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { SPONSORS } from "@/core/league";
 import { ROUTES } from "@/core/routes";
@@ -22,7 +22,7 @@ export default function SponsorsPage() {
         level={2}
         act={
           <Link
-            href={KONTAKT_MAILTO}
+            href={`mailto:${SPONSORING_EMAIL}`}
             placement="button"
             look="secondary"
             leadingIcon="email"

@@ -27,7 +27,7 @@ type Act = {
   slot?: "close";
   /**
    * Why the act cannot run, on a dialog's trigger only where the trigger refuses to open while it stands, as the kit's
-   * dialogs do, since the press opens the dialog too; `true` locks it with no reason where the lock line says one.
+   * dialogs do, since the press opens the dialog too; `true` locks it with no reason where the page already shows why.
    */
   locked?: Copy | true;
   /** The edge the reason opens from: an act's at a row's end unless it stands at a column's start. */

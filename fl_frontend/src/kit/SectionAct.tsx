@@ -41,7 +41,7 @@ type AtOnce = { label: Copy; press: () => void; tone?: Tone; act?: never; done?:
 export type SectionActItem = {
   /**
    * Why its write would refuse the record as it stands, or why the press cannot run yet, which the button says; `true`
-   * where the editor's lock line already says it.
+   * where the page already shows why.
    */
   locked?: Copy | true;
 } & (Sending | AtOnce);

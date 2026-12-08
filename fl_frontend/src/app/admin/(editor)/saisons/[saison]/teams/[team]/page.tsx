@@ -105,13 +105,11 @@ export default async function TeamEditorPage({ params }: Props) {
       seatRules={boxRulesOf(writeSeat)}
       holder={holder}
       logo={
-        logo === null ? undefined : (
-          <RemovalDialog
-            kind="team"
-            id={logo}
-            rules={boxRulesOf(removePicture)}
-          />
-        )
+        <RemovalDialog
+          kind="team"
+          id={logo}
+          rules={boxRulesOf(removePicture)}
+        />
       }
       austrittRules={boxRulesOf(recordAustritt)}
       retirement={retired ? { kind: "reactivate" } : { kind: "retire", ...(blocked === null ? {} : { locked: WORDS.retireLocked }) }}

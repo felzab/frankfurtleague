@@ -406,6 +406,7 @@ describe("each form's posted names meet its lane's keys", () => {
           rules={{}}
           seatRules={{}}
           holder={ADMIN_EMAIL}
+          logo={<></>}
           austrittRules={{}}
           retirement={{ kind: "retire" }}
           row={{

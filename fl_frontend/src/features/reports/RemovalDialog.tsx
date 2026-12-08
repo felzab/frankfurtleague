@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
 import { DraftUnsaved } from "@/kit/draftUnsaved";
 import { FormClosed } from "@/kit/formClosed";
@@ -12,10 +13,10 @@ import { removalDialogAct } from "./removalDialogAct";
 
 import type { BoxRules } from "@/core/boxRules";
 
-export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; id: string; rules: BoxRules }) {
+/** The picture and its removal, locked where `id` is null and the default picture stands. */
+export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; id: string | null; rules: BoxRules }) {
   const [isOpen, setOpen] = useState(false);
   const noun = kind === "team" ? "logo" : "photo";
-  const act = removalDialogAct(noun, id, rules);
   return (
     // The editor's unsaved draft and its closed season lock neither the act nor its field: a removal raises no version.
     <DraftUnsaved value={undefined}>
@@ -25,11 +26,22 @@ export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; i
           size={64}
           id={id}
         />
-        <SectionAct acts={[{ label: act.title, tone: "danger", press: () => setOpen(true) }]} />
-        <Dialog
-          {...act}
-          open={{ isOpen, onOpenChange: setOpen }}
+        <SectionAct
+          acts={[
+            {
+              label: COPY.shared.withObject(COPY.shared[noun], "remove"),
+              tone: "danger",
+              press: () => setOpen(true),
+              ...(id === null ? { locked: true } : {}),
+            },
+          ]}
         />
+        {id !== null && (
+          <Dialog
+            {...removalDialogAct(noun, id, rules)}
+            open={{ isOpen, onOpenChange: setOpen }}
+          />
+        )}
       </FormClosed>
     </DraftUnsaved>
   );

@@ -81,7 +81,7 @@
 }
 
 /* On a page's content box, so the browser never picks an element inside the content as the anchor it holds in place
-   while the layout changes, and only the frame outside it holds anchors. */
+   while the layout changes, and on the footer under it, which as the one anchor left pushed an opened fold upwards. */
 @utility overflow-anchor-none {
   overflow-anchor: none;
 }

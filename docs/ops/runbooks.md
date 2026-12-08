@@ -401,9 +401,9 @@ Erasure has its own mechanisms and is
 [`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)'s; everything else is
 this section.
 
-**Every request arrives at the league's address** (`fl_frontend/src/core/brand.ts :: KONTAKT_EMAIL`,
-the address the notice and every message send a reader to). Its mailbox is the league's at Google
-Workspace, which a board member reads and which passes each message on to a member of the
+**Every request by mail arrives in the league's mailbox**, whichever league address it was sent to;
+the notice and every message name `fl_frontend/src/core/brand.ts :: KONTAKT_EMAIL`. The mailbox is
+at Google Workspace, which a board member reads and which passes each message on to a member of the
 association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
 ticket system: the mail thread is the record, and the action log records the writes you make rather
 than the request that asked for them. **Once its matter is closed, delete the thread from the
@@ -421,8 +421,8 @@ Where each role's data is read:
 
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
-    section „Foto“ stands while the person has a photo of their own. The answer includes that photo,
-    which opens large from the pupil's row on the team's public page.
+    section „Foto“ shows their own photo, or the default picture where they have none. The answer
+    includes their own photo, which opens large from the pupil's row on the team's public page.
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).

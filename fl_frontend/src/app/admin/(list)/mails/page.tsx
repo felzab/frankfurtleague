@@ -56,16 +56,16 @@ function kindsFound(q: string, role: Role["kind"] | null): readonly MailKind[] {
   );
 }
 
-function cardOf(group: MailGroup, found: readonly MailKind[]) {
+function cardOf(group: MailGroup, found: readonly MailKind[], isNarrowed: boolean) {
   const kinds = found.filter((kind) => MAIL_SAMPLES[kind].group === group);
   if (kinds.length === 0) return [];
   return [
     <CardFold
-      // Named by its hits too, so a card folded by hand opens again once a search changes them.
-      key={[group, ...kinds].join(" ")}
+      // Keyed by the narrowing and its hits too, so a card opens with each search or filter, even one that keeps all its mails.
+      key={[group, isNarrowed, ...kinds].join(" ")}
       title={GROUP_TITLE[group]}
       count={kinds.length}
-      open>
+      {...(isNarrowed ? { open: true } : {})}>
       {kinds.map((kind) => (
         <CardActRow
           key={kind}
@@ -83,6 +83,7 @@ export default async function MailsPage({ searchParams }: Props) {
   const typed = named[SEARCH];
   const q = (Array.isArray(typed) ? typed[0] : typed)?.trim() ?? "";
   const role = filterValue(named.role, ROLE_OPTIONS);
+  const isNarrowed = q !== "" || role !== null;
   const found = kindsFound(q, role);
   return (
     <ListPage
@@ -99,8 +100,8 @@ export default async function MailsPage({ searchParams }: Props) {
               <EmptyBox {...EMPTY} />
             ) : (
               <CardStacks
-                left={[...cardOf("saisonsAndSpiele", found), ...cardOf("bewerbungen", found)]}
-                right={[...cardOf("teams", found), ...cardOf("accessAndPrivacy", found)]}
+                left={[...cardOf("saisonsAndSpiele", found, isNarrowed), ...cardOf("bewerbungen", found, isNarrowed)]}
+                right={[...cardOf("teams", found, isNarrowed), ...cardOf("accessAndPrivacy", found, isNarrowed)]}
               />
             )}
             <SearchStatus

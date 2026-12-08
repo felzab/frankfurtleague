@@ -1231,13 +1231,16 @@ export const SERVER_COPY = catalogue({
       },
       contact: {
         heading: "Kontakt",
-        /** Before the league's address, which the page sets as a link after it. */
+        /** Before the board's address, which the page sets as a link after it. */
         lead: "E-Mail: ",
         dsa: "Kontaktstelle nach Art.\u00A011 und 12 DSA, auf Deutsch und Englisch",
       },
       register: { heading: "Registereintrag", entry: VEREINSREGISTER },
     },
   },
+
+  /** What each of the league's addresses is for. */
+  contact: { general: "Allgemein", board: "Vorstand", sponsoring: "Sponsoring", website: "Website" },
 
   bewerbung: {
     end: {

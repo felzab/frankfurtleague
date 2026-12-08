@@ -54,7 +54,7 @@ export function SpielerEditor({
   ended: boolean;
   /** The address stands as a fact, since only an address change moves it. */
   person: readonly Fact[];
-  photo?: ReactElement;
+  photo: ReactElement;
   /** The team stands as a fact, since no player moves between teams. */
   kader: readonly Fact[];
   /** Facts alone, since only the person changes what they agreed to. */
@@ -139,7 +139,7 @@ export function SpielerEditor({
             </>
           ),
         },
-        ...(photo === undefined ? [] : [{ id: "photo", title: COPY.shared.photo, fields: photo }]),
+        { id: "photo", title: COPY.shared.photo, fields: photo },
         {
           id: "kader",
           title: COPY.shared.kader,
