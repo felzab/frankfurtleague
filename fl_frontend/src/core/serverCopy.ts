@@ -968,7 +968,7 @@ export const SERVER_COPY = catalogue({
         question: "Wie lange speichert die Liga meine Daten?",
         answer: (privacyNotice: TextLink) =>
           [
-            "Die Daten aller Spielerinnen und Spieler werden spätestens am Ende der nächsten Saison gelöscht. Alles Weitere findest du unter „",
+            "Die Daten aller Spielerinnen und Spieler werden spätestens am Ende der Saison nach ihrer letzten im Kader gelöscht. Alles Weitere findest du unter „",
             privacyNotice,
             "“.",
           ] as const,
