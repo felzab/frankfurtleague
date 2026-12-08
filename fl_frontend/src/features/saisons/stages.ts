@@ -66,13 +66,17 @@ export function stagesOf({
 }
 
 /**
- * The running matchday's matches, the nearest first on each side; one called off or annulled gets no result, so it
- * stands with the decided ones and never as a match still to come.
+ * The running matchday's results, the latest first, and its matches still to come, the nearest first; one that gets no
+ * result stands behind the results, since it may be called off ahead of its day.
  */
 export function splitByErgebnis<Spiel extends Pick<FLSpielJoined, "date" | "time" | "spiel_nr" | "ergebnis" | "sonderereignis">>(
   spiele: readonly Spiel[],
 ): { last: Spiel[]; next: Spiel[] } {
-  const isDecided = (spiel: Spiel) => spiel.ergebnis !== null || takesNoErgebnis(spiel.sonderereignis);
   const ordered = spiele.toSorted(byAnpfiff);
-  return { last: ordered.filter(isDecided).reverse(), next: ordered.filter((spiel) => !isDecided(spiel)) };
+  const played = ordered.filter(({ ergebnis }) => ergebnis !== null);
+  const open = ordered.filter(({ ergebnis }) => ergebnis === null);
+  return {
+    last: [...played.reverse(), ...open.filter(({ sonderereignis }) => takesNoErgebnis(sonderereignis)).reverse()],
+    next: open.filter(({ sonderereignis }) => !takesNoErgebnis(sonderereignis)),
+  };
 }
