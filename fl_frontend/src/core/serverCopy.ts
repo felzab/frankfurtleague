@@ -671,12 +671,12 @@ export const SERVER_COPY = catalogue({
       },
       spiel_einteilung: {
         name: MAIL_NAME.booked,
-        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel, zu dem die Verwaltung jemanden einteilt",
+        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel, zu dem die Verwaltung jemanden einteilt, oder sobald sie es verlegt",
         recipients: "An die eingeteilte Person",
       },
       spiel_moved: {
         name: MAIL_NAME.moved,
-        occasion: "Die Verwaltung verlegt ein Spiel",
+        occasion: "Die Verwaltung verlegt ein Spiel, ohne dass sofort eine neue Anfrage folgt",
         recipients: MAIL_RECIPIENTS.spielParties,
       },
       spiel_cancelled: {
