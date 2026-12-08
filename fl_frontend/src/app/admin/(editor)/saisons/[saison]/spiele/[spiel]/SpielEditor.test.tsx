@@ -14,9 +14,10 @@ import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
 
-// The editor's two server actions, as the client calls them: the save, answering the saved version, and the venue's create.
+// The editor's server actions, as the client calls them: the save, answering the saved version, the venue's create and the photos'.
 vi.mock("@/features/spiele/saveSpiel", () => ({ saveSpiel: vi.fn() }));
 vi.mock("@/features/spielorte/createSpielort", () => ({ createSpielort: vi.fn() }));
+vi.mock("./photoActs", () => ({ uploadPhoto: vi.fn(), removePhoto: vi.fn() }));
 
 const save = vi.mocked(saveSpiel);
 
@@ -85,6 +86,8 @@ function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Pa
       adoption={ADOPTION}
       answers={[]}
       aufstellungen={[]}
+      photos={[]}
+      withoutEinwilligung={[]}
       spielortRules={{}}
       {...(closed === undefined ? {} : { closed })}
     />

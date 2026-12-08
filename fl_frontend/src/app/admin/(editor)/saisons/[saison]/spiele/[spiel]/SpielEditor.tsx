@@ -12,11 +12,13 @@ import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
 import { CardActRow } from "@/kit/Card";
+import { CardFold } from "@/kit/CardFold";
 import { ComboBox } from "@/kit/ComboBox";
 import { DateField } from "@/kit/DateField";
 import { Dialog } from "@/kit/Dialog";
 import { EditorPage } from "@/kit/EditorPage";
 import { FieldPair } from "@/kit/FieldPair";
+import { PictureEditor } from "@/kit/PictureGrid";
 import { ScoreRows } from "@/kit/ScoreRows";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -25,6 +27,8 @@ import { Table } from "@/kit/Table";
 import { TextField } from "@/kit/TextField";
 import { TimeField } from "@/kit/TimeField";
 import { useEditor } from "@/kit/useEditor";
+
+import { removePhoto, uploadPhoto } from "./photoActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
@@ -72,6 +76,8 @@ export function SpielEditor({
   adoption,
   answers,
   aufstellungen,
+  photos,
+  withoutEinwilligung,
   spielortRules,
   closed,
   spielPage,
@@ -97,6 +103,9 @@ export function SpielEditor({
   adoption: Adoption | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
+  photos: ReadonlyArray<{ id: string; hidden: boolean }>;
+  /** The names of the match's people whom no photo may show, each once. */
+  withoutEinwilligung: readonly string[];
   /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
   closed?: Copy;
@@ -203,7 +212,7 @@ export function SpielEditor({
             </>
           ),
         };
-  // Last, each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
+  // Each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
   const aufstellungSection =
     aufstellungen.length === 0
       ? []
@@ -223,8 +232,35 @@ export function SpielEditor({
             ),
           },
         ];
+  // Open on a finished season's match too, since a final's photos may come after the season's end.
+  const photoSection: EditorSection = {
+    id: "photos",
+    title: COPY.shared.photos,
+    fields: (
+      <PictureEditor
+        pictures={photos}
+        remove={(id) => removePhoto({ photo_id: id })}
+        upload={uploadPhoto}
+        carry={{ spiel_id: record.id }}>
+        {/* Folded, since it can name both squads whole. */}
+        {withoutEinwilligung.length > 0 && (
+          <CardFold
+            title={WORDS.withoutConsent}
+            level={3}
+            count={withoutEinwilligung.length}>
+            {withoutEinwilligung.map((name) => (
+              <CardActRow
+                key={name}
+                name={{ record: name }}
+              />
+            ))}
+          </CardFold>
+        )}
+      </PictureEditor>
+    ),
+  };
   const framed = (rest: readonly [EditorPart, ...EditorPart[]]): readonly [EditorPart, ...EditorPart[]] =>
-    begegnung === null ? [...rest, ...aufstellungSection] : [begegnung, ...rest, ...aufstellungSection];
+    begegnung === null ? [...rest, ...aufstellungSection, photoSection] : [begegnung, ...rest, ...aufstellungSection, photoSection];
 
   return (
     <EditorPage

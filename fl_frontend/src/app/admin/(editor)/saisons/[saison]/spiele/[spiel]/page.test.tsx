@@ -57,6 +57,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spielbestaetigungen: [],
   spielorte: [],
   teams: null,
+  photos: [],
+  without_einwilligung: [],
 };
 
 let served = VIEW;
