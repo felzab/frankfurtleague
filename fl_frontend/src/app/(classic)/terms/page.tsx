@@ -10,7 +10,7 @@ const { asOf, terms } = SERVER_COPY.legal;
 
 export const metadata = pageMetadata(ROUTES.terms, { description: SERVER_COPY.description.terms });
 
-/** The terms an upload accepts, a person's own photo and a club's logo alike. */
+/** The terms an upload accepts. */
 export default function TermsPage() {
   const { scope, forbidden, licence, consequences } = terms;
   return (

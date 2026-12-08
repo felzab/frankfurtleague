@@ -52,7 +52,6 @@ const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschie
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
 
-/** Every mail the outbox sends, by its kind. */
 type MailKind = FLOutboxHandout["data"]["kind"];
 
 // The words a mail's subject and its name in the administration share.
@@ -326,14 +325,12 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Any seat of the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
-      /** The team's half of each cost its request states. */
       kostenbeitrag: {
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
-        /** A cost the fixture has not booked yet: a dash would read as nothing owed. */
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
-        /** On a request asking a team about a fixture again, its costs stated again: the site knows no payment, so it says one made counts. */
+        /** The site knows no payment, so a request asking again says that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
       },
 
@@ -667,7 +664,6 @@ export const SERVER_COPY = catalogue({
     },
   },
 
-  /** The administration's pages on the mails the site sends: the list's and a mail's own. */
   adminMails: {
     occasion: "Anlass",
     recipients: "Empfänger",
@@ -815,7 +811,7 @@ export const SERVER_COPY = catalogue({
       title: "Die Liga in Zahlen",
     },
 
-    /** The visitors' questions closing About; an age is the bound the code keeps. */
+    /** An age is the bound the code keeps. */
     questions: {
       eyebrow: "Gut zu wissen",
       title: "Häufige Fragen",
@@ -978,10 +974,7 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      /**
-       * A key to the standing's marks, one short line each: each mark, then what it says, a shoot-out's two columns only
-       * where the season's group phase plays one and the table draws them.
-       */
+      /** A key to the standing's marks, a shoot-out's two only where the table draws their columns. */
       help: (elfmeterschiessenInGruppenphase: boolean) =>
         [
           `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
@@ -1317,7 +1310,6 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    /** The day the notice's or the terms' words took effect, under the page's title. */
     asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
 
     terms: {
