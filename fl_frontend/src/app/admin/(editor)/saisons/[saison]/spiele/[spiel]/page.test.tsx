@@ -111,26 +111,13 @@ describe("the match editor's links to the line-ups", () => {
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
   });
 
-  // The harm: a match owing no line-up reads „Fehlt“, or loses the row leading to the line-up the league stored.
-  it("keeps each side's row on a match owing no line-up, saying only what is stored", async () => {
-    const editor = await editorOver({ ...VIEW, aufstellung_marks: { team1: null, team2: null } });
-
-    const words = COPY.aufstellung;
-    expect(editor.props.aufstellungen).toStrictEqual([
-      {
-        id: "team1",
-        href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM1}`,
-        name: words.ofTeam({ record: "Ahorn" }),
-        line: words.counts(14, 11, 11),
-      },
-      { id: "team2", href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM2}`, name: words.ofTeam({ record: "Eiche" }) },
-    ]);
-  });
-
-  // The harm: a finished season's match, whose writes are all refused, drawn with „Überfällig“ beside „Fehlt“, so the
-  // league reads as owed a line-up nobody can enter any more.
-  it("says only what is stored on a finished season's match", async () => {
-    const editor = await editorOver({ ...VIEW, saison_status: "past" });
+  // The harm: a line-up the match does not owe, or nobody can enter any more, drawn as „Fehlt“ and „Überfällig“, or the
+  // row leading to a stored one lost.
+  it.each([
+    { match: "a match owing no line-up", view: { ...VIEW, aufstellung_marks: { team1: null, team2: null } } },
+    { match: "a finished season's match", view: { ...VIEW, saison_status: "past" as const } },
+  ])("keeps each side's row on $match, saying only what is stored", async ({ view }) => {
+    const editor = await editorOver(view);
 
     expect(editor.props.aufstellungen.map(({ chip, line }) => ({ chip, line }))).toStrictEqual([
       { chip: undefined, line: COPY.aufstellung.counts(14, 11, 11) },

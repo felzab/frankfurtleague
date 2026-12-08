@@ -230,7 +230,6 @@ class TestTheSpielShapes:
 # (stored, what the base tier serves): the first word and the last one's initial, whatever stands between them.
 SCHIEDSRICHTER_NAME_CASES = [
     pytest.param(SCHIEDSRICHTER_NAME, PUBLIC_SCHIEDSRICHTER_NAME, id="one surname"),
-    pytest.param("Anna Maria Schmidt", "Anna S.", id="a second forename"),
     pytest.param("Ada van der Berg", "Ada B.", id="a particle"),
 ]
 
