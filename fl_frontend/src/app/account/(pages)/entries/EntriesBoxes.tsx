@@ -133,7 +133,7 @@ export function EntriesBoxes({
           kind="spieler"
           description={ACCOUNT_COPY.photo.description}
           picture={entry.photo}
-          withheld={entry.media && entry.scope === "kader_public" ? undefined : ACCOUNT_COPY.photo.withheld}
+          isLocked={!entry.media || entry.scope !== "kader_public"}
           upload={uploadPhoto}
           remove={removePhoto}
           carry={{ holder }}

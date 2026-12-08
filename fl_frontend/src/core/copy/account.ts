@@ -60,9 +60,8 @@ export const ACCOUNT_COPY = catalogue({
     allOthers: "Alle anderen",
   },
   photo: {
-    description: "Neben deinem Namen",
-    /** Whichever of the name and the media consent is withheld. */
-    withheld: "Nur mit beiden Einwilligungen",
+    /** Read before a withdrawal too, which deletes the photo, whichever of the two consents it ends. */
+    description: "Neben deinem Namen, nur mit beiden Einwilligungen",
   },
   /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {

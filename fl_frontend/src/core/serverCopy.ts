@@ -579,7 +579,7 @@ export const SERVER_COPY = catalogue({
         removed: { subject: "Deine Meldung: Bild entfernt", text: "Wir haben das gemeldete Bild entfernt." },
         kept: {
           subject: "Deine Meldung: Bild bleibt",
-          text: "Wir konnten den Grund deiner Meldung nicht bestätigen. Das Bild bleibt auf der Website.",
+          text: "Wir haben das Bild geprüft, das jetzt auf der Website steht. Es bleibt.",
         },
       } satisfies Record<FLReportData["stage"], { subject: string; text: string }>,
       /** The redress a decision names, the removal's too: the authority and the courts by Art. 12(4) DSGVO. */
@@ -1028,7 +1028,7 @@ export const SERVER_COPY = catalogue({
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund, aus dem ein Team ausgeschieden ist.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
@@ -1046,7 +1046,7 @@ export const SERVER_COPY = catalogue({
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
-          "Cloudflare, Inc.: jede Anfrage und die Merkmale aus Turnstile, die es auch in eigener Verantwortung nutzt, um automatisierte Zugriffe besser zu erkennen;",
+          "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
@@ -1176,7 +1176,7 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Cloudflare",
-            content: "Aufrufe; Merkmale deines Browsers beim Absenden eines Formulars",
+            content: "Aufrufe; Merkmale deines Browsers in öffentlichen Formularen",
             period: "Aufrufe, solange Cloudflare sie behält; Merkmale 7\u00A0Tage",
           },
           { name: "Sicherungskopien", content: "die ganze Datenbank", period: "etwa 8\u00A0Tage" },
@@ -1184,7 +1184,7 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir auch deinen Namen und Aufnahmen von dir auf Instagram, Fotos von Spielen, auf denen du zu erkennen bist, und dich aus WhatsApp-Gruppen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir auch deinen Namen auf Instagram, Fotos, Videos und Interviews von dir und dich aus WhatsApp-Gruppen.",
       },
       rights: {
         heading: "Deine Rechte",

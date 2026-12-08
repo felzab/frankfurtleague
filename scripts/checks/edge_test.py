@@ -38,7 +38,7 @@ def returned_by(named: str, status: str) -> bytes:
 REFUSAL: Final = returned_by("@edge_refusal", "429")
 REFUSAL_PAGE: Final = returned_by("@edge_refusal_page", "429")
 OUTAGE_PAGE: Final = returned_by("@edge_outage_page", "503")
-# The bot check's script and widget, which the sign-in and both public forms load.
+# The bot check's script and widget, which the sign-in and the public forms load.
 BOT_CHECK_ORIGIN: Final = "https://challenges.cloudflare.com"
 
 
@@ -226,7 +226,7 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
 
 
 def test_the_policy_frames_the_bot_check() -> None:
-    """Without the origin the widget's frame is refused, a frame no journey loads, and the sign-in and both public forms submit nothing."""
+    """Without the origin the widget's frame is refused, a frame no journey loads, and the sign-in and the public forms submit nothing."""
     sources = re.search(r"(?:^|;)\s*frame-src\s+([^;]*)", SECURITY_HEADERS["content-security-policy"])
     assert sources is not None
     assert BOT_CHECK_ORIGIN in sources[1].split()

@@ -97,7 +97,7 @@ export function PictureBox({
   kind,
   description,
   picture,
-  withheld,
+  isLocked = false,
   upload,
   remove,
   carry,
@@ -106,8 +106,8 @@ export function PictureBox({
   description?: Copy;
   /** The standing picture's id. */
   picture: string | null;
-  /** Why none may be uploaded, which closes the upload. */
-  withheld?: Copy;
+  /** Whether none may be uploaded, for what the description says. */
+  isLocked?: boolean;
   upload: PictureAct;
   remove: PictureAct;
   carry: Carried;
@@ -138,13 +138,12 @@ export function PictureBox({
           <SectionTitle text={noun} />
           {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
         </div>
-        <div className={slots.content({ class: "flex items-center gap-4" })}>
+        <div className={slots.content()}>
           <Picture
             kind={kind}
             size={64}
             id={picture}
           />
-          {withheld !== undefined && <p className="text-sm text-fg-muted">{withheld}</p>}
         </div>
         <FormFooter
           place="strip"
@@ -158,7 +157,7 @@ export function PictureBox({
           )}
           <PictureFileButton
             label={COPY.shared.withObject(noun, picture === null ? "upload" : "replace")}
-            isLocked={withheld !== undefined}
+            isLocked={isLocked}
             onPick={pick}
           />
         </FormFooter>

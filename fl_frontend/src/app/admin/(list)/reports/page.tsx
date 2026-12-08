@@ -31,7 +31,7 @@ async function readReports() {
   };
 }
 
-/** The open reports alone: the Protokoll keeps the decided ones. */
+/** The pictures with an open report alone: the Protokoll keeps the decided ones. */
 export default function ReportsPage() {
   return (
     <ListPage

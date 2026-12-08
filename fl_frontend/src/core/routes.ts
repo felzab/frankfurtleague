@@ -394,7 +394,7 @@ export const ROUTES = {
     crawl: "disallow",
   },
   adminReports: { path: () => "/admin/reports" as const, title: COPY.page.adminReports, crawl: "disallow" },
-  /** One picture's open report, by the picture's id. */
+  /** One picture's open reports, by the picture's id. */
   adminReport: {
     path: (photo: string) => `/admin/reports/${photo}` as const,
     title: null,

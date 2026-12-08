@@ -422,7 +422,7 @@ Where each role's data is read:
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
     section „Foto“ stands while the person has a photo of their own. The answer includes that photo,
-    which opens large from the pupil's row in the squad.
+    which opens large from the pupil's row on the team's public page.
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
@@ -752,15 +752,8 @@ what surfaces is somebody recognising the person or the school saying so.
    ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
    holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
    schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
-3. **Take away what the address holds**, read first on „Löschungen“, since the ban takes nothing
-   away:
-   - a referee is retired once their unplayed fixtures are reassigned;
-   - a pupil is erased on „Löschungen“, which takes their squad rows, their name and their own
-     photo, and their name, photos and videos are taken off Instagram and the match pictures of them
-     off the website;
-   - a contact seat is replaced or cleared on the team's season;
-   - a seat on an application is replaced on the application's page;
-   - another address's pending change to it is discarded at `/admin/address-changes`.
+3. **Erase the address on „Löschungen“**, since the ban takes nothing away, with the ban's day as
+   the „Referenz der Anfrage“, and do by hand what every erasure asks (above).
 
 **Beyond the sign-in the ban stops the league's mail and nothing else**: a form still takes and
 stores a barred address, and a link already mailed still opens, so a person reading the queue is
@@ -1788,15 +1781,16 @@ once.
 
 **A reported picture stays on the website until an administrator removes it on „Meldungen“,
 `/admin/reports`.** A mail „Bild gemeldet“ tells every administrator of a picture's first open
-report. Decide it at once. Its page shows every open report of the picture, a later one, which mails
-no administrator, among them, and one decision closes them all. A photo or logo replaced meanwhile
-keeps its reports, so judge the picture the page shows. Choose:
+report. Decide it at once, but where the picture may be a crime, follow
+[these steps](#when-a-picture-may-be-a-crime) first. A later report of the same picture mails no
+administrator. The report's page shows them all, and one decision closes them all. A photo or logo
+replaced meanwhile keeps its reports, so judge the picture the page shows. Choose:
 
 - **„Foto entfernen“ or „Logo entfernen“** where the picture breaks its rule. A match picture's is
   the one above. A pupil's own photo and a team's logo are held to the terms, `/terms`: no other
   person, nothing unlawful, sexual, insulting or otherwise unsuitable, and nobody else's picture.
-  The removal is for good. It is mailed to each reporter who gave an address, and with the first
-  report's reason to the photo's pupil or the team's confirmed contact people.
+  The removal is for good. It is mailed to each reporter who gave an address, and with the „Grund“
+  you choose to the photo's pupil or the team's confirmed contact people.
 - **„Meldung ablehnen“** where it does not. The picture stays, and each reporter who gave an address
   is told.
 
