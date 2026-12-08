@@ -24,6 +24,7 @@ from app.api.spielbestaetigungen.services import (
     due_by_of,
     find_enter_refusal,
     holds_an_open_vorschlag,
+    joined_decision_of,
     lapsed_on,
     reason_of,
     state_of,
@@ -117,10 +118,10 @@ class FLSpielEditorAufstellungen(BaseReadModel):
 
 
 class FLSpielEditorAufstellungMarks(BaseReadModel):
-    """Each side's line-up marks, off the clock alone.
+    """Each side's line-up marks, whatever the season's status.
 
-    Null for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,
-    which a page reads off its `sonderereignis`.
+    Null for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or
+    called off, or one fielding a club out by its day.
     """
 
     team1: FLAufstellungMarks | None
@@ -306,7 +307,7 @@ async def _spielbericht_of(
 
 
 async def _aufstellungen_of(
-    *, spiel: FLSpielJoinedAdmin, aufstellungen_collection: ReadCollection, now: datetime
+    *, spiel: FLSpielJoinedAdmin, spiel_raw: Mapping[str, Any], aufstellungen_collection: ReadCollection, now: datetime
 ) -> tuple[FLSpielEditorAufstellungen, FLSpielEditorAufstellungMarks]:
     """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side."""
 
@@ -318,6 +319,8 @@ async def _aufstellungen_of(
         projection=["team_id", "spieler.starts"],
     )
     stored_by_team: dict[Any, Mapping[str, Any]] = {row["team_id"]: row for row in stored_raw}
+    # A fixture decided, called off or fielding a club out by its day owes no line-up.
+    owes_none = joined_decision_of(spiel_raw) is not None
 
     def summary_of(side: FLSpielSide) -> FLAufstellungSummary | None:
         saved = None if side not in fielded else stored_by_team.get(fielded[side])
@@ -327,7 +330,7 @@ async def _aufstellungen_of(
         return FLAufstellungSummary(count=len(entries), starters=sum(entry["starts"] for entry in entries))
 
     def marks_of(side: FLSpielSide) -> FLAufstellungMarks | None:
-        if side not in fielded:
+        if owes_none or side not in fielded:
             return None
         stored = aufstellung_stands(stored_by_team.get(fielded[side]))
         return aufstellung_marks(date=spiel.date, time=spiel.time, stored=stored, now=now)
@@ -397,7 +400,7 @@ async def read_spiel_editor(
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             db_filter={"saison_id": spiel.saison_id, "spiel_id": spiel_id},
         ),
-        _aufstellungen_of(spiel=spiel, aufstellungen_collection=aufstellungen_collection, now=now),
+        _aufstellungen_of(spiel=spiel, spiel_raw=spiele_raw[0], aufstellungen_collection=aufstellungen_collection, now=now),
     )
     junctions = await _junctions_of(spielbestaetigungen_raw, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)

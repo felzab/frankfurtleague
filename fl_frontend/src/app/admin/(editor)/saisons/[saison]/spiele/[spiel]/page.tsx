@@ -238,23 +238,22 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
 }
 
 /**
- * A match carrying an event or of a finished season owes no line-up, yet the league may still have entered one, so its
- * rows say only what is stored.
+ * A match served without marks or of a finished season owes no line-up, yet the league may still have entered one, so
+ * its rows say only what is stored.
  */
 function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Array<CardActRowProps & { id: string }> {
   const { spiel, aufstellungen, aufstellung_marks: marks } = view;
   if (spiel.date === null || spiel.time === null) return [];
-  // The served marks read the clock alone and never the event or the season, so the page judges both itself.
-  const owed = spiel.sonderereignis === null && !closed;
   const words = COPY.aufstellung;
   return (["team1", "team2"] as const).flatMap((side) => {
     const team = spiel[side];
     if (team === null) return [];
     const stored = aufstellungen[side];
-    const mark = marks[side];
+    // The served marks never read the season, so the page judges a finished one itself.
+    const mark = closed ? null : marks[side];
     // The club's lock locks nothing for the league, which still enters the line-up: a missing one past it is overdue here.
-    const chip = !owed || mark === null || mark.stored ? undefined : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
-    const line = stored !== null ? words.counts(stored.count, stored.starters, STARTERS_MAX) : owed ? words.missing : undefined;
+    const chip = mark === null || mark.stored ? undefined : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
+    const line = stored !== null ? words.counts(stored.count, stored.starters, STARTERS_MAX) : mark !== null ? words.missing : undefined;
     return [
       {
         id: side,

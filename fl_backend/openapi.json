@@ -10205,7 +10205,7 @@
         "type": "string"
       },
       "FLSpielEditorAufstellungMarks": {
-        "description": "Each side's line-up marks, off the clock alone.\n\nNull for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,\nwhich a page reads off its `sonderereignis`.",
+        "description": "Each side's line-up marks, whatever the season's status.\n\nNull for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or\ncalled off, or one fielding a club out by its day.",
         "properties": {
           "team1": {
             "anyOf": [

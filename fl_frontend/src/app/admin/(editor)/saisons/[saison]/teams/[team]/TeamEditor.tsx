@@ -282,11 +282,13 @@ export function TeamEditor({
                   minValue={austrittSetup.earliest}
                   consequence={WORDS.austrittLine}
                 />
-                <MailRow
-                  kind="austritt_notice"
-                  case="default"
-                />
               </>
+            ),
+            mail: (
+              <MailRow
+                kind="austritt_notice"
+                case="default"
+              />
             ),
           },
         };

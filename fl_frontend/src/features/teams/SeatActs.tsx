@@ -89,6 +89,12 @@ export function SeatActs<Key>({
         rules={rules}
         carry={carry}
         touch={{ holder }}
+        mail={
+          <MailRow
+            kind={mail}
+            case="default"
+          />
+        }
         open={{ isOpen: isEditing, onOpenChange: setEditing }}
         transition={writing}>
         <TextField
@@ -116,10 +122,6 @@ export function SeatActs<Key>({
           defaultValue={person?.phone}
         />
         {children}
-        <MailRow
-          kind={mail}
-          case="default"
-        />
       </Dialog>
     </SideActs>
   );

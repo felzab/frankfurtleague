@@ -22,21 +22,23 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
       run={acceptBewerbung}
       rules={boxRulesOf(acceptBewerbung)}
       carry={{ id, version: String(version) }}
+      mail={
+        <MailRow
+          kind="bewerbung_zusage"
+          case="default"
+          note={
+            <TextField
+              label={COPY.shared.note}
+              labelHidden
+              name="note"
+              kind="paragraph"
+              description={COPY.shared.noNames}
+            />
+          }
+        />
+      }
       trigger={{ label: COPY.shared.verb.accept, variant: "primary" }}>
       {children}
-      <MailRow
-        kind="bewerbung_zusage"
-        case="default"
-        note={
-          <TextField
-            label={COPY.shared.note}
-            labelHidden
-            name="note"
-            kind="paragraph"
-            description={COPY.shared.noNames}
-          />
-        }
-      />
     </Dialog>
   );
 }
@@ -52,16 +54,18 @@ export function DeclineDialog({ id, version }: Decided) {
       run={declineBewerbung}
       rules={boxRulesOf(declineBewerbung)}
       carry={{ id, version: String(version) }}
+      mail={
+        <MailRow
+          kind="bewerbung_absage"
+          case="default"
+        />
+      }
       trigger={{ label: COPY.shared.verb.decline }}>
       <TextField
         label={COPY.shared.reason}
         name="reason"
         kind="paragraph"
         description={COPY.shared.noNames}
-      />
-      <MailRow
-        kind="bewerbung_absage"
-        case="default"
       />
     </Dialog>
   );
