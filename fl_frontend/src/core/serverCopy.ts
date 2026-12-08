@@ -918,7 +918,7 @@ export const SERVER_COPY = catalogue({
       finale: "Das Spiel um den Titel.",
     },
 
-    /** The league in four counts, over every season the public reads. */
+    /** The league in four counts, over every season but a planned one. */
     figures: {
       eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
@@ -1225,8 +1225,7 @@ export const SERVER_COPY = catalogue({
         heading: "Was wir veröffentlichen",
         record:
           "Auf der Website stehen Name, Kürzel, Schule und Anschrift jedes Teams. Dazu kommen Spielpläne, Ergebnisse und Tabellen. Aufstellungen stehen dort, sobald ein Team sie einträgt, Tore und Karten, sobald der Spielbericht feststeht. Als freier Text stehen dort Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
-        names:
-          "Stehst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen und bei Toren und Karten. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Beides zeigen wir nur mit deiner Einwilligung, sonst steht dort nur „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.",
+        names: `Stehst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Beides zeigen wir nur mit deiner Einwilligung, sonst steht dort nur „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
         // The names stand in the public source code and in every published frontend image too, whose earlier versions
         // keep a removed one.
         organisers: `Ebenfalls nur mit Einwilligung zeigen wir die Vornamen der Personen, die die Liga organisieren. Sie stehen auf der Startseite, unter „${COPY.page.about}“, im öffentlichen Quellcode der Website und in ihren veröffentlichten Programmpaketen. Widerruft jemand von ihnen, entfernen wir den Namen von der Website und aus dem aktuellen Quellcode. Frühere Versionen des Quellcodes und schon veröffentlichte Programmpakete behalten ihn.`,
