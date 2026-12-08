@@ -176,11 +176,13 @@ class FLSpielTeamField(FLSpielTeamFieldPayload):
 # Narrower than the season row: every public surface listing a fixture carries this side, and only a club's own page
 # renders the free text a withdrawal names.
 class FLSpielTeamFieldJoined(FLSpielTeamField):
-    """One side as a read serves it: its club's name and shorthand in the season."""
+    """One side as a read serves it: its club's name and shorthand in the season, and its logo."""
 
     # The season's own row, never the club's record: a past season keeps the name a club played it under.
     name: str = Field(min_length=1)
     shorthand: CustomShorthand
+    # The club's own, whatever the season; null where none stands or a report hides it.
+    logo_id: CustomObjectId | None
 
 
 class FLSpielTeamFieldJoinedInternal(FLSpielTeamFieldJoined):

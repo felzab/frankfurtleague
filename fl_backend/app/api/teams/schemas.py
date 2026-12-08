@@ -265,6 +265,8 @@ class FLTeam(_TeamWritable):
     austritt: FLAustritt | None
     # The day this club left the league. Leaving one season is `austritt` above.
     inactive_since: CustomOptionalDateString
+    # Joined on every read and stored on no club; null where none stands or a report hides it.
+    logo_id: CustomObjectId | None
 
 
 FLTeamListAdapter = TypeAdapter(list[FLTeam])
@@ -288,6 +290,7 @@ class FLGruppenTeam(BaseModel):
     # The type alone: a row marks that a club is out, and the club's own page publishes the reason
     # and the date.
     austritt_type: FLAustrittType | None
+    logo_id: CustomObjectId | None
 
 
 class FLTabelleRow(FLGruppenTeam):
@@ -338,6 +341,14 @@ class FLTeamPageTeam(_TeamWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     gruppe: FLGruppenNames
     austritt: FLAustritt | None
+    logo_id: CustomObjectId | None
+
+
+class FLTeamLogo(BaseReadModel):
+    """A club's logo as its contact seats and the administration see it, `hidden` while a report on it is open."""
+
+    id: CustomObjectId
+    hidden: bool
 
 
 class FLKontaktKenntnisnahmeAdmin(BaseReadModel):

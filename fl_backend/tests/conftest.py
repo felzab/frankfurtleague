@@ -170,6 +170,7 @@ def team(address: PayloadFactory, statistik: PayloadFactory) -> PayloadFactory:
             "website_url": "https://carl-schurz-schule.example.org",
             "address": address(),
             "inactive_since": None,
+            "logo_id": None,
         }
     )
 

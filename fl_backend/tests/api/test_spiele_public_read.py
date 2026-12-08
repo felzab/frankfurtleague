@@ -77,8 +77,8 @@ def joined_document() -> dict[str, Any]:
 
     return {
         **document,
-        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None},
-        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT)},
+        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "logo_id": None, "austritt": None},
+        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "logo_id": None, "austritt": dict(AUSTRITT)},
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,
         "for_third_place": False,
@@ -164,7 +164,7 @@ class TestTheJoinedSideShapes:
     def test_the_served_side_declares_exactly_these_fields(self):
         """Pinned whole, since the internal shape inherits it and a subset relation against that survives a field added here."""
 
-        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore"}
+        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "logo_id", "tore"}
 
 
 # A withheld name reads `name` null, which the frontend words as „anonym“, and a published name keeps its surname's
