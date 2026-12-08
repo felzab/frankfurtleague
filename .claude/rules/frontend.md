@@ -11,10 +11,9 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
 - Every page whose address carries a token is in the proxy's mailed-link table
   (`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES`), which moves the token into a cookie
   before the page renders, so no history entry, referrer or third-party script receives it. The
-  table's docstring and the privacy notice's browser paragraph
-  (`fl_frontend/src/core/serverCopy.ts :: legal.privacyNotice.website.browser`) name every way such
-  a link reaches a person, and a new way widens both. A new such page is made under `/confirm/`,
-  where nginx's prefix already keeps its error lines out of the log, and joins the table.
+  table's docstring names every way such a link reaches a person, and a new way widens it. A new
+  such page is made under `/confirm/`, where nginx's prefix already keeps its error lines out of the
+  log, and joins the table.
 - An act behind the passkey touch asks it from its final press alone, never from an effect, through
   the `touch` slot of `fl_frontend/src/kit/ConfirmDialog.tsx`, a question whose own dialog holds no
   box, which `fl_frontend/src/kit/QuestionForm.tsx` asks once its read has judged a page's one form,

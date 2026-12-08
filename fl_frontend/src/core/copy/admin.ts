@@ -388,7 +388,7 @@ export const ADMIN_COPY = catalogue({
       "retention.kontakte": KONTAKTPERSONEN,
       "retention.spielbestaetigungen": CONFIRMATIONS,
       "retention.spielberichte": "Spielberichte",
-      "retention.spiel_photos": "Fotos",
+      "retention.spiel_photos": COPY.shared.photos,
       "retention.registrierungen": REGISTRIERUNGEN,
       "retention.schiedsrichter": SCHIEDSRICHTER,
       "retention.spieler": SPIELER,

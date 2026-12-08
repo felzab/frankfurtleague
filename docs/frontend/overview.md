@@ -84,9 +84,8 @@ end:
 
 The address change's answer reaches the link no longer valid on every refusal, so its link tells its
 holder nothing of who holds an address. A press reaching its own act's end, or the link opened
-again, forgets the link in that browser, as the privacy notice says of a link once used. One
-reaching any other end leaves the link's cookie to lapse within its hour, since that press used
-nothing the link holds.
+again, forgets the link in that browser. One reaching any other end leaves the link's cookie to
+lapse within its hour, since that press used nothing the link holds.
 
 ## Rendering
 
