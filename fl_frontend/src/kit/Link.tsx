@@ -103,9 +103,11 @@ type Button = {
   placement: "button";
   look: "primary" | "secondary" | "quiet";
   leadingIcon?: IconName;
-  /** For a page of the site linked from a dialog, whose typed input a navigation would drop. */
-  newTab?: true;
-} & Worded;
+} & NewTab &
+  Worded;
+
+/** For a page of the site linked from a dialog, whose input a navigation would drop. */
+type NewTab = { newTab?: true };
 
 /**
  * A glyph alone, in the icon-only button's look: `label`, at most five words, is its name, which the kit's
@@ -159,12 +161,22 @@ export function Link<T extends string>(
     fullPage?: boolean;
     /** Next's own `prefetch`: `false` for a link of a page of many, sparing what no click uses. */
     prefetch?: false;
-  } & (({ placement: "text" | "standalone" | "struck" | "detail" } & Worded) | Row | Footer | Button | Card | Frame | Contents | IconOnly),
+  } & (
+    | ({ placement: "text" } & NewTab & Worded)
+    | ({ placement: "standalone" | "struck" | "detail" } & Worded)
+    | Row
+    | Footer
+    | Button
+    | Card
+    | Frame
+    | Contents
+    | IconOnly
+  ),
 ) {
   const { href, sponsored = false, fullPage = false, prefetch } = props;
   const elsewhere = ELSEWHERE.test(href);
   const rel = [sponsored ? "sponsored" : "", elsewhere ? "noopener noreferrer" : ""].filter((word) => word !== "").join(" ");
-  const newTab = props.placement === "button" && props.newTab === true;
+  const newTab = (props.placement === "button" || props.placement === "text") && props.newTab === true;
   const tab = { target: elsewhere || newTab ? "_blank" : undefined, rel: rel === "" ? undefined : rel };
   if (props.placement === "icon") {
     return (
