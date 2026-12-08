@@ -323,7 +323,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
         (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
     ):
         for row in rows:
-            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name" if collection == Collection.SPIELER else None)
+            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
             granting.append((f"{collection}/{row['_id']}", name_of(row, fields), withdrawn))
 
     held = [entry for entry in granting if entry[2]]
