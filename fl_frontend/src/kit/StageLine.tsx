@@ -1,8 +1,6 @@
-import { textOf } from "@/core/copy";
-
 import { Icon } from "./Icon";
 import { Link } from "./Link";
-import { StageFold } from "./StageFold";
+import { StageFold, StageFolds } from "./StageFold";
 import { checkpoint } from "./Timeline";
 import { tv } from "./tv";
 
@@ -17,8 +15,8 @@ export type Stage = {
   title: Copy;
   /** Its dates. */
   detail?: Words;
-  /** What the stage opens to; absent where its row already says all it holds. */
-  card?: {
+  /** What the stage opens to. */
+  card: {
     chip?: ChipProps;
     /** The body states the stage's dates, so the open card's head leaves them out. */
     dated?: true;
@@ -40,11 +38,8 @@ const line = tv({
     line: "relative pt-2 before:top-8 before:-bottom-4 before:left-[calc(50%-1px)] group-last/stage:before:hidden lg:col-start-2 lg:row-start-1 lg:before:-bottom-5",
     // The list's order is the reading order; the first stage stands left of the line.
     body: "grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-start-3 lg:row-start-1 lg:group-odd/stage:col-start-1",
-    row: "flex min-h-10 flex-wrap content-center items-baseline gap-x-2 lg:group-odd/stage:justify-end",
-    title: "text-sm font-semibold",
-    detail: "font-numeric text-xs text-fg-muted",
     dot: "size-2 rounded-full bg-bg",
-    foot: "flex flex-wrap gap-2 border-t border-border px-4 py-3",
+    foot: "flex flex-wrap gap-2 border-t border-border px-4 py-3 first:border-t-0",
   },
   variants: {
     state: {
@@ -54,55 +49,47 @@ const line = tv({
         point: "bg-brand before:absolute before:-inset-1.5 before:-z-10 before:rounded-full before:bg-brand/28",
         line: "isolate",
       },
-      coming: { point: "border-border-control", title: "font-medium text-fg-muted" },
+      coming: { point: "border-border-control" },
     },
   },
 });
 
 /**
- * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it. Open on
- * load is the stage marked now, the next one holding a card where it holds none, or the last once every stage is done.
+ * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it. The
+ * stage `open` names is open on load.
  */
-export function StageLine({ label, stages }: { label: Copy; stages: readonly Stage[] }) {
-  const now = stages.findIndex((stage) => stage.state === "now");
-  const opened = now === -1 ? stages.at(-1) : stages.slice(now).find((stage) => stage.card !== undefined);
+export function StageLine({ label, stages, open }: { label: Copy; stages: readonly Stage[]; open: string | undefined }) {
   return (
-    <ol
-      aria-label={label}
-      className={line().list()}>
-      {stages.map((stage) => {
-        const { id, state, title, detail, card } = stage;
-        const slots = line({ state });
-        return (
-          <li
-            key={id}
-            aria-current={state === "now" ? "step" : undefined}
-            className={slots.stage()}>
-            <div className={slots.line()}>
-              <span className={slots.point()}>
-                {state === "done" && (
-                  <Icon
-                    glyph="check"
-                    size={12}
-                  />
-                )}
-                {state === "now" && <span className={slots.dot()} />}
-              </span>
-            </div>
-            <div className={slots.body()}>
-              {card === undefined ? (
-                <div className={slots.row()}>
-                  <span className={slots.title()}>{title}</span>
-                  {detail !== undefined && <span className={slots.detail()}>{textOf(detail)}</span>}
-                </div>
-              ) : (
+    <StageFolds open={open}>
+      <ol
+        aria-label={label}
+        className={line().list()}>
+        {stages.map(({ id, state, title, detail, card }) => {
+          const slots = line({ state });
+          return (
+            <li
+              key={id}
+              aria-current={state === "now" ? "step" : undefined}
+              className={slots.stage()}>
+              <div className={slots.line()}>
+                <span className={slots.point()}>
+                  {state === "done" && (
+                    <Icon
+                      glyph="check"
+                      size={12}
+                    />
+                  )}
+                  {state === "now" && <span className={slots.dot()} />}
+                </span>
+              </div>
+              <div className={slots.body()}>
                 <StageFold
+                  id={id}
                   title={title}
                   detail={detail}
                   chip={card.chip}
                   dated={card.dated}
-                  coming={state === "coming"}
-                  open={stage === opened}>
+                  coming={state === "coming"}>
                   {card.body}
                   {card.links !== undefined && (
                     <div className={slots.foot()}>
@@ -118,11 +105,11 @@ export function StageLine({ label, stages }: { label: Copy; stages: readonly Sta
                     </div>
                   )}
                 </StageFold>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </StageFolds>
   );
 }

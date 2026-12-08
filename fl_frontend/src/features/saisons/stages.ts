@@ -1,5 +1,5 @@
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatPeriod } from "@/core/format";
+import { dayOf, formatDate, formatPeriod } from "@/core/format";
 import { takesNoErgebnis } from "@/features/spiele/spielValues";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { SAISON_CHIP } from "@/kit/saisonChip";
@@ -13,12 +13,12 @@ import type { Stage } from "@/kit/StageLine";
 export type SaisonStage = Omit<Stage, "card"> & { chip?: ChipProps; spieltag?: FLStagesSpieltag };
 
 /** The stages before the first matchday, in the line's order. */
-const EARLY = ["bewerbung", "teams", "spielplan", "registrierung"] as const;
+export const EARLY = ["bewerbung", "teams", "spielplan", "registrierung"] as const;
 
-/** A stage's dates, one day written once, or a dash while they are not set. */
-const periodOf = (dates: { start: string | null; end: string | null } | null): Words => {
-  if (dates === null || dates.start === null || dates.end === null) return COPY.shared.noValue;
-  return { record: formatPeriod(dayOf(dates.start), dayOf(dates.end)) };
+/** A stage's dates, one day written once; none while they are not set. */
+const periodOf = (dates: { start: string | null; end: string | null } | null): { detail?: Words } => {
+  if (dates === null || dates.start === null || dates.end === null) return {};
+  return { detail: { record: formatPeriod(dayOf(dates.start), dayOf(dates.end)) } };
 };
 
 /** A season's line as its read gives it; a season holding no matchday yet shows the phases its rules play. */
@@ -26,6 +26,7 @@ export function stagesOf({
   bewerbung,
   drawn_on: drawnOn,
   registrierung_ends_on: registrierungEndsOn,
+  starts_at: startsAt,
   now,
   phases,
   spieltage,
@@ -34,17 +35,19 @@ export function stagesOf({
   const chips = { done: SAISON_CHIP.decided, now: now?.running === true ? SAISON_CHIP.running : undefined, coming: SAISON_CHIP.planned };
   const reached = now === null || now.stage === "spieltag" ? EARLY.length : EARLY.indexOf(now.stage);
   const early = {
-    bewerbung: { title: COPY.shared.bewerbung, detail: periodOf(bewerbung) },
+    bewerbung: { title: COPY.shared.bewerbung, ...periodOf(bewerbung) },
     teams: { title: COPY.page.teams },
-    spielplan: { title: COPY.page.spielplan, detail: periodOf({ start: drawnOn, end: drawnOn }) },
+    spielplan: { title: COPY.page.spielplan, ...periodOf({ start: drawnOn, end: drawnOn }) },
     registrierung: {
       title: COPY.page.registrierung,
-      detail: registrierungEndsOn === null ? COPY.shared.noValue : COPY.shared.until(dayOf(registrierungEndsOn)),
+      ...(registrierungEndsOn === null ? {} : { detail: COPY.shared.until(dayOf(registrierungEndsOn)) }),
     },
   };
   const nameOf = spieltagNamer(spieltage);
   const rounds = [
-    ...(phases.includes("gruppenphase") ? [{ id: "gruppenphase", title: COPY.shared.phase.gruppenphase }] : []),
+    ...(phases.includes("gruppenphase")
+      ? [{ id: "gruppenphase", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } }]
+      : []),
     ...(phases.some((phase) => phase !== "gruppenphase") ? [{ id: "ko-runde", title: COPY.shared.kORunde }] : []),
   ];
 
@@ -58,12 +61,10 @@ export function stagesOf({
       state: spieltag.state,
       chip: chips[spieltag.state],
       title: nameOf(spieltag),
-      detail: periodOf(spieltag),
+      ...periodOf(spieltag),
       spieltag,
     })),
-    ...(spieltage.length > 0
-      ? []
-      : rounds.map((round) => ({ ...round, state: now === null ? ("done" as const) : ("coming" as const), detail: COPY.shared.noValue }))),
+    ...(spieltage.length > 0 ? [] : rounds.map((round) => ({ ...round, state: now === null ? ("done" as const) : ("coming" as const) }))),
   ];
 }
 

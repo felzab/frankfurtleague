@@ -1448,6 +1448,8 @@ export const SERVER_COPY = catalogue({
       opensOn: (day: CalendarDay) => `Das Bewerbungsfenster öffnet am ${formatDateLong(day)}`,
       /** A paused window alike, the visitor being able to do nothing about either, and the landing's band, as `opensOn`. */
       closed: "Das Bewerbungsfenster ist gerade geschlossen",
+      /** The season's Übersicht, once its window will not open again. */
+      passed: "Das Bewerbungsfenster ist geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
       /** The outcome replacing the form, a replayed press alike. */
@@ -1462,6 +1464,8 @@ export const SERVER_COPY = catalogue({
   registrierung: {
     /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
     nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
+    /** The season's Übersicht, since no public page leads to the form. */
+    linkFromTeam: "Den Registrierungslink bekommst du von deinem Team",
     /**
      * The Art. 21 DSGVO objection, read before anything is typed, in the one wording the first-contact mail closes on,
      * around the league's address, which the page sets as a link.
@@ -1472,6 +1476,8 @@ export const SERVER_COPY = catalogue({
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
       closed: "Die Registrierung ist gerade geschlossen",
+      /** The season's Übersicht, as `bewerbung.end.passed`. */
+      passed: "Die Registrierung ist geschlossen",
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },

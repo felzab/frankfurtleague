@@ -42,7 +42,7 @@ async function readLine(params: Props["params"]) {
   return (
     <StageLine
       label={COPY.shared.saisonName(id)}
-      stages={lineOf({
+      {...lineOf({
         id,
         stages,
         spieltage: spielplan?.spieltage ?? [],
