@@ -24,6 +24,7 @@ import type { Fact } from "@/kit/Facts";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { EditorRecord } from "@/kit/useEditor";
+import type { ReactElement } from "react";
 import type { SpielerValues } from "./spielerValues";
 
 const WORDS = ADMIN_COPY.spieler;
@@ -36,6 +37,7 @@ export function SpielerEditor({
   saison,
   ended,
   person,
+  photo,
   kader,
   einwilligung,
   rules,
@@ -52,6 +54,8 @@ export function SpielerEditor({
   ended: boolean;
   /** The address stands as a fact, since only an address change moves it. */
   person: readonly Fact[];
+  /** The person's standing photo and its removal. */
+  photo?: ReactElement;
   /** The team stands as a fact, since no player moves between teams. */
   kader: readonly Fact[];
   /** Facts alone, since only the person changes what they agreed to. */
@@ -136,6 +140,7 @@ export function SpielerEditor({
             </>
           ),
         },
+        ...(photo === undefined ? [] : [{ id: "photo", title: COPY.shared.photo, fields: photo }]),
         {
           id: "kader",
           title: COPY.shared.kader,

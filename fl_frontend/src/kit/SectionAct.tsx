@@ -5,6 +5,7 @@ import { useState } from "react";
 import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
+import { askingLook } from "./buttonStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { actLabel } from "./dialogAct";
 import { useLocked } from "./draftUnsaved";
@@ -15,7 +16,7 @@ import { statusOf, useFormAction } from "./useFormAction";
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
-import type { ConfirmWords } from "./ConfirmDialog";
+import type { ConfirmWords, Tone } from "./ConfirmDialog";
 import type { ActWords, DoneVerb } from "./dialogAct";
 
 /** An act that sends: its write, a refusal answering in the footer's status line and a done act in its toast. */
@@ -32,10 +33,10 @@ type Sending = {
 };
 
 /**
- * An act that writes nothing and runs at once, such as copying a link the section shows: a secondary button whose
- * outcome is its own toast, so the status line, which speaks of the section's writes, stays as it was.
+ * An act that writes nothing and runs at once, such as copying a link the section shows: its outcome is its own, so the
+ * status line, which speaks of the section's writes, stays as it was; `danger` where it opens a destroying act's dialog.
  */
-type AtOnce = { label: Copy; press: () => void; act?: never; done?: never; run?: never; confirm?: never };
+type AtOnce = { label: Copy; press: () => void; tone?: Tone; act?: never; done?: never; run?: never; confirm?: never };
 
 export type SectionActItem = {
   /**
@@ -62,7 +63,7 @@ function ActButton({ item, isBusy, onPress }: { item: SectionActItem; isBusy: bo
   if (item.press !== undefined)
     return (
       <Button
-        variant="secondary"
+        variant={askingLook(item.tone ?? "primary")}
         label={item.label}
         locked={lock}
         onPress={item.press}
