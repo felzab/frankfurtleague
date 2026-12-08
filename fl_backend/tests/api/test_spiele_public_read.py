@@ -281,7 +281,7 @@ def _reads_under(document: Mapping[str, Any], scheme: str) -> dict[str, tuple[se
     """Every GET the document publishes under `scheme` alone, with what its answer reaches."""
 
     return {
-        path: _reached(document, operation["responses"]["200"]["content"]["application/json"]["schema"])
+        path: _reached(document, operation["responses"]["200"]["content"])
         for path, operations in document["paths"].items()
         for method, operation in operations.items()
         if method == "get" and operation.get("security") == [{scheme: []}]
