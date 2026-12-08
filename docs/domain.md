@@ -123,6 +123,12 @@ removed outright, with no row here brought up to date.
   the table derived from them are the record of what happened, and activating it again would reopen
   all three (`saison_past`). A season closed by mistake is repaired at the database.
 
+**A coming season is public as its stages, and everything of its draw waits for its activation.**
+From its creation a visitor reads its application window, the end of its registration, its start and
+the phases its rules play. Its clubs, its matchdays, its fixtures and the day it was drawn are
+served once it is `active`, so a draw still being changed is read by nobody outside the
+administration.
+
 **A season is never deleted, and neither is a club's place in one.** No endpoint removes a `saisons`
 document, which would orphan every `saison_id` in the database, and none removes a `saison_teams`
 row. A club leaves a season by an `austritt` record, or by a replacement repointing that row at
@@ -263,6 +269,11 @@ closed.
 **The league table is stored nowhere and cached nowhere.** It is aggregated from the season's
 matches on every read, using that season's own points, so there is no figure to fall out of date and
 none to rebuild after a correction.
+
+**A season's Torschützen are counted on every read too**, from the reports that read `adopted`, as a
+match's page shows its scorers. A pupil stands once, under the club of their squad row of that
+season, a retired row included. An own goal counts for nobody, and neither does a goal naming
+nobody, an erased pupil's among them.
 
 **A club's group and its `austritt` are joined from the junction rather than copied onto the club**,
 so recording either reaches every surface at once instead of needing a fan-out.

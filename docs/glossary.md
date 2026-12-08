@@ -461,6 +461,16 @@ showing them, whose address segment is `tabelle`.\
 entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`; a group's rows are
 drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 
+### `Torschützen`
+
+**Is:** the screen word for one season's scorers ranked by their goals, and for the public page
+listing them, whose address segment is `torschuetzen`. A past season's list shrinks as its pupils'
+data is erased, since their goals then name nobody.\
+**In code:** `fl_frontend/src/core/routes.ts :: ROUTES.torschuetzen`; the count and the ranking are
+`fl_backend/app/api/saisons/scorers.py :: count_tore` and `:: rank_torschuetzen`; the rows are drawn
+by `fl_frontend/src/kit/TorschuetzenTable.tsx :: TorschuetzenTable`.\
+**See:** [`domain.md`](domain.md#what-is-stored-and-what-is-computed).
+
 ### `Vorstand` · `amt`
 
 **Is:** the four members of the Frankfurt League e. V.'s board, the two chairs first by the list's
