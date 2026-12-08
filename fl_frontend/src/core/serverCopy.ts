@@ -924,7 +924,68 @@ export const SERVER_COPY = catalogue({
       title: "Die Liga in Zahlen",
     },
 
-    questions: { eyebrow: "Gut zu wissen", title: "Häufige Fragen" },
+    /** The visitors' questions closing About, the answers the owner's own words; an age is the bound the code keeps. */
+    questions: {
+      eyebrow: "Gut zu wissen",
+      title: "Häufige Fragen",
+      playerAge: {
+        question: "Wie alt muss ich sein, um mitzuspielen?",
+        answer: (minAge: number) =>
+          `Aus datenschutzrechtlichen Gründen musst du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Außerdem musst du in der Regel in der zwölften Klasse sein.`,
+      },
+      joinKader: {
+        question: "Wie komme ich in den Kader meines Teams?",
+        answer:
+          "Den Kader legen die drei Kontaktpersonen des Teams fest: Ansprechperson, Stellvertretung und Trainerin oder Trainer. Ein paar Monate vor der Saison bekommen sie einen Registrierungslink und leiten ihn an die ausgewählten Spielerinnen und Spieler weiter. Wer sich darüber registriert und die Registrierung bestätigt, kann in den Kader aufgenommen werden.",
+      },
+      kontaktpersonen: {
+        question: "Wer kann Kontaktperson sein?",
+        answer: (signatoryAge: number, trainerAge: number) =>
+          `Jedes Team hat eine Ansprechperson, eine Stellvertretung und eine Trainerin oder einen Trainer. Da Ansprechperson und Stellvertretung den Vertrag für das Team abschließen, müssen sie mindestens ${boundBy(formatNumber(signatoryAge), "Jahre")} alt und zwei verschiedene Personen sein. Wer das Team trainiert, muss mindestens ${boundBy(formatNumber(trainerAge), "Jahre")} alt sein und kann zusätzlich eine der beiden anderen Aufgaben übernehmen.`,
+      },
+      noShow: {
+        question: "Was passiert, wenn ein Team nicht antritt?",
+        answer:
+          "Fehlt ein Team ohne anerkannten Grund, kann das Spiel mit 0:3 und null Punkten gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.",
+      },
+      schiedsrichter: {
+        question: "Kann ich Spiele pfeifen?",
+        answer: (minAge: number) =>
+          `Grundsätzlich darf jede Person pfeifen, die mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist und einen Schiedsrichterschein hat. Sie wird dafür wie für ein normales Spiel vergütet. Jedes Team sollte im Laufe der Saison mindestens einmal eine Schiedsrichterin oder einen Schiedsrichter stellen, aber nicht beim eigenen Spiel.`,
+      },
+      publishedName: {
+        question: "Steht mein Name auf der Website?",
+        answer:
+          "Wenn du bei deiner Registrierung eingewilligt hast, stehen dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Website. Sonst steht dort „anonym“.",
+      },
+      media: {
+        question: "Gibt es Fotos von mir?",
+        answer:
+          "Videos, Interviews und dein eigenes Foto zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Fotos von den Spielen zeigen wir auf der Website. Meldest du eins, nehmen wir es sofort herunter.",
+      },
+      retention: {
+        question: "Wie lange speichert die Liga meine Daten?",
+        answer: (privacyNotice: TextLink) =>
+          [
+            "Die Daten aller Spielerinnen und Spieler werden spätestens am Ende der nächsten Saison gelöscht. Alles Weitere findest du unter „",
+            privacyNotice,
+            "“.",
+          ] as const,
+      },
+      costs: {
+        question: "Was kostet die Teilnahme für eine Schule?",
+        answer:
+          "Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Grundsätzlich zahlt jedes Team die Hälfte der Kosten eines Spiels, also Platz und Schiedsrichter.",
+      },
+      tickets: {
+        question: "Wo gibt es Tickets im Vorverkauf?",
+        answer:
+          "Den Vorverkauf übernehmen die Schulen selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
+      },
+      months: { question: "In welchen Monaten spielt die Liga?", answer: "Ungefähr von März bis September." },
+      // The 30 is the league's usual limit, typed, since each season's own setting may differ.
+      kaderSize: { question: "Wie groß ist ein Kader?", answer: "Ein Kader hat höchstens 30\u00A0Spielerinnen und Spieler." },
+    },
 
     organisers: {
       eyebrow: "Organisation",
