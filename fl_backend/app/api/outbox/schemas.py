@@ -64,8 +64,8 @@ class FLGrantData(BaseReadModel):
     effective_from: AwareDatetime | None
 
 
-# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a pupil's name on Instagram, or
-# the photos and videos already shown.
+# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
+# photos and videos already shown.
 type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
 
 
@@ -77,7 +77,7 @@ class FLWithdrawalNoticeSeat(BaseReadModel):
 
 
 class FLWithdrawalNoticeData(BaseReadModel):
-    """Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or a pupil's name consent."""
+    """Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent."""
 
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.

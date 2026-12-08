@@ -16917,7 +16917,7 @@
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
-        "description": "Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or a pupil's name consent.",
+        "description": "Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent.",
         "properties": {
           "erased": {
             "title": "Erased",
