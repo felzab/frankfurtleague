@@ -99,7 +99,7 @@ export function Podium({ plaetze }: { plaetze: readonly [Platz, Platz, Platz, Pl
         <span className={slots.platz4()}>{SERVER_COPY.landing.saison.platz(4)}</span>
         <Who
           team={fourth}
-          nameClass="min-w-0 font-medium"
+          nameClass="min-w-0 font-medium wrap-anywhere"
         />
       </p>
     </div>
