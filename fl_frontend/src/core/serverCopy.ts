@@ -4,7 +4,7 @@ import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_J
 import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatList, formatNumber, formatOrdinal, formatSigned } from "./format";
+import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -67,13 +67,13 @@ const MAIL_NAME = {
   departed: "Ausgeschieden",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
-  addressChanging: "Deine E-Mail-Adresse soll sich ändern",
   addressChanged: "E-Mail-Adresse geändert",
   addressUnchanged: "E-Mail-Adresse nicht geändert",
 };
 // The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
 // it does not publish, so a change there is made here too.
 const BEFORE_SPIEL = "21\u00A0Tage vor dem Spiel, nach einer Änderung erneut";
+const PERSON_ONLY = "Die Person selbst";
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
@@ -505,7 +505,7 @@ export const SERVER_COPY = catalogue({
       discarded: { subject: MAIL_NAME.addressUnchanged, lead: "Für dein Konto gilt weiter die bisherige Adresse." },
       administrator: {
         lead: "Die Verwaltung hat diese E-Mail-Adresse für ein Konto eingetragen.",
-        noticeSubject: MAIL_NAME.addressChanging,
+        noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
         noticeLead: "Die Verwaltung hat eine neue E-Mail-Adresse für dich eingetragen.",
         /** Its wait, to the address on file and on the administration's question alike, neither of whom confirms. */
         waits: (wait: Wait) => `Die Änderung gilt erst ${waitWords(wait).span}, nachdem die neue Adresse sie bestätigt hat.`,
@@ -582,7 +582,8 @@ export const SERVER_COPY = catalogue({
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
-        const consents = formatList(withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]));
+        // By commas alone, since „Fotos und Videos“ holds an „und“ of its own.
+        const consents = withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]).join(", ");
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
 
         return [{ strong: name }, ` hat${where} widerrufen: ${consents}.`] as const;
@@ -671,13 +672,13 @@ export const SERVER_COPY = catalogue({
     recipients: "Empfänger",
     case: "Fall",
     /** In every Funktion's place, so a ban's mail never reads as sent to everyone. */
-    person: "Die Person selbst",
+    person: PERSON_ONLY,
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
-      spiel_cancelled: { name: COPY.spielplan.sonderereignis.ausgefallen },
+      spiel_cancelled: { name: "Ausgefallen oder annulliert" },
       spiel_reinstated: { name: MAIL_NAME.reinstated },
       spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
       spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
@@ -694,12 +695,12 @@ export const SERVER_COPY = catalogue({
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       sign_in_code: { name: "Anmeldecode" },
-      passkey_added: { name: MAIL_NAME.passkeyAdded },
-      passkey_erased: { name: MAIL_NAME.passkeyErased },
+      passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
+      passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },
       account_erasure: { name: COPY.page.accountErasure },
       deletion_notice: { name: ERASURE },
       address_change_link: { name: COPY.shared.withObject(COPY.shared.emailAddress, "confirm") },
-      address_change_notice: { name: MAIL_NAME.addressChanging },
+      address_change_notice: { name: "E-Mail-Adresse soll sich ändern" },
       address_change_effective: { name: MAIL_NAME.addressChanged },
       address_change_discarded: { name: MAIL_NAME.addressUnchanged },
       grant: { name: ADMINISTRATION_ACCESS },
@@ -707,7 +708,7 @@ export const SERVER_COPY = catalogue({
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
       report: { name: ADMIN_COPY.report.object },
       picture_removed: { name: "Bild entfernt" },
-    } satisfies Record<MailKind, { name: string; occasion?: string }>,
+    } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string }>,
   },
 
   /**
@@ -1214,7 +1215,7 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist unter „Speicherdauer“ Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was wir mit deiner Einwilligung auf Instagram oder als Fotos, Videos und Interviews zeigen und deinen Platz in WhatsApp-Gruppen entfernen wir von Hand. Was andere schon erhalten haben, bleibt bei ihnen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist unter „Speicherdauer“ Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was wir mit deiner Einwilligung auf Instagram oder als Fotos, Videos und Interviews zeigen, entfernen wir von Hand, ebenso dich aus WhatsApp-Gruppen. Was andere schon erhalten haben, bleibt bei ihnen.",
       },
       rights: {
         heading: "Deine Rechte",
