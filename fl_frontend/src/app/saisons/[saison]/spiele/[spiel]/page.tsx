@@ -5,7 +5,7 @@ import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { SpielPictures } from "@/features/reports/PictureView";
+import { PictureView, SpielPictures } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
@@ -172,7 +172,17 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empt
   return {
     label,
     ...publicPupilHead(column.nummer),
-    rows: spieler.map((entry, index) => ({ id: String(index), ...publicPupilRow(entry) })),
+    rows: spieler.map((entry, index) => ({
+      id: String(index),
+      ...publicPupilRow(entry),
+      picture: (
+        <PictureView
+          kind="spieler"
+          id={entry.photo_id}
+          name={spielerName(entry)}
+        />
+      ),
+    })),
     empty: { kind: empty, plural: spiel.aufstellung },
   };
 }
