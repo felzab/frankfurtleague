@@ -31,7 +31,6 @@ export function RowAct({
   subject: Copy;
   consequence: Copy;
   facts: ReadonlyArray<Fact>;
-  /** The question's `mail`. */
   mail?: ReactElement;
   /** The server action, which takes the row's record and the address the page was drawn for. */
   run: (input: { id: string; holder: string }) => Promise<ActionAnswer>;

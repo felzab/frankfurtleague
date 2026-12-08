@@ -202,7 +202,7 @@ export const FLTrikotFarbe = {
 } as const;
 
 /**
- * Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.
+ * How an accepted school enters the application's season, and a note to its people.
  */
 export interface FLAcceptBewerbungPayload {
   gruppe: FLGruppenNames;
@@ -3162,7 +3162,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names: its result once played, a club's line-up once due.
+ * A fixture lacking what its kind names.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3621,7 +3621,7 @@ export interface FLPostBanListEntryPayload {
 }
 
 /**
- * The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.
+ * The clubs whose confirmed contact seat the address holds in a running or planned season.
  */
 export interface FLPostBanListEntryResponse {
   teams: string[];
@@ -5074,8 +5074,7 @@ export interface FLSpielorteSingleResponse {
 /**
  * A season's matchdays in the order they are played, and the one the Spielplan opens on.
  *
- * `current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the
- * last, and the last in a finished season; null for a season with no matchday.
+ * `current_spieltag_id` is null for a season with no matchday.
  */
 export interface FLSpielplanResponse {
   current_spieltag_id: string | null;

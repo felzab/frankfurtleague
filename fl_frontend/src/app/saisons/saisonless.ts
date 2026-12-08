@@ -5,7 +5,6 @@ import { connection } from "next/server";
 
 import { ROUTES } from "@/core/routes";
 import { getSaisonFrame } from "@/features/saisons/queries";
-import { standardSaisonOf } from "@/features/saisons/resolvers";
 
 import type { SAISONLESS_PAGES } from "@/core/routes";
 
@@ -17,7 +16,7 @@ export function saisonlessRedirect(page: (typeof SAISONLESS_PAGES)[number]["page
   return async function GET(): Promise<never> {
     // The season is read per request, never at the build, which reaches no backend.
     await connection();
-    const saison = standardSaisonOf(await getSaisonFrame());
-    redirect(saison === null ? ROUTES.home.path() : ROUTES[page].path(saison));
+    const { active_saison_id: active } = await getSaisonFrame();
+    redirect(active === null ? ROUTES.home.path() : ROUTES[page].path(active));
   };
 }

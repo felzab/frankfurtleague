@@ -751,9 +751,7 @@ export const BewerbungenAcceptBewerbungBody = zod
     ]),
     version: zod.int().min(bewerbungenAcceptBewerbungBodyVersionMin),
   })
-  .describe(
-    "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
-  );
+  .describe("How an accepted school enters the application's season, and a note to its people.");
 
 /**
  * Decline an application with the reason given, mailed verbatim to each person the application mailed.

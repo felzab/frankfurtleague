@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { dayOf, formatPeriod } from "@/core/format";
 import { ROUTES, SAISON_PAGES } from "@/core/routes";
 import { getSaisonFrame } from "@/features/saisons/queries";
-import { standardSaisonOf } from "@/features/saisons/resolvers";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
 import type { Saisons } from "@/kit/FrameNav";
@@ -23,17 +22,16 @@ const GROUPS = [
 const BAR = ["saison", "spielplan", "kORunde", "tabelle"] as const satisfies ReadonlyArray<(typeof SAISON_PAGES)[number]>;
 
 /**
- * `null` while the league has no season. Read at request time, so the frame's prerendered shell holds none: the image's
+ * `null` while no season is active. Read at request time, so the frame's prerendered shell holds none: the image's
  * build reaches no backend.
  */
 async function readSaisons(): Promise<Saisons | null> {
   await connection();
-  const frame = await getSaisonFrame();
-  const standard = standardSaisonOf(frame);
-  if (standard === null) return null;
+  const { saisons, active_saison_id: active } = await getSaisonFrame();
+  if (active === null) return null;
   return {
-    entries: frame.saisons.map((saison) => ({ id: saison.id, span: formatPeriod(dayOf(saison.start_date), dayOf(saison.end_date)) })),
-    standard,
+    entries: saisons.map((saison) => ({ id: saison.id, span: formatPeriod(dayOf(saison.start_date), dayOf(saison.end_date)) })),
+    standard: active,
   };
 }
 

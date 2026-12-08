@@ -72,8 +72,7 @@ school's club in one transaction. What holds those writes to the season's rules 
 `fl_backend/app/api/teams/services.py :: find_entry_refusal`, which belongs to the season's boundary
 and is reused rather than restated.
 
-**Creating a club is an act of its own**, `POST /teams`, which enters it into no season. The
-acceptance of a new school's application is the one other place a club is founded.
+**Creating a club enters it into no season** (`POST /teams`).
 
 **A fixture confirmation is held true against nothing too, and is not in the season's boundary
 however close it sits.** A row states what one party answered about one Ansetzung, which stays true
@@ -109,9 +108,9 @@ removed outright, with no row here brought up to date.
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
   without moving either. It is judged apart from the application window above, so the two may run in
   any order or not at all.
-- **Entry** — a direct entry takes a club the league already holds. A club takes a place in a group
-  only while the season is `future` (`entry_saison_not_future`), only in a group the season runs
-  (`entry_gruppe_not_offered`), and only while that group has room (`entry_gruppe_full`).
+- **Entry** — a club takes a place in a group only while the season is `future`
+  (`entry_saison_not_future`), only in a group the season runs (`entry_gruppe_not_offered`), and
+  only while that group has room (`entry_gruppe_full`).
 - **The draw** — `POST /saisons/{saison_id}/spielplan` composes every matchday and every fixture of
   the season in one operation, from the rules and the clubs entered. Nothing it writes carries a
   date; dating a matchday is a separate write afterwards.
@@ -123,10 +122,8 @@ removed outright, with no row here brought up to date.
   the table derived from them are the record of what happened, and activating it again would reopen
   all three (`saison_past`). A season closed by mistake is repaired at the database.
 
-**A coming season is public as its stages, and everything of its draw waits for its activation.**
-From its creation a visitor reads its application window, the end of its registration and its start.
-Its clubs, its matchdays, its fixtures and the day it was drawn are public once it is `active`,
-since the draw may change until then.
+**Until its activation a season is public as its stages alone**: its application window, the end of
+its registration and its start. The draw may change until then.
 
 **A season is never deleted, and neither is a club's place in one.** No endpoint removes a `saisons`
 document, which would orphan every `saison_id` in the database, and none removes a `saison_teams`
@@ -205,14 +202,11 @@ closed.
   and the only bound on the three is their order. A season may make neither a draw the better result
   than a win (`rules_unentschieden_outvalues_win`) nor a loss the better result than a draw
   (`rules_niederlage_outvalues_unentschieden`).
-- **A season decides whether a group draw stands.** With `elfmeterschiessen_win_points` null it
-  does. With a number a level group match goes to a shoot-out, whose winner gets that number and
-  whose loser gets the draw's points. The number lies between a draw's points and a win's
-  (`rules_elfmeterschiessen_out_of_order`), and the table and the head-to-head count the match by
-  it. The save and the referee's report then refuse a level group result without its shoot-out,
-  since a forgotten one would cost the winner points in silence. An abandoned match needs none: the
-  disciplinary committee decides it, and it counts as entered, a level one without a shoot-out as a
-  draw.
+- **A season decides whether a group draw stands or goes to a shoot-out.** It stands while
+  `elfmeterschiessen_win_points` is null. A number, between a draw's points and a win's
+  (`rules_elfmeterschiessen_out_of_order`), is what the shoot-out's winner gets, its loser the
+  draw's points. A level group result without its shoot-out is then refused, since a forgotten one
+  would cost the winner points in silence. An abandoned match needs none and counts as entered.
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
   (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
@@ -251,17 +245,13 @@ closed.
   the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
-- **Every goal a referee reports names its pupil, an own goal too.** The pupil is one of that side's
-  live squad, whether or not the line-up names them. A report keeps the nameless goals it already
-  stores, as an erasure leaves them, and takes no further one (`spieler_not_in_kader`). A card may
-  name nobody.
+- **Every goal a referee reports names a pupil of that side's live squad**, in the line-up or not,
+  an own goal too. A report keeps the nameless goals an erasure left and takes no further one
+  (`spieler_not_in_kader`). A card may name nobody.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
-  one stands on the administrators' Übersicht from its due mark until both are in or the match has
-  its result, is called off or fields a club that has left by its day; while the match owes an
-  answer, the answer's row stands in its place. It refuses and locks nothing: the match counts
-  either way.
+  one shows on the administrators' Übersicht and refuses nothing: the match counts either way.
 
 ---
 
@@ -271,10 +261,9 @@ closed.
 matches on every read, using that season's own points, so there is no figure to fall out of date and
 none to rebuild after a correction.
 
-**A season's Torschützen are counted on every read too**, from the reports that read `adopted`, as a
-match's page shows its scorers. A pupil stands once, under the club of their squad row of that
-season, a retired row included. An own goal counts for nobody, and neither does a goal naming
-nobody, an erased pupil's among them.
+**A season's Torschützen are counted on every read too**, from the reports that read `adopted`. A
+pupil stands once, under the club of their squad row of that season, a retired row included. An own
+goal counts for nobody, and neither does a goal naming nobody.
 
 **A club's group and its `austritt` are joined from the junction rather than copied onto the club**,
 so recording either reaches every surface at once instead of needing a fan-out.
@@ -328,8 +317,7 @@ question: may this caller see a value that legitimately does?** Neither the mode
 functions can settle it, both judging a document and never a caller. The guard on the router decides
 who may make a read at all, and the response model decides what that read serves. Which tier is
 served which field is therefore the response models' to decide: a base-tier fixture read is served
-neither money figure, though the document holds both. A club learns its half of each from the mail
-asking it to confirm the fixture, where the fee reads as open while no referee is booked.
+neither money figure, though the document holds both.
 
 ---
 
@@ -346,9 +334,8 @@ and never stored, so no later feature can come to depend on a flag.
 - **Two players of one squad wearing the same number.** The league's contract with the schools gives
   out each number from 1 to 30 once a squad, and 99 to the reserve keeper. A save bringing any other
   number is refused (`kader_nummer_outside_range`), while a second use of one is only reported,
-  since two players trading numbers are saved one after the other. The administration's player list,
-  the team's squad and its open registrations report it, comparing the number as typed, because `07`
-  is a printed shirt and not `7`.
+  since two players trading numbers are saved one after the other. The report compares the number as
+  typed, because `07` is a printed shirt and not `7`.
 - **A bracket slot the resolution filled with a club that later left.** `eligibility_disqualified`
   judges a side a request fields; a slot no request touched is reported as a fault, since only a
   person chooses between a forfeit and a replacement.
@@ -376,7 +363,7 @@ and never stored, so no later feature can come to depend on a flag.
   destroy a draw judge the recorded count and the status apart.
 - **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
   score awarded or the match replayed, and the disciplinary committee decides between them by its
-  „Spielwertung“, which no write can judge. The match's page says whether an entered result counts.
+  „Spielwertung“, which no write can judge.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists

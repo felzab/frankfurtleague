@@ -89,7 +89,6 @@ def next_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status:
         for spiel in spieltag.spiele
         if is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis)
     ]
-    # A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
     following = None if saison_status == "past" else find_next_spieltag(spieltage, unplayed=unplayed, today=today)
     if following is not None:
         return following.id

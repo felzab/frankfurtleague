@@ -189,7 +189,7 @@
       },
       "FLAcceptBewerbungPayload": {
         "additionalProperties": false,
-        "description": "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
+        "description": "How an accepted school enters the application's season, and a note to its people.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -6816,7 +6816,7 @@
         ]
       },
       "FLOverviewSpielRow": {
-        "description": "A fixture lacking what its kind names: its result once played, a club's line-up once due.",
+        "description": "A fixture lacking what its kind names.",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/FLOverviewGapKind"
@@ -7654,7 +7654,7 @@
         "type": "object"
       },
       "FLPostBanListEntryResponse": {
-        "description": "The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "description": "The clubs whose confirmed contact seat the address holds in a running or planned season.",
         "properties": {
           "teams": {
             "items": {
@@ -14102,7 +14102,7 @@
         "type": "object"
       },
       "FLSpielplanResponse": {
-        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the\nlast, and the last in a finished season; null for a season with no matchday.",
+        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is null for a season with no matchday.",
         "properties": {
           "current_spieltag_id": {
             "anyOf": [
