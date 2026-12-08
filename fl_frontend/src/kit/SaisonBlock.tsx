@@ -67,6 +67,8 @@ type SaisonState =
       opening?: Opening;
     }
   | { kind: "window"; until: CalendarDay; apply: Route }
+  /** The application window taking no application today, in one sentence. */
+  | { kind: "closed"; sentence: Copy }
   | { kind: "running"; last: readonly Shown[]; next: readonly Shown[] }
   | { kind: "decided"; plaetze: readonly [Platz, Platz, Platz, Platz] };
 
@@ -77,6 +79,7 @@ type SaisonState =
 const STATE_CHIP: Record<SaisonState["kind"], ChipProps> = {
   countdown: SAISON_CHIP.planned,
   window: SAISON_CHIP.planned,
+  closed: SAISON_CHIP.planned,
   running: SAISON_CHIP.running,
   decided: SAISON_CHIP.decided,
 };
@@ -131,6 +134,12 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
             look="primary"
             label={SERVER_COPY.landing.toBewerbung}
           />
+        </div>
+      );
+    case "closed":
+      return (
+        <div className={slots.padded()}>
+          <p>{state.sentence}</p>
         </div>
       );
     case "running":
