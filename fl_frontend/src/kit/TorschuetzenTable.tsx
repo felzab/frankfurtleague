@@ -14,7 +14,6 @@ import type { RecordText, Words } from "@/core/copy";
 import type { Route } from "next";
 
 export type TorschuetzenRow = {
-  /** Scorers level on goals share a place. */
   platz: number;
   name: Words;
   /** The club's page, which the whole row opens; a nameless scorer's row opens nothing. */
@@ -93,7 +92,7 @@ export function TorschuetzenTable({ rows }: { rows: ReadonlyArray<TorschuetzenRo
           {rows.map((row, index) => {
             const name = textOf(row.name);
             return (
-              // The read serves no record id, which would tie a nameless pupil's rows together.
+              // By its place in the list, since the read serves no record id.
               <tr
                 key={index}
                 className={s.row({ linked: row.href !== undefined })}>

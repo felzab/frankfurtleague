@@ -24,14 +24,12 @@ class FLTorschuetze(BaseReadModel):
 
     # No record id: it would tie together every row of a pupil whose name is withheld.
 
-    # Shared by every pupil with as many goals, the next count's place falling behind them all.
     platz: int = Field(ge=1)
     first_name: str | None
     last_name: str | None
     nummer: str | None
     position: FLSpielerPosition | None
     team_id: CustomObjectId
-    # The name and the shorthand the club plays the season under.
     team_name: str
     team_shorthand: str
     tore: int = Field(ge=1)
@@ -47,7 +45,7 @@ class FLTorschuetzenResponse(BaseReadModel):
 
 
 def count_tore(berichte: Iterable[Mapping[str, Any]]) -> Counter[ObjectId]:
-    """Each pupil's goals over `build_state_pipeline`'s documents, by the state the match's page shows its scorers in."""
+    """Each pupil's goals over `build_state_pipeline`'s documents."""
 
     tore: Counter[ObjectId] = Counter()
     for row in berichte:
@@ -103,7 +101,7 @@ def build_torschuetzen_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectI
 
 
 def rank_torschuetzen(tore: Mapping[ObjectId, int], kader_rows: Iterable[Mapping[str, Any]]) -> list[FLTorschuetze]:
-    """`build_torschuetzen_pipeline`'s rows ranked by their goals, their order kept among the named and among the nameless of one place."""
+    """`build_torschuetzen_pipeline`'s rows by goals, the named before the nameless of one place."""
 
     ranked = sorted(kader_rows, key=lambda row: (-tore[row["spieler_id"]], row["first_name"] is None))
     counts = [tore[row["spieler_id"]] for row in ranked]
