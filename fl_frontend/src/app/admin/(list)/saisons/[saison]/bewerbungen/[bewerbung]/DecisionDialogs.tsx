@@ -2,6 +2,7 @@ import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { Dialog } from "@/kit/Dialog";
+import { MailRow } from "@/kit/MailRow";
 import { TextField } from "@/kit/TextField";
 
 import { declineBewerbung } from "./declineBewerbung";
@@ -22,6 +23,10 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
       carry={{ id, version: String(version) }}
       trigger={{ label: COPY.shared.verb.accept, variant: "primary" }}>
       {children}
+      <MailRow
+        kind="bewerbung_zusage"
+        case="default"
+      />
     </Dialog>
   );
 }
@@ -43,6 +48,10 @@ export function DeclineDialog({ id, version }: Decided) {
         name="reason"
         kind="paragraph"
         description={COPY.shared.noNames}
+      />
+      <MailRow
+        kind="bewerbung_absage"
+        case="default"
       />
     </Dialog>
   );

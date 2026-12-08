@@ -434,6 +434,7 @@ describe("each form's posted names meet its lane's keys", () => {
           carry={{ id: carried.id, seat: carried.seat, version: carried.version }}
           holder={ADMIN_EMAIL}
           link={null}
+          mail="bewerbung_confirmation"
         />,
         COPY.shared.withObject(COPY.team.seat, "edit"),
       );

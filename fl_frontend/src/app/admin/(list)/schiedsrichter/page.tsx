@@ -6,6 +6,7 @@ import { ROUTES } from "@/core/routes";
 import { getSchiedsrichter } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { ListPage } from "@/kit/ListPage";
+import { MailRow } from "@/kit/MailRow";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { createSchiedsrichter } from "./createSchiedsrichter";
@@ -43,7 +44,15 @@ export default function SchiedsrichterPage() {
         run: createSchiedsrichter,
         rules: boxRulesOf(createSchiedsrichter),
         touch: { holder },
-        children: <SchiedsrichterFields />,
+        children: (
+          <>
+            <SchiedsrichterFields />
+            <MailRow
+              kind="schiedsrichter_confirmation"
+              case="default"
+            />
+          </>
+        ),
       }))}
       list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: readSchiedsrichter() }}
     />

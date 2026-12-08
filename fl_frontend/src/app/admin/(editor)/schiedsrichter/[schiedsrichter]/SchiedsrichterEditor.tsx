@@ -4,6 +4,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
+import { MailRow } from "@/kit/MailRow";
 import { SectionAct } from "@/kit/SectionAct";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
@@ -77,6 +78,14 @@ export function SchiedsrichterEditor({
           confirm: {
             verb: "reactivate",
             subject: OBJECT,
+            // Someone who has not answered is asked again as they return.
+            mail:
+              address === "asks" ? (
+                <MailRow
+                  kind="schiedsrichter_confirmation"
+                  case="default"
+                />
+              ) : undefined,
             tone: "primary",
             onConfirm: () => reactivateSchiedsrichter({ id: record.id }),
           },

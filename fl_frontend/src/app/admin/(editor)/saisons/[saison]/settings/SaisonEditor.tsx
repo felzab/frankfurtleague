@@ -14,6 +14,7 @@ import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { FieldRows } from "@/kit/FieldRows";
+import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
@@ -532,6 +533,12 @@ export function SaisonEditor({
                     verb: "send",
                     subject: WORDS.invitations,
                     consequence: WORDS.dispatchConsequence(links.mailed),
+                    mail: (
+                      <MailRow
+                        kind="invitation"
+                        case="default"
+                      />
+                    ),
                     tone: "primary",
                   },
                   run: () => sendInvitations({ saison_id: saison }),

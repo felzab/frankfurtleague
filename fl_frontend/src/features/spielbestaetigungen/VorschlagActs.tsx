@@ -3,6 +3,7 @@
 import { COPY } from "@/core/copy/shared";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { useLocked } from "@/kit/draftUnsaved";
+import { MailRow } from "@/kit/MailRow";
 
 import { adoptVorschlag, discardVorschlag } from "./adoptVorschlag";
 
@@ -39,7 +40,19 @@ export function VorschlagActs({
       />
       <ConfirmDialog
         // Keeping the stored date destroys nothing, so its question asks in the neutral primary, as „Übernehmen“'s does.
-        question={{ verb: "discard", subject: SUBJECT, consequence: discard.consequence, facts: discard.facts, tone: "primary" }}
+        question={{
+          verb: "discard",
+          subject: SUBJECT,
+          consequence: discard.consequence,
+          facts: discard.facts,
+          mail: (
+            <MailRow
+              kind="spiel_vorschlag_discarded"
+              case="default"
+            />
+          ),
+          tone: "primary",
+        }}
         onConfirm={() => discardVorschlag({ id })}
         trigger={{ label: COPY.shared.verb.discard, ...lock }}
       />
