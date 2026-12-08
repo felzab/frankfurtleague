@@ -1241,8 +1241,8 @@ const eslintConfig = defineConfig([
       // No `--cache` in `scripts.lint`: eslint caches a file by its own content, which a type changed in another file
       // never moves.
       parserOptions: {
-        // The root config files stand outside `tsconfig.json`'s `include`, which the parser's default project is for.
-        projectService: { allowDefaultProject: ["next.config.ts", "orval.config.ts", "vitest.config.mts"] },
+        // A root config file no module imports stands outside `tsconfig.json`, which the parser's default project is for.
+        projectService: { allowDefaultProject: ["orval.config.ts", "vitest.config.mts"] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -1306,6 +1306,7 @@ const eslintConfig = defineConfig([
             "src/app/saisons/route.ts",
             "src/app/saisons/ko-runde/route.ts",
             "src/app/saisons/search/route.ts",
+            "src/app/saisons/spielplan/route.ts",
             "src/app/saisons/tabelle/route.ts",
             "src/app/saisons/teams/route.ts",
           ],
