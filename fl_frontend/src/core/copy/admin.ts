@@ -41,6 +41,8 @@ const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
+const PHOTO_REMOVED = "Foto entfernt";
+const LOGO_REMOVED = "Logo entfernt";
 const NAMING = "Namensnennung";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
@@ -327,6 +329,13 @@ export const ADMIN_COPY = catalogue({
     liftConsequence: "Die Adresse kann sich wieder anmelden.",
   },
 
+  report: {
+    object: "Meldung",
+    /** How many photos of one person the administration removed, as far back as the Protokoll reaches. */
+    removedCount: "Schon entfernt",
+    backConsequence: "Das Bild steht wieder auf der Website.",
+  },
+
   erasure: {
     /** The reason's box, a free text no check reads. */
     reference: "Referenz der Anfrage",
@@ -400,7 +409,7 @@ export const ADMIN_COPY = catalogue({
       "spiel.changed": "Spiel geändert",
       "spiel.ergebnis_changed": "Ergebnis geändert",
       "spiel.photo_added": "Foto hochgeladen",
-      "spiel.photo_removed": "Foto entfernt",
+      "spiel.photo_removed": PHOTO_REMOVED,
       "spielbestaetigung.entered": "Zusage eingetragen",
       "spielbestaetigung.vorschlag_discarded": "Vorschlag verworfen",
       "spielbestaetigung.vorschlag_adopted": "Vorschlag übernommen",
@@ -411,6 +420,7 @@ export const ADMIN_COPY = catalogue({
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
       "team.logo_changed": "Logo geändert",
+      "team.logo_removed": LOGO_REMOVED,
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
@@ -426,6 +436,7 @@ export const ADMIN_COPY = catalogue({
       "bewerbung.seat_objected": ENTRY_OBJECTED,
       "bewerbung.seat_einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "spieler.changed": "Spieler geändert",
+      "spieler.photo_removed": PHOTO_REMOVED,
       "spieler.deregistered": "Spieler ausgetragen",
       "spieler.reactivated": "Spieler reaktiviert",
       "spieler.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
@@ -452,6 +463,9 @@ export const ADMIN_COPY = catalogue({
       "grant.address_switched": "Adresse gewechselt",
       "ban.added": "Sperre eingetragen",
       "ban.removed": "Sperre entfernt",
+      "report.photo_removed": PHOTO_REMOVED,
+      "report.logo_removed": LOGO_REMOVED,
+      "report.declined": "Meldung abgelehnt",
       "address_change.started": ADDRESS_CHANGE_STARTED,
       "address_change.discarded": "Adressänderung verworfen",
       "erasure.on_request": "Löschung auf Anfrage",

@@ -1,12 +1,14 @@
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, status
 from starlette.responses import Response
 
+from app.api.photos.reports import report_picture
+from app.api.photos.schemas import FLReportPayload
 from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of, field_of, serve
 from app.core.crud import aggregate_many_from_db
-from app.core.dependencies import PicturesReadCollection
+from app.core.dependencies import DBClient, GermanyNow, OutboxCollection, PicturesCollection, PicturesReadCollection
 from app.core.exceptions import DocumentNotFoundError
 from app.core.routing import by_id
 from app.core.security import BASE_TIER
@@ -45,3 +47,19 @@ async def get_photo(
         return Response(status_code=HTTPStatus.NOT_MODIFIED, headers={"ETag": etag})
 
     return serve(found[0], field, headers={"ETag": etag})
+
+
+@router.post(f"{by_id('photo_id')}/report", status_code=status.HTTP_204_NO_CONTENT, summary="Report one picture")
+async def post_report(
+    photo_id: CustomObjectId,
+    report_data: FLReportPayload,
+    pictures_collection: PicturesCollection,
+    outbox_collection: OutboxCollection,
+    db: DBClient,
+    germany_now: GermanyNow,
+) -> None:
+    """Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed."""
+
+    await report_picture(
+        photo_id, report_data, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, now=germany_now
+    )
