@@ -13,6 +13,7 @@ const OBJECT = COPY.shared.bewerbung;
 
 type Decided = { id: string; version: number };
 
+/** The note is mailed as typed, so it holds no names. */
 export function AcceptDialog({ id, version, children }: Decided & { children: ReactNode }) {
   return (
     <Dialog
@@ -26,6 +27,15 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
       <MailRow
         kind="bewerbung_zusage"
         case="default"
+        note={
+          <TextField
+            label={COPY.shared.note}
+            labelHidden
+            name="note"
+            kind="paragraph"
+            description={COPY.shared.noNames}
+          />
+        }
       />
     </Dialog>
   );

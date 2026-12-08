@@ -303,6 +303,36 @@ describe("each form's posted names meet its lane's keys", () => {
   /* A form drawn inside its dialog posts what the dialog renders once opened, beside what the page's code sets on the
      way: a box renamed in the component, or a key renamed in its lane, leaves its value out of the request. */
   describe("a form drawn in its dialog", () => {
+    // The harm: an acceptance that succeeds without the note its school was to be mailed, which no page shows.
+    it("sends the note typed into an acceptance's box and folded away", async () => {
+      const { AcceptDialog } = await import("@/app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/DecisionDialogs");
+      const { AcceptFields } = await import("@/features/bewerbungen/AcceptFields");
+      const { COPY } = await import("@/core/copy/shared");
+      takes(["POST", `/bewerbungen/${ID}/accept`, new Response(null, { status: 204 })]);
+
+      const dialog = await openedDialog(
+        <AcceptDialog
+          id={ID}
+          version={3}>
+          <AcceptFields
+            subject={{ wish: "blau", shorthand: "GOE" }}
+            gruppen={[{ gruppe: "A", free: 1 }]}
+            taken={[]}
+            picked={{ gruppe: "A", trikot_farbe: "blau", shorthand: "" }}
+          />
+        </AcceptDialog>,
+      );
+      const fold = within(dialog).getByRole("button", { name: COPY.shared.note });
+      await userEvent.click(fold);
+      await userEvent.type(within(dialog).getByRole("textbox", { name: COPY.shared.note }), "Willkommen");
+      await userEvent.click(fold);
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      await send(dialog);
+
+      const body = { gruppe: "A", trikot_farbe: "blau", shorthand: null, note: "Willkommen", version: 3 };
+      await waitFor(() => expect(requestsSent()).toStrictEqual([[`POST /bewerbungen/${ID}/accept`, body]]));
+    });
+
     // The Zusage's two boxes are all it posts, sent by the dialog's own press.
     it("loses no box of a Zusage's dialog", async () => {
       const { ZusageDialog } = await import("@/features/spielbestaetigungen/ZusageDialog");
