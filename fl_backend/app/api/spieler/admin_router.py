@@ -24,6 +24,7 @@ from app.api.spieler.schemas import (
 from app.api.spieler.services import (
     build_held_rollen_filter,
     build_kader_pipeline,
+    compose_photo,
     find_kader_nummer_refusal,
     find_kader_stufe_refusal,
     mark_shared_nummern,
@@ -47,6 +48,7 @@ from app.core.crud import (
 from app.core.dependencies import (
     DBClient,
     GermanDay,
+    PicturesReadCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonSpielerReadCollection,
@@ -111,18 +113,20 @@ async def get_spieler_saison(
     saison_spieler_collection: SaisonSpielerReadCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
+    pictures_collection: PicturesReadCollection,
 ) -> FLSpielerSaisonAdminResponse:
-    """What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
+    """What the Spieler editor shows: the person, their photo, their squad row of the season, and what its boxes may offer.
 
     `version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.
     """
 
     # Outside a transaction: a write landing under this read is judged by its own write. A person out of the season's
     # squad is no row of that season's list, so the missing row is a 404.
-    person_raw, row_raw, saison_raw = await concurrently(
+    person_raw, row_raw, saison_raw, picture = await concurrently(
         pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}),
         pull_one_from_db(collection=saison_spieler_collection, db_filter={"spieler_id": spieler_id, "saison_id": saison_id}),
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "status"]),
+        pictures_collection.find_one({"owner_id": spieler_id}, ["report"]),
     )
     team_id = row_raw["team_id"]
     held, team = await concurrently(
@@ -140,6 +144,7 @@ async def get_spieler_saison(
     return FLSpielerSaisonAdminResponse(
         version=composite_version(person_raw, row_raw),
         person=FLSpielerSaisonPerson.model_validate(person_raw),
+        photo=compose_photo(picture),
         kader=FLSpielerSaisonKader.model_validate({**row_raw, "team_name": (team or {}).get("name")}),
         allowed_stufen=FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen,
         taken_rollen=[row["rolle"] for row in held],

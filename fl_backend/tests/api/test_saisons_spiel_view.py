@@ -177,10 +177,14 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     """The stored order is the shirt numbers', so a nameless row left in its place would say whose it is, as would a field beside it."""
 
     stored = [{"spieler_id": None, "starts": True}, {"spieler_id": INTERNAL, "starts": False}, {"spieler_id": NAMED, "starts": True}]
+    photo_id = ObjectId()
     joined = {
         "team_id": HOME,
         "spieler": stored,
-        "persons": [{"_id": INTERNAL, "first_name": None, "last_name": None}, {"_id": NAMED, "first_name": "Maxim", "last_name": "M."}],
+        "persons": [
+            {"_id": INTERNAL, "first_name": None, "last_name": None, "photo_id": None},
+            {"_id": NAMED, "first_name": "Maxim", "last_name": "M.", "photo_id": photo_id},
+        ],
         "kader_rows": [
             {"spieler_id": INTERNAL, "nummer": "4", "position": "Abwehr", "rolle": "co_kapitaen"},
             {"spieler_id": NAMED, "nummer": "7", "position": "Angriff", "rolle": None},
@@ -190,9 +194,17 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     served = compose_public_aufstellungen({**adopted_spiel(), PUBLIC_AUFSTELLUNGEN_AS: [joined]})
 
     assert served.team1 is not None and served.team2 is None
-    nobody = dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle"))
+    nobody = dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle", "photo_id"))
     assert [entry.model_dump() for entry in served.team1.spieler] == [
-        {"first_name": "Maxim", "last_name": "M.", "nummer": "7", "position": "Angriff", "rolle": None, "starts": True},
+        {
+            "first_name": "Maxim",
+            "last_name": "M.",
+            "nummer": "7",
+            "position": "Angriff",
+            "rolle": None,
+            "photo_id": str(photo_id),
+            "starts": True,
+        },
         {**nobody, "starts": True},
         {**nobody, "starts": False},
     ]

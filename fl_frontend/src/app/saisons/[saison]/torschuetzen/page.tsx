@@ -1,6 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { PictureView } from "@/features/reports/PictureView";
 import { getTorschuetzen } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielerName } from "@/features/spieler/spielerName";
@@ -33,6 +34,13 @@ export default function TorschuetzenPage({ params }: Props) {
 
 const rowOf = (saison: string, pupil: FLTorschuetze): TorschuetzenRow => ({
   platz: pupil.platz,
+  picture: (
+    <PictureView
+      kind="spieler"
+      id={pupil.photo_id}
+      name={spielerName(pupil)}
+    />
+  ),
   name: spielerName(pupil),
   ...(pupil.first_name === null ? {} : { href: ROUTES.team.path(saison, pupil.team_id) }),
   nummer: pupil.nummer === null ? null : { record: pupil.nummer },

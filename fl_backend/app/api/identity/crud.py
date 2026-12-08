@@ -65,7 +65,7 @@ from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.spieler.crud import erase_person_in_session
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import aggregate_many_from_db, delete_many_from_db, refuse
+from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, refuse
 from app.core.readonly import ReadCollection
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
@@ -323,7 +323,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
         (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
     ):
         for row in rows:
-            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name" if collection == Collection.SPIELER else None)
+            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
             granting.append((f"{collection}/{row['_id']}", name_of(row, fields), withdrawn))
 
     held = [entry for entry in granting if entry[2]]
@@ -365,6 +365,26 @@ async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, iden
 
     # A row matched by its mask alone names nobody a replay could read off it, so it stands on no line.
     return [f"{outbox_collection.name}/{row_id}/{path}" for row_id, sites in named.items() for path in sites]
+
+
+async def take_the_address_off_reports_in_session(
+    *, pictures_collection: AsyncCollection, identifier: str, session: AsyncClientSession
+) -> list[str]:
+    """This folded address off every open report of a picture it was given with, the report standing, answering each naming's path."""
+
+    rows = await aggregate_many_from_db(
+        collection=pictures_collection,
+        # The date term is the open reports' index, without which the read walks every picture's bytes.
+        pipeline=[{"$match": {"report.received_at": {"$type": "date"}, "report.email": identifier}}, {"$project": {"_id": 1}}],
+        session=session,
+    )
+    ids = [row["_id"] for row in rows]
+    if ids:
+        await patch_many_in_db(
+            collection=pictures_collection, db_filter={"_id": {"$in": ids}}, update={"$set": {"report.email": None}}, session=session
+        )
+
+    return [f"{Collection.PICTURES}/{picture_id}/report.email" for picture_id in ids]
 
 
 async def log_rows_naming(*, action_log_collection: ReadCollection, identifier: str, session: AsyncClientSession) -> list[str]:
@@ -415,6 +435,7 @@ async def erase_the_pupil_in_session(
             saison_spieler_collection=collections.saison_spieler_collection,
             spielberichte_collection=collections.spielberichte_collection,
             aufstellungen_collection=collections.aufstellungen_collection,
+            pictures_collection=collections.pictures_collection,
             spieler_id=pupil["_id"],
             now=now,
             session=session,
@@ -493,6 +514,9 @@ async def erase_everything(
         session=session,
     )
     named = subject.changes_naming_it()
+    named += await take_the_address_off_reports_in_session(
+        pictures_collection=collections.pictures_collection, identifier=identifier, session=session
+    )
 
     # After the grants' step, which owes this erasure's notices to the administrators who remain: a mail to the address
     # is owed it whatever it holds.

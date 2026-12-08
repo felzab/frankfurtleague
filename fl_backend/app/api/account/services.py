@@ -8,6 +8,7 @@ from functools import partial
 from http import HTTPStatus
 from typing import Any, Final, Literal, Protocol, get_args
 
+from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -19,10 +20,11 @@ from app.api.identity.services import holds_a_seat, is_own_registrierung, own_se
 from app.api.kontakte.services import rows_seating
 from app.api.outbox.schemas import FLWithdrawalNoticeChoice, FLWithdrawalNoticeData, FLWithdrawalNoticeSeat
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.photos.crud import remove_picture_in_session
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
-from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
+from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter, compose_photo
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
@@ -128,17 +130,10 @@ def withdrawal_line(
     )
 
 
-def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["name", "whatsapp"] | None) -> list[FLWithdrawalNoticeChoice]:
-    """What of the ended choices holders carry out, `scope` as the record means it: `None` for a referee's or a pending registration's name."""
+def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["name", "whatsapp"]) -> list[FLWithdrawalNoticeChoice]:
+    """The ended choices as a notice names them, `scope` as the record means it: WhatsApp on a seat, the name on every other."""
 
-    # Neither stands on Instagram, and the site withholds a name itself.
-    withdrawn: list[FLWithdrawalNoticeChoice] = []
-    if scope is not None and "scope" in moved:
-        withdrawn.append(scope)
-    if "media" in moved:
-        withdrawn.append("media")
-
-    return withdrawn
+    return [scope if choice == "scope" else choice for choice in moved]
 
 
 def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "last_name")) -> str:
@@ -176,6 +171,17 @@ async def tell_the_holders_of_the_withdrawal_in_session(
         ],
         now=now,
     )
+
+
+async def end_the_photo_in_session(
+    *, collection: AsyncCollection, spieler_id: ObjectId, ended: Sequence[FLEinwilligungChoice], session: AsyncClientSession
+) -> None:
+    """Delete the pupil's own photo where the choices an act ended on their record hold the media consent it stood on."""
+
+    if "media" in ended:
+        await remove_picture_in_session(
+            pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
+        )
 
 
 def find_own_entry_refusal(*, held: bool) -> APIError | None:
@@ -288,12 +294,14 @@ async def press_own_einwilligung(
             await write(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
         if moved := withdrawal_line(blocks=[saved], chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
+            if kind == DbCollection.SPIELER:
+                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], ended=moved, session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row, named_by),
                 seat=None,
-                withdrawn=withdrawn_by_hand(moved, scope="name" if kind == DbCollection.SPIELER else None),
+                withdrawn=withdrawn_by_hand(moved, scope="name"),
                 erased=False,
                 now=now,
                 session=session,
@@ -504,6 +512,8 @@ async def withdraw_at_address(
                 update={"$set": compose_mail_withdrawal(blocks=withdrawal.held.blocks, withheld=withdrawal.withheld, at=at)},
                 session=session,
             )
+            if kind.collection == DbCollection.SPIELER:
+                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], ended=withdrawal.moved, session=session)
             await _record(withdrawal, collection=collection, teams=records.teams, session=session)
             journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.moved), seats=withdrawal.held.seats)
 
@@ -573,15 +583,25 @@ def build_account_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_self_pupil_filter(identifier)},
         {"$project": {"first_name": 1, "last_name": 1, "birth_date": 1, "einwilligung": 1}},
+        {
+            "$lookup": {
+                "from": DbCollection.PICTURES,
+                "localField": "_id",
+                "foreignField": "owner_id",
+                "pipeline": [{"$project": {"report": 1}}],
+                "as": "photos",
+            }
+        },
         {"$sort": SELF_PUPIL_ORDER},
     ]
 
 
 def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
-    """The pupil's account entry: its stored data and its consent."""
+    """The pupil's account entry: its stored data, its photo and its consent."""
 
     return {
         **_compose_spieler_person(row),
+        "photo": compose_photo(next(iter(row["photos"]), None)),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
     }

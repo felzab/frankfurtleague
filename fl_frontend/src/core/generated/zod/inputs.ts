@@ -2481,7 +2481,7 @@ export const SpielerDeleteSaisonSpielerParams = zod.object({
 });
 
 /**
- * What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
+ * What the Spieler editor shows: the person, their photo, their squad row of the season, and what its boxes may offer.
  *
  * `version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.
  * @summary What the Spieler editor shows, in one read

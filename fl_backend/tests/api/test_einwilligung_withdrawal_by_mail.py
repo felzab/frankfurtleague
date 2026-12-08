@@ -25,6 +25,7 @@ from tests.documents import (
     confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
+    picture_document,
     registrierung_confirmed,
     registrierung_document,
     saison_document,
@@ -92,6 +93,7 @@ async def seeded(database: AsyncDatabase) -> None:
         bewerbung_document(BEWERBUNG_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", team_id=TEAM_OID)
     )
     await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, "Anna", "Muster", email=PERSON, einwilligung=PUPIL_EINWILLIGUNG))
+    await database[Collection.PICTURES].insert_one(picture_document("spieler", PUPIL_OID))
     # Retired, which a withdrawal reaches too; publishing the name and no media, as their own confirmation left it.
     await database[Collection.SCHIEDSRICHTER].insert_one(
         confirmed_schiedsrichter_document(SCHIEDSRICHTER_OID, PERSON, "Rita Ref", confirmed_at="2026-02-01", inactive_since="2026-07-01")
@@ -181,8 +183,10 @@ async def records_of(database: AsyncDatabase) -> dict[str, dict[str, Any]]:
     return {kind: dict(record or {}) for kind, record in found.items()}
 
 
-async def entered(url: str, choices: list[str]) -> tuple[Response, dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[Any], list[Any]]:
-    """The entry posted once, each kind's record before and after, the Protokoll's rows and their labels."""
+async def entered(
+    url: str, choices: list[str]
+) -> tuple[Response, dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[Any], list[Any], int]:
+    """The entry posted once, each kind's record before and after, the Protokoll's rows and their labels, and the photos left."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
         await seeded(database)
@@ -192,8 +196,9 @@ async def entered(url: str, choices: list[str]) -> tuple[Response, dict[str, dic
         after = await records_of(database)
         acts = await acts_of(database)
         labels = [row["label"] async for row in database[Collection.ACTION_LOG].find().sort("_id", 1)]
+        photos = await database[Collection.PICTURES].count_documents({"owner_id": PUPIL_OID})
 
-    return response, before, after, acts, labels
+    return response, before, after, acts, labels, photos
 
 
 def report(**ended: list[str]) -> dict[str, list[str]]:
@@ -218,7 +223,7 @@ async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(mongo_
     """Each kind's record moves, recorded under its own act and journalled once, and the other person's seat stays."""
 
     with caplog.at_level(logging.INFO):
-        response, before, after, acts, labels = await entered(mongo_replica_set_url, EVERY_CHOICE)
+        response, before, after, acts, labels, _ = await entered(mongo_replica_set_url, EVERY_CHOICE)
     journalled = [vars(line) for line in journal_records(caplog)]
 
     assert (response.status_code, response.json()) == (200, report(**EVERY_CHOICE_ENDS))
@@ -256,7 +261,7 @@ async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_grant
 
     ends, record_choice = ONE_CHOICE[choice]
 
-    response, before, after, acts, _ = await entered(mongo_replica_set_url, [choice])
+    response, before, after, acts, _, photos = await entered(mongo_replica_set_url, [choice])
 
     assert (response.status_code, response.json()) == (200, report(**ends))
     for kind, (_collection, _record_id, paths, _seats) in RECORDS.items():
@@ -266,6 +271,8 @@ async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_grant
                 expected = withdrawn(was, each) if kind in ends and each == record_choice else kept(was, each)
                 assert (held[each], held["evidence"][each]) == expected, (kind, path, each)
     assert len(acts) == len(ends)
+    # The photo stands on the media consent alone: a withheld name hides it.
+    assert photos == (0 if choice == "media" else 1)
 
 
 async def test_the_dry_run_answers_the_entrys_report_and_writes_nothing(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):

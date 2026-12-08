@@ -9,6 +9,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
+    end_the_photo_in_session,
     name_of,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
@@ -322,6 +323,7 @@ async def admit(
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }
             ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
+            await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, ended=ended, session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=spieler_collection,
                 about=f"{Collection.SPIELER}/{spieler_id}",

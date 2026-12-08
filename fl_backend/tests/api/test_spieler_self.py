@@ -21,6 +21,7 @@ from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     aufstellung_document,
     own_einwilligung_document,
+    picture_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -374,8 +375,10 @@ class TestAStalePage:
 
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
+            await database[Collection.PICTURES].insert_one(picture_document("spieler", PUPIL_OID))
             first_tab = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]
             withdrawn = await http.patch(PATCH_PATH, json=_payload(media=False, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER))
+            photos = await database[Collection.PICTURES].count_documents({})
             before = await _records(database)
             stale = await http.patch(
                 PATCH_PATH, json=_payload(scope="internal", media=True, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER)
@@ -383,6 +386,7 @@ class TestAStalePage:
             after = await _records(database)
 
         assert withdrawn.status_code == 204, withdrawn.text
+        assert (first_tab["photo"] is not None, photos) == (True, 0)
         assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
         assert after == before
         assert after[PUPIL_OID]["einwilligung"]["media"] is False

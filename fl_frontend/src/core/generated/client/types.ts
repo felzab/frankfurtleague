@@ -404,7 +404,16 @@ export interface FLAccountSeatEinwilligung {
 }
 
 /**
- * The signed-in pupil's own record: its stored data and its consent.
+ * A pupil's own photo as they and the administration read it, `hidden` while a report on it is open.
+ */
+export interface FLSpielerPhoto {
+  hidden: boolean;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+}
+
+/**
+ * The signed-in pupil's own record: its stored data, its photo and its consent.
  */
 export interface FLAccountSpielerEinwilligung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -414,6 +423,7 @@ export interface FLAccountSpielerEinwilligung {
   /** @minLength 1 */
   first_name: string;
   last_name: string | null;
+  photo: FLSpielerPhoto | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
 }
@@ -1001,6 +1011,7 @@ export interface FLAufstellungEntryPublic {
   first_name: string | null;
   last_name: string | null;
   nummer: string | null;
+  photo_id: string | null;
   position: FLSpielerPosition | null;
   rolle: FLSpielerRolle | null;
   starts: boolean;
@@ -5047,6 +5058,7 @@ export interface FLSpielerPublic {
   first_name: string | null;
   last_name: string | null;
   nummer: string | null;
+  photo_id: string | null;
   position: FLSpielerPosition | null;
   rolle: FLSpielerRolle | null;
 }
@@ -5087,6 +5099,7 @@ export interface FLSpielerSaisonAdminResponse {
   allowed_stufen: FLSpielerStufe[];
   kader: FLSpielerSaisonKader;
   person: FLSpielerSaisonPerson;
+  photo: FLSpielerPhoto | null;
   saison_status: FLSaisonStatus;
   taken_rollen: FLSpielerRolle[];
   /** @minimum 0 */
@@ -5692,12 +5705,13 @@ export interface FLTokenPayload {
 /**
  * One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
  *
- * Both names, the number and the position are null where the pupil's consent withholds the name.
+ * Both names, the number, the position and the photo are null where the pupil's consent withholds the name.
  */
 export interface FLTorschuetze {
   first_name: string | null;
   last_name: string | null;
   nummer: string | null;
+  photo_id: string | null;
   /** @minimum 1 */
   platz: number;
   position: FLSpielerPosition | null;

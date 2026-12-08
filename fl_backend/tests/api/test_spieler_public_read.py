@@ -12,6 +12,7 @@ from tests.database import held_corpus, shared_client
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     own_einwilligung_document,
+    picture_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -27,7 +28,7 @@ SAISON = "2026"
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607390001")
 
 # What the base tier serves, and the whole of it.
-PUBLIC_FIELDS = {"first_name", "last_name", "nummer", "position", "rolle"}
+PUBLIC_FIELDS = {"first_name", "last_name", "nummer", "position", "rolle", "photo_id"}
 
 # The club whose page serves the squad, in every corpus below: the page answers 404 for a club the
 # season does not hold, so each corpus enters it in each season it reads.
@@ -163,9 +164,12 @@ class MaskedRow(NamedTuple):
 
 # No forename holds a surname as a substring: one case greps the whole payload.
 MASKED_KADER = {
-    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _einwilligung("kader_public")),
-    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _einwilligung("internal")),
+    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _einwilligung("kader_public", media=True)),
+    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _einwilligung("internal", media=True)),
 }
+
+# Both hold a photo and the media consent, so the withheld name alone keeps the second photo's id back.
+MASK_PHOTOS = {"Offen": ObjectId("6890a1b2c3d4e5f607390033"), "Internal": ObjectId("6890a1b2c3d4e5f607390034")}
 
 # A shirt per row. Both play one position, so the order by position and forename alone would put the withheld row,
 # whose served forename is null, first.
@@ -193,7 +197,14 @@ class TestThePublicationGate:
         """A number, a position, a mark or a place among the named rows beside a withheld name would say who the row is."""
 
         assert await self._rows(masked_url) == [
-            {"first_name": "Alina", "last_name": "F.", "nummer": MASK_NUMMERN["Offen"], "position": "Angriff", "rolle": "kapitaen"},
+            {
+                "first_name": "Alina",
+                "last_name": "F.",
+                "nummer": MASK_NUMMERN["Offen"],
+                "position": "Angriff",
+                "rolle": "kapitaen",
+                "photo_id": str(MASK_PHOTOS["Offen"]),
+            },
             dict.fromkeys(PUBLIC_FIELDS),
         ]
 
@@ -217,6 +228,7 @@ async def masked_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database.spieler.insert_many(
             [spieler_document(row.oid, row.first_name, row.last_name, einwilligung=row.einwilligung) for row in MASKED_KADER.values()]
         )
+        await database.pictures.insert_many([picture_document("spieler", row.oid, _id=MASK_PHOTOS[case]) for case, row in MASKED_KADER.items()])
         await database.saison_spieler.insert_many(
             [
                 {

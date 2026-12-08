@@ -12,10 +12,12 @@ import { tv } from "./tv";
 
 import type { RecordText, Words } from "@/core/copy";
 import type { Route } from "next";
+import type { ReactElement } from "react";
 
 export type TorschuetzenRow = {
-  /** Scorers level on goals share a place. */
   platz: number;
+  /** A 32-px picture leading the name, its press lifting itself over the row's link. */
+  picture: ReactElement;
   name: Words;
   /** The club's page, which the whole row opens; a nameless scorer's row opens nothing. */
   href?: Route;
@@ -33,8 +35,8 @@ const torschuetzen = tv({
     row: `relative ${rowHeight({ form: "fixed" })} ${stacked()}`,
     cell: "@max-2xl:px-1.5 @max-2xl:text-xs",
     name: "@max-2xl:px-1.5",
-    // The track may shrink to nothing, so a long name is cut rather than widening the column past its 5 rem.
-    nameLine: "grid min-w-20 grid-cols-[minmax(0,max-content)]",
+    // The name's track may shrink to nothing, so a long name is cut rather than widening the column past its 8 rem.
+    nameLine: "grid min-w-32 grid-cols-[2rem_minmax(0,max-content)] items-center gap-x-3",
     team: "flex items-center gap-2",
     // Read but not drawn on a phone, and cut only in a box too narrow for the longest club name beside a scorer's.
     teamName: "truncate @max-4xl:max-w-48 @max-2xl:sr-only",
@@ -43,7 +45,8 @@ const torschuetzen = tv({
   variants: {
     column: {
       platz: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
-      name: { head: "text-start" },
+      // The head starts where the names do: 32 px and a gap of 12.
+      name: { head: "text-start before:inline-block before:w-11 before:content-['']" },
       nummer: { head: "min-w-12 text-center @max-2xl:hidden", cell: "text-center font-numeric @max-2xl:hidden" },
       position: { head: "min-w-24 text-start @max-2xl:hidden", cell: "@max-2xl:hidden" },
       team: { head: "text-start" },
@@ -93,7 +96,7 @@ export function TorschuetzenTable({ rows }: { rows: ReadonlyArray<TorschuetzenRo
           {rows.map((row, index) => {
             const name = textOf(row.name);
             return (
-              // The read serves no record id, which would tie a nameless pupil's rows together.
+              // By its place in the list, since the read serves no record id.
               <tr
                 key={index}
                 className={s.row({ linked: row.href !== undefined })}>
@@ -102,6 +105,7 @@ export function TorschuetzenTable({ rows }: { rows: ReadonlyArray<TorschuetzenRo
                   <td className={s.cell({ column: "platz" })}>{formatOrdinal(row.platz)}</td>
                   <td className={s.name()}>
                     <span className={s.nameLine()}>
+                      {row.picture}
                       <CutText
                         text={name}
                         className="truncate">

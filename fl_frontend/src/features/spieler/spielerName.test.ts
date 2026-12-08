@@ -22,6 +22,7 @@ const pupil = (first_name: string | null, rolle: FLSpielerPublic["rolle"]): FLSp
   nummer: "11",
   position: "Abwehr",
   rolle,
+  photo_id: null,
 });
 
 describe("a public pupil's role mark", () => {

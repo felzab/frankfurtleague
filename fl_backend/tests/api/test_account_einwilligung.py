@@ -679,9 +679,7 @@ class TestTheHoldersNotice:
             {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": PENDING_SCHULE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["media"]}
         )
 
-    async def test_a_referees_media_withdrawal_tells_every_holder_and_a_name_withdrawal_nobody(self, mongo_replica_set_url: str):
-        """A referee's name stands on no post, and the site withholds it itself, so only the media consent reaches a holder."""
-
+    async def test_a_referees_withdrawal_of_both_choices_names_each(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             body = _payload(scope="internal", state=evidence_state_of(blocks=[_einwilligung(media=True)]))
@@ -689,7 +687,7 @@ class TestTheHoldersNotice:
             owed = await _owed_notices(database)
 
         assert response.status_code == 204, response.text
-        assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": None, "withdrawn": ["media"]})
+        assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": None, "withdrawn": ["name", "media"]})
 
     async def test_a_pupils_name_withdrawal_tells_every_holder(self, mongo_replica_set_url: str):
         """The squad page withholds the name by itself, and nothing but a holder's hand takes it off Instagram."""

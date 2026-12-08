@@ -929,7 +929,7 @@
         "type": "object"
       },
       "FLAccountSpielerEinwilligung": {
-        "description": "The signed-in pupil's own record: its stored data and its consent.",
+        "description": "The signed-in pupil's own record: its stored data, its photo and its consent.",
         "properties": {
           "birth_date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -958,6 +958,16 @@
             ],
             "title": "Last Name"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spieler Id",
@@ -969,6 +979,7 @@
           "last_name",
           "spieler_id",
           "birth_date",
+          "photo",
           "einwilligung",
           "evidence_state"
         ],
@@ -2157,6 +2168,18 @@
             ],
             "title": "Nummer"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "position": {
             "anyOf": [
               {
@@ -2188,6 +2211,7 @@
           "nummer",
           "position",
           "rolle",
+          "photo_id",
           "starts"
         ],
         "title": "FLAufstellungEntryPublic",
@@ -13725,6 +13749,26 @@
         "title": "FLSpielerAnswer",
         "type": "object"
       },
+      "FLSpielerPhoto": {
+        "description": "A pupil's own photo as they and the administration read it, `hidden` while a report on it is open.",
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hidden"
+        ],
+        "title": "FLSpielerPhoto",
+        "type": "object"
+      },
       "FLSpielerPosition": {
         "enum": [
           "Tor",
@@ -13770,6 +13814,18 @@
             ],
             "title": "Nummer"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "position": {
             "anyOf": [
               {
@@ -13796,7 +13852,8 @@
           "last_name",
           "nummer",
           "position",
-          "rolle"
+          "rolle",
+          "photo_id"
         ],
         "title": "FLSpielerPublic",
         "type": "object"
@@ -13825,6 +13882,16 @@
           "person": {
             "$ref": "#/components/schemas/FLSpielerSaisonPerson"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "saison_status": {
             "$ref": "#/components/schemas/FLSaisonStatus"
           },
@@ -13844,6 +13911,7 @@
         "required": [
           "version",
           "person",
+          "photo",
           "kader",
           "allowed_stufen",
           "taken_rollen",
@@ -16664,7 +16732,7 @@
         "type": "object"
       },
       "FLTorschuetze": {
-        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number and the position are null where the pupil's consent withholds the name.",
+        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number, the position and the photo are null where the pupil's consent withholds the name.",
         "properties": {
           "first_name": {
             "anyOf": [
@@ -16698,6 +16766,18 @@
               }
             ],
             "title": "Nummer"
+          },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
           },
           "platz": {
             "minimum": 1.0,
@@ -16739,6 +16819,7 @@
           "last_name",
           "nummer",
           "position",
+          "photo_id",
           "team_id",
           "team_name",
           "team_shorthand",
@@ -22493,7 +22574,7 @@
         ]
       },
       "get": {
-        "description": "What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.\n\n`version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.",
+        "description": "What the Spieler editor shows: the person, their photo, their squad row of the season, and what its boxes may offer.\n\n`version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.",
         "operationId": "spieler_get_spieler_saison",
         "parameters": [
           {
