@@ -1261,9 +1261,9 @@ export const RegistrierungenPostConfirmationBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
     token: zod
       .string()
       .min(registrierungenPostConfirmationBodyTokenMin)
@@ -1393,9 +1393,9 @@ export const RegistrierungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
   })
   .describe("A pupil's or a registration's own two choices on their record.");
 
@@ -1739,9 +1739,9 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
   text_versions: zod
     .object({
       media: zod.literal("2026-11-media-1"),
-      scope: zod.literal("2026-11-name-spielplan-1"),
+      scope: zod.literal("2026-12-name-2"),
     })
-    .describe("A referee's two wordings: the name on the fixtures and the media switch."),
+    .describe("A referee's two wordings: the name and the media switch."),
   token: zod
     .string()
     .min(schiedsrichterPostConfirmationBodyTokenMin)
@@ -1910,9 +1910,9 @@ export const SchiedsrichterPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-spielplan-1"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A referee's two wordings: the name on the fixtures and the media switch."),
+      .describe("A referee's two wordings: the name and the media switch."),
   })
   .describe("A referee's own two choices on their record.");
 
@@ -2370,9 +2370,9 @@ export const SpielerPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
   })
   .describe("A pupil's or a registration's own two choices on their record.");
 

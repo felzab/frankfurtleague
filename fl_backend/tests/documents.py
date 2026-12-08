@@ -25,7 +25,7 @@ from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, co
 from app.shared.folding import league_address
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
-from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextVersion, FLNameSpielplanTextVersion, FLWhatsappTextVersion
+from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameTextVersion, FLWhatsappTextVersion
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
@@ -63,11 +63,8 @@ def label_of(alias: TypeAliasType) -> str:
 
 # The labels each kind of record's press names, keyed by the choice each evidences.
 SEAT_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLWhatsappTextVersion), "media": label_of(FLMediaTextVersion)}
-SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameKaderTextVersion), "media": label_of(FLMediaTextVersion)}
-SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {
-    "scope": label_of(FLNameSpielplanTextVersion),
-    "media": label_of(FLMediaTextVersion),
-}
+SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
+SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
 
 
 def confirmed_instant(tag: str) -> str:

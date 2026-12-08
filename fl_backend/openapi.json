@@ -4338,13 +4338,10 @@
             "$ref": "#/components/schemas/FLWhatsappTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLNameKaderTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           },
           {
             "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
-          },
-          {
-            "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
           },
           {
             "$ref": "#/components/schemas/FLMediaTextVersion"
@@ -5852,16 +5849,12 @@
         "const": "2026-11-media-1",
         "type": "string"
       },
-      "FLNameKaderTextVersion": {
-        "const": "2026-12-name-kader-2",
-        "type": "string"
-      },
       "FLNameKaderWebsiteTextVersion": {
         "const": "2026-11-name-kader-1",
         "type": "string"
       },
-      "FLNameSpielplanTextVersion": {
-        "const": "2026-11-name-spielplan-1",
+      "FLNameTextVersion": {
+        "const": "2026-12-name-2",
         "type": "string"
       },
       "FLOpenRegistrierung": {
@@ -10133,13 +10126,13 @@
       },
       "FLSchiedsrichterTextVersions": {
         "additionalProperties": false,
-        "description": "A referee's two wordings: the name on the fixtures and the media switch.",
+        "description": "A referee's two wordings: the name and the media switch.",
         "properties": {
           "media": {
             "$ref": "#/components/schemas/FLMediaTextVersion"
           },
           "scope": {
-            "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           }
         },
         "required": [
@@ -13921,13 +13914,13 @@
       },
       "FLSpielerTextVersions": {
         "additionalProperties": false,
-        "description": "A pupil's two wordings: the name on the squad and the media switch.",
+        "description": "A pupil's two wordings: the name and the media switch.",
         "properties": {
           "media": {
             "$ref": "#/components/schemas/FLMediaTextVersion"
           },
           "scope": {
-            "$ref": "#/components/schemas/FLNameKaderTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           }
         },
         "required": [

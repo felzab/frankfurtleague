@@ -325,14 +325,14 @@ export interface FLEinwilligungStatePayload {
 
 export type FLMediaTextVersion = "2026-11-media-1";
 
-export type FLNameKaderTextVersion = "2026-12-name-kader-2";
+export type FLNameTextVersion = "2026-12-name-2";
 
 /**
- * A pupil's two wordings: the name on the squad and the media switch.
+ * A pupil's two wordings: the name and the media switch.
  */
 export interface FLSpielerTextVersions {
   media: FLMediaTextVersion;
-  scope: FLNameKaderTextVersion;
+  scope: FLNameTextVersion;
 }
 
 /**
@@ -1913,10 +1913,7 @@ export type FLDeliveryDeadlineDays = 2;
 
 export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
 
-export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
-
-export type FLEinwilligungTextVersion =
-  FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
@@ -4115,11 +4112,11 @@ export interface FLSaisonsAdminListResponse {
 }
 
 /**
- * A referee's two wordings: the name on the fixtures and the media switch.
+ * A referee's two wordings: the name and the media switch.
  */
 export interface FLSchiedsrichterTextVersions {
   media: FLMediaTextVersion;
-  scope: FLNameSpielplanTextVersion;
+  scope: FLNameTextVersion;
 }
 
 /**
