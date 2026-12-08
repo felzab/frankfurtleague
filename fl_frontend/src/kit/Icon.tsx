@@ -26,7 +26,9 @@ import LoaderCircle from "lucide-react/icons/loader-circle";
 import Lock from "lucide-react/icons/lock";
 import LogIn from "lucide-react/icons/log-in";
 import Mail from "lucide-react/icons/mail";
+import Mails from "lucide-react/icons/mails";
 import MapPin from "lucide-react/icons/map-pin";
+import Medal from "lucide-react/icons/medal";
 import Menu from "lucide-react/icons/menu";
 import Monitor from "lucide-react/icons/monitor";
 import Moon from "lucide-react/icons/moon";
@@ -122,9 +124,10 @@ const GLYPHS = {
   saisons: CalendarRange,
   // A season's matches, a calendar with its days marked reading as dated fixtures, the bare one left to `calendar`.
   spielplan: CalendarDays,
-  // The standing as a numbered list, and the knockout round as the cup it is played for.
+  // The standing as a numbered list, the knockout round as the cup it is played for, and the scorers as a medal.
   tabelle: ListOrdered,
   kORunde: Trophy,
+  torschuetzen: Medal,
   spielorte: MapPin,
   schiedsrichter: Whistle,
   bewerbungen: FileText,
@@ -138,6 +141,8 @@ const GLYPHS = {
   withdrawals: EyeOff,
   // An e-mail address: the administration's address changes, and the league's own on the question door and Kontakt.
   email: Mail,
+  // The mails the site sends, apart from the one address `email` marks.
+  mails: Mails,
   log: ScrollText,
   // Konto's pages beside Anmeldung's `signin` and Sicherheit's `locked`: the person's own entries as a list on a
   // clipboard.

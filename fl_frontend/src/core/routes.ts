@@ -52,6 +52,12 @@ export const ROUTES = {
   saisonsTabelle: { path: () => "/saisons/tabelle" as const, title: null, crawl: "noindex" },
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
+  /** The season's Übersicht: its stages from the application to the final. */
+  saison: {
+    path: (saison: string) => `/saisons/${saison}` as const,
+    title: COPY.shared.overview,
+    crawl: "index",
+  },
   spielplan: {
     path: (saison: string) => `/saisons/${saison}/spielplan` as const,
     title: COPY.page.spielplan,
@@ -82,6 +88,11 @@ export const ROUTES = {
   kORunde: {
     path: (saison: string) => `/saisons/${saison}/ko-runde` as const,
     title: COPY.shared.kORunde,
+    crawl: "index",
+  },
+  torschuetzen: {
+    path: (saison: string) => `/saisons/${saison}/torschuetzen` as const,
+    title: COPY.spielplan.scorers,
     crawl: "index",
   },
   /** The season's matches narrowed by what a visitor asks: a page of results, which a search engine reads but never lists. */
@@ -438,6 +449,9 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies R
  * fragment is kept for the copies of `/#bewerbung` people hold, which reach the section by it.
  */
 export const JOIN_SECTION = "bewerbung";
+
+/** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
+export const QUESTIONS_SECTION = "fragen";
 
 /**
  * The query parameter a mailed link carries its token in: the name each page a mail opens reads, and the one the proxy's

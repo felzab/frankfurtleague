@@ -46,6 +46,7 @@ const LEAGUE_WORDS = [
   "spielbericht",
   "tabelle",
   "ko-runde",
+  "torschuetzen",
   "kontakt",
 ];
 
