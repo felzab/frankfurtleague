@@ -60,11 +60,12 @@ const line = tv({
 });
 
 /**
- * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it. The stage
- * marked now is open on load, or the last once every stage is done.
+ * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it. Open on
+ * load is the stage marked now, the next one holding a card where it holds none, or the last once every stage is done.
  */
 export function StageLine({ label, stages }: { label: Copy; stages: readonly Stage[] }) {
-  const opened = stages.find((stage) => stage.state === "now") ?? stages.at(-1);
+  const now = stages.findIndex((stage) => stage.state === "now");
+  const opened = now === -1 ? stages.at(-1) : stages.slice(now).find((stage) => stage.card !== undefined);
   return (
     <ol
       aria-label={label}
