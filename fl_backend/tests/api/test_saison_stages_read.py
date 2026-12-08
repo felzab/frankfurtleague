@@ -121,6 +121,14 @@ def test_the_stage_a_running_saison_stands_at(
             "2027-04-11", STRETCHED, [(FIRST, STRETCHED), (SECOND, None)], ["coming", "now", "done"], True, id="the-running-matchday-undated"
         ),
         pytest.param(
+            "2027-04-11",
+            STRETCHED,
+            [(FIRST, STRETCHED), (FIRST, None), (SECOND, "2027-04-14")],
+            ["coming", "now", "done"],
+            True,
+            id="one-postponed-dated-and-one-not",
+        ),
+        pytest.param(
             "2027-03-10",
             FIRST_END,
             [(FIRST, None), (SECOND, None), (FINALE, "2027-05-09")],

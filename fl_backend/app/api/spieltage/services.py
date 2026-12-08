@@ -49,18 +49,13 @@ def build_admin_spielplan(
 
 
 def _day_ahead(spieltag: FLSpieltag, spiel_date: str | None, *, today: str) -> str | None:
-    """The day, today or later, an unplayed match of this matchday counts on, or `None` where it has none ahead."""
+    """The day, today or later, an unplayed match counts on, its matchday's last where it has none, or `None` where that is past or unset."""
 
-    # Never its matchday's dates, which a postponed match's new day stretches over the later matchdays.
-    if spiel_date is not None:
-        return spiel_date if today <= spiel_date else None
+    # One without a day counts, or a later matchday's match that has its day would pass it, and on the last day, since a
+    # postponed match's new day stretches its matchday's dates over the later ones.
+    day = spieltag.end if spiel_date is None else spiel_date
 
-    # Matches get their days in any order, so one without counts inside its matchday's dates, or a later matchday's
-    # match that has its day already would pass it.
-    if spieltag.start is None or spieltag.end is None or spieltag.end < today:
-        return None
-
-    return max(spieltag.start, today)
+    return day if day is not None and today <= day else None
 
 
 def find_next_spieltag[Spieltag: FLSpieltag](
