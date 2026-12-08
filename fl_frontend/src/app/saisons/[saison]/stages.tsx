@@ -79,6 +79,7 @@ function teamsCard(saison: Saison): Omit<Card, "chip"> {
           key={team.id}
           href={ROUTES.team.path(id, team.id)}
           name={{ record: team.name }}
+          plaque={{ record: team.shorthand }}
           {...(team.austritt_type === null ? {} : { chip: austrittChip(team.austritt_type) })}
         />
       )),
