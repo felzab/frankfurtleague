@@ -201,7 +201,7 @@ def compose_stages(
     )
     # Nothing is left to play once a season is finished or decided, whatever its fixtures still lack.
     over = saison.status == "past" or reached is not None
-    open_ids = set() if over else {spieltag_id for spieltag_id, _ in unplayed}
+    open_ids = set() if over else {spieltag_id for spieltag_id, day in unplayed if day is None or today <= day}
     next_spieltag = find_next_spieltag(shown, unplayed=unplayed, today=today)
     now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, next_spieltag=next_spieltag, today=today)
     now_id = next_spieltag.id if next_spieltag is not None and now is not None and now.stage == "spieltag" else None
