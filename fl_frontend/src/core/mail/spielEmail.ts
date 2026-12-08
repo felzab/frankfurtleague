@@ -60,7 +60,6 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
   from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
 
-/** The fixture under its pairing, its ground and then `more`; after a move, the move's rows in the day's and the time's place. */
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
   movedFrom: FLSpielMailAppointment | null,
