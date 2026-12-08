@@ -177,6 +177,7 @@ function ActDialog({
   consequence,
   facts,
   mail,
+  check,
   tone = "primary",
   locked,
   danger,
@@ -184,7 +185,7 @@ function ActDialog({
   children,
 }: Pick<
   DialogAct,
-  "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "mail" | "tone" | "locked" | "danger" | "rules" | "children"
+  "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "mail" | "check" | "tone" | "locked" | "danger" | "rules" | "children"
 > & {
   label: Copy;
   /** The done act's toast where its answer brings no note: its verb's done word. */
@@ -297,21 +298,25 @@ function ActDialog({
                 />
               )}
             </div>
-            <FormFooter status={status}>
-              <Button
-                variant="secondary"
-                label={COPY.shared.back}
-                isDisabled={isPending}
-                onPress={leave}
-              />
-              <Button
-                variant={tone}
-                type="submit"
-                label={label}
-                isBusy={isPending}
-                locked={locked}
-              />
-            </FormFooter>
+            {/* One item of the form's gap: a widget Cloudflare shows nothing in leaves no gap of its own. */}
+            <div className="grid">
+              {check}
+              <FormFooter status={status}>
+                <Button
+                  variant="secondary"
+                  label={COPY.shared.back}
+                  isDisabled={isPending}
+                  onPress={leave}
+                />
+                <Button
+                  variant={tone}
+                  type="submit"
+                  label={label}
+                  isBusy={isPending}
+                  locked={locked}
+                />
+              </FormFooter>
+            </div>
           </HeldForm>
         </FormContext>
         <ConfirmDialog
