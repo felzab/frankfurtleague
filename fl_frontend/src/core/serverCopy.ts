@@ -602,7 +602,7 @@ export const SERVER_COPY = catalogue({
         removed: { subject: "Deine Meldung: Bild entfernt", text: "Wir haben das gemeldete Bild entfernt." },
         kept: {
           subject: "Deine Meldung: Bild bleibt",
-          text: "Wir konnten den Grund deiner Meldung nicht bestätigen. Das Bild steht wieder auf der Website.",
+          text: "Wir konnten den Grund deiner Meldung nicht bestätigen. Das Bild bleibt auf der Website.",
         },
       } satisfies Record<FLReportData["stage"], { subject: string; text: string }>,
       /** The redress a decision names, the removal's too: the authority and the courts by Art. 12(4) DSGVO. */
@@ -850,7 +850,7 @@ export const SERVER_COPY = catalogue({
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Meldest du ein Foto, nehmen wir es sofort herunter.",
+          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Meldest du ein Foto, prüfen wir es.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",
@@ -1248,7 +1248,7 @@ export const SERVER_COPY = catalogue({
       },
       consequences: {
         heading: "Folgen",
-        text: "Wird das Bild gemeldet, blenden wir es aus, bis ein Mensch es geprüft hat. Verstößt es gegen diese Bedingungen, löschen wir es. Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse sperren.",
+        text: "Wird das Bild gemeldet, prüft es ein Mensch. Verstößt es gegen diese Bedingungen, löschen wir es. Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse sperren.",
       },
     },
 
