@@ -200,10 +200,11 @@ export const FLTrikotFarbe = {
 } as const;
 
 /**
- * Which group the school enters, and the kit colour the league assigns it; the season is the application's own.
+ * Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.
  */
 export interface FLAcceptBewerbungPayload {
   gruppe: FLGruppenNames;
+  note: string | null;
   shorthand: string | null;
   trikot_farbe: FLTrikotFarbe | null;
   /** @minimum 0 */
@@ -1818,11 +1819,12 @@ export interface FLBewerbungWindow {
 }
 
 /**
- * An acceptance, to one person of the application, naming the seats they were entered for.
+ * An acceptance, to one person of the application, naming the seats they were entered for, with the administrator's note verbatim.
  */
 export interface FLBewerbungZusageData {
   gruppe: FLGruppenNames;
   kind: "bewerbung_zusage";
+  note: string | null;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];

@@ -187,10 +187,24 @@
       },
       "FLAcceptBewerbungPayload": {
         "additionalProperties": false,
-        "description": "Which group the school enters, and the kit colour the league assigns it; the season is the application's own.",
+        "description": "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "shorthand": {
             "anyOf": [
@@ -224,6 +238,7 @@
           "gruppe",
           "trikot_farbe",
           "shorthand",
+          "note",
           "version"
         ],
         "title": "FLAcceptBewerbungPayload",
@@ -4042,7 +4057,7 @@
         "type": "string"
       },
       "FLBewerbungZusageData": {
-        "description": "An acceptance, to one person of the application, naming the seats they were entered for.",
+        "description": "An acceptance, to one person of the application, naming the seats they were entered for, with the administrator's note verbatim.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -4051,6 +4066,17 @@
             "const": "bewerbung_zusage",
             "title": "Kind",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -4090,7 +4116,8 @@
           "saison_id",
           "seats",
           "gruppe",
-          "trikot_farbe"
+          "trikot_farbe",
+          "note"
         ],
         "title": "FLBewerbungZusageData",
         "type": "object"
@@ -17722,7 +17749,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/accept": {
       "post": {
-        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance.",
+        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
         "operationId": "bewerbungen_accept_bewerbung",
         "parameters": [
           {
