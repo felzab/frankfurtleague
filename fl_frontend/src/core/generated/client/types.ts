@@ -202,7 +202,7 @@ export const FLTrikotFarbe = {
 } as const;
 
 /**
- * Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.
+ * How an accepted school enters the application's season, and a note to its people.
  */
 export interface FLAcceptBewerbungPayload {
   gruppe: FLGruppenNames;
@@ -325,14 +325,14 @@ export interface FLEinwilligungStatePayload {
 
 export type FLMediaTextVersion = "2026-11-media-1";
 
-export type FLNameKaderTextVersion = "2026-12-name-kader-2";
+export type FLNameTextVersion = "2026-12-name-2";
 
 /**
- * A pupil's two wordings: the name on the squad and the media switch.
+ * A pupil's two wordings: the name and the media switch.
  */
 export interface FLSpielerTextVersions {
   media: FLMediaTextVersion;
-  scope: FLNameKaderTextVersion;
+  scope: FLNameTextVersion;
 }
 
 /**
@@ -519,6 +519,7 @@ export const FLAction = {
   teamentered: "team.entered",
   teamchanged: "team.changed",
   teamlogo_changed: "team.logo_changed",
+  teamlogo_removed: "team.logo_removed",
   teamretired: "team.retired",
   teamreactivated: "team.reactivated",
   teamaustritt_entered: "team.austritt_entered",
@@ -537,6 +538,7 @@ export const FLAction = {
   registrierungdeclined: "registrierung.declined",
   registrierungeinwilligung_withdrawn: "registrierung.einwilligung_withdrawn",
   spielerchanged: "spieler.changed",
+  spielerphoto_removed: "spieler.photo_removed",
   spielerderegistered: "spieler.deregistered",
   spielerreactivated: "spieler.reactivated",
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
@@ -560,6 +562,9 @@ export const FLAction = {
   grantaddress_switched: "grant.address_switched",
   banadded: "ban.added",
   banremoved: "ban.removed",
+  reportphoto_removed: "report.photo_removed",
+  reportlogo_removed: "report.logo_removed",
+  reportdeclined: "report.declined",
   address_changestarted: "address_change.started",
   address_changediscarded: "address_change.discarded",
   erasureon_request: "erasure.on_request",
@@ -613,6 +618,7 @@ export const FLActionType = {
   spielort: "spielort",
   grant: "grant",
   ban: "ban",
+  report: "report",
   address_change: "address_change",
   erasure: "erasure",
   retention: "retention",
@@ -1913,10 +1919,7 @@ export type FLDeliveryDeadlineDays = 2;
 
 export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
 
-export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
-
-export type FLEinwilligungTextVersion =
-  FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
@@ -2812,6 +2815,47 @@ export interface FLRegistrierungAbsageData {
   team: string;
 }
 
+export type FLReportDataStage = (typeof FLReportDataStage)[keyof typeof FLReportDataStage];
+
+export const FLReportDataStage = {
+  received: "received",
+  removed: "removed",
+  kept: "kept",
+} as const;
+
+/**
+ * One step of a picture's report, as the person who reported it is told it.
+ */
+export interface FLReportData {
+  kind: "report";
+  stage: FLReportDataStage;
+}
+
+export type FLPictureRemovedDataObject = (typeof FLPictureRemovedDataObject)[keyof typeof FLPictureRemovedDataObject];
+
+export const FLPictureRemovedDataObject = {
+  photo: "photo",
+  logo: "logo",
+} as const;
+
+export type FLReportReason = (typeof FLReportReason)[keyof typeof FLReportReason];
+
+export const FLReportReason = {
+  person: "person",
+  sexual: "sexual",
+  abuse: "abuse",
+  other: "other",
+} as const;
+
+/**
+ * A pupil's own photo or a club's logo the administration removed, with the reason its person is owed.
+ */
+export interface FLPictureRemovedData {
+  kind: "picture_removed";
+  object: FLPictureRemovedDataObject;
+  reason: FLReportReason;
+}
+
 /**
  * One owed mail a claim hands out, server to server alone: it names its recipient and may carry a live link or secret.
  */
@@ -2847,7 +2891,9 @@ export interface FLOutboxHandout {
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
     | FLBewerbungObjectionData
-    | FLKontaktLinkData;
+    | FLKontaktLinkData
+    | FLReportData
+    | FLPictureRemovedData;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   secret: string | null;
@@ -3119,7 +3165,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names: its result once played, a club's line-up once due.
+ * A fixture lacking what its kind names.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3562,6 +3608,42 @@ export interface FLPatchTeamSaisonPayload {
 
 export type FLPersonWindowDays = 30;
 
+/**
+ * The match a picture was taken at, each side's name null while no club is set.
+ */
+export interface FLPictureOfSpiel {
+  kind: "spiel";
+  saison_id: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spiel_id: string;
+  spiel_nr: number;
+  team1: string | null;
+  team2: string | null;
+}
+
+/**
+ * The pupil an own photo shows.
+ */
+export interface FLPictureOfSpieler {
+  first_name: string;
+  kind: "spieler";
+  last_name: string | null;
+  saison_id: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+}
+
+/**
+ * The club a logo belongs to.
+ */
+export interface FLPictureOfTeam {
+  kind: "team";
+  name: string;
+  saison_id: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export interface FLPostBanListEntryPayload {
   /**
    * @minLength 1
@@ -3578,7 +3660,7 @@ export interface FLPostBanListEntryPayload {
 }
 
 /**
- * The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.
+ * The clubs whose confirmed contact seat the address holds in a running or planned season.
  */
 export interface FLPostBanListEntryResponse {
   teams: string[];
@@ -3790,11 +3872,67 @@ export interface FLRegistrierungDeclinePayload {
 export type FLRegistrierungMinAgeYears = 16;
 
 /**
+ * Why the administration removes a picture, which the photo's person or the club's contact people are told.
+ */
+export interface FLRemovePicturePayload {
+  reason: FLReportReason;
+}
+
+/**
  * Which club takes this season's row over. The path names the club going out.
  */
 export interface FLReplaceSaisonTeamPayload {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   incoming_team_id: string;
+}
+
+/**
+ * One open report as the list shows it.
+ */
+export interface FLReportRow {
+  belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  photo_id: string;
+  reason: FLReportReason;
+  received_at: string;
+}
+
+/**
+ * Every open report, oldest first.
+ */
+export interface FLReportListResponse {
+  reports: FLReportRow[];
+}
+
+/**
+ * A visitor's report of one picture, with the address its answers go to where they gave one.
+ */
+export interface FLReportPayload {
+  email: string | null;
+  note: string | null;
+  reason: FLReportReason;
+}
+
+/**
+ * What a ban is judged on: the address of the photo's pupil, and how many photos of theirs the administration removed in 12 months.
+ */
+export interface FLReportedPerson {
+  email: string;
+  removed_count: number;
+}
+
+/**
+ * One open report with everything its decision reads.
+ */
+export interface FLReportResponse {
+  belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
+  email: string | null;
+  note: string | null;
+  person: FLReportedPerson | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  photo_id: string;
+  reason: FLReportReason;
+  received_at: string;
 }
 
 /**
@@ -4072,11 +4210,11 @@ export interface FLSaisonsAdminListResponse {
 }
 
 /**
- * A referee's two wordings: the name on the fixtures and the media switch.
+ * A referee's two wordings: the name and the media switch.
  */
 export interface FLSchiedsrichterTextVersions {
   media: FLMediaTextVersion;
-  scope: FLNameSpielplanTextVersion;
+  scope: FLNameTextVersion;
 }
 
 /**
@@ -4382,6 +4520,15 @@ export interface FLSpielEditorBericht {
 }
 
 /**
+ * One picture of the match, `hidden` while a report keeps it off the site.
+ */
+export interface FLSpielEditorPhoto {
+  hidden: boolean;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+}
+
+/**
  * A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.
  */
 export interface FLSpielEditorSchiedsrichter {
@@ -4489,14 +4636,16 @@ export interface FLSpielSideStandings {
  * One match as its page and its pop-up show it.
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
- * each side stands, each side's line-up from the moment its club stores one, and what the public may read of its
- * report, null where none is stored.
+ * each side stands, each side's line-up from the moment its club stores one, what the public may read of its
+ * report, null where none is stored, and its pictures' ids in upload order, without a reported one's.
  */
 export interface FLSpielPageResponse {
   aufstellungen: FLAufstellungenPublic;
   bericht: FLSpielberichtPublic | null;
   /** @minimum 1 */
   count_spieltage_in_phase: number;
+  /** @items.pattern ^[0-9a-fA-F]{24}$ */
+  photo_ids: string[];
   spiel: FLSpielJoined;
   /** @minimum 1 */
   spieltag_position: number;
@@ -4813,6 +4962,7 @@ export interface FLSpieleAdminSingleResponse {
   aufstellung_marks: FLSpielEditorAufstellungMarks;
   aufstellungen: FLSpielEditorAufstellungen;
   elfmeterschiessen_in_gruppenphase: boolean;
+  photos: FLSpielEditorPhoto[];
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -4821,6 +4971,7 @@ export interface FLSpieleAdminSingleResponse {
   spielbestaetigungen: FLSpielbestaetigungEditorRow[];
   spielorte: FLSpielEditorSpielort[];
   teams: FLSpielEditorTeam[] | null;
+  without_einwilligung: string[];
 }
 
 /**
@@ -5031,8 +5182,7 @@ export interface FLSpielorteSingleResponse {
 /**
  * A season's matchdays in the order they are played, and the one the Spielplan opens on.
  *
- * `current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the
- * last, and the last in a finished season; null for a season with no matchday.
+ * `current_spieltag_id` is null for a season with no matchday.
  */
 export interface FLSpielplanResponse {
   current_spieltag_id: string | null;

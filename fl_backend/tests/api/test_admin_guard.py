@@ -80,6 +80,7 @@ PUBLIC_WRITES = [
     # and the first is a POST because the link value travels in the body.
     ("/api/registrierungen/invitation/view", "post"),
     ("/api/registrierungen", "post"),
+    ("/api/photos/{photo_id}/report", "post"),
 ]
 
 # The retention sweep's writes, made by the application to itself on the system key: no session

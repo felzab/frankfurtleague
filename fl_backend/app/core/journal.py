@@ -1,4 +1,4 @@
-"""The journal: a line for each erasure, withdrawal and objection, which a restore of the database and its log undoes."""
+"""The journal: a line for each erasure, withdrawal, objection and removed picture, which a restore of the database and its log undoes."""
 
 import secrets
 from collections.abc import Awaitable, Callable, Sequence
@@ -12,7 +12,7 @@ from pymongo.errors import PyMongoError
 from app.core.logging import fl_logger
 from app.core.transactions import UNKNOWN_COMMIT_RESULT
 
-PrivacyAct = Literal["erasure", "withdrawal", "objection"]
+PrivacyAct = Literal["erasure", "withdrawal", "objection", "removal"]
 
 # Docker cuts a line at 16 KiB, and a `grep` for the message misses everything past a cut. The longest entry, a
 # seat's, is 67 bytes once quoted, so a part stays near 8 KiB.

@@ -367,7 +367,7 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
 
 
 class TestAGruppeUnentschiedenFollowsItsSaison:
-    """Through the judgement the write asks, so each rule is held where it is called as well as where it is written."""
+    """Through the judgement the write asks."""
 
     def refusal_of(self, body: dict[str, Any], **judged: Any) -> tuple[str, list[FieldPath]] | None:
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}

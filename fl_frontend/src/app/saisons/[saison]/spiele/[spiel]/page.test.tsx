@@ -43,6 +43,7 @@ const FORFEIT: FLSpielPageResponse = {
   standings: { team1: null, team2: null },
   aufstellungen: { team1: null, team2: null },
   bericht: { scorers: [], cards: [{ colour: "gelb", minute: "12", side: "team1", spieler: { first_name: "Mia", last_name: "Krause" } }] },
+  photo_ids: [],
 };
 
 const backend = serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));

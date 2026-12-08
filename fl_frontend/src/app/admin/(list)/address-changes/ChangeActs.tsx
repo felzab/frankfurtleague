@@ -31,7 +31,6 @@ export function ChangeActs({
   resends: boolean;
   verb: "discard" | "withdraw";
   facts: ReadonlyArray<Fact>;
-  /** The ending question's `mail`. */
   mail?: ReactElement;
   /** The address the page was drawn for, which each act posts. */
   holder: string;

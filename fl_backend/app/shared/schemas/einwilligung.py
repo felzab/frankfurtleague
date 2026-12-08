@@ -11,17 +11,14 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 # Each consent's current wording, the only one a press may name.
 type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
-type FLNameKaderTextVersion = Literal["2026-12-name-kader-2"]
-type FLNameSpielplanTextVersion = Literal["2026-11-name-spielplan-1"]
+type FLNameTextVersion = Literal["2026-12-name-2"]
 
 # A pupil's name asked for the website alone: no press names it, and a stored yes under it stays good for the website.
 type FLNameKaderWebsiteTextVersion = Literal["2026-11-name-kader-1"]
 
 # Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
 # the published contract.
-type FLEinwilligungTextVersion = (
-    FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
-)
+type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion
 
 
 def labels_of(alias: Any) -> frozenset[str]:
@@ -98,16 +95,16 @@ class FLSeatTextVersions(_TextVersions):
 
 
 class FLSpielerTextVersions(_TextVersions):
-    """A pupil's two wordings: the name on the squad and the media switch."""
+    """A pupil's two wordings: the name and the media switch."""
 
-    scope: FLNameKaderTextVersion
+    scope: FLNameTextVersion
     media: FLMediaTextVersion
 
 
 class FLSchiedsrichterTextVersions(_TextVersions):
-    """A referee's two wordings: the name on the fixtures and the media switch."""
+    """A referee's two wordings: the name and the media switch."""
 
-    scope: FLNameSpielplanTextVersion
+    scope: FLNameTextVersion
     media: FLMediaTextVersion
 
 

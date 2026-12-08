@@ -75,7 +75,7 @@ function ansetzungBlock(
   };
 }
 
-/** The team's half of each cost, one to a row, so a reader sees which cost is still open, and the day both are due. */
+/** One cost to a row, so a reader sees which is still open. */
 const kostenbeitragFacts = ({
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,

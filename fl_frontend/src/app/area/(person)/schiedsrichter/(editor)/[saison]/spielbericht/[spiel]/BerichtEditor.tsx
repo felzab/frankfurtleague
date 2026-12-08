@@ -45,7 +45,6 @@ const UNKNOWN = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
 /** A goal names its player, so „Anonym“ stands, not to be chosen, only on a goal stored without one. */
 const unknownScorer = (spielerId: string | null): Option[] => (spielerId === UNKNOWN_SPIELER ? [{ ...UNKNOWN, isDisabled: true }] : []);
 
-/** A card may go to a player nobody can name. */
 const unknownCarded = (): Option[] => [UNKNOWN];
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));

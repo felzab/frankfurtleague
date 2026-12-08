@@ -187,17 +187,16 @@ class FLMailboxAnchorRecord(Anchored):
     anchored_at: datetime
 
 
-# What an administrator types beside a decision, which is mailed.
 BEWERBUNG_DECISION_TEXT_MAX_LENGTH: Final = 1000
 
-# A paragraph, its line breaks kept, since it is written in a text area and the mail keeps them.
+# A paragraph, since the mail keeps its line breaks.
 CustomBewerbungDecisionText = Annotated[
     str, StringConstraints(min_length=1, max_length=BEWERBUNG_DECISION_TEXT_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)
 ]
 
 
 class FLAcceptBewerbungPayload(BasePayload):
-    """Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own."""
+    """How an accepted school enters the application's season, and a note to its people."""
 
     gruppe: FLGruppenNames
     # Assigned rather than read off `trikot.wunschfarbe`: a wish is not an assignment, and two

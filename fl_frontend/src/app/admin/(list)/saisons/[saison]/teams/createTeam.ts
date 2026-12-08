@@ -23,7 +23,7 @@ const CreateTeamForm = z.object({
   city: address.city,
 });
 
-/** Creates a club entered into no season, its description left for its editor. */
+/** The description is left for the club's editor. */
 export const createTeam = action({
   lane: "admin",
   name: "createTeam",

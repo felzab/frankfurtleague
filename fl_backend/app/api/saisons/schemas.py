@@ -49,8 +49,7 @@ class FLSaisonRules(BaseModel):
     win_points: int = Field(gt=0)
     draw_points: int = Field(ge=0)
     loss_points: int = Field(ge=0)
-    # Null where a group draw stands; a number sends a level group match to a shoot-out, its winner getting that number
-    # and its loser `draw_points`.
+    # Null where a group draw stands, else what a shoot-out's winner gets, its loser getting `draw_points`.
     elfmeterschiessen_win_points: Annotated[int, Field(ge=0)] | None
     qualifiers_per_gruppe: QualifiersPerGruppe
 
@@ -359,7 +358,6 @@ class FLTeamPageSpiel(FLSpielJoined):
 
     spieltag_position: int = Field(ge=1)
     count_spieltage_in_phase: int = Field(ge=1)
-    # Raised by every save of the match, so the calendar feed can number its revisions.
     version: int
 
 
@@ -416,8 +414,8 @@ class FLSpielPageResponse(BaseReadModel):
     """One match as its page and its pop-up show it.
 
     The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
-    each side stands, each side's line-up from the moment its club stores one, and what the public may read of its
-    report, null where none is stored.
+    each side stands, each side's line-up from the moment its club stores one, what the public may read of its
+    report, null where none is stored, and its pictures' ids in upload order, without a reported one's.
     """
 
     spiel: FLSpielJoined
@@ -427,6 +425,7 @@ class FLSpielPageResponse(BaseReadModel):
     # Beside the report and never inside it: a line-up is the club's own, stored days before any report.
     aufstellungen: FLAufstellungenPublic
     bericht: FLSpielberichtPublic | None
+    photo_ids: list[CustomObjectId]
 
 
 class FLLandingSide(BaseReadModel):

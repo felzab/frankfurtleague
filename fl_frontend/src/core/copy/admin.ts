@@ -41,6 +41,8 @@ const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
+const PHOTO_REMOVED = "Foto entfernt";
+const LOGO_REMOVED = "Logo entfernt";
 const NAMING = "Namensnennung";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
@@ -255,7 +257,6 @@ export const ADMIN_COPY = catalogue({
     gruppeFull: "Voll",
     /** A club of the league with no row in the season shown. */
     outside: "Nicht eingetragen",
-    /** Why an entry is locked: no club is left to enter. */
     allEntered: "Alle Teams eingetragen",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
@@ -319,12 +320,18 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
-    /** The clubs whose contact seat the address holds. */
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
     liftConsequence: "Die Adresse kann sich wieder anmelden.",
+  },
+
+  report: {
+    object: "Meldung",
+    /** How many photos of one person the administration removed, as far back as the Protokoll reaches. */
+    removedCount: "Schon entfernt",
+    backConsequence: "Das Bild steht wieder auf der Website.",
   },
 
   erasure: {
@@ -400,7 +407,7 @@ export const ADMIN_COPY = catalogue({
       "spiel.changed": "Spiel geändert",
       "spiel.ergebnis_changed": "Ergebnis geändert",
       "spiel.photo_added": "Foto hochgeladen",
-      "spiel.photo_removed": "Foto entfernt",
+      "spiel.photo_removed": PHOTO_REMOVED,
       "spielbestaetigung.entered": "Zusage eingetragen",
       "spielbestaetigung.vorschlag_discarded": "Vorschlag verworfen",
       "spielbestaetigung.vorschlag_adopted": "Vorschlag übernommen",
@@ -411,6 +418,7 @@ export const ADMIN_COPY = catalogue({
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
       "team.logo_changed": "Logo geändert",
+      "team.logo_removed": LOGO_REMOVED,
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
@@ -426,6 +434,7 @@ export const ADMIN_COPY = catalogue({
       "bewerbung.seat_objected": ENTRY_OBJECTED,
       "bewerbung.seat_einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "spieler.changed": "Spieler geändert",
+      "spieler.photo_removed": PHOTO_REMOVED,
       "spieler.deregistered": "Spieler ausgetragen",
       "spieler.reactivated": "Spieler reaktiviert",
       "spieler.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
@@ -452,6 +461,9 @@ export const ADMIN_COPY = catalogue({
       "grant.address_switched": "Adresse gewechselt",
       "ban.added": "Sperre eingetragen",
       "ban.removed": "Sperre entfernt",
+      "report.photo_removed": PHOTO_REMOVED,
+      "report.logo_removed": LOGO_REMOVED,
+      "report.declined": "Meldung abgelehnt",
       "address_change.started": ADDRESS_CHANGE_STARTED,
       "address_change.discarded": "Adressänderung verworfen",
       "erasure.on_request": "Löschung auf Anfrage",

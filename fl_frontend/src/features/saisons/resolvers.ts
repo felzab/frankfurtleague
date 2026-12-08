@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { getSaisonFrame } from "./queries";
 
-import type { FLSaisonFrameResponse, FLSaisonStatus } from "@/core/generated/client/types";
+import type { FLSaisonStatus } from "@/core/generated/client/types";
 
 /**
  * The season the admin frame opens on: the running one, else the list's first, `undefined` only for a league
@@ -10,11 +10,6 @@ import type { FLSaisonFrameResponse, FLSaisonStatus } from "@/core/generated/cli
  */
 export function selectSaison<T extends { id: string; status: FLSaisonStatus }>(saisons: readonly T[]): T | undefined {
   return saisons.find((saison) => saison.status === "active") ?? saisons[0];
-}
-
-/** The season a public address naming none leads to: the active one, else the planned one. */
-export function standardSaisonOf({ saisons, active_saison_id: active }: FLSaisonFrameResponse): string | null {
-  return active ?? saisons.find((saison) => saison.status === "future")?.id ?? null;
 }
 
 /** Whether the public reads a season's clubs and matches, which a planned one withholds until its activation. */

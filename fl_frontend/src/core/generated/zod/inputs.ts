@@ -32,7 +32,7 @@ export const actionLogGetActionLogBodySaisonIdOneMax = 200;
 
 export const actionLogGetActionLogBodySpielNrOneExclusiveMin = 0;
 
-export const actionLogGetActionLogBodyTypeOneMax = 17;
+export const actionLogGetActionLogBodyTypeOneMax = 18;
 
 export const ActionLogGetActionLogBody = zod
   .object({
@@ -61,6 +61,7 @@ export const ActionLogGetActionLogBody = zod
               "spielort",
               "grant",
               "ban",
+              "report",
               "address_change",
               "erasure",
               "retention",
@@ -751,9 +752,7 @@ export const BewerbungenAcceptBewerbungBody = zod
     ]),
     version: zod.int().min(bewerbungenAcceptBewerbungBodyVersionMin),
   })
-  .describe(
-    "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
-  );
+  .describe("How an accepted school enters the application's season, and a note to its people.");
 
 /**
  * Decline an application with the reason given, mailed verbatim to each person the application mailed.
@@ -1117,7 +1116,7 @@ export const OutboxPostSignInBody = zod
   .describe("One mail of the sign-in library, owed to the address it names.");
 
 /**
- * Delete one match picture, a 404 for a pupil's photo and a team's logo.
+ * Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.
  * @summary Remove one picture from a match
  */
 export const photosDeleteSpielPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1188,6 +1187,71 @@ export const photosGetPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const PhotosGetPhotoParams = zod.object({
   photo_id: zod.string().regex(photosGetPhotoPathPhotoIdRegExp),
+});
+
+/**
+ * Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.
+ * @summary Remove any picture for a reason
+ */
+export const photosPostPhotoRemovalPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostPhotoRemovalParams = zod.object({
+  photo_id: zod.string().regex(photosPostPhotoRemovalPathPhotoIdRegExp),
+});
+
+export const PhotosPostPhotoRemovalBody = zod
+  .object({
+    reason: zod.enum(["person", "sexual", "abuse", "other"]),
+  })
+  .describe("Why the administration removes a picture, which the photo's person or the club's contact people are told.");
+
+/**
+ * The report hiding this picture, a 404 where none does.
+ * @summary One picture's open report
+ */
+export const photosGetReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosGetReportParams = zod.object({
+  photo_id: zod.string().regex(photosGetReportPathPhotoIdRegExp),
+});
+
+/**
+ * Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.
+ * @summary Report one picture
+ */
+export const photosPostReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostReportParams = zod.object({
+  photo_id: zod.string().regex(photosPostReportPathPhotoIdRegExp),
+});
+
+export const photosPostReportBodyEmailOneMin = 1;
+export const photosPostReportBodyEmailOneMax = 254;
+
+export const photosPostReportBodyNoteOneMin = 1;
+export const photosPostReportBodyNoteOneMax = 1000;
+
+export const photosPostReportBodyNoteOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
+
+export const PhotosPostReportBody = zod
+  .object({
+    email: zod.union([zod.string().min(photosPostReportBodyEmailOneMin).max(photosPostReportBodyEmailOneMax), zod.null()]),
+    note: zod.union([
+      zod.string().min(photosPostReportBodyNoteOneMin).max(photosPostReportBodyNoteOneMax).regex(photosPostReportBodyNoteOneRegExp),
+      zod.null(),
+    ]),
+    reason: zod.enum(["person", "sexual", "abuse", "other"]),
+  })
+  .describe("A visitor's report of one picture, with the address its answers go to where they gave one.");
+
+/**
+ * Show the picture again and tell its reporter, a 404 where no report stands.
+ * @summary Decline a picture's report
+ */
+export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostReportDeclineParams = zod.object({
+  photo_id: zod.string().regex(photosPostReportDeclinePathPhotoIdRegExp),
 });
 
 /**
@@ -1263,9 +1327,9 @@ export const RegistrierungenPostConfirmationBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
     token: zod
       .string()
       .min(registrierungenPostConfirmationBodyTokenMin)
@@ -1395,9 +1459,9 @@ export const RegistrierungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
   })
   .describe("A pupil's or a registration's own two choices on their record.");
 
@@ -1599,7 +1663,7 @@ export const SaisonsGetSpielParams = zod.object({
 });
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
  *
  * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
@@ -1629,7 +1693,7 @@ export const SaisonsPostSpielplanParams = zod.object({
 });
 
 /**
- * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ * One season as its stages, the one it stands at today and, once decided, its podium.
  *
  * A planned season is served with nothing of its draw; 404 for an unknown one.
  * @summary One Saison's stages
@@ -1741,9 +1805,9 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
   text_versions: zod
     .object({
       media: zod.literal("2026-11-media-1"),
-      scope: zod.literal("2026-11-name-spielplan-1"),
+      scope: zod.literal("2026-12-name-2"),
     })
-    .describe("A referee's two wordings: the name on the fixtures and the media switch."),
+    .describe("A referee's two wordings: the name and the media switch."),
   token: zod
     .string()
     .min(schiedsrichterPostConfirmationBodyTokenMin)
@@ -1912,9 +1976,9 @@ export const SchiedsrichterPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-spielplan-1"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A referee's two wordings: the name on the fixtures and the media switch."),
+      .describe("A referee's two wordings: the name and the media switch."),
   })
   .describe("A referee's own two choices on their record.");
 
@@ -2164,8 +2228,8 @@ export const SpielbestaetigungenEnterSpielbestaetigungBody = zod
 /**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
  *
- * Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
- * confirmation rows and line-up counts.
+ * Beside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,
+ * confirmation rows, line-up counts and pictures, and whom no picture may show.
  * @summary One Spiel and all the match editor offers and shows beside it
  */
 export const spieleGetSpielAdminPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2372,9 +2436,9 @@ export const SpielerPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-kader-2"),
+        scope: zod.literal("2026-12-name-2"),
       })
-      .describe("A pupil's two wordings: the name on the squad and the media switch."),
+      .describe("A pupil's two wordings: the name and the media switch."),
   })
   .describe("A pupil's or a registration's own two choices on their record.");
 

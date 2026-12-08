@@ -107,7 +107,11 @@ import type {
   FLRegistrierungConfirmationViewConfirmed,
   FLRegistrierungConfirmationViewValid,
   FLRegistrierungDeclinePayload,
+  FLRemovePicturePayload,
   FLReplaceSaisonTeamPayload,
+  FLReportListResponse,
+  FLReportPayload,
+  FLReportResponse,
   FLSaisonAdminResponse,
   FLSaisonFrameResponse,
   FLSaisonOverviewResponse,
@@ -1356,7 +1360,7 @@ export const getPhotosDeleteSpielPhotoUrl = (photoId: string) => {
 };
 
 /**
- * Delete one match picture, a 404 for a pupil's photo and a team's logo.
+ * Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.
  * @summary Remove one picture from a match
  */
 export const photosDeleteSpielPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -1431,6 +1435,21 @@ export const getPhotosGetOwnPhotoUrl = (photoId: string) => {
  */
 export const photosGetOwnPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<Blob> => {
   return adminKeyTransport<Blob>(getPhotosGetOwnPhotoUrl(photoId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosGetReportsUrl = () => {
+  return `/api/photos/reports`;
+};
+
+/**
+ * Every picture a report hides, the longest waiting first.
+ * @summary List the open reports
+ */
+export const photosGetReports = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportListResponse> => {
+  return adminKeyTransport<FLReportListResponse>(getPhotosGetReportsUrl(), {
     ...options,
     method: "GET",
   });
@@ -1516,6 +1535,78 @@ export const photosGetPhoto = async (
   return baseKeyTransport<Blob>(getPhotosGetPhotoUrl(photoId, params), {
     ...options,
     method: "GET",
+  });
+};
+
+export const getPhotosPostPhotoRemovalUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/remove`;
+};
+
+/**
+ * Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.
+ * @summary Remove any picture for a reason
+ */
+export const photosPostPhotoRemoval = async (
+  photoId: string,
+  fLRemovePicturePayload: FLRemovePicturePayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostPhotoRemovalUrl(photoId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLRemovePicturePayload),
+  });
+};
+
+export const getPhotosGetReportUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report`;
+};
+
+/**
+ * The report hiding this picture, a 404 where none does.
+ * @summary One picture's open report
+ */
+export const photosGetReport = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportResponse> => {
+  return adminKeyTransport<FLReportResponse>(getPhotosGetReportUrl(photoId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosPostReportUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report`;
+};
+
+/**
+ * Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.
+ * @summary Report one picture
+ */
+export const photosPostReport = async (
+  photoId: string,
+  fLReportPayload: FLReportPayload,
+  options?: Parameters<typeof baseKeyTransport>[1],
+): Promise<void> => {
+  return baseKeyTransport<void>(getPhotosPostReportUrl(photoId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLReportPayload),
+  });
+};
+
+export const getPhotosPostReportDeclineUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report/decline`;
+};
+
+/**
+ * Show the picture again and tell its reporter, a 404 where no report stands.
+ * @summary Decline a picture's report
+ */
+export const photosPostReportDecline = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostReportDeclineUrl(photoId), {
+    ...options,
+    method: "POST",
   });
 };
 
@@ -1990,7 +2081,7 @@ export const getSaisonsDeleteSpielplanUrl = (saisonId: string) => {
 };
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
  *
  * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
@@ -2041,7 +2132,7 @@ export const getSaisonsGetStagesUrl = (saisonId: string) => {
 };
 
 /**
- * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ * One season as its stages, the one it stands at today and, once decided, its podium.
  *
  * A planned season is served with nothing of its draw; 404 for an unknown one.
  * @summary One Saison's stages
@@ -2643,8 +2734,8 @@ export const getSpieleGetSpielAdminUrl = (spielId: string) => {
 /**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
  *
- * Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
- * confirmation rows and line-up counts.
+ * Beside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,
+ * confirmation rows, line-up counts and pictures, and whom no picture may show.
  * @summary One Spiel and all the match editor offers and shows beside it
  */
 export const spieleGetSpielAdmin = async (

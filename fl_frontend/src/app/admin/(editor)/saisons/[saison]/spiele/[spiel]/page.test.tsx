@@ -57,6 +57,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spielbestaetigungen: [],
   spielorte: [],
   teams: null,
+  photos: [],
+  without_einwilligung: [],
 };
 
 let served = VIEW;
@@ -109,8 +111,7 @@ describe("the match editor's links to the line-ups", () => {
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
   });
 
-  // The harm: a match served without marks drawn with „Fehlt“, so the league chases a line-up nobody needs; or drawn with
-  // no row, so the league loses the way to the line-up it still enters and the counts it stored.
+  // The harm: a match owing no line-up reads „Fehlt“, or loses the row leading to the line-up the league stored.
   it("keeps each side's row on a match owing no line-up, saying only what is stored", async () => {
     const editor = await editorOver({ ...VIEW, aufstellung_marks: { team1: null, team2: null } });
 

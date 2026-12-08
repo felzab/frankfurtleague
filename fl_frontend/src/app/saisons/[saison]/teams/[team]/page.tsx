@@ -132,9 +132,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         ...(isPast
           ? {}
           : {
-              end: (
-                <CalendarMenu address={calendarAddress(saison, team.id)} />
-              ),
+              end: <CalendarMenu address={calendarAddress(saison, team.id)} />,
             }),
         kind: "timeline",
         label: COPY.page.spiele,

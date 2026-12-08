@@ -103,6 +103,7 @@ class TestAnUndrawRemovesTheSaisonsSpielplanAndNothingElse:
             "spielbestaetigungen": 0,
             "spielberichte": 0,
             "aufstellungen": 0,
+            "pictures": 0,
             "watermark": None,
         }, (
             "the season keeps part of its draw: an undraw is these rows GONE, a record naming a removed fixture would name "
@@ -114,6 +115,7 @@ class TestAnUndrawRemovesTheSaisonsSpielplanAndNothingElse:
             "spielbestaetigungen": 1,
             "spielberichte": 1,
             "aufstellungen": 1,
+            "pictures": 1,
             "watermark": {"generated_at": TODAY},
         }, "the undraw reached the season beside it, whose finished table is scored off these rows"
 

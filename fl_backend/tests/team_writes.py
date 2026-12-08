@@ -1,4 +1,4 @@
-"""The team editor's writes as a test drives them: its one save, a seat's write and block, a club's exit, replacement, creation and entry."""
+"""The team editor's writes as a test drives them."""
 
 import secrets
 from collections.abc import Mapping
@@ -205,8 +205,6 @@ async def replace_the_team(
 
 
 async def create_the_team(database: AsyncDatabase, team: Mapping[str, Any]) -> None:
-    """`POST /teams` of `team`, as the create dialog sends it."""
-
     await post_team(team_data=FLPostTeamPayload.model_validate(dict(team)), **wired(post_team, database), db=database.client)
 
 

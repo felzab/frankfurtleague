@@ -85,9 +85,3 @@ def etag_of(photo_id: ObjectId, *, preview: bool) -> str:
     """The id alone, since a picture's bytes never change under it."""
 
     return f'"{photo_id}-preview"' if preview else f'"{photo_id}"'
-
-
-def names_etag(if_none_match: str | None, etag: str) -> bool:
-    """Whether the header lists `etag`, compared weakly, since a proxy may mark a tag weak on its way."""
-
-    return if_none_match is not None and etag in [tag.strip().removeprefix("W/") for tag in if_none_match.split(",")]
