@@ -370,7 +370,7 @@ async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, iden
 async def take_the_address_off_reports_in_session(
     *, pictures_collection: AsyncCollection, identifier: str, session: AsyncClientSession
 ) -> list[str]:
-    """This folded address off every open report of a picture it was given with, the report standing, answering each naming's path."""
+    """Take this folded address off every open report holding it, the report standing, and answer each path it stood at."""
 
     rows = await aggregate_many_from_db(
         collection=pictures_collection,
