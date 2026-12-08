@@ -208,7 +208,7 @@ async def enter_a_team(
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
-        # On the new club's name box, or the picker naming a club the league holds.
+        # On the entry dialog's picker; an acceptance shows no box for the name.
         await find_taken_name_refusal(
             saison_teams_collection=saison_teams_collection,
             saison_id=saison_id,
