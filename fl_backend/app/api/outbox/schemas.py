@@ -4,6 +4,7 @@ from typing import Annotated, Final, Literal, Self, get_args
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, computed_field, model_validator
 
 from app.api.grants.schemas import FLGrantChange, FLGrantNoticeStage
+from app.api.photos.schemas import FLReportReason
 from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
@@ -359,6 +360,21 @@ class FLKontaktLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
+class FLReportData(BaseReadModel):
+    """One step of a picture's report, as the person who reported it is told it."""
+
+    kind: Literal["report"]
+    stage: Literal["received", "removed", "kept"]
+
+
+class FLPictureRemovedData(BaseReadModel):
+    """A pupil's own photo or a club's logo the administration removed, with the reason its person is owed."""
+
+    kind: Literal["picture_removed"]
+    object: Literal["photo", "logo"]
+    reason: FLReportReason
+
+
 FLOutboxData = Annotated[
     FLSignInCodeData
     | FLPasskeyData
@@ -388,7 +404,9 @@ FLOutboxData = Annotated[
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
     | FLBewerbungObjectionData
-    | FLKontaktLinkData,
+    | FLKontaktLinkData
+    | FLReportData
+    | FLPictureRemovedData,
     Field(discriminator="kind"),
 ]
 
@@ -426,6 +444,8 @@ type FLOutboxKind = Literal[
     "deletion_notice",
     "bewerbung_objection",
     "kontakt_confirmation",
+    "report",
+    "picture_removed",
 ]
 
 
