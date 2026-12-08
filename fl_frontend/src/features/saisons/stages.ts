@@ -44,14 +44,8 @@ export function stagesOf({
   };
   const nameOf = spieltagNamer(spieltage);
   const rounds = [
-    {
-      id: "gruppenphase",
-      state: "coming",
-      chip: chips.coming,
-      title: COPY.shared.phase.gruppenphase,
-      detail: { record: formatDate(new Date(startsAt)) },
-    },
-    { id: "ko-runde", state: "coming", chip: chips.coming, title: COPY.shared.kORunde },
+    { id: "gruppenphase", state: "coming", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } },
+    { id: "ko-runde", state: "coming", title: COPY.shared.kORunde },
   ] as const;
 
   return [
