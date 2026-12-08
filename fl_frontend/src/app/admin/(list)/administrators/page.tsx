@@ -272,18 +272,18 @@ function addOf({ reader, readerIsOwner }: Access): ListCreate {
     ...ADD_FACE,
     touch: { holder: reader },
     consequence: WORDS.additionConsequence(GRANT_WAIT),
+    mail: (
+      <MailRow
+        kind="grant"
+        case="granted"
+      />
+    ),
     children: (
-      <>
-        <TextField
-          label={ADDRESS}
-          name="email"
-          kind="email"
-        />
-        <MailRow
-          kind="grant"
-          case="granted"
-        />
-      </>
+      <TextField
+        label={ADDRESS}
+        name="email"
+        kind="email"
+      />
     ),
   };
 }
@@ -303,18 +303,18 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
       // Counted from this read: the press sets the date itself, and the row and the mail then state it.
       { label: COPY.shared.facts.effectiveFrom, value: instantOf(new Date(now().getTime() + OWNER_WAIT.days * DAY_MS).toISOString()) },
     ],
+    mail: (
+      <MailRow
+        kind="grant"
+        case="handover"
+      />
+    ),
     children: (
-      <>
-        <Select
-          label={COPY.shared.facts.after}
-          name="grant_id"
-          options={administrators.map((grant) => ({ id: grant.id, label: { record: grant.address } }))}
-        />
-        <MailRow
-          kind="grant"
-          case="handover"
-        />
-      </>
+      <Select
+        label={COPY.shared.facts.after}
+        name="grant_id"
+        options={administrators.map((grant) => ({ id: grant.id, label: { record: grant.address } }))}
+      />
     ),
   };
 }

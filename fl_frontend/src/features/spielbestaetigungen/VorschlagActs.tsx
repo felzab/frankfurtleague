@@ -34,7 +34,19 @@ export function VorschlagActs({
   return (
     <>
       <ConfirmDialog
-        question={{ verb: "adopt", subject: SUBJECT, consequence: adopt.consequence, facts: adopt.facts, tone: "primary" }}
+        question={{
+          verb: "adopt",
+          subject: SUBJECT,
+          consequence: adopt.consequence,
+          facts: adopt.facts,
+          mail: (
+            <MailRow
+              kind="spiel_request"
+              case="moved"
+            />
+          ),
+          tone: "primary",
+        }}
         onConfirm={() => adoptVorschlag({ id })}
         trigger={{ label: COPY.shared.verb.adopt, variant: "primary", ...lock }}
       />
