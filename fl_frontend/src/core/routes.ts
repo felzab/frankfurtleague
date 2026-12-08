@@ -103,10 +103,7 @@ export const ROUTES = {
     crawl: "noindex",
     place: { entry: "spielplan", pattern: "/saisons/[saison]/search", back: false },
   },
-  /**
-   * A club's matches in one season as a calendar app fetches them, a route handler's file and no page. Never
-   * `disallow`: Google Calendar obeys robots.txt and would refuse the subscription.
-   */
+  /** A club's matches of one season as a file; never `disallow`, since Google Calendar obeys robots.txt. */
   calendar: {
     path: (saison: string, team: string) => `/calendar/${saison}/${team}` as const,
     title: null,

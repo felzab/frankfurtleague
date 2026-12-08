@@ -60,7 +60,7 @@ describe("a mailed link's token", () => {
     }
   });
 
-  // The case above holds nothing where no mail carries a link, as a builder that dropped its token would.
+  // The case above passes on nothing where the walk finds no link, as it would over addresses held as a URL object.
   it("is carried by the mails that lead a person to a page", () => {
     expect(KINDS.filter((kind) => tokenLinksOf(kind).length > 0).length).toBeGreaterThan(0);
   });

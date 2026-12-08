@@ -99,7 +99,13 @@ type Worded = { label: Words; children?: never };
  * A link drawn as a button: `primary` for a page's one next step, `secondary` for a way on beside it or where no single
  * next step stands, and `quiet` for the lesser way on beneath a primary one.
  */
-type Button = { placement: "button"; look: "primary" | "secondary" | "quiet"; leadingIcon?: IconName; newTab?: true } & Worded;
+type Button = {
+  placement: "button";
+  look: "primary" | "secondary" | "quiet";
+  leadingIcon?: IconName;
+  /** For a page of the site linked from a dialog, whose typed input a navigation would drop. */
+  newTab?: true;
+} & Worded;
 
 /**
  * A glyph alone, in the icon-only button's look: `label`, at most five words, is its name, which the kit's
@@ -137,10 +143,7 @@ type Card = {
   subgrid?: true;
 };
 
-/**
- * Another site's address, which opens in a new tab, decided from the address so no caller has a flag to forget; a page
- * of the site does so only as a button's `newTab`, for a dialog whose typed input a navigation would drop.
- */
+/** Another site's address, which opens in a new tab, decided from the address so no caller has a flag to forget. */
 const ELSEWHERE = /^https?:\/\//;
 
 /** The one way to go somewhere, its press the pending navigation the frames' bar shows. */

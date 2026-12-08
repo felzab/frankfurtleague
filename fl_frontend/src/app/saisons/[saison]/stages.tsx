@@ -32,7 +32,7 @@ type Saison = {
   stages: FLSaisonStagesResponse;
   /** Empty for a season not yet activated, whose draw is withheld. */
   spieltage: readonly FLSpielplanSpieltag[];
-  /** Empty as `spieltage` is. */
+  /** Empty for a season not yet activated, whose clubs are withheld. */
   teams: readonly FLSaisonTeamEntry[];
   /** Whether its start has passed, until which the first matchday counts down. */
   started: boolean;

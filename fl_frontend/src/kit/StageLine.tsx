@@ -55,8 +55,8 @@ const line = tv({
 });
 
 /**
- * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it. The
- * stage `open` names is open on load.
+ * A season's stages down one line, which from `lg` runs down the middle with the stages alternating beside it, the
+ * stage `open` names open on load.
  */
 export function StageLine({ label, stages, open }: { label: Copy; stages: readonly Stage[]; open: string | undefined }) {
   return (
