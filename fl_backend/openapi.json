@@ -6693,6 +6693,7 @@
       },
       "FLOverviewGapKind": {
         "enum": [
+          "aufstellung_missing",
           "ergebnis_missing",
           "appointment_missing",
           "spielort_missing",
@@ -6777,6 +6778,7 @@
         "discriminator": {
           "mapping": {
             "appointment_missing": "#/components/schemas/FLOverviewSpielRow",
+            "aufstellung_missing": "#/components/schemas/FLOverviewSpielRow",
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
@@ -6812,7 +6814,7 @@
         ]
       },
       "FLOverviewSpielRow": {
-        "description": "A fixture lacking what its kind names, or played and still without a result.",
+        "description": "A fixture lacking what its kind names: its result once played, a club's line-up once due.",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/FLOverviewGapKind"

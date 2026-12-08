@@ -252,7 +252,9 @@ closed.
   name nobody.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
-  real hours, and from then on only the administration changes it (`aufstellung_locked`).
+  real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
+  one stands on the administrators' Übersicht from its due mark until both are in or the match has
+  its result. It refuses and locks nothing: the match counts either way.
 
 ---
 

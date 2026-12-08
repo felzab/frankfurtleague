@@ -106,6 +106,8 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
           />
         ),
       };
+    case "aufstellung_missing":
+      return { line: WORDS.missing(SERVER_COPY.saison.spiel.aufstellung) };
     case "ergebnis_missing":
       return { line: WORDS.missing(COPY.spielplan.ergebnis) };
     case "spielort_missing":

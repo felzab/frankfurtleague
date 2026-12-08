@@ -3106,6 +3106,7 @@ export type FLOverviewSpielRowKind = (typeof FLOverviewSpielRowKind)[keyof typeo
 
 export const FLOverviewSpielRowKind = {
   appointment_missing: "appointment_missing",
+  aufstellung_missing: "aufstellung_missing",
   ergebnis_missing: "ergebnis_missing",
   schiedsrichter_missing: "schiedsrichter_missing",
   spielort_missing: "spielort_missing",
@@ -3113,7 +3114,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names, or played and still without a result.
+ * A fixture lacking what its kind names: its result once played, a club's line-up once due.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3236,6 +3237,7 @@ export interface FLOverviewCard {
 export type FLOverviewGapKind = (typeof FLOverviewGapKind)[keyof typeof FLOverviewGapKind];
 
 export const FLOverviewGapKind = {
+  aufstellung_missing: "aufstellung_missing",
   ergebnis_missing: "ergebnis_missing",
   appointment_missing: "appointment_missing",
   spielort_missing: "spielort_missing",
