@@ -120,8 +120,7 @@ Help text is a field description, a box description, one ⓘ per card or a callo
 reader needs is never hidden behind an ⓘ. Konto's boxes and the picture box, which keeps their shape
 on a team's own page, are the only sections carrying a line under their title, since they are one
 shape whatever each holds. No ⓘ stands on a page title or a side panel, and no menu carries a hint
-save the calendar's, whose notice (`COPY.shared.calendar.notice`) says when the subscription ends
-and how late a changed date arrives.
+save the calendar's (`COPY.shared.calendar.notice`).
 
 ## A recurring job takes its fixed pattern
 

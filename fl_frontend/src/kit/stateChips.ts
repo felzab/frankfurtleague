@@ -35,7 +35,7 @@ export const owedChip = (missing: Copy): ChipProps => ({ tone: "warn", label: mi
 /** A date a club or a referee agreed to. */
 export const AGREED_CHIP: ChipProps = { tone: "success", label: COPY.shared.state.agreed };
 
-/** A date the league kept, turning down the club's proposal of another: settled, though the club never agreed. */
+/** Settled, though the club never agreed. */
 export const KEPT_CHIP: ChipProps = { tone: "success", label: COPY.shared.state.kept };
 
 /** A final no, such as a declined date or application, red as every answer that ends what it was asked about. */

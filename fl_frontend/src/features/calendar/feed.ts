@@ -32,7 +32,7 @@ function eventOf(spiel: FLTeamPageResponse["spiele"][number]): ICalEventData[] {
   ];
 }
 
-/** A club's dated matches of one season as a calendar app reads them, named as the club page's tab is. */
+/** A club's dated matches of one season as a calendar app reads them. */
 export function calendarFeed({ team, spiele }: Pick<FLTeamPageResponse, "team" | "spiele">): string {
   return ical({
     name: `${team.name} | ${COPY.brand.name}`,

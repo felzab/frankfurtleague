@@ -449,7 +449,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
 
 
 class TestTheStateRefusalIsReachedThroughTheRoute:
-    """That each state refusal is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
+    """Each state refusal, asked by the write itself."""
 
     async def test_tore_on_a_spiel_that_awards_nothing_are_refused(self, mongo_replica_set_url: str):
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):

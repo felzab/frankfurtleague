@@ -179,7 +179,6 @@ def compose_stages(
     *,
     saison: FLSaisonRecord,
     spieltage: Sequence[FLSpieltag],
-    # Each match still to be played, as its matchday's id and its own day.
     unplayed: Sequence[tuple[CustomObjectId, str | None]],
     podium: FLPodium | None,
     today: str,
@@ -199,7 +198,6 @@ def compose_stages(
             state=form_window_state(saison_status=saison.status, bewerbung=window.model_dump(), today=today),
         )
     )
-    # Nothing is left to play once a season is finished or decided, whatever its fixtures still lack.
     over = saison.status == "past" or reached is not None
     open_ids = set() if over else {spieltag_id for spieltag_id, day in unplayed if day is None or today <= day}
     next_spieltag = find_next_spieltag(shown, unplayed=unplayed, today=today)

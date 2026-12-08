@@ -9,7 +9,6 @@ export async function GET(_request: Request, { params }: RouteContext<"/calendar
   const saison = await listedSaisonOf(params);
   const page = team === null || saison === null ? null : await getTeamPage(saison, team);
   if (page === null) return new Response(null, { status: 404 });
-  // The header rather than a robots.txt entry, which Google Calendar obeys and would refuse the subscription over.
   return new Response(calendarFeed(page), {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "X-Robots-Tag": "noindex" },
   });

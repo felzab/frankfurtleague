@@ -30,8 +30,8 @@ export const byMinute = (one: string, other: string): number => {
 type Side = { readonly tore: number | null } | null;
 
 /**
- * Whether a fixture takes a shoot-out, a match with both sides' goals entered and level that no no-show decided, in the
- * group only where `elfmeterschiessenInGruppenphase` says the season plays one there: the one case where the write keeps it.
+ * Whether the write keeps a shoot-out on the match: level goals no no-show decided, in the group only where the season
+ * plays one there.
  */
 export function admitsElfmeterschiessen(
   saisonPhase: FLSaisonPhase,

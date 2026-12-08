@@ -66,7 +66,7 @@ export type DialogAct<T extends Tone = Tone> = DialogRun & {
   consequence?: Copy;
   /** What that sentence rests on, under it, as a question's `facts`. */
   facts?: ReadonlyArray<Fact>;
-  /** The kit's `MailRow`, where the act mails, after the sentence and its facts. */
+  /** The kit's `MailRow`, where the act mails. */
   mail?: ReactElement;
   /** `danger` for an act taking a record out of something, as a danger box's question names its verb's tone. */
   tone?: T;

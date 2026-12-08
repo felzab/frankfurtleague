@@ -161,7 +161,6 @@ export const COPY = catalogue({
     ofTotal,
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
-    mediaFrom: (age: number) => `Erst ab ${boundBy(formatNumber(age), "Jahren")}`,
 
     photo: PHOTO,
     photos: "Fotos",

@@ -202,7 +202,7 @@ export const FLTrikotFarbe = {
 } as const;
 
 /**
- * Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.
+ * How an accepted school enters the application's season, and a note to its people.
  */
 export interface FLAcceptBewerbungPayload {
   gruppe: FLGruppenNames;
@@ -2812,6 +2812,47 @@ export interface FLRegistrierungAbsageData {
   team: string;
 }
 
+export type FLReportDataStage = (typeof FLReportDataStage)[keyof typeof FLReportDataStage];
+
+export const FLReportDataStage = {
+  received: "received",
+  removed: "removed",
+  kept: "kept",
+} as const;
+
+/**
+ * One step of a picture's report, as the person who reported it is told it.
+ */
+export interface FLReportData {
+  kind: "report";
+  stage: FLReportDataStage;
+}
+
+export type FLPictureRemovedDataObject = (typeof FLPictureRemovedDataObject)[keyof typeof FLPictureRemovedDataObject];
+
+export const FLPictureRemovedDataObject = {
+  photo: "photo",
+  logo: "logo",
+} as const;
+
+export type FLReportReason = (typeof FLReportReason)[keyof typeof FLReportReason];
+
+export const FLReportReason = {
+  person: "person",
+  sexual: "sexual",
+  abuse: "abuse",
+  other: "other",
+} as const;
+
+/**
+ * A pupil's own photo or a club's logo the administration removed, with the reason its person is owed.
+ */
+export interface FLPictureRemovedData {
+  kind: "picture_removed";
+  object: FLPictureRemovedDataObject;
+  reason: FLReportReason;
+}
+
 /**
  * One owed mail a claim hands out, server to server alone: it names its recipient and may carry a live link or secret.
  */
@@ -2847,7 +2888,9 @@ export interface FLOutboxHandout {
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
     | FLBewerbungObjectionData
-    | FLKontaktLinkData;
+    | FLKontaktLinkData
+    | FLReportData
+    | FLPictureRemovedData;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   secret: string | null;
@@ -3119,7 +3162,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names: its result once played, a club's line-up once due.
+ * A fixture lacking what its kind names.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3578,7 +3621,7 @@ export interface FLPostBanListEntryPayload {
 }
 
 /**
- * The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.
+ * The clubs whose confirmed contact seat the address holds in a running or planned season.
  */
 export interface FLPostBanListEntryResponse {
   teams: string[];
@@ -5031,8 +5074,7 @@ export interface FLSpielorteSingleResponse {
 /**
  * A season's matchdays in the order they are played, and the one the Spielplan opens on.
  *
- * `current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the
- * last, and the last in a finished season; null for a season with no matchday.
+ * `current_spieltag_id` is null for a season with no matchday.
  */
 export interface FLSpielplanResponse {
   current_spieltag_id: string | null;

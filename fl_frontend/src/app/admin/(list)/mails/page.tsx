@@ -13,16 +13,15 @@ import { SearchStatus } from "@/kit/ListTable";
 import { runAdminRead } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 
+import { ROLE_OPTIONS, wordsOf } from "./mailWords";
+
 import type { Copy } from "@/core/copy";
 import type { Role } from "@/core/roles";
+import type { MailKind } from "./mailWords";
 
 type Props = PageProps<"/admin/mails">;
 
-type MailKind = keyof typeof MAIL_SAMPLES;
-
 type MailGroup = (typeof MAIL_SAMPLES)[MailKind]["group"];
-
-const WORDS = SERVER_COPY.adminMails;
 
 export const metadata = pageMetadata(ROUTES.adminMails);
 
@@ -35,29 +34,27 @@ const GROUP_TITLE: Readonly<Record<MailGroup, Copy>> = {
   accessAndPrivacy: ADMIN_COPY.group.accessAndPrivacy,
 };
 
-const ROLE_OPTIONS: ReadonlyArray<{ id: Role["kind"]; label: Copy }> = [
-  { id: "kontakt", label: COPY.team.kontakte },
-  { id: "schiedsrichter", label: COPY.shared.schiedsrichter },
-  { id: "spieler", label: COPY.shared.spieler },
-  { id: "administration", label: COPY.shared.administration },
-];
-
 // Every Funktion gets some mail, so a search alone can empty the list.
 const EMPTY = { kind: "search", plural: ROUTES.adminMails.title } as const;
 
 const KINDS = Object.keys(MAIL_SAMPLES) as MailKind[];
+
+/** When the mail goes out, where its name does not say it, and to whom. */
+function lineOf(kind: MailKind): Copy {
+  const { occasion, recipients } = wordsOf(kind);
+  return COPY.shared.line([occasion, recipients]);
+}
 
 /** One spelling of what is searched and what is typed, a no-break space among them being a space. */
 const plain = (text: string) => text.normalize("NFKC").toLocaleLowerCase(SITE_LOCALE);
 
 function kindsFound(q: string, role: Role["kind"] | null): readonly MailKind[] {
   const wanted = plain(q);
-  return KINDS.filter((kind) => {
-    const { name, occasion, recipients } = WORDS.kind[kind];
-    return (
-      (role === null || MAIL_SAMPLES[kind].roles.includes(role)) && [name, occasion, recipients].some((words) => plain(words).includes(wanted))
-    );
-  });
+  return KINDS.filter(
+    (kind) =>
+      (role === null || MAIL_SAMPLES[kind].roles.includes(role)) &&
+      [wordsOf(kind).name, lineOf(kind)].some((words) => plain(words).includes(wanted)),
+  );
 }
 
 function cardOf(group: MailGroup, found: readonly MailKind[]) {
@@ -74,9 +71,8 @@ function cardOf(group: MailGroup, found: readonly MailKind[]) {
         <CardActRow
           key={kind}
           href={ROUTES.adminMail.path(kind)}
-          name={WORDS.kind[kind].name}
-          line={WORDS.kind[kind].occasion}
-          secondLine={WORDS.kind[kind].recipients}
+          name={wordsOf(kind).name}
+          line={lineOf(kind)}
         />
       ))}
     </CardFold>,
@@ -94,7 +90,7 @@ export default async function MailsPage({ searchParams }: Props) {
     <ListPage
       head={{ scope: "area", title: { route: "adminMails" } }}
       filters={Promise.resolve([
-        { name: "role", label: WORDS.recipients, all: SERVER_COPY.saison.filter.all, options: ROLE_OPTIONS, value: role },
+        { name: "role", label: SERVER_COPY.adminMails.recipients, all: SERVER_COPY.saison.filter.all, options: ROLE_OPTIONS, value: role },
       ])}
       list={{
         kind: "drawn",

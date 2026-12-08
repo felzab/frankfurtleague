@@ -32,7 +32,6 @@ const atMost = ({ max }: Context) => (typeof max === "number" ? field.max(max) :
 /** A figure held over the bound the server names, `min`: the least the box takes now. */
 const atLeast = ({ min }: Context) => (typeof min === "number" ? field.min(min) : undefined);
 
-/** A figure held between the two bounds the server names, `min` and `max`. */
 const between = ({ min, max }: Context) => (typeof min === "number" && typeof max === "number" ? field.between(min, max) : undefined);
 
 /** A day held to the last day the server names, `latest`: the latest day the box takes now. */
@@ -103,7 +102,6 @@ const PATTERNED = {
   // Between the floor the write publishes for the box and the points a draw is worth.
   rules_niederlage_outvalues_unentschieden: ({ max }) =>
     typeof max === "number" ? field.between(saisonsPatchSaisonBodyRulesLossPointsMin, max) : undefined,
-  // A shoot-out's points out of the order of the other results, by the points on either side of them.
   rules_elfmeterschiessen_out_of_order: between,
   rules_forfeit_unentschieden_in_a_knockout: atLeast,
   rules_gruppen_in_use: atLeast,

@@ -16,7 +16,9 @@ import type {
   FLGrantNoticeStage,
   FLOutboxHandout,
   FLOverviewCardName,
+  FLPictureRemovedData,
   FLRefusedField,
+  FLReportData,
   FLSpielberichtOpenState,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
@@ -66,19 +68,13 @@ const MAIL_NAME = {
   departed: "Ausgeschieden",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
+  addressChanging: "Deine E-Mail-Adresse soll sich ändern",
   addressChanged: "E-Mail-Adresse geändert",
   addressUnchanged: "E-Mail-Adresse nicht geändert",
 };
-const MAIL_RECIPIENTS = {
-  teamSeats: "An die bestätigten Kontaktpersonen des Teams",
-  spielParties: "An alle, die zum Spiel schon angefragt oder eingeteilt sind",
-  bewerbungSeats: "An jede Kontaktperson der Bewerbung",
-  registered: "An die registrierte Person",
-  account: "An die Person des Kontos",
-  newAddress: "An die neue Adresse",
-  previousAddress: "An die bisherige Adresse",
-};
-const ADDRESS_CHANGE_OCCASION = "Jemand ändert eine E-Mail-Adresse, selbst oder durch die Verwaltung";
+// The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
+// it does not publish, so a change there is made here too.
+const BEFORE_SPIEL = "21\u00A0Tage vor dem Spiel, nach einer Änderung erneut";
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
@@ -513,7 +509,7 @@ export const SERVER_COPY = catalogue({
       discarded: { subject: MAIL_NAME.addressUnchanged, lead: "Für dein Konto gilt weiter die bisherige Adresse." },
       administrator: {
         lead: "Die Verwaltung hat diese E-Mail-Adresse für ein Konto eingetragen.",
-        noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
+        noticeSubject: MAIL_NAME.addressChanging,
         noticeLead: "Die Verwaltung hat eine neue E-Mail-Adresse für dich eingetragen.",
         /** Its wait, to the address on file and on the administration's question alike, neither of whom confirms. */
         waits: (wait: Wait) => `Die Änderung gilt erst ${waitWords(wait).span}, nachdem die neue Adresse sie bestätigt hat.`,
@@ -606,6 +602,28 @@ export const SERVER_COPY = catalogue({
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },
 
+    /** To the person who reported a picture, a photo and a logo alike „Bild“. */
+    report: {
+      stage: {
+        received: { subject: "Deine Meldung ist eingegangen", text: "Wir prüfen deine Meldung." },
+        removed: { subject: "Deine Meldung: Bild entfernt", text: "Wir haben das gemeldete Bild entfernt." },
+        kept: {
+          subject: "Deine Meldung: Bild bleibt",
+          text: "Wir konnten den Grund deiner Meldung nicht bestätigen. Das Bild steht wieder auf der Website.",
+        },
+      } satisfies Record<FLReportData["stage"], { subject: string; text: string }>,
+      /** The redress a decision names, the removal's too: the authority and the courts by Art. 12(4) DSGVO. */
+      closing:
+        "Bist du anderer Meinung, antworte auf diese E-Mail. Du kannst dich auch bei der Datenschutzaufsicht beschweren oder vor Gericht gehen.",
+    },
+
+    /** To the person of a removed own photo, or a removed logo's contact seats. */
+    pictureRemoved: {
+      object: { photo: "dein Foto", logo: "das Logo deines Teams" } satisfies Record<FLPictureRemovedData["object"], string>,
+      subject: (object: Copy) => `Wir haben ${object} entfernt`,
+      text: (object: Copy) => `Wir haben ${object} entfernt, weil es gegen unsere Nutzungsbedingungen verstößt.`,
+    },
+
     /**
      * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
      * or an application's that did not come about, to each seat that confirmed.
@@ -659,174 +677,45 @@ export const SERVER_COPY = catalogue({
   adminMails: {
     occasion: "Anlass",
     recipients: "Empfänger",
-    subject: "Betreff",
     case: "Fall",
-    /** After the subject of a grant's copy to the person it names, which the holders' copy shares. */
-    toNamedAddress: "An die genannte Adresse",
-    // The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
-    // it does not publish, so a change there is made here too.
+    /** In every Funktion's place, so a ban's mail never reads as sent to everyone. */
+    person: "Die Person selbst",
     kind: {
-      spiel_request: {
-        name: MAIL_NAME.request,
-        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel oder sobald die Verwaltung es verlegt",
-        recipients: "An die bestätigten Kontaktpersonen beider Teams",
-      },
-      spiel_reminder: {
-        name: "Erinnerung an die Anfrage",
-        occasion: "Automatisch, wenn die Antwort eines Teams fehlt",
-        recipients: MAIL_RECIPIENTS.teamSeats,
-      },
-      spiel_einteilung: {
-        name: MAIL_NAME.booked,
-        occasion: "Automatisch, 21\u00A0Tage vor einem Spiel, zu dem die Verwaltung jemanden einteilt, oder sobald sie es verlegt",
-        recipients: "An die eingeteilte Person",
-      },
-      spiel_moved: {
-        name: MAIL_NAME.moved,
-        occasion: "Die Verwaltung verlegt ein Spiel, ohne dass sofort eine neue Anfrage folgt",
-        recipients: MAIL_RECIPIENTS.spielParties,
-      },
-      spiel_cancelled: {
-        name: "Ausgefallen oder annulliert",
-        occasion: "Die Verwaltung trägt ein, dass ein Spiel ausfällt, annulliert ist oder ein Team nicht antritt",
-        recipients: MAIL_RECIPIENTS.spielParties,
-      },
-      spiel_reinstated: {
-        name: MAIL_NAME.reinstated,
-        occasion: "Die Verwaltung nimmt einen Ausfall zurück",
-        recipients: "An alle, die vom Ausfall erfahren haben",
-      },
-      spiel_einteilung_lifted: {
-        name: MAIL_NAME.unbooked,
-        occasion: "Die Verwaltung nimmt die eingeteilte Person vom Spiel, oder ein Team scheidet aus",
-        recipients: "An die bisher eingeteilte Person",
-      },
-      spiel_vorschlag_discarded: {
-        name: COPY.shared.state.kept,
-        occasion: "Die Verwaltung verwirft den Vorschlag eines Teams",
-        recipients: MAIL_RECIPIENTS.teamSeats,
-      },
-      aufstellung_reminder: {
-        name: "Erinnerung an die Aufstellung",
-        occasion: "Automatisch, wenn vor einem Spiel die Aufstellung fehlt",
-        recipients: MAIL_RECIPIENTS.teamSeats,
-      },
-      schiedsrichter_confirmation: {
-        name: "Eintrag als Schiedsrichter",
-        occasion: "Die Verwaltung legt eine Schiedsrichterin oder einen Schiedsrichter an, ändert die Adresse oder sendet den Link neu",
-        recipients: "An die Schiedsrichterin oder den Schiedsrichter",
-      },
-      bewerbung_confirmation: {
-        name: "Eintrag in der Bewerbung",
-        occasion: "Eine Schule bewirbt sich, oder die Verwaltung besetzt einen Sitz neu oder sendet den Link neu",
-        recipients: "An jede eingetragene Kontaktperson",
-      },
-      bewerbung_reminder: {
-        name: "Erinnerung an den Eintrag",
-        occasion: "Automatisch, wenn eine Kontaktperson nicht geantwortet hat",
-        recipients: "An jede Kontaktperson ohne Antwort",
-      },
-      bewerbung_objection: {
-        name: MAIL_NAME.objection,
-        occasion: "Eine Kontaktperson widerspricht ihrem Eintrag",
-        recipients: "An die Ansprechperson der Bewerbung",
-      },
-      bewerbung_zusage: {
-        name: MAIL_NAME.zusage,
-        occasion: "Die Verwaltung nimmt eine Bewerbung an",
-        recipients: MAIL_RECIPIENTS.bewerbungSeats,
-      },
-      bewerbung_absage: {
-        name: MAIL_NAME.absage,
-        occasion: "Die Verwaltung lehnt eine Bewerbung ab",
-        recipients: MAIL_RECIPIENTS.bewerbungSeats,
-      },
-      kontakt_confirmation: {
-        name: "Eintrag im Team",
-        occasion: "Die Verwaltung besetzt einen Sitz eines Teams oder sendet den Link neu",
-        recipients: "An die eingetragene Kontaktperson",
-      },
-      invitation: {
-        name: ADMIN_COPY.team.registrierungLink,
-        occasion: "Die Verwaltung sendet den Registrierungslink",
-        recipients: MAIL_RECIPIENTS.teamSeats,
-      },
-      austritt_notice: {
-        name: MAIL_NAME.departed,
-        occasion: "Ein Team scheidet aus der Saison aus",
-        recipients: "An die Kontaktpersonen der Gegner",
-      },
-      registrierung_confirmation: {
-        name: COPY.page.registrierungConfirmation,
-        occasion: "Jemand registriert sich für ein Team",
-        recipients: MAIL_RECIPIENTS.registered,
-      },
-      registrierung_absage: {
-        name: ADMIN_COPY.actionLog.action["registrierung.declined"],
-        occasion: "Ein Team lehnt eine Registrierung ab",
-        recipients: MAIL_RECIPIENTS.registered,
-      },
-      sign_in_code: {
-        name: "Anmeldecode",
-        occasion: "Jemand fordert einen Anmeldecode an",
-        recipients: "An die eingegebene Adresse",
-      },
-      passkey_added: {
-        name: MAIL_NAME.passkeyAdded,
-        occasion: "Jemand richtet im eigenen Konto einen Passkey ein",
-        recipients: MAIL_RECIPIENTS.account,
-      },
-      passkey_erased: {
-        name: MAIL_NAME.passkeyErased,
-        occasion: "Jemand löscht einen Passkey des eigenen Kontos",
-        recipients: MAIL_RECIPIENTS.account,
-      },
-      account_erasure: {
-        name: COPY.page.accountErasure,
-        occasion: "Jemand will das eigene Konto löschen",
-        recipients: MAIL_RECIPIENTS.account,
-      },
-      deletion_notice: {
-        name: ERASURE,
-        occasion: "Die Verwaltung oder eine Frist löscht ein Konto, oder eine Bewerbung kommt nicht zustande",
-        recipients: "An die gelöschte Person, oder jede bestätigte Kontaktperson",
-      },
-      address_change_link: {
-        name: COPY.shared.withObject(COPY.shared.addressChange.new, "confirm"),
-        occasion: ADDRESS_CHANGE_OCCASION,
-        recipients: MAIL_RECIPIENTS.newAddress,
-      },
-      address_change_notice: {
-        name: "Änderung angekündigt",
-        occasion: ADDRESS_CHANGE_OCCASION,
-        recipients: MAIL_RECIPIENTS.previousAddress,
-      },
-      address_change_effective: {
-        name: MAIL_NAME.addressChanged,
-        occasion: "Eine von der Verwaltung eingetragene oder eine Adresse der Verwaltung ist geändert",
-        recipients: MAIL_RECIPIENTS.previousAddress,
-      },
-      address_change_discarded: {
-        name: MAIL_NAME.addressUnchanged,
-        occasion: "Automatisch, wenn eine bestätigte Adressänderung nicht gilt",
-        recipients: MAIL_RECIPIENTS.newAddress,
-      },
-      grant: {
-        name: ADMINISTRATION_ACCESS,
-        occasion: "Ein Zugang zur Verwaltung beginnt, endet oder geht über",
-        recipients: "An alle in der Verwaltung und die genannte Adresse",
-      },
-      ban: {
-        name: COPY.shared.ban,
-        occasion: "Die Verwaltung setzt eine Adresse auf die Sperrliste",
-        recipients: "An die gesperrte Adresse, wenn sie ein Konto hat",
-      },
-      withdrawal_notice: {
-        name: ADMIN_COPY.withdrawal.object,
-        occasion: "Jemand widerruft eine Einwilligung oder löscht das eigene Konto mit einer Einwilligung",
-        recipients: "An alle in der Verwaltung",
-      },
-    } satisfies Record<MailKind, { name: string; occasion: string; recipients: string }>,
+      spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
+      spiel_reminder: { name: "Erinnerung an die Anfrage" },
+      spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
+      spiel_moved: { name: MAIL_NAME.moved },
+      spiel_cancelled: { name: COPY.spielplan.sonderereignis.ausgefallen },
+      spiel_reinstated: { name: MAIL_NAME.reinstated },
+      spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
+      spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
+      aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
+      schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },
+      bewerbung_confirmation: { name: "Eintrag in der Bewerbung" },
+      bewerbung_reminder: { name: "Erinnerung an den Eintrag" },
+      bewerbung_objection: { name: MAIL_NAME.objection },
+      bewerbung_zusage: { name: MAIL_NAME.zusage },
+      bewerbung_absage: { name: MAIL_NAME.absage },
+      kontakt_confirmation: { name: "Eintrag im Team" },
+      invitation: { name: ADMIN_COPY.team.registrierungLink },
+      austritt_notice: { name: MAIL_NAME.departed },
+      registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
+      registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
+      sign_in_code: { name: "Anmeldecode" },
+      passkey_added: { name: MAIL_NAME.passkeyAdded },
+      passkey_erased: { name: MAIL_NAME.passkeyErased },
+      account_erasure: { name: COPY.page.accountErasure },
+      deletion_notice: { name: ERASURE },
+      address_change_link: { name: COPY.shared.withObject(COPY.shared.emailAddress, "confirm") },
+      address_change_notice: { name: MAIL_NAME.addressChanging },
+      address_change_effective: { name: MAIL_NAME.addressChanged },
+      address_change_discarded: { name: MAIL_NAME.addressUnchanged },
+      grant: { name: ADMINISTRATION_ACCESS },
+      ban: { name: COPY.shared.ban },
+      withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
+      report: { name: "Meldung" },
+      picture_removed: { name: "Bild entfernt" },
+    } satisfies Record<MailKind, { name: string; occasion?: string }>,
   },
 
   /**

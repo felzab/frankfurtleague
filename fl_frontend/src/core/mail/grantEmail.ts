@@ -54,7 +54,6 @@ export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient
     audience: firstContact ? "firstContact" : "notice",
     subjectLine: subjectOf(data),
     origin,
-    // The named address's footer already tells it what to do if the addition is wrong.
     paragraphs: [[leadOf(data)], ...takesEffect, [firstContact ? WORDS.instruction : WORDS.warn]],
     ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
