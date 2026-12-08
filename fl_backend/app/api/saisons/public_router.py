@@ -24,6 +24,7 @@ from app.api.saisons.schemas import (
     FLTeamPageResponse,
     saison_start,
 )
+from app.api.saisons.scorers import FLTorschuetzenResponse, build_scorers_pipeline, count_tore, rank_torschuetzen
 from app.api.saisons.services import (
     SPIELTAG_POSITION_LOOKUP,
     SPIELTAG_ROWS_AS,
@@ -34,7 +35,7 @@ from app.api.saisons.services import (
     spieltag_of,
 )
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
-from app.api.spielberichte.services import build_public_bericht_pipeline, compose_public_bericht
+from app.api.spielberichte.services import build_public_bericht_pipeline, build_state_pipeline, compose_public_bericht
 from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, team_id_of, unplayed_filter
 from app.api.spiele.services import build_named_spiele_pipeline, build_spiele_pipeline
 from app.api.spieler.schemas import FLSpielerListAdapter
@@ -422,6 +423,32 @@ async def get_tabelle(
         qualifiers_per_gruppe=saison.rules.qualifiers_per_gruppe,
         elfmeterschiessen_in_gruppenphase=saison.rules.elfmeterschiessen_win_points is not None,
     )
+
+
+@router.get("/{saison_id}/torschuetzen", summary="One Saison's Torschützen")
+async def get_torschuetzen(
+    saison_id: str,
+    saisons_collection: SaisonsReadCollection,
+    spielberichte_collection: SpielberichteReadCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
+) -> FLTorschuetzenResponse:
+    """Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+
+    404 for a season this tier may not read.
+    """
+
+    _, berichte = await concurrently(
+        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
+        aggregate_many_from_db(collection=spielberichte_collection, pipeline=build_state_pipeline(saison_id=saison_id)),
+    )
+    tore = count_tore(berichte)
+    kader_rows = await aggregate_many_from_db(
+        collection=saison_spieler_collection,
+        pipeline=build_scorers_pipeline(saison_id=saison_id, spieler_ids=list(tore)),
+        collation=GERMAN_COLLATION,
+    )
+
+    return FLTorschuetzenResponse(torschuetzen=rank_torschuetzen(tore, kader_rows))
 
 
 async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list[FLSaisonTeamEntry]:

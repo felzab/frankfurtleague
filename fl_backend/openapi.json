@@ -16070,6 +16070,107 @@
         "title": "FLTokenPayload",
         "type": "object"
       },
+      "FLTorschuetze": {
+        "description": "One pupil's goals of a season, under the club their squad row of it names.\n\nThe surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the\nname.",
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "nummer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nummer"
+          },
+          "platz": {
+            "minimum": 1.0,
+            "title": "Platz",
+            "type": "integer"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "team_shorthand": {
+            "title": "Team Shorthand",
+            "type": "string"
+          },
+          "tore": {
+            "minimum": 1.0,
+            "title": "Tore",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "platz",
+          "first_name",
+          "last_name",
+          "nummer",
+          "position",
+          "team_id",
+          "team_name",
+          "team_shorthand",
+          "tore"
+        ],
+        "title": "FLTorschuetze",
+        "type": "object"
+      },
+      "FLTorschuetzenResponse": {
+        "description": "Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.\n\nPupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads\nadopted, as the match's page shows it.",
+        "properties": {
+          "torschuetzen": {
+            "items": {
+              "$ref": "#/components/schemas/FLTorschuetze"
+            },
+            "title": "Torschuetzen",
+            "type": "array"
+          }
+        },
+        "required": [
+          "torschuetzen"
+        ],
+        "title": "FLTorschuetzenResponse",
+        "type": "object"
+      },
       "FLTrainerAlso": {
         "enum": [
           "ansprechperson",
@@ -19800,6 +19901,48 @@
           }
         ],
         "summary": "One team's page in one Saison",
+        "tags": [
+          "saisons"
+        ]
+      }
+    },
+    "/api/saisons/{saison_id}/torschuetzen": {
+      "get": {
+        "description": "Every scorer of one season by goals, counted on every read, each pupil through the public mask.\n\n404 for a season this tier may not read.",
+        "operationId": "saisons_get_torschuetzen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLTorschuetzenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "One Saison's Torschützen",
         "tags": [
           "saisons"
         ]

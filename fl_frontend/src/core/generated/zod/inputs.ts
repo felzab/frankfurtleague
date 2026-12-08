@@ -1585,6 +1585,16 @@ export const SaisonsGetTeamParams = zod.object({
 });
 
 /**
+ * Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+ *
+ * 404 for a season this tier may not read.
+ * @summary One Saison's Torschützen
+ */
+export const SaisonsGetTorschuetzenParams = zod.object({
+  saison_id: zod.string(),
+});
+
+/**
  * Create a referee and owe them their confirmation link, answering the address it goes to.
  *
  * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would

@@ -151,6 +151,7 @@ import type {
   FLTeamSaisonAdminResponse,
   FLTeamSpieleResponse,
   FLTokenPayload,
+  FLTorschuetzenResponse,
   FLVersionResponse,
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
@@ -1932,6 +1933,26 @@ export const saisonsGetTeam = async (
   options?: Parameters<typeof baseKeyTransport>[1],
 ): Promise<FLTeamPageResponse> => {
   return baseKeyTransport<FLTeamPageResponse>(getSaisonsGetTeamUrl(saisonId, teamId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getSaisonsGetTorschuetzenUrl = (saisonId: string) => {
+  return `/api/saisons/${encodeURIComponent(String(saisonId))}/torschuetzen`;
+};
+
+/**
+ * Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+ *
+ * 404 for a season this tier may not read.
+ * @summary One Saison's Torschützen
+ */
+export const saisonsGetTorschuetzen = async (
+  saisonId: string,
+  options?: Parameters<typeof baseKeyTransport>[1],
+): Promise<FLTorschuetzenResponse> => {
+  return baseKeyTransport<FLTorschuetzenResponse>(getSaisonsGetTorschuetzenUrl(saisonId), {
     ...options,
     method: "GET",
   });

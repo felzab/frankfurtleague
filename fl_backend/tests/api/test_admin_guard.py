@@ -272,6 +272,7 @@ BASE_READS = [
     ("/api/saisons/{saison_id}/tabelle", "get"),
     ("/api/saisons/{saison_id}/teams", "get"),
     ("/api/saisons/{saison_id}/teams/{team_id}", "get"),
+    ("/api/saisons/{saison_id}/torschuetzen", "get"),
 ]
 
 

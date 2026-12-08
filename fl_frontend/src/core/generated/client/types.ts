@@ -5516,6 +5516,37 @@ export interface FLTokenPayload {
 }
 
 /**
+ * One pupil's goals of a season, under the club their squad row of it names.
+ *
+ * The surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the
+ * name.
+ */
+export interface FLTorschuetze {
+  first_name: string | null;
+  last_name: string | null;
+  nummer: string | null;
+  /** @minimum 1 */
+  platz: number;
+  position: FLSpielerPosition | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+  team_name: string;
+  team_shorthand: string;
+  /** @minimum 1 */
+  tore: number;
+}
+
+/**
+ * Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.
+ *
+ * Pupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads
+ * adopted, as the match's page shows it.
+ */
+export interface FLTorschuetzenResponse {
+  torschuetzen: FLTorschuetze[];
+}
+
+/**
  * The record's version after an editor's save, which the editor's next save sends.
  */
 export interface FLVersionResponse {
