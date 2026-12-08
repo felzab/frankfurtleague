@@ -262,6 +262,7 @@ export const COPY = catalogue({
     notProvided: "Nicht hinterlegt",
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
+    until: (day: CalendarDay) => `bis ${formatDate(day)}`,
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
     /** A list's entry naming nobody, the same word opening the entry. */
@@ -385,6 +386,7 @@ export const COPY = catalogue({
     adminErasures: "Löschungen",
     adminWithdrawals: "Widerrufe",
     adminAddressChanges: ADDRESS_CHANGES,
+    adminMails: "E-Mails",
     adminActionLog: "Protokoll",
     addressChangeConfirmation: "E-Mail-Adresse ändern",
     entryConfirmation: `${ENTRY} ${infinitive("confirm")}`,
