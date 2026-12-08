@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useEffect, useEffectEvent, useState } from "react";
 
-import { ComboBox as AriaComboBox, Button, Input } from "react-aria-components/ComboBox";
+import { ComboBox as AriaComboBox, Button, ComboBoxStateContext, Input } from "react-aria-components/ComboBox";
 import { Group } from "react-aria-components/Group";
 
 import { textOf } from "@/core/copy";
@@ -35,6 +35,20 @@ type Unmatched =
    */
   | { free: true; create?: never; plural?: never }
   | { plural: Copy; create?: never; free?: never };
+
+/**
+ * Judges the box again as a record is chosen while it reads „Pflichtfeld“, since React Aria judges it only as it loses
+ * focus, when the line leaving moves the button being pressed.
+ */
+function MissingMark() {
+  const state = useContext(ComboBoxStateContext);
+  const chosen = state?.value ?? null;
+  const judge = useEffectEvent(() => {
+    if (chosen !== null && state?.displayValidation.validationDetails.valueMissing === true) state.commitValidation();
+  });
+  useEffect(() => judge(), [chosen]);
+  return null;
+}
 
 /** Pick one of many records by typing part of its name, a record the list lacks created from its last entry. */
 export function ComboBox({
@@ -123,6 +137,7 @@ export function ComboBox({
         description={description}
         consequence={consequence}
       />
+      <MissingMark />
       <OptionList
         options={options}
         empty={plural === undefined ? undefined : COPY.shared.empty.search(plural)}
