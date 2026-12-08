@@ -92,6 +92,7 @@ type FLAction = Literal[
     "retention.kontakte",
     "retention.spielbestaetigungen",
     "retention.spielberichte",
+    "retention.spiel_photos",
     "retention.registrierungen",
     "retention.schiedsrichter",
     "retention.spieler",
