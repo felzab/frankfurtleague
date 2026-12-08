@@ -148,7 +148,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, who decide an admission; the booked referee, who
     reads both squads for their fixture's report while the fixture takes one and its season runs;
-    the public, as section 4 says.
+    the public, as section 4 says; Meta, of the name and the media on Instagram (section 7).
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name on a fixture and
     media on consent.
@@ -263,14 +263,17 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 
 - **A club's street address is public, and the application form and the acceptance screen say so.**
   **Datenschutzexperte consulted.**
-- **A pupil's name is published only on their own consent, given alone from 16.** Every public read
-  of a pupil decides by one predicate. It asks that the consent record be present, its `scope`
-  `kader_public` and its `confirmed_at` stamped. Every other row is a nameless slot, „anonym“,
-  served after the named rows. It carries no number, no position and no record id, which would say
-  whose it is or link its seasons. The gate fails closed. A squad's Kapitän and Co-Kapitän carry a
-  mark after their name on the public squad and in a match's line-ups, and a nameless slot carries
-  none. The mark is served only where the name is, so it publishes nothing about a pupil whose name
-  is withheld.
+- **A pupil's name is published only on their own consent, given alone from 16**, on this site and
+  the league's Instagram account. Every public read of a pupil decides by one predicate. It asks
+  that the consent record be present, its `scope` `kader_public` and its `confirmed_at` stamped.
+  Every other row is a nameless slot, „anonym“, served after the named rows. It carries no number,
+  no position and no record id, which would say whose it is or link its seasons. The gate fails
+  closed. A squad's Kapitän and Co-Kapitän carry a mark after their name on the public squad and in
+  a match's line-ups, and a nameless slot carries none. The mark is served only where the name is,
+  so it publishes nothing about a pupil whose name is withheld.
+- **A squad post on Instagram names whom the squad page names**, for seasons from 2027, whose pupils
+  were asked for both places. A post showing a face beside a name needs both of that person's
+  consents. No code reaches Instagram, so a withdrawn name goes from there by an organiser's hand.
 - **A referee's name stands on a fixture only on their own consent, and only once they agreed to the
   booking**, through the same predicate. No fixture carries the referee's record id.
 - **A match's page publishes the clubs' line-ups and, on an adopted report, each goal's and card's
@@ -347,15 +350,16 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     erasure does not reach (section 7);
   - the access notices already delivered to other holders' private mailboxes, each naming the
     address it concerns, beyond reach as section 7 says;
-  - the holders' notices of the person's own withdrawals and of an own erasure, naming the person,
-    their facts until sent and the delivered copies beyond reach as section 7 says;
+  - the holders' notices of each consent the person ended (section 3), naming the person, their
+    facts until sent and the delivered copies beyond reach as section 7 says;
   - half of their fee in the request and reminder mails to the two teams' contact people, naming
     nobody: in one still owed until it is sent or given up, and in the delivered copies, beyond
     reach;
   - their name and number in each group of the league's WhatsApp community, until an organiser
     removes them (section 7);
-  - the photos, videos and interviews of them published on this site and the league's Instagram
-    account, until an organiser takes them down, and whatever Meta keeps of them (section 7);
+  - their name on the league's Instagram account, and the photos, videos and interviews of them
+    published there and on this site, until an organiser takes them down, and whatever Meta keeps of
+    them (section 7);
   - each request's record at the edge: the server journal's access lines for its age limit (section
     6), and Cloudflare's own record for its period (section 7);
   - the privacy lines, which name a record's id and a seat's confirmation day and no address or
@@ -574,9 +578,9 @@ each was last read.
     (<https://cloud.google.com/terms/alternative-transfer-solution>, last modified 2026-09-29, read
     2026-11-12).
 - **Private mailboxes.**
-  - What reaches them: every access notice to a holder, and every notice of a person's own
-    withdrawal or own erasure, at the address the grant holds. Every message to a league address
-    too, where the member of the association it is passed on to reads it in one.
+  - What reaches them: every access notice to a holder, and every notice of a consent a person ended
+    (section 3), at the address the grant holds. Every message to a league address too, where the
+    member of the association it is passed on to reads it in one.
   - Agreement: **none**, and no safeguard for a transfer outside an adequacy decision: a gap
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.
@@ -596,9 +600,10 @@ each was last read.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**
-  - What reaches it: what the league publishes there, each on its person's consent, and every
-    message a person sends the league on Instagram or Threads, with the account it comes from. The
-    league deletes a message there once its matter is closed
+  - What reaches it: a pupil's name and the photos, videos and interviews the league publishes
+    there, each on its person's consent, and every message a person sends the league on Instagram or
+    Threads, with the account it comes from. The league deletes a message there once its matter is
+    closed
     ([`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)),
     and the account and the profile when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
