@@ -1037,7 +1037,7 @@ export const SERVER_COPY = catalogue({
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
-          "Cloudflare, Inc., für die Merkmale aus Turnstile auch selbst verantwortlich: jede Anfrage und Turnstile;",
+          "Cloudflare, Inc.: jede Anfrage und Turnstile; dessen Merkmale nutzt Cloudflare auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
