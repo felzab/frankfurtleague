@@ -227,8 +227,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
     members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
-    ending the WhatsApp, the media or a pupil's name consent, by their own withdrawal or own
-    erasure, naming the person and, for a seat's withdrawal, its club and season.
+    ending the WhatsApp, the media or a pupil's name consent, by their own withdrawal, own erasure
+    or a new registration's answer at its admission, naming the person and, for a seat's withdrawal,
+    its club and season.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.

@@ -614,6 +614,7 @@ class TestAnAdmissionInsideTheErasure:
                     **wired(admit, database),
                     records=record_collections(database),
                     db=client,
+                    germany_now=NOW,
                 )
 
             # `registrierungen` as the erasure reads it, the admission committing at its first read.

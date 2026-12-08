@@ -1261,7 +1261,8 @@ export const RegistrierungenGetOpenRegistrierungenParams = zod.object({
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and nobody is mailed.
+ * the registration and every other pending one of its address this season are erased. Nobody is mailed, save every
+ * administrator where the registration's answers end a consent the person gave before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmitPathRegistrierungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
