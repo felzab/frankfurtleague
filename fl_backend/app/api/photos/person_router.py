@@ -57,7 +57,7 @@ async def put_own_photo(
 ) -> None:
     """Store the photo of the pupil the caller is, whose media consent stands, unless a report hides the photo it would replace."""
 
-    image = await photo_of(upload)
+    picture = await photo_of(upload)
 
     async def replace_it(session: AsyncClientSession) -> None:
         pupil = await spieler_collection.find_one(build_self_pupil_filter(identifier), {"einwilligung": 1}, session=session)
@@ -68,7 +68,7 @@ async def put_own_photo(
         # So an erasure or a withdrawal committed since conflicts, rather than leaving a photo of a person who is gone.
         await anchor_in_db(collection=spieler_collection, db_filter={"_id": pupil["_id"]}, session=session)
         await replace_picture_in_session(
-            pictures_collection=pictures_collection, kind="spieler", owner_id=pupil["_id"], image=image, session=session
+            pictures_collection=pictures_collection, kind="spieler", owner_id=pupil["_id"], picture=picture, session=session
         )
 
     await transact(db, replace_it)
@@ -129,12 +129,14 @@ async def put_logo(
     A team holds one logo, which outlives the season the seat stands in.
     """
 
-    image = await logo_of(upload)
+    picture = await logo_of(upload)
 
     async def replace_it(session: AsyncClientSession) -> None:
         await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
-        await replace_picture_in_session(pictures_collection=pictures_collection, kind="team", owner_id=team_id, image=image, session=session)
+        await replace_picture_in_session(
+            pictures_collection=pictures_collection, kind="team", owner_id=team_id, picture=picture, session=session
+        )
         await _record_the_logo(pictures_collection=pictures_collection, records=records, team_id=team_id, saison_id=saison_id, session=session)
 
     await transact(db, replace_it)

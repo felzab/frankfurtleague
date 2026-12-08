@@ -1,5 +1,6 @@
 """Each upload decoded and encoded anew, so what its file holds beside the pixels, a home's GPS position among it, is never stored."""
 
+from collections.abc import Callable
 from http import HTTPStatus
 from io import BytesIO
 from typing import Final, NamedTuple
@@ -15,14 +16,23 @@ UPLOAD_MAX_BYTES: Final = 1024 * 1024
 # Twice the edge the browser sends, 31 MB once decoded: Pillow's own limit lets 537 MB through, past the container's memory.
 UPLOAD_MAX_EDGE: Final = 3200
 
-SMALL_EDGE: Final = 256
-MATCH_EDGE: Final = 1600
-PREVIEW_EDGE: Final = 640
-
 JPEG_QUALITY: Final = 80
 
 
-class MatchPicture(NamedTuple):
+class PictureEdges(NamedTuple):
+    """The longest edge of each stored copy, in pixels."""
+
+    image: int
+    preview: int
+
+
+SQUARE_EDGES: Final = PictureEdges(image=640, preview=192)
+MATCH_EDGES: Final = PictureEdges(image=1600, preview=640)
+
+
+class Picture(NamedTuple):
+    """Both copies a picture is stored as: the one a viewer opens, and the small one a list loads."""
+
     image: bytes
     preview: bytes
 
@@ -56,43 +66,51 @@ def _encoded(image: Image.Image) -> bytes:
     return out.getvalue()
 
 
-def _within(image: Image.Image, edge: int) -> bytes:
-    fitted = image.copy()
-    fitted.thumbnail((edge, edge))
-
-    return _encoded(fitted)
+# How one copy is drawn inside an edge, each never larger than the upload came.
+type _Draw = Callable[[Image.Image, int], Image.Image]
 
 
-def _photo(upload: bytes) -> bytes:
-    return _encoded(ImageOps.fit(_decoded(upload), (SMALL_EDGE, SMALL_EDGE)))
+def _cut_to_fill(image: Image.Image, edge: int) -> Image.Image:
+    side = min(edge, *image.size)
+
+    return ImageOps.fit(image, (side, side))
 
 
-def _logo(upload: bytes) -> bytes:
-    return _encoded(ImageOps.pad(_decoded(upload), (SMALL_EDGE, SMALL_EDGE), color="white"))
+def _whole_on_white(image: Image.Image, edge: int) -> Image.Image:
+    side = min(edge, max(image.size))
+
+    return ImageOps.pad(image, (side, side), color="white")
 
 
-def _match_picture(upload: bytes) -> MatchPicture:
-    image = _decoded(upload)
+def _whole(image: Image.Image, edge: int) -> Image.Image:
+    drawn = image.copy()
+    drawn.thumbnail((edge, edge))
 
-    return MatchPicture(image=_within(image, MATCH_EDGE), preview=_within(image, PREVIEW_EDGE))
+    return drawn
+
+
+def _picture(upload: bytes, draw: _Draw, edges: PictureEdges) -> Picture:
+    decoded = _decoded(upload)
+
+    return Picture(image=_encoded(draw(decoded, edges.image)), preview=_encoded(draw(decoded, edges.preview)))
 
 
 # Each on a worker thread, since a decode on the event loop would hold up every other request.
 
 
-async def photo_of(upload: bytes) -> bytes:
+async def photo_of(upload: bytes) -> Picture:
     """A person's photo, cut to fill its square."""
 
-    return await anyio.to_thread.run_sync(_photo, upload)
+    return await anyio.to_thread.run_sync(_picture, upload, _cut_to_fill, SQUARE_EDGES)
 
 
-async def logo_of(upload: bytes) -> bytes:
+async def logo_of(upload: bytes) -> Picture:
     """A club's logo, whole on a white square."""
 
-    return await anyio.to_thread.run_sync(_logo, upload)
+    return await anyio.to_thread.run_sync(_picture, upload, _whole_on_white, SQUARE_EDGES)
 
 
-async def match_picture_of(upload: bytes) -> MatchPicture:
-    """A match's picture and its small copy, each whole."""
+async def match_picture_of(upload: bytes) -> Picture:
+    """A match's picture, whole in its own shape."""
 
-    return await anyio.to_thread.run_sync(_match_picture, upload)
+    return await anyio.to_thread.run_sync(_picture, upload, _whole, MATCH_EDGES)

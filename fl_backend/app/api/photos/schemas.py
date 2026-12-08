@@ -31,7 +31,7 @@ class FLPictureRecord(BaseModel):
     # A match picture's season, null for the two kinds that outlive one.
     saison_id: str | None
     image: bytes
-    # A match picture's small copy, null for the two kinds stored small.
-    preview: bytes | None
+    # The small copy a list loads.
+    preview: bytes
     # Set means hidden, so a picture holds one open report at most.
     report: FLPictureReport | None

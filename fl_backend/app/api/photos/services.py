@@ -19,7 +19,7 @@ PHOTO_IS_PUBLIC: Final[Mapping[str, Any]] = {"$and": [NAME_IS_PUBLIC, {"$eq": ["
 # The stored field holding the bytes a read serves.
 type PictureField = Literal["image", "preview"]
 
-Preview = Annotated[bool, Query(description="A match picture's small copy, which no other picture holds")]
+Preview = Annotated[bool, Query(description="The picture's small copy")]
 
 
 # The JPEG itself is the body, published by FastAPI's `openapi_extra` as no parameter declares it.
@@ -44,13 +44,12 @@ def field_of(*, preview: bool) -> PictureField:
 
 
 def serve(picture: Mapping[str, Any] | None, field: PictureField, *, headers: Mapping[str, str] | None = None) -> JpegResponse:
-    """The bytes a read found, or a 404: one answer for a hidden picture, no picture and a picture holding no preview."""
+    """The bytes a read found, or a 404, one answer for a hidden picture and for none."""
 
-    image = None if picture is None else picture[field]
-    if image is None:
+    if picture is None:
         raise DocumentNotFoundError()
 
-    return JpegResponse(image, headers=headers)
+    return JpegResponse(picture[field], headers=headers)
 
 
 def find_media_refusal(einwilligung: Mapping[str, Any]) -> APIError | None:

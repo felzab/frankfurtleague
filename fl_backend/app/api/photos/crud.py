@@ -11,7 +11,7 @@ from app.core.codes import Code
 from app.core.crud import delete_many_from_db, post_one_to_db
 from app.core.exceptions import APIError, Subject
 from app.core.recording import ACT_BY_SYSTEM, record_act
-from app.shared.pictures import MatchPicture
+from app.shared.pictures import Picture
 
 SPIEL_PHOTOS_MAX: Final = 30
 
@@ -22,11 +22,10 @@ async def _insert(
     kind: FLPictureKind,
     owner_id: ObjectId,
     saison_id: str | None,
-    image: bytes,
-    preview: bytes | None,
+    picture: Picture,
     session: AsyncClientSession,
 ) -> None:
-    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, "image": image, "preview": preview, "report": None}
+    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "report": None}
     await post_one_to_db(collection=pictures_collection, document=document, session=session)
 
 
@@ -35,7 +34,7 @@ async def replace_picture_in_session(
     pictures_collection: AsyncCollection,
     kind: FLPictureKind,
     owner_id: ObjectId,
-    image: bytes,
+    picture: Picture,
     session: AsyncClientSession,
 ) -> None:
     """A pupil's photo or a club's logo in place of the standing one, refused `photo_reported` while a report hides that one."""
@@ -46,9 +45,7 @@ async def replace_picture_in_session(
 
     # Judged above and deleted here in one transaction, so a report received in between conflicts with the delete.
     await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
-    await _insert(
-        pictures_collection=pictures_collection, kind=kind, owner_id=owner_id, saison_id=None, image=image, preview=None, session=session
-    )
+    await _insert(pictures_collection=pictures_collection, kind=kind, owner_id=owner_id, saison_id=None, picture=picture, session=session)
 
 
 async def add_match_picture_in_session(
@@ -57,7 +54,7 @@ async def add_match_picture_in_session(
     # Anchored by the caller, so two uploads to one match run one after another and the second counts the first.
     spiel_id: ObjectId,
     saison_id: str,
-    picture: MatchPicture,
+    picture: Picture,
     session: AsyncClientSession,
 ) -> None:
     """One more picture of a match, refused `spiel_photos_full` past `SPIEL_PHOTOS_MAX`, hidden ones counted."""
@@ -74,8 +71,7 @@ async def add_match_picture_in_session(
         kind="spiel",
         owner_id=spiel_id,
         saison_id=saison_id,
-        image=picture.image,
-        preview=picture.preview,
+        picture=picture,
         session=session,
     )
 
