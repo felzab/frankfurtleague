@@ -92,7 +92,11 @@ const block = tv({
   },
 });
 
-function Body({ state }: { state: SaisonState }) {
+/**
+ * The state's content without its card; `stage` where the card around it is titled by the stage, such as „Bewerbung“ or
+ * „1. Spieltag“, which no line inside then names again.
+ */
+export function SaisonBody({ state, stage = false }: { state: SaisonState; stage?: boolean }) {
   const slots = block();
   switch (state.kind) {
     case "countdown":
@@ -107,7 +111,7 @@ function Body({ state }: { state: SaisonState }) {
             <>
               <p className={slots.line()}>{SERVER_COPY.landing.saison.opening(state.opening.when)}</p>
               <p className={slots.opening()}>
-                <span className={slots.openingLabel()}>{state.opening.spieltag}</span>
+                {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
                 <OpeningPlaque side={state.opening.team1} />
                 <span aria-hidden>{COPY.shared.versus}</span>
                 <OpeningPlaque side={state.opening.team2} />
@@ -120,7 +124,7 @@ function Body({ state }: { state: SaisonState }) {
     case "window":
       return (
         <div className={slots.padded()}>
-          <p>{SERVER_COPY.landing.saison.windowUntil(state.until)}</p>
+          <p>{stage ? COPY.shared.until(state.until) : SERVER_COPY.landing.saison.windowUntil(state.until)}</p>
           <Link
             href={state.apply}
             placement="button"
@@ -163,7 +167,7 @@ export function SaisonBlock({ title, state }: { title: Copy; state: SaisonState 
       // From `lg` the hero stretches the card; the podium grows its steps into the spare height, where every other
       // state's content packs at the top.
       fill={state.kind === "decided"}>
-      <Body state={state} />
+      <SaisonBody state={state} />
     </Card>
   );
 }
