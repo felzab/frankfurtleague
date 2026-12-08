@@ -15,7 +15,6 @@ from app.api.registrierungen.services import compose_decline_update
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.shared.einwilligung_evidence import EVIDENCE, TextVersions, evidence_state_of
-from app.shared.schemas.bounds import MEDIA_MIN_AGE_YEARS
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
@@ -49,7 +48,6 @@ NOW = datetime(2026, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 # The folded form a signed-in person is bound under, which every record stores.
 IDENTIFIER = "ortrud.zwiebelmayer@schule.example.org"
 SCHIEDSRICHTER_STORED = IDENTIFIER
-YOUNG = "jonas.jungspund@schule.example.org"
 RETIRED = "rudolf.ruhestand@schule.example.org"
 UNCONFIRMED = "ottilie.wartezeit@schule.example.org"
 BYSTANDER = "baldur.krautzberger@example.com"
@@ -67,7 +65,6 @@ PUPIL_OID = ObjectId("6890a1b2c3d4e5f607850021")
 NOBODY = "niemand@schule.example.org"
 
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850011")
-YOUNG_OID = ObjectId("6890a1b2c3d4e5f607850012")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607850013")
 UNCONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607850014")
 BYSTANDER_OID = ObjectId("6890a1b2c3d4e5f607850019")
@@ -242,7 +239,6 @@ async def _seed(database: AsyncDatabase) -> None:
         [
             # A school of their own, which the account entry serves as stored.
             _schiedsrichter(SCHIEDSRICHTER_OID, SCHIEDSRICHTER_STORED, "Ortrud Zwiebelmayer", schule=SCHIEDSRICHTER_SCHULE),
-            _schiedsrichter(YOUNG_OID, YOUNG, "Jonas Jungspund", birth_date=SEVENTEEN_BIRTHDATE),
             _schiedsrichter(RETIRED_OID, RETIRED, "Rudolf Ruhestand", inactive_since="2026-07-01", einwilligung=_einwilligung(media=True)),
             _schiedsrichter(UNCONFIRMED_OID, UNCONFIRMED, "Ottilie Wartezeit", birth_date=None, einwilligung=None),
             _schiedsrichter(BYSTANDER_OID, BYSTANDER, "Baldur Krautzberger"),
@@ -412,20 +408,6 @@ class TestGivableIsTheGrantThePressTakes:
 
 
 @pytest.mark.db
-class TestTheMediaAge:
-    async def test_a_media_einwilligung_below_the_floor_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async with served(mongo_replica_set_url) as (http, database):
-            before = await _records(database)
-            response = await http.patch(_schiedsrichter_path(YOUNG_OID), json=_payload(media=True), headers=_person(YOUNG))
-            after = await _records(database)
-
-        assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
-        # The switch's phrase names the age the consent opens at from this bound.
-        assert response.json()["fields"] == [{"in": "body", "path": ["media"], "kind": Code.MEDIA_AGE, "ctx": {"min": MEDIA_MIN_AGE_YEARS}}]
-        assert after == before
-
-
-@pytest.mark.db
 class TestTheAccountPagesRead:
     async def test_every_confirmed_record_the_address_holds_is_answered_past_saisons_included(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, _database):
@@ -434,15 +416,13 @@ class TestTheAccountPagesRead:
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["spieler"]["spieler_id"] == str(PUPIL_OID)
-        assert [
-            (record["schiedsrichter_id"], record["name"], record["schule"], record["birth_date"], record["media_offered"])
-            for record in body["schiedsrichter"]
-        ] == [(str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHIEDSRICHTER_SCHULE, ADULT_BIRTHDATE, True)]
+        assert [(record["schiedsrichter_id"], record["name"], record["schule"], record["birth_date"]) for record in body["schiedsrichter"]] == [
+            (str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHIEDSRICHTER_SCHULE, ADULT_BIRTHDATE)
+        ]
         assert [(seat["team_name"], seat["saison_id"], sorted(seat["seats"]), seat["media"], seat["givable"]) for seat in body["seats"]] == [
             (ROW_NAME_B, ACTIVE_SAISON, ["stellvertretung"], True, True),
             (ROW_NAME_A_PAST, PAST_SAISON, ["ansprechperson", "trainer"], True, False),
         ]
-        assert all(seat["media_offered"] for seat in body["seats"])
 
     async def test_each_held_seat_serves_its_person_as_that_seat_stores_them(self, mongo_replica_set_url: str):
         """One person on two seats may be typed two ways, so each seat's name, telephone and birthdate is served, on rows and applications."""
@@ -545,22 +525,6 @@ class TestTheSeatsMediaChoice:
             response, before, after = await _seat_press(http, database, email, team_id, ACTIVE_SAISON, False)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
-        assert after == before
-
-    async def test_a_grant_below_the_media_age_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async def young_and_off(database: AsyncDatabase) -> None:
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"team_id": TEAM_B_OID, "saison_id": ACTIVE_SAISON},
-                {"$set": {"kontakte.stellvertretung.birth_date": SEVENTEEN_BIRTHDATE, "kontakte.stellvertretung.einwilligung.media": False}},
-            )
-
-        async with served(mongo_replica_set_url) as (http, database):
-            await young_and_off(database)
-            response, before, after = await _seat_press(
-                http, database, IDENTIFIER, TEAM_B_OID, ACTIVE_SAISON, True, state=_seated_state(1, media=False)
-            )
-
-        assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
         assert after == before
 
     async def test_a_press_from_a_page_served_older_evidence_is_refused_and_unwritten(self, mongo_replica_set_url: str):

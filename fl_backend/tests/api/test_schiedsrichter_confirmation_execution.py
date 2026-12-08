@@ -592,24 +592,3 @@ class TestTheClock:
         # The premise: the pass read the entry as lapsed and reached its transaction.
         assert schiedsrichter.passes == 1
         assert ((answer.erased, answer.failed), standing) == ((0, 0), 1)
-
-
-# Against `TODAY`, 17 years and 364 days.
-A_DAY_SHORT_OF_THE_MEDIA_AGE = "2008-04-02"
-
-
-class TestTheMediaAge:
-    async def test_a_yes_a_day_short_of_the_media_age_is_refused_before_anything_is_written(self, mongo_replica_set_url: str):
-        """A yes from someone below the media age stores a media consent the league does not take from them."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            minted = await resend(database, client)
-
-            with pytest.raises(APIError) as refused:
-                await confirm(database, client, minted.token, birth_date=A_DAY_SHORT_OF_THE_MEDIA_AGE, media=True)
-
-            row = await stored(database)
-
-        assert refused.value.error_code == Code.MEDIA_AGE
-        assert row.get("birth_date") is None
-        assert row.get(EINWILLIGUNG_FIELD) is None

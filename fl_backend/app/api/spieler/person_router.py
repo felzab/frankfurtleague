@@ -5,7 +5,7 @@ from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import GivingCriteria, find_own_entry_refusal, may_always_give, press_own_einwilligung
+from app.api.account.services import find_own_entry_refusal, may_always_give, press_own_einwilligung
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
@@ -265,7 +265,6 @@ async def patch_einwilligung(
     identifier: PersonIdentifier,
     spieler_collection: SpielerCollection,
     db: DBClient,
-    today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
     """Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
@@ -281,7 +280,7 @@ async def patch_einwilligung(
         own_entry=build_self_pupil_filter(identifier),
         projection={"einwilligung": 1, "birth_date": 1},
         owns=is_own_spieler,
-        giving=GivingCriteria(may_give=may_always_give, today=today),
+        may_give=may_always_give,
         # Past the count: no form saves the consent, so the Spieler editor's next save stands; the press's read in its
         # transaction is what a second press is judged against.
         write=patch_past_the_version_in_db,

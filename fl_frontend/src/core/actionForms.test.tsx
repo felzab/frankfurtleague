@@ -200,7 +200,6 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /teams", { ...team, description: "", address }]]);
   });
 
-  // `media` renders once a birthdate stands.
   it("loses no box of the referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
@@ -211,7 +210,6 @@ describe("each form's posted names meet its lane's keys", () => {
         media={SCHIEDSRICHTER_WORDINGS.media}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
-        mediaLatestBirth={"2030-01-01" as never}
       />,
     );
     const typed = { birth_date: "1990-05-01", scope: "kader_public", media: "on" };
@@ -220,9 +218,7 @@ describe("each form's posted names meet its lane's keys", () => {
     takes(["POST", "/schiedsrichter/confirmation", new Response(null, { status: 204 })]);
 
     // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
-    await thrownRedirect(
-      answerSchiedsrichter(formOf([...names, "media", ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) })),
-    );
+    await thrownRedirect(answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) })));
 
     expect(requestsSent()).toStrictEqual([
       [
@@ -243,7 +239,6 @@ describe("each form's posted names meet its lane's keys", () => {
         media={SEAT_WORDINGS.media}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
-        mediaLatestBirth={"2030-01-01" as never}
       />,
     );
     const typed = { birth_date: "1985-09-12", whatsapp: "on", media: "on" };
@@ -252,7 +247,7 @@ describe("each form's posted names meet its lane's keys", () => {
     takes(["POST", "/bewerbungen/confirmation", new Response(null, { status: 204 })]);
 
     // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
-    await thrownRedirect(answerKontakt(formOf([...names, "media", ...CARRIED], { ...typed, ...carriedBy(SEAT_TEXT_VERSIONS) })));
+    await thrownRedirect(answerKontakt(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SEAT_TEXT_VERSIONS) })));
 
     expect(requestsSent()).toStrictEqual([
       [

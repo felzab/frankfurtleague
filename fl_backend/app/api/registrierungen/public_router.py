@@ -61,7 +61,6 @@ from app.core.readonly import ReadCollection
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
-from app.shared.einwilligung import find_self_media_refusal
 from app.shared.links import confirmation_deadline_from, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
@@ -389,11 +388,7 @@ async def post_confirmation(
             )
         )
         # The pupil's own floor and never a contact seat's, so raising one cannot silently raise the other.
-        age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS)
-        # The media switch is judged on the birthdate, which means nothing once refused.
-        refuse_faults(
-            age, None if age else find_self_media_refusal(saved=None, media=answer_data.media, birth_date=answer_data.birth_date, today=today)
-        )
+        refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS))
 
         await patch_one_in_db(
             collection=registrierungen_collection,

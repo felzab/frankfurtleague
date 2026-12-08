@@ -6,7 +6,6 @@ import {
   CONFIRMATION_DEADLINE_DAYS,
   DELIVERY_DEADLINE_DAYS,
   MAILBOX_ANCHOR_RETENTION_HOURS,
-  MEDIA_MIN_AGE,
   OUTBOX_RETENTION_DAYS,
   SCHIEDSRICHTER_MIN_AGE,
 } from "@/core/bounds";
@@ -86,7 +85,7 @@ export default function PrivacyNoticePage() {
         paragraph(words.published.record),
         paragraph(words.published.names),
         paragraph(words.published.organisers),
-        paragraph(words.published.media(MEDIA_MIN_AGE)),
+        paragraph(words.published.media),
         paragraph(words.published.never),
       ],
     },

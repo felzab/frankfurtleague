@@ -5,16 +5,11 @@ import type {
   FLConfirmationDeadlineDays,
   FLDeliveryDeadlineDays,
   FLMailboxAnchorRetentionHours,
-  FLMediaMinAgeYears,
   FLOutboxRetentionDays,
   FLSchiedsrichterMinAgeYears,
 } from "./generated/client/types";
 
-/**
- * The age from which a person may switch the media consent on, pupils, referees and contact seats alike, held by
- * `satisfies` to the backend's published bound, as every bound here is, so the backend moving one fails the type check.
- */
-export const MEDIA_MIN_AGE = 18 satisfies FLMediaMinAgeYears;
+// Each bound is held by `satisfies` to the backend's published one, so the backend moving one fails the type check.
 
 /**
  * The days every confirmation link answers, an application's seat, a registration and a referee's entry alike, and the

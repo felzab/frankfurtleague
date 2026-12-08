@@ -30,8 +30,6 @@ class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
     einwilligung: FLAccountEinwilligung
     # What the consent PATCH echoes back, computed by the function its precondition compares with.
     evidence_state: FLEinwilligungState
-    # Whether the media consent may be switched on, by the person's age today.
-    media_offered: bool
 
 
 class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
@@ -42,7 +40,6 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     evidence_state: FLEinwilligungState
     # Whether the record admits a grant.
     givable: bool
-    media_offered: bool
 
 
 class FLAccountSeatPerson(BaseModel):
@@ -75,7 +72,6 @@ class FLAccountSeatEinwilligung(BaseModel):
     media: bool
     # Over every held seat.
     evidence_state: FLEinwilligungState
-    media_offered: bool
     givable: bool
 
 

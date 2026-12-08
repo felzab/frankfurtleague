@@ -1233,8 +1233,8 @@ export const SERVER_COPY = catalogue({
         // The names stand in the public source code and in every published frontend image too, whose earlier versions
         // keep a removed one.
         organisers: `Ebenfalls nur mit Einwilligung zeigen wir die Vornamen der Personen, die die Liga organisieren. Sie stehen auf der Startseite, unter „${COPY.page.about}“, im öffentlichen Quellcode der Website und in ihren veröffentlichten Programmpaketen. Widerruft jemand von ihnen, entfernen wir den Namen von der Website und aus dem aktuellen Quellcode. Frühere Versionen des Quellcodes und schon veröffentlichte Programmpakete behalten ihn.`,
-        media: (mediaAge: number) =>
-          `Ab ${boundBy(formatNumber(mediaAge), "Jahren")} zeigen wir, ebenfalls nur mit deiner Einwilligung, Fotos, Videos und Interviews, auf denen du zu erkennen bist, hier und auf dem Instagram-Kanal der Liga. Widerrufst du, entfernen wir Fotos, Videos und Interviews von dir von der Website und vom Instagram-Kanal der Liga.`,
+        media:
+          "Fotos, Videos und Interviews, auf denen du zu erkennen bist, zeigen wir ebenfalls nur mit deiner Einwilligung, hier und auf dem Instagram-Kanal der Liga. Das Foto aus deinem Konto zeigen wir auch neben deinem Namen. Widerrufst du, entfernen wir alles davon.",
         // The Stufe is a squad row's; no referee record holds one.
         never:
           "Nie veröffentlichen wir Kontaktdaten, Geburtsdaten, Registrierungen, Kontaktpersonen, Antworten zu Einwilligungen, die Stufe im Kader, Schule und Honorar einer Schiedsrichterin oder eines Schiedsrichters und die Bemerkungen eines Spielberichts.",

@@ -1,7 +1,6 @@
 import { cache } from "react";
 
 import { boxRulesOf } from "@/core/action";
-import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
@@ -63,7 +62,6 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
         // The range the write judges, as the link's view serves it.
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
-        mediaLatestBirth={bornBy(today, MEDIA_MIN_AGE)}
       />
     ),
   };

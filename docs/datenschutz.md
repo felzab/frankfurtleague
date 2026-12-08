@@ -14,7 +14,7 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 | Section                                                                                              | Answers                                                    |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | [1. Responsibility and the request route](#1-responsibility-and-the-request-route)                   | Art. 30(1)(a): who the controller is, where a request goes |
-| [2. Consent comes from the person, from 16 or 18](#2-consent-comes-from-the-person-from-16-or-18)    | The bases, the ages, and who answers for whom              |
+| [2. Consent comes from the person, from 16](#2-consent-comes-from-the-person-from-16)                | The bases, the ages, and who answers for whom              |
 | [3. The processing activities](#3-the-processing-activities)                                         | Art. 30(1)(b) to (d): each activity, its people and data   |
 | [4. What is published, and on what basis](#4-what-is-published-and-on-what-basis)                    | What a visitor reads about a person, and why               |
 | [5. Erasure reaches everyone who asks](#5-erasure-reaches-everyone-who-asks)                         | What an erasure reaches, and what outlives it              |
@@ -36,7 +36,7 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure that answers one.
 
-## 2. Consent comes from the person, from 16 or 18
+## 2. Consent comes from the person, from 16
 
 - **Taking part rests on legitimate interest, Art. 6(1)(f), for every participant whatever their
   age; publication rests on consent, Art. 6(1)(a).** The interest is running the competition. A
@@ -73,8 +73,8 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   contact person's date reaches the database only through their own confirmation. Each confirmation
   judges the typed birthdate against its role's floor before anything is written, a contact person's
   against the floor of their seat.
-- **A media consent is taken only from 18.** The switch shows only from that age, and each
-  confirmation refuses a `true` from anyone younger.
+- **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
+  name's, the media and the WhatsApp consent are each given alone from 16.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
   08:25 (Europe/Berlin). Each label names one wording of its consent, frozen with its words. Only
@@ -243,7 +243,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       member's and a stranger's alike, and lives as long as the code.
   - Recipients: Hetzner and Cloudflare (section 7).
 - **Media and the organisers' names.**
-  - Purpose and basis: showing the league; consent, from 18 for media.
+  - Purpose and basis: showing the league; consent.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
     - the organisers' first names. Each organiser is a member of the association and agreed by word,
@@ -280,9 +280,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   out of the squad since stays listed. Every pupil passes the squad's rule above. One whose name is
   withheld is ranked by their goals like every other, as a nameless slot showing its place, the club
   and the count alone, after the named pupils level with them.
-- **A photograph, a video or an interview needs its own consent, from 18**, published on this site
-  and the league's Instagram account. A withdrawal takes it down from both, which the notice
-  promises. No code publishes media, so the takedown is the organisers' step by hand.
+- **A photograph, a video or an interview needs its person's media consent, given alone from 16**,
+  published on this site and the league's Instagram account. A withdrawal takes it down from both,
+  which the notice promises. No code publishes media, so the takedown is the organisers' step by
+  hand.
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
@@ -589,9 +590,9 @@ each was last read.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**
-  - What reaches it: what the league publishes there, each on its person's consent from 18, and
-    every message a person sends the league on Instagram or Threads, with the account it comes from.
-    The league deletes a message there once its matter is closed
+  - What reaches it: what the league publishes there, each on its person's consent, and every
+    message a person sends the league on Instagram or Threads, with the account it comes from. The
+    league deletes a message there once its matter is closed
     ([`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)),
     and the account and the profile when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).

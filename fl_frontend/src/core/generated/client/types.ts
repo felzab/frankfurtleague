@@ -70,7 +70,6 @@ export const Code = {
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
-  media_age: "media_age",
   giving_not_allowed: "giving_not_allowed",
   eligibility_disqualified: "eligibility_disqualified",
   eligibility_team_not_in_saison: "eligibility_team_not_in_saison",
@@ -374,7 +373,6 @@ export interface FLAccountSchiedsrichterEinwilligung {
   evidence_state: FLEinwilligungState;
   givable: boolean;
   kontakt: FLKontakt;
-  media_offered: boolean;
   /** @minLength 1 */
   name: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -391,7 +389,6 @@ export interface FLAccountSeatEinwilligung {
   evidence_state: FLEinwilligungState;
   givable: boolean;
   media: boolean;
-  media_offered: boolean;
   /** @minItems 1 */
   persons: FLAccountSeatPerson[];
   saison_id: string;
@@ -414,7 +411,6 @@ export interface FLAccountSpielerEinwilligung {
   /** @minLength 1 */
   first_name: string;
   last_name: string | null;
-  media_offered: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
 }
@@ -2563,8 +2559,6 @@ export interface FLLandingResponse {
 export type FLMailTimeoutMs = 15000;
 
 export type FLMailboxAnchorRetentionHours = 1;
-
-export type FLMediaMinAgeYears = 18;
 
 /**
  * The stored person a confirmed registration's address resolves to, named so the team can be asked whether it is the same one.
@@ -5588,7 +5582,6 @@ export const FieldCode = {
   eligibility_disqualified: "eligibility_disqualified",
   state_nichtantreten_without_two_sides: "state_nichtantreten_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
-  media_age: "media_age",
   aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_unentschieden_outvalues_win: "rules_unentschieden_outvalues_win",

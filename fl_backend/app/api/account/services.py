@@ -26,7 +26,7 @@ from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
-from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse, refuse_faults
+from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
 from app.core.dependencies import (
     BewerbungenCollection,
     RegistrierungenCollection,
@@ -40,7 +40,6 @@ from app.core.journal import Journal
 from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.transactions import transact
-from app.shared.einwilligung import find_self_media_refusal, media_offered
 from app.shared.einwilligung_evidence import (
     CHOICES,
     FLEinwilligungChoice,
@@ -205,74 +204,25 @@ MayGive = Callable[[], Awaitable[bool]]
 
 
 async def may_always_give(_session: AsyncClientSession) -> bool:
-    """`GivingCriteria.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
+    """`press_own_einwilligung`'s `may_give` of a record no state of which refuses a grant: a pupil's, live wherever confirmed."""
 
     return True
 
 
-async def _before_giving(
+async def judge_press(
     *,
     blocks: Sequence[Mapping[str, Any]],
     chosen: Mapping[FLEinwilligungChoice, Any],
     evidence_state: Mapping[str, Any],
     may_give: MayGive | None,
-) -> bool:
-    """The steps every kind shares, the stale page and a grant the record may not take; whether the press grants."""
+) -> None:
+    """Refuse a press from a stale page, or granting where the record may not take a grant; `may_give` is `None` where it takes none."""
 
     refuse(find_evidence_state_refusal(expected=evidence_state, blocks=blocks))
 
     given = any(gives_anything(saved=block, chosen=chosen) for block in blocks)
     if given and (may_give is None or not await may_give()):
         raise APIError(HTTPStatus.FORBIDDEN, Code.GIVING_NOT_ALLOWED)
-
-    return given
-
-
-async def press_einwilligung(
-    *,
-    blocks: Sequence[Mapping[str, Any]],
-    birth_dates: Sequence[Any],
-    chosen: Mapping[FLEinwilligungChoice, Any],
-    evidence_state: Mapping[str, Any],
-    may_give: MayGive,
-    today: str,
-) -> None:
-    """A press on a kind that takes grants, refused where a step refuses it, leaving the write to the handler."""
-
-    await _before_giving(
-        blocks=blocks,
-        chosen=chosen,
-        evidence_state=evidence_state,
-        may_give=may_give,
-    )
-    media = is_given("media", chosen.get("media"))
-    for block, birth_date in zip(blocks, birth_dates, strict=True):
-        refuse_faults(find_self_media_refusal(saved=block, media=media, birth_date=birth_date, today=today))
-
-
-async def press_withdrawal(
-    *,
-    blocks: Sequence[Mapping[str, Any]],
-    chosen: Mapping[FLEinwilligungChoice, Any],
-    evidence_state: Mapping[str, Any],
-) -> None:
-    """A press on a kind taking withdrawals alone: every grant refused before any rule only a grant meets, and nothing counted."""
-
-    await _before_giving(
-        blocks=blocks,
-        chosen=chosen,
-        evidence_state=evidence_state,
-        may_give=None,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class GivingCriteria:
-    """What a kind taking grants judges one by: whether its found record may take one, and the day the media age is reckoned on."""
-
-    # Asked in the press's own transaction, so a read behind it sees what the press's read saw.
-    may_give: Callable[[AsyncClientSession], Awaitable[bool]]
-    today: str
 
 
 class OwnWrite(Protocol):
@@ -299,15 +249,15 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
-    giving: GivingCriteria | None,
+    may_give: Callable[[AsyncClientSession], Awaitable[bool]] | None,
     write: OwnWrite,
     db: AsyncMongoClient,
     now: datetime,
 ) -> None:
     """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
 
-    `giving` is `None` for a kind taking withdrawals alone. What the press withdrew is journalled once its transaction lands,
-    and a withdrawn media consent is told to every holder inside it.
+    `may_give` is asked in the press's transaction, and is `None` for a kind taking withdrawals alone. What the press withdrew is
+    journalled once its transaction lands, and what of it a holder carries out by hand is told to every holder inside it.
     """
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
@@ -325,17 +275,12 @@ async def press_own_einwilligung(
         assert row is not None
         saved = row["einwilligung"]
 
-        if giving is None:
-            await press_withdrawal(blocks=[saved], chosen=chosen, evidence_state=evidence_state)
-        else:
-            await press_einwilligung(
-                blocks=[saved],
-                birth_dates=[row.get("birth_date")],
-                chosen=chosen,
-                evidence_state=evidence_state,
-                may_give=partial(giving.may_give, session),
-                today=giving.today,
-            )
+        await judge_press(
+            blocks=[saved],
+            chosen=chosen,
+            evidence_state=evidence_state,
+            may_give=None if may_give is None else partial(may_give, session),
+        )
 
         update = compose_person_move(saved=saved, chosen=chosen, at=at, text_versions=by_choice(einwilligung_data.text_versions))
         if update is not None:
@@ -631,14 +576,13 @@ def build_account_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     ]
 
 
-def compose_spieler_account(row: Mapping[str, Any], *, today: str) -> dict[str, Any]:
+def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
     """The pupil's account entry: its stored data and its consent."""
 
     return {
         **_compose_spieler_person(row),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
-        "media_offered": media_offered(birth_date=row.get("birth_date"), today=today),
     }
 
 
@@ -672,7 +616,7 @@ def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
     ]
 
 
-def compose_schiedsrichter_account(row: Mapping[str, Any], *, givable: bool, today: str) -> dict[str, Any]:
+def compose_schiedsrichter_account(row: Mapping[str, Any], *, givable: bool) -> dict[str, Any]:
     """One referee row's account entry: its stored data, its fee and its consent."""
 
     return {
@@ -681,7 +625,6 @@ def compose_schiedsrichter_account(row: Mapping[str, Any], *, givable: bool, tod
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
         "givable": givable,
-        "media_offered": media_offered(birth_date=row.get("birth_date"), today=today),
     }
 
 
@@ -750,7 +693,6 @@ def compose_seats_self(
     identifier: str,
     *,
     seats_with_panel: Sequence[FLSubjectSeat],
-    today: str,
 ) -> list[dict[str, Any]]:
     """One entry per season row on which this address holds a confirmed seat, the seat PATCH moving a person's seats together."""
 
@@ -768,7 +710,6 @@ def compose_seats_self(
                 "seats": seats,
                 "persons": _seat_persons(row, seats),
                 **_seat_choices_held(held),
-                "media_offered": all(media_offered(birth_date=person.get("birth_date"), today=today) for person in held),
                 "givable": holds_a_seat(seats_with_panel, team_id=row["team_id"], saison_id=row["saison_id"]),
             }
         )

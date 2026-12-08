@@ -5,8 +5,8 @@ from app.api.account.services import (
     changed_seat_choices,
     compose_seat_move,
     find_own_entry_refusal,
+    judge_press,
     name_of,
-    press_withdrawal,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
     withdrawn_by_hand,
@@ -74,10 +74,11 @@ async def patch_einwilligung(
         chosen = changed_seat_choices(blocks=[person["einwilligung"] for person in held.values()], pressed=pressed)
 
         # Withdraw-only: nothing on an application grants a panel to answer a grant against.
-        await press_withdrawal(
+        await judge_press(
             blocks=[person["einwilligung"] for person in held.values()],
             chosen=chosen,
             evidence_state=einwilligung_data.evidence_state.model_dump(),
+            may_give=None,
         )
 
         update = compose_seat_move(

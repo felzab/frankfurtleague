@@ -143,10 +143,6 @@ SCHIEDSRICHTER_MIN_AGE_YEARS: Final[FLSchiedsrichterMinAgeYears] = 16
 type FLRegistrierungMinAgeYears = Literal[16]
 REGISTRIERUNG_MIN_AGE_YEARS: Final[FLRegistrierungMinAgeYears] = 16
 
-# One constant for the pupil and the referee: the media consent is one judgement over every record carrying `media`.
-type FLMediaMinAgeYears = Literal[18]
-MEDIA_MIN_AGE_YEARS: Final[FLMediaMinAgeYears] = 18
-
 # Published as schemas of their own: the privacy notice and the consent pages state each figure, and the frontend
 # checks its constants against these aliases.
 AGE_AND_CONFIRMATION_BOUNDS: Final = (
@@ -155,7 +151,6 @@ AGE_AND_CONFIRMATION_BOUNDS: Final = (
     FLSignatoryMinAgeYears,
     FLSchiedsrichterMinAgeYears,
     FLRegistrierungMinAgeYears,
-    FLMediaMinAgeYears,
 )
 
 # The frontend's administrator cap, NIST SP 800-63B-4 §2.2.3's AAL2 overall timeout, which the backend holds too lest it

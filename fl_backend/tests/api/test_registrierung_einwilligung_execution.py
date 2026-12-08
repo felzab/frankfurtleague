@@ -121,7 +121,6 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
         "token": token,
         "birth_date": AT_THE_FLOOR,
         "scope": "kader_public",
-        # Off, because the default date is sixteen: a media consent is refused below eighteen.
         "media": False,
         "text_versions": THIS_SAISONS_LABELS,
         **overrides,
@@ -182,7 +181,7 @@ class TestTheLinkIsSpentByTheStamp:
         """The first answer carries `media`, so a refused press that overwrote either half of the pair turns this red."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW, birth_date=AT_THE_MEDIA_AGE, media=True)
+            await answer(database, client, RAW, media=True)
 
             code = await refused_code(answer(database, client, RAW, scope="internal", media=False))
             document = await stored(database)
@@ -256,20 +255,3 @@ class TestTheLinkIsSpentByTheStamp:
 
         assert (view.state, code) == ("expired", Code.LINK_EXPIRED)
         assert document["einwilligung"] is None
-
-
-# Against `TODAY`, 18 to the day and 17 years and 364 days.
-AT_THE_MEDIA_AGE = "2008-04-01"
-A_DAY_SHORT_OF_THE_MEDIA_AGE = "2008-04-02"
-
-
-class TestTheMediaAge:
-    """`media_age` at the endpoint: the refusal is wired in, and judged before the write."""
-
-    async def test_a_yes_a_day_short_of_the_media_age_is_refused_and_spends_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT_OF_THE_MEDIA_AGE, media=True))
-            document = await stored(database)
-
-        assert code == Code.MEDIA_AGE
-        assert document == registrierung_document()
