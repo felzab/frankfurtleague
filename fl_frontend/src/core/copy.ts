@@ -93,6 +93,8 @@ export const VERB = {
   edit: "Bearbeiten",
   swap: "Tauschen",
   replace: "Ersetzen",
+  upload: "Hochladen",
+  report: "Melden",
   handOver: "Übergeben",
   activate: "Umstellen",
   retire: "Stilllegen",

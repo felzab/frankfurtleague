@@ -17,6 +17,7 @@ from app.api.bewerbungen.schemas import FLBewerbungRecord, FLMailboxAnchorRecord
 from app.api.grants.schemas import FLGrantRecord
 from app.api.invitations.schemas import FLInvitationRecord
 from app.api.outbox.schemas import FLOutboxRow
+from app.api.photos.schemas import FLPictureRecord
 from app.api.registrierungen.schemas import FLRegistrierungRecord
 from app.api.saisons.schemas import FLSaisonRecord
 from app.api.schiedsrichter.schemas import FLSchiedsrichterRecord
@@ -58,6 +59,7 @@ RECORD_MODELS: Mapping[Collection, type[BaseModel]] = {
     Collection.ADDRESS_CHANGES: FLAddressChangeRecord,
     Collection.OUTBOX: FLOutboxRow,
     Collection.MAILBOX_ANCHORS: FLMailboxAnchorRecord,
+    Collection.PICTURES: FLPictureRecord,
 }
 
 if missing := set(Collection) - RECORD_MODELS.keys():

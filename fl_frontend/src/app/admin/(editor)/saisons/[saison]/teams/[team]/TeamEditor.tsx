@@ -32,6 +32,7 @@ import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { SeatRow } from "@/kit/SeatRows";
 import type { EditorRecord } from "@/kit/useEditor";
+import type { ReactElement } from "react";
 import type { InvitationView } from "./FormInvitationSection";
 import type { SeatTarget } from "./seats";
 import type { TeamValues } from "./teamValues";
@@ -68,6 +69,7 @@ export function TeamEditor({
   rules,
   seatRules,
   holder,
+  logo,
   austrittRules,
   retirement,
   row,
@@ -83,10 +85,11 @@ export function TeamEditor({
   seatRules: BoxRules;
   /** The address the page was drawn for, which a seat's write behind the passkey touch posts. */
   holder: string;
+  /** The club's standing logo and its removal, open on a closed page too, since the logo outlives the season. */
+  logo: ReactElement;
   austrittRules: BoxRules;
   /** The danger box's league-wide act: the retiring, closed where a season holds the club, or the return. */
   retirement: { kind: "retire"; locked?: Copy } | { kind: "reactivate" };
-  /** `null` for a club holding no row of the season. */
   row: TeamRow | null;
 }) {
   const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
@@ -282,11 +285,13 @@ export function TeamEditor({
                   minValue={austrittSetup.earliest}
                   consequence={WORDS.austrittLine}
                 />
-                <MailRow
-                  kind="austritt_notice"
-                  case="default"
-                />
               </>
+            ),
+            mail: (
+              <MailRow
+                kind="austritt_notice"
+                case="default"
+              />
             ),
           },
         };
@@ -325,7 +330,7 @@ export function TeamEditor({
       rules={rules}
       {...(closed === undefined ? {} : { closed })}
       locks={locks}
-      sections={[teamBox, adresse, ...saisonBoxes]}
+      sections={[teamBox, { id: "logo", title: COPY.shared.logo, fields: logo }, adresse, ...saisonBoxes]}
       danger={{
         title: WORDS.dangerBox(austrittAct !== null, true),
         acts: austrittAct === null ? [retirementAct] : [austrittAct, retirementAct],

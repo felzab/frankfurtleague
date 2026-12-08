@@ -23,6 +23,7 @@ const team = (id: string, name: string) => ({
   team_id: id.repeat(24),
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
+  logo_id: null,
   tore: null,
 });
 
@@ -79,7 +80,6 @@ doubleNextRequest();
 
 const { default: SpielplanPage, generateMetadata } = await import("./page");
 
-/** What the page lists for a season, read as the render reads it. */
 function contentOf(saison: string) {
   const page = SpielplanPage({ params: Promise.resolve({ saison }), searchParams: Promise.resolve({}) }) as ReactElement<
     ComponentProps<typeof ListPage>

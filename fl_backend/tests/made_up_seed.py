@@ -1,31 +1,7 @@
 """The made-up league: a league nobody plays in, for daily work and the end-to-end journeys.
 
-Three seasons, ten clubs, five venues, the referees the fixtures book and the journeys' own people, an owner and the
-administrators, every one of them invented, so no machine needs production's personal data to show a page in each of its
-states. The states are the ones the Spielplan, the sign-in, the match editor, the Spielorte table, the applications, teams
-and players pages and the access pages draw:
-
-- a finished season: every fixture played, the match for third place among them, the final decided on penalties, and one
-  report, whose two scorers hold two places;
-- the running season: a played matchday holding a forfeit, today's matchday holding a played, an open and a cancelled
-  fixture and one tomorrow, next week's matchday holding a stored line-up and owed ones, and a knockout round drawn, its
-  fixtures undated and not yet decided; its registration links open past the window's end, two squads at their cap, one
-  beside a nominee and a retired nominee, a departed club with an open fixture and a live link, and two clubs' scorers
-  level on goals, one of them nameless;
-- a planned season: its application window open today, one group full and the others with room, and applications whose
-  seats stand in every state;
-- venues with and without rent, one retired and one with a name long enough to test a row's width; referees, every one
-  with the address both referee payloads require, one retired and one unanswered;
-- one club's confirmed Trainer, whose decline proposes another day for next week's fixture, standing on the Übersicht for
-  „Übernehmen“ and „Verwerfen“;
-- the signed-in areas: a seat whose club holds a stored line-up, a locked one, an agreed date and several registrations,
-  and Birke's Trainer holding a declined date and, until tomorrow's match 7 kicks off, an expired one beside a club with no
-  registration; referees with a booking to answer, one agreed until its kick-off today, a report owed and one adopted; a
-  captain and a Co-Kapitän; a pupil with a finished season beside the running one; and a person granted no page, one
-  unconfirmed and one waiting on the club;
-- an owner and administrators in effect, an addition and a handover waiting, since a wait cannot be slept through;
-- a ban, a running change of a person's address and of a holder's, and a log row of each who;
-- a retired club, and clubs still in the league the planned season has not entered.
+Every season, club, venue and person is invented, so no machine needs production's personal data to show a page in each
+of its states.
 
 Every journey that writes signs in as a person no other journey signs in as, since one journey's writes would change what
 another reads (https://playwright.dev/docs/auth). Every season, person, club, fixture and link a journey types stands in
@@ -891,7 +867,7 @@ class MadeUpLeague:
     def pupil(
         self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, scope: str = "kader_public"
     ) -> dict[str, Any]:
-        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
+        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back."""
 
         on = self.consented if consented_on is None else consented_on
         einwilligung = compose_initial(

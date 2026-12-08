@@ -13,7 +13,6 @@ const BAN = { email: ADDRESS, ban_reason: "Ein Grund", holder: ADMIN_EMAIL };
 const FAILED = { ok: false, reason: COPY.shared.failure.unexpected };
 const MAX_ID = "64c000000000000000000005";
 
-/** The ban's answer, its dry run's too: the clubs whose contact person the address is. */
 const naming = (...teams: FLPostBanListEntryResponse["teams"]): FLPostBanListEntryResponse => ({ teams });
 
 /** The sessions of the banned address's account the store held as the backend took the ban, one entry per ban posted. */

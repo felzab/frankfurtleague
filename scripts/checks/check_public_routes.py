@@ -107,6 +107,11 @@ UNMETERED: Final[tuple[Unmetered, ...]] = (
         "a club's calendar feed, a GET written off the cached club read its page shares, as cheap as the page GETs "
         "`location /` leaves unmetered",
     ),
+    Unmetered(
+        "/photos/[id]",
+        "one picture, a GET a page sends once for each picture it shows, so a zone would leave a page's own "
+        "pictures out; each costs one backend read of one document",
+    ),
 )
 
 

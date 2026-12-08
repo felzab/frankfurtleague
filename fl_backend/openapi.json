@@ -104,7 +104,6 @@
           "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
-          "media_age",
           "giving_not_allowed",
           "eligibility_disqualified",
           "eligibility_team_not_in_saison",
@@ -135,6 +134,8 @@
           "replace_one_team_on_both_ends",
           "ergebnis_side_emptied",
           "ergebnis_before_saison_start",
+          "photo_unreadable",
+          "spiel_photos_full",
           "retire_blocked",
           "spielort_still_booked",
           "schiedsrichter_still_assigned",
@@ -187,7 +188,7 @@
       },
       "FLAcceptBewerbungPayload": {
         "additionalProperties": false,
-        "description": "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
+        "description": "How an accepted school enters the application's season, and a note to its people.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -788,10 +789,6 @@
           "kontakt": {
             "$ref": "#/components/schemas/FLKontakt"
           },
-          "media_offered": {
-            "title": "Media Offered",
-            "type": "boolean"
-          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -823,8 +820,7 @@
           "default_payment",
           "einwilligung",
           "evidence_state",
-          "givable",
-          "media_offered"
+          "givable"
         ],
         "title": "FLAccountSchiedsrichterEinwilligung",
         "type": "object"
@@ -841,10 +837,6 @@
           },
           "media": {
             "title": "Media",
-            "type": "boolean"
-          },
-          "media_offered": {
-            "title": "Media Offered",
             "type": "boolean"
           },
           "persons": {
@@ -889,7 +881,6 @@
           "scope",
           "media",
           "evidence_state",
-          "media_offered",
           "givable"
         ],
         "title": "FLAccountSeatEinwilligung",
@@ -937,7 +928,7 @@
         "type": "object"
       },
       "FLAccountSpielerEinwilligung": {
-        "description": "The signed-in pupil's own record: its stored data and its consent.",
+        "description": "The signed-in pupil's own record: its stored data, its photo and its consent.",
         "properties": {
           "birth_date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -966,9 +957,17 @@
             ],
             "title": "Last Name"
           },
-          "media_offered": {
-            "title": "Media Offered",
-            "type": "boolean"
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
           },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -981,9 +980,9 @@
           "last_name",
           "spieler_id",
           "birth_date",
+          "photo_id",
           "einwilligung",
-          "evidence_state",
-          "media_offered"
+          "evidence_state"
         ],
         "title": "FLAccountSpielerEinwilligung",
         "type": "object"
@@ -1000,6 +999,8 @@
           "spieltag.changed",
           "spiel.changed",
           "spiel.ergebnis_changed",
+          "spiel.photo_added",
+          "spiel.photo_removed",
           "spielbestaetigung.entered",
           "spielbestaetigung.vorschlag_discarded",
           "spielbestaetigung.vorschlag_adopted",
@@ -1009,6 +1010,8 @@
           "team.created",
           "team.entered",
           "team.changed",
+          "team.logo_changed",
+          "team.logo_removed",
           "team.retired",
           "team.reactivated",
           "team.austritt_entered",
@@ -1027,6 +1030,7 @@
           "registrierung.declined",
           "registrierung.einwilligung_withdrawn",
           "spieler.changed",
+          "spieler.photo_removed",
           "spieler.deregistered",
           "spieler.reactivated",
           "spieler.einwilligung_withdrawn",
@@ -1050,6 +1054,9 @@
           "grant.address_switched",
           "ban.added",
           "ban.removed",
+          "report.photo_removed",
+          "report.logo_removed",
+          "report.declined",
           "address_change.started",
           "address_change.discarded",
           "erasure.on_request",
@@ -1058,6 +1065,7 @@
           "retention.kontakte",
           "retention.spielbestaetigungen",
           "retention.spielberichte",
+          "retention.spiel_photos",
           "retention.registrierungen",
           "retention.schiedsrichter",
           "retention.spieler",
@@ -1255,7 +1263,7 @@
                 "items": {
                   "$ref": "#/components/schemas/FLActionType"
                 },
-                "maxItems": 17,
+                "maxItems": 18,
                 "type": "array"
               },
               {
@@ -1321,6 +1329,7 @@
           "spielort",
           "grant",
           "ban",
+          "report",
           "address_change",
           "erasure",
           "retention"
@@ -1796,10 +1805,6 @@
         ],
         "type": "string"
       },
-      "FLAddressChangeRetentionDays": {
-        "const": 30,
-        "type": "integer"
-      },
       "FLAddressChangeSweepResponse": {
         "description": "One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.",
         "properties": {
@@ -2160,6 +2165,18 @@
             ],
             "title": "Nummer"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "position": {
             "anyOf": [
               {
@@ -2191,6 +2208,7 @@
           "nummer",
           "position",
           "rolle",
+          "photo_id",
           "starts"
         ],
         "title": "FLAufstellungEntryPublic",
@@ -4230,6 +4248,22 @@
         "title": "FLDeclineBewerbungPayload",
         "type": "object"
       },
+      "FLDeclineReportPayload": {
+        "additionalProperties": false,
+        "description": "The moment of the newest report the page showed, so that a decline ends none nobody read.",
+        "properties": {
+          "newest": {
+            "format": "date-time",
+            "title": "Newest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newest"
+        ],
+        "title": "FLDeclineReportPayload",
+        "type": "object"
+      },
       "FLDeletionNoticeData": {
         "description": "The one deletion notice, to a person who confirmed what went: an application's owed by a league write, an account's here.",
         "properties": {
@@ -4256,10 +4290,6 @@
         ],
         "title": "FLDeletionNoticeData",
         "type": "object"
-      },
-      "FLDeliveryDeadlineDays": {
-        "const": 2,
-        "type": "integer"
       },
       "FLEinwilligungRecordKind": {
         "enum": [
@@ -4347,10 +4377,10 @@
             "$ref": "#/components/schemas/FLWhatsappTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLNameKaderTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
+            "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
           },
           {
             "$ref": "#/components/schemas/FLMediaTextVersion"
@@ -5854,20 +5884,16 @@
         "const": 1,
         "type": "integer"
       },
-      "FLMediaMinAgeYears": {
-        "const": 18,
-        "type": "integer"
-      },
       "FLMediaTextVersion": {
         "const": "2026-11-media-1",
         "type": "string"
       },
-      "FLNameKaderTextVersion": {
+      "FLNameKaderWebsiteTextVersion": {
         "const": "2026-11-name-kader-1",
         "type": "string"
       },
-      "FLNameSpielplanTextVersion": {
-        "const": "2026-11-name-spielplan-1",
+      "FLNameTextVersion": {
+        "const": "2026-12-name-2",
         "type": "string"
       },
       "FLOpenRegistrierung": {
@@ -6077,8 +6103,11 @@
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
+                "picture_removed": "#/components/schemas/FLPictureRemovedData",
                 "registrierung_absage": "#/components/schemas/FLRegistrierungAbsageData",
                 "registrierung_confirmation": "#/components/schemas/FLRegistrierungLinkData",
+                "report": "#/components/schemas/FLReportData",
+                "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
                 "sign_in_code": "#/components/schemas/FLSignInCodeData",
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
@@ -6180,6 +6209,15 @@
               },
               {
                 "$ref": "#/components/schemas/FLKontaktLinkData"
+              },
+              {
+                "$ref": "#/components/schemas/FLReportData"
+              },
+              {
+                "$ref": "#/components/schemas/FLReportNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureRemovedData"
               }
             ],
             "title": "Data"
@@ -6814,7 +6852,7 @@
         ]
       },
       "FLOverviewSpielRow": {
-        "description": "A fixture lacking what its kind names: its result once played, a club's line-up once due.",
+        "description": "A fixture lacking what its kind names.",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/FLOverviewGapKind"
@@ -7594,6 +7632,221 @@
         "const": 30,
         "type": "integer"
       },
+      "FLPictureOfSpiel": {
+        "description": "The match a picture was taken at, each side's name null while no club is set.",
+        "properties": {
+          "kind": {
+            "const": "spiel",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "spiel_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spiel Id",
+            "type": "string"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "team1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team1"
+          },
+          "team2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team2"
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_id",
+          "saison_id",
+          "spiel_nr",
+          "team1",
+          "team2"
+        ],
+        "title": "FLPictureOfSpiel",
+        "type": "object"
+      },
+      "FLPictureOfSpieler": {
+        "description": "The pupil an own photo shows.",
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "kind": {
+            "const": "spieler",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "saison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saison Id"
+          },
+          "spieler_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spieler Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "spieler_id",
+          "first_name",
+          "last_name",
+          "saison_id"
+        ],
+        "title": "FLPictureOfSpieler",
+        "type": "object"
+      },
+      "FLPictureOfTeam": {
+        "description": "The club a logo belongs to.",
+        "properties": {
+          "kind": {
+            "const": "team",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "saison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saison Id"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_id",
+          "name",
+          "saison_id"
+        ],
+        "title": "FLPictureOfTeam",
+        "type": "object"
+      },
+      "FLPictureRemovedData": {
+        "description": "A pupil's own photo or a club's logo the administration removed, with the reason its person is owed.",
+        "properties": {
+          "kind": {
+            "const": "picture_removed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "object": {
+            "enum": [
+              "photo",
+              "logo"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "kind",
+          "object",
+          "reason"
+        ],
+        "title": "FLPictureRemovedData",
+        "type": "object"
+      },
+      "FLPictureReport": {
+        "description": "One visitor's open report of a picture, its address null where none was given or its person was erased.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "email",
+          "received_at"
+        ],
+        "title": "FLPictureReport",
+        "type": "object"
+      },
       "FLPostBanListEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -7624,7 +7877,7 @@
         "type": "object"
       },
       "FLPostBanListEntryResponse": {
-        "description": "The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order.",
+        "description": "The clubs whose confirmed contact seat the address holds in a running or planned season.",
         "properties": {
           "teams": {
             "items": {
@@ -7893,7 +8146,7 @@
       },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
-        "description": "One club's entry into a season, the club one the league holds.",
+        "description": "One club's entry into a season.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -8336,6 +8589,20 @@
         "title": "FLRegistrierungPerson",
         "type": "object"
       },
+      "FLRemovePicturePayload": {
+        "additionalProperties": false,
+        "description": "Why the administration removes a picture, which the photo's person or the club's contact people are told.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FLRemovePicturePayload",
+        "type": "object"
+      },
       "FLReplaceSaisonTeamPayload": {
         "additionalProperties": false,
         "description": "Which club takes this season's row over. The path names the club going out.",
@@ -8350,6 +8617,241 @@
           "incoming_team_id"
         ],
         "title": "FLReplaceSaisonTeamPayload",
+        "type": "object"
+      },
+      "FLReportData": {
+        "description": "One step of a picture's report, as the person who reported it is told it.",
+        "properties": {
+          "kind": {
+            "const": "report",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "received",
+              "removed",
+              "kept"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "stage"
+        ],
+        "title": "FLReportData",
+        "type": "object"
+      },
+      "FLReportListResponse": {
+        "description": "Every reported picture, the longest waiting first.",
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/FLReportRow"
+            },
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
+        ],
+        "title": "FLReportListResponse",
+        "type": "object"
+      },
+      "FLReportNoticeData": {
+        "description": "The owner's word that a picture was reported, naming neither the picture nor the reporter.",
+        "properties": {
+          "kind": {
+            "const": "report_notice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "title": "FLReportNoticeData",
+        "type": "object"
+      },
+      "FLReportPayload": {
+        "additionalProperties": false,
+        "description": "A visitor's report of one picture, with the address its answers go to where they gave one.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "email"
+        ],
+        "title": "FLReportPayload",
+        "type": "object"
+      },
+      "FLReportReason": {
+        "enum": [
+          "person",
+          "sexual",
+          "abuse",
+          "other"
+        ],
+        "type": "string"
+      },
+      "FLReportResponse": {
+        "description": "One reported picture with everything its decision reads.",
+        "properties": {
+          "belongs_to": {
+            "discriminator": {
+              "mapping": {
+                "spiel": "#/components/schemas/FLPictureOfSpiel",
+                "spieler": "#/components/schemas/FLPictureOfSpieler",
+                "team": "#/components/schemas/FLPictureOfTeam"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FLPictureOfSpieler"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureOfTeam"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureOfSpiel"
+              }
+            ],
+            "title": "Belongs To"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLReportedPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Photo Id",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/FLPictureReport"
+            },
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photo_id",
+          "belongs_to",
+          "reason",
+          "reports",
+          "person"
+        ],
+        "title": "FLReportResponse",
+        "type": "object"
+      },
+      "FLReportRow": {
+        "description": "One reported picture as the list shows it.",
+        "properties": {
+          "belongs_to": {
+            "discriminator": {
+              "mapping": {
+                "spiel": "#/components/schemas/FLPictureOfSpiel",
+                "spieler": "#/components/schemas/FLPictureOfSpieler",
+                "team": "#/components/schemas/FLPictureOfTeam"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FLPictureOfSpieler"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureOfTeam"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureOfSpiel"
+              }
+            ],
+            "title": "Belongs To"
+          },
+          "photo_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Photo Id",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "photo_id",
+          "belongs_to",
+          "reason"
+        ],
+        "title": "FLReportRow",
+        "type": "object"
+      },
+      "FLReportedPerson": {
+        "description": "What a ban is judged on: the address of the photo's pupil, and how many photos of theirs the administration removed in 12 months.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "removed_count": {
+            "title": "Removed Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "removed_count"
+        ],
+        "title": "FLReportedPerson",
         "type": "object"
       },
       "FLSaisonActRefusals": {
@@ -9234,6 +9736,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -9250,7 +9764,8 @@
           "name",
           "shorthand",
           "gruppe",
-          "austritt_type"
+          "austritt_type",
+          "logo_id"
         ],
         "title": "FLSaisonTeamEntry",
         "type": "object"
@@ -10069,13 +10584,13 @@
       },
       "FLSchiedsrichterTextVersions": {
         "additionalProperties": false,
-        "description": "A referee's two wordings: the name on the fixtures and the media switch.",
+        "description": "A referee's two wordings: the name and the media switch.",
         "properties": {
           "media": {
             "$ref": "#/components/schemas/FLMediaTextVersion"
           },
           "scope": {
-            "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           }
         },
         "required": [
@@ -10205,7 +10720,7 @@
         "type": "string"
       },
       "FLSpielEditorAufstellungMarks": {
-        "description": "Each side's line-up marks, off the clock alone.\n\nNull for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,\nwhich a page reads off its `sonderereignis`.",
+        "description": "Each side's line-up marks, whatever the season's status.\n\nNull for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or\ncalled off, or one fielding a club out by its day.",
         "properties": {
           "team1": {
             "anyOf": [
@@ -11137,7 +11652,7 @@
         "type": "string"
       },
       "FLSpielPageResponse": {
-        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, and what the public may read of its\nreport, null where none is stored.",
+        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order.",
         "properties": {
           "aufstellungen": {
             "$ref": "#/components/schemas/FLAufstellungenPublic"
@@ -11157,6 +11672,14 @@
             "title": "Count Spieltage In Phase",
             "type": "integer"
           },
+          "photo_ids": {
+            "items": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "type": "string"
+            },
+            "title": "Photo Ids",
+            "type": "array"
+          },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoined"
           },
@@ -11175,7 +11698,8 @@
           "count_spieltage_in_phase",
           "standings",
           "aufstellungen",
-          "bericht"
+          "bericht",
+          "photo_ids"
         ],
         "title": "FLSpielPageResponse",
         "type": "object"
@@ -11511,8 +12035,20 @@
         "type": "object"
       },
       "FLSpielTeamFieldJoined": {
-        "description": "One side as a read serves it: its club's name and shorthand in the season.",
+        "description": "One side as a read serves it: its club's name and shorthand in the season, and its logo.",
         "properties": {
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -11545,7 +12081,8 @@
           "team_id",
           "tore",
           "name",
-          "shorthand"
+          "shorthand",
+          "logo_id"
         ],
         "title": "FLSpielTeamFieldJoined",
         "type": "object"
@@ -13001,6 +13538,14 @@
             "title": "Elfmeterschiessen In Gruppenphase",
             "type": "boolean"
           },
+          "photo_ids": {
+            "items": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "type": "string"
+            },
+            "title": "Photo Ids",
+            "type": "array"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -13055,6 +13600,13 @@
               }
             ],
             "title": "Teams"
+          },
+          "without_einwilligung": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Einwilligung",
+            "type": "array"
           }
         },
         "required": [
@@ -13068,7 +13620,9 @@
           "spielbericht",
           "spielbestaetigungen",
           "aufstellungen",
-          "aufstellung_marks"
+          "aufstellung_marks",
+          "photo_ids",
+          "without_einwilligung"
         ],
         "title": "FLSpieleAdminSingleResponse",
         "type": "object"
@@ -13286,6 +13840,18 @@
             ],
             "title": "Nummer"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "position": {
             "anyOf": [
               {
@@ -13312,7 +13878,8 @@
           "last_name",
           "nummer",
           "position",
-          "rolle"
+          "rolle",
+          "photo_id"
         ],
         "title": "FLSpielerPublic",
         "type": "object"
@@ -13341,6 +13908,18 @@
           "person": {
             "$ref": "#/components/schemas/FLSpielerSaisonPerson"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "saison_status": {
             "$ref": "#/components/schemas/FLSaisonStatus"
           },
@@ -13360,6 +13939,7 @@
         "required": [
           "version",
           "person",
+          "photo_id",
           "kader",
           "allowed_stufen",
           "taken_rollen",
@@ -13857,13 +14437,13 @@
       },
       "FLSpielerTextVersions": {
         "additionalProperties": false,
-        "description": "A pupil's two wordings: the name on the squad and the media switch.",
+        "description": "A pupil's two wordings: the name and the media switch.",
         "properties": {
           "media": {
             "$ref": "#/components/schemas/FLMediaTextVersion"
           },
           "scope": {
-            "$ref": "#/components/schemas/FLNameKaderTextVersion"
+            "$ref": "#/components/schemas/FLNameTextVersion"
           }
         },
         "required": [
@@ -14038,7 +14618,7 @@
         "type": "object"
       },
       "FLSpielplanResponse": {
-        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the\nlast, and the last in a finished season; null for a season with no matchday.",
+        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is null for a season with no matchday.",
         "properties": {
           "current_spieltag_id": {
             "anyOf": [
@@ -14656,6 +15236,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -14688,6 +15280,7 @@
           "shorthand",
           "statistik",
           "austritt_type",
+          "logo_id",
           "platz"
         ],
         "title": "FLTabelleRow",
@@ -14901,6 +15494,18 @@
             "title": "Full Name",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLTeamPanelRegistrierung"
@@ -14931,6 +15536,7 @@
         "required": [
           "shorthand",
           "full_name",
+          "logo_id",
           "spielbestaetigungen",
           "aufstellungen",
           "registrierungen",
@@ -15224,6 +15830,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -15266,7 +15884,8 @@
           "address",
           "id",
           "gruppe",
-          "austritt"
+          "austritt",
+          "logo_id"
         ],
         "title": "FLTeamPageTeam",
         "type": "object"
@@ -15761,6 +16380,18 @@
               }
             ]
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "membership": {
             "anyOf": [
               {
@@ -15804,6 +16435,7 @@
         "required": [
           "version",
           "team",
+          "logo_id",
           "saison",
           "membership",
           "gruppen",
@@ -16112,7 +16744,7 @@
         "type": "object"
       },
       "FLTorschuetze": {
-        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number and the position are null where the pupil's consent withholds the name.",
+        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number, the position and the photo are null where the pupil's consent withholds the name.",
         "properties": {
           "first_name": {
             "anyOf": [
@@ -16146,6 +16778,18 @@
               }
             ],
             "title": "Nummer"
+          },
+          "photo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
           },
           "platz": {
             "minimum": 1.0,
@@ -16187,6 +16831,7 @@
           "last_name",
           "nummer",
           "position",
+          "photo_id",
           "team_id",
           "team_name",
           "team_shorthand",
@@ -16277,13 +16922,14 @@
       },
       "FLWithdrawalNoticeChoice": {
         "enum": [
+          "name",
           "whatsapp",
           "media"
         ],
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
-        "description": "Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.",
+        "description": "Every holder's word that a person ended a consent a holder carries out by hand.",
         "properties": {
           "erased": {
             "title": "Erased",
@@ -16374,7 +17020,6 @@
           "eligibility_disqualified",
           "state_nichtantreten_without_two_sides",
           "state_ergebnis_on_a_non_event",
-          "media_age",
           "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
           "rules_unentschieden_outvalues_win",
@@ -18749,6 +19394,493 @@
         ]
       }
     },
+    "/api/photos/reports": {
+      "get": {
+        "description": "Every reported picture, the longest waiting first.",
+        "operationId": "photos_get_reports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLReportListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "List the reported pictures",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/self": {
+      "delete": {
+        "description": "Delete the photo of the pupil the caller is, its open reports going with it; nothing where none stands.",
+        "operationId": "photos_delete_own_photo",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove the caller's own photo",
+        "tags": [
+          "photos"
+        ]
+      },
+      "put": {
+        "description": "Store the photo of the pupil the caller is, whose name and media consents both stand.",
+        "operationId": "photos_put_own_photo",
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Upload the caller's own photo, or replace the standing one",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/spiele/{spiel_id}": {
+      "post": {
+        "description": "Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.",
+        "operationId": "photos_post_spiel_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spiel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spiel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Add one picture to a match",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/teams/{team_id}/saisons/{saison_id}": {
+      "delete": {
+        "description": "Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands.",
+        "operationId": "photos_delete_logo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove a team's logo as its seat holder",
+        "tags": [
+          "photos"
+        ]
+      },
+      "put": {
+        "description": "Store the team's logo, as any contact seat of it may.\n\nA team holds one logo, which outlives the season the seat stands in.",
+        "operationId": "photos_put_logo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Upload a team's logo as its seat holder, or replace the standing one",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}": {
+      "get": {
+        "description": "The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld.",
+        "operationId": "photos_get_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The picture's small copy",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The picture's small copy",
+              "title": "Preview",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "The picture still shows, and the caller holds its bytes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "One picture as everyone may see it",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}/remove": {
+      "post": {
+        "description": "Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people.",
+        "operationId": "photos_post_photo_removal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLRemovePicturePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove any picture for a reason",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}/report": {
+      "get": {
+        "description": "The picture's open reports, a 404 where none stands.",
+        "operationId": "photos_get_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "One picture's open reports",
+        "tags": [
+          "photos"
+        ]
+      },
+      "post": {
+        "description": "Report the picture, which stays until an administrator removes it.\n\nNothing where an open report of it holds the given address's mailbox, or the picture is gone.",
+        "operationId": "photos_post_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLReportPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "Report one picture",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}/report/decline": {
+      "post": {
+        "description": "End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands.",
+        "operationId": "photos_post_report_decline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLDeclineReportPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Decline a picture's open reports",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
     "/api/registrierungen": {
       "post": {
         "description": "Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.\n\nA press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second\nmail.",
@@ -19018,7 +20150,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and nobody is mailed.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and only the administrators\nare mailed, where its answers end a consent given before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {
@@ -19281,7 +20413,7 @@
     },
     "/api/saisons/sweep": {
       "post": {
-        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a\nseason that cannot be written is passed over, counted in `failed` and met again by the next pass.",
+        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, its fixture answers and match reports keep the league's record alone and its match\npictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by\nthe next pass.",
         "operationId": "saisons_sweep_saison_retention",
         "responses": {
           "200": {
@@ -19304,7 +20436,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run every season's retention clocks over its season rows, fixture answers and match reports",
+        "summary": "Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures",
         "tags": [
           "saisons"
         ],
@@ -19663,7 +20795,7 @@
     },
     "/api/saisons/{saison_id}/spielplan": {
       "delete": {
-        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
+        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
         "operationId": "saisons_delete_spielplan",
         "parameters": [
           {
@@ -19771,7 +20903,7 @@
     },
     "/api/saisons/{saison_id}/stages": {
       "get": {
-        "description": "One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.\n\nA planned season is served with nothing of its draw; 404 for an unknown one.",
+        "description": "One season as its stages, the one it stands at today and, once decided, its podium.\n\nA planned season is served with nothing of its draw; 404 for an unknown one.",
         "operationId": "saisons_get_stages",
         "parameters": [
           {
@@ -20962,7 +22094,7 @@
     },
     "/api/spiele/{spiel_id}": {
       "get": {
-        "description": "The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.\n\nBeside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,\nconfirmation rows and line-up counts.",
+        "description": "The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.\n\nBeside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,\nconfirmation rows, line-up counts and pictures, and whom no picture may show.",
         "operationId": "spiele_get_spiel_admin",
         "parameters": [
           {
@@ -21332,7 +22464,7 @@
         ]
       },
       "get": {
-        "description": "What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.\n\n`version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.",
+        "description": "What the Spieler editor shows: the person, their photo, their squad row of the season, and what its boxes may offer.\n\n`version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.",
         "operationId": "spieler_get_spieler_saison",
         "parameters": [
           {

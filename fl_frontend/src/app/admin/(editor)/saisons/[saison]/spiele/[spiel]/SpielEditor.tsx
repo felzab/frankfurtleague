@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { removePicture } from "@/features/reports/removalActs";
 import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
@@ -11,12 +12,15 @@ import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
+import { BlockBox } from "@/kit/BlockBox";
 import { CardActRow } from "@/kit/Card";
+import { CardFold } from "@/kit/CardFold";
 import { ComboBox } from "@/kit/ComboBox";
 import { DateField } from "@/kit/DateField";
 import { Dialog } from "@/kit/Dialog";
 import { EditorPage } from "@/kit/EditorPage";
 import { FieldPair } from "@/kit/FieldPair";
+import { PictureEditor } from "@/kit/PictureGrid";
 import { ScoreRows } from "@/kit/ScoreRows";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -25,6 +29,8 @@ import { Table } from "@/kit/Table";
 import { TextField } from "@/kit/TextField";
 import { TimeField } from "@/kit/TimeField";
 import { useEditor } from "@/kit/useEditor";
+
+import { uploadPhoto } from "./photoActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
@@ -72,6 +78,8 @@ export function SpielEditor({
   adoption,
   answers,
   aufstellungen,
+  photos,
+  withoutEinwilligung,
   spielortRules,
   closed,
   spielPage,
@@ -97,6 +105,10 @@ export function SpielEditor({
   adoption: Adoption | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
+  /** The ids of the match's photos. */
+  photos: readonly string[];
+  /** The names of the match's people whom no photo may show, each once. */
+  withoutEinwilligung: readonly string[];
   /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
   closed?: Copy;
@@ -203,7 +215,7 @@ export function SpielEditor({
             </>
           ),
         };
-  // Last, each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
+  // Each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
   const aufstellungSection =
     aufstellungen.length === 0
       ? []
@@ -223,8 +235,38 @@ export function SpielEditor({
             ),
           },
         ];
+  // Open on a finished season's match too, since a final's photos may come after the season's end.
+  const photoSection: EditorSection = {
+    id: "photos",
+    title: COPY.shared.photos,
+    fields: (
+      <PictureEditor
+        pictures={photos}
+        // Any reason serves, since a match picture's removal tells nobody one.
+        remove={(id) => removePicture({ photo_id: id, reason: "other" })}
+        upload={uploadPhoto}
+        carry={{ spiel_id: record.id }}>
+        {/* Folded, since it can name both squads whole. */}
+        {withoutEinwilligung.length > 0 && (
+          <BlockBox>
+            <CardFold
+              title={WORDS.withoutEinwilligung}
+              level={3}
+              count={withoutEinwilligung.length}>
+              {withoutEinwilligung.map((name) => (
+                <CardActRow
+                  key={name}
+                  name={{ record: name }}
+                />
+              ))}
+            </CardFold>
+          </BlockBox>
+        )}
+      </PictureEditor>
+    ),
+  };
   const framed = (rest: readonly [EditorPart, ...EditorPart[]]): readonly [EditorPart, ...EditorPart[]] =>
-    begegnung === null ? [...rest, ...aufstellungSection] : [begegnung, ...rest, ...aufstellungSection];
+    begegnung === null ? [...rest, ...aufstellungSection, photoSection] : [begegnung, ...rest, ...aufstellungSection, photoSection];
 
   return (
     <EditorPage
@@ -356,7 +398,7 @@ export function SpielEditor({
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
                     isLocked: ergebnisLocked,
                   }}
-                  // Shown where the match takes a shoot-out; a knockout match may leave it empty, it and the bracket after it waiting.
+                  // A knockout match may leave it empty, it and the bracket after it waiting.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

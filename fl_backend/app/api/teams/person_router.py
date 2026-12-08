@@ -9,8 +9,8 @@ from app.api.account.services import (
     changed_seat_choices,
     compose_seat_move,
     find_own_entry_refusal,
+    judge_press,
     name_of,
-    press_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
     withdrawn_by_hand,
@@ -38,6 +38,7 @@ from app.api.spielbestaetigungen.services import (
     view_ansetzung_of,
 )
 from app.api.spiele.services import build_spiele_pipeline
+from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
@@ -53,8 +54,8 @@ from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
     DBClient,
-    GermanDay,
     GermanyNow,
+    PicturesReadCollection,
     RegistrierungenReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
@@ -114,7 +115,6 @@ async def patch_einwilligung(
     saison_teams_collection: SaisonTeamsCollection,
     records: SubjectLookup,
     db: DBClient,
-    today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
     """Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
@@ -133,11 +133,7 @@ async def patch_einwilligung(
             {"saison_id": saison_id, "team_id": team_id},
             {
                 "name": 1,
-                **{
-                    f"kontakte.{seat}.{field}": 1
-                    for seat in KONTAKT_SEATS
-                    for field in ("email", "birth_date", "einwilligung", "first_name", "last_name")
-                },
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
             },
             session=session,
         )
@@ -152,13 +148,11 @@ async def patch_einwilligung(
             subject = await roles_of(identifier, records, session=session)
             return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
 
-        await press_einwilligung(
+        await judge_press(
             blocks=[person["einwilligung"] for person in held.values()],
-            birth_dates=[person.get("birth_date") for person in held.values()],
             chosen=chosen,
             evidence_state=einwilligung_data.evidence_state.model_dump(),
             may_give=may_give,
-            today=today,
         )
 
         update = compose_seat_move(
@@ -182,7 +176,7 @@ async def patch_einwilligung(
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
-                withdrawn=withdrawn_by_hand(choices, on_a_seat=True),
+                withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
                 erased=False,
                 now=germany_now,
                 session=session,
@@ -339,6 +333,7 @@ async def get_team_overview(
     saison_teams_collection: SaisonTeamsReadCollection,
     spiele_collection: SpieleReadCollection,
     registrierungen_collection: RegistrierungenReadCollection,
+    pictures_collection: PicturesReadCollection,
     records: SubjectLookup,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -411,6 +406,7 @@ async def get_team_overview(
     return FLTeamOverviewResponse(
         shorthand=row["shorthand"],
         full_name=team["full_name"],
+        logo_id=await pull_the_logo_id(pictures_collection=pictures_collection, team_id=team_id, session=session),
         spielbestaetigungen=spielbestaetigungen,
         aufstellungen=aufstellungen,
         registrierungen=[

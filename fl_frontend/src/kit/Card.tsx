@@ -147,12 +147,9 @@ export type CardActRowProps = {
    */
   href?: Route;
   name: Words;
-  /** A club's, before its name. */
   plaque?: Plaque;
   chip?: ChipProps;
   line?: Words;
-  /** A second muted line, a fact of its own that stands at one place down the rows, such as whom a mail goes to. */
-  secondLine?: Words;
   /** The row's acts, such as „Übernehmen“ and „Verwerfen“; none where the open work is done in the record. */
   acts?: ReactElement;
 };
@@ -161,7 +158,7 @@ export type CardActRowProps = {
  * One record in a card's rows whose open work is done where it shows, its one or two acts beside the words on a wide
  * card and under them on a narrow one.
  */
-export function CardActRow({ href, name, plaque, chip, line, secondLine, acts }: CardActRowProps) {
+export function CardActRow({ href, name, plaque, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined, withActs: acts !== undefined });
   const words = nameWithChips({ card: true, led: plaque !== undefined });
   const head = (
@@ -200,7 +197,6 @@ export function CardActRow({ href, name, plaque, chip, line, secondLine, acts }:
             </span>
           )}
           {line !== undefined && <span className={s.line()}>{textOf(line)}</span>}
-          {secondLine !== undefined && <span className={s.line()}>{textOf(secondLine)}</span>}
         </span>
         {acts !== undefined && <div className={s.acts()}>{acts}</div>}
         {href !== undefined && (

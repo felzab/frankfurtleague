@@ -358,7 +358,7 @@ describe("the Spielsuche's matches", () => {
 
 describe("Teams' tiles", () => {
   const tile = (id: string, name: string, shorthand: string) => ({
-    tile: { name: { record: name }, plaque: { record: shorthand }, href: `/saisons/2027/teams/${id}` as const },
+    tile: { name: { record: name }, plaque: { record: shorthand }, logo: null, href: `/saisons/2027/teams/${id}` as const },
     words: `${name} ${shorthand}`,
   });
 

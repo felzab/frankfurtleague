@@ -8,7 +8,14 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.account.services import press_own_einwilligung
+from app.api.account.services import (
+    end_the_photo_in_session,
+    name_of,
+    press_own_einwilligung,
+    tell_the_holders_of_the_withdrawal_in_session,
+    withdrawal_line,
+    withdrawn_by_hand,
+)
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
@@ -77,6 +84,7 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed
+from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
 
@@ -230,11 +238,13 @@ async def admit(
     spieler_collection: SpielerCollection,
     records: SubjectLookup,
     db: DBClient,
+    germany_now: GermanyNow,
 ) -> None:
     """Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
 
     `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
-    the registration and every other pending one of its address this season are erased, and nobody is mailed.
+    the registration and every other pending one of its address this season are erased, and only the administrators
+    are mailed, where its answers end a consent given before.
     """
 
     async def admit_the_pupil(session: AsyncClientSession) -> None:
@@ -296,14 +306,33 @@ async def admit(
         else:
             # Read here, never by the address lookup, so a consent choice the person moved after confirming stands, as does a
             # pending address change of theirs, asked over the address this admission proves again.
-            saved = await spieler_collection.find_one({"_id": spieler_id}, projection={"einwilligung": 1}, session=session)
+            saved = await pull_one_from_db(
+                collection=spieler_collection, db_filter={"_id": spieler_id}, projection=["einwilligung"], session=session
+            )
+            update = compose_person_update(registrierung_raw=registrierung_raw, saved=saved["einwilligung"], address=address)
             await patch_one_in_db(
                 collection=spieler_collection,
                 db_filter={"_id": spieler_id},
-                update=compose_person_update(registrierung_raw=registrierung_raw, saved=(saved or {}).get("einwilligung"), address=address),
+                update=update,
                 session=session,
                 expected_version=None,
                 return_document=ReturnDocument.BEFORE,
+            )
+            renewed: dict[FLEinwilligungChoice, Any] = {
+                choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
+            }
+            ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
+            if ended:
+                await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, session=session)
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=spieler_collection,
+                about=f"{Collection.SPIELER}/{spieler_id}",
+                name=name_of(registrierung_raw),
+                seat=None,
+                withdrawn=withdrawn_by_hand(ended, scope="name"),
+                erased=False,
+                now=germany_now,
+                session=session,
             )
 
         kader_fields = compose_kader_fields(
@@ -466,7 +495,7 @@ async def patch_einwilligung(
         projection={"status": 1, "email": 1, "einwilligung": 1},
         owns=lambda row: is_own_registrierung(row, identifier),
         # Withdraw-only: a pending registration grants no panel to answer a grant against.
-        giving=None,
+        may_give=None,
         write=partial(patch_one_in_db, expected_version=None, return_document=ReturnDocument.BEFORE),
         db=db,
         now=germany_now,

@@ -80,6 +80,7 @@ PUBLIC_WRITES = [
     # and the first is a POST because the link value travels in the body.
     ("/api/registrierungen/invitation/view", "post"),
     ("/api/registrierungen", "post"),
+    ("/api/photos/{photo_id}/report", "post"),
 ]
 
 # The retention sweep's writes, made by the application to itself on the system key: no session
@@ -208,6 +209,10 @@ PERSON_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("/api/account/address_change", "get"),
         ("/api/account/address_change", "post"),
         ("/api/account/address_change", "delete"),
+        ("/api/photos/self", "put"),
+        ("/api/photos/self", "delete"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "put"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "delete"),
     }
 )
 
@@ -263,6 +268,7 @@ SYSTEM_READS = [("/api/address_change/sweep/moves", "get")]
 # writes are, since nothing about a GET tells which tier it belongs to.
 BASE_READS = [
     ("/api/bewerbungen/saisons/{saison_id}/form", "get"),
+    ("/api/photos/{photo_id}", "get"),
     ("/api/saisons/frame", "get"),
     ("/api/saisons/landing", "get"),
     ("/api/saisons/{saison_id}/ko_runde", "get"),

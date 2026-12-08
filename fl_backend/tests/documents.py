@@ -25,7 +25,7 @@ from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, co
 from app.shared.folding import league_address
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
-from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextVersion, FLNameSpielplanTextVersion, FLWhatsappTextVersion
+from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameTextVersion, FLWhatsappTextVersion
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
@@ -63,11 +63,8 @@ def label_of(alias: TypeAliasType) -> str:
 
 # The labels each kind of record's press names, keyed by the choice each evidences.
 SEAT_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLWhatsappTextVersion), "media": label_of(FLMediaTextVersion)}
-SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameKaderTextVersion), "media": label_of(FLMediaTextVersion)}
-SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {
-    "scope": label_of(FLNameSpielplanTextVersion),
-    "media": label_of(FLMediaTextVersion),
-}
+SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
+SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
 
 
 def confirmed_instant(tag: str) -> str:
@@ -218,7 +215,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
     """`spiel` as `build_spiele_pipeline` serves it, each joined name a stand-in unless `spiel` states the one a case reads."""
 
     def side(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, **stored}
+        return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, "logo_id": None, **stored}
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}
@@ -309,6 +306,30 @@ def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Se
             "version": 0,
         },
     )
+
+
+def picture_document(kind: str, owner_id: Any, *, saison_id: str | None = None, **fields: Any) -> dict[str, Any]:
+    """One picture as its upload stores it, a match picture given its season's id, its bytes no real JPEG's."""
+
+    return read_back_document(
+        Collection.PICTURES,
+        {
+            "_id": ObjectId(),
+            "kind": kind,
+            "owner_id": owner_id,
+            "saison_id": saison_id,
+            "image": b"image",
+            "preview": b"preview",
+            "reports": [],
+            **fields,
+        },
+    )
+
+
+def report_document(**fields: Any) -> dict[str, Any]:
+    """A picture's open report."""
+
+    return {"reason": "other", "note": None, "email": None, "received_at": datetime(2026, 3, 15, 20, tzinfo=UTC), **fields}
 
 
 def kontakt_answer_document(seat: str, *, reason: str | None, at: str = "2026-04-01", **fields: Any) -> dict[str, Any]:

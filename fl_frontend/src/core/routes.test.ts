@@ -1,12 +1,9 @@
 import path from "node:path";
 
-import { getRedirectUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server.js";
-
 import { describe, expect, it } from "vitest";
 
 import { filesUnder } from "@/test-support/treeWalk";
 
-import nextConfig from "../../next.config";
 import { addressOf, ROUTES } from "./routes";
 
 import type { RouteEntry } from "./routes";
@@ -77,9 +74,12 @@ const ADDRESS_WORDS = [
   "erasure",
   "erasures",
   "log",
+  "logo",
   "mail",
   "mails",
   "passkey",
+  "photos",
+  "reports",
   // A Funktion's code word, `role`, in the plural.
   "roles",
   "search",
@@ -88,6 +88,7 @@ const ADDRESS_WORDS = [
   "signin",
   "sitemap",
   "sponsors",
+  "terms",
   "withdrawals",
   // The one exception, two German words naming no league thing: the Impressum is a duty under German law, and
   // `/impressum` and `/datenschutz` are where a German visitor looks for it and for the privacy notice.
@@ -120,15 +121,5 @@ describe("every address", () => {
       segments.filter((segment) => !segment.startsWith("[") && !allowed.has(segment)).map((segment) => `${where}: ${segment}`),
     );
     expect(strays).toStrictEqual([]);
-  });
-});
-
-// The harm: a shared link naming a matchday opens the season's Übersicht instead, which nobody reports.
-describe("a matchday's link to the season's own address", () => {
-  it("is sent on to that matchday of the Spielplan", async () => {
-    const origin = "https://example.com";
-    const response = await unstable_getResponseFromNextConfig({ url: `${origin}/saisons/2027?tab=gruppenphase-1`, nextConfig });
-
-    expect(getRedirectUrl(response)).toBe(`${origin}${ROUTES.spielplan.path("2027")}?tab=gruppenphase-1`);
   });
 });

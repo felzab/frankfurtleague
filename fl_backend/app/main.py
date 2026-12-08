@@ -24,8 +24,11 @@ from app.api.grants.system_router import router as grants_system_router
 from app.api.identity.admin_router import router as identity_admin_router
 from app.api.identity.person_router import router as identity_person_router
 from app.api.identity.system_router import router as identity_system_router
-from app.api.outbox.services import FLDeliveryDeadlineDays, FLOutboxRetentionDays
+from app.api.outbox.services import FLOutboxRetentionDays
 from app.api.outbox.system_router import router as outbox_system_router
+from app.api.photos.admin_router import router as photos_admin_router
+from app.api.photos.person_router import router as photos_person_router
+from app.api.photos.public_router import router as photos_public_router
 from app.api.registrierungen.person_router import router as registrierungen_person_router
 from app.api.registrierungen.public_router import router as registrierungen_public_router
 from app.api.registrierungen.system_router import router as registrierungen_system_router
@@ -82,6 +85,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "identity": (identity_system_router, identity_admin_router, identity_person_router),
     "account": (account_person_router,),
     "outbox": (outbox_system_router,),
+    "photos": (photos_person_router, photos_admin_router, photos_public_router),
     "registrierungen": (registrierungen_public_router, registrierungen_person_router, registrierungen_system_router),
     # The public and system routers first: the administration's `/{saison_id}` would take their `/frame`, `/landing` and
     # `/sweep` as season ids.
@@ -152,7 +156,6 @@ MIRRORED_CONSTANTS: Final = (
     FLAufstellungStartersMax,
     FLAuthFactor,
     FLBanDurationSaisons,
-    FLDeliveryDeadlineDays,
     FLEinwilligungTextVersion,
     FLErasedActorMarker,
     FLFetchTimeoutMs,

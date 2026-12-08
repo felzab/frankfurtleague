@@ -126,9 +126,6 @@ class Code(StrEnum):
     INVITATION_TEAM_NOT_ENTERED = auto()
     # A consent press whose page was served choices that have moved since, one code for every record of the account page.
     CHOICES_STALE = auto()
-    # One code for every write taking a person's media consent, the account presses and the three
-    # confirmations alike, so each page maps one refusal.
-    MEDIA_AGE = auto()
     # A grant on a record that is the person's own and takes a withdrawal alone: its own code, not `role_not_held`'s, since
     # the record was found and naming the cause hides nothing.
     GIVING_NOT_ALLOWED = auto()
@@ -177,6 +174,9 @@ class Code(StrEnum):
     # Goals, a shoot-out, a no-show or an abandonment stored before the season starts: the swap and a replacement, which
     # the start locks, rewrite a fixture's side and would hand its record to another club.
     ERGEBNIS_BEFORE_SAISON_START = auto()
+    # An upload no browser of ours sends: no JPEG, too many scans or pixels, or cut short.
+    PHOTO_UNREADABLE = auto()
+    SPIEL_PHOTOS_FULL = auto()
     RETIRE_BLOCKED = auto()
     # A played fixture never blocks: its `spielort` is a record of where it was played.
     SPIELORT_STILL_BOOKED = auto()
@@ -307,7 +307,6 @@ type FieldCode = Literal[
     Code.ELIGIBILITY_DISQUALIFIED,
     Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
-    Code.MEDIA_AGE,
     Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
     Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,

@@ -159,7 +159,7 @@ export const card = tv({
     fold: {
       true: {
         root: "group/fold",
-        head: `w-full cursor-pointer border-b-0 text-left ${hoverLook({ host: "aria" })}`,
+        head: `w-full cursor-pointer items-center border-b-0 text-left ${hoverLook({ host: "aria" })}`,
         title: "flex items-center gap-2",
         // A folded body stays in the box as `hidden="until-found"`, which hides its content alone and draws its border,
         // so the line is drawn only while the body shows.

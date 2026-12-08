@@ -15,10 +15,19 @@ OUTSIDE = FieldFault(
 
 
 @pytest.mark.parametrize(
-    ("nummer", "refusal"),
-    [("0", OUTSIDE), ("1", None), ("30", None), ("31", OUTSIDE), ("99", None), ("07", None)],
+    ("nummer", "stored", "refusal"),
+    [
+        ("0", None, OUTSIDE),
+        ("1", None, None),
+        ("30", None, None),
+        ("31", None, OUTSIDE),
+        ("99", None, None),
+        ("07", None, None),
+        ("42", "42", None),
+        ("43", "42", OUTSIDE),
+    ],
 )
-def test_a_number_is_one_to_thirty_or_the_reserve_keepers(nummer: str, refusal: FieldFault | None):
-    """Compared as text, the printed `07` would be refused; the bounds are what the box's phrase names."""
+def test_a_number_is_one_to_thirty_the_reserve_keepers_or_the_stored_one(nummer: str, stored: str | None, refusal: FieldFault | None):
+    """Compared as text, the printed `07` would be refused, and judged on every save, an old row's 42 would lock the rest of the row."""
 
-    assert find_kader_nummer_refusal(nummer=nummer, stored_nummer=None) == refusal
+    assert find_kader_nummer_refusal(nummer=nummer, stored_nummer=stored) == refusal

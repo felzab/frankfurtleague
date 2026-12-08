@@ -52,6 +52,7 @@ import type {
   FLBewerbungSingleResponse,
   FLConfirmationViewExpired,
   FLDeclineBewerbungPayload,
+  FLDeclineReportPayload,
   FLEinwilligungWithdrawalPayload,
   FLEinwilligungWithdrawalReport,
   FLEmailPayload,
@@ -107,7 +108,11 @@ import type {
   FLRegistrierungConfirmationViewConfirmed,
   FLRegistrierungConfirmationViewValid,
   FLRegistrierungDeclinePayload,
+  FLRemovePicturePayload,
   FLReplaceSaisonTeamPayload,
+  FLReportListResponse,
+  FLReportPayload,
+  FLReportResponse,
   FLSaisonAdminResponse,
   FLSaisonFrameResponse,
   FLSaisonOverviewResponse,
@@ -156,6 +161,7 @@ import type {
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
   IdentityPostWithdrawalParams,
+  PhotosGetPhotoParams,
   SchiedsrichterPatchSchiedsrichterParams,
   SchiedsrichterPostSchiedsrichterParams,
   SpieleGetSpieleSpielplanParams,
@@ -1349,6 +1355,216 @@ export const outboxPostSignIn = async (
   });
 };
 
+export const getPhotosGetReportsUrl = () => {
+  return `/api/photos/reports`;
+};
+
+/**
+ * Every reported picture, the longest waiting first.
+ * @summary List the reported pictures
+ */
+export const photosGetReports = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportListResponse> => {
+  return adminKeyTransport<FLReportListResponse>(getPhotosGetReportsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosDeleteOwnPhotoUrl = () => {
+  return `/api/photos/self`;
+};
+
+/**
+ * Delete the photo of the pupil the caller is, its open reports going with it; nothing where none stands.
+ * @summary Remove the caller's own photo
+ */
+export const photosDeleteOwnPhoto = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosDeleteOwnPhotoUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPhotosPutOwnPhotoUrl = () => {
+  return `/api/photos/self`;
+};
+
+/**
+ * Store the photo of the pupil the caller is, whose name and media consents both stand.
+ * @summary Upload the caller's own photo, or replace the standing one
+ */
+export const photosPutOwnPhoto = async (photosPutOwnPhotoBody: Blob, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPutOwnPhotoUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPutOwnPhotoBody,
+  });
+};
+
+export const getPhotosPostSpielPhotoUrl = (spielId: string) => {
+  return `/api/photos/spiele/${encodeURIComponent(String(spielId))}`;
+};
+
+/**
+ * Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.
+ * @summary Add one picture to a match
+ */
+export const photosPostSpielPhoto = async (
+  spielId: string,
+  photosPostSpielPhotoBody: Blob,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostSpielPhotoUrl(spielId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPostSpielPhotoBody,
+  });
+};
+
+export const getPhotosDeleteLogoUrl = (teamId: string, saisonId: string) => {
+  return `/api/photos/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands.
+ * @summary Remove a team's logo as its seat holder
+ */
+export const photosDeleteLogo = async (teamId: string, saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosDeleteLogoUrl(teamId, saisonId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPhotosPutLogoUrl = (teamId: string, saisonId: string) => {
+  return `/api/photos/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Store the team's logo, as any contact seat of it may.
+ *
+ * A team holds one logo, which outlives the season the seat stands in.
+ * @summary Upload a team's logo as its seat holder, or replace the standing one
+ */
+export const photosPutLogo = async (
+  teamId: string,
+  saisonId: string,
+  photosPutLogoBody: Blob,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPutLogoUrl(teamId, saisonId), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPutLogoBody,
+  });
+};
+
+export const getPhotosGetPhotoUrl = (photoId: string, params?: PhotosGetPhotoParams) => {
+  const stringifiedParams = serializeQuery(params);
+
+  return stringifiedParams.length > 0
+    ? `/api/photos/${encodeURIComponent(String(photoId))}?${stringifiedParams}`
+    : `/api/photos/${encodeURIComponent(String(photoId))}`;
+};
+
+/**
+ * The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld.
+ * @summary One picture as everyone may see it
+ */
+export const photosGetPhoto = async (
+  photoId: string,
+  params?: PhotosGetPhotoParams,
+  options?: Parameters<typeof baseKeyTransport>[1],
+): Promise<Blob> => {
+  return baseKeyTransport<Blob>(getPhotosGetPhotoUrl(photoId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosPostPhotoRemovalUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/remove`;
+};
+
+/**
+ * Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people.
+ * @summary Remove any picture for a reason
+ */
+export const photosPostPhotoRemoval = async (
+  photoId: string,
+  fLRemovePicturePayload: FLRemovePicturePayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostPhotoRemovalUrl(photoId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLRemovePicturePayload),
+  });
+};
+
+export const getPhotosGetReportUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report`;
+};
+
+/**
+ * The picture's open reports, a 404 where none stands.
+ * @summary One picture's open reports
+ */
+export const photosGetReport = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportResponse> => {
+  return adminKeyTransport<FLReportResponse>(getPhotosGetReportUrl(photoId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosPostReportUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report`;
+};
+
+/**
+ * Report the picture, which stays until an administrator removes it.
+ *
+ * Nothing where an open report of it holds the given address's mailbox, or the picture is gone.
+ * @summary Report one picture
+ */
+export const photosPostReport = async (
+  photoId: string,
+  fLReportPayload: FLReportPayload,
+  options?: Parameters<typeof baseKeyTransport>[1],
+): Promise<void> => {
+  return baseKeyTransport<void>(getPhotosPostReportUrl(photoId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLReportPayload),
+  });
+};
+
+export const getPhotosPostReportDeclineUrl = (photoId: string) => {
+  return `/api/photos/${encodeURIComponent(String(photoId))}/report/decline`;
+};
+
+/**
+ * End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands.
+ * @summary Decline a picture's open reports
+ */
+export const photosPostReportDecline = async (
+  photoId: string,
+  fLDeclineReportPayload: FLDeclineReportPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostReportDeclineUrl(photoId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLDeclineReportPayload),
+  });
+};
+
 export const getRegistrierungenPostRegistrierungUrl = () => {
   return `/api/registrierungen`;
 };
@@ -1490,7 +1706,8 @@ export const getRegistrierungenAdmitUrl = (registrierungId: string) => {
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and nobody is mailed.
+ * the registration and every other pending one of its address this season are erased, and only the administrators
+ * are mailed, where its answers end a consent given before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmit = async (
@@ -1633,9 +1850,10 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 /**
  * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
  *
- * Once a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a
- * season that cannot be written is passed over, counted in `failed` and met again by the next pass.
- * @summary Run every season's retention clocks over its season rows, fixture answers and match reports
+ * Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
+ * pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
+ * the next pass.
+ * @summary Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures
  */
 export const saisonsSweepSaisonRetention = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -1818,7 +2036,7 @@ export const getSaisonsDeleteSpielplanUrl = (saisonId: string) => {
 };
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
  *
  * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
@@ -1869,7 +2087,7 @@ export const getSaisonsGetStagesUrl = (saisonId: string) => {
 };
 
 /**
- * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ * One season as its stages, the one it stands at today and, once decided, its podium.
  *
  * A planned season is served with nothing of its draw; 404 for an unknown one.
  * @summary One Saison's stages
@@ -2471,8 +2689,8 @@ export const getSpieleGetSpielAdminUrl = (spielId: string) => {
 /**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
  *
- * Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
- * confirmation rows and line-up counts.
+ * Beside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,
+ * confirmation rows, line-up counts and pictures, and whom no picture may show.
  * @summary One Spiel and all the match editor offers and shows beside it
  */
 export const spieleGetSpielAdmin = async (
@@ -2650,7 +2868,7 @@ export const getSpielerGetSpielerSaisonUrl = (spielerId: string, saisonId: strin
 };
 
 /**
- * What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
+ * What the Spieler editor shows: the person, their photo, their squad row of the season, and what its boxes may offer.
  *
  * `version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.
  * @summary What the Spieler editor shows, in one read

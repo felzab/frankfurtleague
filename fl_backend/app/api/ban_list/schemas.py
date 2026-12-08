@@ -39,7 +39,7 @@ class FLPostBanListEntryPayload(BasePayload):
 
 
 class FLPostBanListEntryResponse(BaseReadModel):
-    """The name of each club whose confirmed contact seat the address holds in a running or planned season, once, in a fixed order."""
+    """The clubs whose confirmed contact seat the address holds in a running or planned season."""
 
     teams: list[str]
 

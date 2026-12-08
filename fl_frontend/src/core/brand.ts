@@ -6,6 +6,10 @@ export const KONTAKT_MAILTO = `mailto:${KONTAKT_EMAIL}` as const;
 /** The address as a link in a sentence, worded as the address itself. */
 export const KONTAKT_LINK = { href: KONTAKT_MAILTO, label: { record: KONTAKT_EMAIL } } as const;
 
+export const VORSTAND_EMAIL = "vorstand@frankfurtleague.de";
+export const SPONSORING_EMAIL = "sponsoring@frankfurtleague.de";
+export const WEBSITE_EMAIL = "website@frankfurtleague.de";
+
 /**
  * The association's name as its register entry spells it, plain spaces throughout: the form data a machine reads
  * carries.
@@ -30,8 +34,6 @@ export const VORSTAND = [
 export const VORSTAND_JOINTLY = 2;
 
 export const VEREINSREGISTER = "Vereinsregister des Amtsgerichts Frankfurt am Main, VR 17757";
-
-export const SOURCE_URL = "https://github.com/felzab/frankfurtleague";
 
 /**
  * The brand's solid green, the `--brand-solid` token copied once into TypeScript because neither the web app's manifest

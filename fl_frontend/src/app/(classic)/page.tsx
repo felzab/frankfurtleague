@@ -149,6 +149,7 @@ async function SchoolsSection({ read }: { read: Promise<FLLandingResponse> }) {
         schools={saison.teams.map((team) => ({
           name: { record: team.name },
           plaque: { record: team.shorthand },
+          logo: team.logo_id,
           href: ROUTES.team.path(saison.id, team.id),
         }))}
       />

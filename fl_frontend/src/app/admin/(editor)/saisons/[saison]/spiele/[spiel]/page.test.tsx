@@ -25,8 +25,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spiel: {
     id: SPIEL_ID,
     spieltag_id: "64b000000000000000000002",
-    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", tore: null },
-    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", tore: null },
+    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", logo_id: null, tore: null },
+    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", logo_id: null, tore: null },
     team1_quelle: null,
     team2_quelle: null,
     date: "2026-11-14",
@@ -57,6 +57,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spielbestaetigungen: [],
   spielorte: [],
   teams: null,
+  photo_ids: [],
+  without_einwilligung: [],
 };
 
 let served = VIEW;
@@ -109,28 +111,9 @@ describe("the match editor's links to the line-ups", () => {
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
   });
 
-  // The harm: a match an event ended drawn with „Überfällig“ beside „Fehlt“, so the league chases a line-up nobody needs;
-  // or drawn with no row, so the league loses the way to the line-up it still enters and the counts it stored.
-  it("keeps each side's row on a match carrying any event, saying nothing is owed", async () => {
-    for (const sonderereignis of Object.values(FLSonderereignis)) {
-      const editor = await editorOver({ ...VIEW, spiel: { ...VIEW.spiel, sonderereignis } });
-
-      const words = COPY.aufstellung;
-      expect(editor.props.aufstellungen, sonderereignis).toStrictEqual([
-        {
-          id: "team1",
-          href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM1}`,
-          name: words.ofTeam({ record: "Ahorn" }),
-          line: words.counts(14, 11, 11),
-        },
-        { id: "team2", href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM2}`, name: words.ofTeam({ record: "Eiche" }) },
-      ]);
-    }
-  });
-
-  // The harm: a finished season's match, whose writes are all refused, drawn with „Überfällig“ beside „Fehlt“, so the
-  // league reads as owed a line-up nobody can enter any more.
-  it("says only what is stored on a finished season's match", async () => {
+  // The harm: a line-up nobody can enter any more drawn as „Fehlt“ and „Überfällig“, or the row leading to a stored one
+  // lost.
+  it("keeps each side's row on a finished season's match, saying only what is stored", async () => {
     const editor = await editorOver({ ...VIEW, saison_status: "past" });
 
     expect(editor.props.aufstellungen.map(({ chip, line }) => ({ chip, line }))).toStrictEqual([

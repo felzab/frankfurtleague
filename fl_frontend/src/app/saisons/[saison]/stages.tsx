@@ -32,9 +32,7 @@ type Saison = {
   stages: FLSaisonStagesResponse;
   /** Empty for a season not yet activated, whose draw is withheld. */
   spieltage: readonly FLSpielplanSpieltag[];
-  /** Empty for a season not yet activated, whose clubs are withheld. */
   teams: readonly FLSaisonTeamEntry[];
-  /** Whether its start has passed, until which the line counts down to it. */
   started: boolean;
 };
 
@@ -45,7 +43,7 @@ const sentence = (words: Copy): Omit<Card, "chip"> => ({ body: <SaisonBody state
 
 /** A paused window says so, since its dates alone would read as open. */
 function bewerbungCard(state: SaisonStage["state"], { id, stages: { bewerbung } }: Saison): Omit<Card, "chip"> {
-  if (state === "done") return sentence(SERVER_COPY.bewerbung.end.passed);
+  if (state === "done") return sentence(SERVER_COPY.bewerbung.end.closed);
   switch (bewerbung?.state) {
     case "running":
       return {
@@ -85,7 +83,6 @@ function teamsCard(saison: Saison): Omit<Card, "chip"> {
 
 type Opening = Extract<ComponentProps<typeof SaisonBody>["state"], { kind: "countdown" }>["opening"];
 
-/** The matchday's first match as the countdown names it; none while no match has a day. */
 function openingOf(spiele: readonly FLSpielJoined[], title: SaisonStage["title"]): Opening {
   const spiel = spiele.toSorted(byAnpfiff)[0];
   if (spiel === undefined || spiel.date === null) return undefined;
@@ -172,7 +169,7 @@ function cardOf({ id, state, title, spieltag }: SaisonStage, saison: Saison): Om
         : sentence(COPY.shared.empty.noneOne(COPY.page.spielplan));
     case "registrierung":
       // A team's link takes late players until the season ends.
-      return sentence(saison.stages.now === null ? SERVER_COPY.registrierung.end.passed : SERVER_COPY.registrierung.linkFromTeam);
+      return sentence(saison.stages.now === null ? SERVER_COPY.registrierung.end.closed : SERVER_COPY.registrierung.linkFromTeam);
     case "gruppenphase":
       return saison.started
         ? sentence(COPY.shared.empty.none(COPY.page.spiele))

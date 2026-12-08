@@ -41,6 +41,7 @@
     "__mocks__/**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
+    "next.config.ts",
     "playwright.config.ts",
     "e2e/**/*.ts"
   ],

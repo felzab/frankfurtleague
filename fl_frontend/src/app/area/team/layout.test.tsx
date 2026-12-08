@@ -77,9 +77,9 @@ beforeEach(() => {
 });
 
 // The layout is handed neither the team nor the season, so a frame that took the person's first team, or every season
-// they hold anywhere, still draws four links, a season button and an account row that read as some team's.
+// they hold anywhere, still draws links, a season button and an account row that read as some team's.
 describe("a team's frame for a person holding two teams", () => {
-  it("leads its four pages to the team and the season of the address, offers that team's seasons alone and names it in the account row", async () => {
+  it("leads its pages to the team and the season of the address, offers that team's seasons alone and names it in the account row", async () => {
     await renderAt(ROUTES.teamKader.path, AHORN, "2026");
 
     expect(hrefsOf(ROUTES.teamOverview.title)).toEqual(new Set([ROUTES.teamOverview.path(AHORN, "2026")]));

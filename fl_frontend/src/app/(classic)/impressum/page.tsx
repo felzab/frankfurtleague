@@ -1,4 +1,4 @@
-import { KONTAKT_LINK, SOURCE_URL, VORSTAND } from "@/core/brand";
+import { VORSTAND, VORSTAND_EMAIL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -10,9 +10,9 @@ const words = SERVER_COPY.legal.legalNotice;
 
 export const metadata = pageMetadata(ROUTES.legalNotice, { description: SERVER_COPY.description.legalNotice });
 
-/** The Impressum § 5 DDG requires, five short sections that need no contents list. */
+/** The Impressum § 18 MStV and § 5 DDG require, four short sections that need no contents list. */
 export default function LegalNoticePage() {
-  const { provider, representation, contact, register, licence } = words;
+  const { provider, representation, contact, register } = words;
   return (
     <ClassicPage width="form">
       <PageHead title={COPY.page.legalNotice} />
@@ -34,10 +34,12 @@ export default function LegalNoticePage() {
           },
           {
             heading: contact.heading,
-            blocks: [{ kind: "paragraph", text: [contact.lead, KONTAKT_LINK] }],
+            blocks: [
+              { kind: "paragraph", text: [contact.lead, { href: `mailto:${VORSTAND_EMAIL}`, label: { record: VORSTAND_EMAIL } }] },
+              { kind: "paragraph", text: [contact.dsa] },
+            ],
           },
           { heading: register.heading, blocks: [{ kind: "paragraph", text: [register.entry] }] },
-          { heading: licence.heading, blocks: [{ kind: "paragraph", text: [licence.lead, { href: SOURCE_URL, label: licence.link }] }] },
         ]}
       />
     </ClassicPage>

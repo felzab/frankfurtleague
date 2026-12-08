@@ -77,7 +77,6 @@ function MailFrame({ title, html }: { title: Words; html: string }) {
   );
 }
 
-/** A mail as its recipient gets it, under the choice of its case where it is sent in more than one. */
 export function MailPreview({ title, html, cases }: { title: Words; html: string; cases?: MailCases }) {
   return (
     <>

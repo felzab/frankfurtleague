@@ -64,6 +64,7 @@ from tests.erasure_corpus import (
     PHONE,
     PUPIL_MOVING_ELSEWHERE_CHANGE_OID,
     PUPIL_OID,
+    REPORTED_LOGO_OID,
     SAISON_ID,
     SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID,
     SCHIEDSRICHTER_OID,
@@ -71,6 +72,7 @@ from tests.erasure_corpus import (
     TEAM_SPIELBESTAETIGUNG_OID,
     THEIR_GRANT_OID,
     THEIR_KADER_ROW_OID,
+    THEIR_PHOTO_OID,
     THEIR_REMARKS,
     THEIR_SPIELBERICHT_OID,
     THEIR_SPIELBESTAETIGUNG_OID,
@@ -101,7 +103,7 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_identity_erasure_test")
 
 # The people beside them, each asserted still present: a step taking anybody else's record with theirs fails.
-BYSTANDER_VALUES = ("Quillhilde", "Bramblewick", "Wraxlington", "kraus.bernd@example.com")
+BYSTANDER_VALUES = ("Quillhilde", "Bramblewick", "Wraxlington", "kraus.bernd@example.com", "rita@example.com")
 # The two of them seated beside the person on both a season row and an application, so each is counted, not only found.
 SEATED_BESIDE_THEM = ("Quillhilde", "Bramblewick")
 
@@ -110,7 +112,15 @@ TO_COME_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00064")
 THEIR_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c5")
 # Every record of their own the erasure removes, each id looked for in the whole database afterwards: a reference left
 # naming one names nobody.
-THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, SCHIEDSRICHTER_OID, PENDING_OID, DECLINED_OID, THEIR_SPIELBESTAETIGUNG_OID)
+THEIR_RECORDS = (
+    PUPIL_OID,
+    THEIR_KADER_ROW_OID,
+    THEIR_PHOTO_OID,
+    SCHIEDSRICHTER_OID,
+    PENDING_OID,
+    DECLINED_OID,
+    THEIR_SPIELBESTAETIGUNG_OID,
+)
 
 
 async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
@@ -228,6 +238,8 @@ class TestNothingOfTheirsIsLeftAnywhere:
             bystanders_before = await copies(database)
             # A person signs in by code alone; the address holding a grant is an administrator's, who touches their passkey.
             response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED) if holding_a_grant else None)
+            # It names the person on purpose, for the holders to take the name off Instagram.
+            await database[Collection.OUTBOX].delete_many({"kind": "withdrawal_notice"})
 
             after, folded_after, ids_after = await scanned(database, *THEIR_VALUES, *BYSTANDER_VALUES)
             bystanders_after = await copies(database)
@@ -336,8 +348,13 @@ class TestTheMail:
 
 
 class TestTheHoldersNotice:
-    async def test_an_own_erasure_of_a_whatsapp_seat_and_a_media_consent_tells_every_holder(self, mongo_replica_set_url: str):
-        """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or the photos shown."""
+    @pytest.mark.parametrize(
+        "unnamed", [(Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID), (Collection.SPIELER, PUPIL_OID)], ids=["spieler", "schiedsrichter"]
+    )
+    async def test_an_own_erasure_of_a_whatsapp_seat_a_name_and_media_tells_every_holder(
+        self, mongo_replica_set_url: str, unnamed: tuple[Collection, ObjectId]
+    ):
+        """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or Instagram."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].update_one(
@@ -345,6 +362,7 @@ class TestTheHoldersNotice:
                 {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
             )
             await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
+            await database[unnamed[0]].update_one({"_id": unnamed[1]}, {"$set": {"einwilligung.scope": "none"}})
             response = await erased_over_http(mongo_replica_set_url)
 
             found = [(row["to"], row["data"]) async for row in database[Collection.OUTBOX].find({"kind": "withdrawal_notice"})]
@@ -358,7 +376,7 @@ class TestTheHoldersNotice:
                     "kind": "withdrawal_notice",
                     "name": f"{FIRST_NAME} {LAST_NAME}",
                     "seat": None,
-                    "withdrawn": ["whatsapp", "media"],
+                    "withdrawn": ["name", "whatsapp", "media"],
                     "erased": True,
                 },
             )
@@ -410,6 +428,7 @@ class TestTheJournal:
         rows = {
             f"{Collection.ADDRESS_CHANGES}/{OTHER_SCHIEDSRICHTER_CHANGE_OID}/email",
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
+            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/reports.1.email",
             f"{Collection.OUTBOX}/{mail_id}/to",
         }
 
@@ -612,6 +631,7 @@ class TestAnAdmissionInsideTheErasure:
                     **wired(admit, database),
                     records=record_collections(database),
                     db=client,
+                    germany_now=NOW,
                 )
 
             # `registrierungen` as the erasure reads it, the admission committing at its first read.

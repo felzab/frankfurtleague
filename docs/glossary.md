@@ -112,8 +112,8 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 **Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
-written from it, only by an administrator in the match editor. Each goal names its pupil; a null
-`spieler_id` is one erased since, or a card's player nobody could name.\
+written from it, only by an administrator in the match editor. A null `spieler_id` is a pupil erased
+since, or a card's player nobody could name.\
 **In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
@@ -224,7 +224,7 @@ newest `Spielbestätigung` row asking them about it.\
 **Is:** `answer.vorschlag`, the date and hour a club's decline proposes instead of the Ansetzung;
 and, as a row's state, what a club still to answer sees while the other club's decline proposes a
 date. The state never means this club proposed anything, and a proposal moves nothing: one the
-league turns down leaves the date standing, which counts as settled, „Termin bleibt“ on screen.\
+league turns down leaves the date settled, „Termin bleibt“ on screen.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungState` and
 `:: FLSpielbestaetigungAppointment`.
 
@@ -425,7 +425,7 @@ losses are worth, those in a shoot-out included. The worths are spelled `points`
 ### `mietpreis` · `default_mietpreis`
 
 **Is:** two fields of a rental price, never one copy: `mietpreis` is what one fixture agreed to pay
-for its venue, on the copy the match embeds, and `default_mietpreis` is the venue's current price,
+for its venue, stored on the match, and `default_mietpreis` is the venue's current price,
 „Mietpreis“ on screen. A change of the venue's price never reaches a fixture.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielortFieldPayload`;
 `fl_backend/app/api/spielorte/schemas.py :: FLSpielort`.\
@@ -467,8 +467,7 @@ drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 ### `Torschützen`
 
 **Is:** the screen word for one season's scorers ranked by their goals, and for the public page
-listing them, whose address segment is `torschuetzen`. A past season's list shrinks as its pupils'
-data is erased, since their goals then name nobody.\
+listing them, whose address segment is `torschuetzen`.\
 **In code:** `fl_frontend/src/core/routes.ts :: ROUTES.torschuetzen`; the count and the ranking are
 `fl_backend/app/api/saisons/torschuetzen.py :: count_tore` and `:: rank_torschuetzen`; the rows are
 drawn by `fl_frontend/src/kit/TorschuetzenTable.tsx :: TorschuetzenTable`.\
@@ -585,6 +584,35 @@ registration or a referee row). The link's second door, on a seat and a referee 
 confirms it by a link.\
 **In code:** `fl_backend/app/api/address_change/services.py :: compose_record`, moved by
 `fl_backend/app/api/address_change/crud.py :: move_the_address_in_session`.
+
+### `Foto` · `photo`
+
+**Is:** a photograph the site stores and shows: a pupil's, or one of a match. Beside match pictures
+the pupil's is the „eigenes Foto“. „Bild“ on screen, `picture` in code, means a Foto or a `Logo`
+alike, and the address `/photos/<id>` serves both.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureRecord`, told apart by
+`:: FLPictureKind`; `fl_frontend/src/core/routes.ts :: ROUTES.photo`.
+
+### `Logo` · `logo`
+
+**Is:** a club's one picture of itself, uploaded by any of its contact seats. It belongs to the
+`Team` and never to a season.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureRecord` of the kind `team`, written
+by `fl_backend/app/api/photos/person_router.py :: put_logo`.
+
+### `Meldung` · `report`
+
+**Is:** a visitor's report of one `Foto` or `Logo`, which an administrator decides. In the code of
+the pictures `report` means this alone and never a `Spielbericht`.\
+**In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureReport`, decided in
+`fl_backend/app/api/photos/reports.py`.
+
+### `Nutzungsbedingungen` · `terms`
+
+**Is:** the terms whoever uploads a photo of themselves or their team's `Logo` accepts, and the
+public page stating them, `/terms`. They are neither the privacy notice nor a consent.\
+**In code:** `fl_frontend/src/core/routes.ts :: ROUTES.terms`; the text
+`fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `legal.terms`.
 
 ### `Fassung` · `wording`
 

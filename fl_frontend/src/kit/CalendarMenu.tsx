@@ -9,8 +9,7 @@ import { appToast } from "./Toast";
 
 const WORDS = COPY.shared.calendar;
 
-/** A club's matches of one season as a calendar subscription, its notice over the two ways to take its `address`. */
-export function CalendarMenu({ saison, address }: { saison: string; address: string }) {
+export function CalendarMenu({ address }: { address: string }) {
   const copy = () => {
     void copyTextToClipboard(address).then((copied) => {
       appToast(copied ? "success" : "danger", copied ? COPY.shared.toast.copied : COPY.shared.failure.unexpected);
@@ -28,7 +27,7 @@ export function CalendarMenu({ saison, address }: { saison: string; address: str
           label={WORDS.trigger}
         />
       }
-      head={{ detail: WORDS.notice(saison) }}
+      head={{ detail: WORDS.notice }}
       groups={[
         [
           // The scheme a calendar app subscribes by, where `https:` would hand the browser the file once.

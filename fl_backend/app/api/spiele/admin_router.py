@@ -25,6 +25,8 @@ from app.core.dependencies import (
     AufstellungenReadCollection,
     DBClient,
     GermanyNow,
+    PicturesReadCollection,
+    SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SaisonTeamsReadCollection,
     SchiedsrichterReadCollection,
@@ -90,12 +92,14 @@ async def get_spiel_admin(
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
     aufstellungen_collection: AufstellungenReadCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
+    pictures_collection: PicturesReadCollection,
     germany_now: GermanyNow,
 ) -> FLSpieleAdminSingleResponse:
     """The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
 
-    Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
-    confirmation rows and line-up counts.
+    Beside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,
+    confirmation rows, line-up counts and pictures, and whom no picture may show.
     """
 
     return await read_spiel_editor(
@@ -109,6 +113,8 @@ async def get_spiel_admin(
         spielbestaetigungen_collection=spielbestaetigungen_collection,
         saison_teams_collection=saison_teams_collection,
         aufstellungen_collection=aufstellungen_collection,
+        saison_spieler_collection=saison_spieler_collection,
+        pictures_collection=pictures_collection,
         now=germany_now,
     )
 

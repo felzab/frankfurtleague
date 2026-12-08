@@ -32,7 +32,6 @@ from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
-from app.shared.einwilligung import find_self_media_refusal
 from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLTokenPayload
@@ -106,11 +105,7 @@ async def post_confirmation(
         # never that the link expired.
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
         refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
-        age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS)
-        # The media switch is judged on the birthdate, which means nothing once refused.
-        refuse_faults(
-            age, None if age else find_self_media_refusal(saved=None, media=answer_data.media, birth_date=answer_data.birth_date, today=today)
-        )
+        refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS))
 
         # The person's own press, on fields the referee editor never saves, so an editor's save read before it still
         # lands; no fixture is written, since the fixture list joins the scope at read time.

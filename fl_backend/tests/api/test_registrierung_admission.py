@@ -35,7 +35,7 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import acts_of
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_KEY
+from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import SPIELER_TEXT_VERSIONS
 from tests.handles import wired
@@ -207,6 +207,7 @@ async def admit(
         **handles,
         records=record_collections(database, spieler_collection=handles["spieler_collection"]),
         db=client,
+        germany_now=NOW,
     )
 
 
@@ -660,6 +661,39 @@ class TestThePersonAnAdmissionNames:
                 "given_before": STORED_GRANT["media"],
             },
         )
+
+    async def test_a_consent_the_registrierung_ends_is_told_to_every_holder_and_takes_the_photo(self, mongo_replica_set_url: str):
+        """Without it nobody learns that a returning player's name and pictures have to leave Instagram."""
+
+        stored_id = ObjectId()
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
+            await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
+            await admit(database, client, await seed(database, registrierung_document()))
+
+            photos = await database[Collection.PICTURES].count_documents({})
+            owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "to": 1, "data": 1}).to_list(length=None)
+
+        notice = {"kind": "withdrawal_notice", "name": "Thessaly Okonkwo-Brandt", "seat": None, "withdrawn": ["name", "media"], "erased": False}
+        assert {mail["to"]: mail["data"] for mail in owed} == {grant["address"]: notice for grant in grants_for_the_suite()}
+        assert photos == 0
+
+    async def test_a_returning_pupil_who_grants_both_again_keeps_the_photo(self, mongo_replica_set_url: str):
+        stored_id = ObjectId()
+        again = documents.own_einwilligung_document(
+            text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", media=True
+        )
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
+            await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
+            await admit(database, client, await seed(database, registrierung_document(einwilligung=again)))
+            einwilligung = (await persons(database))[0]["einwilligung"]
+            photos = await database[Collection.PICTURES].count_documents({})
+
+        assert (photos, einwilligung["confirmed_at"]) == (1, "2026-03-31")
 
     async def test_a_body_naming_anyone_but_the_address_match_is_refused(self, mongo_replica_set_url: str):
         other_id = ObjectId()

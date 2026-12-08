@@ -44,14 +44,12 @@ export default function SchiedsrichterPage() {
         run: createSchiedsrichter,
         rules: boxRulesOf(createSchiedsrichter),
         touch: { holder },
-        children: (
-          <>
-            <SchiedsrichterFields />
-            <MailRow
-              kind="schiedsrichter_confirmation"
-              case="default"
-            />
-          </>
+        children: <SchiedsrichterFields />,
+        mail: (
+          <MailRow
+            kind="schiedsrichter_confirmation"
+            case="default"
+          />
         ),
       }))}
       list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: readSchiedsrichter() }}

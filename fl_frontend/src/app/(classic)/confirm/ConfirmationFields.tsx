@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { COPY } from "@/core/copy/shared";
 import { Checkbox } from "@/kit/Checkbox";
@@ -8,7 +8,6 @@ import { DateField } from "@/kit/DateField";
 import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { RadioGroup } from "@/kit/RadioGroup";
 
-import type { Copy } from "@/core/copy";
 import type { ScopeWording, SwitchWording } from "@/core/einwilligungWordings";
 import type { CalendarDay } from "@/core/format";
 
@@ -18,35 +17,24 @@ type Einwilligung = { name: "scope"; wording: ScopeWording } | { name: "whatsapp
 export function ConfirmationFields({
   einwilligung,
   media,
-  ageCheck,
   earliestBirth,
   latestBirth,
-  mediaLatestBirth,
 }: {
   einwilligung: Einwilligung;
   media: SwitchWording;
-  /** What the date is asked for, said beside the date, since Art. 13 asks the purpose where the data is collected. */
-  ageCheck?: Copy;
   earliestBirth: CalendarDay;
   latestBirth: CalendarDay;
-  mediaLatestBirth: CalendarDay;
 }) {
-  const [birthDate, setBirthDate] = useState<CalendarDay | null>(null);
   const einwilligungLine = useId();
   const mediaLine = useId();
-  // With no date the age is unknown, and a consent offered then is one the write refuses anybody below its floor.
-  const mediaOffered = birthDate !== null && birthDate <= mediaLatestBirth;
 
   return (
     <>
       <DateField
         label={COPY.shared.facts.birthday}
         name="birth_date"
-        {...(ageCheck === undefined ? {} : { description: ageCheck })}
         minValue={earliestBirth}
         maxValue={latestBirth}
-        value={birthDate}
-        onChange={setBirthDate}
       />
       {einwilligung.name === "scope" ? (
         <RadioGroup
@@ -69,19 +57,15 @@ export function ConfirmationFields({
         id={einwilligungLine}
         line={einwilligung.wording.line}
       />
-      {mediaOffered && (
-        <>
-          <Checkbox
-            label={{ record: media.label }}
-            aria-describedby={mediaLine}
-            name="media"
-          />
-          <EinwilligungLine
-            id={mediaLine}
-            line={media.line}
-          />
-        </>
-      )}
+      <Checkbox
+        label={{ record: media.label }}
+        aria-describedby={mediaLine}
+        name="media"
+      />
+      <EinwilligungLine
+        id={mediaLine}
+        line={media.line}
+      />
     </>
   );
 }

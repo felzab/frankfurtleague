@@ -35,9 +35,8 @@ export const answerRegistrierung = action({
   name: "answerRegistrierung",
   input: Answer,
   exempt: "mailedLink",
-  // The age the write judges on its own day, which the boxes bound before the send by the page's day: the birthdate's
-  // range and the media switch's floor, each on its box from the bounds the refusal carries.
-  boxes: ["birth_date", "media"],
+  // The write judges the age on its own day, which may no longer be the day the page was drawn.
+  boxes: ["birth_date"],
   run: async ({ token, birth_date: birthDate, scope, media, text_versions }): Promise<{ ok: true; value: EndState }> => {
     let end: RegistrierungEnd = "confirmed";
     try {

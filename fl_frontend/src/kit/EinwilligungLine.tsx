@@ -11,7 +11,7 @@ const einwilligungLine = tv({ base: "text-sm text-fg-muted" });
  * A muted line that may hold a link, named by `id` in the `aria-describedby` of a control it describes, since a field's
  * own description slot cannot carry the link.
  */
-export function EinwilligungLine({ id, line }: { id?: string; line: Line }) {
+export function EinwilligungLine({ id, line, newTab }: { id?: string; line: Line; newTab?: true }) {
   return (
     <p
       id={id}
@@ -24,6 +24,7 @@ export function EinwilligungLine({ id, line }: { id?: string; line: Line }) {
             <Link
               href={part.href}
               placement="text"
+              newTab={newTab}
               label={{ record: part.label }}
             />
           )}

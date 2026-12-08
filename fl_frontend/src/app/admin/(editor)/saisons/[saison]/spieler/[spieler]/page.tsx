@@ -6,6 +6,8 @@ import { COPY } from "@/core/copy/shared";
 import { SPIELER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { removePicture } from "@/features/reports/removalActs";
+import { RemovalDialog } from "@/features/reports/RemovalDialog";
 import { positionOptions, stufeOptions } from "@/features/spieler/options";
 import { getSpielerSaison } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
@@ -58,7 +60,7 @@ function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
 /** In the words the person chose it in. */
 function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
-    { label: EINWILLIGUNG.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.naming, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
     { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
     { label: WORDS.confirmedOn, value: { record: formatDate(dayOf(einwilligung.confirmed_at)) }, figures: true },
   ];
@@ -87,6 +89,13 @@ export default async function SpielerEditorPage({ params }: Props) {
       saison={saison}
       ended={found.saison_status === "past"}
       person={personFacts(found)}
+      photo={
+        <RemovalDialog
+          kind="spieler"
+          id={found.photo_id}
+          rules={boxRulesOf(removePicture)}
+        />
+      }
       kader={kaderFacts(found)}
       einwilligung={einwilligungFacts(found)}
       rules={boxRulesOf(saveSpieler)}

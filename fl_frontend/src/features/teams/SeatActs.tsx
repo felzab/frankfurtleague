@@ -49,7 +49,6 @@ export function SeatActs<Key>({
   holder: string;
   /** The fresh link's press, `null` while the seat waits on nobody. */
   link: { send: (key: Key) => Promise<ActionAnswer>; seat: Key } | null;
-  /** The mail a newly seated person gets: an application's seat and a team's send their own. */
   mail: "bewerbung_confirmation" | "kontakt_confirmation";
   /** The boxes this record's seat holds beside the person's. */
   children?: ReactNode;
@@ -89,6 +88,12 @@ export function SeatActs<Key>({
         rules={rules}
         carry={carry}
         touch={{ holder }}
+        mail={
+          <MailRow
+            kind={mail}
+            case="default"
+          />
+        }
         open={{ isOpen: isEditing, onOpenChange: setEditing }}
         transition={writing}>
         <TextField
@@ -116,10 +121,6 @@ export function SeatActs<Key>({
           defaultValue={person?.phone}
         />
         {children}
-        <MailRow
-          kind={mail}
-          case="default"
-        />
       </Dialog>
     </SideActs>
   );

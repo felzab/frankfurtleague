@@ -641,7 +641,7 @@ def deadline_of(*, date: str, today: str) -> str:
     return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
-# The league's contract sets both, the first in another clause than `SPIELBESTAETIGUNG_DEADLINE_DAYS`, seven days too.
+# The league's contract sets both; `SPIELBESTAETIGUNG_DEADLINE_DAYS` is another clause's.
 KOSTENBEITRAG_DUE_DAYS: Final = 7
 KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
 

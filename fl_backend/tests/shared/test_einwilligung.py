@@ -25,6 +25,9 @@ from tests.documents import (
 
 STAMP = "2026-02-01"
 
+# What a pupil's name was asked under for the website alone.
+NAME_ON_THE_WEBSITE = "2026-11-name-kader-1"
+
 
 @pytest.mark.parametrize(
     "einwilligung",
@@ -87,7 +90,10 @@ class TestARecordCitesItsKindsWordings:
         choice: FLEinwilligungChoice,
         cited_by: str,
     ):
-        others = labels_of(FLEinwilligungTextVersion) - {labels[choice]}
+        shown = {labels[choice]}
+        if labels is SPIELER_TEXT_VERSIONS and choice == "scope":
+            shown.add(NAME_ON_THE_WEBSITE)
+        others = labels_of(FLEinwilligungTextVersion) - shown
         assert others, "every kind's choice shares its words with no other choice"
         for other in others:
             stored = document()
@@ -95,6 +101,13 @@ class TestARecordCitesItsKindsWordings:
             with pytest.raises(ValidationError) as refused:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
+
+    def test_a_pupils_name_given_for_the_website_alone_still_reads(self):
+        """No migration moves these records, so a label refused here fails the read-back on every one of them."""
+
+        einwilligung = _own({**SPIELER_TEXT_VERSIONS, "scope": NAME_ON_THE_WEBSITE})
+
+        FLSpielerRecord.model_validate(spieler_document(ObjectId(), "Anna", "Muster", einwilligung=einwilligung))
 
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
     @pytest.mark.parametrize("choice", CHOICES)

@@ -8,8 +8,8 @@ import { EINWILLIGUNG_WORDINGS } from "./einwilligungWordings";
 const DIGESTS: Readonly<Record<string, string>> = {
   "2026-12-whatsapp-2": "35c665204dca0491f946ad71546004760251bc583580003fc230e0159e2fbc11",
   "2026-11-media-1": "c662077965205756696bf0abef79e1e02a29400e1868f367daf9da723a6ec2e5",
+  "2026-12-name-2": "77baf0983e4293f1bf9de4ca6bc8626218ced8f89fb12fae0af10d24cd586e1e",
   "2026-11-name-kader-1": "f46c89b901c5590e540102d13526d69f1d50b09f7a80721e610b4b4d7f7803d5",
-  "2026-11-name-spielplan-1": "36ee61a73b1f53c77b1c2300d0002cfc76bde70fd559fd846608cb220aec1968",
 };
 
 // Keys sorted and a link's address left out, so neither a key moved inside an entry nor a moved route changes a digest,

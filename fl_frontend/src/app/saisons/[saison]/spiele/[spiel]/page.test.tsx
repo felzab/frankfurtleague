@@ -33,8 +33,8 @@ const FORFEIT: FLSpielPageResponse = {
     note: null,
     spielort: null,
     schiedsrichter: null,
-    team1: { team_id: "64b000000000000000000003", name: "Birke", shorthand: "BIR", tore: 3 },
-    team2: { team_id: "64b000000000000000000004", name: "Weide", shorthand: "WEI", tore: 0 },
+    team1: { team_id: "64b000000000000000000003", name: "Birke", shorthand: "BIR", logo_id: null, tore: 3 },
+    team2: { team_id: "64b000000000000000000004", name: "Weide", shorthand: "WEI", logo_id: null, tore: 0 },
     team1_quelle: null,
     team2_quelle: null,
   },
@@ -43,6 +43,7 @@ const FORFEIT: FLSpielPageResponse = {
   standings: { team1: null, team2: null },
   aufstellungen: { team1: null, team2: null },
   bericht: { scorers: [], cards: [{ colour: "gelb", minute: "12", side: "team1", spieler: { first_name: "Mia", last_name: "Krause" } }] },
+  photo_ids: [],
 };
 
 const backend = serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));

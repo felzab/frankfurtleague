@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import GivingCriteria, find_own_entry_refusal, press_own_einwilligung
+from app.api.account.services import find_own_entry_refusal, press_own_einwilligung
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
@@ -18,7 +18,6 @@ from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
 from app.core.dependencies import (
     DBClient,
-    GermanDay,
     GermanyNow,
     SchiedsrichterCollection,
     SnapshotSession,
@@ -47,7 +46,6 @@ async def patch_einwilligung(
     schiedsrichter_collection: SchiedsrichterCollection,
     records: SubjectLookup,
     db: DBClient,
-    today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
     """Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.
@@ -63,10 +61,10 @@ async def patch_einwilligung(
         kind=Collection.SCHIEDSRICHTER,
         collection=schiedsrichter_collection,
         own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
-        projection={"kontakt.email": 1, "birth_date": 1, EINWILLIGUNG_FIELD: 1},
+        projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),
-        giving=GivingCriteria(may_give=may_give, today=today),
+        may_give=may_give,
         # Past the record's `version`: the consent is no field the editor saves, and the press's read, in its
         # transaction, is what a second press is judged on.
         write=patch_past_the_version_in_db,

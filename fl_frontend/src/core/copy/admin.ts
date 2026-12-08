@@ -41,7 +41,9 @@ const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
-const NAME_ON_SITE = "Name auf der Website";
+const PHOTO_REMOVED = "Foto entfernt";
+const LOGO_REMOVED = "Logo entfernt";
+const NAMING = "Namensnennung";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
@@ -72,8 +74,6 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting for the season's start, in the lock line's own words. */
   untilStart: `Gesperrt ${LOCK.untilStart}`,
-  /** „2 von 3“, a figure under its column's or its fact's name. */
-  seatsOf: (confirmed: number, seats: number) => `${formatNumber(confirmed)} von ${formatNumber(seats)}`,
   /** A seat's or a link's chip where its last mail met trouble. */
   delivery: {
     delayed: "Noch nicht zugestellt",
@@ -222,6 +222,8 @@ export const ADMIN_COPY = catalogue({
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
     voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
+    photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
+    withoutEinwilligung: "Ohne Einwilligung",
   },
 
   bewerbung: {
@@ -253,7 +255,6 @@ export const ADMIN_COPY = catalogue({
     gruppeFull: "Voll",
     /** A club of the league with no row in the season shown. */
     outside: "Nicht eingetragen",
-    /** Why an entry is locked: no club is left to enter. */
     allEntered: "Alle Teams eingetragen",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
@@ -276,7 +277,7 @@ export const ADMIN_COPY = catalogue({
 
   /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
   einwilligung: {
-    nameOnSite: NAME_ON_SITE,
+    naming: NAMING,
     whatsapp: WHATSAPP,
     media: MEDIA,
     yes: "Ja",
@@ -317,12 +318,17 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
-    /** The clubs whose contact seat the address holds. */
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
     liftConsequence: "Die Adresse kann sich wieder anmelden.",
+  },
+
+  report: {
+    object: "Meldung",
+    /** How many photos of one person the administration removed, as far back as the Protokoll reaches. */
+    removedCount: "Entfernte Fotos",
   },
 
   erasure: {
@@ -340,7 +346,7 @@ export const ADMIN_COPY = catalogue({
 
   withdrawal: {
     object: "Widerruf",
-    choice: { name: NAME_ON_SITE, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
+    choice: { name: NAMING, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
     ended: (kinds: readonly Copy[]) => formatList(kinds),
     /** What no press of the administration undoes: no administrative write grants a consent. */
     consequence: "Nur die Person kann wieder einwilligen.",
@@ -379,6 +385,7 @@ export const ADMIN_COPY = catalogue({
       "retention.kontakte": KONTAKTPERSONEN,
       "retention.spielbestaetigungen": CONFIRMATIONS,
       "retention.spielberichte": "Spielberichte",
+      "retention.spiel_photos": COPY.shared.photos,
       "retention.registrierungen": REGISTRIERUNGEN,
       "retention.schiedsrichter": SCHIEDSRICHTER,
       "retention.spieler": SPIELER,
@@ -396,6 +403,8 @@ export const ADMIN_COPY = catalogue({
       "spieltag.changed": "Spieltag geändert",
       "spiel.changed": "Spiel geändert",
       "spiel.ergebnis_changed": "Ergebnis geändert",
+      "spiel.photo_added": "Foto hochgeladen",
+      "spiel.photo_removed": PHOTO_REMOVED,
       "spielbestaetigung.entered": "Zusage eingetragen",
       "spielbestaetigung.vorschlag_discarded": "Vorschlag verworfen",
       "spielbestaetigung.vorschlag_adopted": "Vorschlag übernommen",
@@ -405,6 +414,8 @@ export const ADMIN_COPY = catalogue({
       "team.created": "Team angelegt",
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
+      "team.logo_changed": "Logo geändert",
+      "team.logo_removed": LOGO_REMOVED,
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
@@ -420,6 +431,7 @@ export const ADMIN_COPY = catalogue({
       "bewerbung.seat_objected": ENTRY_OBJECTED,
       "bewerbung.seat_einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "spieler.changed": "Spieler geändert",
+      "spieler.photo_removed": PHOTO_REMOVED,
       "spieler.deregistered": "Spieler ausgetragen",
       "spieler.reactivated": "Spieler reaktiviert",
       "spieler.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
@@ -446,6 +458,9 @@ export const ADMIN_COPY = catalogue({
       "grant.address_switched": "Adresse gewechselt",
       "ban.added": "Sperre eingetragen",
       "ban.removed": "Sperre entfernt",
+      "report.photo_removed": PHOTO_REMOVED,
+      "report.logo_removed": LOGO_REMOVED,
+      "report.declined": "Meldung abgelehnt",
       "address_change.started": ADDRESS_CHANGE_STARTED,
       "address_change.discarded": "Adressänderung verworfen",
       "erasure.on_request": "Löschung auf Anfrage",
@@ -454,6 +469,7 @@ export const ADMIN_COPY = catalogue({
       "retention.kontakte": DELETED_BY_PASS,
       "retention.spielbestaetigungen": DELETED_BY_PASS,
       "retention.spielberichte": DELETED_BY_PASS,
+      "retention.spiel_photos": DELETED_BY_PASS,
       "retention.registrierungen": DELETED_BY_PASS,
       "retention.schiedsrichter": DELETED_BY_PASS,
       "retention.spieler": DELETED_BY_PASS,

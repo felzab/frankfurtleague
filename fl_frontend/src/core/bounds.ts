@@ -1,20 +1,13 @@
 import type {
   FLActionLogRetentionYears,
-  FLAddressChangeRetentionDays,
   FLBanDurationSaisons,
   FLConfirmationDeadlineDays,
-  FLDeliveryDeadlineDays,
   FLMailboxAnchorRetentionHours,
-  FLMediaMinAgeYears,
   FLOutboxRetentionDays,
   FLSchiedsrichterMinAgeYears,
 } from "./generated/client/types";
 
-/**
- * The age from which a person may switch the media consent on, pupils, referees and contact seats alike, held by
- * `satisfies` to the backend's published bound, as every bound here is, so the backend moving one fails the type check.
- */
-export const MEDIA_MIN_AGE = 18 satisfies FLMediaMinAgeYears;
+// Each bound is held by `satisfies` to the backend's published one, so the backend moving one fails the type check.
 
 /**
  * The days every confirmation link answers, an application's seat, a registration and a referee's entry alike, and the
@@ -33,14 +26,8 @@ export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;
 /** How long the Protokoll keeps a row. */
 export const ACTION_LOG_RETENTION_YEARS = 1 satisfies FLActionLogRetentionYears;
 
-/** How long an ended address change's record stands. */
-export const ADDRESS_CHANGE_RETENTION_DAYS = 30 satisfies FLAddressChangeRetentionDays;
-
 /** How long a mailbox's pseudonymised document outlives the last press naming it. */
 export const MAILBOX_ANCHOR_RETENTION_HOURS = 1 satisfies FLMailboxAnchorRetentionHours;
-
-/** How long a mail stays queued unsent before it is given up. */
-export const DELIVERY_DEADLINE_DAYS = 2 satisfies FLDeliveryDeadlineDays;
 
 /** How long a sent or given-up mail's row stands. */
 export const OUTBOX_RETENTION_DAYS = 30 satisfies FLOutboxRetentionDays;

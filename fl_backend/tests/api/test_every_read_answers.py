@@ -53,9 +53,10 @@ OTHER_SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f607f00014")
 SPIELORT = ObjectId("6890a1b2c3d4e5f607f00021")
 BEWERBUNG = ObjectId("6890a1b2c3d4e5f607f00031")
 REGISTRIERUNG = ObjectId("6890a1b2c3d4e5f607f00041")
+REPORTED_PHOTO = ObjectId("6890a1b2c3d4e5f607f00052")
 
 CONSENTED_SCHIEDSRICHTER = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-01-10")
-CONSENTED_SPIELER = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2126-01-10")
+CONSENTED_SPIELER = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2126-01-10", media=True)
 
 
 def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -229,6 +230,13 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
             documents.spielbestaetigung_document(featured, party={"kind": "schiedsrichter", "schiedsrichter_id": PERSON_SCHIEDSRICHTER}),
         ]
     )
+    await database[Collection.PICTURES].insert_many(
+        [
+            documents.picture_document("team", own_team),
+            documents.picture_document("spieler", PERSON_SPIELER, _id=REPORTED_PHOTO, reports=[documents.report_document()]),
+            documents.picture_document("spiel", featured["_id"], saison_id=SAISON, reports=[documents.report_document()]),
+        ]
+    )
     if phase.reported:
         await database[Collection.SPIELBERICHTE].insert_many([documents.spielbericht_document(spiel) for spiel in phase.reported])
     await database[Collection.REGISTRIERUNGEN].insert_one(
@@ -274,6 +282,7 @@ def _path_values(phase: Phase) -> dict[str, str]:
         "spielort_id": str(SPIELORT),
         "spieltag_id": str(phase.featured["spieltag_id"]),
         "bewerbung_id": str(BEWERBUNG),
+        "photo_id": str(REPORTED_PHOTO),
     }
 
 

@@ -36,9 +36,7 @@ REPETITION_AFTER: Final = timedelta(minutes=1)
 
 # How old a mail other than a sign-in's may grow unsent before it is given up, past one reset of the provider's daily
 # quota so a busy day delays a mail rather than losing it.
-type FLDeliveryDeadlineDays = Literal[2]
-DELIVERY_DEADLINE_DAYS: Final[FLDeliveryDeadlineDays] = 2
-DELIVERY_DEADLINE: Final = timedelta(days=DELIVERY_DEADLINE_DAYS)
+DELIVERY_DEADLINE: Final = timedelta(days=2)
 
 # A finished row's retention, matching the provider's own, so the delivery state lives as long as the message it is about.
 # Published, since the privacy notice states it.

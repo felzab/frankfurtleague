@@ -104,7 +104,6 @@ from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
-from app.shared.einwilligung import find_self_media_refusal
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
@@ -465,11 +464,7 @@ async def post_confirmation(
             # Every link on a closed row meets this here, whether minted before it closed, beside its
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
-            age = find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats))
-            # The media switch is judged on the birthdate, which means nothing once refused.
-            refuse_faults(
-                age, None if age else find_self_media_refusal(saved=None, media=answer_data.media, birth_date=birth_date, today=today)
-            )
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
 
             # The person's own press, judged on the read above: an administrator's save read before it still lands, and
             # the seat write keeps a kept seat's record from its own in-session read.
@@ -553,11 +548,7 @@ async def post_confirmation(
 
             # Over both seats, so a Trainer who also sits in one of the other two is judged as the
             # person they are rather than as the link they pressed.
-            age = find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats))
-            # The media switch is judged on the birthdate, which means nothing once refused.
-            refuse_faults(
-                age, None if age else find_self_media_refusal(saved=None, media=answer_data.media, birth_date=birth_date, today=today)
-            )
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
 
             # Past the count, as on the season row: a decision read before the press still lands.
             await patch_past_the_version_in_db(

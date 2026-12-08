@@ -1,6 +1,5 @@
 import "server-only";
 
-import { CONFIRMATION_DEADLINE_DAYS } from "../bounds";
 import { ACCOUNT_COPY } from "../copy/account";
 import { COPY } from "../copy/shared";
 import { dayOf, formatDateLong } from "../format";
@@ -71,7 +70,7 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
     audience: "notice",
     subjectLine: WORDS.absage.subject(saison_id),
     origin,
-    paragraphs: [[WORDS.absage.lead(team, saison_id), WORDS.absage.decision, WORDS.absage.deletion(CONFIRMATION_DEADLINE_DAYS)]],
+    paragraphs: [[WORDS.absage.lead(team, saison_id), WORDS.absage.decision]],
     block: {
       title: COPY.shared.saisonName(saison_id),
       facts: [
@@ -103,10 +102,7 @@ export function buildBewerbungReminderEmail({ saison_id, seats, deadline }: FLBe
     audience: "firstContact",
     subjectLine: WORDS.reminder.subject(saison_id),
     origin,
-    paragraphs: [
-      [openingOf(saison_id, seats), WORDS.reminder.missing, SERVER_COPY.entryConfirmation.confirmOrOppose],
-      [deadlineSentence(deadline)],
-    ],
+    paragraphs: [[openingOf(saison_id, seats), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(deadline)]],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
@@ -128,7 +124,7 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
     audience: "notice",
     subjectLine: WORDS.erasure.subject(saison_id),
     origin,
-    paragraphs: [[SERVER_COPY.mail.deletion.bewerbung.lead(saison_id), SERVER_COPY.mail.deletion.bewerbung.deleted]],
+    paragraphs: [[SERVER_COPY.mail.deletion.bewerbung.lead(saison_id)]],
     button: toBewerbung(origin, saison_id),
   };
 }
@@ -143,7 +139,7 @@ export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadl
     subjectLine: WORDS.objection.subject(saison_id),
     origin,
     paragraphs: [
-      [WORDS.objection.lead(COPY.team.seatsHeld(declined)), WORDS.objection.removed],
+      [WORDS.objection.lead(COPY.team.seatsHeld(declined))],
       [WORDS.objection.replace, WORDS.objection.until(formatDateLong(dayOf(deadline)))],
     ],
     block: { title: COPY.shared.saisonName(saison_id), facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },

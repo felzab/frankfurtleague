@@ -708,6 +708,8 @@ const DESIGN_BANS = [
         "src/kit/Dialog.tsx",
         "src/kit/MailedPage.tsx",
         "src/kit/OneShot.tsx",
+        "src/kit/PictureBox.tsx",
+        "src/kit/PictureGrid.tsx",
         "src/kit/QuestionForm.tsx",
         "src/kit/Section.tsx",
         "src/kit/SectionAct.tsx",
@@ -782,14 +784,14 @@ const DESIGN_BANS = [
     [
       ["Dialog"],
       "Dialog",
-      ["src/kit/Dialog.tsx", "src/kit/ConfirmDialog.tsx", "src/kit/Sheet.tsx", "src/kit/HelpPopover.tsx"],
-      "A dialog is the kit's `Dialog`, `Sheet`, `ConfirmDialog` or a pop-up's own (`HelpPopover`).",
+      ["src/kit/Dialog.tsx", "src/kit/ConfirmDialog.tsx", "src/kit/Sheet.tsx", "src/kit/HelpPopover.tsx", "src/kit/PictureViewer.tsx"],
+      "A dialog is the kit's `Dialog`, `Sheet`, `ConfirmDialog`, `PictureViewer` or a pop-up's own (`HelpPopover`).",
     ],
     [
       ["Modal", "ModalOverlay"],
       "Modal",
       ["src/kit/DialogOverlay.tsx", "src/kit/ConfirmDialog.tsx", "src/kit/Sheet.tsx"],
-      "The overlay is `DialogOverlay`'s, which `Dialog` and `ConfirmDialog` stand in, and `Sheet`'s alone.",
+      "The overlay is `DialogOverlay`'s, which `Dialog`, `ConfirmDialog` and `PictureViewer` stand in, and `Sheet`'s alone.",
     ],
     [
       ["Form"],
@@ -843,6 +845,7 @@ const DESIGN_BANS = [
         "src/kit/SpielRow.tsx",
         "src/kit/StageFold.tsx",
         "src/kit/Facts.tsx",
+        "src/kit/PictureGrid.tsx",
         "src/kit/RailFrame.tsx",
         "src/kit/TileGrid.tsx",
         "src/kit/StatTiles.tsx",
@@ -1241,7 +1244,7 @@ const eslintConfig = defineConfig([
       // No `--cache` in `scripts.lint`: eslint caches a file by its own content, which a type changed in another file
       // never moves.
       parserOptions: {
-        // A root config file no module imports stands outside `tsconfig.json`, which the parser's default project is for.
+        // These root config files stand outside `tsconfig.json`'s `include`, which the parser's default project is for.
         projectService: { allowDefaultProject: ["orval.config.ts", "vitest.config.mts"] },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -1287,8 +1290,8 @@ const eslintConfig = defineConfig([
   // Bans rather than test sweeps: a comment naming a spelling is no literal, so prose never trips one.
   ...BAN_BLOCKS,
 
-  // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; a kept route answers
-  // a page's script, a service or a calendar app, or sends a GET on with one redirect.
+  // The one write path is a server action, whose builder runs its lane's guard; a kept route answers what no server
+  // action can.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
@@ -1304,6 +1307,7 @@ const eslintConfig = defineConfig([
             "src/app/(classic)/signin/continue/route.ts",
             "src/app/area/(person)/(landing)/route.ts",
             "src/app/calendar/[saison]/[team]/route.ts",
+            "src/app/photos/[id]/route.ts",
             "src/app/saisons/route.ts",
             "src/app/saisons/ko-runde/route.ts",
             "src/app/saisons/search/route.ts",

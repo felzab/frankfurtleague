@@ -108,6 +108,7 @@ from app.core.dependencies import (
     InvitationsCollection,
     InvitationsReadCollection,
     OutboxCollection,
+    PicturesCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonsReadCollection,
@@ -892,9 +893,10 @@ async def delete_spielplan(
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spielberichte_collection: SpielberichteCollection,
     aufstellungen_collection: AufstellungenCollection,
+    pictures_collection: PicturesCollection,
     db: DBClient,
 ) -> None:
-    """Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.
+    """Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
 
     Undoing the draw reopens the shape rules to an edit and the groups to an entry.
     """
@@ -918,11 +920,11 @@ async def delete_spielplan(
             )
         )
 
-        # Fixtures first, the reverse of the draw's write order. Confirmations, reports and line-ups go first of
-        # all, each naming the fixture it is about.
+        # All that names a fixture before the fixtures, and those before their matchdays, the reverse of the draw.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
         await remove_the_saisons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
+        await delete_many_from_db(collection=pictures_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)
 

@@ -37,7 +37,7 @@ export function MailRow({
       look="quiet"
       newTab
       leadingIcon="email"
-      label={COPY.shared.mail.show}
+      label={COPY.shared.preview}
     />
   );
   return (

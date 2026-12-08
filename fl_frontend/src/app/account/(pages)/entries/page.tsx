@@ -1,4 +1,3 @@
-import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
@@ -49,8 +48,6 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], saison: Fact | null,
   ]);
 }
 
-const mediaFrom = (offered: boolean): Copy | null => (offered ? null : COPY.shared.mediaFrom(MEDIA_MIN_AGE));
-
 type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
 
 function saved(
@@ -84,7 +81,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             scope: spieler.einwilligung.scope,
             media: spieler.einwilligung.media,
             givable: true,
-            mediaFrom: mediaFrom(spieler.media_offered),
+            photo: spieler.photo_id,
           },
         ];
   const refereed = schiedsrichter.map((row): Entry => ({
@@ -103,7 +100,6 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     scope: row.einwilligung.scope,
     media: row.einwilligung.media,
     givable: row.givable,
-    mediaFrom: mediaFrom(row.media_offered),
   }));
   const registered = registrierungen.map((row): Entry => ({
     id: `registrierung-${row.registrierung_id}`,
@@ -125,7 +121,6 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: row.media,
     // Withdraw-only: a grant on a pending registration waits on its team's admission.
     givable: false,
-    mediaFrom: null,
   }));
   const seated = seats.map((seat): Entry => ({
     id: `seat-${seat.team_id}-${seat.saison_id}`,
@@ -137,7 +132,6 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     scope: seat.scope,
     media: seat.media,
     givable: seat.givable,
-    mediaFrom: mediaFrom(seat.media_offered),
   }));
   const applied = bewerbungen.map((bewerbung): Entry => ({
     id: `bewerbung-${bewerbung.bewerbung_id}`,
@@ -151,7 +145,6 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: bewerbung.media,
     // Withdraw-only: a grant on a pending application is its confirmation page's alone.
     givable: false,
-    mediaFrom: null,
   }));
   return [...pupil, ...registered, ...refereed, ...seated, ...applied];
 }

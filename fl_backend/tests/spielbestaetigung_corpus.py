@@ -174,7 +174,6 @@ class Request:
     recipients: list[Recipient]
     # The team's half of the rent and of the referee's fee, and the day both are due.
     kostenbeitrag: tuple[float, float | None, str]
-    # Whether an earlier request asked the club about the fixture.
     asked_again: bool
     # The slot a move left, as the request telling of it names it: its two clubs, its day and its hour.
     moved_from: Mapping[str, Any] | None = None

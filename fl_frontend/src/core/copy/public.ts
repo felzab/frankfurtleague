@@ -38,6 +38,11 @@ export const PUBLIC_COPY = catalogue({
     notice: (link: TextLink) => ["Du bestätigst deine Registrierung per E-Mail, mehr unter ", link, "."] as const,
   },
 
+  report: {
+    addressDescription: "Für unsere Antwort",
+    goodFaith: (link: TextLink) => ["Meine Angaben sind nach bestem Wissen richtig und vollständig. Mehr unter ", link, "."] as const,
+  },
+
   signIn: {
     sendCode: "Code senden",
     or: "oder",

@@ -226,7 +226,9 @@ def finale_spiel(
 
     def joined(name: str, tore: int | None) -> FLSpielTeamFieldJoinedInternal:
         austritt = None if left is None or name not in left else FLAustritt(type="disqualifikation", reason="Ausgeschlossen", date=left[name])
-        return FLSpielTeamFieldJoinedInternal(team_id=ObjectId(), name=name, shorthand=name[:3].upper(), tore=tore, austritt=austritt)
+        return FLSpielTeamFieldJoinedInternal(
+            team_id=ObjectId(), name=name, shorthand=name[:3].upper(), tore=tore, logo_id=None, austritt=austritt
+        )
 
     return FLSpielJoinedInternal.model_construct(
         date=SPIEL_DAY,

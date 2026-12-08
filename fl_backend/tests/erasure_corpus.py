@@ -23,7 +23,9 @@ from tests.documents import (
     kontaktperson_document,
     new_schule_document,
     own_einwilligung_document,
+    picture_document,
     registrierung_document,
+    report_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -72,6 +74,9 @@ HOME_TEAM_OID = ObjectId("6890a1b2c3d4e5f607b00001")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607b00002")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00011")
 THEIR_KADER_ROW_OID = ObjectId("6890a1b2c3d4e5f607b00013")
+THEIR_PHOTO_OID = ObjectId("6890a1b2c3d4e5f607b00014")
+# A logo they reported, leaving their address.
+REPORTED_LOGO_OID = ObjectId("6890a1b2c3d4e5f607b00015")
 OTHER_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00012")
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00021")
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00022")
@@ -266,6 +271,17 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
         [
             saison_spieler_document(PUPIL_OID, SAISON_ID, HOME_TEAM_OID, _id=THEIR_KADER_ROW_OID, nummer="7"),
             saison_spieler_document(OTHER_PUPIL_OID, SAISON_ID, HOME_TEAM_OID, nummer="8"),
+        ]
+    )
+    await database[Collection.PICTURES].insert_many(
+        [
+            picture_document("spieler", PUPIL_OID, _id=THEIR_PHOTO_OID),
+            picture_document(
+                "team",
+                OTHER_TEAM_OID,
+                _id=REPORTED_LOGO_OID,
+                reports=[report_document(email="rita@example.com"), report_document(email=IDENTIFIER)],
+            ),
         ]
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(

@@ -18,9 +18,8 @@ export type RouteEntry = {
   readonly title: Copy | ((...names: never) => Copy) | null;
   readonly crawl: Crawl;
   /**
-   * The page this one belongs to where its address lies under another's, which the frame leads back to and marks:
-   * `entry` is its row, taking this page's dynamic segments in order, `pattern` this page's folder path, and
-   * `back: false` a page whose entry is marked alone, with no way back in the phone's band.
+   * The page this one belongs to, which the frame marks and leads back to: `entry` its row, taking this page's dynamic
+   * segments in order, `pattern` this page's folder path, and `back: false` where it is marked alone.
    */
   readonly place?: { readonly entry: string; readonly pattern: `/${string}`; readonly back?: false };
 };
@@ -42,8 +41,8 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, or the planned one while none is active, for a link that cannot know which: a route
-   * handler sending the request on to that season's Übersicht.
+   * The season the site is on, for a link that cannot know which: a route handler sending the request on to that
+   * season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
   // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
@@ -53,7 +52,6 @@ export const ROUTES = {
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
-  /** The season's Übersicht: its stages from the application to the final. */
   saison: {
     path: (saison: string) => `/saisons/${saison}` as const,
     title: COPY.shared.overview,
@@ -109,11 +107,14 @@ export const ROUTES = {
     title: null,
     crawl: "noindex",
   },
+  /** Kept from every crawler, since most pictures show a pupil. */
+  photo: { path: (photo: string) => `/photos/${photo}` as const, title: null, crawl: "disallow" },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },
   sponsors: { path: () => "/sponsors" as const, title: COPY.page.sponsors, crawl: "index" },
   legalNotice: { path: () => "/impressum" as const, title: COPY.page.legalNotice, crawl: "index" },
   privacyNotice: { path: () => "/datenschutz" as const, title: COPY.page.privacyNotice, crawl: "index" },
+  terms: { path: () => "/terms" as const, title: COPY.page.terms, crawl: "index" },
   /** The site's pages for a person; `/sitemap.xml` is the crawler's list. */
   sitemap: { path: () => "/sitemap" as const, title: COPY.page.sitemap, crawl: "index" },
   /**
@@ -263,6 +264,12 @@ export const ROUTES = {
     title: COPY.page.registrierungen,
     crawl: "disallow",
   },
+  /** The club's one logo, whichever season its address names. */
+  teamLogo: {
+    path: (team: string, saison: string) => `/area/team/${team}/${saison}/logo` as const,
+    title: COPY.shared.logo,
+    crawl: "disallow",
+  },
 
   /**
    * The administration's root, which a link uses where it cannot know the season: it draws the Übersicht of the season
@@ -386,6 +393,14 @@ export const ROUTES = {
     title: COPY.page.adminBanList,
     crawl: "disallow",
   },
+  adminReports: { path: () => "/admin/reports" as const, title: COPY.page.adminReports, crawl: "disallow" },
+  /** One picture's open reports, by the picture's id. */
+  adminReport: {
+    path: (photo: string) => `/admin/reports/${photo}` as const,
+    title: null,
+    crawl: "disallow",
+    place: { entry: "adminReports", pattern: "/admin/reports/[report]" },
+  },
   adminErasures: {
     path: () => "/admin/erasures" as const,
     title: COPY.page.adminErasures,
@@ -403,7 +418,6 @@ export const ROUTES = {
   },
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
   adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
-  /** One kind of mail the site sends, named by the kind. */
   adminMail: {
     path: (kind: string) => `/admin/mails/${kind}` as const,
     title: null,
@@ -449,7 +463,7 @@ export const LIGA_PAGES = ["about", "contact", "sponsors"] as const satisfies Re
  * Opened rarely, the legal pages are prefetched by no link that stands on every page: a prefetch would load each one's
  * shell on every view, and a press on one waits a server round trip instead.
  */
-export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+export const LEGAL_PAGES = ["legalNotice", "privacyNotice", "terms"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**
  * The landing's section on how a school joins the league, its fragment on `ROUTES.home`. No page links to it: the
@@ -457,7 +471,7 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies R
  */
 export const JOIN_SECTION = "bewerbung";
 
-/** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
+/** The questions' fragment on `ROUTES.about`. */
 export const QUESTIONS_SECTION = "questions";
 
 /**

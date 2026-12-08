@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import Field
 
+from app.api.account.services import name_of
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
@@ -24,6 +25,7 @@ from app.api.spielbestaetigungen.services import (
     due_by_of,
     find_enter_refusal,
     holds_an_open_vorschlag,
+    joined_decision_of,
     lapsed_on,
     reason_of,
     state_of,
@@ -48,10 +50,11 @@ from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, VERSION_FIELD, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
-from app.shared.einwilligung import is_confirmed
+from app.shared.einwilligung import is_confirmed, seat_is_confirmed
+from app.shared.einwilligung_evidence import is_given
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.literals import SIDES, FLSaisonStatus, FLSpielSide
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLSaisonStatus, FLSpielSide
 from app.shared.schemas.responses import BaseReadModel
 
 
@@ -117,10 +120,10 @@ class FLSpielEditorAufstellungen(BaseReadModel):
 
 
 class FLSpielEditorAufstellungMarks(BaseReadModel):
-    """Each side's line-up marks, off the clock alone.
+    """Each side's line-up marks, whatever the season's status.
 
-    Null for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,
-    which a page reads off its `sonderereignis`.
+    Null for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or
+    called off, or one fielding a club out by its day.
     """
 
     team1: FLAufstellungMarks | None
@@ -182,6 +185,10 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     spielbestaetigungen: list[FLSpielbestaetigungEditorRow]
     aufstellungen: FLSpielEditorAufstellungen
     aufstellung_marks: FLSpielEditorAufstellungMarks
+    # In upload order.
+    photo_ids: list[CustomObjectId]
+    # The names of the match's people without the media consent, whom no picture may show, each name once.
+    without_einwilligung: list[str]
 
 
 async def _junctions_of(
@@ -306,7 +313,7 @@ async def _spielbericht_of(
 
 
 async def _aufstellungen_of(
-    *, spiel: FLSpielJoinedAdmin, aufstellungen_collection: ReadCollection, now: datetime
+    *, spiel: FLSpielJoinedAdmin, spiel_raw: Mapping[str, Any], aufstellungen_collection: ReadCollection, now: datetime
 ) -> tuple[FLSpielEditorAufstellungen, FLSpielEditorAufstellungMarks]:
     """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side."""
 
@@ -318,6 +325,7 @@ async def _aufstellungen_of(
         projection=["team_id", "spieler.starts"],
     )
     stored_by_team: dict[Any, Mapping[str, Any]] = {row["team_id"]: row for row in stored_raw}
+    owes_none = joined_decision_of(spiel_raw) is not None
 
     def summary_of(side: FLSpielSide) -> FLAufstellungSummary | None:
         saved = None if side not in fielded else stored_by_team.get(fielded[side])
@@ -327,7 +335,7 @@ async def _aufstellungen_of(
         return FLAufstellungSummary(count=len(entries), starters=sum(entry["starts"] for entry in entries))
 
     def marks_of(side: FLSpielSide) -> FLAufstellungMarks | None:
-        if side not in fielded:
+        if owes_none or side not in fielded:
             return None
         stored = aufstellung_stands(stored_by_team.get(fielded[side]))
         return aufstellung_marks(date=spiel.date, time=spiel.time, stored=stored, now=now)
@@ -336,6 +344,52 @@ async def _aufstellungen_of(
         FLSpielEditorAufstellungen(team1=summary_of("team1"), team2=summary_of("team2")),
         FLSpielEditorAufstellungMarks(team1=marks_of("team1"), team2=marks_of("team2")),
     )
+
+
+async def _photo_ids_of(*, spiel_id: CustomObjectId, pictures_collection: ReadCollection) -> list[CustomObjectId]:
+    rows = await pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id}, projection=["_id"])
+
+    # Sorted here, so the database sorts no picture's bytes.
+    return sorted(row["_id"] for row in rows)
+
+
+async def _without_einwilligung(
+    *,
+    spiel: FLSpielJoinedAdmin,
+    saison_spieler_collection: ReadCollection,
+    spieler_collection: ReadCollection,
+    saison_teams_collection: ReadCollection,
+    schiedsrichter_collection: ReadCollection,
+) -> list[str]:
+    """Both squads with the players taken out, both clubs' confirmed seats and the referee, each named where no media consent stands."""
+
+    of_the_teams = {
+        "saison_id": spiel.saison_id,
+        "team_id": {"$in": [field.team_id for side in SIDES if (field := getattr(spiel, side)) is not None]},
+    }
+    # Anything but a stored yes withholds, a record its person never confirmed included.
+    withheld = {"einwilligung.media": {"$ne": True}}
+    kader, junctions, schiedsrichter = await concurrently(
+        pull_whole_from_db(collection=saison_spieler_collection, db_filter=of_the_teams, projection=["spieler_id"]),
+        pull_whole_from_db(collection=saison_teams_collection, db_filter=of_the_teams, projection=["kontakte"]),
+        pull_whole_from_db(
+            collection=schiedsrichter_collection,
+            db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
+            projection=["name"],
+        ),
+    )
+    spieler = await pull_whole_from_db(
+        collection=spieler_collection,
+        db_filter={"_id": {"$in": [row["spieler_id"] for row in kader]}, **withheld},
+        sort_by=[("first_name", 1), ("last_name", 1)],
+        projection=["first_name", "last_name"],
+        collation=GERMAN_COLLATION,
+    )
+    seated = [(junction["kontakte"] or {}).get(seat) for junction in junctions for seat in KONTAKT_SEATS]
+    kontakte = [person for person in seated if seat_is_confirmed(person) and not is_given("media", person["einwilligung"].get("media"))]
+
+    # Once each, since one person may hold two seats or play and hold one.
+    return list(dict.fromkeys([*map(name_of, [*spieler, *kontakte]), *(row["name"] for row in schiedsrichter)]))
 
 
 async def read_spiel_editor(
@@ -350,6 +404,8 @@ async def read_spiel_editor(
     spielbestaetigungen_collection: ReadCollection,
     saison_teams_collection: ReadCollection,
     aufstellungen_collection: ReadCollection,
+    saison_spieler_collection: ReadCollection,
+    pictures_collection: ReadCollection,
     now: datetime,
 ) -> FLSpieleAdminSingleResponse:
     """Everything the match editor shows, the fixture first: `document_not_found` for an id no fixture holds."""
@@ -365,7 +421,16 @@ async def read_spiel_editor(
     booked_schiedsrichter = None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id
 
     # The rest named by the fixture alone, so read beside one another.
-    saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, spielbestaetigungen_raw, (aufstellungen, marks) = await concurrently(
+    (
+        saison_raw,
+        spielorte_raw,
+        schiedsrichter_raw,
+        teams,
+        spielbericht,
+        spielbestaetigungen_raw,
+        (aufstellungen, marks),
+        (photo_ids, without_einwilligung),
+    ) = await concurrently(
         # Read as the save's judgement reads it, so the editor opens read-only on exactly the season the write refuses.
         pull_one_from_db(
             collection=saisons_collection,
@@ -397,7 +462,17 @@ async def read_spiel_editor(
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             db_filter={"saison_id": spiel.saison_id, "spiel_id": spiel_id},
         ),
-        _aufstellungen_of(spiel=spiel, aufstellungen_collection=aufstellungen_collection, now=now),
+        _aufstellungen_of(spiel=spiel, spiel_raw=spiele_raw[0], aufstellungen_collection=aufstellungen_collection, now=now),
+        concurrently(
+            _photo_ids_of(spiel_id=spiel_id, pictures_collection=pictures_collection),
+            _without_einwilligung(
+                spiel=spiel,
+                saison_spieler_collection=saison_spieler_collection,
+                spieler_collection=spieler_collection,
+                saison_teams_collection=saison_teams_collection,
+                schiedsrichter_collection=schiedsrichter_collection,
+            ),
+        ),
     )
     junctions = await _junctions_of(spielbestaetigungen_raw, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)
@@ -433,4 +508,6 @@ async def read_spiel_editor(
         spielbestaetigungen=[editor_row(row) for row in spielbestaetigungen_raw],
         aufstellungen=aufstellungen,
         aufstellung_marks=marks,
+        photo_ids=photo_ids,
+        without_einwilligung=without_einwilligung,
     )

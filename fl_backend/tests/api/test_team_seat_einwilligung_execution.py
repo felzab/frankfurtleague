@@ -80,7 +80,6 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
         **wired(patch_einwilligung, database),
         records=record_collections(database),
         db=client,
-        today=TODAY,
         germany_now=NOW,
     )
     pressed = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})

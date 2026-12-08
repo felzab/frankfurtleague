@@ -88,6 +88,11 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     ),
     # Also the read path by which an enqueue finds a replay's row.
     (Collection.OUTBOX, IndexModel(["key"], name="uniq_outbox_key", unique=True)),
+    # One photo a pupil and one logo a club; a match picture, the one kind holding a season, stands outside the filter.
+    (
+        Collection.PICTURES,
+        IndexModel(["owner_id"], name="uniq_picture_owner_id", unique=True, partialFilterExpression={"saison_id": {"$type": "null"}}),
+    ),
 )
 
 
@@ -228,6 +233,19 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
                 ("_id", DESCENDING),
             ],
             name="outbox_reference",
+        ),
+    ),
+    # One record's pictures, which a join by the owner alone asks for, stating no season the unique index could serve.
+    (Collection.PICTURES, IndexModel([("owner_id", ASCENDING)], name="pictures_owner_id")),
+    # A season's match pictures, which the hourly strip asks every past season for.
+    (Collection.PICTURES, IndexModel([("saison_id", ASCENDING)], name="pictures_saison_id")),
+    # The reported pictures, longest waiting first, so their list reads no other picture's bytes.
+    (
+        Collection.PICTURES,
+        IndexModel(
+            [("reports.received_at", ASCENDING)],
+            name="pictures_reports_received_at",
+            partialFilterExpression={"reports.received_at": {"$type": "date"}},
         ),
     ),
 )

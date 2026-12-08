@@ -5,7 +5,6 @@ import type { Copy, TextLink } from "@/core/copy";
 
 type Question = {
   question: Copy;
-  /** The answer in reading order, a link set inside its words. */
   answer: ReadonlyArray<Copy | TextLink>;
 };
 

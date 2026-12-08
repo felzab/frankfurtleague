@@ -4,6 +4,7 @@ from typing import Annotated, Final, Literal, Self, get_args
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, computed_field, model_validator
 
 from app.api.grants.schemas import FLGrantChange, FLGrantNoticeStage
+from app.api.photos.schemas import FLReportReason
 from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
@@ -63,9 +64,9 @@ class FLGrantData(BaseReadModel):
     effective_from: AwareDatetime | None
 
 
-# What a person's own press or erasure ends that a holder carries out by hand: no code reaches the WhatsApp groups, or the
+# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
 # photos and videos already shown.
-type FLWithdrawalNoticeChoice = Literal["whatsapp", "media"]
+type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
 
 
 class FLWithdrawalNoticeSeat(BaseReadModel):
@@ -76,7 +77,7 @@ class FLWithdrawalNoticeSeat(BaseReadModel):
 
 
 class FLWithdrawalNoticeData(BaseReadModel):
-    """Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page."""
+    """Every holder's word that a person ended a consent a holder carries out by hand."""
 
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
@@ -160,17 +161,14 @@ class FLSpielRequestData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
-    # The club's half of the fixture's rent and of its booked referee's fee, null while none is booked: exact as a float,
-    # since each cost is whole euros.
+    # Exact as a float, since each cost is whole euros; the fee's half is null while no referee is booked.
     kostenbeitrag_mietpreis: float
     kostenbeitrag_payment: float | None
-    # The day both halves are due.
     kostenbeitrag_due_on: CustomDateString
     # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
     # of the move; null on every other request and on a reminder.
     moved_from: FLSpielMailAppointment | None
-    # Whether an earlier request asked the club about this fixture, whatever became of it, so it may have paid already;
-    # false on a reminder, which repeats a request that said so.
+    # An earlier request asked about this fixture, so the club may have paid; false on a reminder.
     asked_again: bool
 
 
@@ -359,6 +357,28 @@ class FLKontaktLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
+class FLReportData(BaseReadModel):
+    """One step of a picture's report, as the person who reported it is told it."""
+
+    kind: Literal["report"]
+    stage: Literal["received", "removed", "kept"]
+
+
+class FLReportNoticeData(BaseReadModel):
+    """The owner's word that a picture was reported, naming neither the picture nor the reporter."""
+
+    kind: Literal["report_notice"]
+    reason: FLReportReason
+
+
+class FLPictureRemovedData(BaseReadModel):
+    """A pupil's own photo or a club's logo the administration removed, with the reason its person is owed."""
+
+    kind: Literal["picture_removed"]
+    object: Literal["photo", "logo"]
+    reason: FLReportReason
+
+
 FLOutboxData = Annotated[
     FLSignInCodeData
     | FLPasskeyData
@@ -388,7 +408,10 @@ FLOutboxData = Annotated[
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
     | FLBewerbungObjectionData
-    | FLKontaktLinkData,
+    | FLKontaktLinkData
+    | FLReportData
+    | FLReportNoticeData
+    | FLPictureRemovedData,
     Field(discriminator="kind"),
 ]
 
@@ -426,6 +449,9 @@ type FLOutboxKind = Literal[
     "deletion_notice",
     "bewerbung_objection",
     "kontakt_confirmation",
+    "report",
+    "report_notice",
+    "picture_removed",
 ]
 
 

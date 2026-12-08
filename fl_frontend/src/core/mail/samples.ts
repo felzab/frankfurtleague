@@ -14,7 +14,7 @@ import type { DataPerKind, mailFor } from "./mailKinds";
 
 type MailGroup = "saisonsAndSpiele" | "bewerbungen" | "teams" | "accessAndPrivacy";
 
-/** What a sample is built with beside its facts, all but the origin, which the page showing it serves from. */
+/** The page showing a sample gives its own origin. */
 type SampleHandout = Omit<Parameters<typeof mailFor>[2], "origin">;
 
 interface MailCase<A extends keyof DataPerKind> extends SampleHandout {
@@ -329,9 +329,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "accessAndPrivacy",
     roles: ["administration"],
     cases: [
-      { ...TO_HOLDER, key: "granted", data: GRANTED },
-      // To the address it names, whose copy alone carries the instruction and the Art. 21 line.
-      { ...MAILED, key: "granted_named", data: GRANTED },
+      { ...MAILED, key: "granted", data: GRANTED },
       { ...TO_HOLDER, key: "granted_withdrawn", data: GRANT_ENDED },
       { ...TO_HOLDER, key: "revoked", data: { ...GRANT_ENDED, change: "revoked", stage: "completed" } },
       { ...TO_HOLDER, key: "handover", data: { ...GRANTED, change: "handover" } },
@@ -354,7 +352,30 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["administration"],
     cases: [
       { ...TO_HOLDER, key: "withdrawn", data: WITHDRAWAL },
+      { ...TO_HOLDER, key: "withdrawn_pupil", data: { ...WITHDRAWAL, seat: null, withdrawn: ["name", "media"] } },
       { ...TO_HOLDER, key: "erased", data: { ...WITHDRAWAL, erased: true } },
+    ],
+  },
+  report: {
+    group: "accessAndPrivacy",
+    roles: EVERY_ROLE,
+    cases: [
+      { ...MAILED, key: "received", data: { kind: "report", stage: "received" } },
+      { ...MAILED, key: "removed", data: { kind: "report", stage: "removed" } },
+      { ...MAILED, key: "kept", data: { kind: "report", stage: "kept" } },
+    ],
+  },
+  report_notice: {
+    group: "accessAndPrivacy",
+    roles: ["administration"],
+    cases: [{ ...TO_HOLDER, key: "default", data: { kind: "report_notice", reason: "sexual" } }],
+  },
+  picture_removed: {
+    group: "accessAndPrivacy",
+    roles: ["kontakt", "spieler"],
+    cases: [
+      { ...MAILED, key: "photo", data: { kind: "picture_removed", object: "photo", reason: "person" } },
+      { ...MAILED, key: "logo", data: { kind: "picture_removed", object: "logo", reason: "other" } },
     ],
   },
 };

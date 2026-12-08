@@ -30,6 +30,7 @@ const row = (id: string, platz: number | null): FLTabelleRow => ({
   shorthand: `${id}${id}${id}`.toUpperCase(),
   platz,
   austritt_type: null,
+  logo_id: null,
   statistik: STATISTIK,
 });
 

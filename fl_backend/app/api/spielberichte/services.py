@@ -266,7 +266,7 @@ def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSi
 
 
 def count_nameless(saved: Mapping[str, Any] | None) -> int:
-    """How many of the stored block's goals name nobody, the most a write may send."""
+    """How many of the stored block's goals name nobody."""
 
     return 0 if saved is None else sum(tor["spieler_id"] is None for tor in saved["scorers"])
 

@@ -11,6 +11,7 @@ from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     bericht_document,
     own_einwilligung_document,
+    picture_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -63,6 +64,7 @@ def kader_row(spieler_id: ObjectId, first_name: str | None) -> dict[str, Any]:
         "last_name": None if first_name is None else "A.",
         "nummer": "9",
         "position": "Angriff",
+        "photo_id": None,
         "team_id": TEAM1,
         "team_name": "Ahorn",
         "team_shorthand": "AHO",
@@ -109,7 +111,7 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
     """The database tier, since the mask and the rows kept are the pipeline's: a name a pupil hid would show publicly, and nothing fail."""
 
     consents = {
-        scope: own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2027-01-20", scope=scope)
+        scope: own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2027-01-20", scope=scope, media=True)
         for scope in ("kader_public", "internal")
     }
     joined = reported(tor("team1", MIA), tor("team1", KAYA), tor("team2", LENA))
@@ -117,6 +119,7 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
     spiel = spiel_document(
         spiel_id=ObjectId(), saison_id=SAISON, spiel_nr=1, spieltag_id=ObjectId(), date="2027-03-20", time="14:00:00", **sides
     )
+    shown = picture_document("spieler", MIA)
     exit_record = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2027-04-01"}
 
     async def seed(database: Any) -> None:
@@ -131,6 +134,8 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
                 spieler_document(LENA, "Lena", "Kastner", einwilligung=consents["kader_public"]),
             ]
         )
+        # Kaya's stands beside a withheld name.
+        await database[Collection.PICTURES].insert_many([shown, picture_document("spieler", KAYA)])
         await database[Collection.SAISON_SPIELER].insert_many(
             [
                 saison_spieler_document(MIA, SAISON, TEAM1, nummer="9", inactive_since="2027-04-02"),
@@ -146,8 +151,8 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
         answer = await get_torschuetzen(saison_id=SAISON, **wired(get_torschuetzen, shared_client(mongo_replica_set_url)[DATABASE_NAME]))
 
-    assert [(row.platz, row.first_name, row.last_name, row.nummer, row.team_name) for row in answer.torschuetzen] == [
-        (1, "Lena", "K.", "7", "Kastanie"),
-        (1, "Mia", "A.", "9", "Ahorn"),
-        (1, None, None, None, "Ahorn"),
+    assert [(row.platz, row.first_name, row.last_name, row.nummer, row.team_name, row.photo_id) for row in answer.torschuetzen] == [
+        (1, "Lena", "K.", "7", "Kastanie", None),
+        (1, "Mia", "A.", "9", "Ahorn", shown["_id"]),
+        (1, None, None, None, "Ahorn", None),
     ]

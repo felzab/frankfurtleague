@@ -20,7 +20,7 @@ KADER_NUMMER_MAX_LENGTH = 4
 # `[0-9]`, never `\d`: Python's `\d` matches Unicode decimal digits where the frontend mirror's
 # does not, and the two ends must accept and refuse the same shirt.
 KADER_NUMMER_PATTERN = rf"^[0-9]{{1,{KADER_NUMMER_MAX_LENGTH}}}$"
-# The shirts the league allows, judged by the writes rather than a payload, so a row stored outside them stays editable.
+# The shirts the league's contract allows.
 KADER_NUMMER_MIN = 1
 KADER_NUMMER_MAX = 30
 KADER_NUMMER_RESERVE_KEEPER = 99
@@ -81,6 +81,8 @@ class FLSpielerPublic(_SpielerPerson, BaseReadModel):
     # The captaincy the squad row holds, for the mark beside the name: null wherever the name is withheld, beside which
     # it would say who the nameless pupil is.
     rolle: FLSpielerRolle | None
+    # Null wherever the photo is not everyone's to see, so beside a withheld name always.
+    photo_id: CustomObjectId | None
 
 
 class FLSpielerRecord(_SpielerPerson, Anchored):
@@ -181,6 +183,7 @@ class FLSpielerSaisonAdminResponse(BaseReadModel):
     # The one count this page saves on, its two documents' added.
     version: int = Field(ge=0)
     person: FLSpielerSaisonPerson
+    photo_id: CustomObjectId | None
     kader: FLSpielerSaisonKader
     # What the Stufe box may offer, beside a value the row already holds.
     allowed_stufen: list[FLSpielerStufe] = Field(min_length=1)

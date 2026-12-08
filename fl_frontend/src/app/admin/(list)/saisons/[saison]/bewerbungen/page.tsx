@@ -64,7 +64,7 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
     chip: chipOf(row, past),
     cells: {
       received: { record: formatDate(dayOf(row.submitted_at)) },
-      seats: ADMIN_COPY.seatsOf(row.seats_confirmed, KONTAKT_SEATS.length),
+      seats: COPY.shared.ofTotal(row.seats_confirmed, KONTAKT_SEATS.length),
     },
   };
 }

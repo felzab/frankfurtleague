@@ -80,8 +80,7 @@ FLSpielplanSpieltagAdminListAdapter = TypeAdapter(list[FLSpielplanSpieltagAdmin]
 class FLSpielplanResponse(BaseReadModel):
     """A season's matchdays in the order they are played, and the one the Spielplan opens on.
 
-    `current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the
-    last, and the last in a finished season; null for a season with no matchday.
+    `current_spieltag_id` is null for a season with no matchday.
     """
 
     spieltage: list[FLSpielplanSpieltag]

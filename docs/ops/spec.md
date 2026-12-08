@@ -266,9 +266,7 @@ compares its value with the file's.
 any page asks for, so markup injected past the lint rule below fetches nothing from another site
 through them:
 
-- `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse. The image in a
-  mail previewed in the administration passes, since the preview builds the mail on the stack's own
-  `AUTH_URL`.
+- `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse.
 - `frame-src` names the bot check's widget and nothing else, the site's own pages included.
 
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
@@ -278,8 +276,7 @@ or a hash on the inline hydration scripts of a prerendered shell**, and every pa
 Prerendering, which `cacheComponents` turns on, incompatible with a nonce-based CSP. The
 compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which keeps
 `dangerouslySetInnerHTML` out of the application, run by an eslint whose line takes no further fix
-([#236](https://github.com/felzab/frankfurtleague/issues/236)). The mail preview's `srcdoc` frame,
-which the rule does not see, runs no script, by its `sandbox`. **Revisit when the application
+([#236](https://github.com/felzab/frankfurtleague/issues/236)). **Revisit when the application
 renders user-supplied markup, or when Next ships inline-script hashing that covers prerendered
 shells**, and at the first, reconsider the policy, never the lint rule.
 
@@ -288,12 +285,13 @@ element at runtime**: React Aria's `usePress` adds its touch rule, which spares 
 double-tap-zoom delay, and `next-themes` adds the rule that suspends transitions while it applies
 the theme. Several components also set a runtime-computed inline `style` attribute, for which CSP
 offers no nonce or hash. The administration's mail preview (`fl_frontend/src/kit/MailPreview.tsx`)
-needs it as well: a `srcdoc` frame runs under its page's policy, and a mail is styled by its own
-`<style>` element and `style` attributes.
+is a `srcdoc` frame under its page's policy, so a mail's own styles need it as well. Its `sandbox`
+runs no script, since `react/no-danger` does not see the frame, and its image loads from the stack's
+own `AUTH_URL`.
 
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
-no other directive**: the bot check on the sign-in and the two public forms loads its script from
-there and renders its widget in a frame of that origin. `scripts/checks/edge_test.py` fails a policy
+no other directive**: the bot check on the sign-in and the public forms loads its script from there
+and renders its widget in a frame of that origin. `scripts/checks/edge_test.py` fails a policy
 losing it from `frame-src`, and a journey fails on the violation a policy losing it from
 `script-src` raises. Cloudflare's own list for the check adds `connect-src 'self'` for pre-clearance
 alone, which the widget does not use
@@ -598,6 +596,8 @@ deliberately off.
   `/_next/static/` need no rule: Next names each by its content and sends it
   `public, max-age=31536000, immutable`. The check is the zone's list of cache rules, which holds
   none matching a page's path.
+- **No cache rule caches a picture** (`fl_frontend/src/app/photos/[id]/route.ts`), so a removed one
+  is gone at its next view. The check is the same list, which holds none matching `/photos/`.
 - **A Turnstile widget serves the bot check**, in Managed mode, on the hostname `frankfurtleague.de`
   alone, `www` redirecting before any form renders, with pre-clearance off. Its site key is the
   server's `TURNSTILE_SITE_KEY` and its secret `./secrets/turnstile_secret_key` (§1.2); that the

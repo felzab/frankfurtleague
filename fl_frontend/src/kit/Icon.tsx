@@ -15,9 +15,11 @@ import Clock from "lucide-react/icons/clock";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import EyeOff from "lucide-react/icons/eye-off";
 import FileText from "lucide-react/icons/file-text";
+import Flag from "lucide-react/icons/flag";
 import Goal from "lucide-react/icons/goal";
 import GraduationCap from "lucide-react/icons/graduation-cap";
 import HandCoins from "lucide-react/icons/hand-coins";
+import Image from "lucide-react/icons/image";
 import Info from "lucide-react/icons/info";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
 import ListFilter from "lucide-react/icons/list-filter";
@@ -118,13 +120,13 @@ const GLYPHS = {
   back: ChevronLeft,
   // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
+  report: Flag,
 
   // A frame's menu pages, one glyph each, so no two entries of a rail or a phone bar share a mark.
   overview: LayoutDashboard,
   saisons: CalendarRange,
   // A season's matches, a calendar with its days marked reading as dated fixtures, the bare one left to `calendar`.
   spielplan: CalendarDays,
-  // The standing as a numbered list, the knockout round as the cup it is played for, and the scorers as a medal.
   tabelle: ListOrdered,
   kORunde: Trophy,
   torschuetzen: Medal,
@@ -134,6 +136,7 @@ const GLYPHS = {
   teams: Users,
   spieler: User,
   registrierungen: UserPlus,
+  logo: Image,
   administrators: Shield,
   banList: Ban,
   erasures: Trash,

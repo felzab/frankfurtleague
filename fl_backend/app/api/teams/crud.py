@@ -208,7 +208,7 @@ async def enter_a_team(
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
-        # On the new club's name box, or the picker naming a club the league holds.
+        # On the entry dialog's picker; an acceptance shows no box for the name.
         await find_taken_name_refusal(
             saison_teams_collection=saison_teams_collection,
             saison_id=saison_id,
@@ -335,6 +335,16 @@ async def pull_tabelle(
     teams = FLTeamListAdapter.validate_python([{**team, "statistik": by_team.get(team["_id"], ZERO_STATISTIK)} for team in teams_raw])
 
     return build_tabelle(teams=teams, spiele=spiele, rules=rules)
+
+
+async def pull_the_logo_id(
+    *, pictures_collection: ReadCollection, team_id: Any, session: AsyncClientSession | None = None
+) -> CustomObjectId | None:
+    """The club's logo by its id, `None` where it has none."""
+
+    logo = await pictures_collection.find_one({"owner_id": team_id}, {"_id": 1}, session=session)
+
+    return None if logo is None else logo["_id"]
 
 
 async def pull_team_names_and_codes(*, teams_collection: ReadCollection, team_ids: Iterable[Any]) -> tuple[dict[Any, str], dict[Any, str]]:

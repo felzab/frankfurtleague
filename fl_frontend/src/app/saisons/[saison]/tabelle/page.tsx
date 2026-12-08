@@ -80,6 +80,7 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
     name: { record: row.name },
     href: ROUTES.team.path(saison, row.id),
     plaque: { record: row.shorthand },
+    logo: row.logo_id,
     platz: row.platz,
     ...(qualifying ? { qualifies: level ? "level" : "settled" } : {}),
     muted: row.austritt_type !== null,

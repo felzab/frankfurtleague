@@ -80,7 +80,7 @@ ADDRESS_CHANGE_VALID_HOURS: Final[FLAddressChangeValidHours] = 24
 type FLAddressChangeWaitingPeriodDays = Literal[7]
 ADDRESS_CHANGE_WAITING_PERIOD_DAYS: Final[FLAddressChangeWaitingPeriodDays] = 7
 
-# Published as schemas of their own, so a bound moved here alone fails the frontend's type check rather than the notice
+# Published as schemas of their own, so a bound moved here alone fails the frontend's type check rather than a mail
 # stating a figure the backend does not keep.
 ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays)
 
@@ -99,8 +99,7 @@ OWNER_WAIT_DAYS: Final[FLOwnerWaitDays] = 7
 GRANT_BOUNDS: Final = (FLGrantWaitHours, FLOwnerWaitDays)
 
 # How long an ended change's record is kept, holding no address, so each link answers what became of it.
-type FLAddressChangeRetentionDays = Literal[30]
-ADDRESS_CHANGE_RETENTION_DAYS: Final[FLAddressChangeRetentionDays] = 30
+ADDRESS_CHANGE_RETENTION_DAYS: Final = 30
 
 # How long a mailbox's document outlives the last press naming it: far past a transaction's life, the one thing it must
 # outlast, and a document gone costs the next press an insert, which conflicts as the update does.
@@ -109,7 +108,7 @@ MAILBOX_ANCHOR_RETENTION_HOURS: Final[FLMailboxAnchorRetentionHours] = 1
 MAILBOX_ANCHOR_RETENTION_SECONDS: Final = MAILBOX_ANCHOR_RETENTION_HOURS * 60 * 60
 
 # Published as schemas of their own: the privacy notice states each, and the frontend checks its constants against them.
-RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLAddressChangeRetentionDays, FLMailboxAnchorRetentionHours)
+RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLMailboxAnchorRetentionHours)
 
 # A row stores the deadline it was given, so raising this moves no request already sent.
 SPIELBESTAETIGUNG_DEADLINE_DAYS: Final = 7
@@ -143,19 +142,14 @@ SCHIEDSRICHTER_MIN_AGE_YEARS: Final[FLSchiedsrichterMinAgeYears] = 16
 type FLRegistrierungMinAgeYears = Literal[16]
 REGISTRIERUNG_MIN_AGE_YEARS: Final[FLRegistrierungMinAgeYears] = 16
 
-# One constant for the pupil and the referee: the media consent is one judgement over every record carrying `media`.
-type FLMediaMinAgeYears = Literal[18]
-MEDIA_MIN_AGE_YEARS: Final[FLMediaMinAgeYears] = 18
-
-# Published as schemas of their own: the privacy notice and the consent pages state each figure, and the frontend
-# checks its constants against these aliases.
+# Published as schemas of their own: the consent pages state each figure, and the frontend checks its constants
+# against these aliases.
 AGE_AND_CONFIRMATION_BOUNDS: Final = (
     FLConfirmationDeadlineDays,
     FLBewerbungKontaktMinAgeYears,
     FLSignatoryMinAgeYears,
     FLSchiedsrichterMinAgeYears,
     FLRegistrierungMinAgeYears,
-    FLMediaMinAgeYears,
 )
 
 # The frontend's administrator cap, NIST SP 800-63B-4 §2.2.3's AAL2 overall timeout, which the backend holds too lest it
@@ -168,6 +162,6 @@ ADMIN_WINDOW_HOURS: Final[FLAdminWindowHours] = 24
 type FLPersonWindowDays = Literal[30]
 PERSON_WINDOW_DAYS: Final[FLPersonWindowDays] = 30
 
-# Published as schemas of their own: the frontend ends its sessions at these figures and the privacy notice states
-# them, so a window moved here alone fails the frontend's type check rather than the two tiers ending a session apart.
+# Published as schemas of their own: the frontend ends its sessions at these figures, so a window moved here alone
+# fails the frontend's type check rather than the two tiers ending a session apart.
 SESSION_BOUNDS: Final = (FLAdminWindowHours, FLPersonWindowDays)

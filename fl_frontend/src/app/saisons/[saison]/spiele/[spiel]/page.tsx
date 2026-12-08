@@ -5,6 +5,7 @@ import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { PictureView, SpielPictures } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
@@ -71,7 +72,7 @@ export default function SpielPage({ params }: Props) {
 
 async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
-  const { spiel, standings, aufstellungen, bericht } = page;
+  const { spiel, standings, aufstellungen, bericht, photo_ids: photos } = page;
   const { team1, team2 } = sidesOf(spiel);
   const words = SERVER_COPY.saison.spiel;
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
@@ -116,6 +117,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             },
           ]
         : []),
+      ...(photos.length > 0 ? [{ title: COPY.shared.photos, kind: "drawn" as const, content: <SpielPictures ids={photos} /> }] : []),
     ],
   };
 }
@@ -170,7 +172,17 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empt
   return {
     label,
     ...publicPupilHead(column.nummer),
-    rows: spieler.map((entry, index) => ({ id: String(index), ...publicPupilRow(entry) })),
+    rows: spieler.map((entry, index) => ({
+      id: String(index),
+      ...publicPupilRow(entry),
+      picture: (
+        <PictureView
+          kind="spieler"
+          id={entry.photo_id}
+          name={spielerName(entry)}
+        />
+      ),
+    })),
     empty: { kind: empty, plural: spiel.aufstellung },
   };
 }

@@ -48,6 +48,7 @@ const RAIL_GROUPS: RailGroup[] = [
         icon: "administrators",
       },
       { id: "banList", label: ROUTES.adminBanList.title, href: ROUTES.adminBanList.path(), icon: "banList" },
+      { id: "reports", label: ROUTES.adminReports.title, href: ROUTES.adminReports.path(), icon: "report" },
       { id: "erasures", label: ROUTES.adminErasures.title, href: ROUTES.adminErasures.path(), icon: "erasures" },
       { id: "withdrawals", label: ROUTES.adminWithdrawals.title, href: ROUTES.adminWithdrawals.path(), icon: "withdrawals" },
       {

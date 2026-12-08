@@ -413,6 +413,7 @@ def _tabelle_row(team: FLTeam) -> FLGruppenTeam:
         shorthand=team.shorthand,
         statistik=team.statistik,
         austritt_type=team.austritt.type if team.austritt is not None else None,
+        logo_id=team.logo_id,
     )
 
 

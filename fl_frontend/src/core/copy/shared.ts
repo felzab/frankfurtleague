@@ -39,7 +39,7 @@ import {
   formatTime,
 } from "../format";
 
-import type { Copy, LockReason, Verb, Words } from "../copy";
+import type { Copy, LockReason, TextLink, Verb, Words } from "../copy";
 import type { CalendarDay, Pair, TimeOfDay } from "../format";
 import type {
   FLActionLogPageSize,
@@ -69,6 +69,8 @@ const DEREGISTERED = "Ausgetragen";
 const AGREED = "Zugesagt";
 const EXPIRED = "Abgelaufen";
 const FILTER = "Filter";
+const PHOTO = "Foto";
+const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`;
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
 /** The words more than one audience reads. */
@@ -151,9 +153,25 @@ export const COPY = catalogue({
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
     note: "Notiz",
+    ofTotal,
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
-    mediaFrom: (age: number) => `Erst ab ${boundBy(formatNumber(age), "Jahren")}`,
+
+    photo: PHOTO,
+    photos: "Fotos",
+    logo: "Logo",
+    photoOf: (name: Words) => `${PHOTO} von ${textOf(name)}`,
+    logoOf: (name: Words) => `Logo von ${textOf(name)}`,
+    viewer: {
+      alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
+    },
+    pictureReason: {
+      person: "Person ohne Einwilligung",
+      sexual: "Nacktheit oder sexuelle Inhalte",
+      abuse: "Beleidigung oder Hetze",
+      other: "Unpassendes oder fremdes Bild",
+    },
+    termsLine: (terms: TextLink) => ["Mit dem Hochladen akzeptierst du die ", terms, "."] as const,
 
     administration: "Verwaltung",
     owner: OWNER_TIER,
@@ -167,9 +185,8 @@ export const COPY = catalogue({
     copyLink: "Link kopieren",
     calendar: {
       trigger: "Kalender-Abo",
-      subscribe: "Im Kalender abonnieren",
-      notice: (saison: string) =>
-        `Das Abo endet mit der ${saisonNameBound(saison)}. Ein geänderter Termin erreicht deinen Kalender erst nach Stunden, manchmal nach über einem Tag.`,
+      subscribe: "Abonnieren",
+      notice: "Ein geänderter Termin kommt oft erst am nächsten Tag an.",
     },
     addressChange: {
       change: "Änderung",
@@ -177,7 +194,7 @@ export const COPY = catalogue({
       new: "Neue E-Mail-Adresse",
       previousStays: "Die bisherige Adresse bleibt.",
     },
-    mail: { show: "E-Mail anzeigen" },
+    preview: "Vorschau",
     passkey: "Passkey",
     passkeys: "Passkeys",
 
@@ -212,6 +229,8 @@ export const COPY = catalogue({
         // A handover only starts its wait, as its row under „Angekündigt“ says.
         handOver: "Übergabe angekündigt",
         replace: "Ersetzt",
+        upload: "Hochgeladen",
+        report: "Gemeldet",
         swap: "Getauscht",
         create: "Angelegt",
         reactivate: "Reaktiviert",
@@ -295,7 +314,7 @@ export const COPY = catalogue({
     /** A knockout matchday where its phase spans several. */
     knockoutRound: (phase: Copy, position: number) => `${phase} (${formatNumber(position)})`,
     afterElfmeterschiessen: AFTER_ELFMETERSCHIESSEN,
-    /** The mark under a match head's score, „n. E. (0:0)“, the goals before the shoot-out kept on its line by a no-break space. */
+    /** „n. E. (0:0)“, the goals before the shoot-out kept on its line. */
     afterElfmeterschiessenFrom: (tore: Pair) => `${AFTER_ELFMETERSCHIESSEN}\u00A0(${formatErgebnis(tore)})`,
     /**
      * The two routes out of a season, each in its three wordings: `label` names the record, `state` the club's
@@ -377,6 +396,7 @@ export const COPY = catalogue({
     sponsors: "Sponsoren",
     legalNotice: "Impressum",
     privacyNotice: PRIVACY_NOTICE,
+    terms: "Nutzungsbedingungen",
     sitemap: "Sitemap",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
@@ -393,6 +413,7 @@ export const COPY = catalogue({
     teamKader: KADER,
     adminAdministrators: "Administratoren",
     adminBanList: "Sperrliste",
+    adminReports: "Meldungen",
     adminErasures: "Löschungen",
     adminWithdrawals: "Widerrufe",
     adminAddressChanges: ADDRESS_CHANGES,

@@ -427,11 +427,11 @@ describe("a refused field's box", () => {
 describe("a refusal naming several faults", () => {
   const { field } = COPY.shared;
   const { stale } = COPY.shared.failure;
-  const Spiel = z.object({ spielort: z.string().optional(), date: z.string().optional(), media: z.boolean().optional() });
+  const Spiel = z.object({ spielort: z.string().optional(), date: z.string().optional() });
   const at = (kind: string, path: FLRefusedField["path"], ctx: FLRefusedField["ctx"] = {}): FLRefusedField => ({ in: "body", kind, ctx, path });
 
   /** A save showing `boxes` that the backend refuses with `code`, naming `faults`. */
-  const save = (boxes: readonly ("spielort" | "date" | "media")[], code: Code, faults: readonly FLRefusedField[]) =>
+  const save = (boxes: readonly ("spielort" | "date")[], code: Code, faults: readonly FLRefusedField[]) =>
     action({
       lane: "admin",
       name: "saveSpiel",
@@ -482,16 +482,6 @@ describe("a refusal naming several faults", () => {
       fieldErrors: { spielort: field.taken },
       kinds: { spielort: "spiel_double_booked" },
       reason: stale,
-    });
-  });
-
-  // A media consent refused for an age under its floor, which the switch's own closed phrase words.
-  it("words a media consent refused for its age by the floor the fault carries", async () => {
-    expect(await save(["media"], "media_age", [at("media_age", ["media"], { min: 16 })])(SENT)).toStrictEqual({
-      ok: false,
-      errorCode: "media_age",
-      fieldErrors: { media: COPY.shared.mediaFrom(16) },
-      kinds: { media: "media_age" },
     });
   });
 });

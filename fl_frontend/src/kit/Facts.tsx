@@ -34,7 +34,7 @@ const facts = tv({
     // value apart down the cell, so the two lines stay together at its top, level with the neighbour's.
     row: "grid content-start gap-0.5",
     term: "flex items-center gap-1.5 text-xs text-fg-muted",
-    detail: "font-medium wrap-anywhere",
+    detail: "font-medium wrap-anywhere whitespace-pre-line",
   },
   variants: {
     look: {

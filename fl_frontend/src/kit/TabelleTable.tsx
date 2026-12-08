@@ -7,6 +7,7 @@ import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 import { RecordFigures } from "./RecordFigures";
 import { RowEnd } from "./RowEnd";
 import { TargetMark } from "./TargetMark";
@@ -43,6 +44,7 @@ export type TabelleTableRow = {
   id: string;
   name: Words;
   plaque: Plaque;
+  logo: string | null;
   href: Route;
   /** Level clubs share a place, and a club that has played no match holds none and shows a dash. */
   platz: number | null;
@@ -77,8 +79,10 @@ const tabelle = tv({
     row: `kit-target relative ${rowHeight({ form: "fixed" })} ${stacked()} ${cardHover()}`,
     cell: "@max-2xl:px-1.5 @max-2xl:text-xs",
     name: "@max-2xl:px-1.5",
-    // The club's name beside its plaque, read but not drawn on a phone, where the plaque stands for it alone.
+    // The club's name beside its plaque, read but not drawn on a phone, where the logo and the plaque stand for it.
     teamName: "@max-2xl:sr-only",
+    // Gone in a box under 20 rem, as on a phone under 354 px, whose figures leave the plaque alone room.
+    logo: "flex shrink-0 @max-2xl:me-2 @max-xs:hidden",
     end: "@max-2xl:hidden",
   },
   variants: {
@@ -103,8 +107,7 @@ const tabelle = tv({
     },
     // A column's least width, on its head cell, which sets it for the whole column.
     width: {
-      // None on a phone, where four counts in columns of their own fit only at their figures' width.
-      count: { head: "@2xl:min-w-12" },
+      count: { head: "@2xl:min-w-10" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
       marked: { head: "min-w-16 @max-2xl:min-w-11" },
     },
@@ -157,7 +160,7 @@ function Cell({ cell, slot }: { cell: TabelleCell | undefined; slot: boolean }) 
 
 /**
  * The cut name's words count nothing towards the column's least width, so the column keeps a floor of its own: the
- * plaque, the name's 5 rem and their gap.
+ * logo, the plaque, their gaps and 3 rem of the name, about what four counts leave it in a box of 42 rem.
  */
 function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boolean }) {
   const s = tabelle({ fourCounts });
@@ -166,6 +169,13 @@ function NameCell({ row, fourCounts }: { row: TabelleTableRow; fourCounts: boole
   return (
     <td className={s.name()}>
       <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:gap-0">
+        <span className={s.logo()}>
+          <Picture
+            kind="team"
+            size={24}
+            id={row.logo}
+          />
+        </span>
         <TeamPlaque
           plaque={row.plaque}
           muted={row.muted === true}

@@ -24,14 +24,13 @@ class FLAccountEinwilligung(BaseModel):
 
 
 class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
-    """The signed-in pupil's own record: its stored data and its consent."""
+    """The signed-in pupil's own record: its stored data, its photo and its consent."""
 
+    photo_id: CustomObjectId | None
     # Required: only a confirmed record is served, so the block is always there.
     einwilligung: FLAccountEinwilligung
     # What the consent PATCH echoes back, computed by the function its precondition compares with.
     evidence_state: FLEinwilligungState
-    # Whether the media consent may be switched on, by the person's age today.
-    media_offered: bool
 
 
 class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
@@ -42,7 +41,6 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     evidence_state: FLEinwilligungState
     # Whether the record admits a grant.
     givable: bool
-    media_offered: bool
 
 
 class FLAccountSeatPerson(BaseModel):
@@ -75,7 +73,6 @@ class FLAccountSeatEinwilligung(BaseModel):
     media: bool
     # Over every held seat.
     evidence_state: FLEinwilligungState
-    media_offered: bool
     givable: bool
 
 

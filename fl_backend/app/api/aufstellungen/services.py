@@ -9,7 +9,7 @@ from bson import ObjectId
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
 from app.api.spiele.schemas import team_id_of
-from app.api.spieler.services import PUBLIC_PERSON
+from app.api.spieler.services import PUBLIC_PICTURED_PERSON
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -214,7 +214,7 @@ PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"
 
 
 def public_aufstellungen_lookup() -> Mapping[str, Any]:
-    """The line-ups of the clubs a fixture fields now, with their squad rows, each pupil through `PUBLIC_PERSON` at the join."""
+    """The line-ups of the clubs a fixture fields now, with their squad rows, each pupil through `PUBLIC_PICTURED_PERSON` at the join."""
 
     return {
         "$lookup": {
@@ -231,7 +231,7 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
                         "from": Collection.SPIELER,
                         "localField": "spieler.spieler_id",
                         "foreignField": "_id",
-                        "pipeline": [{"$project": {"_id": 1, **PUBLIC_PERSON}}],
+                        "pipeline": PUBLIC_PICTURED_PERSON,
                         "as": "persons",
                     }
                 },
@@ -272,7 +272,10 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellunge
             # A null forename is the mask's answer for a withheld name, and an entry naming nobody joins no person.
             person = persons.get(stored["spieler_id"], {})
             if person.get("first_name") is None:
-                return {"first_name": None, "last_name": None, "nummer": None, "position": None, "rolle": None, "starts": stored["starts"]}
+                return {
+                    **dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle", "photo_id")),
+                    "starts": stored["starts"],
+                }
 
             kader_row = kader_rows.get(stored["spieler_id"], {})
             return {
@@ -281,6 +284,7 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellunge
                 "nummer": kader_row.get("nummer"),
                 "position": kader_row.get("position"),
                 "rolle": kader_row.get("rolle"),
+                "photo_id": person["photo_id"],
                 "starts": stored["starts"],
             }
 

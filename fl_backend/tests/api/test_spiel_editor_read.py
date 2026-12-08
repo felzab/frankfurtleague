@@ -1,4 +1,4 @@
-"""The match editor's confirmation rows, read by the state the party's pages judge and no deadline alone decides, and its line-ups."""
+"""The match editor's confirmation rows, read by the state the party's pages judge, its line-ups, its pictures and whom they may not show."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -137,7 +137,8 @@ async def test_an_agreement_closed_at_its_anpfiff_reads_agreed(mongo_replica_set
 async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replica_set_url: str):
     """The home club's line-up names a pupil and the away club's, stored, holds no entry: only the first stands."""
 
-    spiel = _spiel()
+    # Before the away club leaves, so the match still owes its line-ups.
+    spiel = {**_spiel(), "date": "2026-04-30"}
     aufstellungen = [documents.aufstellung_document(spiel, HOME, starters=[ObjectId()]), documents.aufstellung_document(spiel, AWAY)]
 
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
@@ -276,3 +277,43 @@ async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_
         HOME: (False, False),
         SCHIEDSRICHTER: (False, True),
     }
+
+
+async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_replica_set_url: str):
+    """A pupil left off this list is shown in public against their word, and only they would notice."""
+
+    spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
+    # The trainer holds a second seat, so the block names one person twice.
+    trainer = documents.kontaktperson_document("Tarek", last_name="Trainer", confirmed_at="2026-03-21")
+    kontakte = documents.kontakte_document(trainer=trainer, ansprechperson=trainer, trainer_is_also="ansprechperson")
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [
+                documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"),
+                documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET", kontakte=kontakte),
+            ]
+        )
+        await database[Collection.SPIELER].insert_many(
+            [
+                documents.spieler_document(OLE, "Ole", "Ohne"),
+                documents.spieler_document(MIA, "Mia", "Mit", einwilligung={**documents.EINWILLIGUNG, "media": True}),
+            ]
+        )
+        await database[Collection.SAISON_SPIELER].insert_many(
+            [
+                # Taken out of the squad, and still in a picture of a match played before.
+                documents.saison_spieler_document(OLE, SAISON_ID, HOME, inactive_since="2026-04-20"),
+                documents.saison_spieler_document(MIA, SAISON_ID, HOME),
+            ]
+        )
+        await database[Collection.SCHIEDSRICHTER].insert_one(
+            documents.schiedsrichter_document(
+                SCHIEDSRICHTER, email="anna.koerner@example.com", name="Anna Körner", default_payment=20, einwilligung=None
+            )
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert editor.without_einwilligung == ["Ole Ohne", "Tarek Trainer", "Anna Körner"]

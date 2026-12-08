@@ -1,7 +1,6 @@
 import { cache } from "react";
 
 import { boxRulesOf } from "@/core/action";
-import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
@@ -47,7 +46,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
       { label: COPY.shared.facts.school, value: { record: view.schule } },
       { label: COPY.shared.saison, value: { record: view.saison_id } },
     ],
-    sentence: SERVER_COPY.paragraph(WORDS.opening({ record: view.team }, view.saison_id), WORDS.stored),
+    sentence: WORDS.opening({ record: view.team }, view.saison_id),
     more: WORDS.more,
     sentenceAfter: WORDS.deadline(until),
     run: answerRegistrierung,
@@ -59,11 +58,9 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
         media={SPIELER_WORDINGS.media}
-        ageCheck={WORDS.ageCheck(view.minimum_age)}
         // The range the write judges, as the link's view serves it.
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
-        mediaLatestBirth={bornBy(today, MEDIA_MIN_AGE)}
       />
     ),
   };

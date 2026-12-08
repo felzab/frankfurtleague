@@ -14,7 +14,6 @@ import type { ListCreate } from "./ListPage";
 
 /** A toolbar's split button: its main part opens the first act's dialog at one press, its „▾“ a menu of every act. */
 export function ToolbarMenu({ main, more }: { main: ListCreate; more: readonly ListCreate[] }) {
-  /** The label of the act whose dialog stands open. */
   const [opened, setOpened] = useState<string | null>(null);
   const pressOf = ({ act, locked }: ListCreate) => {
     const label = actLabel(act);

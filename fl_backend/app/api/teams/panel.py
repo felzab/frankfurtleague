@@ -69,6 +69,7 @@ class FLTeamOverviewResponse(BaseReadModel):
     # The season row's own code and the club's full name, which the page's head shows.
     shorthand: CustomNonEmptyString
     full_name: CustomNonEmptyString
+    logo_id: CustomObjectId | None
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung]
     aufstellungen: list[FLTeamPanelAufstellung]
     registrierungen: list[FLTeamPanelRegistrierung]
@@ -100,6 +101,7 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     # The one count this page saves on.
     version: int = Field(ge=0)
     team: FLTeamRecord
+    logo_id: CustomObjectId | None
     saison: FLTeamSaisonFacts
     # Null for a club holding no row of the season.
     membership: FLTeamMembership | None

@@ -32,11 +32,8 @@ export const MAILED_LINK_PAGES: readonly string[] = MAILED_LINK_ROUTES.map((rout
 /** One name for every page: each page's cookie is bound to that page's path, so no page reads another's token. */
 const MAILED_LINK_COOKIE = "mailed_link";
 
-/**
- * Long enough for the sign-in a link may wait on; the mail's own link stays valid past it. The privacy notice
- * states the hour.
- */
-export const MAILED_LINK_HOURS = 1;
+/** Long enough for the sign-in a link may wait on; the mail's own link stays valid past it. */
+const MAILED_LINK_HOURS = 1;
 
 /**
  * A redirect to `page` with the token moved into its cookie, `null` where none came. A repeated parameter is no link and
@@ -75,7 +72,7 @@ export async function mailedLinkToken(): Promise<string | null> {
 
 /**
  * Called by the act completing the link, never the page, since only an action may write a cookie: a later visitor of a
- * shared browser meets no earlier person's link, as the privacy notice promises.
+ * shared browser meets no earlier person's link.
  */
 export async function forgetMailedLink(page: string): Promise<void> {
   (await cookies()).delete({ name: MAILED_LINK_COOKIE, path: page });

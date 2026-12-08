@@ -471,13 +471,6 @@ class TestWhatASubmissionIsRefused:
 
         assert (code, stored) == (Code.REGISTRIERUNG_STUFE_NOT_ALLOWED, 0)
 
-    async def test_a_number_outside_the_range_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(register(database, client, nummer="31"))
-            stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
-
-        assert (code, stored) == (Code.KADER_NUMMER_OUTSIDE_RANGE, 0)
-
     async def test_a_departed_team_s_link_stores_nothing(self, mongo_replica_set_url: str):
         """Refused as a dead link, ahead of the window: a squad grows no further once its club has left the season."""
 
