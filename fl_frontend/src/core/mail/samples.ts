@@ -329,9 +329,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "accessAndPrivacy",
     roles: ["administration"],
     cases: [
-      { ...TO_HOLDER, key: "granted", data: GRANTED },
-      // To the address it names, whose copy alone carries the instruction and the Art. 21 line.
-      { ...MAILED, key: "granted_named", data: GRANTED },
+      { ...MAILED, key: "granted", data: GRANTED },
       { ...TO_HOLDER, key: "granted_withdrawn", data: GRANT_ENDED },
       { ...TO_HOLDER, key: "revoked", data: { ...GRANT_ENDED, change: "revoked", stage: "completed" } },
       { ...TO_HOLDER, key: "handover", data: { ...GRANTED, change: "handover" } },
