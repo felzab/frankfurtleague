@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header
 from starlette.responses import Response
 
-from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of, field_of, names_etag, serve
+from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of, field_of, serve
 from app.core.crud import aggregate_many_from_db
 from app.core.dependencies import PicturesReadCollection
 from app.core.exceptions import DocumentNotFoundError
@@ -31,7 +31,8 @@ async def get_photo(
 
     etag = etag_of(photo_id, preview=preview)
     field = field_of(preview=preview)
-    held = names_etag(if_none_match, etag)
+    # Searched for, since the header may list several tags, and a proxy may mark one weak.
+    held = etag in (if_none_match or "")
 
     # Judged before the 304 too, so a picture hidden since is gone at the next view; the bytes are read only to be sent.
     found = await aggregate_many_from_db(

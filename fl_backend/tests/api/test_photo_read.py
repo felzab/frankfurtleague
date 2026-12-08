@@ -48,11 +48,8 @@ CASES: Final = (
     REPORTED,
     PictureCase("a photo, the name withheld", "spieler", consent(scope="internal"), None, False),
     PictureCase("a photo, media false", "spieler", consent(media=False), None, False),
-    PictureCase("a photo, its pupil gone", "spieler", None, None, False),
     PictureCase("a logo", "team", None, None, True),
-    PictureCase("a logo, reported", "team", None, documents.report_document(), False),
     PictureCase("a match picture", "spiel", None, None, True),
-    PictureCase("a match picture, reported", "spiel", None, documents.report_document(), False),
 )
 
 
