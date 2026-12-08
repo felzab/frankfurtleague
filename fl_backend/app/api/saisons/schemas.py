@@ -212,7 +212,7 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
     number_of_gruppen=2,
     teams_per_gruppe=5,
     tiebreak_order="tordifferenz",
-    max_kader_size=KADER_SIZE_MAX,
+    max_kader_size=30,
     forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
     allowed_stufen=list(get_args(FLSpielerStufe.__value__)),
 )

@@ -84,7 +84,7 @@ ADDRESS_CHANGE_WAITING_PERIOD_DAYS: Final[FLAddressChangeWaitingPeriodDays] = 7
 # stating a figure the backend does not keep.
 ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays)
 
-# The largest squad a season's `max_kader_size` may set, and the first season's own.
+# The largest squad a season's `max_kader_size` may set.
 KADER_SIZE_MAX: Final = 50
 
 # How long an addition, or an administrator's own address change, waits. Each hands out lasting power, so every holder has
