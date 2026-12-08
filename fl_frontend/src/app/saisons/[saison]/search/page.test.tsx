@@ -16,6 +16,7 @@ const team = (id: string, name: string) => ({
   team_id: id.repeat(24),
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
+  logo_id: null,
   tore: null,
 });
 const GOETHE = team("a", "Goethe");

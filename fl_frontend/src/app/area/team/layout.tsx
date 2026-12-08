@@ -18,11 +18,12 @@ const RAIL_GROUPS: RailGroup[] = [
       { id: "spiele", label: ROUTES.teamSpiele.title, team: "teamSpiele", icon: "spielplan" },
       { id: "kader", label: ROUTES.teamKader.title, team: "teamKader", icon: "teams" },
       { id: "registrierungen", label: ROUTES.teamRegistrierungen.title, team: "teamRegistrierungen", icon: "registrierungen" },
+      { id: "logo", label: ROUTES.teamLogo.title, team: "teamLogo", icon: "logo" },
     ],
   },
 ];
 
-/** A bar label is one short word, never wrapped or cut, so „Registrierungen“ stands under „Mehr“ by its own name. */
+/** A bar label is one short word, never wrapped or cut, so „Registrierungen“ stands under „Mehr“, as the rarely opened „Logo“ does. */
 const BAR = ["overview", "spiele", "kader"] as const;
 
 type Teams = Extract<FrameSaisons, { teams: unknown }>["teams"];

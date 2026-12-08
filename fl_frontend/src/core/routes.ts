@@ -266,6 +266,12 @@ export const ROUTES = {
     title: COPY.page.registrierungen,
     crawl: "disallow",
   },
+  /** The club's one logo, whichever season its address names. */
+  teamLogo: {
+    path: (team: string, saison: string) => `/area/team/${team}/${saison}/logo` as const,
+    title: COPY.shared.logo,
+    crawl: "disallow",
+  },
 
   /**
    * The administration's root, which a link uses where it cannot know the season: it draws the Übersicht of the season

@@ -19,6 +19,7 @@ import Flag from "lucide-react/icons/flag";
 import Goal from "lucide-react/icons/goal";
 import GraduationCap from "lucide-react/icons/graduation-cap";
 import HandCoins from "lucide-react/icons/hand-coins";
+import Image from "lucide-react/icons/image";
 import Info from "lucide-react/icons/info";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
 import ListFilter from "lucide-react/icons/list-filter";
@@ -136,6 +137,7 @@ const GLYPHS = {
   teams: Users,
   spieler: User,
   registrierungen: UserPlus,
+  logo: Image,
   administrators: Shield,
   banList: Ban,
   erasures: Trash,

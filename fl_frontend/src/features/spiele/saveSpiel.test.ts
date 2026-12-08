@@ -16,8 +16,8 @@ const PICKED = "64b00000000000000000000a";
 const STORED: FLSpielJoinedAdmin = {
   id: SPIEL_ID,
   spieltag_id: "64b000000000000000000002",
-  team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", tore: 2 },
-  team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", tore: 2 },
+  team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", logo_id: null, tore: 2 },
+  team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", logo_id: null, tore: 2 },
   team1_quelle: { type: "spiel", spiel_nr: 25, ausgang: "sieger" },
   team2_quelle: { type: "spiel", spiel_nr: 26, ausgang: "sieger" },
   date: "2027-03-14",
@@ -199,8 +199,8 @@ describe("the match editor's save", () => {
   it("never turns a no-show's awarded goals into a played result once the no-show is taken back", async () => {
     state.read = {
       ...STORED,
-      team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", tore: 3 },
-      team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", tore: 0 },
+      team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", logo_id: null, tore: 3 },
+      team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", logo_id: null, tore: 0 },
       ergebnis: "3:0",
       elfmeterschiessen: null,
       sonderereignis: "nichtantreten_team2",
@@ -297,8 +297,8 @@ describe("the match editor's question before it deletes a later result", () => {
     ...STORED,
     id,
     spiel_nr,
-    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", tore: 1 },
-    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", tore: 1 },
+    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", logo_id: null, tore: 1 },
+    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", logo_id: null, tore: 1 },
   });
 
   // Each match the save would delete a result of, by its two clubs, with that result as its row shows it.
