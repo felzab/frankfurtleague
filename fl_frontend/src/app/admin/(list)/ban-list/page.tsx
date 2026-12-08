@@ -1,24 +1,20 @@
-import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
-import { BAN_DURATION_SAISONS } from "@/core/bounds";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getBanList } from "@/features/ban-list/queries";
 import { ListPage } from "@/kit/ListPage";
-import { MailRow } from "@/kit/MailRow";
 import { RowAct } from "@/kit/RowAct";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { enterBan, liftBan } from "./banActs";
-import { BanFields } from "./BanFields";
+import { liftBan } from "./banActs";
+import { banDialog } from "./banDialog";
 
 import type { FLBanListRow } from "@/core/generated/client/types";
 import type { TableHead, TableRow } from "@/kit/Table";
 
 const WORDS = ADMIN_COPY.banList;
-const ENTER = COPY.shared.withObject(COPY.shared.ban, "enter");
 
 export const metadata = pageMetadata(ROUTES.adminBanList);
 
@@ -76,22 +72,7 @@ export default function BanListPage() {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminBanList" } }}
-      create={holder.then((address) => ({
-        title: ENTER,
-        act: { verb: "enter", object: COPY.shared.ban },
-        run: enterBan,
-        rules: boxRulesOf(enterBan),
-        consequence: WORDS.consequence,
-        facts: [{ label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) }],
-        touch: { holder: address },
-        mail: (
-          <MailRow
-            kind="ban"
-            case="default"
-          />
-        ),
-        children: <BanFields />,
-      }))}
+      create={holder.then((address) => banDialog(address))}
       list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: bans }}
     />
   );

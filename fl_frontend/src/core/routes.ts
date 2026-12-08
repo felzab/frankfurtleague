@@ -395,6 +395,14 @@ export const ROUTES = {
     title: COPY.page.adminBanList,
     crawl: "disallow",
   },
+  adminReports: { path: () => "/admin/reports" as const, title: COPY.page.adminReports, crawl: "disallow" },
+  /** One picture's open report, by the picture's id. */
+  adminReport: {
+    path: (photo: string) => `/admin/reports/${photo}` as const,
+    title: null,
+    crawl: "disallow",
+    place: { entry: "adminReports", pattern: "/admin/reports/[report]" },
+  },
   adminErasures: {
     path: () => "/admin/erasures" as const,
     title: COPY.page.adminErasures,
