@@ -52,7 +52,7 @@ const readState = cache(async (): Promise<MailedState> => {
         state: "question",
         title: COPY.page.entryConfirmation,
         // No facts rows: the link's view names no record beyond the deadline, which stands last.
-        sentence: SERVER_COPY.paragraph(WORDS.opening, WORDS.stored, WORDS.objectionEffect),
+        sentence: WORDS.opening,
         more: WORDS.more,
         sentenceAfter: SERVER_COPY.entryConfirmation.deadline(dayOf(view.deadline)),
         run: answerSchiedsrichter,

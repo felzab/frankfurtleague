@@ -77,9 +77,7 @@ const PERSON_ONLY = "Die Person selbst";
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
-// The confirmation pages' shared sentences, each written once.
-const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist.`;
-// Around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
+// An entry's deadline, around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
 // The same in an application, where any seat's lapse takes the whole application with it, so the deletion names no day:
 // another seat's earlier day can overtake the reader's own.
@@ -98,10 +96,6 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
-// A referee's confirmation's opening, which its mail opens on too, and what the league stores of the entry.
-const SCHIEDSRICHTER_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.";
-const SCHIEDSRICHTER_STORED =
-  "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
@@ -1279,13 +1273,8 @@ export const SERVER_COPY = catalogue({
   registrierung: {
     /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
     nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
-    /** The season's Übersicht, since no public page leads to the form. */
+    /** No public page leads to the form. */
     linkFromTeam: "Den Registrierungslink bekommst du von deinem Team.",
-    /**
-     * The Art. 21 DSGVO objection, read before anything is typed, in the one wording the first-contact mail closes on,
-     * around the league's address, which the page sets as a link.
-     */
-    objection: (link: TextLink<string>) => objectionRight(link),
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
@@ -1314,14 +1303,9 @@ export const SERVER_COPY = catalogue({
       saisonRow: (team: Words, saison: string, seats: Words) =>
         `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
-    stored: "Wir speichern deinen Namen, deine Kontaktdaten und dein Geburtsdatum längstens bis zum Ende der Saison danach.",
-    /** The same on a closed row, whose seat no confirmation filled, so no birthdate stands on it. */
-    closedStored: "Wir speichern deinen Namen und deine Kontaktdaten längstens bis zum Ende der Saison danach.",
-    /** At the birthdate's field, by the seat's floor: Art. 13 asks the purpose where the date is asked. */
-    ageCheck,
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
-    /** At the objection's control, read before the press, by the record the seat stands on. */
+    /** The objection's question's sentence, by the record the seat stands on. */
     objectionEffect: {
       bewerbung: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
       saisonRow: OBJECTION_DELETES_ENTRY,
@@ -1356,8 +1340,8 @@ export const SERVER_COPY = catalogue({
    * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
-    opening: SCHIEDSRICHTER_OPENING,
-    stored: SCHIEDSRICHTER_STORED,
+    /** Its mail's opening too. */
+    opening: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
@@ -1368,11 +1352,6 @@ export const SERVER_COPY = catalogue({
   registrierungConfirmation: {
     opening: (team: Words, saison: string) =>
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
-    // Admitted, the pupil's data stands on their squad rows, which the erasure sweep keeps until the season after the
-    // last: the privacy notice's „Kader und Aufstellungen“ row in its own words.
-    stored:
-      "Wir speichern deinen Namen, deine E-Mail-Adresse, dein Geburtsdatum und, wenn du sie angegeben hast, Trikotnummer, Position und Stufe, längstens bis zum Ende der Saison nach deiner letzten im Kader.",
-    ageCheck,
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
