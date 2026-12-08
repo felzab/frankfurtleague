@@ -224,6 +224,8 @@ export const SERVER_COPY = catalogue({
      * to delete, one entered or changed since the question was asked among them: the match editor asks again.
      */
     voided_results_stale: ADMIN_COPY.overview.voidsLater,
+    /** An upload the backend cannot read, which no browser running this page sends. */
+    photo_unreadable: COPY.shared.failure.unexpected,
   } satisfies Partial<Record<Code, string | Readonly<Record<string, string>> | ((context: FLRefusedField["ctx"]) => string | undefined)>>,
 
   /**
