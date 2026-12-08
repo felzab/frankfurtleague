@@ -1,4 +1,4 @@
-import { resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielPopupOf } from "@/features/spiele/popup";
 import { SpielPopup } from "@/kit/SpielHead";
 import { resolveObjectIdParam } from "@/shared/utils/routeParams";
@@ -15,6 +15,6 @@ export default function SpielPopupPage({ params }: PageProps<"/saisons/[saison]/
 
 async function readPopup(params: Promise<{ saison: string; spiel: string }>): Promise<SpielPopupContent> {
   const spielId = await resolveObjectIdParam(params, "spiel");
-  const saison = await resolvePublicSaisonParam(params);
+  const saison = await resolveListedSaisonParam(params);
   return spielPopupOf(saison, spielId);
 }

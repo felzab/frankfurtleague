@@ -6,7 +6,7 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielPage } from "@/features/saisons/queries";
-import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide } from "@/features/spiele/ergebnis";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
@@ -39,7 +39,7 @@ type Props = PageProps<"/saisons/[saison]/spiele/[spiel]">;
 /** The match the address names, or `null` for a malformed id, a season the public may not read, or no such match. */
 async function findPage(params: Props["params"]): Promise<FLSpielPageResponse | null> {
   const spiel = await objectIdParamOf(params, "spiel");
-  const saison = await publicSaisonOf(params);
+  const saison = await listedSaisonOf(params);
   return spiel === null || saison === null ? null : getSpielPage(saison, spiel);
 }
 

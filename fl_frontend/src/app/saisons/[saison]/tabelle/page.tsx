@@ -3,7 +3,7 @@ import { formatErgebnis, formatNumber, formatSigned } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTabelle } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { austrittChip } from "@/features/teams/team";
 import { Card } from "@/kit/Card";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -19,7 +19,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/tabelle">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.tabelle, ROUTES.tabelle.path(saison), { description: SERVER_COPY.description.tabelle(saison) }),
   );
 }
@@ -102,7 +102,7 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
 const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as const;
 
 async function readGruppen(params: Props["params"]) {
-  const saison = await resolvePublicSaisonParam(params);
+  const saison = await resolveListedSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) return <EmptyBox {...EMPTY} />;
   const elfmeterschiessenInGruppenphase = tabelle.elfmeterschiessen_in_gruppenphase;

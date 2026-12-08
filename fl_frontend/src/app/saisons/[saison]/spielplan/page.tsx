@@ -2,7 +2,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielplan } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielRowOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagNamer, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
@@ -18,7 +18,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/spielplan">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.spielplan, ROUTES.spielplan.path(saison), { description: SERVER_COPY.description.spielplan(saison) }),
   );
 }
@@ -45,7 +45,7 @@ export default function SpielplanPage({ params, searchParams }: Props) {
 }
 
 async function readSpieltage(params: Props["params"], searchParams: Props["searchParams"]): Promise<SpieltageContent> {
-  const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
+  const spielplan = await getSpielplan(await resolveListedSaisonParam(params));
   const spieltage = spielplan?.spieltage ?? [];
   const nameOf = spieltagNamer(spieltage);
   const opening = spieltage.find((spieltag) => spieltag.id === spielplan?.current_spieltag_id);

@@ -2,7 +2,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonTeams } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { austrittChip } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -15,13 +15,13 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/teams">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.teams, ROUTES.teams.path(saison), { description: SERVER_COPY.description.teams(saison) }),
   );
 }
 
 async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
-  const saison = await resolvePublicSaisonParam(params);
+  const saison = await resolveListedSaisonParam(params);
   const entered = (await getSaisonTeams(saison))?.teams ?? [];
   const options = [...new Set(entered.map((team) => team.gruppe))]
     .sort()

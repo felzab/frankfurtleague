@@ -31,14 +31,14 @@ export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
  * A public season page's `[saison]` segment, a planned season's included, or `null` for an unknown or malformed one,
  * judged against the frame's one read so no such segment reaches the backend or keys a cache entry of its own.
  */
-export async function publicSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
+export async function listedSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
   const { saison } = await paramsPromise;
   return (await getSaisonFrame()).saisons.some(({ id }) => id === saison) ? saison : null;
 }
 
 /** A public season page's `[saison]` segment, or not-found, for the page's body. */
-export async function resolvePublicSaisonParam(paramsPromise: Promise<{ saison: string }>): Promise<string> {
-  const saison = await publicSaisonOf(paramsPromise);
+export async function resolveListedSaisonParam(paramsPromise: Promise<{ saison: string }>): Promise<string> {
+  const saison = await listedSaisonOf(paramsPromise);
   if (saison === null) notFound();
 
   return saison;
