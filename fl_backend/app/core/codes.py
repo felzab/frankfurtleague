@@ -174,7 +174,7 @@ class Code(StrEnum):
     # Goals, a shoot-out, a no-show or an abandonment stored before the season starts: the swap and a replacement, which
     # the start locks, rewrite a fixture's side and would hand its record to another club.
     ERGEBNIS_BEFORE_SAISON_START = auto()
-    # An upload no browser of ours sends: no JPEG, too many pixels or cut short.
+    # An upload no browser of ours sends: no JPEG, too many scans or pixels, or cut short.
     PHOTO_UNREADABLE = auto()
     SPIEL_PHOTOS_FULL = auto()
     RETIRE_BLOCKED = auto()

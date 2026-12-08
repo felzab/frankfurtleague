@@ -1,7 +1,10 @@
 from io import BytesIO
 
+import pytest
 from PIL import ExifTags, Image
 
+from app.core.codes import Code
+from app.core.exceptions import APIError
 from app.shared.pictures import match_picture_of
 
 LATITUDE = (50.0, 6.0, 37.0)
@@ -28,3 +31,19 @@ async def test_no_position_and_no_comment_of_an_upload_is_stored():
     stored = await match_picture_of(upload.getvalue())
 
     assert [held_by(stored.image), held_by(stored.preview)] == [(None, None), (None, None)]
+
+
+async def test_an_upload_of_many_scans_is_refused():
+    """Thousands of scans fit in a small file, and a few such files would hold the backend's processor for minutes."""
+
+    out = BytesIO()
+    Image.new("RGB", (40, 30)).save(out, "JPEG", progressive=True)
+    upload = out.getvalue()
+    last_scan = upload[upload.rindex(b"\xff\xda") : -2]
+
+    # The premise: a progressive file as an ordinary program writes it is taken.
+    await match_picture_of(upload)
+    with pytest.raises(APIError) as refused:
+        await match_picture_of(upload[:-2] + last_scan * 16 + upload[-2:])
+
+    assert refused.value.error_code == Code.PHOTO_UNREADABLE
