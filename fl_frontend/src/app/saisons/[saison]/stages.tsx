@@ -25,7 +25,7 @@ import type { Platz } from "@/kit/Podium";
 import type { Stage } from "@/kit/StageLine";
 import type { ComponentProps } from "react";
 
-type Card = NonNullable<Stage["card"]>;
+type Card = Stage["card"];
 
 type Saison = {
   id: string;
@@ -34,7 +34,7 @@ type Saison = {
   spieltage: readonly FLSpielplanSpieltag[];
   /** Empty for a season not yet activated, whose clubs are withheld. */
   teams: readonly FLSaisonTeamEntry[];
-  /** Whether its start has passed, until which the first matchday counts down. */
+  /** Whether its start has passed, until which the line counts down to it. */
   started: boolean;
 };
 
@@ -42,10 +42,6 @@ const platzOf = (side: FLLandingSide | null): Platz =>
   side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 
 const sentence = (words: Copy): Omit<Card, "chip"> => ({ body: <SaisonBody state={{ kind: "closed", sentence: words }} /> });
-
-/** A stage holding nothing yet, or nothing at all once the season is over. */
-const emptyCard = ({ stages }: Saison, plural: Copy) =>
-  sentence(stages.now === null ? COPY.shared.empty.unrecorded(plural) : COPY.shared.empty.none(plural));
 
 /** A paused window says so, since its dates alone would read as open. */
 function bewerbungCard(state: SaisonStage["state"], { id, stages: { bewerbung } }: Saison): Omit<Card, "chip"> {
@@ -70,7 +66,7 @@ function bewerbungCard(state: SaisonStage["state"], { id, stages: { bewerbung } 
 
 function teamsCard(saison: Saison): Omit<Card, "chip"> {
   const { id, teams } = saison;
-  if (teams.length === 0) return emptyCard(saison, COPY.page.teams);
+  if (teams.length === 0) return sentence(COPY.shared.empty.none(COPY.page.teams));
   return {
     body: teams
       .toSorted((one, other) => one.name.localeCompare(other.name, "de"))
@@ -153,7 +149,7 @@ function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], s
     };
   }
 
-  const card = spieltagBody(spieltag, title, saison) ?? emptyCard(saison, COPY.page.spiele);
+  const card = spieltagBody(spieltag, title, saison) ?? sentence(COPY.shared.empty.none(COPY.page.spiele));
   return {
     ...card,
     links: [
@@ -175,10 +171,11 @@ function cardOf({ id, state, title, spieltag }: SaisonStage, saison: Saison): Om
         ? { body: null, links: [{ href: ROUTES.spielplan.path(saison.id), label: COPY.page.spielplan }] }
         : sentence(COPY.shared.empty.noneOne(COPY.page.spielplan));
     case "registrierung":
-      return sentence(state === "done" ? SERVER_COPY.registrierung.end.passed : SERVER_COPY.registrierung.linkFromTeam);
+      // A team's link takes late players until the season ends.
+      return sentence(saison.stages.now === null ? SERVER_COPY.registrierung.end.passed : SERVER_COPY.registrierung.linkFromTeam);
     case "gruppenphase":
       return saison.started
-        ? emptyCard(saison, COPY.page.spiele)
+        ? sentence(COPY.shared.empty.none(COPY.page.spiele))
         : {
             body: (
               <SaisonBody
@@ -188,7 +185,7 @@ function cardOf({ id, state, title, spieltag }: SaisonStage, saison: Saison): Om
             ),
           };
     default:
-      return emptyCard(saison, COPY.page.spiele);
+      return sentence(COPY.shared.empty.none(COPY.page.spiele));
   }
 }
 

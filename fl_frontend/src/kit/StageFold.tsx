@@ -79,10 +79,6 @@ export function StageFold({
   return (
     <Disclosure
       id={id}
-      // The card closing above can pull the pressed head out of the window.
-      onExpandedChange={(isExpanded) => {
-        if (isExpanded) requestAnimationFrame(() => heading.current?.scrollIntoView({ block: "nearest" }));
-      }}
       className={({ isExpanded }) => stage({ open: isExpanded }).root()}>
       {({ isExpanded }) => {
         const slots = stage({ open: isExpanded, coming });
@@ -93,6 +89,9 @@ export function StageFold({
               level={2}>
               <Button
                 slot="trigger"
+                // The card closing above can pull the pressed head out of the window; the browser's own search opens a
+                // stage with no press, and scrolls to its hit.
+                onPress={() => requestAnimationFrame(() => heading.current?.scrollIntoView({ block: "nearest" }))}
                 data-kit-focus="inset"
                 className={slots.head()}>
                 <span className={slots.words()}>

@@ -51,8 +51,8 @@ export function stagesOf({
   return [
     ...EARLY.map((id, place) => {
       const state = place < reached ? "done" : place === reached ? "now" : "coming";
-      // Once reached, the clubs play on and the Spielplan stands, so neither is over.
-      const stands = state === "done" && (id === "teams" || id === "spielplan");
+      // Once reached, the clubs play on, the Spielplan stands and a team's link takes late players, so none is over.
+      const stands = state === "done" && (id === "teams" || id === "spielplan" || (id === "registrierung" && now !== null));
       return { id, state, chip: stands ? undefined : chips[state], ...early[id] } as const;
     }),
     ...spieltage.map((spieltag) => ({

@@ -67,7 +67,7 @@ type SaisonState =
       opening?: Opening;
     }
   | { kind: "window"; until: CalendarDay; apply: Route }
-  /** The application window taking no application today, in one sentence. */
+  /** A state said in one sentence, such as a closed application window. */
   | { kind: "closed"; sentence: Copy }
   | { kind: "running"; last: readonly Shown[]; next: readonly Shown[] }
   | { kind: "decided"; plaetze: readonly [Platz, Platz, Platz, Platz] };
