@@ -1,10 +1,8 @@
-import { notFound } from "next/navigation";
-
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getKoRunde } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { BracketTree } from "@/kit/BracketTree";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
@@ -18,7 +16,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/ko-runde">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.kORunde, ROUTES.kORunde.path(saison), { description: SERVER_COPY.description.kORunde(saison) }),
   );
 }
@@ -33,9 +31,8 @@ export default function KoRundePage({ params }: Props) {
 }
 
 async function readTree(params: Props["params"]) {
-  const read = await getKoRunde(await resolvePublicSaisonParam(params));
-  if (read === null) notFound();
-  const tree = treeOf(read.spieltage);
+  const read = await getKoRunde(await resolveListedSaisonParam(params));
+  const tree = treeOf(read?.spieltage ?? []);
   return tree === null ? (
     <EmptyBox
       kind="none"

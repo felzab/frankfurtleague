@@ -153,7 +153,7 @@ async def test_a_running_saison_serves_two_spiele_the_nearest_first(
     assert ([spiel.spiel_nr for spiel in saison.recent], [spiel.spiel_nr for spiel in saison.upcoming]) == (recent, upcoming)
 
 
-# The finished season before the one the site is on, and the planned one after it, which the public may not read.
+# The finished season before the one the site is on, and the planned one after it, whose matches the public may not read.
 PAST_SAISON, PLANNED_SAISON = "2025", "2027"
 # Two clubs that have left the league: Bea after playing the finished season, Cara after playing the running one.
 BEA, CARA = ObjectId("6890a1b2c3d4e5f607440006"), ObjectId("6890a1b2c3d4e5f607440007")

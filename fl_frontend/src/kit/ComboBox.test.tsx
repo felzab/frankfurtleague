@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { COPY } from "@/core/copy/shared";
 
 import { ComboBox } from "./ComboBox";
+import { HeldForm } from "./HeldForm";
 
 const SPIELORT = COPY.spielplan.fact.spielort;
 const CREATE = COPY.shared.withObject(SPIELORT, "create");
@@ -50,5 +51,34 @@ describe("a combo box's create entry", () => {
     await userEvent.click(screen.getByRole("option", { name: CREATE }));
     expect(onCreate).toHaveBeenCalledWith("Sportpark Süd");
     expect(onChange).not.toHaveBeenCalledWith(expect.anything());
+  });
+});
+
+describe("a required combo box a press left marked", () => {
+  // The harm: a referee correcting a goal sees the chosen player marked as missing, and the next press misses its button.
+  it("keeps its mark while a name is typed, and loses it once a record is chosen, the box still focused", async () => {
+    const { container } = render(
+      <HeldForm
+        fieldErrors={undefined}
+        rules={{ spielort: { required: true } }}
+        isBusy={false}
+        onSend={() => undefined}>
+        <ComboBox
+          label={SPIELORT}
+          name="spielort"
+          options={[{ id: "ost", label: { record: "Sportplatz Ost" } }]}
+          plural={COPY.page.adminSpielorte}
+        />
+        <button type="submit">{COPY.shared.verb.save}</button>
+      </HeldForm>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    const input = screen.getByRole("combobox");
+    await userEvent.type(input, "Ost");
+    expect(container.textContent).toContain(COPY.shared.field.required);
+
+    await userEvent.click(screen.getByRole("option", { name: "Sportplatz Ost" }));
+    expect(document.activeElement).toBe(input);
+    expect(container.textContent).not.toContain(COPY.shared.field.required);
   });
 });

@@ -200,10 +200,11 @@ export const FLTrikotFarbe = {
 } as const;
 
 /**
- * Which group the school enters, and the kit colour the league assigns it; the season is the application's own.
+ * Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.
  */
 export interface FLAcceptBewerbungPayload {
   gruppe: FLGruppenNames;
+  note: string | null;
   shorthand: string | null;
   trikot_farbe: FLTrikotFarbe | null;
   /** @minimum 0 */
@@ -1818,11 +1819,12 @@ export interface FLBewerbungWindow {
 }
 
 /**
- * An acceptance, to one person of the application, naming the seats they were entered for.
+ * An acceptance, to one person of the application, naming the seats they were entered for, with the administrator's note verbatim.
  */
 export interface FLBewerbungZusageData {
   gruppe: FLGruppenNames;
   kind: "bewerbung_zusage";
+  note: string | null;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
@@ -2453,7 +2455,7 @@ export interface FLKontaktSeatResponse {
 }
 
 /**
- * A club as the landing names it, on the opening match or the podium, under the name and shorthand it plays the season under.
+ * A club on the landing's opening match or on a season's podium, under the name and shorthand it plays the season under.
  */
 export interface FLLandingSide {
   name: string;
@@ -2502,7 +2504,7 @@ export interface FLLandingBeforeStart {
 }
 
 /**
- * The league's four figures over every season the public reads, counted on every read and never stored.
+ * The league's four figures over every season but a planned one, counted on every read and never stored.
  *
  * `count_saisons` is those seasons; `count_schulen` the clubs that took part in any of them, each counted once;
  * `count_spiele` every match of any phase the Tabelle would count, one carrying an `ergebnis`, a forfeit among them;
@@ -3104,6 +3106,7 @@ export type FLOverviewSpielRowKind = (typeof FLOverviewSpielRowKind)[keyof typeo
 
 export const FLOverviewSpielRowKind = {
   appointment_missing: "appointment_missing",
+  aufstellung_missing: "aufstellung_missing",
   ergebnis_missing: "ergebnis_missing",
   schiedsrichter_missing: "schiedsrichter_missing",
   spielort_missing: "spielort_missing",
@@ -3111,7 +3114,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names, or played and still without a result.
+ * A fixture lacking what its kind names: its result once played, a club's line-up once due.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3234,6 +3237,7 @@ export interface FLOverviewCard {
 export type FLOverviewGapKind = (typeof FLOverviewGapKind)[keyof typeof FLOverviewGapKind];
 
 export const FLOverviewGapKind = {
+  aufstellung_missing: "aufstellung_missing",
   ergebnis_missing: "ergebnis_missing",
   appointment_missing: "appointment_missing",
   spielort_missing: "spielort_missing",
@@ -3242,7 +3246,7 @@ export const FLOverviewGapKind = {
 } as const;
 
 /**
- * One season as a frame's season button lists it: its id and its span.
+ * One season as a frame's season button lists it: its id, its span and its status.
  */
 export interface FLSaisonFrameEntry {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -3250,13 +3254,11 @@ export interface FLSaisonFrameEntry {
   id: string;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   start_date: string;
+  status: FLSaisonStatus;
 }
 
 /**
  * The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers.
- *
- * A season the public frame withholds, a planned one, is served as any other: the person's row in it is what the
- * frame leads to.
  */
 export interface FLOwnSaisonsResponse {
   saisons: FLSaisonFrameEntry[];
@@ -3928,7 +3930,7 @@ export interface FLSaisonAdminResponse {
 }
 
 /**
- * Every season the public may read, the newest first, and the one the site is on.
+ * Every season, a planned one included, the newest first, and the one the site is on.
  *
  * `active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,
  * until the next is activated.
@@ -3947,6 +3949,75 @@ export interface FLSaisonOverviewResponse {
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
+}
+
+/**
+ * The season's application window and where it stands today.
+ *
+ * `start` is a promise on `upcoming` alone: a paused window and one past its end both read `closed`.
+ */
+export interface FLStagesBewerbung {
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  end: string;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  start: string;
+  state: FLBewerbungWindowState;
+}
+
+export type FLStageNowStage = (typeof FLStageNowStage)[keyof typeof FLStageNowStage];
+
+export const FLStageNowStage = {
+  bewerbung: "bewerbung",
+  teams: "teams",
+  registrierung: "registrierung",
+  spieltag: "spieltag",
+} as const;
+
+/**
+ * The stage the season stands at, `spieltag` being the matchday whose `state` is `now`, and whether it runs today.
+ *
+ * `running` is true only while the day lies inside the stage's own dates, and never on a paused window.
+ */
+export interface FLStageNow {
+  running: boolean;
+  stage: FLStageNowStage;
+}
+
+export type FLStagesSpieltagState = (typeof FLStagesSpieltagState)[keyof typeof FLStagesSpieltagState];
+
+export const FLStagesSpieltagState = {
+  done: "done",
+  now: "now",
+  coming: "coming",
+} as const;
+
+/**
+ * One matchday as a stage, with none of its matches: `done` once nothing of it is left to play.
+ */
+export interface FLStagesSpieltag {
+  end: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  /** @minimum 1 */
+  position: number;
+  saison_phase: FLSaisonPhase;
+  start: string | null;
+  state: FLStagesSpieltagState;
+}
+
+/**
+ * One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
+ *
+ * `now` is null once nothing is left to play, and `podium` until all four places are in.
+ */
+export interface FLSaisonStagesResponse {
+  bewerbung: FLStagesBewerbung | null;
+  drawn_on: string | null;
+  now: FLStageNow | null;
+  podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
+  registrierung_ends_on: string | null;
+  spieltage: FLStagesSpieltag[];
+  starts_at: string;
 }
 
 /**
@@ -4169,6 +4240,7 @@ export interface FLSchiedsrichterSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -4271,7 +4343,7 @@ export const FLSpielSide = {
 } as const;
 
 /**
- * One goal. A null `spieler_id` names nobody: a scorer the referee did not name, or a pupil erased since, read alike.
+ * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;
@@ -4917,6 +4989,7 @@ export interface FLSpielerSaisonSelfSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -4953,8 +5026,8 @@ export interface FLSpielorteSingleResponse {
 /**
  * A season's matchdays in the order they are played, and the one the Spielplan opens on.
  *
- * `current_spieltag_id` is the first matchday holding a match still to be played, else the last, and the last in a
- * finished season; null for a season with no matchday.
+ * `current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the
+ * last, and the last in a finished season; null for a season with no matchday.
  */
 export interface FLSpielplanResponse {
   current_spieltag_id: string | null;
@@ -5275,6 +5348,7 @@ export interface FLTeamPageSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5350,6 +5424,7 @@ export interface FLTeamPanelSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5445,6 +5520,35 @@ export interface FLTokenPayload {
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   token: string;
+}
+
+/**
+ * One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
+ *
+ * Both names, the number and the position are null where the pupil's consent withholds the name.
+ */
+export interface FLTorschuetze {
+  first_name: string | null;
+  last_name: string | null;
+  nummer: string | null;
+  /** @minimum 1 */
+  platz: number;
+  position: FLSpielerPosition | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+  team_name: string;
+  team_shorthand: string;
+  /** @minimum 1 */
+  tore: number;
+}
+
+/**
+ * Every scorer of one season by goals, from adopted reports, without own goals and goals naming nobody.
+ *
+ * Pupils level on goals share a `platz`, the named ahead of the nameless.
+ */
+export interface FLTorschuetzenResponse {
+  torschuetzen: FLTorschuetze[];
 }
 
 /**

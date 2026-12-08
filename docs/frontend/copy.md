@@ -75,7 +75,8 @@ the reader would not think of it and can act on it, in as few words as say it.
   nouns disappear; the masculine only in a tight label.
 - **A message is short and plain.** Readers are not technical, and an unexpected failure is logged,
   so it says only that something went wrong.
-- **Numbers are digits**, in prose too („14 Tage“).
+- **Numbers are digits**, in prose too („14 Tage“). The one exception is an answer under „Häufige
+  Fragen“, which writes a number up to 13 as a word, and a score and a larger number in digits.
 - **German words**: „Ranking“, „Matchday“ and „&“ in running text are replaced; „Infos“ stays.
 
 ## Each kind of string has a ceiling
@@ -104,6 +105,8 @@ wraps and takes a second line, which moves what stands below it.
 | List-truncation banner  | none                                                            | the load-more control instead                                                                                                     |
 | Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                              |
 | Callout                 | a title plus at most 1 sentence                                 | a state or a consequence                                                                                                          |
+| Question                | 1 sentence                                                      | a visitor's own, under „Häufige Fragen“                                                                                           |
+| Answer                  | 1 to 3 sentences                                                | under its question                                                                                                                |
 | Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
@@ -112,13 +115,14 @@ A button says „anlegen“ where its act makes a thing that then has a page of 
 season, a venue, a referee, a Spielplan or a link, and „eintragen“ where it writes an entry into
 something that exists, such as a club into a season, a ban onto the Sperrliste, a Zusage into a
 fixture or a goal into a report. A control that only opens, folds out or leads on, such as „Filter“,
-„Mehr“, „Fertig“, „Alle anzeigen“ or „Weitere 50 laden“, takes a plain word and no verb of the
-catalogue's set.
+„Mehr“, „Fertig“, „Alle anzeigen“, „Weitere 50 laden“ or the calendar's subscribe link „Im Kalender
+abonnieren“, takes plain words and no verb of the catalogue's set.
 
 Help text is a field description, a box description, one ⓘ per card or a callout, and text the
 reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
 title, since Konto's boxes are one shape whatever each holds. No ⓘ stands on a page title or a side
-panel, and no menu carries a hint.
+panel, and no menu carries a hint save the calendar's, whose notice (`COPY.shared.calendar.notice`)
+says when the subscription ends and how late a changed date arrives.
 
 ## A recurring job takes its fixed pattern
 
@@ -185,9 +189,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   on stands under the sentence, or under the question where it has none, as facts rows, never inside
   it: a move's old and new slot, the season a switch leaves and takes, and the counts an act
   removes. Neither a row nor the sentence names whom the act mails as a side effect; an act whose
-  effect is the mail itself, such as sending a link, says so in its sentence. An editor's or a
-  dialog's danger row carries the same sentence under its name, and none where the question already
-  says it.
+  effect is the mail itself, such as sending a link, says so in its sentence. An administration
+  dialog whose act always mails carries „E-Mail anzeigen“ (`mail.show`), which shows a sample of
+  that mail. An editor's or a dialog's danger row carries the same sentence under its name, and none
+  where the question already says it.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`

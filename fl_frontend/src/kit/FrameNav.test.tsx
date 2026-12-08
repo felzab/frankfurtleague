@@ -10,7 +10,7 @@ import { ROUTES } from "@/core/routes";
 import { renderUnderNext, underNext } from "@/test-support/nextContexts";
 import { drawnOnServer } from "@/test-support/server";
 
-import { BarPlaces, MenuScope, RailEntries, SaisonScope } from "./FrameNav";
+import { BandStart, BarPlaces, counterpart, MenuScope, RailEntries, SaisonScope } from "./FrameNav";
 
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { RailGroup, Saisons } from "./FrameNav";
@@ -105,6 +105,57 @@ describe("the entry marked as the current page", () => {
     );
 
     expect(lit()).toEqual([page.title]);
+  });
+});
+
+// A match and the Spielsuche lie under the season's own address, so an entry for that address takes their mark and
+// their season switch from the Spielplan, and every page still renders.
+describe("a page of the Spielplan's, in a menu that also holds the season's own address", () => {
+  const groups: RailGroup[] = [
+    {
+      entries: [
+        { id: "overview", label: COPY.shared.overview, href: ROUTES.saison.path("2027"), icon: "overview" },
+        { id: "spielplan", label: ROUTES.spielplan.title, saison: "spielplan", icon: "spielplan" },
+      ],
+    },
+  ];
+
+  it.each([ROUTES.spiel.path("2027", "s1"), ROUTES.spielSearch.path("2027")])(
+    "marks the Spielplan in the rail and the bar at %s, with no way back in the band",
+    async (path) => {
+      address.path = path;
+      address.saison = "2027";
+      const saisons = Promise.resolve<Saisons>({ entries: [{ id: "2027", span: "" }], standard: "2027" });
+      await act(async () =>
+        renderUnderNext(
+          <Suspense fallback={null}>
+            <SaisonScope value={{ saisons, home: "spielplan", pages: [] }}>
+              <MenuScope value={{ groups, bar: ["overview", "spielplan"], extra: [] }}>
+                <BandStart start={null} />
+                <RailEntries groups={groups} />
+                <BarPlaces />
+              </MenuScope>
+            </SaisonScope>
+          </Suspense>,
+          atAddress,
+        ),
+      );
+
+      expect(lit()).toEqual([ROUTES.spielplan.title, ROUTES.spielplan.title]);
+      expect(screen.queryByRole("link", { name: COPY.shared.back })).toBeNull();
+    },
+  );
+
+  it("switches from a match to the other season's Spielplan", () => {
+    expect(
+      counterpart({
+        path: ROUTES.spiel.path("2027", "s1"),
+        params: { saison: "2027", spiel: "s1" },
+        to: "2026",
+        home: ROUTES.saison.path,
+        pages: [ROUTES.saison.path, ROUTES.spielplan.path],
+      }),
+    ).toBe(ROUTES.spielplan.path("2026"));
   });
 });
 

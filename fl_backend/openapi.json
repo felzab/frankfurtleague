@@ -187,10 +187,24 @@
       },
       "FLAcceptBewerbungPayload": {
         "additionalProperties": false,
-        "description": "Which group the school enters, and the kit colour the league assigns it; the season is the application's own.",
+        "description": "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "shorthand": {
             "anyOf": [
@@ -224,6 +238,7 @@
           "gruppe",
           "trikot_farbe",
           "shorthand",
+          "note",
           "version"
         ],
         "title": "FLAcceptBewerbungPayload",
@@ -4042,7 +4057,7 @@
         "type": "string"
       },
       "FLBewerbungZusageData": {
-        "description": "An acceptance, to one person of the application, naming the seats they were entered for.",
+        "description": "An acceptance, to one person of the application, naming the seats they were entered for, with the administrator's note verbatim.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -4051,6 +4066,17 @@
             "const": "bewerbung_zusage",
             "title": "Kind",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -4090,7 +4116,8 @@
           "saison_id",
           "seats",
           "gruppe",
-          "trikot_farbe"
+          "trikot_farbe",
+          "note"
         ],
         "title": "FLBewerbungZusageData",
         "type": "object"
@@ -5501,7 +5528,7 @@
         "type": "object"
       },
       "FLLandingCounts": {
-        "description": "The league's four figures over every season the public reads, counted on every read and never stored.\n\n`count_saisons` is those seasons; `count_schulen` the clubs that took part in any of them, each counted once;\n`count_spiele` every match of any phase the Tabelle would count, one carrying an `ergebnis`, a forfeit among them;\n`count_tore` both sides' goals summed over the same matches, a forfeit's awarded goals among them, a shoot-out's never.",
+        "description": "The league's four figures over every season but a planned one, counted on every read and never stored.\n\n`count_saisons` is those seasons; `count_schulen` the clubs that took part in any of them, each counted once;\n`count_spiele` every match of any phase the Tabelle would count, one carrying an `ergebnis`, a forfeit among them;\n`count_tore` both sides' goals summed over the same matches, a forfeit's awarded goals among them, a shoot-out's never.",
         "properties": {
           "count_saisons": {
             "minimum": 0.0,
@@ -5801,7 +5828,7 @@
         "type": "object"
       },
       "FLLandingSide": {
-        "description": "A club as the landing names it, on the opening match or the podium, under the name and shorthand it plays the season under.",
+        "description": "A club on the landing's opening match or on a season's podium, under the name and shorthand it plays the season under.",
         "properties": {
           "name": {
             "title": "Name",
@@ -6666,6 +6693,7 @@
       },
       "FLOverviewGapKind": {
         "enum": [
+          "aufstellung_missing",
           "ergebnis_missing",
           "appointment_missing",
           "spielort_missing",
@@ -6750,6 +6778,7 @@
         "discriminator": {
           "mapping": {
             "appointment_missing": "#/components/schemas/FLOverviewSpielRow",
+            "aufstellung_missing": "#/components/schemas/FLOverviewSpielRow",
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
@@ -6785,7 +6814,7 @@
         ]
       },
       "FLOverviewSpielRow": {
-        "description": "A fixture lacking what its kind names, or played and still without a result.",
+        "description": "A fixture lacking what its kind names: its result once played, a club's line-up once due.",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/FLOverviewGapKind"
@@ -6885,7 +6914,7 @@
         "type": "object"
       },
       "FLOwnSaisonsResponse": {
-        "description": "The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers.\n\nA season the public frame withholds, a planned one, is served as any other: the person's row in it is what the\nframe leads to.",
+        "description": "The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers.",
         "properties": {
           "saisons": {
             "items": {
@@ -8752,7 +8781,7 @@
         "type": "object"
       },
       "FLSaisonFrameEntry": {
-        "description": "One season as a frame's season button lists it: its id and its span.",
+        "description": "One season as a frame's season button lists it: its id, its span and its status.",
         "properties": {
           "end_date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -8767,18 +8796,22 @@
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Start Date",
             "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FLSaisonStatus"
           }
         },
         "required": [
           "id",
           "start_date",
-          "end_date"
+          "end_date",
+          "status"
         ],
         "title": "FLSaisonFrameEntry",
         "type": "object"
       },
       "FLSaisonFrameResponse": {
-        "description": "Every season the public may read, the newest first, and the one the site is on.\n\n`active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,\nuntil the next is activated.",
+        "description": "Every season, a planned one included, the newest first, and the one the site is on.\n\n`active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,\nuntil the next is activated.",
         "properties": {
           "active_saison_id": {
             "anyOf": [
@@ -8952,6 +8985,133 @@
           "allowed_stufen"
         ],
         "title": "FLSaisonRules",
+        "type": "object"
+      },
+      "FLSaisonStagesResponse": {
+        "description": "One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.\n\n`now` is null once nothing is left to play, and `podium` until all four places are in.",
+        "properties": {
+          "bewerbung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLStagesBewerbung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drawn_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawn On"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLStageNow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "podium": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FLLandingSide"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FLLandingSide"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FLLandingSide"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FLLandingSide"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Podium"
+          },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
+          "spieltage": {
+            "items": {
+              "$ref": "#/components/schemas/FLStagesSpieltag"
+            },
+            "title": "Spieltage",
+            "type": "array"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bewerbung",
+          "drawn_on",
+          "registrierung_ends_on",
+          "starts_at",
+          "spieltage",
+          "now",
+          "podium"
+        ],
+        "title": "FLSaisonStagesResponse",
         "type": "object"
       },
       "FLSaisonStatus": {
@@ -9826,6 +9986,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -9850,6 +10014,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung_id",
           "state",
           "officiates",
@@ -11862,7 +12027,7 @@
         "type": "object"
       },
       "FLSpielberichtScorer": {
-        "description": "One goal. A null `spieler_id` names nobody: a scorer the referee did not name, or a pupil erased since, read alike.",
+        "description": "One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.",
         "properties": {
           "eigentor": {
             "title": "Eigentor",
@@ -13557,6 +13722,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -13581,6 +13750,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "starts"
         ],
         "title": "FLSpielerSaisonSelfSpiel",
@@ -13868,7 +14038,7 @@
         "type": "object"
       },
       "FLSpielplanResponse": {
-        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the first matchday holding a match still to be played, else the last, and the last in a\nfinished season; null for a season with no matchday.",
+        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the\nlast, and the last in a finished season; null for a season with no matchday.",
         "properties": {
           "current_spieltag_id": {
             "anyOf": [
@@ -14152,6 +14322,117 @@
           "saison_status"
         ],
         "title": "FLSpieltagAdminResponse",
+        "type": "object"
+      },
+      "FLStageNow": {
+        "description": "The stage the season stands at, `spieltag` being the matchday whose `state` is `now`, and whether it runs today.\n\n`running` is true only while the day lies inside the stage's own dates, and never on a paused window.",
+        "properties": {
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "stage": {
+            "enum": [
+              "bewerbung",
+              "teams",
+              "registrierung",
+              "spieltag"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "running"
+        ],
+        "title": "FLStageNow",
+        "type": "object"
+      },
+      "FLStagesBewerbung": {
+        "description": "The season's application window and where it stands today.\n\n`start` is a promise on `upcoming` alone: a paused window and one past its end both read `closed`.",
+        "properties": {
+          "end": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Start",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FLBewerbungWindowState"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "state"
+        ],
+        "title": "FLStagesBewerbung",
+        "type": "object"
+      },
+      "FLStagesSpieltag": {
+        "description": "One matchday as a stage, with none of its matches: `done` once nothing of it is left to play.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "saison_phase": {
+            "$ref": "#/components/schemas/FLSaisonPhase"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "now",
+              "coming"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saison_phase",
+          "position",
+          "start",
+          "end",
+          "state"
+        ],
+        "title": "FLStagesSpieltag",
         "type": "object"
       },
       "FLSubjectResponse": {
@@ -14876,6 +15157,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -14899,7 +15184,8 @@
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
-          "count_spieltage_in_phase"
+          "count_spieltage_in_phase",
+          "version"
         ],
         "title": "FLTeamPageSpiel",
         "type": "object"
@@ -15260,6 +15546,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -15284,6 +15574,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung",
           "aufstellung"
         ],
@@ -15818,6 +16109,107 @@
           "token"
         ],
         "title": "FLTokenPayload",
+        "type": "object"
+      },
+      "FLTorschuetze": {
+        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number and the position are null where the pupil's consent withholds the name.",
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "nummer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nummer"
+          },
+          "platz": {
+            "minimum": 1.0,
+            "title": "Platz",
+            "type": "integer"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "team_shorthand": {
+            "title": "Team Shorthand",
+            "type": "string"
+          },
+          "tore": {
+            "minimum": 1.0,
+            "title": "Tore",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "platz",
+          "first_name",
+          "last_name",
+          "nummer",
+          "position",
+          "team_id",
+          "team_name",
+          "team_shorthand",
+          "tore"
+        ],
+        "title": "FLTorschuetze",
+        "type": "object"
+      },
+      "FLTorschuetzenResponse": {
+        "description": "Every scorer of one season by goals, from adopted reports, without own goals and goals naming nobody.\n\nPupils level on goals share a `platz`, the named ahead of the nameless.",
+        "properties": {
+          "torschuetzen": {
+            "items": {
+              "$ref": "#/components/schemas/FLTorschuetze"
+            },
+            "title": "Torschuetzen",
+            "type": "array"
+          }
+        },
+        "required": [
+          "torschuetzen"
+        ],
+        "title": "FLTorschuetzenResponse",
         "type": "object"
       },
       "FLTrainerAlso": {
@@ -17371,7 +17763,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/accept": {
       "post": {
-        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance.",
+        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
         "operationId": "bewerbungen_accept_bewerbung",
         "parameters": [
           {
@@ -18827,7 +19219,7 @@
     },
     "/api/saisons/frame": {
       "get": {
-        "description": "Every season the public may read, the newest first, and the one the site is on; that one is null for a league that has none.",
+        "description": "Every season, a planned one included, the newest first, and the one the site is on, null for a league that has none.",
         "operationId": "saisons_get_frame",
         "responses": {
           "200": {
@@ -18858,7 +19250,7 @@
     },
     "/api/saisons/landing": {
       "get": {
-        "description": "The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.\n\nBeside it, the application windows and the league's figures over every season the public reads, counted on every read.",
+        "description": "The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.\n\nBeside it, the application windows and the league's figures over every season but a planned one, counted on every read.",
         "operationId": "saisons_get_landing",
         "responses": {
           "200": {
@@ -19377,6 +19769,48 @@
         ]
       }
     },
+    "/api/saisons/{saison_id}/stages": {
+      "get": {
+        "description": "One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.\n\nA planned season is served with nothing of its draw; 404 for an unknown one.",
+        "operationId": "saisons_get_stages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLSaisonStagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "One Saison's stages",
+        "tags": [
+          "saisons"
+        ]
+      }
+    },
     "/api/saisons/{saison_id}/tabelle": {
       "get": {
         "description": "Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.\n\nA club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and\nneither does a club that has played no match, listed after every club that has; 404 for a season this tier may not\nread.",
@@ -19508,6 +19942,48 @@
           }
         ],
         "summary": "One team's page in one Saison",
+        "tags": [
+          "saisons"
+        ]
+      }
+    },
+    "/api/saisons/{saison_id}/torschuetzen": {
+      "get": {
+        "description": "Every scorer of one season by goals, counted on every read, a name withheld where the pupil's consent withholds it.\n\n404 for a season this tier may not read.",
+        "operationId": "saisons_get_torschuetzen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLTorschuetzenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "One Saison's Torschützen",
         "tags": [
           "saisons"
         ]

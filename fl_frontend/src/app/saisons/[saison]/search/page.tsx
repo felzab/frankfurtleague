@@ -1,11 +1,9 @@
-import { notFound } from "next/navigation";
-
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { flatSpielRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
@@ -19,13 +17,12 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/search">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) => pageMetadata(ROUTES.spielSearch, ROUTES.spielSearch.path(saison)));
+  return metadataFor(listedSaisonOf(params), (saison) => pageMetadata(ROUTES.spielSearch, ROUTES.spielSearch.path(saison)));
 }
 
 async function readSpiele(params: Props["params"]) {
-  const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
-  if (spielplan === null) notFound();
-  const { spieltage } = spielplan;
+  const spielplan = await getSpielplan(await resolveListedSaisonParam(params));
+  const spieltage = spielplan?.spieltage ?? [];
   const nameOf = spieltagNamer(spieltage);
   return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byAnpfiff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }

@@ -51,7 +51,14 @@ describe("the sitemap", () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls.filter((url) => !url.includes("/saisons/"))).toEqual(fixed);
     expect(urls.filter((url) => url.includes("/saisons/")).sort()).toEqual(
-      [ROUTES.spielplan.path("2027"), ROUTES.kORunde.path("2027"), ROUTES.tabelle.path("2027"), ROUTES.teams.path("2027")]
+      [
+        ROUTES.saison.path("2027"),
+        ROUTES.spielplan.path("2027"),
+        ROUTES.kORunde.path("2027"),
+        ROUTES.tabelle.path("2027"),
+        ROUTES.teams.path("2027"),
+        ROUTES.torschuetzen.path("2027"),
+      ]
         .map((address) => `${SITE_URL}${address}`)
         .sort(),
     );

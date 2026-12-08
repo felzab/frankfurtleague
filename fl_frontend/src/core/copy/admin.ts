@@ -202,7 +202,6 @@ export const ADMIN_COPY = catalogue({
   spiel: {
     number: (nr: number) => spieleNamed([nr]),
     ansetzung: "Ansetzung",
-    note: "Notiz",
     nichtantretenTeam1: "Nichtantreten Team 1",
     nichtantretenTeam2: "Nichtantreten Team 2",
     /** Where the write moved other matches too, by their numbers. */
@@ -264,7 +263,6 @@ export const ADMIN_COPY = catalogue({
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: "Nachnominierung ab",
-    copyLink: "Link kopieren",
     linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
     dangerBox: (austritt: boolean, retirement: boolean) =>

@@ -19,9 +19,10 @@ export type RouteEntry = {
   readonly crawl: Crawl;
   /**
    * The page this one belongs to where its address lies under another's, which the frame leads back to and marks:
-   * `entry` is its row, taking this page's dynamic segments in order, and `pattern` this page's folder path.
+   * `entry` is its row, taking this page's dynamic segments in order, `pattern` this page's folder path, and
+   * `back: false` a page whose entry is marked alone, with no way back in the phone's band.
    */
-  readonly place?: { readonly entry: string; readonly pattern: `/${string}` };
+  readonly place?: { readonly entry: string; readonly pattern: `/${string}`; readonly back?: false };
 };
 
 export const segmentCount = (row: RouteEntry): number => row.path.length;
@@ -41,17 +42,25 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, for a link that cannot know which: a route handler sending the request on to that
-   * season's Spielplan.
+   * The season the site is on, or the planned one while none is active, for a link that cannot know which: a route
+   * handler sending the request on to that season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
-  // The same for the season's other pages, a fixed segment taking the address before `[saison]`.
+  // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
+  saisonsSpielplan: { path: () => "/saisons/spielplan" as const, title: null, crawl: "noindex" },
   saisonsKORunde: { path: () => "/saisons/ko-runde" as const, title: null, crawl: "noindex" },
   saisonsTabelle: { path: () => "/saisons/tabelle" as const, title: null, crawl: "noindex" },
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
+  saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
-  spielplan: {
+  /** The season's Übersicht: its stages from the application to the final. */
+  saison: {
     path: (saison: string) => `/saisons/${saison}` as const,
+    title: COPY.shared.overview,
+    crawl: "index",
+  },
+  spielplan: {
+    path: (saison: string) => `/saisons/${saison}/spielplan` as const,
     title: COPY.page.spielplan,
     crawl: "index",
   },
@@ -75,16 +84,29 @@ export const ROUTES = {
     path: (saison: string, spiel: string) => `/saisons/${saison}/spiele/${spiel}` as const,
     title: COPY.page.spiel,
     crawl: "index",
+    place: { entry: "spielplan", pattern: "/saisons/[saison]/spiele/[spiel]", back: false },
   },
   kORunde: {
     path: (saison: string) => `/saisons/${saison}/ko-runde` as const,
     title: COPY.shared.kORunde,
     crawl: "index",
   },
+  torschuetzen: {
+    path: (saison: string) => `/saisons/${saison}/torschuetzen` as const,
+    title: COPY.spielplan.scorers,
+    crawl: "index",
+  },
   /** The season's matches narrowed by what a visitor asks: a page of results, which a search engine reads but never lists. */
   spielSearch: {
     path: (saison: string) => `/saisons/${saison}/search` as const,
     title: COPY.page.spielSearch,
+    crawl: "noindex",
+    place: { entry: "spielplan", pattern: "/saisons/[saison]/search", back: false },
+  },
+  /** A club's matches of one season as a file; never `disallow`, since Google Calendar obeys robots.txt. */
+  calendar: {
+    path: (saison: string, team: string) => `/calendar/${saison}/${team}` as const,
+    title: null,
     crawl: "noindex",
   },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
@@ -380,20 +402,32 @@ export const ROUTES = {
     crawl: "disallow",
   },
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
+  adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
+  /** One kind of mail the site sends, named by the kind. */
+  adminMail: {
+    path: (kind: string) => `/admin/mails/${kind}` as const,
+    title: null,
+    crawl: "disallow",
+    place: { entry: "adminMails", pattern: "/admin/mails/[kind]" },
+  },
 } as const satisfies Record<string, RouteEntry>;
 
-/** A season's public pages in the one order every frame lists them, the rail and the phone bar on a season page. */
-export const SAISON_PAGES = ["spielplan", "kORunde", "tabelle", "teams"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+/** A season's public pages in the order the rail lists them. */
+export const SAISON_PAGES = ["saison", "spielplan", "kORunde", "tabelle", "teams", "torschuetzen"] as const satisfies ReadonlyArray<
+  keyof typeof ROUTES
+>;
 
 /**
- * Each address naming no season, with the page of the season the site is on it leads to, so the classic footer's
- * „Saison“ group reads nothing and never waits or goes stale.
+ * Each season page with the address naming no season that leads to it, so the classic footer's „Saison“ group reads
+ * nothing and never waits or goes stale.
  */
 export const SAISONLESS_PAGES = [
-  { route: "saisons", page: "spielplan" },
+  { route: "saisons", page: "saison" },
+  { route: "saisonsSpielplan", page: "spielplan" },
   { route: "saisonsKORunde", page: "kORunde" },
   { route: "saisonsTabelle", page: "tabelle" },
   { route: "saisonsTeams", page: "teams" },
+  { route: "saisonsTorschuetzen", page: "torschuetzen" },
   { route: "saisonsSpielSearch", page: "spielSearch" },
 ] as const satisfies ReadonlyArray<{ route: keyof typeof ROUTES; page: keyof typeof ROUTES }>;
 
@@ -422,6 +456,9 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies R
  * fragment is kept for the copies of `/#bewerbung` people hold, which reach the section by it.
  */
 export const JOIN_SECTION = "bewerbung";
+
+/** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
+export const QUESTIONS_SECTION = "questions";
 
 /**
  * The query parameter a mailed link carries its token in: the name each page a mail opens reads, and the one the proxy's

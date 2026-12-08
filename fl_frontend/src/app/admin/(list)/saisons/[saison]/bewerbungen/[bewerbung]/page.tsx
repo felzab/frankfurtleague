@@ -192,6 +192,7 @@ function seatRowsOf(bewerbung: FLBewerbung, finished: boolean, holder: string): 
           carry={{ id: bewerbung.id, seat, version: String(bewerbung.version) }}
           holder={holder}
           link={link}
+          mail="bewerbung_confirmation"
         />
       ),
     };

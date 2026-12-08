@@ -1,10 +1,8 @@
-import { notFound } from "next/navigation";
-
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonTeams } from "@/features/saisons/queries";
-import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
+import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { austrittChip } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -17,16 +15,15 @@ import type { Metadata } from "next";
 type Props = PageProps<"/saisons/[saison]/teams">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(publicSaisonOf(params), (saison) =>
+  return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.teams, ROUTES.teams.path(saison), { description: SERVER_COPY.description.teams(saison) }),
   );
 }
 
 async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
-  const saison = await resolvePublicSaisonParam(params);
-  const read = await getSaisonTeams(saison);
-  if (read === null) notFound();
-  const options = [...new Set(read.teams.map((team) => team.gruppe))]
+  const saison = await resolveListedSaisonParam(params);
+  const entered = (await getSaisonTeams(saison))?.teams ?? [];
+  const options = [...new Set(entered.map((team) => team.gruppe))]
     .sort()
     .map((gruppe) => ({ id: gruppe, label: SERVER_COPY.saison.gruppe(gruppe) }));
   const words = SERVER_COPY.saison.filter;
@@ -37,7 +34,7 @@ async function readSaison(params: Props["params"], searchParams: Props["searchPa
     options,
     value: filterValue((await searchParams).gruppe, options),
   };
-  const teams = [...read.teams].sort((one, other) => one.name.localeCompare(other.name, "de"));
+  const teams = [...entered].sort((one, other) => one.name.localeCompare(other.name, "de"));
   return { saison, teams, filter };
 }
 

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
+import { MailRow } from "@/kit/MailRow";
 import { usePressAct } from "@/kit/PressAct";
 import { SideActs } from "@/kit/SideActs";
 import { TextField } from "@/kit/TextField";
@@ -31,6 +32,7 @@ export function SeatActs<Key>({
   carry,
   holder,
   link,
+  mail,
   children,
 }: {
   /** Every seat the row's person holds. */
@@ -47,6 +49,8 @@ export function SeatActs<Key>({
   holder: string;
   /** The fresh link's press, `null` while the seat waits on nobody. */
   link: { send: (key: Key) => Promise<ActionAnswer>; seat: Key } | null;
+  /** The mail a newly seated person gets: an application's seat and a team's send their own. */
+  mail: "bewerbung_confirmation" | "kontakt_confirmation";
   /** The boxes this record's seat holds beside the person's. */
   children?: ReactNode;
 }) {
@@ -112,6 +116,10 @@ export function SeatActs<Key>({
           defaultValue={person?.phone}
         />
         {children}
+        <MailRow
+          kind={mail}
+          case="default"
+        />
       </Dialog>
     </SideActs>
   );

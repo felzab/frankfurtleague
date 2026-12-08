@@ -176,12 +176,16 @@ function ActDialog({
   lead,
   consequence,
   facts,
+  mail,
   tone = "primary",
   locked,
   danger,
   rules,
   children,
-}: Pick<DialogAct, "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "tone" | "locked" | "danger" | "rules" | "children"> & {
+}: Pick<
+  DialogAct,
+  "title" | "leadsTo" | "carry" | "lead" | "consequence" | "facts" | "mail" | "tone" | "locked" | "danger" | "rules" | "children"
+> & {
   label: Copy;
   /** The done act's toast where its answer brings no note: its verb's done word. */
   done: Copy;
@@ -279,6 +283,8 @@ function ActDialog({
             )}
             {consequence !== undefined && <p className="text-sm text-fg-muted">{consequence}</p>}
             {facts !== undefined && facts.length > 0 && <Facts facts={facts} />}
+            {/* In a box of its own, so the group adds no margin to the form's one gap. */}
+            {mail !== undefined && <div>{mail}</div>}
             {/* There from the first render, since a live region drawn with its first words is not reliably heard. */}
             <div
               role="status"

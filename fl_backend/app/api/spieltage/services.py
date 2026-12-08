@@ -48,11 +48,61 @@ def build_admin_spielplan(
     return order_spieltage(FLSpielplanSpieltagAdminListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 
 
-def current_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status: FLSaisonStatus) -> CustomObjectId | None:
-    """The matchday the Spielplan opens on: the first holding a match still to be played, else the last."""
+def _day_ahead(spieltag: FLSpieltag, spiel_date: str | None, *, today: str) -> str | None:
+    """The day, today or later, an unplayed match counts on, or `None` where it has none ahead."""
+
+    day = spiel_date
+    if day is None:
+        # Once its matchday has begun, the last day, since a postponed match's new day stretches it over the later ones.
+        day = spieltag.start if spieltag.start is not None and today < spieltag.start else spieltag.end
+
+    return day if day is not None and today <= day else None
+
+
+def find_next_spieltag[Spieltag: FLSpieltag](
+    # In playing order.
+    spieltage: Sequence[Spieltag],
+    *,
+    # Each match still to be played, as its matchday's id and its own day.
+    unplayed: Sequence[tuple[CustomObjectId, str | None]],
+    today: str,
+) -> Spieltag | None:
+    """The matchday of the next match, the later one where two share its day, else the first holding a match still to be played."""
+
+    open_spiele = [(spieltag, spiel_date) for spieltag in spieltage for spieltag_id, spiel_date in unplayed if spieltag_id == spieltag.id]
+    # Reversed, since `min` keeps the first of equal days and the later matchday is wanted.
+    ahead = [
+        (day, spieltag) for spieltag, spiel_date in reversed(open_spiele) if (day := _day_ahead(spieltag, spiel_date, today=today)) is not None
+    ]
+    if ahead:
+        return min(ahead, key=lambda entry: entry[0])[1]
+
+    return open_spiele[0][0] if open_spiele else None
+
+
+def next_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status: FLSaisonStatus, today: str) -> CustomObjectId | None:
+    """The matchday the Spielplan opens on: the one `find_next_spieltag` names, else the last."""
+
+    unplayed = [
+        (spieltag.id, spiel.date)
+        for spieltag in spieltage
+        for spiel in spieltag.spiele
+        if is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis)
+    ]
+    # A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
+    following = None if saison_status == "past" else find_next_spieltag(spieltage, unplayed=unplayed, today=today)
+    if following is not None:
+        return following.id
+
+    return spieltage[-1].id if spieltage else None
+
+
+def first_open_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status: FLSaisonStatus) -> CustomObjectId | None:
+    """The matchday the administrator's Spiele list opens on: the first holding a match still to be played, else the last."""
 
     # A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
     if saison_status != "past":
+        # Whatever the day: an administrator comes to enter the results a matchday now over still lacks.
         for spieltag in spieltage:
             if any(is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis) for spiel in spieltag.spiele):
                 return spieltag.id

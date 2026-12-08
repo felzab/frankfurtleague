@@ -30,7 +30,7 @@ seasons with. The site is in German; the code and its documentation are in Engli
 
 | Who                    | What they do on the site                                                                                          |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Visitors**           | Fixtures and results, group tables, the knockout bracket, teams and squads, and a match search                    |
+| **Visitors**           | Fixtures and results, group tables, the knockout bracket, top scorers, teams and squads, and a match search       |
 | **Schools**            | Apply to play a season                                                                                            |
 | **Contact people**     | Keep their team's squad, answer its fixtures, enter its line-ups, and accept or decline its pupils' registrations |
 | **Pupils**             | Register through their team's link, and choose what is published about them                                       |

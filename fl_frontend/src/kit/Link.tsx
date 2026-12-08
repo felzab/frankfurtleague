@@ -99,7 +99,13 @@ type Worded = { label: Words; children?: never };
  * A link drawn as a button: `primary` for a page's one next step, `secondary` for a way on beside it or where no single
  * next step stands, and `quiet` for the lesser way on beneath a primary one.
  */
-type Button = { placement: "button"; look: "primary" | "secondary" | "quiet"; leadingIcon?: IconName } & Worded;
+type Button = {
+  placement: "button";
+  look: "primary" | "secondary" | "quiet";
+  leadingIcon?: IconName;
+  /** For a page of the site linked from a dialog, whose typed input a navigation would drop. */
+  newTab?: true;
+} & Worded;
 
 /**
  * A glyph alone, in the icon-only button's look: `label`, at most five words, is its name, which the kit's
@@ -158,7 +164,8 @@ export function Link<T extends string>(
   const { href, sponsored = false, fullPage = false, prefetch } = props;
   const elsewhere = ELSEWHERE.test(href);
   const rel = [sponsored ? "sponsored" : "", elsewhere ? "noopener noreferrer" : ""].filter((word) => word !== "").join(" ");
-  const tab = { target: elsewhere ? "_blank" : undefined, rel: rel === "" ? undefined : rel };
+  const newTab = props.placement === "button" && props.newTab === true;
+  const tab = { target: elsewhere || newTab ? "_blank" : undefined, rel: rel === "" ? undefined : rel };
   if (props.placement === "icon") {
     return (
       <IconLink
@@ -194,7 +201,8 @@ export function Link<T extends string>(
       {props.children ?? (props.label === undefined ? null : textOf(props.label))}
     </>
   );
-  return fullPage ? (
+  // A new tab loads a whole document, so nothing a prefetch brings would be used.
+  return fullPage || newTab ? (
     <a {...anchor}>{words}</a>
   ) : (
     <NavigationLink

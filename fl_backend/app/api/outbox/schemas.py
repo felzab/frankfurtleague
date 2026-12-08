@@ -314,7 +314,7 @@ class FLBewerbungLinkData(BaseReadModel):
 
 
 class FLBewerbungZusageData(BaseReadModel):
-    """An acceptance, to one person of the application, naming the seats they were entered for."""
+    """An acceptance, to one person of the application, naming the seats they were entered for, with the administrator's note verbatim."""
 
     kind: Literal["bewerbung_zusage"]
     team: str
@@ -325,6 +325,7 @@ class FLBewerbungZusageData(BaseReadModel):
     gruppe: FLGruppenNames
     # Null while no kit colour is assigned; the mail then says so rather than guessing one.
     trikot_farbe: FLTrikotFarbe | None
+    note: str | None
 
 
 class FLBewerbungAbsageData(BaseReadModel):

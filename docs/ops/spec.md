@@ -266,7 +266,9 @@ compares its value with the file's.
 any page asks for, so markup injected past the lint rule below fetches nothing from another site
 through them:
 
-- `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse.
+- `img-src` and `font-src` are `'self'`, a `data:` address among what they refuse. The image in a
+  mail previewed in the administration passes, since the preview builds the mail on the stack's own
+  `AUTH_URL`.
 - `frame-src` names the bot check's widget and nothing else, the site's own pages included.
 
 **The one enforced policy keeps `'unsafe-inline'` on `script-src`, because Next cannot put a nonce
@@ -275,8 +277,9 @@ or a hash on the inline hydration scripts of a prerendered shell**, and every pa
 `fl_frontend/node_modules/next/dist/docs/app/guides/content-security-policy.md`, calls Partial
 Prerendering, which `cacheComponents` turns on, incompatible with a nonce-based CSP. The
 compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which keeps
-every HTML sink out of the application, run by an eslint whose line takes no further fix
-([#236](https://github.com/felzab/frankfurtleague/issues/236)). **Revisit when the application
+`dangerouslySetInnerHTML` out of the application, run by an eslint whose line takes no further fix
+([#236](https://github.com/felzab/frankfurtleague/issues/236)). The mail preview's `srcdoc` frame,
+which the rule does not see, runs no script, by its `sandbox`. **Revisit when the application
 renders user-supplied markup, or when Next ships inline-script hashing that covers prerendered
 shells**, and at the first, reconsider the policy, never the lint rule.
 
@@ -284,7 +287,9 @@ shells**, and at the first, reconsider the policy, never the lint rule.
 element at runtime**: React Aria's `usePress` adds its touch rule, which spares a tap the browser's
 double-tap-zoom delay, and `next-themes` adds the rule that suspends transitions while it applies
 the theme. Several components also set a runtime-computed inline `style` attribute, for which CSP
-offers no nonce or hash.
+offers no nonce or hash. The administration's mail preview (`fl_frontend/src/kit/MailPreview.tsx`)
+needs it as well: a `srcdoc` frame runs under its page's policy, and a mail is styled by its own
+`<style>` element and `style` attributes.
 
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
 no other directive**: the bot check on the sign-in and the two public forms loads its script from

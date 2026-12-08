@@ -10,7 +10,7 @@ from bson import ObjectId
 from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.overview import _gaps, fault_line
+from app.api.saisons.overview import _gaps, _lacks_aufstellung, fault_line
 from app.api.spiele.schemas import (
     FLBracketFault,
     FLBracketFaultClash,
@@ -42,7 +42,7 @@ CLASH_SPIELTAG = ObjectId(OID.format(0x400))
 
 # One fixture per kind, numbered so a failure names it.
 OVERDUE, MOVED, UNPLAYED, REPORTED, PROPOSED, UNDATED, DECLINED, OPEN_SIDE = range(1, 9)
-CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, SHORT_NOTICE = range(9, 15)
+CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, SHORT_NOTICE, LINED_UP = range(9, 16)
 
 # As `spiele` stores them: every name the Übersicht serves is joined from the rows seeded beside them.
 ORT = {"spielort_id": SPIELORT, "mietpreis": 40}
@@ -92,7 +92,11 @@ SPIELE = {
     OTHER_SAISONS: spiel(OTHER_SAISONS, None, saison_id=OTHER_SAISON),
     SCHIEDSRICHTER_OWED: spiel(SCHIEDSRICHTER_OWED, "2026-03-19"),
     SHORT_NOTICE: spiel(SHORT_NOTICE, "2026-03-17"),
+    # Its line-ups due since 10:00 today, and both in.
+    LINED_UP: spiel(LINED_UP, "2026-03-16", time="10:00:00"),
 }
+
+AUFSTELLUNGEN = [documents.aufstellung_document(SPIELE[LINED_UP], team_id, starters=[ObjectId()]) for team_id in (HOME, AWAY)]
 
 ROWS = [
     team_row(SPIELE[OVERDUE], HOME, deadline="2026-03-14", asked_at="2026-03-10"),
@@ -169,6 +173,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.SPIELE].insert_many(list(SPIELE.values()))
         await database[Collection.SPIELBESTAETIGUNGEN].insert_many(ROWS)
         await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[REPORTED]))
+        await database[Collection.AUFSTELLUNGEN].insert_many(AUFSTELLUNGEN)
         await database[Collection.BEWERBUNGEN].insert_many(
             [
                 bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
@@ -208,6 +213,8 @@ class TestEachKindLandsOnItsCard:
                 ("spielbestaetigung_overdue", OVERDUE),
                 ("spielbestaetigung_due", SHORT_NOTICE),
                 ("spielbestaetigung_due", SCHIEDSRICHTER_OWED),
+                # Played with no line-up and no result yet.
+                ("aufstellung_missing", UNPLAYED),
             ],
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
@@ -313,6 +320,32 @@ class TestWhatASpielStillLacks:
         open_side = joined(saison_phase="halbfinale", team2=None)
 
         assert (_gaps(sourced, today=TODAY), _gaps(open_side, today=TODAY)) == ([], ["team_missing"])
+
+
+# A kick-off tomorrow at noon, whose line-ups are due from `NOW` itself on.
+DUE_NOW: dict[str, Any] = {"date": "2026-03-16", "time": "12:00:00"}
+PLAYED = {"ergebnis": "2:1", "team1": _side(HOME, 2), "team2": _side(AWAY, 1)}
+
+
+@pytest.mark.parametrize(
+    ("fields", "entered", "lacks"),
+    [
+        pytest.param({"time": "12:01:00"}, (), False, id="before the due mark"),
+        pytest.param({"date": "2026-03-14"}, (), True, id="played with no result yet"),
+        pytest.param({}, (HOME,), True, id="one of both in"),
+        pytest.param({}, (HOME, AWAY), False, id="both in"),
+        pytest.param(PLAYED, (), False, id="with its result"),
+    ],
+)
+def test_a_spiel_lacks_its_aufstellungen_from_their_due_mark_until_both_are_in_or_its_ergebnis_is(
+    fields: dict[str, Any], entered: tuple[ObjectId, ...], lacks: bool
+):
+    """A line-up missing is told to nobody else at the league: a row left out leaves the match played without one."""
+
+    stored = spiel(1, **{**DUE_NOW, **fields})
+    aufstellungen = [documents.aufstellung_document(stored, team_id, starters=[ObjectId()]) for team_id in entered]
+
+    assert _lacks_aufstellung(documents.joined_spiel_document(stored), aufstellungen=aufstellungen, now=NOW) is lacks
 
 
 # Where a fault stands, which the line never words.

@@ -86,13 +86,26 @@ UNMETERED: Final[tuple[Unmetered, ...]] = (
             "a GET answering with one redirect to the page in the season the site is on, off the cached season list every "
             "visitor shares, as cheap as the page GETs `location /` leaves unmetered",
         )
-        for path in ("/saisons", "/saisons/ko-runde", "/saisons/tabelle", "/saisons/teams", "/saisons/search")
+        for path in (
+            "/saisons",
+            "/saisons/spielplan",
+            "/saisons/ko-runde",
+            "/saisons/tabelle",
+            "/saisons/teams",
+            "/saisons/torschuetzen",
+            "/saisons/search",
+        )
     ),
     Unmetered(
         "/area",
         "a signed-in person's landing, a GET answering with one redirect off the session read and the backend lookup "
         "every page under it makes, as cheap as the page GETs `location /` leaves unmetered; on the sign-in's zone it "
         "would spend that budget twice on every sign-in",
+    ),
+    Unmetered(
+        "/calendar/[saison]/[team]",
+        "a club's calendar feed, a GET written off the cached club read its page shares, as cheap as the page GETs "
+        "`location /` leaves unmetered",
     ),
 )
 

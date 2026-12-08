@@ -29,7 +29,7 @@ describe("an acceptance", () => {
     expect(await acceptBewerbung(acceptance({ trikot_farbe: "" }))).toStrictEqual({ ok: true, value: undefined });
 
     expect(backend.sent.map(({ method, path, body }) => ({ method, path, body }))).toStrictEqual([
-      { method: "POST", path: `/bewerbungen/${ID}/accept`, body: { gruppe: "A", trikot_farbe: null, shorthand: null, version: 3 } },
+      { method: "POST", path: `/bewerbungen/${ID}/accept`, body: { gruppe: "A", trikot_farbe: null, shorthand: null, note: null, version: 3 } },
     ]);
   });
 

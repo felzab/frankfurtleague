@@ -26,7 +26,7 @@ export default function SponsorsPage() {
             placement="button"
             look="secondary"
             leadingIcon="email"
-            label={words.contact.email}
+            label={COPY.shared.email}
           />
         }
       />

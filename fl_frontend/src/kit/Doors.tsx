@@ -11,6 +11,7 @@ import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement } from "react";
 
+type WayOn = { label: Copy; href: Route };
 type DoorWords = { title: Copy; text?: Copy };
 
 const doors = tv({
@@ -19,6 +20,7 @@ const doors = tv({
     door: `grid content-start gap-3 ${cardSurface()} p-6`,
     title: "text-base font-semibold",
     text: "text-base text-fg-muted",
+    link: "text-base",
     act: "mt-1",
   },
   variants: {
@@ -28,13 +30,22 @@ const doors = tv({
 });
 
 /** One way in, its title the section's third heading step, or the second where it stands alone under a page's title. */
-export function Door({ title, text, level = 3, act }: { title: Copy; text?: Copy; level?: 2 | 3; act: ReactElement }) {
+export function Door({ title, text, link, level = 3, act }: DoorWords & { link?: WayOn; level?: 2 | 3; act: ReactElement }) {
   const slots = doors();
   const Title = level === 2 ? "h2" : "h3";
   return (
     <div className={slots.door()}>
       <Title className={slots.title()}>{title}</Title>
       {text !== undefined && <p className={slots.text()}>{text}</p>}
+      {link !== undefined && (
+        <p className={slots.link()}>
+          <Link
+            href={link.href}
+            placement="standalone"
+            label={link.label}
+          />
+        </p>
+      )}
       <div className={slots.act()}>{act}</div>
     </div>
   );
@@ -50,8 +61,9 @@ export function Doors({
   eyebrow: Copy;
   more: NonNullable<ComponentProps<typeof LandingSection>["more"]>;
   /** Only while a window is open. */
-  school?: DoorWords & { act: { label: Copy; href: Route } };
-  question: DoorWords & ComponentProps<typeof SocialButtons>;
+  school?: DoorWords & { act: WayOn };
+  /** `link` leads to the answers already written, above the ways to ask. */
+  question: DoorWords & { link: WayOn } & ComponentProps<typeof SocialButtons>;
 }) {
   const { email, instagram, threads } = question;
   return (
@@ -78,6 +90,7 @@ export function Doors({
           <Door
             title={question.title}
             text={question.text}
+            link={question.link}
             act={
               <SocialButtons
                 email={email}

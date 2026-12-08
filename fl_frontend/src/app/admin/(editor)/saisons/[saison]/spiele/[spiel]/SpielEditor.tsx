@@ -395,10 +395,10 @@ export function SpielEditor({
         },
         {
           id: "note",
-          title: WORDS.note,
+          title: COPY.shared.note,
           fields: (
             <TextField
-              label={WORDS.note}
+              label={COPY.shared.note}
               labelHidden
               name="note"
               kind="paragraph"

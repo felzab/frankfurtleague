@@ -45,10 +45,11 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   is collected is that and no more, and every record has the end
   [section 6](#6-retention-is-bounded-where-a-bound-was-chosen) names.
 - **The interest is weighed against a small minority of participants being 16 or 17.** Of a pupil,
-  only the nameless slot is published on this basis, in a squad, a line-up or beside a goal or card.
-  It carries no name, no number, no position and no record id linking the pupil's seasons. A
-  line-up's slot says whether it starts, a goal's its minute, its side and whether it was an own
-  goal, and a card's its minute, its side and its colour
+  only the nameless slot is published on this basis, in a squad, a line-up, beside a goal or card or
+  on a season's Torschützen. It carries no name, no number, no position and no record id linking the
+  pupil's seasons. A line-up's slot says whether it starts, a goal's its minute, its side and
+  whether it was an own goal, a card's its minute, its side and its colour, and one on the
+  Torschützen its club, its place and its goals of the season
   ([section 4](#4-what-is-published-and-on-what-basis)). It is weighed as personal data, since
   teammates and classmates can very probably tell whose it is, and the notice says it stands
   whatever the name's consent. No birthdate reaches a public read, and anyone may object under Art.
@@ -274,6 +275,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   [section 5](#5-erasure-reaches-everyone-who-asks) says. Whether a card may stand beside a named
   pupil of 16 or 17 is open ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)), and
   the read is served while it is.
+- **A season's page „Torschützen“ publishes each scorer's goals of that season, under their club.**
+  The goals are those of the adopted reports, counted on each read and stored nowhere. Every pupil
+  passes the squad's rule above. One whose name is withheld is ranked by their goals like every
+  other, as a nameless slot showing the club and the count alone, after the named pupils level with
+  them.
 - **A photograph, a video or an interview needs its own consent, from 18**, published on this site
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.

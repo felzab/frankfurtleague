@@ -1,3 +1,3 @@
 import { saisonlessRedirect } from "./saisonless";
 
-export const GET = saisonlessRedirect("spielplan");
+export const GET = saisonlessRedirect("saison");

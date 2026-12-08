@@ -9,6 +9,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getAddressChanges } from "@/features/address-change/queries";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { ListPage } from "@/kit/ListPage";
+import { MailRow } from "@/kit/MailRow";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -77,6 +78,15 @@ function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
         resends={resends}
         verb={change.waits_on === "waiting_period" ? "withdraw" : "discard"}
         facts={endFactsOf(change)}
+        // Only the end of a holder's change in its wait is mailed.
+        mail={
+          change.holder !== null && change.waits_on === "waiting_period" ? (
+            <MailRow
+              kind="grant"
+              case="address_withdrawn"
+            />
+          ) : undefined
+        }
         holder={holder}
       />
     ),
@@ -107,6 +117,12 @@ export default function AddressChangesPage() {
         rules: boxRulesOf(startLostMailboxChange),
         consequence: SERVER_COPY.mail.addressChange.administrator.waits(ADDRESS_CHANGE_WAITING_PERIOD),
         touch: { holder },
+        mail: (
+          <MailRow
+            kind="address_change_notice"
+            case="waiting_period"
+          />
+        ),
         children: <StartFields running={changes.map(({ address }) => address)} />,
       }))}
       list={{

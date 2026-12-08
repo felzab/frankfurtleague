@@ -2,6 +2,7 @@ import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { Dialog } from "@/kit/Dialog";
+import { MailRow } from "@/kit/MailRow";
 import { TextField } from "@/kit/TextField";
 
 import { declineBewerbung } from "./declineBewerbung";
@@ -12,6 +13,7 @@ const OBJECT = COPY.shared.bewerbung;
 
 type Decided = { id: string; version: number };
 
+/** The note is mailed as typed, so it holds no names. */
 export function AcceptDialog({ id, version, children }: Decided & { children: ReactNode }) {
   return (
     <Dialog
@@ -22,6 +24,19 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
       carry={{ id, version: String(version) }}
       trigger={{ label: COPY.shared.verb.accept, variant: "primary" }}>
       {children}
+      <MailRow
+        kind="bewerbung_zusage"
+        case="default"
+        note={
+          <TextField
+            label={COPY.shared.note}
+            labelHidden
+            name="note"
+            kind="paragraph"
+            description={COPY.shared.noNames}
+          />
+        }
+      />
     </Dialog>
   );
 }
@@ -43,6 +58,10 @@ export function DeclineDialog({ id, version }: Decided) {
         name="reason"
         kind="paragraph"
         description={COPY.shared.noNames}
+      />
+      <MailRow
+        kind="bewerbung_absage"
+        case="default"
       />
     </Dialog>
   );

@@ -13,6 +13,7 @@ import { getAddressChanges } from "@/features/address-change/queries";
 import { getGrants } from "@/features/grants/queries";
 import { actLabel } from "@/kit/dialogAct";
 import { ListPage } from "@/kit/ListPage";
+import { MailRow } from "@/kit/MailRow";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { RowAct } from "@/kit/RowAct";
 import { Select } from "@/kit/Select";
@@ -27,6 +28,7 @@ import type { FLAddressChangeAdminOpen, FLGrantRow } from "@/core/generated/clie
 import type { Fact } from "@/kit/Facts";
 import type { ListCreate } from "@/kit/ListPage";
 import type { TableProps, TableRow } from "@/kit/Table";
+import type { ReactElement } from "react";
 
 const WORDS = ADMIN_COPY.administrators;
 const ADDRESS = COPY.shared.emailAddress;
@@ -95,6 +97,12 @@ function activeRow(grant: FLGrantRow, { reader, readerIsOwner }: Pick<Access, "r
           { label: ADDRESS, value: { record: grant.address, address: true } },
           { label: WORDS.since, value: dayOf(grant.effective_from) },
         ]}
+        mail={
+          <MailRow
+            kind="grant"
+            case="revoked"
+          />
+        }
         run={removeAdministrator}
         id={grant.id}
         holder={reader}
@@ -112,6 +120,7 @@ function waitingRow({
   readerIsOwner,
   consequence,
   facts,
+  mail,
   act,
 }: Pick<Access, "reader" | "readerIsOwner"> & {
   id: string;
@@ -119,6 +128,7 @@ function waitingRow({
   line: Copy;
   consequence: Copy;
   facts: ReadonlyArray<Fact>;
+  mail: ReactElement;
   act: (input: { id: string; holder: string }) => Promise<ActionAnswer>;
 }): TableRow {
   return {
@@ -132,6 +142,7 @@ function waitingRow({
         subject={COPY.shared.addressChange.change}
         consequence={consequence}
         facts={facts}
+        mail={mail}
         run={act}
         id={id}
         holder={reader}
@@ -155,6 +166,12 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
           { label: ADDRESS, value: { record: grant.address, address: true } },
           { label: COPY.shared.facts.effectiveFrom, value: instantOf(grant.effective_from) },
         ],
+        mail: (
+          <MailRow
+            kind="grant"
+            case="granted_withdrawn"
+          />
+        ),
         act: removeAdministrator,
       }),
     ),
@@ -172,6 +189,12 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
               { label: COPY.shared.facts.after, value: { record: handover.address, address: true } },
               { label: COPY.shared.facts.effectiveFrom, value: instantOf(handover.owner_from) },
             ],
+            mail: (
+              <MailRow
+                kind="grant"
+                case="handover_withdrawn"
+              />
+            ),
             act: stopHandover,
           }),
         ]),
@@ -188,6 +211,12 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
           { label: COPY.shared.facts.after, value: { record: change.email, address: true } },
           { label: COPY.shared.facts.effectiveFrom, value: instantOf(change.effective_from) },
         ],
+        mail: (
+          <MailRow
+            kind="grant"
+            case="address_withdrawn"
+          />
+        ),
         act: discardChange,
       }),
     ),
@@ -243,6 +272,12 @@ function addOf({ reader, readerIsOwner }: Access): ListCreate {
     ...ADD_FACE,
     touch: { holder: reader },
     consequence: WORDS.additionConsequence(GRANT_WAIT),
+    mail: (
+      <MailRow
+        kind="grant"
+        case="granted"
+      />
+    ),
     children: (
       <TextField
         label={ADDRESS}
@@ -268,6 +303,12 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
       // Counted from this read: the press sets the date itself, and the row and the mail then state it.
       { label: COPY.shared.facts.effectiveFrom, value: instantOf(new Date(now().getTime() + OWNER_WAIT.days * DAY_MS).toISOString()) },
     ],
+    mail: (
+      <MailRow
+        kind="grant"
+        case="handover"
+      />
+    ),
     children: (
       <Select
         label={COPY.shared.facts.after}

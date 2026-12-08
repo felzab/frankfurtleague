@@ -5,7 +5,7 @@ import { INSTAGRAM_URL, KONTAKT_MAILTO, THREADS_URL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatNumber } from "@/core/format";
 import { SPONSORS } from "@/core/league";
-import { JOIN_SECTION, ROUTES } from "@/core/routes";
+import { JOIN_SECTION, QUESTIONS_SECTION, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { Doors } from "@/kit/Doors";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -40,7 +40,8 @@ const DOORS = {
   more: { label: COPY.page.contact, href: ROUTES.contact.path() },
   question: {
     ...words.doors.question,
-    email: { label: words.contact.email, href: KONTAKT_MAILTO },
+    link: { label: words.questions.title, href: `${ROUTES.about.path()}#${QUESTIONS_SECTION}` },
+    email: { label: COPY.shared.email, href: KONTAKT_MAILTO },
     instagram: INSTAGRAM_URL,
     threads: THREADS_URL,
   },
@@ -77,9 +78,7 @@ function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null)
 async function heroOf(read: Promise<FLLandingResponse>): Promise<LandingContent> {
   const { saison, bewerbung_window: window } = await read;
   return {
-    // The season's own Spielplan lands the press in one hop; `/saisons` redirects to the season the site is on, or back
-    // here while there is none.
-    primary: { label: COPY.page.spielplan, href: saison === null ? ROUTES.saisons.path() : ROUTES.spielplan.path(saison.id) },
+    primary: { label: words.toSaison, href: saison === null ? ROUTES.saisons.path() : ROUTES.saison.path(saison.id) },
     secondary: window === null ? ABOUT : { label: words.toBewerbung, href: ROUTES.bewerbungRoot.path() },
     aside: asideOf(saison, window),
   };

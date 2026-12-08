@@ -602,7 +602,7 @@ const OFF_SCALE = (except) =>
 /** The one spacing class off the scale, and its one file: a toggle's drawn box or track sits 1 px down. */
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
-const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/Aufstellung.tsx"] };
+const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx", "src/kit/Aufstellung.tsx"] };
 const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
@@ -841,6 +841,7 @@ const DESIGN_BANS = [
         "src/kit/Card.tsx",
         "src/kit/Aufstellung.tsx",
         "src/kit/SpielRow.tsx",
+        "src/kit/StageFold.tsx",
         "src/kit/Facts.tsx",
         "src/kit/RailFrame.tsx",
         "src/kit/TileGrid.tsx",
@@ -1240,8 +1241,8 @@ const eslintConfig = defineConfig([
       // No `--cache` in `scripts.lint`: eslint caches a file by its own content, which a type changed in another file
       // never moves.
       parserOptions: {
-        // The root config files stand outside `tsconfig.json`'s `include`, which the parser's default project is for.
-        projectService: { allowDefaultProject: ["next.config.ts", "orval.config.ts", "vitest.config.mts"] },
+        // A root config file no module imports stands outside `tsconfig.json`, which the parser's default project is for.
+        projectService: { allowDefaultProject: ["orval.config.ts", "vitest.config.mts"] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -1286,8 +1287,8 @@ const eslintConfig = defineConfig([
   // Bans rather than test sweeps: a comment naming a spelling is no literal, so prose never trips one.
   ...BAN_BLOCKS,
 
-  // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; the kept routes
-  // are those a page's script or a service calls, and dispatchers answering a GET with one redirect.
+  // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; a kept route answers
+  // a page's script, a service or a calendar app, or sends a GET on with one redirect.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
@@ -1302,11 +1303,14 @@ const eslintConfig = defineConfig([
             "src/app/api/client-error/route.ts",
             "src/app/(classic)/signin/continue/route.ts",
             "src/app/area/(person)/(landing)/route.ts",
+            "src/app/calendar/[saison]/[team]/route.ts",
             "src/app/saisons/route.ts",
             "src/app/saisons/ko-runde/route.ts",
             "src/app/saisons/search/route.ts",
+            "src/app/saisons/spielplan/route.ts",
             "src/app/saisons/tabelle/route.ts",
             "src/app/saisons/teams/route.ts",
+            "src/app/saisons/torschuetzen/route.ts",
           ],
         },
       ],

@@ -148,9 +148,9 @@ describe("the phone's band as the server draws it", () => {
     ]);
   });
 
-  // A route row without its `place` shows a phone the logo on these two pages, where every other page under its list
+  // A route row without its `place` shows a phone the logo on these pages, where every other page under its list
   // leads back to it, and no look at one page alone shows the difference.
-  it("holds „‹ Zurück“ to the list at an application's address and at the bulk acceptance", async () => {
+  it("holds „‹ Zurück“ to the list at an application's address, at the bulk acceptance and at a mail's", async () => {
     const list = { name: COPY.shared.back, href: "/admin/saisons/2028/bewerbungen" };
     expect([
       await bandOnServer("/admin/saisons/2028/bewerbungen/bw-1", { saison: "2028", bewerbung: "bw-1" }, [
@@ -161,7 +161,8 @@ describe("the phone's band as the server draws it", () => {
         "bw-1",
       ]),
       await bandOnServer("/admin/saisons/2028/bewerbungen/bulk", { saison: "2028" }, ["(list)", "saisons", "2028", "bewerbungen", "bulk"]),
-    ]).toStrictEqual([[list], [list]]);
+      await bandOnServer("/admin/mails/ban", { kind: "ban" }, ["(list)", "mails", "ban"]),
+    ]).toStrictEqual([[list], [list], [{ name: COPY.shared.back, href: "/admin/mails" }]]);
   });
 
   it("holds the logo at a list's address", async () => {

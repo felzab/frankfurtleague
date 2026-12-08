@@ -30,8 +30,7 @@ class FLSubjectSeat(BaseModel):
     # The one read this lookup makes of `saisons`, so a caller takes the running season's seat from this answer rather
     # than from a second round trip.
     saison_status: FLSaisonStatus
-    # The season's span, which a frame names it by: a seat on a `future` season grants a panel, and no public read
-    # serves that season.
+    # The season's span, which a frame names it by.
     saison_start_date: CustomDateString
     saison_end_date: CustomDateString
 

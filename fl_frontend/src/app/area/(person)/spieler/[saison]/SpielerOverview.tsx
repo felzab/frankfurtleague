@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { isPublicSaison } from "@/features/saisons/resolvers";
+import { calendarAddress } from "@/features/calendar/address";
+import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
 import { headedSpielOf } from "@/features/spiele/blocks";
 import { getSpielerSaisonSelf } from "@/features/spieler/queries";
 import { rowChip } from "@/features/spieler/rowChip";
+import { CalendarMenu } from "@/kit/CalendarMenu";
 import { ReadPage } from "@/kit/ReadPage";
 
 import { isOwnSaison } from "../../ownSaison";
@@ -62,6 +64,17 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
       { kind: "tiles", tiles: { layout: "four", items: tilesOf(saison, kader, isPublic) } },
       {
         ...SPIELE,
+        // A planned season's feed answers not found, as its club page does, and a finished one's brings nothing new.
+        ...(isPublic && !(await isPastPublicSaison(saison))
+          ? {
+              end: (
+                <CalendarMenu
+                  saison={saison}
+                  address={calendarAddress(saison, kader.team_id)}
+                />
+              ),
+            }
+          : {}),
         spiele: spiele.map((spiel) => {
           const chip = spielChipOf(spiel, deregistered);
           const { head, spiel: row } = headedSpielOf(spiel, isPublic);

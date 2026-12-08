@@ -93,7 +93,7 @@ describe("a first report opened at the league's no-show", () => {
 // The harm: a goal or a card credited to another side or another pupil than its row shows, which the write takes as
 // given and the administrator then adopts.
 describe("each row the save sends", () => {
-  it("carries its own side and player, „Anonym“ as the null player, and the rows it left as they stand", async () => {
+  it("carries its own side and player, and the rows it left as they stand", async () => {
     await saveBericht({
       id: SPIEL_ID,
       version: 3,
@@ -101,7 +101,6 @@ describe("each row the save sends", () => {
         scorers: [
           { side: "team1", spieler_id: NOAH, minute: "45+1", eigentor: false },
           { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
-          { side: "team2", spieler_id: UNKNOWN_SPIELER, minute: "77", eigentor: false },
         ],
       },
     });
@@ -109,7 +108,6 @@ describe("each row the save sends", () => {
     expect(sentPayload()?.bericht.scorers).toStrictEqual([
       { side: "team1", spieler_id: NOAH, minute: "45+1", eigentor: false },
       { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
-      { side: "team2", spieler_id: null, minute: "77", eigentor: false },
     ]);
     expect(sentPayload()?.bericht.cards).toStrictEqual([{ side: "team2", spieler_id: LENA, minute: "40", colour: "gelb" }]);
   });
@@ -140,6 +138,35 @@ describe("each row the save sends", () => {
       kinds: { "changes.scorers.0.spieler_id": "required" },
     });
     expect(writes()).toHaveLength(0);
+  });
+});
+
+// The harm: refused where an erasure took the player, the referee could never correct that report again.
+describe("a goal naming nobody", () => {
+  const MIAS = { side: "team1", spieler_id: MIA, minute: "12", eigentor: false } as const;
+
+  it("is sent as the null player where the report stored it so, whether or not the goals changed", async () => {
+    const { bericht } = READ;
+    if (bericht === null) throw new Error("the read holds no report");
+    const stored = { side: "team2", spieler_id: null, minute: "77", eigentor: false } as const;
+    state.read = { ...READ, bericht: { ...bericht, scorers: [...bericht.scorers, stored] } };
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { remarks: "Nachgetragen" } });
+    await saveBericht({
+      id: SPIEL_ID,
+      version: 3,
+      changes: {
+        scorers: [
+          { ...MIAS, minute: "13" },
+          { ...stored, spieler_id: UNKNOWN_SPIELER },
+        ],
+      },
+    });
+
+    expect(writes().map(({ body }) => (body as FLSpielberichtPayload).bericht.scorers)).toStrictEqual([
+      [MIAS, stored],
+      [{ ...MIAS, minute: "13" }, stored],
+    ]);
   });
 });
 

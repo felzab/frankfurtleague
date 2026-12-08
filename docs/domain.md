@@ -123,6 +123,11 @@ removed outright, with no row here brought up to date.
   the table derived from them are the record of what happened, and activating it again would reopen
   all three (`saison_past`). A season closed by mistake is repaired at the database.
 
+**A coming season is public as its stages, and everything of its draw waits for its activation.**
+From its creation a visitor reads its application window, the end of its registration and its start.
+Its clubs, its matchdays, its fixtures and the day it was drawn are public once it is `active`,
+since the draw may change until then.
+
 **A season is never deleted, and neither is a club's place in one.** No endpoint removes a `saisons`
 document, which would orphan every `saison_id` in the database, and none removes a `saison_teams`
 row. A club leaves a season by an `austritt` record, or by a replacement repointing that row at
@@ -246,9 +251,17 @@ closed.
   the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
+- **Every goal a referee reports names its pupil, an own goal too.** The pupil is one of that side's
+  live squad, whether or not the line-up names them. A report keeps the nameless goals it already
+  stores, as an erasure leaves them, and takes no further one (`spieler_not_in_kader`). A card may
+  name nobody.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
-  real hours, and from then on only the administration changes it (`aufstellung_locked`).
+  real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
+  one stands on the administrators' Übersicht from its due mark until both are in or the match has
+  its result, is called off or fields a club that has left by its day; while the match owes an
+  answer, the answer's row stands in its place. It refuses and locks nothing: the match counts
+  either way.
 
 ---
 
@@ -257,6 +270,11 @@ closed.
 **The league table is stored nowhere and cached nowhere.** It is aggregated from the season's
 matches on every read, using that season's own points, so there is no figure to fall out of date and
 none to rebuild after a correction.
+
+**A season's Torschützen are counted on every read too**, from the reports that read `adopted`, as a
+match's page shows its scorers. A pupil stands once, under the club of their squad row of that
+season, a retired row included. An own goal counts for nobody, and neither does a goal naming
+nobody, an erased pupil's among them.
 
 **A club's group and its `austritt` are joined from the junction rather than copied onto the club**,
 so recording either reaches every surface at once instead of needing a fan-out.

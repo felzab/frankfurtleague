@@ -6,6 +6,7 @@ from typing import Annotated, Any, Final, Literal, assert_never, get_args
 
 from pydantic import BaseModel, Field
 
+from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
@@ -17,6 +18,7 @@ from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
     build_triage_rows_filter,
     due_by_of,
+    joined_decision_of,
     lapsed_on,
     reason_to_close,
 )
@@ -34,21 +36,24 @@ from app.api.spiele.schemas import (
     FLSpielbestaetigungParty,
     FLSpielJoinedAdmin,
     FLSpielJoinedInternal,
+    team_id_of,
 )
 from app.api.spiele.services import build_spiele_pipeline
 from app.core import clock
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.literals import KONTAKT_SEATS, FLAustrittType, FLGruppenNames
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLAustrittType, FLGruppenNames
 from app.shared.schemas.responses import BaseReadModel
 
 # The four cards, in the urgency order the page shows them: what is due by a deadline, the results, the fixtures'
 # slots and casts, then the applications.
 type FLOverviewCardName = Literal["due", "ergebnisse", "dates", "bewerbungen"]
 
-# What a fixture lacks, read off the fixture alone; a referee missing is one kind whether nobody was booked or the booked
-# one declined, since either asks the same act.
-type FLOverviewGapKind = Literal["ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing"]
+# What a fixture lacks; a referee missing is one kind whether nobody was booked or the booked one declined, since either
+# asks the same act.
+type FLOverviewGapKind = Literal[
+    "aufstellung_missing", "ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing"
+]
 
 type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetigung_due"]
 
@@ -59,6 +64,8 @@ type FLOverviewKind = FLOverviewGapKind | FLOverviewAnswerKind | Literal["spielb
 CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "spielbestaetigung_overdue": "due",
     "spielbestaetigung_due": "due",
+    # After an answer owed, which says whether the match is played at all.
+    "aufstellung_missing": "due",
     # A report to adopt before a result missing: on a fixture played without one, the report is how the result comes.
     "spielbericht_open": "ergebnisse",
     "ergebnis_missing": "ergebnisse",
@@ -79,6 +86,7 @@ CARDS: Final[tuple[FLOverviewCardName, ...]] = get_args(FLOverviewCardName.__val
 SPIELE_AS: Final = "spiele"
 QUEUE_ROWS_AS: Final = "queue_rows"
 SPIELBERICHTE_AS: Final = "spielberichte"
+AUFSTELLUNGEN_AS: Final = "aufstellungen"
 BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
 
@@ -89,7 +97,7 @@ ROW_ANSWER: Final = "answer"
 
 
 class FLOverviewSpielRow(BaseModel):
-    """A fixture lacking what its kind names, or played and still without a result."""
+    """A fixture lacking what its kind names: its result once played, a club's line-up once due."""
 
     kind: FLOverviewGapKind
     spiel: FLSpielJoinedAdmin
@@ -276,7 +284,7 @@ def build_party_name_stages(*, saison_id: str) -> list[Mapping[str, Any]]:
 def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, Any]]:
     """The season's document with everything its cards judge, one uncorrelated `$lookup` per source, the season only the anchor."""
 
-    # One document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows and reports.
+    # One document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows, reports and line-ups.
     return [
         {"$match": {"_id": saison_id}},
         {"$project": {"rules": 1}},
@@ -297,6 +305,14 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
             }
         },
         {"$lookup": {"from": Collection.SPIELBERICHTE, "pipeline": build_state_pipeline(saison_id=saison_id), "as": SPIELBERICHTE_AS}},
+        {
+            "$lookup": {
+                "from": Collection.AUFSTELLUNGEN,
+                # Whether each one holds an entry, and no pupil.
+                "pipeline": [{"$match": {"saison_id": saison_id}}, {"$project": {"_id": 0, "spiel_id": 1, "team_id": 1, "spieler.starts": 1}}],
+                "as": AUFSTELLUNGEN_AS,
+            }
+        },
         {
             "$lookup": {
                 "from": Collection.BEWERBUNGEN,
@@ -326,8 +342,22 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
     ]
 
 
+def _lacks_aufstellung(spiel_raw: Mapping[str, Any], *, aufstellungen: Iterable[Mapping[str, Any]], now: datetime) -> bool:
+    """Whether a club the fixture fields has no line-up standing past its due mark; a decided fixture or one a club left owes none."""
+
+    if joined_decision_of(spiel_raw) is not None:
+        return False
+
+    # By club, since one a knockout correction replaced keeps a line-up no side then names.
+    standing = {row["team_id"] for row in aufstellungen if row["spiel_id"] == spiel_raw["_id"] and aufstellung_stands(row)}
+    fielded = {team_id for side in SIDES if (team_id := team_id_of(spiel_raw, side)) is not None}
+    marks = aufstellung_marks(date=spiel_raw.get("date"), time=spiel_raw.get("time"), stored=fielded <= standing, now=now)
+
+    return marks is not None and not marks.stored and marks.phase != "open"
+
+
 def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind]:
-    """What a fixture still lacks, each kind once; a fixture called off, struck out or decided by a no-show owes nothing."""
+    """What a fixture itself still lacks, each kind once; a fixture called off, struck out or decided by a no-show owes nothing."""
 
     if spiel.sonderereignis in SONDEREREIGNIS_OWING_NOTHING:
         return []
@@ -388,6 +418,8 @@ def overview_of(
 
     for spiel in spiele:
         rows.extend(FLOverviewSpielRow(kind=kind, spiel=spiel) for kind in _gaps(spiel, today=today))
+        if _lacks_aufstellung(spiele_raw[spiel.id], aufstellungen=read[AUFSTELLUNGEN_AS], now=now):
+            rows.append(FLOverviewSpielRow(kind="aufstellung_missing", spiel=spiel))
 
     parties: dict[Any, list[FLOverviewParty]] = {}
     for row in read[QUEUE_ROWS_AS]:

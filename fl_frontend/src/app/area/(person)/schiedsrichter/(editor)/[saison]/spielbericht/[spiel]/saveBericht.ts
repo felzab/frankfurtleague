@@ -30,7 +30,7 @@ const [namedCarded] = card.spieler_id.options;
 /** The Sonderereignis as its box holds it, „Keines“ being the empty entry. */
 const Event = blankIsNull(vorschlag.shape.sonderereignis);
 
-/** „Anonym“ stands for the null player the write takes as a scorer nobody named, so a row's own `null` is no choice yet. */
+/** „Anonym“ stands for the null player of a goal stored without one, so a row's own `null` is no choice yet. */
 const Goal = z.object({
   side: blankIsNull(scorer.side),
   spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_SPIELER)])),

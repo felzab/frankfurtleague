@@ -7,6 +7,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getBanList } from "@/features/ban-list/queries";
 import { ListPage } from "@/kit/ListPage";
+import { MailRow } from "@/kit/MailRow";
 import { RowAct } from "@/kit/RowAct";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -83,6 +84,12 @@ export default function BanListPage() {
         consequence: WORDS.consequence,
         facts: [{ label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) }],
         touch: { holder: address },
+        mail: (
+          <MailRow
+            kind="ban"
+            case="default"
+          />
+        ),
         children: <BanFields />,
       }))}
       list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: bans }}

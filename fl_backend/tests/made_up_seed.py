@@ -5,11 +5,13 @@ administrators, every one of them invented, so no machine needs production's per
 states. The states are the ones the Spielplan, the sign-in, the match editor, the Spielorte table, the applications, teams
 and players pages and the access pages draw:
 
-- a finished season: every fixture played, the match for third place among them, the final decided on penalties;
+- a finished season: every fixture played, the match for third place among them, the final decided on penalties, and one
+  report, whose two scorers hold two places;
 - the running season: a played matchday holding a forfeit, today's matchday holding a played, an open and a cancelled
   fixture and one tomorrow, next week's matchday holding a stored line-up and owed ones, and a knockout round drawn, its
   fixtures undated and not yet decided; its registration links open past the window's end, two squads at their cap, one
-  beside a nominee and a retired nominee, and a departed club with an open fixture and a live link;
+  beside a nominee and a retired nominee, a departed club with an open fixture and a live link, and two clubs' scorers
+  level on goals, one of them nameless;
 - a planned season: its application window open today, one group full and the others with room, and applications whose
   seats stand in every state;
 - venues with and without rent, one retired and one with a name long enough to test a row's width; referees, every one
@@ -886,12 +888,14 @@ class MadeUpLeague:
         ]
         self.spielbestaetigungen = [*vorschlaege, asked_schiedsrichter, *journey_requests, *stated_requests]
 
-    def pupil(self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None) -> dict[str, Any]:
-        """A pupil, publishing the name and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
+    def pupil(
+        self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, scope: str = "kader_public"
+    ) -> dict[str, Any]:
+        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
 
         on = self.consented if consented_on is None else consented_on
         einwilligung = compose_initial(
-            block={"scope": "kader_public", "confirmed_at": self.day(on), "media": False},
+            block={"scope": scope, "confirmed_at": self.day(on), "media": False},
             at=self.stamp(on),
             text_versions=SPIELER_TEXT_VERSIONS,
         )
@@ -933,6 +937,7 @@ class MadeUpLeague:
         self.mia = self.pupil(mia["first_name"], mia["last_name"], email=mia["address"])
         self.jonas = self.pupil(kader_pupil, "Ahornberg")
         self.lena = self.pupil(*LENA)
+        self.kaya = self.pupil("Kaya", "Kunz", scope="internal")
         self.ahorn = [self.pupil(*name) for name in AHORN_KADER]
         nominee = self.pupil("Karl", "Quast")
         retired_nominee = self.pupil("Rosa", "Reiter")
@@ -944,7 +949,7 @@ class MadeUpLeague:
         for kader in (AHORN_KADER, KASTANIE_KADER, ULME_KADER):
             if any(kader_pupil in f"{first} {last}" for first, last in kader):
                 raise ValueError(f"a squad name holds {kader_pupil}, whom the administration's journey opens by a name holding theirs")
-        self.spieler = [self.mia, self.jonas, self.lena, *self.ahorn, nominee, retired_nominee, saison_after, *self.kastanie, *ulme]
+        self.spieler = [self.mia, self.jonas, self.lena, self.kaya, *self.ahorn, nominee, retired_nominee, saison_after, *self.kastanie, *ulme]
 
         def positioned(people: Sequence[Mapping[str, Any]], team_name: str, first: int) -> list[dict[str, Any]]:
             return [
@@ -952,10 +957,11 @@ class MadeUpLeague:
                 for index, person in enumerate(people)
             ]
 
-        # Mia captains Ahorn and Jonas is its Co-Kapitän, each mark standing on the squad and on match 1's line-up; Mia
-        # played for Ahorn in the finished season too, a pupil's own page holding a past season beside the running one.
+        # Mia captains Ahorn and Jonas is its Co-Kapitän, each mark standing on the squad and on match 1's line-up; Mia and
+        # Noah played for Ahorn in the finished season too, a pupil's own page holding a past season beside the running one.
         self.kader_rows = [
             self.kader_row(self.mia, "Ahorn", "9", saison=FINISHED),
+            self.kader_row(self.ahorn[0], "Ahorn", "10", saison=FINISHED),
             self.kader_row(self.mia, "Ahorn", "9", rolle="kapitaen"),
             self.kader_row(self.jonas, "Ahorn", "4", rolle="co_kapitaen"),
             *positioned(self.ahorn, "Ahorn", 10),
@@ -963,6 +969,7 @@ class MadeUpLeague:
             self.kader_row(retired_nominee, "Ahorn", "31", nominee=True, retired_on=-5),
             self.kader_row(self.lena, "Kastanie", "7"),
             *positioned(self.kastanie, "Kastanie", 8),
+            self.kader_row(self.kaya, "Kastanie", "14"),
             *positioned(ulme, "Ulme", 1),
         ]
 
@@ -1035,9 +1042,11 @@ class MadeUpLeague:
             ),
         ]
 
-        # Match 1, Ahorn 2:1 Kastanie two weeks ago, reported by its referee and adopted since: a named scorer, a scorer
-        # nobody named, an erased pupil's goal, naming nobody as well, a caution and a red card.
+        # Match 1, Ahorn 2:1 Kastanie two weeks ago, reported by its referee and adopted since: a named scorer, one who hid
+        # their name, an erased pupil's goal, a caution and a red card.
         reported = self.running.spiel(1)
+        finished = self.finished.spiel(1)
+        noah = self.ahorn[0]
         self.spielberichte = [
             spielbericht_document(
                 reported,
@@ -1045,7 +1054,7 @@ class MadeUpLeague:
                     ergebnis_vorschlag={"team1_tore": 2, "team2_tore": 1, "elfmeterschiessen": None, "sonderereignis": None},
                     scorers=[
                         {"side": "team1", "spieler_id": self.mia["_id"], "minute": "12", "eigentor": False},
-                        {"side": "team2", "spieler_id": None, "minute": "40", "eigentor": False},
+                        {"side": "team2", "spieler_id": self.kaya["_id"], "minute": "40", "eigentor": False},
                         {"side": "team1", "spieler_id": None, "minute": "45+2", "eigentor": False},
                     ],
                     cards=[
@@ -1056,7 +1065,22 @@ class MadeUpLeague:
                     submitted_at=datetime.fromisoformat(f"{self.day(-14)}T17:00:00").replace(tzinfo=UTC),
                     adopted=True,
                 ),
-            )
+            ),
+            # The finished season's match 1 was Ahorn's 3:0.
+            spielbericht_document(
+                finished,
+                bericht=bericht_document(
+                    ergebnis_vorschlag={"team1_tore": 3, "team2_tore": 0, "elfmeterschiessen": None, "sonderereignis": None},
+                    scorers=[
+                        {"side": "team1", "spieler_id": scorer["_id"], "minute": minute, "eigentor": False}
+                        for scorer, minute in ((self.mia, "8"), (noah, "31"), (self.mia, "66"))
+                    ],
+                    cards=[],
+                    sides=spielbericht_sides(finished),
+                    submitted_at=datetime.fromisoformat(f"{finished['date']}T17:00:00").replace(tzinfo=UTC),
+                    adopted=True,
+                ),
+            ),
         ]
 
         # Both clubs' for match 1 and Kastanie's alone, four starters short, for match 10; none for the journeys' matches 9 and

@@ -18,7 +18,7 @@ from app.api.spiele.services import (
     build_spiele_pipeline,
 )
 from app.api.spieltage.schemas import FLSpieleSpielplanAdminResponse
-from app.api.spieltage.services import build_admin_spielplan, current_spieltag_id
+from app.api.spieltage.services import build_admin_spielplan, first_open_spieltag_id
 from app.core.concurrency import concurrently
 from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db
 from app.core.dependencies import (
@@ -71,7 +71,7 @@ async def get_spiele_spielplan(
     spieltage = build_admin_spielplan(spieltage_raw, spiele_raw)
 
     return FLSpieleSpielplanAdminResponse(
-        spieltage=spieltage, current_spieltag_id=current_spieltag_id(spieltage, saison_status=saison_raw["status"])
+        spieltage=spieltage, current_spieltag_id=first_open_spieltag_id(spieltage, saison_status=saison_raw["status"])
     )
 
 
