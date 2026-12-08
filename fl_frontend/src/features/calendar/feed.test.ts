@@ -64,6 +64,7 @@ describe("a club's calendar feed", () => {
   // The harm: a subscriber turns up an hour off, or to a match called off, which nobody here sees.
   it("gives the kick-off in Berlin time, and a match called off as cancelled", () => {
     expect(linesOf(SPIEL, "DTSTART")).toStrictEqual(["DTSTART:20270313T170000Z"]);
+    expect(linesOf(SPIEL, "STATUS")).toStrictEqual([]);
     expect(linesOf({ ...SPIEL, sonderereignis: "ausgefallen" }, "STATUS")).toStrictEqual(["STATUS:CANCELLED"]);
   });
 });
