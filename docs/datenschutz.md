@@ -257,8 +257,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
-- **The free texts on public pages stay public**: a fixture's note, a withdrawal's reason and a
-  club's description.
+- **The free texts on public pages stay public**: a fixture's note, a team's reason for leaving a
+  season and a club's description.
 
 ## 5. Erasure reaches everyone who asks
 

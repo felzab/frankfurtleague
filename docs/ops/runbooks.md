@@ -743,10 +743,10 @@ reply rather than after it.** Where the answer needs the Datenschutzexperte, the
 in the same reply.
 
 **A false birthdate is found by a person, and the answer is a decision and a ban rather than a
-rule.** The one date anybody enters for themselves is a contact person's, at their own confirmation,
-and nothing verifies it: what surfaces is somebody recognising the person or the school saying so.
+rule.** Everyone enters their own birthdate, at their own confirmation, and nothing verifies it:
+what surfaces is somebody recognising the person or the school saying so.
 
-1. **Decline the application.**
+1. **Decline the application**, where the person stands on an open one.
 2. **Bar the address at `/admin/ban-list`**, behind the passkey touch, with the reason in your own
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
@@ -755,12 +755,14 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
    holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
    schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
 3. **Take away what the address holds**, read first on „Löschungen“, since the ban takes nothing
-   away: a referee is retired once their unplayed fixtures are reassigned, a pupil's squad row is
-   taken out, their own photo removed as [section 29](#29-match-pictures-and-taking-a-picture-down)
-   says, and their name, photos and videos taken off Instagram and the match pages, a contact seat
-   is replaced or cleared on the team's season, a seat on an application is replaced on the
-   application's page, and another address's pending change to it is discarded at
-   `/admin/address-changes`.
+   away:
+   - a referee is retired once their unplayed fixtures are reassigned;
+   - a pupil is erased on „Löschungen“, which takes their squad rows, their name and their own
+     photo, and their name, photos and videos are taken off Instagram and the match pictures of them
+     off the website;
+   - a contact seat is replaced or cleared on the team's season;
+   - a seat on an application is replaced on the application's page;
+   - another address's pending change to it is discarded at `/admin/address-changes`.
 
 **Beyond the sign-in the ban stops the league's mail and nothing else**: a form still takes and
 stores a barred address, and a link already mailed still opens, so a person reading the queue is
@@ -1825,12 +1827,13 @@ The last two ask a „Grund“, which the pupil or the team's contact people are
 
 **A sexual picture of somebody who is or may be under 18 is a matter for the police**, and even
 possessing or forwarding a copy can be an offence. Any other picture that may be a crime, a threat
-say, takes the same steps. The first and the call follow
+say, takes the same steps. Steps 1 and 3 follow
 [the Bavarian interior ministry's leaflet](https://www.gymnasiale-oberstufe.bayern.de/download/4-24-05/flyer-kinder-und-jugendpornographie-was-tun-final.pdf)
 (June 2023, read 2026-12-08):
 
 1. **Take no screenshot, save no copy and send it to nobody**, another administrator included.
-2. **Write down the address of its page** and, for a pupil's own photo, the pupil's e-mail address.
+2. **Write down the address of the report's page**, or, where nobody reported it, of the page it
+   stands on and its place there, and for a pupil's own photo the pupil's e-mail address.
 3. **Call the police at once**, on 110 or at the nearest station, and ask whether anything must be
    secured first. Tell them that the database's snapshots, taken daily, hold a removed picture for
    about 8 days, but not one uploaded since the last snapshot.
