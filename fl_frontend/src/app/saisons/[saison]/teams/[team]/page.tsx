@@ -6,10 +6,11 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { calendarAddress } from "@/features/calendar/address";
+import { PictureView } from "@/features/reports/PictureView";
 import { getTeamPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
-import { publicPupilHead, publicPupilRow } from "@/features/spieler/spielerName";
+import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
 import { CalendarMenu } from "@/kit/CalendarMenu";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -131,9 +132,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         ...(isPast
           ? {}
           : {
-              end: (
-                <CalendarMenu address={calendarAddress(saison, team.id)} />
-              ),
+              end: <CalendarMenu address={calendarAddress(saison, team.id)} />,
             }),
         kind: "timeline",
         label: COPY.page.spiele,
@@ -165,7 +164,17 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
                     {
                       label: COPY.page.teamKader,
                       ...publicPupilHead(column.nummer),
-                      rows: kader.map((spieler, index) => ({ id: String(index), ...publicPupilRow(spieler) })),
+                      rows: kader.map((spieler, index) => ({
+                        id: String(index),
+                        ...publicPupilRow(spieler),
+                        picture: (
+                          <PictureView
+                            kind="spieler"
+                            id={spieler.photo_id}
+                            name={spielerName(spieler)}
+                          />
+                        ),
+                      })),
                       empty: kaderEmpty(empty),
                     },
                   ],

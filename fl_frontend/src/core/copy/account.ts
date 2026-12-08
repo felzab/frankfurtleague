@@ -59,6 +59,12 @@ export const ACCOUNT_COPY = catalogue({
       count === 1 ? "Du bist auf 1\u00A0Gerät angemeldet." : `Du bist auf ${boundBy(formatNumber(count), "Geräten")} angemeldet.`,
     allOthers: "Alle anderen",
   },
+  /** The box of a pupil's own photo, under their entry. */
+  photo: {
+    description: "Neben deinem Namen",
+    /** Whichever of the name and the media consent is withheld. */
+    withheld: "Nur mit beiden Einwilligungen",
+  },
   /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {
     plural: "Einträge",
