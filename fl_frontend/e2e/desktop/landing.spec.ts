@@ -19,6 +19,8 @@ test("the landing's first act leads to the season's Übersicht, and a landing ma
   await page.getByRole("main").getByRole("link", { name: "Zur Saison", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Übersicht" })).toBeVisible();
+  // The season's line marks the matchday the seed plays today.
+  await expect(page.getByRole("main").locator("li[aria-current='step']")).toContainText("2. Spieltag");
 
   ready = hydrated(page);
   await page.goto("/");
