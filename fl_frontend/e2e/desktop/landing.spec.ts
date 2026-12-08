@@ -10,16 +10,16 @@ const TAGLINE = "Frankfurts Abi-Jahrgänge spielen um den Titel";
 /** A match's page of the running season, as the landing's card and the Spielplan link it, by its whole pathname. */
 const SPIEL_PATH = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
 
-test("the landing's Spielplan leads to the season's Spielplan, and a landing match opens as the pop-up", async ({ page }) => {
+test("the landing's first act leads to the season's Übersicht, and a landing match opens as the pop-up", async ({ page }) => {
   let ready = hydrated(page);
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: TAGLINE })).toBeVisible();
   await ready;
 
-  // The hero's first act leads straight to the Spielplan of the season the site is on.
-  await page.getByRole("main").getByRole("link", { name: "Spielplan", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}/spielplan`);
-  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielplan" })).toBeVisible();
+  // The hero's first act leads straight to the Übersicht of the season the site is on.
+  await page.getByRole("main").getByRole("link", { name: "Zur Saison", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Übersicht" })).toBeVisible();
 
   ready = hydrated(page);
   await page.goto("/");
@@ -43,19 +43,21 @@ test("the landing's Spielplan leads to the season's Spielplan, and a landing mat
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: TAGLINE })).toBeVisible();
 });
 
-test("the rail's four season pages and the sponsors page each stand under their own heading", async ({ page }) => {
+test("the rail's six season pages and the sponsors page each stand under their own heading", async ({ page }) => {
   // `/saisons`, the address a link uses where it cannot know the season, sends the browser on to the season the site
   // is on in-stream.
   await page.goto("/saisons");
-  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}/spielplan`);
-  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielplan" })).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Übersicht" })).toBeVisible();
 
   // The rail's entries in its order, each a link to the season's page of that name.
   for (const [label, address] of [
+    ["Spielplan", `/saisons/${RUNNING}/spielplan`],
     ["K.-o.-Runde", `/saisons/${RUNNING}/ko-runde`],
     ["Tabelle", `/saisons/${RUNNING}/tabelle`],
     ["Teams", `/saisons/${RUNNING}/teams`],
-    ["Spielplan", `/saisons/${RUNNING}/spielplan`],
+    ["Torschützen", `/saisons/${RUNNING}/torschuetzen`],
+    ["Übersicht", `/saisons/${RUNNING}`],
   ] as const) {
     await page.getByRole("navigation", { name: "Hauptmenü" }).getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === address);
