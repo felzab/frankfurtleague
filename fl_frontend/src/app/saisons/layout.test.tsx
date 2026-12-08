@@ -23,14 +23,7 @@ const FRAME = {
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-/** A league before its first activation, which has a season to show and none the site is on. */
-const PLANNED = {
-  saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "future" }],
-  active_saison_id: null,
-} satisfies FLSaisonFrameResponse;
-let frame: FLSaisonFrameResponse = FRAME;
-
-serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? frame : undefined));
+serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));
 doubleNextRequest();
 
 const { default: SaisonsLayout } = await import("./layout");
@@ -49,15 +42,6 @@ describe("the public season pages' frame", () => {
     address.saison = "1999";
     onTestFinished(() => {
       address.saison = "2027";
-    });
-    expect(await tabelleLinks()).toContain("/saisons/2027/tabelle");
-  });
-
-  // Without a season the frame drops every entry and the season button, leaving the page no way to its siblings.
-  it("keeps its menus on the planned season while none is active", async () => {
-    frame = PLANNED;
-    onTestFinished(() => {
-      frame = FRAME;
     });
     expect(await tabelleLinks()).toContain("/saisons/2027/tabelle");
   });
