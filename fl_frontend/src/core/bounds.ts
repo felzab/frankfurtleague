@@ -1,6 +1,5 @@
 import type {
   FLActionLogRetentionYears,
-  FLAddressChangeRetentionDays,
   FLBanDurationSaisons,
   FLConfirmationDeadlineDays,
   FLMailboxAnchorRetentionHours,
@@ -26,9 +25,6 @@ export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;
 
 /** How long the Protokoll keeps a row. */
 export const ACTION_LOG_RETENTION_YEARS = 1 satisfies FLActionLogRetentionYears;
-
-/** How long an ended address change's record stands. */
-export const ADDRESS_CHANGE_RETENTION_DAYS = 30 satisfies FLAddressChangeRetentionDays;
 
 /** How long a mailbox's pseudonymised document outlives the last press naming it. */
 export const MAILBOX_ANCHOR_RETENTION_HOURS = 1 satisfies FLMailboxAnchorRetentionHours;
