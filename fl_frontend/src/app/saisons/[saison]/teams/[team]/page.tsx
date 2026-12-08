@@ -5,11 +5,13 @@ import { dayOf, formatErgebnis, formatNumber, formatOrdinal } from "@/core/forma
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { calendarAddress } from "@/features/calendar/address";
 import { getTeamPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
+import { CalendarMenu } from "@/kit/CalendarMenu";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { ReadPage } from "@/kit/ReadPage";
 import { TeamProfileHead } from "@/kit/TeamProfileHead";
@@ -93,8 +95,9 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
   const { team, spiele, kader } = page;
   const { column } = SERVER_COPY.saison;
+  const { saison } = await params;
   // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
-  const empty = (await isPastPublicSaison((await params).saison)) ? "unrecorded" : "none";
+  const empty = (await isPastPublicSaison(saison)) ? "unrecorded" : "none";
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;
   const address = addressLine(streetWithHouseNumber(team.address.street, team.address.house_number), team.address.postcode, team.address.city);
   return {
@@ -124,6 +127,12 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
       { kind: "tiles", tiles: { layout: "four", items: tilesOf(page) } },
       {
         title: COPY.page.spiele,
+        end: (
+          <CalendarMenu
+            saison={saison}
+            address={calendarAddress(saison, team.id)}
+          />
+        ),
         kind: "timeline",
         label: COPY.page.spiele,
         items: spiele.map((spiel, index) => {
