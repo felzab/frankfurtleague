@@ -290,8 +290,8 @@ runs no script, since `react/no-danger` does not see the frame, and its image lo
 own `AUTH_URL`.
 
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
-no other directive**: the bot check on the sign-in and the public forms loads its script from
-there and renders its widget in a frame of that origin. `scripts/checks/edge_test.py` fails a policy
+no other directive**: the bot check on the sign-in and the public forms loads its script from there
+and renders its widget in a frame of that origin. `scripts/checks/edge_test.py` fails a policy
 losing it from `frame-src`, and a journey fails on the violation a policy losing it from
 `script-src` raises. Cloudflare's own list for the check adds `connect-src 'self'` for pre-clearance
 alone, which the widget does not use
