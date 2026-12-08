@@ -56,7 +56,7 @@ describe("a club's calendar feed", () => {
     expect(linesOf(moved, "UID")).toStrictEqual(linesOf(SPIEL, "UID"));
   });
 
-  // The harm: a calendar app skips an event whose SEQUENCE stands still, so a moved match keeps its old date there.
+  // The harm: a calendar app may skip an event whose SEQUENCE stands still, so a moved match keeps its old date there.
   it("counts a match's SEQUENCE by its version", () => {
     expect(linesOf(SPIEL, "SEQUENCE")).toStrictEqual(["SEQUENCE:4"]);
   });

@@ -38,7 +38,7 @@ class FLTorschuetze(BaseReadModel):
 
 
 class FLTorschuetzenResponse(BaseReadModel):
-    """Every scorer of one season by goals, counted from reports that read adopted, an own goal and a goal naming nobody counting for no one.
+    """Every scorer of one season by goals, from adopted reports, without own goals and goals naming nobody.
 
     Pupils level on goals share a `platz`, the named ahead of the nameless.
     """
