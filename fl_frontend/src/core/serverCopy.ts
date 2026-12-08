@@ -651,6 +651,7 @@ export const SERVER_COPY = catalogue({
       "Hinter jedem Team steht eine ganze Schule, die zu den Spielen kommt und mitfiebert. Ehrenamtliche aus den Jahrgängen organisieren die Liga, von der Bewerbung bis zum Finale.",
     ],
     toBewerbung: "Zur Bewerbung",
+    toSaison: "Zur Saison",
 
     /** The league's short facts, each written once. */
     about: {
@@ -715,6 +716,8 @@ export const SERVER_COPY = catalogue({
       eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
     },
+
+    questions: { eyebrow: "Gut zu wissen", title: "Häufige Fragen" },
 
     organisers: {
       eyebrow: "Organisation",

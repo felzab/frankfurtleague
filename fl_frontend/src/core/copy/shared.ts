@@ -165,6 +165,12 @@ export const COPY = catalogue({
     nothingAtAddress: "Unter dieser Adresse steht nichts.",
     link: "Link",
     copyLink: "Link kopieren",
+    calendar: {
+      trigger: "Kalender-Abo",
+      subscribe: "Im Kalender abonnieren",
+      notice: (saison: string) =>
+        `Das Abo endet mit der ${saisonNameBound(saison)}. Ein geänderter Termin erreicht deinen Kalender erst nach Stunden, manchmal nach über einem Tag.`,
+    },
     addressChange: {
       change: "Änderung",
       current: "Bisherige E-Mail-Adresse",
