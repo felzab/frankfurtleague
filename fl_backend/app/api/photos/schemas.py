@@ -8,7 +8,7 @@ from app.shared.schemas.kontakt import CustomStoredAddress
 
 type FLPictureKind = Literal["spieler", "team", "spiel"]
 
-type FLReportReason = Literal["shown", "nudity", "abuse", "other"]
+type FLReportReason = Literal["person", "sexual", "abuse", "other"]
 
 
 class FLPictureReport(BaseModel):
