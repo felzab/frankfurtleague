@@ -109,23 +109,21 @@ describe("the match editor's links to the line-ups", () => {
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
   });
 
-  // The harm: a match an event ended drawn with „Überfällig“ beside „Fehlt“, so the league chases a line-up nobody needs;
-  // or drawn with no row, so the league loses the way to the line-up it still enters and the counts it stored.
-  it("keeps each side's row on a match carrying any event, saying nothing is owed", async () => {
-    for (const sonderereignis of Object.values(FLSonderereignis)) {
-      const editor = await editorOver({ ...VIEW, spiel: { ...VIEW.spiel, sonderereignis } });
+  // The harm: a match served without marks drawn with „Fehlt“, so the league chases a line-up nobody needs; or drawn with
+  // no row, so the league loses the way to the line-up it still enters and the counts it stored.
+  it("keeps each side's row on a match owing no line-up, saying only what is stored", async () => {
+    const editor = await editorOver({ ...VIEW, aufstellung_marks: { team1: null, team2: null } });
 
-      const words = COPY.aufstellung;
-      expect(editor.props.aufstellungen, sonderereignis).toStrictEqual([
-        {
-          id: "team1",
-          href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM1}`,
-          name: words.ofTeam({ record: "Ahorn" }),
-          line: words.counts(14, 11, 11),
-        },
-        { id: "team2", href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM2}`, name: words.ofTeam({ record: "Eiche" }) },
-      ]);
-    }
+    const words = COPY.aufstellung;
+    expect(editor.props.aufstellungen).toStrictEqual([
+      {
+        id: "team1",
+        href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM1}`,
+        name: words.ofTeam({ record: "Ahorn" }),
+        line: words.counts(14, 11, 11),
+      },
+      { id: "team2", href: `/admin/saisons/2027/spiele/${SPIEL_ID}/aufstellung/${TEAM2}`, name: words.ofTeam({ record: "Eiche" }) },
+    ]);
   });
 
   // The harm: a finished season's match, whose writes are all refused, drawn with „Überfällig“ beside „Fehlt“, so the

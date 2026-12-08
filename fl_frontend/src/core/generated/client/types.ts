@@ -4286,10 +4286,10 @@ export interface FLSignInResponse {
 export type FLSignatoryMinAgeYears = 18;
 
 /**
- * Each side's line-up marks, off the clock alone.
+ * Each side's line-up marks, whatever the season's status.
  *
- * Null for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,
- * which a page reads off its `sonderereignis`.
+ * Null for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or
+ * called off, or one fielding a club out by its day.
  */
 export interface FLSpielEditorAufstellungMarks {
   team1: FLAufstellungMarks | null;

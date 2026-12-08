@@ -137,12 +137,28 @@ async def test_an_agreement_closed_at_its_anpfiff_reads_agreed(mongo_replica_set
 async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replica_set_url: str):
     """The home club's line-up names a pupil and the away club's, stored, holds no entry: only the first stands."""
 
-    spiel = _spiel()
+    # Before the away club leaves, so the match still owes its line-ups.
+    spiel = {**_spiel(), "date": "2026-04-30"}
     aufstellungen = [documents.aufstellung_document(spiel, HOME, starters=[ObjectId()]), documents.aufstellung_document(spiel, AWAY)]
 
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
 
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
+
+
+async def test_a_spiel_with_its_ergebnis_owes_no_aufstellung(mongo_replica_set_url: str):
+    """Played before the away club left, with no line-up stored: a mark here has the league chase a club the Übersicht asks nothing of."""
+
+    played = {
+        **_spiel(ergebnis="2:1"),
+        "date": "2026-04-25",
+        "team1": {"team_id": HOME, "tore": 2},
+        "team2": {"team_id": AWAY, "tore": 1},
+    }
+
+    marks = (await _read(mongo_replica_set_url, played)).aufstellung_marks
+
+    assert (marks.team1, marks.team2) == (None, None)
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
