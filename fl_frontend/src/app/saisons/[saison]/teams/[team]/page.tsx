@@ -97,7 +97,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const { column } = SERVER_COPY.saison;
   const { saison } = await params;
   // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
-  const empty = (await isPastPublicSaison(saison)) ? "unrecorded" : "none";
+  const isPast = await isPastPublicSaison(saison);
+  const empty = isPast ? "unrecorded" : "none";
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;
   const address = addressLine(streetWithHouseNumber(team.address.street, team.address.house_number), team.address.postcode, team.address.city);
   return {
@@ -127,12 +128,17 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
       { kind: "tiles", tiles: { layout: "four", items: tilesOf(page) } },
       {
         title: COPY.page.spiele,
-        end: (
-          <CalendarMenu
-            saison={saison}
-            address={calendarAddress(saison, team.id)}
-          />
-        ),
+        // A finished season's calendar can bring nothing new.
+        ...(isPast
+          ? {}
+          : {
+              end: (
+                <CalendarMenu
+                  saison={saison}
+                  address={calendarAddress(saison, team.id)}
+                />
+              ),
+            }),
         kind: "timeline",
         label: COPY.page.spiele,
         items: spiele.map((spiel, index) => {
