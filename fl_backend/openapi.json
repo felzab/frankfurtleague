@@ -8662,7 +8662,7 @@
         "type": "object"
       },
       "FLReportNoticeData": {
-        "description": "Every holder's word that a picture was reported, naming neither the picture nor the reporter.",
+        "description": "The owner's word that a picture was reported, naming neither the picture nor the reporter.",
         "properties": {
           "kind": {
             "const": "report_notice",

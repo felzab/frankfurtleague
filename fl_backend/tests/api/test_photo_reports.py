@@ -16,7 +16,7 @@ from app.core.collections import Collection
 from tests import documents
 from tests.acts import acts_of, journal_records
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_AUTH, ADMIN_KEY, BASE_AUTH, grants_for_the_suite
+from tests.config import ADMIN_AUTH, ADMIN_KEY, ADMINISTRATORS, BASE_AUTH, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
@@ -75,7 +75,7 @@ async def mails_of(database: AsyncDatabase) -> Counter[tuple[str, str, str]]:
     return Counter((row["to"], row["kind"], ", ".join(value for key, value in row["data"].items() if key != "kind")) for row in rows)
 
 
-async def test_every_report_is_kept_and_the_first_alone_tells_the_holders(mongo_replica_set_url: str):
+async def test_every_report_is_kept_and_the_first_alone_tells_the_owner(mongo_replica_set_url: str):
     """A report thrown away answers its sender „Gemeldet“ and reaches nobody, and one address mailed at each press floods a stranger."""
 
     async with served(mongo_replica_set_url) as (database, http):
@@ -93,7 +93,7 @@ async def test_every_report_is_kept_and_the_first_alone_tells_the_holders(mongo_
         [
             (REPORTER, "report", "received"),
             (SECOND, "report", "received"),
-            *((grant["address"], "report_notice", "person") for grant in grants_for_the_suite()),
+            (ADMINISTRATORS[0], "report_notice", "person"),
         ]
     )
     assert picture is not None

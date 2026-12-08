@@ -2846,7 +2846,7 @@ export const FLReportReason = {
 } as const;
 
 /**
- * Every holder's word that a picture was reported, naming neither the picture nor the reporter.
+ * The owner's word that a picture was reported, naming neither the picture nor the reporter.
  */
 export interface FLReportNoticeData {
   kind: "report_notice";

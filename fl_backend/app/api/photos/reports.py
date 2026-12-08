@@ -11,7 +11,7 @@ from pymongo import ASCENDING, AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.grants.crud import read_holders_in_effect
+from app.api.grants.services import OWNER
 from app.api.identity.services import grants_a_panel
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import FLOutboxTeam, FLPictureRemovedData, FLReportData, FLReportNoticeData
@@ -193,7 +193,7 @@ async def report_picture(
     outbox_collection: AsyncCollection,
     now: datetime,
 ) -> None:
-    """Add the report to its picture and owe its receipt and, for the first open one, every holder in effect the notice."""
+    """Add the report to its picture and owe its receipt and, for the first open one, the owner's notice."""
 
     mailbox = None if payload.email is None else {"$regex": mailbox_pattern(payload.email)}
 
@@ -221,13 +221,14 @@ async def report_picture(
 
         mails = _owed_to_the_reporters(photo_id, [report], "received")
         if not picture["reports"]:
-            grants_collection = pictures_collection.database[Collection.GRANTS]
-            holders = await read_holders_in_effect(grants_collection=grants_collection, now=now, session=session)
+            owner = await pull_one_from_db(
+                collection=pictures_collection.database[Collection.GRANTS],
+                db_filter={"admin_tier": OWNER},
+                projection=["address"],
+                session=session,
+            )
             data = FLReportNoticeData(kind="report_notice", reason=payload.reason)
-            mails += [
-                OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}/{grant_id}", to=address, data=data)
-                for address, grant_id in sorted(holders.items())
-            ]
+            mails.append(OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}", to=owner["address"], data=data))
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     await transact(db, store_it)

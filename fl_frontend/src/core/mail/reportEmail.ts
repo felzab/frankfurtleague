@@ -22,7 +22,7 @@ export function buildReportEmail({ stage }: FLReportData, { origin }: MailOrigin
   };
 }
 
-/** The button opens the list, since a report's own page is gone once another holder has decided it. */
+/** The button opens the list, since a report's own page is gone once an administrator has decided it. */
 export function buildReportNoticeEmail({ reason }: FLReportNoticeData, { origin }: MailOrigin): Mail {
   return {
     audience: "notice",

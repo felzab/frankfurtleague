@@ -587,7 +587,7 @@ export const SERVER_COPY = catalogue({
         "Bist du anderer Meinung, antworte auf diese E-Mail. Du kannst dich auch bei der Datenschutzaufsicht beschweren oder vor Gericht gehen.",
     },
 
-    /** Every holder's word of a reported picture, which its page alone shows. */
+    /** The owner's word of a reported picture, which its page alone shows. */
     reportNotice: {
       subject: MAIL_NAME.reported,
       text: (reason: FLReportReason) => `${COPY.shared.reason}: ${COPY.shared.pictureReason[reason]}`,

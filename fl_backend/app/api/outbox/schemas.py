@@ -365,7 +365,7 @@ class FLReportData(BaseReadModel):
 
 
 class FLReportNoticeData(BaseReadModel):
-    """Every holder's word that a picture was reported, naming neither the picture nor the reporter."""
+    """The owner's word that a picture was reported, naming neither the picture nor the reporter."""
 
     kind: Literal["report_notice"]
     reason: FLReportReason
