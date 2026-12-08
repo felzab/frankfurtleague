@@ -16,7 +16,9 @@ import type {
   FLGrantNoticeStage,
   FLOutboxHandout,
   FLOverviewCardName,
+  FLPictureRemovedData,
   FLRefusedField,
+  FLReportData,
   FLSpielberichtOpenState,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
@@ -600,6 +602,28 @@ export const SERVER_COPY = catalogue({
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },
 
+    /** To the person who reported a picture, a photo and a logo alike „Bild“. */
+    report: {
+      stage: {
+        received: { subject: "Deine Meldung ist eingegangen", text: "Wir prüfen deine Meldung." },
+        removed: { subject: "Deine Meldung: Bild entfernt", text: "Wir haben das gemeldete Bild entfernt." },
+        kept: {
+          subject: "Deine Meldung: Bild bleibt",
+          text: "Wir konnten den Grund deiner Meldung nicht bestätigen. Das Bild steht wieder auf der Website.",
+        },
+      } satisfies Record<FLReportData["stage"], { subject: string; text: string }>,
+      /** The redress a decision names, the removal's too: the authority and the courts by Art. 12(4) DSGVO. */
+      closing:
+        "Bist du anderer Meinung, antworte auf diese E-Mail. Du kannst dich auch bei der Datenschutzaufsicht beschweren oder vor Gericht gehen.",
+    },
+
+    /** To the person of a removed own photo, or a removed logo's contact seats. */
+    pictureRemoved: {
+      object: { photo: "dein Foto", logo: "das Logo deines Teams" } satisfies Record<FLPictureRemovedData["object"], string>,
+      subject: (object: Copy) => `Wir haben ${object} entfernt`,
+      text: (object: Copy) => `Wir haben ${object} entfernt, weil es gegen unsere Nutzungsbedingungen verstößt.`,
+    },
+
     /**
      * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
      * or an application's that did not come about, to each seat that confirmed.
@@ -689,6 +713,8 @@ export const SERVER_COPY = catalogue({
       grant: { name: ADMINISTRATION_ACCESS },
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
+      report: { name: "Meldung" },
+      picture_removed: { name: "Bild entfernt" },
     } satisfies Record<MailKind, { name: string; occasion?: string }>,
   },
 

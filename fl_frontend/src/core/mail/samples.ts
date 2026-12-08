@@ -356,4 +356,21 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       { ...TO_HOLDER, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },
+  report: {
+    group: "accessAndPrivacy",
+    roles: EVERY_ROLE,
+    cases: [
+      { ...MAILED, key: "received", data: { kind: "report", stage: "received" } },
+      { ...MAILED, key: "removed", data: { kind: "report", stage: "removed" } },
+      { ...MAILED, key: "kept", data: { kind: "report", stage: "kept" } },
+    ],
+  },
+  picture_removed: {
+    group: "accessAndPrivacy",
+    roles: ["kontakt", "spieler"],
+    cases: [
+      { ...MAILED, key: "photo", data: { kind: "picture_removed", object: "photo", reason: "person" } },
+      { ...MAILED, key: "logo", data: { kind: "picture_removed", object: "logo", reason: "other" } },
+    ],
+  },
 };
