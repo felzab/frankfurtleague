@@ -107,6 +107,13 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     team: {
       head: (
         <TeamProfileHead
+          logo={
+            <PictureView
+              kind="team"
+              id={team.logo_id}
+              name={{ record: team.name }}
+            />
+          }
           plaque={{ record: team.shorthand }}
           name={{ record: team.name }}
           website={team.website_url?.startsWith("https://") === true ? (team.website_url as `https://${string}`) : null}
