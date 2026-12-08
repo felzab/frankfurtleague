@@ -19,6 +19,7 @@ from app.api.saisons.schemas import (
     FLStageNow,
     FLStagesBewerbung,
     FLStagesSpieltag,
+    saison_start,
 )
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
@@ -208,7 +209,7 @@ def compose_stages(
         bewerbung=bewerbung,
         drawn_on=None if withheld or saison.spielplan is None else saison.spielplan.generated_at,
         registrierung_ends_on=None if saison.registrierung is None else saison.registrierung.end,
-        start_date=saison.start_date,
+        starts_at=saison_start(saison.start_date),
         phases=[entry.phase for entry in schedule_for(saison.rules)],
         spieltage=[
             FLStagesSpieltag(

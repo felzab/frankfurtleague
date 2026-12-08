@@ -9074,9 +9074,9 @@
             "title": "Spieltage",
             "type": "array"
           },
-          "start_date": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Start Date",
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
             "type": "string"
           }
         },
@@ -9084,7 +9084,7 @@
           "bewerbung",
           "drawn_on",
           "registrierung_ends_on",
-          "start_date",
+          "starts_at",
           "phases",
           "spieltage",
           "now",
@@ -14319,7 +14319,7 @@
         "type": "object"
       },
       "FLStagesBewerbung": {
-        "description": "The season's application window and where it stands today, a paused one `closed` inside its dates.",
+        "description": "The season's application window and where it stands today.\n\n`start` is a promise on `upcoming` alone: a paused window and one past its end both read `closed`.",
         "properties": {
           "end": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",

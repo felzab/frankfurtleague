@@ -3948,7 +3948,9 @@ export interface FLSaisonRetentionResponse {
 }
 
 /**
- * The season's application window and where it stands today, a paused one `closed` inside its dates.
+ * The season's application window and where it stands today.
+ *
+ * `start` is a promise on `upcoming` alone: a paused window and one past its end both read `closed`.
  */
 export interface FLStagesBewerbung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -4013,8 +4015,7 @@ export interface FLSaisonStagesResponse {
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
   registrierung_ends_on: string | null;
   spieltage: FLStagesSpieltag[];
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  start_date: string;
+  starts_at: string;
 }
 
 /**

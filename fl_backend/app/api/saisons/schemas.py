@@ -475,7 +475,10 @@ class FLLandingCounts(BaseReadModel):
 
 
 class FLStagesBewerbung(BaseReadModel):
-    """The season's application window and where it stands today, a paused one `closed` inside its dates."""
+    """The season's application window and where it stands today.
+
+    `start` is a promise on `upcoming` alone: a paused window and one past its end both read `closed`.
+    """
 
     start: CustomDateString
     end: CustomDateString
@@ -513,7 +516,7 @@ class FLSaisonStagesResponse(BaseReadModel):
     bewerbung: FLStagesBewerbung | None
     drawn_on: CustomDateString | None
     registrierung_ends_on: CustomDateString | None
-    start_date: CustomDateString
+    starts_at: datetime
     phases: list[FLSaisonPhase]
     spieltage: list[FLStagesSpieltag]
     now: FLStageNow | None

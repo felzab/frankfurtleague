@@ -10,9 +10,11 @@ import {
   saisonsGetSaisonsAdmin,
   saisonsGetSpiel,
   saisonsGetSpielplan,
+  saisonsGetStages,
   saisonsGetTabelle,
   saisonsGetTeam,
   saisonsGetTeams,
+  saisonsGetTorschuetzen,
 } from "@/core/generated/client/sdk";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
 import { runAdminRead } from "@/shared/utils/adminRead";
@@ -23,11 +25,13 @@ import type {
   FLSaisonFrameResponse,
   FLSaisonOverviewResponse,
   FLSaisonsAdminListResponse,
+  FLSaisonStagesResponse,
   FLSaisonTeamsResponse,
   FLSpielPageResponse,
   FLSpielplanResponse,
   FLTabelleResponse,
   FLTeamPageResponse,
+  FLTorschuetzenResponse,
 } from "@/core/generated/client/types";
 
 /**
@@ -54,6 +58,26 @@ export async function getSaisonFrame(): Promise<FLSaisonFrameResponse> {
   cacheLife("minutes");
 
   return saisonsGetFrame();
+}
+
+/** A season's stages, a planned one's among them; `null` where no season holds the id. */
+export async function getStages(saisonId: string): Promise<FLSaisonStagesResponse | null> {
+  "use cache";
+
+  cacheTag(SITE_CACHE_TAG);
+  cacheLife("minutes");
+
+  return orMissing(saisonsGetStages(saisonId));
+}
+
+/** A season's scorers; `null` for an unknown season and for a planned one. */
+export async function getTorschuetzen(saisonId: string): Promise<FLTorschuetzenResponse | null> {
+  "use cache";
+
+  cacheTag(SITE_CACHE_TAG);
+  cacheLife("minutes");
+
+  return orMissing(saisonsGetTorschuetzen(saisonId));
 }
 
 export async function getSpielplan(saisonId: string): Promise<FLSpielplanResponse | null> {
