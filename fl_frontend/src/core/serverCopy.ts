@@ -962,7 +962,7 @@ export const SERVER_COPY = catalogue({
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Dein eigenes Foto zeigen wir nur mit deinem Einverständnis und nur auf der Website. Videos und Interviews zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Fotos von den Spielen zeigen wir auf der Website. Meldest du eins, nehmen wir es sofort herunter.",
+          "Dein eigenes Foto zeigen wir nur mit deinem Einverständnis und nur auf der Website. Andere Fotos von dir, Videos und Interviews zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Fotos von den Spielen zeigen wir auf der Website. Meldest du eins, nehmen wir es sofort herunter.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",
