@@ -104,7 +104,7 @@ async def pressed_then_accepted(url: str, press: Press, *, ansprechperson_confir
             database,
             client,
             BEWERBUNG_OID,
-            {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": SERVED_VERSION},
+            {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "note": None, "version": SERVED_VERSION},
             today=TODAY,
             germany_now=MAIL_NOW,
         )

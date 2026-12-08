@@ -840,7 +840,7 @@ export const getBewerbungenAcceptBewerbungUrl = (bewerbungId: string) => {
  * Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
  *
  * It cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed
- * the acceptance.
+ * the acceptance, with the note verbatim where one is given.
  * @summary Accept a Bewerbung and enter the school into the season
  */
 export const bewerbungenAcceptBewerbung = async (

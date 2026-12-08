@@ -256,7 +256,7 @@ async def accept_bewerbung(
     """Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
 
     It cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed
-    the acceptance.
+    the acceptance, with the note verbatim where one is given.
     """
 
     async def accept_and_enter_the_school(session: AsyncClientSession) -> None:
@@ -330,6 +330,7 @@ async def accept_bewerbung(
                         seats=seats,
                         gruppe=acceptance_data.gruppe,
                         trikot_farbe=acceptance_data.trikot_farbe,
+                        note=acceptance_data.note,
                     ),
                     # To the season row's seats written above, so the hand-out drops it once its person left the seat.
                     team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),

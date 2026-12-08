@@ -1,9 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { buildBewerbungConfirmationEmail } from "./bewerbungEmail";
+import { COPY } from "../copy/shared";
+import { buildBewerbungConfirmationEmail, buildBewerbungZusageEmail } from "./bewerbungEmail";
 import { renderMail } from "./emailShell";
 
-import type { FLBewerbungLinkData } from "../generated/client/types";
+import type { FLBewerbungLinkData, FLBewerbungZusageData } from "../generated/client/types";
 
 /** The origin the local stack serves from, its `AUTH_URL`. */
 const ORIGIN = "http://localhost:3000";
@@ -23,5 +24,33 @@ describe("the confirmation link's mail", () => {
     assert.ok(text.includes(`${ORIGIN}/confirm/kontakt?token=example-one`), "the link is built on another origin");
     // However often the shell prints the link, the token stands inside it each time and nowhere else.
     expect(html.split("example-one").length, "the token stands somewhere besides its link").toBe(html.split("?token=example-one").length);
+  });
+});
+
+const ZUSAGE: FLBewerbungZusageData = {
+  kind: "bewerbung_zusage",
+  team: "Adler",
+  shorthand: "ADX",
+  saison_id: "2627",
+  seats: ["trainer"],
+  gruppe: "A",
+  trikot_farbe: "blau",
+  note: null,
+};
+
+describe("the acceptance's mail", () => {
+  /* Only a school reads this mail, so a lost note or a joined line shows to nobody here. */
+  it("ends its facts on the note, its line breaks kept", () => {
+    const { html, text } = renderMail(buildBewerbungZusageEmail({ ...ZUSAGE, note: "Erste Zeile\nZweite Zeile" }, { origin: ORIGIN }));
+
+    expect(text).toContain(`${COPY.team.seatsHeld(["trainer"])}\n${COPY.shared.note}: Erste Zeile\n  Zweite Zeile\n\n`);
+    expect(html).toContain("Erste Zeile<br />Zweite Zeile");
+  });
+
+  it("shows no row where no note was typed", () => {
+    const { html, text } = renderMail(buildBewerbungZusageEmail(ZUSAGE, { origin: ORIGIN }));
+
+    expect(text).not.toContain(COPY.shared.note);
+    expect(html).not.toContain(COPY.shared.note);
   });
 });

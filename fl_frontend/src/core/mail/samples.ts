@@ -36,6 +36,7 @@ const GEGNER = "[Gegner]";
 const NAME = "[Name]";
 const SAISON = "[Jahr]";
 const REASON = "[Grund]";
+const NOTE = "[Notiz]";
 const TEAM_ID = "[Id]";
 
 const ADDRESS = COPY.shared.field.exampleAddress;
@@ -215,6 +216,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         data: {
           kind: "bewerbung_zusage",
           gruppe: "A",
+          note: NOTE,
           seats: ["ansprechperson"],
           saison_id: SAISON,
           shorthand: "[Kürzel]",

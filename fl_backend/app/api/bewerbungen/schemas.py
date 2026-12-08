@@ -187,8 +187,17 @@ class FLMailboxAnchorRecord(Anchored):
     anchored_at: datetime
 
 
+# What an administrator types beside a decision, which is mailed.
+BEWERBUNG_DECISION_TEXT_MAX_LENGTH: Final = 1000
+
+# A paragraph, its line breaks kept, since it is written in a text area and the mail keeps them.
+CustomBewerbungDecisionText = Annotated[
+    str, StringConstraints(min_length=1, max_length=BEWERBUNG_DECISION_TEXT_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)
+]
+
+
 class FLAcceptBewerbungPayload(BasePayload):
-    """Which group the school enters, and the kit colour the league assigns it; the season is the application's own."""
+    """Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own."""
 
     gruppe: FLGruppenNames
     # Assigned rather than read off `trikot.wunschfarbe`: a wish is not an assignment, and two
@@ -197,17 +206,15 @@ class FLAcceptBewerbungPayload(BasePayload):
     # The club's code for a new school, null for a picked club, which holds its own. The administrator sets it here and
     # the applicant never does, so a taken one is refused on this box.
     shorthand: CustomShorthand | None
+    # Mailed and never stored on the application.
+    note: CustomBewerbungDecisionText | None
     version: CustomVersion
-
-
-# Why an application was declined, which is mailed as well as stored.
-BEWERBUNG_DECISION_REASON_MAX_LENGTH: Final = 1000
 
 
 class FLDeclineBewerbungPayload(BasePayload):
     """Why the application was declined."""
 
-    reason: Annotated[str, StringConstraints(min_length=1, max_length=BEWERBUNG_DECISION_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
+    reason: CustomBewerbungDecisionText
     version: CustomVersion
 
 

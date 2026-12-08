@@ -14,7 +14,7 @@ from pymongo.errors import OperationFailure
 from app.api.bewerbungen.admin_router import post_kontakt_seat
 from app.api.bewerbungen.schemas import FLBewerbungKontaktSeatPayload
 from app.api.outbox.crud import deliveries_of
-from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
+from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData, FLBewerbungZusageData
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import CLIENT_OPTIONS
@@ -179,13 +179,14 @@ async def accept(
     gruppe: str = "A",
     trikot_farbe: str | None = "blau",
     shorthand: str | None = None,
+    note: str | None = None,
     version: int | None = None,
 ) -> Any:
     """`version` for a case watching this call's own reads; by default as a page reading the application now would send it."""
 
     version = (await stored_bewerbung(database, bewerbung_id))["version"] if version is None else version
 
-    body = {"gruppe": gruppe, "trikot_farbe": trikot_farbe, "shorthand": shorthand, "version": version}
+    body = {"gruppe": gruppe, "trikot_farbe": trikot_farbe, "shorthand": shorthand, "note": note, "version": version}
 
     return await accepted(database, client, bewerbung_id, body, today=TODAY, germany_now=MAIL_NOW)
 
@@ -391,8 +392,10 @@ class TestAcceptanceWaitsForEverySeat:
         assert code == Code.BEWERBUNG_KONTAKTE_UNCONFIRMED
         assert (rows, status) == ([], "submitted")
 
-    async def test_its_mail_goes_only_to_a_seat_still_holding_its_person_at_the_hand_out(self, mongo_replica_set_url: str):
-        """A holder who left the new season row's seat before the drain is told nothing of the club, as every club mail."""
+    async def test_its_mail_goes_with_the_note_only_to_a_seat_still_holding_its_person_at_the_hand_out(self, mongo_replica_set_url: str):
+        """A holder who left the new season row's seat before the drain is told nothing of the club, and the rest read the typed note."""
+
+        note = "Das erste Treffen ist am Montag.\nBringt die Trikots mit."
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.BEWERBUNGEN].insert_one(
@@ -404,14 +407,16 @@ class TestAcceptanceWaitsForEverySeat:
                     confirmation_deadline="2126-02-15",
                 )
             )
-            await accept(database, client, CONFIRMED_BEWERBUNG)
+            await accept(database, client, CONFIRMED_BEWERBUNG, note=note)
             [row] = await junction_rows(database, team_id=EXISTING_OID)
             await database[Collection.SAISON_TEAMS].update_one({"_id": row["_id"]}, {"$set": {"kontakte.trainer": None}})
             mails = await drained(database, client)
-            seated, told = row["kontakte"], sorted(mail.to for mail in mails if mail.data.kind == "bewerbung_zusage")
+            seated, zusagen = row["kontakte"], [mail for mail in mails if isinstance(mail.data, FLBewerbungZusageData)]
+            told = sorted(mail.to for mail in zusagen)
 
         assert seated["trainer"]["email"] not in told
         assert told == sorted({seated[seat]["email"] for seat in ("ansprechperson", "stellvertretung")})
+        assert {mail.data.note for mail in zusagen if isinstance(mail.data, FLBewerbungZusageData)} == {note}
 
 
 async def seed_the_unusable_school(database: AsyncDatabase) -> Mapping[str, Any]:
@@ -711,7 +716,7 @@ class TestADeclineLandingInsideAnAcceptance:
                     database,
                     client,
                     PICKED_BEWERBUNG,
-                    {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": 0},
+                    {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "note": None, "version": 0},
                     today=TODAY,
                     germany_now=MAIL_NOW,
                     bewerbungen_collection=racing,
