@@ -180,8 +180,8 @@ def _act_facts(belongs_to: FLPictureBelongsTo) -> tuple[str | None, int | None, 
             return belongs_to.saison_id, belongs_to.spiel_nr, None
 
 
-# The open reports one mailbox is mailed for, the other forms' bound, since anyone may type a stranger's address.
-ANSWERED_REPORTS_PER_MAILBOX: Final = 3
+# The open reports one mailbox is sent a receipt for, the other forms' bound, since anyone may type a stranger's address.
+RECEIPTS_PER_MAILBOX: Final = 3
 
 
 async def report_picture(
@@ -197,21 +197,19 @@ async def report_picture(
 
     mailbox = None if payload.email is None else {"$regex": mailbox_pattern(payload.email)}
 
+    report = {**payload.model_dump(), "received_at": now}
+    # One open report of a picture a mailbox.
+    unheld = {} if mailbox is None else {"reports.email": {"$not": mailbox}}
+
     async def store_it(session: AsyncClientSession) -> None:
-        report = {**payload.model_dump(), "received_at": now}
+        held = 0
         if mailbox is not None:
             held = await pictures_collection.count_documents(
                 # The date term is the open reports' index, without which the read walks every picture's bytes.
                 {"reports.received_at": {"$type": "date"}, "reports.email": mailbox},
-                limit=ANSWERED_REPORTS_PER_MAILBOX,
+                limit=RECEIPTS_PER_MAILBOX,
                 session=session,
             )
-            # Kept without its address, since a refusal would leave the picture unreported.
-            if held >= ANSWERED_REPORTS_PER_MAILBOX:
-                report["email"] = None
-
-        # One open report of a picture a mailbox.
-        unheld = {} if mailbox is None else {"reports.email": {"$not": mailbox}}
         # Answered as it stood before the push.
         picture = await pictures_collection.find_one_and_update(
             {"_id": photo_id, **unheld}, {"$push": {"reports": report}}, projection=["reports"], session=session
@@ -219,16 +217,17 @@ async def report_picture(
         if picture is None:
             return
 
-        mails = _owed_to_the_reporters(photo_id, [report], "received")
+        mails = _owed_to_the_reporters(photo_id, [report] if held < RECEIPTS_PER_MAILBOX else [], "received")
         if not picture["reports"]:
-            owner = await pull_one_from_db(
+            # One row, or none after a hand edit of the grants, which loses no report.
+            owners = await pull_whole_from_db(
                 collection=pictures_collection.database[Collection.GRANTS],
                 db_filter={"admin_tier": OWNER},
                 projection=["address"],
                 session=session,
             )
             data = FLReportNoticeData(kind="report_notice", reason=payload.reason)
-            mails.append(OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}", to=owner["address"], data=data))
+            mails += [OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}", to=owner["address"], data=data) for owner in owners]
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     await transact(db, store_it)

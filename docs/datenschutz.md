@@ -480,9 +480,10 @@ each was last read.
     under the Data Privacy Framework, and any other third country on the addendum's
     processor-to-processor standard clauses.
 - **Private mailboxes.**
-  - What reaches them: every notice to a holder of a change of access or an ended consent, and to
-    the owner of a reported picture (section 3), at the address the grant holds. Every message to a
-    league address too, where the member of the association it is passed on to reads it in one.
+  - What reaches them: every notice to a holder of a change of access or an ended consent, and the
+    owner's notice that a picture was reported (section 3), at the address the grant holds. Every
+    message to a league address too, where the member of the association it is passed on to reads it
+    in one.
   - Agreement: **none**, and no safeguard for a transfer outside an adequacy decision: a gap
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.

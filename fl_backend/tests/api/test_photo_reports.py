@@ -105,7 +105,7 @@ async def test_every_report_is_kept_and_the_first_alone_tells_the_owner(mongo_re
     ]
 
 
-async def test_a_mailbox_on_three_open_reports_is_mailed_no_fourth_whose_report_stands(mongo_replica_set_url: str):
+async def test_a_mailbox_on_three_open_reports_is_sent_no_fourth_receipt(mongo_replica_set_url: str):
     """One address typed on every picture of a match would fill a stranger's mailbox."""
 
     async with served(mongo_replica_set_url) as (database, http):
@@ -118,7 +118,8 @@ async def test_a_mailbox_on_three_open_reports_is_mailed_no_fourth_whose_report_
         stored = await database[Collection.PICTURES].find().to_list()
         receipts = await database[Collection.OUTBOX].count_documents({"to": REPORTER})
 
-    assert Counter(report["email"] for picture in stored for report in picture["reports"]) == {REPORTER: 3, None: 1}
+    # The fourth keeps its address, which its decision still answers.
+    assert Counter(report["email"] for picture in stored for report in picture["reports"]) == {REPORTER: 4}
     assert receipts == 3
 
 

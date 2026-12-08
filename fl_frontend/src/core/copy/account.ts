@@ -61,7 +61,7 @@ export const ACCOUNT_COPY = catalogue({
   },
   photo: {
     /** Read before a withdrawal too, which deletes the photo, whichever of the two consents it ends. */
-    description: "Neben deinem Namen, nur mit beiden Einwilligungen",
+    description: "Öffentlich, nur mit beiden Einwilligungen",
   },
   /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {
