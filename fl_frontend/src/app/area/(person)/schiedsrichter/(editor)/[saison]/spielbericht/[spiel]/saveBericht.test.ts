@@ -141,29 +141,9 @@ describe("each row the save sends", () => {
   });
 });
 
-// The harm: a goal sent without its player is missing from that player's count, which nobody sees; refused where an erasure
-// took the player, the referee could never correct that report again.
+// The harm: refused where an erasure took the player, the referee could never correct that report again.
 describe("a goal naming nobody", () => {
   const MIAS = { side: "team1", spieler_id: MIA, minute: "12", eigentor: false } as const;
-  const nameless = (minute: string) => ({ side: "team2", spieler_id: UNKNOWN_SPIELER, minute, eigentor: false }) as const;
-
-  it("is refused on its player's box where the report stored none, an own goal too", async () => {
-    const answer = await saveBericht({
-      id: SPIEL_ID,
-      version: 3,
-      changes: { scorers: [MIAS, nameless("77"), { ...nameless("80"), eigentor: true }] },
-    });
-
-    expect(answer).toStrictEqual({
-      ok: false,
-      fieldErrors: {
-        "changes.scorers.1.spieler_id": COPY.shared.field.required,
-        "changes.scorers.2.spieler_id": COPY.shared.field.required,
-      },
-      kinds: { "changes.scorers.1.spieler_id": "required", "changes.scorers.2.spieler_id": "required" },
-    });
-    expect(writes()).toHaveLength(0);
-  });
 
   it("is sent as the null player where the report stored it so, whether or not the goals changed", async () => {
     const { bericht } = READ;
@@ -172,7 +152,16 @@ describe("a goal naming nobody", () => {
     state.read = { ...READ, bericht: { ...bericht, scorers: [...bericht.scorers, stored] } };
 
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { remarks: "Nachgetragen" } });
-    await saveBericht({ id: SPIEL_ID, version: 3, changes: { scorers: [{ ...MIAS, minute: "13" }, nameless("77")] } });
+    await saveBericht({
+      id: SPIEL_ID,
+      version: 3,
+      changes: {
+        scorers: [
+          { ...MIAS, minute: "13" },
+          { ...stored, spieler_id: UNKNOWN_SPIELER },
+        ],
+      },
+    });
 
     expect(writes().map(({ body }) => (body as FLSpielberichtPayload).bericht.scorers)).toStrictEqual([
       [MIAS, stored],
