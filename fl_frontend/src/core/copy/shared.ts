@@ -177,6 +177,7 @@ export const COPY = catalogue({
       new: "Neue E-Mail-Adresse",
       previousStays: "Die bisherige Adresse bleibt.",
     },
+    mail: { show: "E-Mail anzeigen" },
     passkey: "Passkey",
     passkeys: "Passkeys",
 
