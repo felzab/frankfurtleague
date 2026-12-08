@@ -109,7 +109,12 @@ def test_the_stage_a_running_saison_stands_at(
             id="a-day-between-matchdays",
         ),
         pytest.param(
-            "2027-04-12", STRETCHED, [(FIRST, "2027-04-13"), (SECOND, "2027-04-14")], ["now", "coming", "done"], True, id="the-postponed-match-next"
+            "2027-04-12",
+            STRETCHED,
+            [(FIRST, "2027-04-13"), (SECOND, "2027-04-14")],
+            ["now", "coming", "done"],
+            True,
+            id="the-postponed-match-next",
         ),
         pytest.param(
             "2027-04-12", STRETCHED, [(FIRST, "2027-04-12"), (SECOND, "2027-04-12")], ["coming", "now", "done"], True, id="both-on-one-day"
