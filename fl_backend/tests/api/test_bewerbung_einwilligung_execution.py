@@ -52,8 +52,6 @@ HASHES: Mapping[str, str] = {seat: hash_token(raw) for seat, raw in RAW.items()}
 
 A_CHILDS_BIRTHDATE = "2018-01-01"
 AN_ADULTS_BIRTHDATE = "1984-05-09"
-# 17 years and 364 days against `TODAY`: the one age the two floors answer differently.
-A_SEVENTEEN_YEAR_OLDS_BIRTHDATE = "2008-04-02"
 
 
 # Sought as fragments by the leak searches, so a response carrying any part of a seat's record is caught.
@@ -377,35 +375,6 @@ class TestAPairedDecline:
         assert document["confirmations"]["ansprechperson"]["declined_at"] == TODAY
         assert document["confirmations"]["trainer"] is None
         assert document["kontakte"]["trainer"] == emptied["kontakte"]["trainer"]
-
-
-class TestTheFloorIsThePersons:
-    """One person, two seats, one floor: the higher of the two, whichever of their links they press."""
-
-    @pytest.mark.parametrize("second_seat", ["ansprechperson", "stellvertretung"])
-    async def test_a_double_seated_trainer_a_day_short_of_eighteen_is_refused_on_the_trainers_own_link(
-        self, mongo_replica_set_url: str, second_seat: str
-    ):
-        """The Trainer's link alone would take this date, and the press writes the seat that may not have it."""
-
-        other = "stellvertretung" if second_seat == "ansprechperson" else "ansprechperson"
-        paired = bewerbung_document(
-            kontakte={
-                "trainer": person("Wraxlington"),
-                second_seat: person("Wraxlington"),
-                other: person("Bramblewick"),
-                "trainer_is_also": second_seat,
-            }
-        )
-
-        async with on_a_league(mongo_replica_set_url, documents=[paired]) as (database, client):
-            code, document = (
-                await refused_code(answer(database, client, RAW["trainer"], birth_date=A_SEVENTEEN_YEAR_OLDS_BIRTHDATE)),
-                await stored(database),
-            )
-
-        assert code == Code.CONFIRMATION_AGE
-        assert document == paired
 
 
 async def owed(database: AsyncDatabase) -> list[Mapping[str, Any]]:

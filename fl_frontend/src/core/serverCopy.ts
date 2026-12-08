@@ -809,8 +809,8 @@ export const SERVER_COPY = catalogue({
       },
       kontaktpersonen: {
         question: "Wer kann Kontaktperson sein?",
-        answer: (signatoryAge: number, trainerAge: number) =>
-          `Jedes Team hat eine Ansprechperson, eine Stellvertretung und eine Trainerin oder einen Trainer. Da Ansprechperson und Stellvertretung den Vertrag für das Team abschließen, müssen sie mindestens ${boundBy(formatNumber(signatoryAge), "Jahre")} alt und zwei verschiedene Personen sein. Wer das Team trainiert, muss mindestens ${boundBy(formatNumber(trainerAge), "Jahre")} alt sein und kann zusätzlich eine der beiden anderen Aufgaben übernehmen.`,
+        answer: (minAge: number) =>
+          `Jedes Team hat eine Ansprechperson, eine Stellvertretung und eine Trainerin oder einen Trainer. Ansprechperson und Stellvertretung schließen den Vertrag für das Team ab und müssen zwei verschiedene Personen sein. Alle Kontaktpersonen müssen mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Wer das Team trainiert, kann zusätzlich eine der beiden anderen Aufgaben übernehmen.`,
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",

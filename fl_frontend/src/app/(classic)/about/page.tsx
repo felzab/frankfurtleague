@@ -2,7 +2,7 @@ import { SCHIEDSRICHTER_MIN_AGE } from "@/core/bounds";
 import { COPY } from "@/core/copy/shared";
 import { QUESTIONS_SECTION, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
+import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { ClassicPage, PageHead } from "@/kit/ClassicPage";
 import { SectionStack } from "@/kit/LandingPage";
@@ -28,7 +28,7 @@ function QuestionsSection() {
         items={[
           { question: asked.playerAge.question, answer: [asked.playerAge.answer(REGISTRIERUNG_MIN_AGE)] },
           { question: asked.joinKader.question, answer: [asked.joinKader.answer] },
-          { question: asked.kontaktpersonen.question, answer: [asked.kontaktpersonen.answer(SIGNATORY_MIN_AGE, BEWERBUNG_MIN_AGE)] },
+          { question: asked.kontaktpersonen.question, answer: [asked.kontaktpersonen.answer(BEWERBUNG_MIN_AGE)] },
           { question: asked.noShow.question, answer: [asked.noShow.answer] },
           { question: asked.schiedsrichter.question, answer: [asked.schiedsrichter.answer(SCHIEDSRICHTER_MIN_AGE)] },
           { question: asked.publishedName.question, answer: [asked.publishedName.answer] },

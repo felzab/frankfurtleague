@@ -19,16 +19,12 @@ ADDRESS_HOUSE_NUMBER_MAX_LENGTH: Final = 16
 type FLKontaktEmailMaxLength = Literal[254]
 KONTAKT_EMAIL_MAX_LENGTH: Final[FLKontaktEmailMaxLength] = 254
 
+# One floor for all three seats: the league checks who may sign a team's contract on the paper, never on a seat.
 type FLBewerbungKontaktMinAgeYears = Literal[16]
 BEWERBUNG_KONTAKT_MIN_AGE_YEARS: Final[FLBewerbungKontaktMinAgeYears] = 16
 
 # Every birth date's ceiling, in each flow taking one: it refuses a mistyped century rather than a real age.
 BIRTH_DATE_MAX_AGE_YEARS: Final = 120
-
-# The Ansprechperson's floor and the Stellvertretung's: those two sign what binds the school, which
-# asks contractual capacity rather than the age a person consents for themselves at.
-type FLSignatoryMinAgeYears = Literal[18]
-SIGNATORY_MIN_AGE_YEARS: Final[FLSignatoryMinAgeYears] = 18
 
 # How long every link asking a person to confirm themselves answers, and a declined application or registration stays,
 # one figure the privacy notice states; a row stores the deadline it was given, so raising this moves no mailed link.
@@ -147,7 +143,6 @@ REGISTRIERUNG_MIN_AGE_YEARS: Final[FLRegistrierungMinAgeYears] = 16
 AGE_AND_CONFIRMATION_BOUNDS: Final = (
     FLConfirmationDeadlineDays,
     FLBewerbungKontaktMinAgeYears,
-    FLSignatoryMinAgeYears,
     FLSchiedsrichterMinAgeYears,
     FLRegistrierungMinAgeYears,
 )

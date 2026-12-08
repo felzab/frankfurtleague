@@ -3283,7 +3283,7 @@
         "type": "object"
       },
       "FLBewerbungEinwilligungViewValid": {
-        "description": "A standing link: the question, until its day, judged by the age bounds of the seats it answers for.",
+        "description": "A standing link: the question, until its day, and the age bounds its answer is judged by.",
         "properties": {
           "also_seat": {
             "anyOf": [
@@ -10704,10 +10704,6 @@
         ],
         "title": "FLSignInResponse",
         "type": "object"
-      },
-      "FLSignatoryMinAgeYears": {
-        "const": 18,
-        "type": "integer"
       },
       "FLSonderereignis": {
         "enum": [

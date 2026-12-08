@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { trikotFarbeOptions } from "@/core/trikotFarben";
-import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
+import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
@@ -65,15 +65,15 @@ function NewSchool({ box }: { box: Box }) {
   );
 }
 
-/** The seat's age floor stands under the first box, so a reader meets it before naming anybody. */
-function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; box: Box }) {
+/** The age floor stands under the first box, so a reader meets it before naming anybody. */
+function SeatBoxes({ seat, box }: { seat: FLKontaktSeat; box: Box }) {
   const path = (name: string) => box(`kontakte.${seat}.${name}`);
   return (
     <>
       <TextField
         {...path("first_name")}
         label={shared.firstName}
-        description={bewerbung.seatFloor(floor)}
+        description={bewerbung.seatFloor(BEWERBUNG_MIN_AGE)}
         kind="text"
       />
       <TextField
@@ -167,8 +167,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           ) : (
             <SeatBoxes
               seat={seat}
-              // A person holding two seats clears the higher floor.
-              floor={seat === "trainer" && trainerAlso === "" ? BEWERBUNG_MIN_AGE : SIGNATORY_MIN_AGE}
               box={box}
             />
           )}
