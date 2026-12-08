@@ -19383,40 +19383,6 @@
       }
     },
     "/api/photos/admin/{photo_id}": {
-      "delete": {
-        "description": "Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.",
-        "operationId": "photos_delete_spiel_photo",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "photo_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Photo Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Remove one picture from a match",
-        "tags": [
-          "photos"
-        ]
-      },
       "get": {
         "description": "The picture's JPEG, whatever hides it from everyone else.",
         "operationId": "photos_get_photo_admin",

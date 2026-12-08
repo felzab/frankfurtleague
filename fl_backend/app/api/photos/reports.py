@@ -237,9 +237,8 @@ async def decline_report(
 
 
 async def remove_for_the_administration(
-    db_filter: Mapping[str, Any],
-    # Null for a match picture alone, whose removal owes nobody a reason.
-    reason: FLReportReason | None,
+    photo_id: ObjectId,
+    reason: FLReportReason,
     *,
     db: AsyncMongoClient,
     pictures_collection: AsyncCollection,
@@ -247,13 +246,13 @@ async def remove_for_the_administration(
     holders: HolderCollections,
     now: datetime,
 ) -> None:
-    """Delete the one picture `db_filter` names and tell whom it concerns, deciding a report that stands; a 404 where none matches."""
+    """Delete the picture and tell whom it concerns, deciding a report that stands; a 404 where the picture is gone."""
 
     journal = Journal()
 
     @journal.attempted
     async def remove_it(session: AsyncClientSession) -> None:
-        picture = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter=db_filter, session=session)
+        picture = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"_id": photo_id}, session=session)
         if picture is None:
             raise DocumentNotFoundError()
         note_removal(journal, picture)
@@ -275,7 +274,6 @@ async def remove_for_the_administration(
 
         mails = _owed_to_the_reporter(picture["_id"], report, "removed")
         if kind != "spiel":
-            assert reason is not None
             mails += await _owed_to_the_pictures_people(picture, reason, holders, session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 

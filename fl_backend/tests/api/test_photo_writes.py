@@ -121,7 +121,8 @@ async def test_the_picture_past_a_matchs_most_is_refused_with_the_bound(mongo_re
         past = await http.post(path, headers=dict(ADMIN_AUTH), content=a_jpeg())
         count = await pictures.count_documents({"owner_id": SPIEL, "saison_id": SAISON})
         spiel = await database[Collection.SPIELE].find_one({"_id": SPIEL})
-        removed = await send(http, "DELETE", f"/api/photos/admin/{(await pictures.find_one() or {})['_id']}", ADMIN_AUTH)
+        photo_id = (await pictures.find_one() or {})["_id"]
+        removed = await http.post(f"/api/photos/{photo_id}/remove", headers=dict(ADMIN_AUTH), json={"reason": "other"})
         acts = await acts_of(database)
 
     assert (last, past.status_code, count) == ((204, None), 409, 30)
@@ -129,5 +130,5 @@ async def test_the_picture_past_a_matchs_most_is_refused_with_the_bound(mongo_re
     assert [(field["path"], field["ctx"]) for field in past.json()["fields"]] == [(["spiel_id"], {"max": 30})]
     # An upload moves nothing the match's form saves, so it makes no open editor stale.
     assert spiel is not None and spiel["version"] == 0
-    assert removed == (204, None)
+    assert removed.status_code == 204
     assert [(action, record_id) for action, _, _, record_id in acts] == [("spiel.photo_added", SPIEL), ("spiel.photo_removed", SPIEL)]

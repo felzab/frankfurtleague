@@ -8,6 +8,8 @@ import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { removePicture } from "@/features/reports/removalActs";
+import { RemovalDialog } from "@/features/reports/RemovalDialog";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
 import { adminTeamChip } from "@/features/teams/team";
@@ -82,7 +84,7 @@ export default async function TeamEditorPage({ params }: Props) {
   const [read, holder] = await Promise.all([find(params), getAdminHolder()]);
   if (read === null) notFound();
 
-  const { team, saison, membership, link, retire_blocked_by: blocked } = read;
+  const { team, saison, membership, link, logo, retire_blocked_by: blocked } = read;
   const retired = team.inactive_since !== null;
   const row = membership === null || link === null ? null : rowOf(read, membership, link);
   const closed = retired ? SERVER_COPY.refusalLine.team_retired : saison.status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
@@ -102,6 +104,15 @@ export default async function TeamEditorPage({ params }: Props) {
       rules={boxRulesOf(saveTeam)}
       seatRules={boxRulesOf(writeSeat)}
       holder={holder}
+      logo={
+        logo === null ? undefined : (
+          <RemovalDialog
+            kind="team"
+            picture={logo}
+            rules={boxRulesOf(removePicture)}
+          />
+        )
+      }
       austrittRules={boxRulesOf(recordAustritt)}
       retirement={retired ? { kind: "reactivate" } : { kind: "retire", ...(blocked === null ? {} : { locked: WORDS.retireLocked }) }}
       row={row}

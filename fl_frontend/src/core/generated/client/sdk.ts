@@ -1355,21 +1355,6 @@ export const outboxPostSignIn = async (
   });
 };
 
-export const getPhotosDeleteSpielPhotoUrl = (photoId: string) => {
-  return `/api/photos/admin/${encodeURIComponent(String(photoId))}`;
-};
-
-/**
- * Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.
- * @summary Remove one picture from a match
- */
-export const photosDeleteSpielPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
-  return adminKeyTransport<void>(getPhotosDeleteSpielPhotoUrl(photoId), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
 export const getPhotosGetPhotoAdminUrl = (photoId: string, params?: PhotosGetPhotoAdminParams) => {
   const stringifiedParams = serializeQuery(params);
 

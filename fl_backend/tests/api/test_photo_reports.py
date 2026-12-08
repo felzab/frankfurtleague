@@ -146,8 +146,7 @@ async def test_a_persons_count_holds_the_administrations_removals_of_their_photo
         counted = [await remove(await uploaded("spieler", SPIELER))]
         counted.append(await remove(await uploaded("spieler", SPIELER, report=documents.report_document())))
 
-        of_a_match = await uploaded("spiel", SPIEL, report=documents.report_document())
-        uncounted = [(await http.delete(f"/api/photos/admin/{of_a_match}", headers=dict(ADMIN_AUTH))).status_code]
+        uncounted = [await remove(await uploaded("spiel", SPIEL, report=documents.report_document()))]
         own = await uploaded("spieler", SPIELER, report=documents.report_document())
         with caplog.at_level(logging.INFO):
             response = await http.delete("/api/photos/own", headers=dict(StampedHeaders(PERSON, ADMIN_KEY, lane="person")))

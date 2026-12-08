@@ -1116,16 +1116,6 @@ export const OutboxPostSignInBody = zod
   .describe("One mail of the sign-in library, owed to the address it names.");
 
 /**
- * Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.
- * @summary Remove one picture from a match
- */
-export const photosDeleteSpielPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-
-export const PhotosDeleteSpielPhotoParams = zod.object({
-  photo_id: zod.string().regex(photosDeleteSpielPhotoPathPhotoIdRegExp),
-});
-
-/**
  * The picture's JPEG, whatever hides it from everyone else.
  * @summary Any picture as an administrator sees it, hidden or not
  */

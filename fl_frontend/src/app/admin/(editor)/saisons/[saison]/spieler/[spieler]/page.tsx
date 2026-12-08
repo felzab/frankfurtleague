@@ -6,6 +6,8 @@ import { COPY } from "@/core/copy/shared";
 import { SPIELER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { removePicture } from "@/features/reports/removalActs";
+import { RemovalDialog } from "@/features/reports/RemovalDialog";
 import { positionOptions, stufeOptions } from "@/features/spieler/options";
 import { getSpielerSaison } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
@@ -87,6 +89,15 @@ export default async function SpielerEditorPage({ params }: Props) {
       saison={saison}
       ended={found.saison_status === "past"}
       person={personFacts(found)}
+      photo={
+        found.photo === null ? undefined : (
+          <RemovalDialog
+            kind="spieler"
+            picture={found.photo}
+            rules={boxRulesOf(removePicture)}
+          />
+        )
+      }
       kader={kaderFacts(found)}
       einwilligung={einwilligungFacts(found)}
       rules={boxRulesOf(saveSpieler)}
