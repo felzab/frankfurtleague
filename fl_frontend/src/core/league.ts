@@ -37,4 +37,4 @@ export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, 
  * The day the privacy notice's words took effect, set by hand, since a live `new Date()` is a dynamic read, which would
  * take the notice off the static shell.
  */
-export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-07";
+export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-08";
