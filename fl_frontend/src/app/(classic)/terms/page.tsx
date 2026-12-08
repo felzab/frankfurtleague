@@ -1,4 +1,3 @@
-import { BAN_DURATION_SAISONS } from "@/core/bounds";
 import { COPY } from "@/core/copy/shared";
 import { TERMS_AS_OF } from "@/core/league";
 import { ROUTES } from "@/core/routes";
@@ -21,24 +20,10 @@ export default function TermsPage() {
         date={asOf(TERMS_AS_OF)}
       />
       <Prose
-        sections={[
-          {
-            heading: scope.heading,
-            blocks: [
-              { kind: "paragraph", text: [scope.photo] },
-              { kind: "paragraph", text: [scope.logo] },
-            ],
-          },
-          {
-            heading: forbidden.heading,
-            blocks: [
-              { kind: "paragraph", text: [forbidden.lead] },
-              { kind: "list", items: forbidden.items.map((item) => [item]) },
-            ],
-          },
-          { heading: licence.heading, blocks: [{ kind: "paragraph", text: [licence.text] }] },
-          { heading: consequences.heading, blocks: [{ kind: "paragraph", text: [consequences.text(BAN_DURATION_SAISONS)] }] },
-        ]}
+        sections={[scope, forbidden, licence, consequences].map((section) => ({
+          heading: section.heading,
+          blocks: [{ kind: "paragraph", text: [section.text] }],
+        }))}
       />
     </ClassicPage>
   );

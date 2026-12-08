@@ -104,9 +104,6 @@ const SCHIEDSRICHTER_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schi
 const SCHIEDSRICHTER_STORED =
   "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
-/** What a ban does, in its own mail and in the terms. */
-const BAN_EFFECT = "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.";
-
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
  * publishes, passed by its page. An hour read „1 Stunde“ is typed as its one figure, the singular being the sentence's.
@@ -524,7 +521,7 @@ export const SERVER_COPY = catalogue({
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
-      effect: BAN_EFFECT,
+      effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
       afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
       rights: (address: string) =>
@@ -1324,29 +1321,18 @@ export const SERVER_COPY = catalogue({
     asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
 
     terms: {
-      scope: {
-        heading: "Geltung",
-        photo: "Diese Bedingungen gelten für das Foto, das du in deinem Konto von dir hochlädst.",
-        logo: "Sie gelten ebenso für das Logo, das eine Kontaktperson für ihr Team hochlädt, mit „Logo“ an Stelle von „Foto“.",
-      },
+      scope: { heading: "Geltung", text: "Diese Bedingungen gelten, wenn du ein Foto von dir oder das Logo deines Teams hochlädst." },
       forbidden: {
         heading: "Nicht erlaubt",
-        lead: "Dein Foto darf nicht zeigen:",
-        items: [
-          "Nacktheit oder sexuelle Inhalte",
-          "Beleidigungen, Drohungen oder Hetze",
-          "andere Personen",
-          "Inhalte, an denen du keine Rechte hast",
-        ],
+        text: "Das Bild darf keine anderen Personen und keine rechtswidrigen, sexuellen, beleidigenden oder anderen unpassenden Inhalte zeigen.",
       },
       licence: {
-        heading: "Rechte am Foto",
-        text: `Du räumst dem ${VEREIN_NAME} das einfache, unentgeltliche Recht ein, dein Foto auf dieser Website und auf Instagram öffentlich zu zeigen, solange es dort steht. Du versicherst, dass du dieses Recht einräumen darfst.`,
+        heading: "Rechte am Bild",
+        text: `Du musst die Rechte daran haben. Der ${VEREIN_NAME} darf es unentgeltlich für die Liga nutzen, auch auf Instagram.`,
       },
       consequences: {
         heading: "Folgen",
-        text: (saisons: number) =>
-          `Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse für ${boundBy(formatNumber(saisons), "Saisons")} auf der Sperrliste eintragen. ${BAN_EFFECT}`,
+        text: "Wird das Bild gemeldet, blenden wir es aus, bis ein Mensch es geprüft hat. Verstößt es gegen diese Bedingungen, löschen wir es. Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse sperren.",
       },
     },
 
