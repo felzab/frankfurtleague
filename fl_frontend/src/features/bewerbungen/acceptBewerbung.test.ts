@@ -29,7 +29,18 @@ describe("an acceptance", () => {
     expect(await acceptBewerbung(acceptance({ trikot_farbe: "" }))).toStrictEqual({ ok: true, value: undefined });
 
     expect(backend.sent.map(({ method, path, body }) => ({ method, path, body }))).toStrictEqual([
-      { method: "POST", path: `/bewerbungen/${ID}/accept`, body: { gruppe: "A", trikot_farbe: null, shorthand: null, version: 3 } },
+      { method: "POST", path: `/bewerbungen/${ID}/accept`, body: { gruppe: "A", trikot_farbe: null, shorthand: null, note: null, version: 3 } },
+    ]);
+  });
+
+  /* The box left empty is the usual acceptance: sent as a blank, the write refuses it. */
+  it("sends the note as typed, and its box left empty as none", async () => {
+    await acceptBewerbung(acceptance({ trikot_farbe: "", note: "Erste Zeile\nZweite Zeile" }));
+    await acceptBewerbung(acceptance({ trikot_farbe: "", note: "" }));
+
+    expect(backend.sent.map(({ body }) => body)).toStrictEqual([
+      { gruppe: "A", trikot_farbe: null, shorthand: null, note: "Erste Zeile\nZweite Zeile", version: 3 },
+      { gruppe: "A", trikot_farbe: null, shorthand: null, note: null, version: 3 },
     ]);
   });
 
