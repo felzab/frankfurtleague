@@ -106,7 +106,7 @@ def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
 def build_erasure_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_self_pupil_filter(identifier)},
-        {"$project": {"first_name": 1, "last_name": 1, "einwilligung.media": 1}},
+        {"$project": {"first_name": 1, "last_name": 1, "einwilligung.scope": 1, "einwilligung.media": 1}},
         {"$sort": {"_id": 1}},
     ]
 

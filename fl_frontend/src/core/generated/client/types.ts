@@ -2652,12 +2652,13 @@ export interface FLWithdrawalNoticeSeat {
 export type FLWithdrawalNoticeChoice = (typeof FLWithdrawalNoticeChoice)[keyof typeof FLWithdrawalNoticeChoice];
 
 export const FLWithdrawalNoticeChoice = {
+  name: "name",
   whatsapp: "whatsapp",
   media: "media",
 } as const;
 
 /**
- * Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.
+ * Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or a pupil's name consent.
  */
 export interface FLWithdrawalNoticeData {
   erased: boolean;

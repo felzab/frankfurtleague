@@ -228,6 +228,8 @@ class TestNothingOfTheirsIsLeftAnywhere:
             bystanders_before = await copies(database)
             # A person signs in by code alone; the address holding a grant is an administrator's, who touches their passkey.
             response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED) if holding_a_grant else None)
+            # It names the person on purpose, for the holders to take the name off Instagram.
+            await database[Collection.OUTBOX].delete_many({"kind": "withdrawal_notice"})
 
             after, folded_after, ids_after = await scanned(database, *THEIR_VALUES, *BYSTANDER_VALUES)
             bystanders_after = await copies(database)
@@ -336,8 +338,8 @@ class TestTheMail:
 
 
 class TestTheHoldersNotice:
-    async def test_an_own_erasure_of_a_whatsapp_seat_and_a_media_consent_tells_every_holder(self, mongo_replica_set_url: str):
-        """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or the photos shown."""
+    async def test_an_own_erasure_of_a_whatsapp_seat_and_a_pupils_name_and_media_tells_every_holder(self, mongo_replica_set_url: str):
+        """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or Instagram."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].update_one(
@@ -358,7 +360,7 @@ class TestTheHoldersNotice:
                     "kind": "withdrawal_notice",
                     "name": f"{FIRST_NAME} {LAST_NAME}",
                     "seat": None,
-                    "withdrawn": ["whatsapp", "media"],
+                    "withdrawn": ["name", "whatsapp", "media"],
                     "erased": True,
                 },
             )

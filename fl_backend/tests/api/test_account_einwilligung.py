@@ -652,7 +652,7 @@ def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
 
 @pytest.mark.db
 class TestTheHoldersNotice:
-    """A person's own press withdrawing WhatsApp or media tells every holder, who takes the person out of the groups by hand."""
+    """A person's own press ending what a holder carries out by hand tells every holder: the groups, the name on Instagram, the pictures."""
 
     async def test_a_seats_whatsapp_withdrawal_tells_every_holder_naming_the_person_and_the_row(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
@@ -680,7 +680,7 @@ class TestTheHoldersNotice:
         )
 
     async def test_a_referees_media_withdrawal_tells_every_holder_and_a_name_withdrawal_nobody(self, mongo_replica_set_url: str):
-        """The name the site withholds itself, so only the media consent reaches a holder."""
+        """A referee's name stands on no post, and the site withholds it itself, so only the media consent reaches a holder."""
 
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
@@ -690,6 +690,21 @@ class TestTheHoldersNotice:
 
         assert response.status_code == 204, response.text
         assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": None, "withdrawn": ["media"]})
+
+    async def test_a_pupils_name_withdrawal_tells_every_holder(self, mongo_replica_set_url: str):
+        """The squad page withholds the name by itself, and nothing but a holder's hand takes it off Instagram."""
+
+        async with served(mongo_replica_set_url) as (http, database):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            body = {
+                **_payload(scope="internal", state=evidence_state_of(blocks=[_einwilligung(text_versions=SPIELER_TEXT_VERSIONS)])),
+                "text_versions": dict(SPIELER_TEXT_VERSIONS),
+            }
+            response = await http.patch("/api/spieler/self/einwilligung", json=body, headers=_person(IDENTIFIER))
+            owed = await _owed_notices(database)
+
+        assert response.status_code == 204, response.text
+        assert owed == _told_every_holder({"name": "Ortrud Zwiebelmayer", "seat": None, "withdrawn": ["name"]})
 
 
 # The unanswered application sorts first by its id, so a read stopping at an application holding none of the person's

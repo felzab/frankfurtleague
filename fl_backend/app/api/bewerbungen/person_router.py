@@ -100,7 +100,7 @@ async def patch_einwilligung(
                 about=f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}",
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=schule, saison_id=str(bewerbung["saison_id"])),
-                withdrawn=withdrawn_by_hand(moved, on_a_seat=True),
+                withdrawn=withdrawn_by_hand(moved, scope="whatsapp"),
                 erased=False,
                 now=germany_now,
                 session=session,

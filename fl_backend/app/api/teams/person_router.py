@@ -131,11 +131,7 @@ async def patch_einwilligung(
             {"saison_id": saison_id, "team_id": team_id},
             {
                 "name": 1,
-                **{
-                    f"kontakte.{seat}.{field}": 1
-                    for seat in KONTAKT_SEATS
-                    for field in ("email", "einwilligung", "first_name", "last_name")
-                },
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
             },
             session=session,
         )
@@ -178,7 +174,7 @@ async def patch_einwilligung(
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
-                withdrawn=withdrawn_by_hand(choices, on_a_seat=True),
+                withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
                 erased=False,
                 now=germany_now,
                 session=session,

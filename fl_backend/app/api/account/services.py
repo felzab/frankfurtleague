@@ -128,12 +128,13 @@ def withdrawal_line(
     )
 
 
-def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, on_a_seat: bool) -> list[FLWithdrawalNoticeChoice]:
-    """What an own press or erasure ends that holders carry out: a seat's scope is WhatsApp, a person's the name the site withholds itself."""
+def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["name", "whatsapp"] | None) -> list[FLWithdrawalNoticeChoice]:
+    """What of the ended choices holders carry out, `scope` as the record means it: `None` for a referee's or a pending registration's name."""
 
+    # Neither stands on Instagram, and the site withholds a name itself.
     withdrawn: list[FLWithdrawalNoticeChoice] = []
-    if on_a_seat and "scope" in moved:
-        withdrawn.append("whatsapp")
+    if scope is not None and "scope" in moved:
+        withdrawn.append(scope)
     if "media" in moved:
         withdrawn.append("media")
 
@@ -292,7 +293,7 @@ async def press_own_einwilligung(
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row, named_by),
                 seat=None,
-                withdrawn=withdrawn_by_hand(moved, on_a_seat=False),
+                withdrawn=withdrawn_by_hand(moved, scope="name" if kind == DbCollection.SPIELER else None),
                 erased=False,
                 now=now,
                 session=session,

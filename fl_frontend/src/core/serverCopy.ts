@@ -578,15 +578,15 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand, or
-     * erased their account holding one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“
-     * ticks it; a seat's names its club and season.
+     * Every holder's word that a person ended a consent a holder carries out by hand, or erased their account holding
+     * one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its
+     * club and season.
      */
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
-        const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const consents = formatList(withdrawn.map((choice) => `${choice === "name" ? "zur" : "zu"} ${ADMIN_COPY.withdrawal.choice[choice]}`));
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
 
         return [
@@ -596,6 +596,7 @@ export const SERVER_COPY = catalogue({
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
+        name: "Entferne den Namen der Person vom Instagram-Kanal der Liga.",
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,

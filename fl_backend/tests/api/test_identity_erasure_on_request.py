@@ -118,6 +118,7 @@ def what_is_left(collections: Mapping[str, list[Any]]) -> Any:
     left = {name: [dict(document) for document in documents] for name, documents in collections.items() if name != Collection.ACTION_LOG}
     for row in left.get(Collection.GRANTS, []):
         row.pop(ANCHOR_FIELD, None)
+    left[Collection.OUTBOX] = [mail for mail in left.get(Collection.OUTBOX, []) if mail["kind"] != "withdrawal_notice"]
 
     return _ranked(left, {object_id: index for index, object_id in enumerate(sorted(set(_object_ids(left))))})
 
@@ -127,7 +128,10 @@ class TestTheErasureRunsWhole:
     """The person's whole data on one pass, with no precondition about their state."""
 
     async def test_the_persons_own_route_leaves_the_same_database(self, mongo_replica_set_url: str):
-        """Fails where the two routes ever run different scopes or steps; the log's one row, who acted, is all that differs."""
+        """Fails where the two routes ever run different scopes or steps; the log's one row, who acted, is all that differs.
+
+        The `withdrawal_notice` mails are left out, since an administrator erasing for somebody acts without one.
+        """
 
         async def after(request: Callable[[AsyncClient], Awaitable[Response]]) -> Any:
             async with on_a_league(mongo_replica_set_url) as (database, client):
