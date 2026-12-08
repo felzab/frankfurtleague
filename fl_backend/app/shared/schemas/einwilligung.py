@@ -8,16 +8,20 @@ from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, Text
 from app.shared.schemas.literals import FLEinwilligungScope, FLKontaktKenntnisnahmeScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each consent's current wording, which every press names; a rewording's deploy clears the records citing the old
-# label, so every label stored is a current one.
+# Each consent's current wording, the only one a press may name.
 type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
-type FLNameKaderTextVersion = Literal["2026-11-name-kader-1"]
+type FLNameKaderTextVersion = Literal["2026-12-name-kader-2"]
 type FLNameSpielplanTextVersion = Literal["2026-11-name-spielplan-1"]
+
+# A pupil's name asked for the website alone: no press names it, and a stored yes under it stays good for the website.
+type FLNameKaderWebsiteTextVersion = Literal["2026-11-name-kader-1"]
 
 # Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
 # the published contract.
-type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
+type FLEinwilligungTextVersion = (
+    FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion
+)
 
 
 def labels_of(alias: Any) -> frozenset[str]:
@@ -116,13 +120,19 @@ def by_choice(text_versions: PressTextVersions) -> TextVersions:
     return {"scope": text_versions.scope, "media": text_versions.media}
 
 
+# The labels a kind's stored choice may cite beside its current one, each shown for it before a rewording.
+_SHOWN_BEFORE: Final[Mapping[tuple[type[_TextVersions], FLEinwilligungChoice], frozenset[str]]] = {
+    (FLSpielerTextVersions, "scope"): labels_of(FLNameKaderWebsiteTextVersion),
+}
+
+
 def cite_their_kind(evidence_set: FLEinwilligungEvidenceSet, kind: type[_TextVersions]) -> FLEinwilligungEvidenceSet:
-    """Refuse evidence citing a label `kind`'s field never shows for that choice, a mail withdrawal's ended grant included."""
+    """Refuse evidence citing a label `kind` never showed for that choice, a mail withdrawal's ended grant included."""
 
     for choice in CHOICES:
         evidence = getattr(evidence_set, choice)
         receipts = [] if evidence is None else [evidence, evidence.given_before]
-        cited = labels_of(kind.model_fields[choice].annotation)
+        cited = labels_of(kind.model_fields[choice].annotation) | _SHOWN_BEFORE.get((kind, choice), frozenset())
         if any(isinstance(receipt, FLEinwilligungReceipt) and receipt.text_version not in cited for receipt in receipts):
             raise rule_refusal("text_version_of_another_wording", "the evidence cites a wording its choice never shows", {"choice": choice})
 

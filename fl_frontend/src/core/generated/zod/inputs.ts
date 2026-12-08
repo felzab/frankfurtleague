@@ -1189,7 +1189,7 @@ export const RegistrierungenPostConfirmationBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
     token: zod
@@ -1320,7 +1320,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
   })
@@ -2297,7 +2297,7 @@ export const SpielerPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
   })

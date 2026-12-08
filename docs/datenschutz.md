@@ -75,6 +75,11 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   against the floor of their seat.
 - **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
   name's, the media and the WhatsApp consent are each given alone from 16.
+- **Two consents cover what the league publishes of a pupil, the name's and the media one**, each
+  for this site and the league's Instagram account. A referee's name consent covers the fixture list
+  alone, and a contact person gives the media one alone. A pupil's name was asked for the site alone
+  under the label `2026-11-name-kader-1`. A yes under it stays good for the site and covers nothing
+  on Instagram, and a press names `2026-12-name-kader-2`, whose question names both.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
   08:25 (Europe/Berlin). Each label names one wording of its consent, frozen with its words. Only

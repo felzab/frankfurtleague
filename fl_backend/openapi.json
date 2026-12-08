@@ -4334,6 +4334,9 @@
             "$ref": "#/components/schemas/FLNameKaderTextVersion"
           },
           {
+            "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
+          },
+          {
             "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
           },
           {
@@ -5843,6 +5846,10 @@
         "type": "string"
       },
       "FLNameKaderTextVersion": {
+        "const": "2026-12-name-kader-2",
+        "type": "string"
+      },
+      "FLNameKaderWebsiteTextVersion": {
         "const": "2026-11-name-kader-1",
         "type": "string"
       },

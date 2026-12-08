@@ -322,7 +322,7 @@ export interface FLEinwilligungStatePayload {
 
 export type FLMediaTextVersion = "2026-11-media-1";
 
-export type FLNameKaderTextVersion = "2026-11-name-kader-1";
+export type FLNameKaderTextVersion = "2026-12-name-kader-2";
 
 /**
  * A pupil's two wordings: the name on the squad and the media switch.
@@ -1904,9 +1904,12 @@ export interface FLDeletionNoticeData {
 
 export type FLDeliveryDeadlineDays = 2;
 
+export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
+
 export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
 
-export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion =
+  FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
