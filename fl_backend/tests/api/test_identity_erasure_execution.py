@@ -103,7 +103,7 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_identity_erasure_test")
 
 # The people beside them, each asserted still present: a step taking anybody else's record with theirs fails.
-BYSTANDER_VALUES = ("Quillhilde", "Bramblewick", "Wraxlington", "kraus.bernd@example.com")
+BYSTANDER_VALUES = ("Quillhilde", "Bramblewick", "Wraxlington", "kraus.bernd@example.com", "rita@example.com")
 # The two of them seated beside the person on both a season row and an application, so each is counted, not only found.
 SEATED_BESIDE_THEM = ("Quillhilde", "Bramblewick")
 
@@ -428,7 +428,7 @@ class TestTheJournal:
         rows = {
             f"{Collection.ADDRESS_CHANGES}/{OTHER_SCHIEDSRICHTER_CHANGE_OID}/email",
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
-            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/report.email",
+            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/reports.1.email",
             f"{Collection.OUTBOX}/{mail_id}/to",
         }
 

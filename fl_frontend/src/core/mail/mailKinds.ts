@@ -24,7 +24,7 @@ import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
 import { buildPasskeyEmail } from "./passkeyEmail";
 import { buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
-import { buildPictureRemovedEmail, buildReportEmail } from "./reportEmail";
+import { buildPictureRemovedEmail, buildReportEmail, buildReportNoticeEmail } from "./reportEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
   buildAufstellungReminderEmail,
@@ -132,6 +132,7 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   deletion_notice: buildDeletionNoticeEmail,
   bewerbung_objection: buildBewerbungObjectionEmail,
   report: buildReportEmail,
+  report_notice: buildReportNoticeEmail,
   picture_removed: buildPictureRemovedEmail,
 };
 

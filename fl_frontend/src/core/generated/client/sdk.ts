@@ -1360,7 +1360,7 @@ export const getPhotosGetReportsUrl = () => {
 
 /**
  * Every reported picture, the longest waiting first.
- * @summary List the open reports
+ * @summary List the reported pictures
  */
 export const photosGetReports = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportListResponse> => {
   return adminKeyTransport<FLReportListResponse>(getPhotosGetReportsUrl(), {
@@ -1374,7 +1374,7 @@ export const getPhotosDeleteOwnPhotoUrl = () => {
 };
 
 /**
- * Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands.
+ * Delete the photo of the pupil the caller is, its open reports going with it; nothing where none stands.
  * @summary Remove the caller's own photo
  */
 export const photosDeleteOwnPhoto = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -1427,7 +1427,7 @@ export const getPhotosDeleteLogoUrl = (teamId: string, saisonId: string) => {
 };
 
 /**
- * Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.
+ * Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands.
  * @summary Remove a team's logo as its seat holder
  */
 export const photosDeleteLogo = async (teamId: string, saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -1489,7 +1489,7 @@ export const getPhotosPostPhotoRemovalUrl = (photoId: string) => {
 };
 
 /**
- * Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.
+ * Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people.
  * @summary Remove any picture for a reason
  */
 export const photosPostPhotoRemoval = async (
@@ -1510,8 +1510,8 @@ export const getPhotosGetReportUrl = (photoId: string) => {
 };
 
 /**
- * The picture's report, a 404 where none stands.
- * @summary One picture's open report
+ * The picture's open reports, a 404 where none stands.
+ * @summary One picture's open reports
  */
 export const photosGetReport = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportResponse> => {
   return adminKeyTransport<FLReportResponse>(getPhotosGetReportUrl(photoId), {
@@ -1525,7 +1525,9 @@ export const getPhotosPostReportUrl = (photoId: string) => {
 };
 
 /**
- * Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.
+ * Report the picture, which stays until an administrator removes it.
+ *
+ * Nothing where an open report of it holds the address given, or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReport = async (
@@ -1546,8 +1548,8 @@ export const getPhotosPostReportDeclineUrl = (photoId: string) => {
 };
 
 /**
- * End the report, the picture staying, and tell its reporter, a 404 where no report stands.
- * @summary Decline a picture's report
+ * End the open reports, the picture staying, and tell each reporter, a 404 where none stands.
+ * @summary Decline a picture's open reports
  */
 export const photosPostReportDecline = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
   return adminKeyTransport<void>(getPhotosPostReportDeclineUrl(photoId), {

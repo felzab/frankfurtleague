@@ -239,13 +239,13 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     (Collection.PICTURES, IndexModel([("owner_id", ASCENDING)], name="pictures_owner_id")),
     # A season's match pictures, which the hourly strip asks every past season for.
     (Collection.PICTURES, IndexModel([("saison_id", ASCENDING)], name="pictures_saison_id")),
-    # The open reports, oldest first, so their list reads no other picture's bytes.
+    # The reported pictures, longest waiting first, so their list reads no other picture's bytes.
     (
         Collection.PICTURES,
         IndexModel(
-            [("report.received_at", ASCENDING)],
-            name="pictures_report_received_at",
-            partialFilterExpression={"report.received_at": {"$type": "date"}},
+            [("reports.received_at", ASCENDING)],
+            name="pictures_reports_received_at",
+            partialFilterExpression={"reports.received_at": {"$type": "date"}},
         ),
     ),
 )

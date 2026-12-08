@@ -364,6 +364,13 @@ class FLReportData(BaseReadModel):
     stage: Literal["received", "removed", "kept"]
 
 
+class FLReportNoticeData(BaseReadModel):
+    """Every holder's word that a picture was reported, naming neither the picture nor the reporter."""
+
+    kind: Literal["report_notice"]
+    reason: FLReportReason
+
+
 class FLPictureRemovedData(BaseReadModel):
     """A pupil's own photo or a club's logo the administration removed, with the reason its person is owed."""
 
@@ -403,6 +410,7 @@ FLOutboxData = Annotated[
     | FLBewerbungObjectionData
     | FLKontaktLinkData
     | FLReportData
+    | FLReportNoticeData
     | FLPictureRemovedData,
     Field(discriminator="kind"),
 ]
@@ -442,6 +450,7 @@ type FLOutboxKind = Literal[
     "bewerbung_objection",
     "kontakt_confirmation",
     "report",
+    "report_notice",
     "picture_removed",
 ]
 

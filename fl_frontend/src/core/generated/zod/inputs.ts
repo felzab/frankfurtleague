@@ -1126,7 +1126,7 @@ export const PhotosPostSpielPhotoParams = zod.object({
 });
 
 /**
- * Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.
+ * Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands.
  * @summary Remove a team's logo as its seat holder
  */
 export const photosDeleteLogoPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1160,7 +1160,7 @@ export const PhotosGetPhotoParams = zod.object({
 });
 
 /**
- * Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.
+ * Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people.
  * @summary Remove any picture for a reason
  */
 export const photosPostPhotoRemovalPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1176,8 +1176,8 @@ export const PhotosPostPhotoRemovalBody = zod
   .describe("Why the administration removes a picture, which the photo's person or the club's contact people are told.");
 
 /**
- * The picture's report, a 404 where none stands.
- * @summary One picture's open report
+ * The picture's open reports, a 404 where none stands.
+ * @summary One picture's open reports
  */
 export const photosGetReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -1186,7 +1186,9 @@ export const PhotosGetReportParams = zod.object({
 });
 
 /**
- * Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.
+ * Report the picture, which stays until an administrator removes it.
+ *
+ * Nothing where an open report of it holds the address given, or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1215,8 +1217,8 @@ export const PhotosPostReportBody = zod
   .describe("A visitor's report of one picture, with the address its answers go to where they gave one.");
 
 /**
- * End the report, the picture staying, and tell its reporter, a 404 where no report stands.
- * @summary Decline a picture's report
+ * End the open reports, the picture staying, and tell each reporter, a 404 where none stands.
+ * @summary Decline a picture's open reports
  */
 export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 

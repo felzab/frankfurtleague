@@ -33,8 +33,8 @@ class FLPictureRecord(BaseModel):
     image: bytes
     # The small copy a list loads.
     preview: bytes
-    # A picture holds one open report at most.
-    report: FLPictureReport | None
+    # The open ones, oldest first, no address on two.
+    reports: list[FLPictureReport]
 
 
 REPORT_NOTE_MAX_LENGTH: Final = 1000
@@ -90,15 +90,16 @@ FLPictureBelongsTo = Annotated[FLPictureOfSpieler | FLPictureOfTeam | FLPictureO
 
 
 class FLReportRow(BaseReadModel):
-    """One open report as the list shows it."""
+    """One reported picture as the list shows it."""
 
     photo_id: CustomObjectId
     belongs_to: FLPictureBelongsTo
+    # The oldest open report's.
     reason: FLReportReason
 
 
 class FLReportListResponse(BaseReadModel):
-    """Every open report, oldest first."""
+    """Every reported picture, the longest waiting first."""
 
     reports: list[FLReportRow]
 
@@ -111,11 +112,9 @@ class FLReportedPerson(BaseReadModel):
 
 
 class FLReportResponse(FLReportRow):
-    """One open report with everything its decision reads."""
+    """One reported picture with everything its decision reads."""
 
-    received_at: datetime
-    note: str | None
-    # The reporter's.
-    email: str | None
-    # Null on a logo's and a match picture's report.
+    # The open ones, oldest first.
+    reports: list[FLPictureReport]
+    # Null for a logo and a match picture.
     person: FLReportedPerson | None

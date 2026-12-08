@@ -2829,13 +2829,6 @@ export interface FLReportData {
   stage: FLReportDataStage;
 }
 
-export type FLPictureRemovedDataObject = (typeof FLPictureRemovedDataObject)[keyof typeof FLPictureRemovedDataObject];
-
-export const FLPictureRemovedDataObject = {
-  photo: "photo",
-  logo: "logo",
-} as const;
-
 export type FLReportReason = (typeof FLReportReason)[keyof typeof FLReportReason];
 
 export const FLReportReason = {
@@ -2843,6 +2836,21 @@ export const FLReportReason = {
   sexual: "sexual",
   abuse: "abuse",
   other: "other",
+} as const;
+
+/**
+ * Every holder's word that a picture was reported, naming neither the picture nor the reporter.
+ */
+export interface FLReportNoticeData {
+  kind: "report_notice";
+  reason: FLReportReason;
+}
+
+export type FLPictureRemovedDataObject = (typeof FLPictureRemovedDataObject)[keyof typeof FLPictureRemovedDataObject];
+
+export const FLPictureRemovedDataObject = {
+  photo: "photo",
+  logo: "logo",
 } as const;
 
 /**
@@ -2891,6 +2899,7 @@ export interface FLOutboxHandout {
     | FLBewerbungObjectionData
     | FLKontaktLinkData
     | FLReportData
+    | FLReportNoticeData
     | FLPictureRemovedData;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
@@ -3642,6 +3651,16 @@ export interface FLPictureOfTeam {
   team_id: string;
 }
 
+/**
+ * One visitor's open report of a picture, its address null where none was given or its person was erased.
+ */
+export interface FLPictureReport {
+  email: string | null;
+  note: string | null;
+  reason: FLReportReason;
+  received_at: string;
+}
+
 export interface FLPostBanListEntryPayload {
   /**
    * @minLength 1
@@ -3885,7 +3904,7 @@ export interface FLReplaceSaisonTeamPayload {
 }
 
 /**
- * One open report as the list shows it.
+ * One reported picture as the list shows it.
  */
 export interface FLReportRow {
   belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
@@ -3895,7 +3914,7 @@ export interface FLReportRow {
 }
 
 /**
- * Every open report, oldest first.
+ * Every reported picture, the longest waiting first.
  */
 export interface FLReportListResponse {
   reports: FLReportRow[];
@@ -3919,17 +3938,15 @@ export interface FLReportedPerson {
 }
 
 /**
- * One open report with everything its decision reads.
+ * One reported picture with everything its decision reads.
  */
 export interface FLReportResponse {
   belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
-  email: string | null;
-  note: string | null;
   person: FLReportedPerson | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   photo_id: string;
   reason: FLReportReason;
-  received_at: string;
+  reports: FLPictureReport[];
 }
 
 /**

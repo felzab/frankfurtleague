@@ -204,13 +204,14 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - in the browser, cookies for the sign-in and for an opened link, the theme, and Turnstile's
       frame.
   - Recipients: Hetzner and Cloudflare (section 7).
-- **Reports of a picture** (a picture's `report` in `pictures`).
+- **Reports of a picture** (a picture's `reports` in `pictures`).
   - Purpose and basis: taking an unlawful or unwanted picture off the site, and answering who
     reported it; Art. 6(1)(f).
   - People and data: anyone who reports a picture, with the reason, the note (free text), the
     address where they give one, and the moment. The note may name a person.
-  - Recipients: administrators. A removed photo's pupil, or a removed logo's contact seats, are
-    mailed the removal's reason and nothing else of a report.
+  - Recipients: administrators; every holder in effect is mailed the reason of a picture's first
+    open report, and nothing of the picture or the reporter. A removed photo's pupil, or a removed
+    logo's contact seats, are mailed the removal's reason and nothing else of a report.
 - **Media and the organisers' names** (`pictures`; the league's Instagram account).
   - Purpose and basis: showing the league; consent. No match picture rests on Art. 6(1)(f), so
     nobody without the media consent is recognisable in one.
@@ -256,8 +257,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
-- **The free texts on public pages stay public**: a fixture's note, a withdrawal's reason and a
-  club's description.
+- **The free texts on public pages stay public**: a fixture's note, a team's reason for leaving a
+  season and a club's description.
 
 ## 5. Erasure reaches everyone who asks
 
@@ -276,7 +277,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     `payment`, naming nobody;
   - a pupil's goals and cards, and their entries on the line-ups of played fixtures, left naming
     nobody; their entries on the line-ups of fixtures still to come are removed;
-  - a pupil's own photo, an open report of it going with it;
+  - a pupil's own photo, its open reports going with it;
   - their address on every open report of a picture, the report itself standing;
   - their address wherever the action log names it, replaced by the marker naming nobody;
   - every reason typed in a fixture answer from a seat they hold, found by team, season and seat,
@@ -479,9 +480,9 @@ each was last read.
     under the Data Privacy Framework, and any other third country on the addendum's
     processor-to-processor standard clauses.
 - **Private mailboxes.**
-  - What reaches them: every access notice to a holder, and every notice of a consent a person ended
-    (section 3), at the address the grant holds. Every message to a league address too, where the
-    member of the association it is passed on to reads it in one.
+  - What reaches them: every notice to a holder of a change of access, an ended consent or a
+    reported picture (section 3), at the address the grant holds. Every message to a league address
+    too, where the member of the association it is passed on to reads it in one.
   - Agreement: **none**, and no safeguard for a transfer outside an adequacy decision: a gap
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.

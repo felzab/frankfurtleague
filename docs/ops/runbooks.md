@@ -743,10 +743,10 @@ reply rather than after it.** Where the answer needs the Datenschutzexperte, the
 in the same reply.
 
 **A false birthdate is found by a person, and the answer is a decision and a ban rather than a
-rule.** The one date anybody enters for themselves is a contact person's, at their own confirmation,
-and nothing verifies it: what surfaces is somebody recognising the person or the school saying so.
+rule.** Everyone enters their own birthdate, at their own confirmation, and nothing verifies it:
+what surfaces is somebody recognising the person or the school saying so.
 
-1. **Decline the application.**
+1. **Decline the application**, where the person stands on an open one.
 2. **Bar the address at `/admin/ban-list`**, behind the passkey touch, with the reason in your own
    words and no person named in it, since the row outlives that person's erasure
    ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
@@ -755,12 +755,14 @@ and nothing verifies it: what surfaces is somebody recognising the person or the
    holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
    schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
 3. **Take away what the address holds**, read first on „Löschungen“, since the ban takes nothing
-   away: a referee is retired once their unplayed fixtures are reassigned, a pupil's squad row is
-   taken out, their own photo removed as [section 29](#29-match-pictures-and-taking-a-picture-down)
-   says, and their name, photos and videos taken off Instagram and the match pages, a contact seat
-   is replaced or cleared on the team's season, a seat on an application is replaced on the
-   application's page, and another address's pending change to it is discarded at
-   `/admin/address-changes`.
+   away:
+   - a referee is retired once their unplayed fixtures are reassigned;
+   - a pupil is erased on „Löschungen“, which takes their squad rows, their name and their own
+     photo, and their name, photos and videos are taken off Instagram and the match pictures of them
+     off the website;
+   - a contact seat is replaced or cleared on the team's season;
+   - a seat on an application is replaced on the application's page;
+   - another address's pending change to it is discarded at `/admin/address-changes`.
 
 **Beyond the sign-in the ban stops the league's mail and nothing else**: a form still takes and
 stores a barred address, and a link already mailed still opens, so a person reading the queue is
@@ -1787,16 +1789,18 @@ once.
 ### Deciding a report
 
 **A reported picture stays on the website until an administrator removes it on „Meldungen“,
-`/admin/reports`.** No mail tells the administrators of a new report, so look there whenever you are
-in the administration. Open the report and choose:
+`/admin/reports`.** A mail „Bild gemeldet“ tells every administrator of a picture's first open
+report. Decide it at once. Its page shows every open report of the picture, a later one, which mails
+no administrator, among them, and one decision closes them all. A photo or logo replaced meanwhile
+keeps its reports, so judge the picture the page shows. Choose:
 
 - **„Foto entfernen“ or „Logo entfernen“** where the picture breaks its rule. A match picture's is
   the one above. A pupil's own photo and a team's logo are held to the terms, `/terms`: no other
   person, nothing unlawful, sexual, insulting or otherwise unsuitable, and nobody else's picture.
-  The removal is for good. It is mailed to a reporter who gave an address, and with its reason to
-  the photo's pupil or the team's confirmed contact people.
-- **„Meldung ablehnen“** where it does not. The picture stays, and a reporter who gave an address is
-  told.
+  The removal is for good. It is mailed to each reporter who gave an address, and with the first
+  report's reason to the photo's pupil or the team's confirmed contact people.
+- **„Meldung ablehnen“** where it does not. The picture stays, and each reporter who gave an address
+  is told.
 
 **A reported picture you remove also leaves the league's Instagram**, by hand and at once.
 
@@ -1806,9 +1810,10 @@ doubt the picture goes. It goes for a person who gave the media consent too, who
 and pictures stay unless they withdraw.
 
 **For a serious or repeated breach by a pupil's own photo, enter the ban before you remove the
-photo**, since the report's page goes with it. „Entfernte Fotos“ counts the photos of theirs the
-administration removed in the last 12 months, and „Sperre eintragen“ opens the Sperrliste's dialog
-with their address, behind the passkey touch.
+photo**, since the report's page goes with it. Write into the ban's „Grund“ that the photo was
+removed, and why, since the ban stops the removal's own mail. „Entfernte Fotos“ counts the photos of
+theirs the administration removed in the last 12 months, and „Sperre eintragen“ opens the
+Sperrliste's dialog with their address, behind the passkey touch.
 
 ### Removing a picture nobody reported
 
@@ -1822,12 +1827,13 @@ The last two ask a „Grund“, which the pupil or the team's contact people are
 
 **A sexual picture of somebody who is or may be under 18 is a matter for the police**, and even
 possessing or forwarding a copy can be an offence. Any other picture that may be a crime, a threat
-say, takes the same steps. The first and the call follow
+say, takes the same steps. Steps 1 and 3 follow
 [the Bavarian interior ministry's leaflet](https://www.gymnasiale-oberstufe.bayern.de/download/4-24-05/flyer-kinder-und-jugendpornographie-was-tun-final.pdf)
 (June 2023, read 2026-12-08):
 
 1. **Take no screenshot, save no copy and send it to nobody**, another administrator included.
-2. **Write down the address of its page** and, for a pupil's own photo, the pupil's e-mail address.
+2. **Write down the address of the report's page**, or, where nobody reported it, of the page it
+   stands on and its place there, and for a pupil's own photo the pupil's e-mail address.
 3. **Call the police at once**, on 110 or at the nearest station, and ask whether anything must be
    secured first. Tell them that the database's snapshots, taken daily, hold a removed picture for
    about 8 days, but not one uploaded since the last snapshot.

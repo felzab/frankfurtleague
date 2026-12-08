@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import Any, Final
 
@@ -25,9 +25,10 @@ async def _insert(
     owner_id: ObjectId,
     saison_id: str | None,
     picture: Picture,
+    reports: Sequence[Mapping[str, Any]],
     session: AsyncClientSession,
 ) -> None:
-    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "report": None}
+    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "reports": reports}
     await post_one_to_db(collection=pictures_collection, document=document, session=session)
 
 
@@ -39,10 +40,18 @@ async def replace_picture_in_session(
     picture: Picture,
     session: AsyncClientSession,
 ) -> None:
-    """A pupil's photo or a club's logo in place of the standing one, whose open report goes with it."""
+    """A pupil's photo or a club's logo in place of the standing one, whose open reports it takes over, nobody having judged them."""
 
-    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
-    await _insert(pictures_collection=pictures_collection, kind=kind, owner_id=owner_id, saison_id=None, picture=picture, session=session)
+    removed = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
+    await _insert(
+        pictures_collection=pictures_collection,
+        kind=kind,
+        owner_id=owner_id,
+        saison_id=None,
+        picture=picture,
+        reports=[] if removed is None else removed["reports"],
+        session=session,
+    )
 
 
 async def add_match_picture_in_session(
@@ -69,6 +78,7 @@ async def add_match_picture_in_session(
         owner_id=spiel_id,
         saison_id=saison_id,
         picture=picture,
+        reports=[],
         session=session,
     )
 
@@ -76,7 +86,7 @@ async def add_match_picture_in_session(
 async def remove_picture_in_session(
     *, pictures_collection: AsyncCollection, db_filter: Mapping[str, Any], session: AsyncClientSession
 ) -> Mapping[str, Any] | None:
-    """The one picture `db_filter` names, its open report going with it, answered without its bytes; `None` where none stands."""
+    """The one picture `db_filter` names, its open reports going with it, answered without its bytes; `None` where none stands."""
 
     return await pictures_collection.find_one_and_delete(db_filter, projection={"image": 0, "preview": 0}, session=session)
 
@@ -94,7 +104,7 @@ async def strip_the_saisons_pictures(
     # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
     session: AsyncClientSession,
 ) -> None:
-    """Once the season after `saison_id` has ended, every picture of its matches, an open report going with its picture."""
+    """Once the season after `saison_id` has ended, every picture of its matches, their open reports going with them."""
 
     removed = await delete_many_from_db(collection=pictures_collection, db_filter={"saison_id": saison_id}, session=session)
     if removed.deleted_count:

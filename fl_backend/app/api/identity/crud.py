@@ -375,16 +375,23 @@ async def take_the_address_off_reports_in_session(
     rows = await aggregate_many_from_db(
         collection=pictures_collection,
         # The date term is the open reports' index, without which the read walks every picture's bytes.
-        pipeline=[{"$match": {"report.received_at": {"$type": "date"}, "report.email": identifier}}, {"$project": {"_id": 1}}],
+        pipeline=[
+            {"$match": {"reports.received_at": {"$type": "date"}, "reports.email": identifier}},
+            {"$project": {"place": {"$indexOfArray": ["$reports.email", identifier]}}},
+        ],
         session=session,
     )
-    ids = [row["_id"] for row in rows]
-    if ids:
+    if rows:
         await patch_many_in_db(
-            collection=pictures_collection, db_filter={"_id": {"$in": ids}}, update={"$set": {"report.email": None}}, session=session
+            collection=pictures_collection,
+            db_filter={"_id": {"$in": [row["_id"] for row in rows]}},
+            update={"$set": {"reports.$[report].email": None}},
+            array_filters=[{"report.email": identifier}],
+            session=session,
         )
 
-    return [f"{Collection.PICTURES}/{picture_id}/report.email" for picture_id in ids]
+    # By its place, since the picture's other reports hold other people's addresses.
+    return [f"{Collection.PICTURES}/{row['_id']}/reports.{row['place']}.email" for row in rows]
 
 
 async def log_rows_naming(*, action_log_collection: ReadCollection, identifier: str, session: AsyncClientSession) -> list[str]:

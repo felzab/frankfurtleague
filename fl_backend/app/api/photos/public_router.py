@@ -58,7 +58,10 @@ async def post_report(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone."""
+    """Report the picture, which stays until an administrator removes it.
+
+    Nothing where an open report of it holds the address given, or the picture is gone.
+    """
 
     await report_picture(
         photo_id, report_data, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, now=germany_now

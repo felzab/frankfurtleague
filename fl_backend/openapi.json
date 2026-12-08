@@ -6091,6 +6091,7 @@
                 "registrierung_absage": "#/components/schemas/FLRegistrierungAbsageData",
                 "registrierung_confirmation": "#/components/schemas/FLRegistrierungLinkData",
                 "report": "#/components/schemas/FLReportData",
+                "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
                 "sign_in_code": "#/components/schemas/FLSignInCodeData",
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
@@ -6195,6 +6196,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLReportData"
+              },
+              {
+                "$ref": "#/components/schemas/FLReportNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLPictureRemovedData"
@@ -7783,6 +7787,50 @@
         "title": "FLPictureRemovedData",
         "type": "object"
       },
+      "FLPictureReport": {
+        "description": "One visitor's open report of a picture, its address null where none was given or its person was erased.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "email",
+          "received_at"
+        ],
+        "title": "FLPictureReport",
+        "type": "object"
+      },
       "FLPostBanListEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -8581,7 +8629,7 @@
         "type": "object"
       },
       "FLReportListResponse": {
-        "description": "Every open report, oldest first.",
+        "description": "Every reported picture, the longest waiting first.",
         "properties": {
           "reports": {
             "items": {
@@ -8595,6 +8643,25 @@
           "reports"
         ],
         "title": "FLReportListResponse",
+        "type": "object"
+      },
+      "FLReportNoticeData": {
+        "description": "Every holder's word that a picture was reported, naming neither the picture nor the reporter.",
+        "properties": {
+          "kind": {
+            "const": "report_notice",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "title": "FLReportNoticeData",
         "type": "object"
       },
       "FLReportPayload": {
@@ -8650,7 +8717,7 @@
         "type": "string"
       },
       "FLReportResponse": {
-        "description": "One open report with everything its decision reads.",
+        "description": "One reported picture with everything its decision reads.",
         "properties": {
           "belongs_to": {
             "discriminator": {
@@ -8674,28 +8741,6 @@
             ],
             "title": "Belongs To"
           },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "person": {
             "anyOf": [
               {
@@ -8714,26 +8759,26 @@
           "reason": {
             "$ref": "#/components/schemas/FLReportReason"
           },
-          "received_at": {
-            "format": "date-time",
-            "title": "Received At",
-            "type": "string"
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/FLPictureReport"
+            },
+            "title": "Reports",
+            "type": "array"
           }
         },
         "required": [
           "photo_id",
           "belongs_to",
           "reason",
-          "received_at",
-          "note",
-          "email",
+          "reports",
           "person"
         ],
         "title": "FLReportResponse",
         "type": "object"
       },
       "FLReportRow": {
-        "description": "One open report as the list shows it.",
+        "description": "One reported picture as the list shows it.",
         "properties": {
           "belongs_to": {
             "discriminator": {
@@ -19345,7 +19390,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "List the open reports",
+        "summary": "List the reported pictures",
         "tags": [
           "photos"
         ]
@@ -19353,7 +19398,7 @@
     },
     "/api/photos/self": {
       "delete": {
-        "description": "Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands.",
+        "description": "Delete the photo of the pupil the caller is, its open reports going with it; nothing where none stands.",
         "operationId": "photos_delete_own_photo",
         "responses": {
           "204": {
@@ -19457,7 +19502,7 @@
     },
     "/api/photos/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.",
+        "description": "Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands.",
         "operationId": "photos_delete_logo",
         "parameters": [
           {
@@ -19630,7 +19675,7 @@
     },
     "/api/photos/{photo_id}/remove": {
       "post": {
-        "description": "Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.",
+        "description": "Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people.",
         "operationId": "photos_post_photo_removal",
         "parameters": [
           {
@@ -19676,7 +19721,7 @@
     },
     "/api/photos/{photo_id}/report": {
       "get": {
-        "description": "The picture's report, a 404 where none stands.",
+        "description": "The picture's open reports, a 404 where none stands.",
         "operationId": "photos_get_report",
         "parameters": [
           {
@@ -19711,13 +19756,13 @@
             "AdminKey": []
           }
         ],
-        "summary": "One picture's open report",
+        "summary": "One picture's open reports",
         "tags": [
           "photos"
         ]
       },
       "post": {
-        "description": "Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.",
+        "description": "Report the picture, which stays until an administrator removes it.\n\nNothing where an open report of it holds the address given, or the picture is gone.",
         "operationId": "photos_post_report",
         "parameters": [
           {
@@ -19763,7 +19808,7 @@
     },
     "/api/photos/{photo_id}/report/decline": {
       "post": {
-        "description": "End the report, the picture staying, and tell its reporter, a 404 where no report stands.",
+        "description": "End the open reports, the picture staying, and tell each reporter, a 404 where none stands.",
         "operationId": "photos_post_report_decline",
         "parameters": [
           {
@@ -19791,7 +19836,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Decline a picture's report",
+        "summary": "Decline a picture's open reports",
         "tags": [
           "photos"
         ]

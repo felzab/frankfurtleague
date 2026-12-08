@@ -40,11 +40,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-function factsOf({ reason, note, email, received_at, belongs_to }: FLReportResponse): Fact[] {
-  const { noun, name, href } = belongsTo(belongs_to);
+function pictureFact(picture: FLReportResponse["belongs_to"]): Fact {
+  const { noun, name, href } = belongsTo(picture);
   const label = COPY.shared[noun];
+  return href === null ? { label, value: name } : { label, link: { href, label: name } };
+}
+
+function factsOf({ reason, note, email, received_at }: FLReportResponse["reports"][number]): Fact[] {
   return [
-    href === null ? { label, value: name } : { label, link: { href, label: name } },
     { label: COPY.shared.reason, value: COPY.shared.pictureReason[reason] },
     { label: COPY.shared.note, value: note === null ? COPY.shared.noValue : { record: note } },
     { label: COPY.shared.facts.received, value: { record: formatInstantShort(received_at) } },
@@ -54,9 +57,11 @@ function factsOf({ reason, note, email, received_at, belongs_to }: FLReportRespo
   ];
 }
 
-function mailsOf({ belongs_to: { kind }, email }: FLReportResponse): ComponentProps<typeof ReportActs>["mails"] {
+function mailsOf({ belongs_to: { kind }, reports }: FLReportResponse): ComponentProps<typeof ReportActs>["mails"] {
   return {
-    ...(email === null ? {} : { decline: { kind: "report", case: "kept" }, remove: { kind: "report", case: "removed" } }),
+    ...(reports.every(({ email }) => email === null)
+      ? {}
+      : { decline: { kind: "report", case: "kept" }, remove: { kind: "report", case: "removed" } }),
     // Shown in place of the reporter's, since a question shows one mail and this one gives the reason.
     ...(kind === "spiel" ? {} : { remove: { kind: "picture_removed", case: kind === "team" ? "logo" : "photo" } }),
   };
@@ -65,7 +70,7 @@ function mailsOf({ belongs_to: { kind }, email }: FLReportResponse): ComponentPr
 async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const [report, holder] = await Promise.all([findReport(params), getAdminHolder()]);
   if (report === null) notFound();
-  const { photo_id, belongs_to, reason, person } = report;
+  const { photo_id, belongs_to, reason, reports, person } = report;
   return {
     title: WORDS.object,
     groups: [
@@ -78,10 +83,15 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               size="report"
               id={photo_id}
             />
-            <Facts facts={factsOf(report)} />
+            {reports.map((one, index) => (
+              <Facts
+                key={index}
+                facts={index === 0 ? [pictureFact(belongs_to), ...factsOf(one)] : factsOf(one)}
+              />
+            ))}
             {person !== null && (
               <>
-                {/* A title of their own, since the reporter's address above carries the same label. */}
+                {/* A title of their own, since a reporter's address above carries the same label. */}
                 <SectionTitle text={COPY.shared.spieler} />
                 <Facts
                   facts={[

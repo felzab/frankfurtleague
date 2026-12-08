@@ -1,4 +1,4 @@
-"""A picture's report from its post to its decision, and the administration's one removal, which decides the report it meets."""
+"""A picture's reports from their post to their decision, and the administration's one removal, which decides those it meets."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -11,13 +11,15 @@ from pymongo import ASCENDING, AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
+from app.api.grants.crud import read_holders_in_effect
 from app.api.identity.services import grants_a_panel
 from app.api.invitations.services import confirmed_recipients
-from app.api.outbox.schemas import FLOutboxTeam, FLPictureRemovedData, FLReportData
+from app.api.outbox.schemas import FLOutboxTeam, FLPictureRemovedData, FLReportData, FLReportNoticeData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.photos.crud import note_removal, remove_picture_in_session
 from app.api.photos.schemas import FLPictureBelongsTo, FLPictureOfSpiel, FLPictureOfSpieler, FLPictureOfTeam, FLReportPayload, FLReportReason
 from app.api.spiele.schemas import team_id_of
+from app.core.collections import Collection
 from app.core.crud import patch_many_in_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
     SaisonSpielerReadCollection,
@@ -113,16 +115,19 @@ async def owners_of(
     return found
 
 
-def _owed_to_the_reporter(
-    photo_id: ObjectId, report: Mapping[str, Any] | None, stage: Literal["received", "removed", "kept"]
+def _owed_to_the_reporters(
+    photo_id: ObjectId, reports: Iterable[Mapping[str, Any]], stage: Literal["received", "removed", "kept"]
 ) -> list[OwedMail]:
-    if report is None or report["email"] is None:
-        return []
-
-    # By the report's own moment, since a picture kept may be reported again.
-    key = f"report/{photo_id}/{report['received_at'].isoformat()}/{stage}"
-
-    return [OwedMail(key=key, to=report["email"], data=FLReportData(kind="report", stage=stage))]
+    return [
+        OwedMail(
+            # By its moment, since a picture kept may be reported again, and its place, since two may share a millisecond.
+            key=f"report/{photo_id}/{report['received_at'].isoformat()}/{place}/{stage}",
+            to=report["email"],
+            data=FLReportData(kind="report", stage=stage),
+        )
+        for place, report in enumerate(reports)
+        if report["email"] is not None
+    ]
 
 
 async def _owed_to_the_pictures_people(
@@ -183,20 +188,30 @@ async def report_picture(
     outbox_collection: AsyncCollection,
     now: datetime,
 ) -> None:
-    """Store the report on its picture and owe its receipt; nothing where one already stands."""
+    """Add the report to its picture and owe its receipt and, for the first open one, every holder in effect the notice."""
 
     report = {**payload.model_dump(), "received_at": now}
+    # One open report an address, so nobody has the league mail a stranger again and again.
+    unheld = {} if payload.email is None else {"reports.email": {"$ne": payload.email}}
 
     async def store_it(session: AsyncClientSession) -> None:
-        stored = await patch_many_in_db(
-            collection=pictures_collection,
-            db_filter={"_id": photo_id, "report": {"$type": "null"}},
-            update={"$set": {"report": report}},
-            session=session,
+        # Answered as it stood before the push.
+        picture = await pictures_collection.find_one_and_update(
+            {"_id": photo_id, **unheld}, {"$push": {"reports": report}}, projection=["reports"], session=session
         )
-        if stored.modified_count:
-            mails = _owed_to_the_reporter(photo_id, report, "received")
-            await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+        if picture is None:
+            return
+
+        mails = _owed_to_the_reporters(photo_id, [report], "received")
+        if not picture["reports"]:
+            grants_collection = pictures_collection.database[Collection.GRANTS]
+            holders = await read_holders_in_effect(grants_collection=grants_collection, now=now, session=session)
+            data = FLReportNoticeData(kind="report_notice", reason=payload.reason)
+            mails += [
+                OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}/{grant_id}", to=address, data=data)
+                for address, grant_id in sorted(holders.items())
+            ]
+        await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     await transact(db, store_it)
 
@@ -210,16 +225,16 @@ async def decline_report(
     owners: OwnerCollections,
     now: datetime,
 ) -> None:
-    """End a picture's report, the picture staying, and tell its reporter, a 404 where no report stands."""
+    """End a picture's open reports, the picture staying, and tell each reporter, a 404 where none stands."""
 
     async def end_it(session: AsyncClientSession) -> None:
         picture = await pull_one_from_db(
             collection=pictures_collection,
-            db_filter={"_id": photo_id, "report": {"$ne": None}},
-            projection=["kind", "owner_id", "report"],
+            db_filter={"_id": photo_id, "reports": {"$ne": []}},
+            projection=["kind", "owner_id", "reports"],
             session=session,
         )
-        await patch_many_in_db(collection=pictures_collection, db_filter={"_id": photo_id}, update={"$set": {"report": None}}, session=session)
+        await patch_many_in_db(collection=pictures_collection, db_filter={"_id": photo_id}, update={"$set": {"reports": []}}, session=session)
         saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
         await record_act(
             collection=pictures_collection,
@@ -230,7 +245,7 @@ async def decline_report(
             label=label,
             session=session,
         )
-        mails = _owed_to_the_reporter(photo_id, picture["report"], "kept")
+        mails = _owed_to_the_reporters(photo_id, picture["reports"], "kept")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     await transact(db, end_it)
@@ -246,7 +261,7 @@ async def remove_for_the_administration(
     owners: OwnerCollections,
     now: datetime,
 ) -> None:
-    """Delete the picture and tell whom it concerns, deciding a report that stands; a 404 where the picture is gone."""
+    """Delete the picture and tell whom it concerns, deciding its open reports; a 404 where the picture is gone."""
 
     journal = Journal()
 
@@ -257,12 +272,12 @@ async def remove_for_the_administration(
             raise DocumentNotFoundError()
         note_removal(journal, picture)
 
-        kind, report = picture["kind"], picture["report"]
+        kind, reports = picture["kind"], picture["reports"]
         saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
         await record_act(
             collection=pictures_collection,
             action=("report.logo_removed" if kind == "team" else "report.photo_removed")
-            if report is not None
+            if reports
             else ("team.logo_removed" if kind == "team" else "spieler.photo_removed" if kind == "spieler" else "spiel.photo_removed"),
             # The pupil's id on a photo's, which is what a later report counts their removals by.
             record_id=picture["owner_id"],
@@ -272,7 +287,7 @@ async def remove_for_the_administration(
             session=session,
         )
 
-        mails = _owed_to_the_reporter(picture["_id"], report, "removed")
+        mails = _owed_to_the_reporters(picture["_id"], reports, "removed")
         if kind != "spiel":
             mails += await _owed_to_the_pictures_people(picture, reason, owners, session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
