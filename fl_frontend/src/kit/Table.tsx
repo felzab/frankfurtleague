@@ -68,6 +68,8 @@ export type TableRow = {
   words?: string;
   /** A club's plaque before its name, or before a name of the club's own, such as a scorer's. */
   plaque?: Plaque;
+  /** A 32-px picture leading the row, centred over its name and its line; a press in it lifts itself over the row's link. */
+  picture?: ReactElement;
   /** The role a player's row holds in its squad, the boxed letter directly after the name and before any chip. */
   mark?: RolleMarkProps;
   /** Where the row's record stands: after the name on its line, and in a table's status column. */
@@ -288,6 +290,14 @@ const table = tv({
     muted: {
       true: { row: "text-fg-muted" },
     },
+    // What stands under a led name, and the name's head over it, start where the name does: 32 px and a gap of 12.
+    pictured: {
+      true: {
+        head: "before:inline-block before:w-11 before:content-['']",
+        line: "grid-cols-[2rem_minmax(0,max-content)] gap-x-3 *:col-start-2",
+        refusal: "grid-cols-[2rem_minmax(0,max-content)] gap-x-3 *:col-start-2",
+      },
+    },
   },
   compoundVariants: [
     // Restated after the variants, so a `prose` or a `stack` table's stacked row, whose cells are grids there, never
@@ -347,12 +357,12 @@ const columnLook = (column: TableColumn, stacks: Stacks) =>
   }) as const;
 
 /**
- * The tracks of a stacked list, the name's taking the room the others leave but never less than 5 rem, 8 with a plaque;
- * inline, for a count no class can name.
+ * The tracks of a stacked list, the name's taking the room the others leave but never less than 5 rem, 8 led by a
+ * plaque or a picture; inline, for a count no class can name.
  */
-function stackedTracks(stacks: Stacks, columns: ReadonlyArray<TableColumn>, plaques: boolean) {
+function stackedTracks(stacks: Stacks, columns: ReadonlyArray<TableColumn>, led: boolean) {
   if (stacks === "none") return undefined;
-  const name = `minmax(${plaques ? "8rem" : "5rem"}, 1fr)`;
+  const name = `minmax(${led ? "8rem" : "5rem"}, 1fr)`;
   // `repeat` counts from 1: a count of 0 voids the whole declaration, the name's track with it.
   return { gridTemplateColumns: columns.length === 0 ? `${name} auto` : `${name} repeat(${String(columns.length)}, auto) auto` };
 }
@@ -460,6 +470,7 @@ const nameLine = tv({
       wraps: "min-w-0",
       name: "min-w-20",
       plaque: "min-w-32",
+      picture: "min-w-32 gap-3",
     },
     stacks: {
       none: "",
@@ -527,13 +538,14 @@ function NameCell({
     stacks,
     chipsOnLine: chipsOnLine === "never" ? undefined : chipsOnLine,
     shares,
+    pictured: row.picture !== undefined,
   });
-  const { plaque } = row;
+  const { plaque, picture } = row;
   const name = textOf(row.name);
   const address = isAddress(row.name);
   const words = address ? <AddressWords address={name} /> : name;
   const opens = row.onOpen === undefined ? words : <RowPress onPress={row.onOpen}>{words}</RowPress>;
-  const shape = prose ? "wraps" : plaque === undefined ? "name" : "plaque";
+  const shape = prose ? "wraps" : picture !== undefined ? "picture" : plaque === undefined ? "name" : "plaque";
   const held = nameWithChips({ address, led: true });
   const parts = nameParts({ wraps: prose, cut: !prose && !stack && !address });
   return (
@@ -541,6 +553,12 @@ function NameCell({
       role="cell"
       className={s.name()}>
       <span className={nameLine({ shape, stacks, address })}>
+        {picture !== undefined && (
+          <span className="w-8 shrink-0">
+            {/* As tall as the row, and by no transform, whose stacking context would hold the press under the row's link. */}
+            <span className="absolute inset-y-0 flex items-center">{picture}</span>
+          </span>
+        )}
         {plaque !== undefined && (
           <TeamPlaque
             plaque={plaque}
@@ -609,6 +627,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
   const leadsOn = (row: TableRow) => row.href !== undefined || row.onOpen !== undefined;
   const isLinked = rows.some(leadsOn);
   const kind = { prose, stack, stacks };
+  const pictured = rows.some((row) => row.picture !== undefined);
   return (
     // `w-full`: a Section's grid starts its children, which would shrink the table and cut its cells.
     <div className={bare ? "@container w-full overflow-x-auto" : cardSurface({ class: "@container w-full overflow-x-auto" })}>
@@ -619,11 +638,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
           role="table"
           aria-label={label}
           className={parts.sheet()}
-          style={stackedTracks(
-            stacks,
-            columns,
-            rows.some((row) => row.plaque !== undefined),
-          )}>
+          style={stackedTracks(stacks, columns, pictured || rows.some((row) => row.plaque !== undefined))}>
           <thead className={parts.part()}>
             <tr
               role="row"
@@ -631,7 +646,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
               <th
                 role="columnheader"
                 scope="col"
-                className={table({ align: "start", prose, stack, stacks }).head()}>
+                className={table({ align: "start", prose, stack, stacks, pictured }).head()}>
                 {nameLabel}
               </th>
               {state !== undefined && (
