@@ -337,7 +337,7 @@ export const SERVER_COPY = catalogue({
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
         /** On a request asking a team about a fixture again, its costs stated again: the site knows no payment, so it says one made counts. */
-        paidCounts: "Was dein Team für dieses Spiel schon gezahlt hat, zählt.",
+        paidCounts: "Schon Gezahltes wird angerechnet.",
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
@@ -566,7 +566,7 @@ export const SERVER_COPY = catalogue({
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
       /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
-      instruction: "Die Daten, die du in der Verwaltung siehst, nutzt du nur für die Aufgaben der Liga und nach ihren Weisungen.",
+      instruction: "Nutze die Daten der Verwaltung nur für Aufgaben der Liga.",
       warn: `Stimmt das nicht, melde dich sofort bei der ${ownerTier}.`,
       button: "Zur Verwaltung",
       /** An erased person's address, in the subject's place. */
@@ -586,19 +586,16 @@ export const SERVER_COPY = catalogue({
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
-        const consents = formatList(withdrawn.map((choice) => `${choice === "name" ? "zur" : "zu"} ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const consents = formatList(withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]));
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
 
-        return [
-          { strong: name },
-          ` hat${where} ${withdrawn.length === 1 ? "die Einwilligung" : "die Einwilligungen"} ${consents} widerrufen.`,
-        ] as const;
+        return [{ strong: name }, ` hat${where} widerrufen: ${consents}.`] as const;
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
-        name: "Entferne den Namen der Person vom Instagram-Kanal der Liga.",
+        name: "Entferne den Namen von Instagram.",
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
-        media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
+        media: "Entferne die Fotos, Videos und Interviews von der Website und von Instagram.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
     },
 
@@ -761,18 +758,18 @@ export const SERVER_COPY = catalogue({
     about: {
       who: {
         title: "Wer spielt",
-        text: "Der Abi-Jahrgang, für den das Team antritt, in Ausnahmen auch der Jahrgang darunter oder darüber. Lehrkräfte sind als Fans willkommen.",
+        text: "Der Abi-Jahrgang der Schule, in Ausnahmen auch der Jahrgang darunter oder darüber.",
       },
       rules: {
         title: "Die Regeln",
-        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen. Die Schiedsrichter kommen, soweit möglich, von außerhalb.",
+        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen.",
       },
       purpose: {
         title: "Wofür",
-        text: "Vom Verkauf vor Ort gehen je 40\u00A0% an beide Teams, der Rest an das Preisgeld und die Liga. Was ein Team im Vorverkauf einnimmt, behält es.",
+        text: "Jedes Team behält seinen Vorverkauf und bekommt 40\u00A0% vom Verkauf vor Ort. Der Rest geht an Preisgeld und Liga.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf der Teams 3 bis 5\u00A0€. Mitglieder des Vereins haben freien Eintritt." },
+      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Vereinsmitglieder frei." },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -858,7 +855,7 @@ export const SERVER_COPY = catalogue({
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Fotos, Videos und Interviews von dir zeigen wir nur mit deinem Einverständnis, hier und auf Social Media. Meldest du ein Foto, nehmen wir es sofort herunter.",
+          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Meldest du ein Foto, nehmen wir es sofort herunter.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",
@@ -1360,8 +1357,12 @@ export const SERVER_COPY = catalogue({
         rule: `Je ${boundBy(formatNumber(VORSTAND_JOINTLY), "Mitglieder")} des Vorstands vertreten den Verein gemeinsam:`,
         member: (name: string, amt: string) => `${name}, ${amt}`,
       },
-      /** Before the league's address, which the page sets as a link after it. */
-      contact: { heading: "Kontakt", lead: "E-Mail: " },
+      contact: {
+        heading: "Kontakt",
+        /** Before the league's address, which the page sets as a link after it. */
+        lead: "E-Mail: ",
+        dsa: "Kontaktstelle nach Art.\u00A011 und 12 DSA, auf Deutsch und Englisch",
+      },
       register: { heading: "Registereintrag", entry: VEREINSREGISTER },
       /** Before the repository's link, which the page sets after it under `link`. */
       licence: { heading: "Lizenz", lead: "Der Quellcode dieser Website steht unter der Elastic License 2.0: ", link: "Quellcode auf GitHub" },
@@ -1373,9 +1374,7 @@ export const SERVER_COPY = catalogue({
       /** The landing's band alike, so the two pages say one thing of an upcoming window. */
       opensOn: (day: CalendarDay) => `Das Bewerbungsfenster öffnet am ${formatDateLong(day)}`,
       /** A paused window alike, the visitor being able to do nothing about either, and the landing's band, as `opensOn`. */
-      closed: "Das Bewerbungsfenster ist gerade geschlossen",
-      /** The season's Übersicht, once its window will not open again. */
-      passed: "Das Bewerbungsfenster ist geschlossen.",
+      closed: "Das Bewerbungsfenster ist geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
       /** The outcome replacing the form, a replayed press alike. */
@@ -1400,10 +1399,8 @@ export const SERVER_COPY = catalogue({
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
-      /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
-      closed: "Die Registrierung ist gerade geschlossen",
-      /** The season's Übersicht, as `bewerbung.end.passed`. */
-      passed: "Die Registrierung ist geschlossen.",
+      /** A paused link; an ended season's reads `bewerbung.end.over`. */
+      closed: "Die Registrierung ist geschlossen",
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },
@@ -1499,8 +1496,7 @@ export const SERVER_COPY = catalogue({
   description: {
     home: COPY.brand.description,
     about: `Wer in der ${COPY.brand.name} spielt, nach welchen Regeln und wofür, und wer die Liga organisiert.`,
-    saison: (saison: string) =>
-      `Der Stand der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Bewerbung, Spielplan, Spieltage und K.-o.-Runde.`,
+    saison: (saison: string) => `Die ${COPY.shared.saisonName(saison)} der ${COPY.brand.name} auf einen Blick.`,
     spielplan: (saison: string) =>
       `Alle Spiele der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, Spieltag für Spieltag, mit Datum, Uhrzeit und Ort.`,
     tabelle: (saison: string) =>
@@ -1508,14 +1504,14 @@ export const SERVER_COPY = catalogue({
     teams: (saison: string) => `Alle Teams der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, mit Gruppe und Kader.`,
     team: (team: string, saison: string) => `${team} in der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Stand, Spiele und Kader.`,
     kORunde: (saison: string) => `Die K.-o.-Runde der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: der K.-o.-Baum bis zum Finale.`,
-    torschuetzen: (saison: string) => `Die Torschützen der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}, nach Toren geordnet.`,
+    torschuetzen: (saison: string) => `Die Torschützen der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}.`,
     spiel: (team1: Words, team2: Words, saison: string) =>
       `${COPY.page.spiel(team1, team2)} in der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Termin, Ort, Ergebnis und Aufstellungen.`,
     contact: `Die ${COPY.brand.name} erreichst du per E-Mail, auf Instagram und auf Threads.`,
     sponsors: `Die Sponsoren der ${COPY.brand.name}, und wie du die Liga unterstützen kannst.`,
     legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name} nach §\u00A05 DDG.`,
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
-    terms: `Die Regeln der ${COPY.brand.name} für eigene Fotos und die Logos der Teams.`,
+    terms: `Die ${COPY.page.terms} der ${COPY.brand.name}.`,
     sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,
   } satisfies Record<ListedRoute, string | ((...names: never) => string)>,
 });
