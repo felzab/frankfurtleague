@@ -257,7 +257,6 @@ export const ADMIN_COPY = catalogue({
     gruppeFull: "Voll",
     /** A club of the league with no row in the season shown. */
     outside: "Nicht eingetragen",
-    /** Why an entry is locked: no club is left to enter. */
     allEntered: "Alle Teams eingetragen",
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
@@ -321,7 +320,6 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
-    /** The clubs whose contact seat the address holds. */
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
