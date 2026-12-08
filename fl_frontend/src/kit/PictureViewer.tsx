@@ -86,18 +86,21 @@ function Viewed({ pictures, start }: { pictures: readonly ViewedPicture[]; start
             onScroll={({ currentTarget }) => setPlace(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))}
             // Contained, so a swipe past the first picture is not the browser's way back.
             className="flex h-full min-w-0 flex-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain">
-            {pictures.map((picture) => (
+            {pictures.map((picture, index) => (
               <div
                 key={picture.id}
                 className="relative h-full w-full shrink-0 snap-center">
-                <Image
-                  src={pictureAddress(picture.id)}
-                  alt={picture.label}
-                  fill
-                  sizes="100vw"
-                  // Never drawn larger than it is stored, which would blur a person's photo over a whole desktop.
-                  className="object-scale-down"
-                />
+                {/* The neighbours alone, since Chromium loads lazy images several screens ahead, which the shown one then waits for. */}
+                {Math.abs(index - place) <= 1 && (
+                  <Image
+                    src={pictureAddress(picture.id)}
+                    alt={picture.label}
+                    fill
+                    sizes="100vw"
+                    // Never drawn larger than it is stored, which would blur a person's photo over a whole desktop.
+                    className="object-scale-down"
+                  />
+                )}
               </div>
             ))}
           </div>

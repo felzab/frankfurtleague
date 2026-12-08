@@ -30,7 +30,8 @@ import type { ViewedPicture } from "./PictureViewer";
 const tiles = tv({
   slots: {
     root: "grid grid-cols-2 gap-2",
-    tile: "relative block aspect-4/3 w-full overflow-hidden rounded-lg border border-border bg-bg-card",
+    // `content-visibility`, since Chromium otherwise loads every lazy tile of a match far above them.
+    tile: "relative block aspect-4/3 w-full overflow-hidden rounded-lg border border-border bg-bg-card [content-visibility:auto]",
     image: "object-cover",
   },
   variants: {

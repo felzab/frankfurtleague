@@ -51,7 +51,7 @@ export type SpielRowProps = {
  * the sides taking what is left.
  */
 export const spielTracks = tv({
-  base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,6rem)_minmax(0,1fr)_auto]",
+  base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
 });
 
 /**
@@ -275,11 +275,14 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         )}
       </span>
       <span className={form.card()}>
-        <span className={whenWords({ cut: true, class: "text-xs" })}>{when}</span>
-        {/* „n. E.“ last, so it stays over the goals it qualifies. */}
-        <span className="flex items-center justify-end gap-2 text-xs text-fg-muted">
-          {chip !== undefined && <Chip {...chip} />}
-          {elfmeterschiessen}
+        {/* One line over both columns, so a wide chip takes no room from the names. */}
+        <span className="col-span-full flex items-center justify-between gap-3 text-xs text-fg-muted">
+          <span className={whenWords({ cut: true })}>{when}</span>
+          {/* „n. E.“ last, so it stays over the goals it qualifies. */}
+          <span className="flex shrink-0 items-center gap-2">
+            {chip !== undefined && <Chip {...chip} />}
+            {elfmeterschiessen}
+          </span>
         </span>
         <span className="flex min-w-0 items-center gap-2">
           <Side

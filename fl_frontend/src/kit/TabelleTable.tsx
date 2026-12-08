@@ -107,7 +107,7 @@ const tabelle = tv({
     },
     // A column's least width, on its head cell, which sets it for the whole column.
     width: {
-      count: { head: "@2xl:min-w-12" },
+      count: { head: "@2xl:min-w-10" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
       marked: { head: "min-w-16 @max-2xl:min-w-11" },
     },
