@@ -24,6 +24,7 @@ import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
 import { buildPasskeyEmail } from "./passkeyEmail";
 import { buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
+import { buildPictureRemovedEmail, buildReportEmail } from "./reportEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
   buildAufstellungReminderEmail,
@@ -130,6 +131,8 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   bewerbung_absage: buildBewerbungAbsageEmail,
   deletion_notice: buildDeletionNoticeEmail,
   bewerbung_objection: buildBewerbungObjectionEmail,
+  report: buildReportEmail,
+  picture_removed: buildPictureRemovedEmail,
 };
 
 /** A secret kind's secret, which its every row carries. */
