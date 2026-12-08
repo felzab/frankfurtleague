@@ -426,7 +426,7 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
 
 
 class FLPostTeamEntryPayload(BasePayload):
-    """One club's entry into a season, the club one the league holds."""
+    """One club's entry into a season."""
 
     team_id: CustomObjectId
     gruppe: FLGruppenNames

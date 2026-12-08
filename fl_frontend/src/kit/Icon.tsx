@@ -127,7 +127,6 @@ const GLYPHS = {
   saisons: CalendarRange,
   // A season's matches, a calendar with its days marked reading as dated fixtures, the bare one left to `calendar`.
   spielplan: CalendarDays,
-  // The standing as a numbered list, the knockout round as the cup it is played for, and the scorers as a medal.
   tabelle: ListOrdered,
   kORunde: Trophy,
   torschuetzen: Medal,

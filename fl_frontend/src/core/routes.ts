@@ -53,7 +53,7 @@ export const ROUTES = {
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
-  /** The season's Übersicht: its stages from the application to the final. */
+  /** The season's Übersicht. */
   saison: {
     path: (saison: string) => `/saisons/${saison}` as const,
     title: COPY.shared.overview,
@@ -109,7 +109,7 @@ export const ROUTES = {
     title: null,
     crawl: "noindex",
   },
-  /** One picture's bytes: a route handler, kept from every crawler, since most show a pupil. */
+  /** Kept from every crawler, since most pictures show a pupil. */
   photo: { path: (photo: string) => `/photos/${photo}` as const, title: null, crawl: "disallow" },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },
@@ -412,7 +412,6 @@ export const ROUTES = {
   },
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
   adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
-  /** One kind of mail the site sends, named by the kind. */
   adminMail: {
     path: (kind: string) => `/admin/mails/${kind}` as const,
     title: null,
@@ -466,7 +465,7 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice", "terms"] as const sa
  */
 export const JOIN_SECTION = "bewerbung";
 
-/** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
+/** The questions' fragment on `ROUTES.about`. */
 export const QUESTIONS_SECTION = "questions";
 
 /**

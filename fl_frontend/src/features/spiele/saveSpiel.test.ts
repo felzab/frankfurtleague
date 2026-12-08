@@ -70,7 +70,6 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
  */
 const state = {
   read: null as unknown,
-  // Whether the fixture's season decides a level group match by a shoot-out.
   elfmeterschiessenInGruppenphase: false,
   // The later fixtures the dry run names, by id, which the question's rows read.
   later: {} as Record<string, FLSpielJoinedAdmin>,
