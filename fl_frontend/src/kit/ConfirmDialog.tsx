@@ -20,6 +20,7 @@ import { usePasskeyTouch } from "./usePasskeyTouch";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy, Verb } from "@/core/copy";
+import type { ReactElement } from "react";
 import type { DoneVerb } from "./dialogAct";
 import type { Fact } from "./Facts";
 import type { IconName } from "./Icon";
@@ -39,6 +40,8 @@ export type ConfirmWords<V extends Verb = Verb> = {
   consequence?: Copy;
   /** What the sentence is about, as label and value rows under it, such as a move's old and new slot. */
   facts?: ReadonlyArray<Fact>;
+  /** The kit's `MailRow`, where the act mails. */
+  mail?: ReactElement;
   tone: Tone;
 };
 
@@ -210,6 +213,8 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
             {facts.length > 0 && <Facts facts={facts} />}
           </Text>
         )}
+        {/* In a box of its own, so the group adds no margin to the question's one gap. */}
+        {words.mail !== undefined && <div>{words.mail}</div>}
         <FormFooter status={refusal}>
           <Button
             variant="secondary"

@@ -9,6 +9,7 @@ import { SideActs } from "./SideActs";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
+import type { ReactElement } from "react";
 import type { Fact } from "./Facts";
 
 /**
@@ -20,6 +21,7 @@ export function RowAct({
   subject,
   consequence,
   facts,
+  mail,
   run,
   id,
   holder,
@@ -29,6 +31,8 @@ export function RowAct({
   subject: Copy;
   consequence: Copy;
   facts: ReadonlyArray<Fact>;
+  /** The question's `mail`. */
+  mail?: ReactElement;
   /** The server action, which takes the row's record and the address the page was drawn for. */
   run: (input: { id: string; holder: string }) => Promise<ActionAnswer>;
   id: string;
@@ -52,7 +56,7 @@ export function RowAct({
         },
       ]}>
       <ConfirmDialog
-        question={{ verb, subject, consequence, facts, tone: "danger" }}
+        question={{ verb, subject, consequence, facts, mail, tone: "danger" }}
         touch
         onConfirm={() => run({ id, holder })}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
