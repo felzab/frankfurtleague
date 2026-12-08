@@ -9,6 +9,7 @@ dependencies = [
     "anyio>=4.16.0",
     "email-validator>=2.3.0",
     "fastapi>=0.162.4",
+    "pillow>=13.0.0",
     "pydantic>=2.14.3",
     "pydantic-core>=2.50.4",
     "pydantic-settings>=2.16.2",

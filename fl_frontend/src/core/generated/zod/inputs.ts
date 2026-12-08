@@ -1117,6 +1117,80 @@ export const OutboxPostSignInBody = zod
   .describe("One mail of the sign-in library, owed to the address it names.");
 
 /**
+ * Delete one match picture, a 404 for a pupil's photo and a team's logo.
+ * @summary Remove one picture from a match
+ */
+export const photosDeleteSpielPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosDeleteSpielPhotoParams = zod.object({
+  photo_id: zod.string().regex(photosDeleteSpielPhotoPathPhotoIdRegExp),
+});
+
+/**
+ * The picture's JPEG, whatever hides it from everyone else.
+ * @summary Any picture as an administrator sees it, hidden or not
+ */
+export const photosGetPhotoAdminPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosGetPhotoAdminParams = zod.object({
+  photo_id: zod.string().regex(photosGetPhotoAdminPathPhotoIdRegExp),
+});
+
+/**
+ * The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.
+ * @summary The caller's own photo or their team's logo, hidden or not
+ */
+export const photosGetOwnPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosGetOwnPhotoParams = zod.object({
+  photo_id: zod.string().regex(photosGetOwnPhotoPathPhotoIdRegExp),
+});
+
+/**
+ * Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.
+ * @summary Add one picture to a match
+ */
+export const photosPostSpielPhotoPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostSpielPhotoParams = zod.object({
+  spiel_id: zod.string().regex(photosPostSpielPhotoPathSpielIdRegExp),
+});
+
+/**
+ * Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.
+ * @summary Remove a team's logo as its seat holder
+ */
+export const photosDeleteLogoPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosDeleteLogoParams = zod.object({
+  team_id: zod.string().regex(photosDeleteLogoPathTeamIdRegExp),
+  saison_id: zod.string(),
+});
+
+/**
+ * Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.
+ *
+ * A team holds one logo, which outlives the season the seat stands in.
+ * @summary Upload a team's logo as its seat holder, or replace the standing one
+ */
+export const photosPutLogoPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPutLogoParams = zod.object({
+  team_id: zod.string().regex(photosPutLogoPathTeamIdRegExp),
+  saison_id: zod.string(),
+});
+
+/**
+ * The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.
+ * @summary One picture as everyone may see it
+ */
+export const photosGetPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosGetPhotoParams = zod.object({
+  photo_id: zod.string().regex(photosGetPhotoPathPhotoIdRegExp),
+});
+
+/**
  * Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
  *
  * A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second

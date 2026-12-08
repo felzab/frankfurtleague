@@ -134,6 +134,9 @@
           "replace_one_team_on_both_ends",
           "ergebnis_side_emptied",
           "ergebnis_before_saison_start",
+          "photo_unreadable",
+          "photo_reported",
+          "spiel_photos_full",
           "retire_blocked",
           "spielort_still_booked",
           "schiedsrichter_still_assigned",
@@ -984,6 +987,8 @@
           "spieltag.changed",
           "spiel.changed",
           "spiel.ergebnis_changed",
+          "spiel.photo_added",
+          "spiel.photo_removed",
           "spielbestaetigung.entered",
           "spielbestaetigung.vorschlag_discarded",
           "spielbestaetigung.vorschlag_adopted",
@@ -993,6 +998,7 @@
           "team.created",
           "team.entered",
           "team.changed",
+          "team.logo_changed",
           "team.retired",
           "team.reactivated",
           "team.austritt_entered",
@@ -1042,6 +1048,7 @@
           "retention.kontakte",
           "retention.spielbestaetigungen",
           "retention.spielberichte",
+          "retention.spiel_photos",
           "retention.registrierungen",
           "retention.schiedsrichter",
           "retention.spieler",
@@ -18736,6 +18743,415 @@
         ]
       }
     },
+    "/api/photos/admin/{photo_id}": {
+      "delete": {
+        "description": "Delete one match picture, a 404 for a pupil's photo and a team's logo.",
+        "operationId": "photos_delete_spiel_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove one picture from a match",
+        "tags": [
+          "photos"
+        ]
+      },
+      "get": {
+        "description": "The picture's JPEG, whatever hides it from everyone else.",
+        "operationId": "photos_get_photo_admin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The picture's small copy",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The picture's small copy",
+              "title": "Preview",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Any picture as an administrator sees it, hidden or not",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/own": {
+      "delete": {
+        "description": "Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands.",
+        "operationId": "photos_delete_own_photo",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove the caller's own photo",
+        "tags": [
+          "photos"
+        ]
+      },
+      "put": {
+        "description": "Store the photo of the pupil the caller is, whose media consent stands, unless a report hides the photo it would replace.",
+        "operationId": "photos_put_own_photo",
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Upload the caller's own photo, or replace the standing one",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/own/{photo_id}": {
+      "get": {
+        "description": "The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.",
+        "operationId": "photos_get_own_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "The caller's own photo or their team's logo, hidden or not",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/spiele/{spiel_id}": {
+      "post": {
+        "description": "Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.",
+        "operationId": "photos_post_spiel_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spiel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spiel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Add one picture to a match",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/teams/{team_id}/saisons/{saison_id}": {
+      "delete": {
+        "description": "Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.",
+        "operationId": "photos_delete_logo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Remove a team's logo as its seat holder",
+        "tags": [
+          "photos"
+        ]
+      },
+      "put": {
+        "description": "Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.\n\nA team holds one logo, which outlives the season the seat stands in.",
+        "operationId": "photos_put_logo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Upload a team's logo as its seat holder, or replace the standing one",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}": {
+      "get": {
+        "description": "The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.",
+        "operationId": "photos_get_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The picture's small copy",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The picture's small copy",
+              "title": "Preview",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "The picture still shows, and the caller holds its bytes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "BaseKey": []
+          }
+        ],
+        "summary": "One picture as everyone may see it",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
     "/api/registrierungen": {
       "post": {
         "description": "Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.\n\nA press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second\nmail.",
@@ -19268,7 +19684,7 @@
     },
     "/api/saisons/sweep": {
       "post": {
-        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a\nseason that cannot be written is passed over, counted in `failed` and met again by the next pass.",
+        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, its fixture answers and match reports keep the league's record alone and its match\npictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by\nthe next pass.",
         "operationId": "saisons_sweep_saison_retention",
         "responses": {
           "200": {
@@ -19291,7 +19707,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run every season's retention clocks over its season rows, fixture answers and match reports",
+        "summary": "Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures",
         "tags": [
           "saisons"
         ],

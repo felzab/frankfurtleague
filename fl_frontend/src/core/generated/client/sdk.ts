@@ -156,6 +156,8 @@ import type {
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
   IdentityPostWithdrawalParams,
+  PhotosGetPhotoAdminParams,
+  PhotosGetPhotoParams,
   SchiedsrichterPatchSchiedsrichterParams,
   SchiedsrichterPostSchiedsrichterParams,
   SpieleGetSpieleSpielplanParams,
@@ -1349,6 +1351,174 @@ export const outboxPostSignIn = async (
   });
 };
 
+export const getPhotosDeleteSpielPhotoUrl = (photoId: string) => {
+  return `/api/photos/admin/${encodeURIComponent(String(photoId))}`;
+};
+
+/**
+ * Delete one match picture, a 404 for a pupil's photo and a team's logo.
+ * @summary Remove one picture from a match
+ */
+export const photosDeleteSpielPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosDeleteSpielPhotoUrl(photoId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPhotosGetPhotoAdminUrl = (photoId: string, params?: PhotosGetPhotoAdminParams) => {
+  const stringifiedParams = serializeQuery(params);
+
+  return stringifiedParams.length > 0
+    ? `/api/photos/admin/${encodeURIComponent(String(photoId))}?${stringifiedParams}`
+    : `/api/photos/admin/${encodeURIComponent(String(photoId))}`;
+};
+
+/**
+ * The picture's JPEG, whatever hides it from everyone else.
+ * @summary Any picture as an administrator sees it, hidden or not
+ */
+export const photosGetPhotoAdmin = async (
+  photoId: string,
+  params?: PhotosGetPhotoAdminParams,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<Blob> => {
+  return adminKeyTransport<Blob>(getPhotosGetPhotoAdminUrl(photoId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosDeleteOwnPhotoUrl = () => {
+  return `/api/photos/own`;
+};
+
+/**
+ * Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands.
+ * @summary Remove the caller's own photo
+ */
+export const photosDeleteOwnPhoto = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosDeleteOwnPhotoUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPhotosPutOwnPhotoUrl = () => {
+  return `/api/photos/own`;
+};
+
+/**
+ * Store the photo of the pupil the caller is, whose media consent stands, unless a report hides the photo it would replace.
+ * @summary Upload the caller's own photo, or replace the standing one
+ */
+export const photosPutOwnPhoto = async (photosPutOwnPhotoBody: Blob, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPutOwnPhotoUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPutOwnPhotoBody,
+  });
+};
+
+export const getPhotosGetOwnPhotoUrl = (photoId: string) => {
+  return `/api/photos/own/${encodeURIComponent(String(photoId))}`;
+};
+
+/**
+ * The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.
+ * @summary The caller's own photo or their team's logo, hidden or not
+ */
+export const photosGetOwnPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<Blob> => {
+  return adminKeyTransport<Blob>(getPhotosGetOwnPhotoUrl(photoId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPhotosPostSpielPhotoUrl = (spielId: string) => {
+  return `/api/photos/spiele/${encodeURIComponent(String(spielId))}`;
+};
+
+/**
+ * Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.
+ * @summary Add one picture to a match
+ */
+export const photosPostSpielPhoto = async (
+  spielId: string,
+  photosPostSpielPhotoBody: Blob,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPostSpielPhotoUrl(spielId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPostSpielPhotoBody,
+  });
+};
+
+export const getPhotosDeleteLogoUrl = (teamId: string, saisonId: string) => {
+  return `/api/photos/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands.
+ * @summary Remove a team's logo as its seat holder
+ */
+export const photosDeleteLogo = async (teamId: string, saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosDeleteLogoUrl(teamId, saisonId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPhotosPutLogoUrl = (teamId: string, saisonId: string) => {
+  return `/api/photos/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.
+ *
+ * A team holds one logo, which outlives the season the seat stands in.
+ * @summary Upload a team's logo as its seat holder, or replace the standing one
+ */
+export const photosPutLogo = async (
+  teamId: string,
+  saisonId: string,
+  photosPutLogoBody: Blob,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getPhotosPutLogoUrl(teamId, saisonId), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
+    body: photosPutLogoBody,
+  });
+};
+
+export const getPhotosGetPhotoUrl = (photoId: string, params?: PhotosGetPhotoParams) => {
+  const stringifiedParams = serializeQuery(params);
+
+  return stringifiedParams.length > 0
+    ? `/api/photos/${encodeURIComponent(String(photoId))}?${stringifiedParams}`
+    : `/api/photos/${encodeURIComponent(String(photoId))}`;
+};
+
+/**
+ * The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.
+ * @summary One picture as everyone may see it
+ */
+export const photosGetPhoto = async (
+  photoId: string,
+  params?: PhotosGetPhotoParams,
+  options?: Parameters<typeof baseKeyTransport>[1],
+): Promise<Blob> => {
+  return baseKeyTransport<Blob>(getPhotosGetPhotoUrl(photoId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
 export const getRegistrierungenPostRegistrierungUrl = () => {
   return `/api/registrierungen`;
 };
@@ -1634,9 +1804,10 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 /**
  * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
  *
- * Once a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a
- * season that cannot be written is passed over, counted in `failed` and met again by the next pass.
- * @summary Run every season's retention clocks over its season rows, fixture answers and match reports
+ * Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
+ * pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
+ * the next pass.
+ * @summary Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures
  */
 export const saisonsSweepSaisonRetention = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],

@@ -1,0 +1,46 @@
+from http import HTTPStatus
+from typing import Annotated
+
+from fastapi import APIRouter, Header
+from starlette.responses import Response
+
+from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of, field_of, names_etag, serve
+from app.core.crud import aggregate_many_from_db
+from app.core.dependencies import PicturesReadCollection
+from app.core.exceptions import DocumentNotFoundError
+from app.core.routing import by_id
+from app.core.security import BASE_TIER
+from app.shared.schemas.custom import CustomObjectId
+
+router = APIRouter(prefix="/photos", dependencies=BASE_TIER)
+
+
+@router.get(
+    by_id("photo_id"),
+    summary="One picture as everyone may see it",
+    response_class=JpegResponse,
+    responses={HTTPStatus.NOT_MODIFIED: {"description": "The picture still shows, and the caller holds its bytes"}},
+)
+async def get_photo(
+    photo_id: CustomObjectId,
+    pictures_collection: PicturesReadCollection,
+    preview: Preview = False,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    """The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld."""
+
+    etag = etag_of(photo_id, preview=preview)
+    field = field_of(preview=preview)
+    held = names_etag(if_none_match, etag)
+
+    # Judged before the 304 too, so a picture hidden since is gone at the next view; the bytes are read only to be sent.
+    found = await aggregate_many_from_db(
+        collection=pictures_collection,
+        pipeline=build_public_picture_pipeline(photo_id, projection={"_id": 1} if held else {field: 1}),
+    )
+    if not found:
+        raise DocumentNotFoundError()
+    if held:
+        return Response(status_code=HTTPStatus.NOT_MODIFIED, headers={"ETag": etag})
+
+    return serve(found[0], field, headers={"ETag": etag})

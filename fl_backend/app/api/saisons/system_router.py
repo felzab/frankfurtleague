@@ -7,6 +7,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import build_ended_after_filter, build_lapsed_seats_filter, compose_lapsed_seats_update, lapsed_seats
 from app.api.kontakte.crud import remove_the_seats_reasons
+from app.api.photos.crud import strip_the_saisons_pictures
 from app.api.spielberichte.crud import strip_the_saisons_spielberichte
 from app.api.spielbestaetigungen.crud import strip_the_saisons_spielbestaetigungen
 from app.api.spielbestaetigungen.services import HeldSeats
@@ -14,6 +15,7 @@ from app.core.crud import patch_many_in_db, patch_one_in_db, pull_many_from_db
 from app.core.dependencies import (
     DBClient,
     GermanDay,
+    PicturesCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
     SpielberichteCollection,
@@ -32,7 +34,7 @@ router = APIRouter(prefix="/saisons", dependencies=SYSTEM_TIER)
 
 @router.post(
     "/sweep",
-    summary="Run every season's retention clocks over its season rows, fixture answers and match reports",
+    summary="Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures",
     openapi_extra=PASS,
 )
 async def sweep_saison_retention(
@@ -40,13 +42,15 @@ async def sweep_saison_retention(
     saisons_collection: SaisonsCollection,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spielberichte_collection: SpielberichteCollection,
+    pictures_collection: PicturesCollection,
     db: DBClient,
     today: GermanDay,
 ) -> FLSaisonRetentionResponse:
     """Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
 
-    Once a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a
-    season that cannot be written is passed over, counted in `failed` and met again by the next pass.
+    Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
+    pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
+    the next pass.
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[None]:
@@ -155,8 +159,16 @@ async def sweep_saison_retention(
 
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="report strip")
 
+        async def strip_the_pictures() -> Saved[None]:
+            """A transaction apart from the reports', so neither failure holds the other."""
+
+            async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
+                await strip_the_saisons_pictures(pictures_collection=pictures_collection, saison_id=saison_id, session=session)
+
+            return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="picture strip")
+
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = (
-            [clear_the_blocks, strip_the_spielbestaetigungen, strip_the_spielberichte]
+            [clear_the_blocks, strip_the_spielbestaetigungen, strip_the_spielberichte, strip_the_pictures]
             if later_saison_status == "past"
             # Never beside the blocks, which take the seats with them.
             else [clear_the_lapsed_seats]

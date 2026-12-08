@@ -40,6 +40,8 @@ class Collection(StrEnum):
     #: One mailbox a public form named, under its SHA-256 and never its address: a press writes it in its transaction, so
     #: that mailbox's presses run one after another, and its TTL index removes it once they stop.
     MAILBOX_ANCHORS = "mailbox_anchors"
+    #: The bytes themselves, so an erasure deletes a photo in its own transaction and a snapshot holds every picture.
+    PICTURES = "pictures"
 
 
 # The collections a person edits through a form, one member per line: every update of what a form of one shows and

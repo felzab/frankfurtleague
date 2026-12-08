@@ -208,6 +208,11 @@ PERSON_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("/api/account/address_change", "get"),
         ("/api/account/address_change", "post"),
         ("/api/account/address_change", "delete"),
+        ("/api/photos/own/{photo_id}", "get"),
+        ("/api/photos/own", "put"),
+        ("/api/photos/own", "delete"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "put"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "delete"),
     }
 )
 
@@ -263,6 +268,7 @@ SYSTEM_READS = [("/api/address_change/sweep/moves", "get")]
 # writes are, since nothing about a GET tells which tier it belongs to.
 BASE_READS = [
     ("/api/bewerbungen/saisons/{saison_id}/form", "get"),
+    ("/api/photos/{photo_id}", "get"),
     ("/api/saisons/frame", "get"),
     ("/api/saisons/landing", "get"),
     ("/api/saisons/{saison_id}/ko_runde", "get"),

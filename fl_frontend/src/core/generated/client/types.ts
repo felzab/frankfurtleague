@@ -100,6 +100,9 @@ export const Code = {
   replace_one_team_on_both_ends: "replace_one_team_on_both_ends",
   ergebnis_side_emptied: "ergebnis_side_emptied",
   ergebnis_before_saison_start: "ergebnis_before_saison_start",
+  photo_unreadable: "photo_unreadable",
+  photo_reported: "photo_reported",
+  spiel_photos_full: "spiel_photos_full",
   retire_blocked: "retire_blocked",
   spielort_still_booked: "spielort_still_booked",
   schiedsrichter_still_assigned: "schiedsrichter_still_assigned",
@@ -504,6 +507,8 @@ export const FLAction = {
   spieltagchanged: "spieltag.changed",
   spielchanged: "spiel.changed",
   spielergebnis_changed: "spiel.ergebnis_changed",
+  spielphoto_added: "spiel.photo_added",
+  spielphoto_removed: "spiel.photo_removed",
   spielbestaetigungentered: "spielbestaetigung.entered",
   spielbestaetigungvorschlag_discarded: "spielbestaetigung.vorschlag_discarded",
   spielbestaetigungvorschlag_adopted: "spielbestaetigung.vorschlag_adopted",
@@ -513,6 +518,7 @@ export const FLAction = {
   teamcreated: "team.created",
   teamentered: "team.entered",
   teamchanged: "team.changed",
+  teamlogo_changed: "team.logo_changed",
   teamretired: "team.retired",
   teamreactivated: "team.reactivated",
   teamaustritt_entered: "team.austritt_entered",
@@ -562,6 +568,7 @@ export const FLAction = {
   retentionkontakte: "retention.kontakte",
   retentionspielbestaetigungen: "retention.spielbestaetigungen",
   retentionspielberichte: "retention.spielberichte",
+  retentionspiel_photos: "retention.spiel_photos",
   retentionregistrierungen: "retention.registrierungen",
   retentionschiedsrichter: "retention.schiedsrichter",
   retentionspieler: "retention.spieler",
@@ -5679,6 +5686,16 @@ export type GrantsPostHandoverParams = {
 export type IdentityPostWithdrawalParams = {
   /** Report what this entry would end, and write nothing */
   dry_run?: boolean;
+};
+
+export type PhotosGetPhotoAdminParams = {
+  /** The picture's small copy */
+  preview?: boolean;
+};
+
+export type PhotosGetPhotoParams = {
+  /** The picture's small copy */
+  preview?: boolean;
 };
 
 export type SchiedsrichterPostSchiedsrichterParams = {
