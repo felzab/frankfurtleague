@@ -1305,6 +1305,7 @@ const eslintConfig = defineConfig([
             "src/app/saisons/route.ts",
             "src/app/saisons/ko-runde/route.ts",
             "src/app/saisons/search/route.ts",
+            "src/app/saisons/spielplan/route.ts",
             "src/app/saisons/tabelle/route.ts",
             "src/app/saisons/teams/route.ts",
           ],

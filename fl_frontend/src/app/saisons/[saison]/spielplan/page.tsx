@@ -17,7 +17,7 @@ import { metadataFor } from "@/shared/utils/notFoundMetadata";
 import type { SpieltageContent } from "@/kit/ListPage";
 import type { Metadata } from "next";
 
-type Props = PageProps<"/saisons/[saison]">;
+type Props = PageProps<"/saisons/[saison]/spielplan">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(publicSaisonOf(params), (saison) =>

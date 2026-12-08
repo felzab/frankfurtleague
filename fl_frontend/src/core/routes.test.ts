@@ -28,6 +28,7 @@ const LEAGUE_WORDS = [
   "spiel",
   "spiele",
   "spieltage",
+  "spielplan",
   "aufstellung",
   "team",
   "teams",

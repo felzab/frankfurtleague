@@ -18,7 +18,7 @@ test("the landing's Spielplan leads to the season's Spielplan, and a landing mat
 
   // The hero's first act leads straight to the Spielplan of the season the site is on.
   await page.getByRole("main").getByRole("link", { name: "Spielplan", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
+  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}/spielplan`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielplan" })).toBeVisible();
 
   ready = hydrated(page);
@@ -47,7 +47,7 @@ test("the rail's four season pages and the sponsors page each stand under their 
   // `/saisons`, the address a link uses where it cannot know the season, sends the browser on to the season the site
   // is on in-stream.
   await page.goto("/saisons");
-  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
+  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}/spielplan`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielplan" })).toBeVisible();
 
   // The rail's entries in its order, each a link to the season's page of that name.
@@ -55,7 +55,7 @@ test("the rail's four season pages and the sponsors page each stand under their 
     ["K.-o.-Runde", `/saisons/${RUNNING}/ko-runde`],
     ["Tabelle", `/saisons/${RUNNING}/tabelle`],
     ["Teams", `/saisons/${RUNNING}/teams`],
-    ["Spielplan", `/saisons/${RUNNING}`],
+    ["Spielplan", `/saisons/${RUNNING}/spielplan`],
   ] as const) {
     await page.getByRole("navigation", { name: "Hauptmenü" }).getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === address);

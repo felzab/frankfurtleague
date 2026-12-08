@@ -45,13 +45,14 @@ export const ROUTES = {
    * season's Spielplan.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
-  // The same for the season's other pages, a fixed segment taking the address before `[saison]`.
+  // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
+  saisonsSpielplan: { path: () => "/saisons/spielplan" as const, title: null, crawl: "noindex" },
   saisonsKORunde: { path: () => "/saisons/ko-runde" as const, title: null, crawl: "noindex" },
   saisonsTabelle: { path: () => "/saisons/tabelle" as const, title: null, crawl: "noindex" },
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
   spielplan: {
-    path: (saison: string) => `/saisons/${saison}` as const,
+    path: (saison: string) => `/saisons/${saison}/spielplan` as const,
     title: COPY.page.spielplan,
     crawl: "index",
   },
@@ -386,11 +387,11 @@ export const ROUTES = {
 export const SAISON_PAGES = ["spielplan", "kORunde", "tabelle", "teams"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**
- * Each address naming no season, with the page of the season the site is on it leads to, so the classic footer's
+ * Each page of the season the site is on, with the address naming no season that leads to it, so the classic footer's
  * „Saison“ group reads nothing and never waits or goes stale.
  */
 export const SAISONLESS_PAGES = [
-  { route: "saisons", page: "spielplan" },
+  { route: "saisonsSpielplan", page: "spielplan" },
   { route: "saisonsKORunde", page: "kORunde" },
   { route: "saisonsTabelle", page: "tabelle" },
   { route: "saisonsTeams", page: "teams" },
