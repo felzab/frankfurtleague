@@ -119,7 +119,7 @@ def _owed_to_the_reporter(
     if report is None or report["email"] is None:
         return []
 
-    # By the report's own moment, since a picture put back may be reported again.
+    # By the report's own moment, since a picture kept may be reported again.
     key = f"report/{photo_id}/{report['received_at'].isoformat()}/{stage}"
 
     return [OwedMail(key=key, to=report["email"], data=FLReportData(kind="report", stage=stage))]
@@ -183,22 +183,22 @@ async def report_picture(
     outbox_collection: AsyncCollection,
     now: datetime,
 ) -> None:
-    """Hide the picture behind the report and owe its receipt; nothing where a report already hides it."""
+    """Store the report on its picture and owe its receipt; nothing where one already stands."""
 
     report = {**payload.model_dump(), "received_at": now}
 
-    async def hide_it(session: AsyncClientSession) -> None:
-        hidden = await patch_many_in_db(
+    async def store_it(session: AsyncClientSession) -> None:
+        stored = await patch_many_in_db(
             collection=pictures_collection,
             db_filter={"_id": photo_id, "report": {"$type": "null"}},
             update={"$set": {"report": report}},
             session=session,
         )
-        if hidden.modified_count:
+        if stored.modified_count:
             mails = _owed_to_the_reporter(photo_id, report, "received")
             await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
-    await transact(db, hide_it)
+    await transact(db, store_it)
 
 
 async def decline_report(
@@ -210,9 +210,9 @@ async def decline_report(
     holders: HolderCollections,
     now: datetime,
 ) -> None:
-    """Put a reported picture back and tell its reporter, a 404 where no report stands."""
+    """End a picture's report, the picture staying, and tell its reporter, a 404 where no report stands."""
 
-    async def put_it_back(session: AsyncClientSession) -> None:
+    async def end_it(session: AsyncClientSession) -> None:
         picture = await pull_one_from_db(
             collection=pictures_collection,
             db_filter={"_id": photo_id, "report": {"$ne": None}},
@@ -233,7 +233,7 @@ async def decline_report(
         mails = _owed_to_the_reporter(photo_id, picture["report"], "kept")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
-    await transact(db, put_it_back)
+    await transact(db, end_it)
 
 
 async def remove_for_the_administration(

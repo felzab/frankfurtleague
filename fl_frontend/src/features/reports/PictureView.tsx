@@ -1,7 +1,6 @@
 import { boxRulesOf } from "@/core/action";
 import { frontend_config } from "@/core/config";
 import { COPY } from "@/core/copy/shared";
-import { ActScope } from "@/kit/DialogOverlay";
 import { Picture } from "@/kit/Picture";
 import { PictureGrid } from "@/kit/PictureGrid";
 import { PicturePress } from "@/kit/PictureViewer";
@@ -57,10 +56,5 @@ export function PictureView({
 
 /** A match's pictures, each opening large among the others. */
 export function SpielPictures({ ids }: { ids: readonly string[] }) {
-  return (
-    // A report takes its picture's tile away, so the focus goes to the first tile left.
-    <ActScope>
-      <PictureGrid pictures={ids.map((id) => ({ id, act: reportAct(id, "photo") }))} />
-    </ActScope>
-  );
+  return <PictureGrid pictures={ids.map((id) => ({ id, act: reportAct(id, "photo") }))} />;
 }

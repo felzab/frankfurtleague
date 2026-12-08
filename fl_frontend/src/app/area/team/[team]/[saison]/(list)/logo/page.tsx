@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function readLogo(params: Props["params"]): Promise<ReadRecord> {
   const [seat] = await requireTeamSeats(params, address);
-  const { logo } = await overviewOf(seat);
+  const { logo_id } = await overviewOf(seat);
   return {
     title: { route: "teamLogo" },
     groups: [
@@ -32,7 +32,7 @@ async function readLogo(params: Props["params"]): Promise<ReadRecord> {
         content: (
           <PictureBox
             kind="team"
-            picture={logo}
+            picture={logo_id}
             upload={uploadLogo}
             remove={removeLogo}
             carry={{ team_id: seat.team_id, saison_id: seat.saison_id }}

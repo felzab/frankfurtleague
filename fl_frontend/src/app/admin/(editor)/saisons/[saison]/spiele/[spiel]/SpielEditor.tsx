@@ -11,6 +11,7 @@ import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
+import { BlockBox } from "@/kit/BlockBox";
 import { CardActRow } from "@/kit/Card";
 import { CardFold } from "@/kit/CardFold";
 import { ComboBox } from "@/kit/ComboBox";
@@ -103,7 +104,8 @@ export function SpielEditor({
   adoption: Adoption | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
-  photos: ReadonlyArray<{ id: string; hidden: boolean }>;
+  /** The ids of the match's photos. */
+  photos: readonly string[];
   /** The names of the match's people whom no photo may show, each once. */
   withoutEinwilligung: readonly string[];
   /** Read on the server, where the venue create's lane is. */
@@ -244,17 +246,19 @@ export function SpielEditor({
         carry={{ spiel_id: record.id }}>
         {/* Folded, since it can name both squads whole. */}
         {withoutEinwilligung.length > 0 && (
-          <CardFold
-            title={WORDS.withoutConsent}
-            level={3}
-            count={withoutEinwilligung.length}>
-            {withoutEinwilligung.map((name) => (
-              <CardActRow
-                key={name}
-                name={{ record: name }}
-              />
-            ))}
-          </CardFold>
+          <BlockBox>
+            <CardFold
+              title={WORDS.withoutConsent}
+              level={3}
+              count={withoutEinwilligung.length}>
+              {withoutEinwilligung.map((name) => (
+                <CardActRow
+                  key={name}
+                  name={{ record: name }}
+                />
+              ))}
+            </CardFold>
+          </BlockBox>
         )}
       </PictureEditor>
     ),

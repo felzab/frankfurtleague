@@ -147,8 +147,6 @@ export const COPY = catalogue({
       kept: "Termin bleibt",
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
-      /** A picture a report took off the site until the league decides. */
-      hidden: "Ausgeblendet",
     },
     expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,

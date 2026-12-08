@@ -3,13 +3,9 @@ import { ROUTES } from "@/core/routes";
 
 import { tv } from "./tv";
 
-/** Whose reader a hidden picture is served to as well: its owner, or the administration. */
-type HiddenView = "own" | "admin";
-
-/** A picture's address, `preview` for its small copy, which the owner's own view does not serve. */
-export function pictureAddress(id: string, { view, preview = false }: { view?: HiddenView; preview?: boolean } = {}) {
-  const query = new URLSearchParams({ ...(view === undefined ? {} : { view }), ...(preview ? { preview: "true" } : {}) }).toString();
-  return query === "" ? ROUTES.photo.path(id) : `${ROUTES.photo.path(id)}?${query}`;
+/** A picture's address, `preview` for its small copy. */
+export function pictureAddress(id: string, { preview = false }: { preview?: boolean } = {}) {
+  return preview ? `${ROUTES.photo.path(id)}?preview=true` : ROUTES.photo.path(id);
 }
 
 /** The mark's frame, which the upload's preview stands in too, so it shows the picture as the site will. */
@@ -27,7 +23,6 @@ export const pictureFrame = tv({
       // Uncut, since an administrator judges the whole picture.
       report: "aspect-square w-full max-w-popover rounded-lg",
     },
-    dimmed: { true: "opacity-40" },
   },
   compoundVariants: [
     { kind: "team", size: [24, 32], class: "rounded-md" },
@@ -61,9 +56,6 @@ const DEFAULTS = {
 type PictureProps = {
   /** `null` draws the silhouette or the shield alone. */
   id: string | null;
-  view?: HiddenView;
-  /** A picture that is not on the site, as its box shows it. */
-  dimmed?: boolean;
 } & (
   | { kind: "spieler" | "team"; size: 24 | 32 | 40 | 64 }
   /** A report's own page, where the picture is what the page is about and so is named. */
@@ -74,14 +66,14 @@ type PictureProps = {
  * A person's or a club's picture, laid as a background over its default, since a background answering 404 draws nothing
  * where an image would draw its broken mark.
  */
-export function Picture({ id, kind, size, view, dimmed = false }: PictureProps) {
+export function Picture({ id, kind, size }: PictureProps) {
   const named =
     size === "report" ? { role: "img", "aria-label": kind === "team" ? COPY.shared.logo : COPY.shared.photo } : { "aria-hidden": true };
-  const address = id === null ? null : pictureAddress(id, { view, preview: size !== "report" && view !== "own" });
+  const address = id === null ? null : pictureAddress(id, { preview: size !== "report" });
   return (
     <span
       {...named}
-      className={pictureFrame({ kind, size, dimmed })}>
+      className={pictureFrame({ kind, size })}>
       {DEFAULTS[kind]}
       {address !== null && (
         <span

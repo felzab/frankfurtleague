@@ -330,8 +330,7 @@ export const ADMIN_COPY = catalogue({
   report: {
     object: "Meldung",
     /** How many photos of one person the administration removed, as far back as the Protokoll reaches. */
-    removedCount: "Schon entfernt",
-    backConsequence: "Das Bild steht wieder auf der Website.",
+    removedCount: "Entfernte Fotos",
   },
 
   erasure: {

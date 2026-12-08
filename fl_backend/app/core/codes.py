@@ -174,10 +174,8 @@ class Code(StrEnum):
     # Goals, a shoot-out, a no-show or an abandonment stored before the season starts: the swap and a replacement, which
     # the start locks, rewrite a fixture's side and would hand its record to another club.
     ERGEBNIS_BEFORE_SAISON_START = auto()
-    # An upload no browser of ours sends: too long, no JPEG, too many pixels or cut short.
+    # An upload no browser of ours sends: no JPEG, too many pixels or cut short.
     PHOTO_UNREADABLE = auto()
-    # A replacement would take a reported picture away before anybody judged it; its owner may still remove it.
-    PHOTO_REPORTED = auto()
     SPIEL_PHOTOS_FULL = auto()
     RETIRE_BLOCKED = auto()
     # A played fixture never blocks: its `spielort` is a record of where it was played.

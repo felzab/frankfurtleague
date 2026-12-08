@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final
 
 from bson import ObjectId
 from fastapi import Depends, Query
@@ -9,15 +9,12 @@ from starlette.responses import Response
 
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.shared.einwilligung import NAME_IS_PUBLIC
-from app.shared.einwilligung_evidence import is_given
+from app.shared.einwilligung_evidence import CHOICES, is_given
 
 # Judged on the pupil's document, as `NAME_IS_PUBLIC` is: a photo stands only beside a published name.
 PHOTO_IS_PUBLIC: Final[Mapping[str, Any]] = {"$and": [NAME_IS_PUBLIC, {"$eq": ["$einwilligung.media", True]}]}
-
-# The stored field holding the bytes a read serves.
-type PictureField = Literal["image", "preview"]
 
 Preview = Annotated[bool, Query(description="The picture's small copy")]
 
@@ -39,23 +36,10 @@ class JpegResponse(Response):
     media_type = "image/jpeg"
 
 
-def field_of(*, preview: bool) -> PictureField:
-    return "preview" if preview else "image"
+def find_photo_refusal(einwilligung: Mapping[str, Any]) -> APIError | None:
+    """`choices_stale`: the page offered an upload on a name or a media consent withdrawn since."""
 
-
-def serve(picture: Mapping[str, Any] | None, field: PictureField, *, headers: Mapping[str, str] | None = None) -> JpegResponse:
-    """The bytes a read found, or a 404, one answer for a hidden picture and for none."""
-
-    if picture is None:
-        raise DocumentNotFoundError()
-
-    return JpegResponse(picture[field], headers=headers)
-
-
-def find_media_refusal(einwilligung: Mapping[str, Any]) -> APIError | None:
-    """`choices_stale`: the page offered an upload on a media consent withdrawn since."""
-
-    if is_given("media", einwilligung["media"]):
+    if all(is_given(choice, einwilligung[choice]) for choice in CHOICES):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
@@ -65,8 +49,7 @@ def build_public_picture_pipeline(photo_id: ObjectId, *, projection: Mapping[str
     """One picture's `projection` where everyone may see the picture, and no document otherwise."""
 
     return [
-        # By type, so a picture lacking the key stays hidden.
-        {"$match": {"_id": photo_id, "report": {"$type": "null"}}},
+        {"$match": {"_id": photo_id}},
         {
             "$lookup": {
                 "from": Collection.SPIELER,

@@ -90,10 +90,10 @@ export default async function SpielerEditorPage({ params }: Props) {
       ended={found.saison_status === "past"}
       person={personFacts(found)}
       photo={
-        found.photo === null ? undefined : (
+        found.photo_id === null ? undefined : (
           <RemovalDialog
             kind="spieler"
-            picture={found.photo}
+            id={found.photo_id}
             rules={boxRulesOf(removePicture)}
           />
         )

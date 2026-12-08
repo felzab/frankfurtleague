@@ -44,11 +44,13 @@ function factsOf({ reason, note, email, received_at, belongs_to }: FLReportRespo
   const { noun, name, href } = belongsTo(belongs_to);
   const label = COPY.shared[noun];
   return [
+    href === null ? { label, value: name } : { label, link: { href, label: name } },
     { label: COPY.shared.reason, value: COPY.shared.pictureReason[reason] },
     { label: COPY.shared.note, value: note === null ? COPY.shared.noValue : { record: note } },
     { label: COPY.shared.facts.received, value: { record: formatInstantShort(received_at) } },
-    href === null ? { label, value: name } : { label, link: { href, label: name } },
-    ...(email === null ? [] : [{ label: COPY.shared.emailAddress, link: { href: `mailto:${email}`, label: { record: email } } } as const]),
+    email === null
+      ? { label: COPY.shared.emailAddress, value: COPY.shared.noValue }
+      : { label: COPY.shared.emailAddress, link: { href: `mailto:${email}`, label: { record: email } } },
   ];
 }
 
@@ -74,7 +76,6 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             <Picture
               kind={belongs_to.kind}
               size="report"
-              view="admin"
               id={photo_id}
             />
             <Facts facts={factsOf(report)} />

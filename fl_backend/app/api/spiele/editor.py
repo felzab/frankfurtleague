@@ -163,13 +163,6 @@ class FLSpielbestaetigungEditorRow(BaseReadModel):
     vorschlag_open: FLSpielbestaetigungEditorVorschlag | None
 
 
-class FLSpielEditorPhoto(BaseReadModel):
-    """One picture of the match, `hidden` while a report keeps it off the site."""
-
-    id: CustomObjectId
-    hidden: bool
-
-
 class FLSpieleAdminSingleResponse(BaseReadModel):
     """One fixture for the match editor, money and `version` included, and all its sections offer and show beside it."""
 
@@ -193,7 +186,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     aufstellungen: FLSpielEditorAufstellungen
     aufstellung_marks: FLSpielEditorAufstellungMarks
     # In upload order.
-    photos: list[FLSpielEditorPhoto]
+    photo_ids: list[CustomObjectId]
     # The names of the match's people without the media consent, whom no picture may show, each name once.
     without_einwilligung: list[str]
 
@@ -353,11 +346,11 @@ async def _aufstellungen_of(
     )
 
 
-async def _photos_of(*, spiel_id: CustomObjectId, pictures_collection: ReadCollection) -> list[FLSpielEditorPhoto]:
-    rows = await pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id}, projection=["report"])
+async def _photo_ids_of(*, spiel_id: CustomObjectId, pictures_collection: ReadCollection) -> list[CustomObjectId]:
+    rows = await pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id}, projection=["_id"])
 
     # Sorted here, so the database sorts no picture's bytes.
-    return [FLSpielEditorPhoto(id=row["_id"], hidden=row["report"] is not None) for row in sorted(rows, key=lambda row: row["_id"])]
+    return sorted(row["_id"] for row in rows)
 
 
 async def _without_einwilligung(
@@ -436,7 +429,7 @@ async def read_spiel_editor(
         spielbericht,
         spielbestaetigungen_raw,
         (aufstellungen, marks),
-        (photos, without_einwilligung),
+        (photo_ids, without_einwilligung),
     ) = await concurrently(
         # Read as the save's judgement reads it, so the editor opens read-only on exactly the season the write refuses.
         pull_one_from_db(
@@ -471,7 +464,7 @@ async def read_spiel_editor(
         ),
         _aufstellungen_of(spiel=spiel, spiel_raw=spiele_raw[0], aufstellungen_collection=aufstellungen_collection, now=now),
         concurrently(
-            _photos_of(spiel_id=spiel_id, pictures_collection=pictures_collection),
+            _photo_ids_of(spiel_id=spiel_id, pictures_collection=pictures_collection),
             _without_einwilligung(
                 spiel=spiel,
                 saison_spieler_collection=saison_spieler_collection,
@@ -515,6 +508,6 @@ async def read_spiel_editor(
         spielbestaetigungen=[editor_row(row) for row in spielbestaetigungen_raw],
         aufstellungen=aufstellungen,
         aufstellung_marks=marks,
-        photos=photos,
+        photo_ids=photo_ids,
         without_einwilligung=without_einwilligung,
     )

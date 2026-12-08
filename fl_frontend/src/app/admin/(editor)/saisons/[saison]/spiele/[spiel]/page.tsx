@@ -345,7 +345,7 @@ export default async function SpielEditorPage({ params }: Props) {
       adoption={adoptionOf(saved, view.spielbericht)}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
-      photos={view.photos}
+      photos={view.photo_ids}
       withoutEinwilligung={view.without_einwilligung}
       spielortRules={boxRulesOf(createSpielort)}
       {...(closed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}

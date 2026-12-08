@@ -158,7 +158,7 @@ async function readOverview(params: Props["params"]) {
   const today = dayIn(now());
   return {
     team: {
-      logo: read.logo === null || read.logo.hidden ? null : read.logo.id,
+      logo: read.logo_id,
       plaque: { record: read.shorthand },
       name: { record: read.full_name },
     },

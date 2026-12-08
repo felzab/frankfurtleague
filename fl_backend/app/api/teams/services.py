@@ -30,7 +30,7 @@ AS_NAME = "saison_data"
 SAISON_PAST_AS_NAME = "saison_past_data"
 LOGO_AS_NAME = "logo_rows"
 
-# A club's `logo_id` off `build_logo_lookup`'s rows, a null where none is shown.
+# A club's `logo_id` off `build_logo_lookup`'s rows, a null where it has none.
 LOGO_ID: Mapping[str, Any] = {"$ifNull": [{"$first": f"${LOGO_AS_NAME}._id"}, None]}
 
 # Derived from the model, so a field added to `FLTeamStatistik` cannot be forgotten here.
@@ -68,15 +68,14 @@ def build_retirement_stages(saison_id: str) -> list[Mapping[str, Any]]:
 
 
 def build_logo_lookup(team_id_field: str) -> Mapping[str, Any]:
-    """The club's logo where no report hides it, its id alone."""
+    """The club's logo, its id alone."""
 
     return {
         "$lookup": {
             "from": Collection.PICTURES,
             "localField": team_id_field,
             "foreignField": "owner_id",
-            # By type, as the public read judges it, so a picture lacking the key stays hidden.
-            "pipeline": [{"$match": {"report": {"$type": "null"}}}, {"$project": {"_id": 1}}],
+            "pipeline": [{"$project": {"_id": 1}}],
             "as": LOGO_AS_NAME,
         }
     }

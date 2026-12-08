@@ -283,7 +283,7 @@ def _path_values(phase: Phase, route: APIRoute) -> dict[str, str]:
         "spielort_id": str(SPIELORT),
         "spieltag_id": str(phase.featured["spieltag_id"]),
         "bewerbung_id": str(BEWERBUNG),
-        # The logo is the one picture everyone's read, its club's and the administration's serve, and a report hides its own.
+        # The pupil's photo carries the report, and everyone's read serves the logo alone, no media consent standing beside the photo.
         "photo_id": str(REPORTED_PHOTO if route.path.endswith("/report") else LOGO),
     }
 

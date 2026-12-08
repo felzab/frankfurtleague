@@ -181,7 +181,7 @@ class FLSpielTeamFieldJoined(FLSpielTeamField):
     # The season's own row, never the club's record: a past season keeps the name a club played it under.
     name: str = Field(min_length=1)
     shorthand: CustomShorthand
-    # The club's own, whatever the season; null where none stands or a report hides it.
+    # The club's own, whatever the season; null where none stands.
     logo_id: CustomObjectId | None
 
 

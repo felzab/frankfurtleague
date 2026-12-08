@@ -45,7 +45,6 @@ export function ReportActs({
         question={{
           verb: "decline",
           subject: REPORT,
-          consequence: ADMIN_COPY.report.backConsequence,
           tone: "primary",
           mail: mails.decline && <MailRow {...mails.decline} />,
         }}

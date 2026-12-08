@@ -9,7 +9,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.bewerbungen.services import find_already_entered_refusal
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpielListAdapter
-from app.api.teams.schemas import FLTabelle, FLTeamListAdapter, FLTeamLogo
+from app.api.teams.schemas import FLTabelle, FLTeamListAdapter
 from app.api.teams.services import (
     ZERO_STATISTIK,
     build_statistik_by_team,
@@ -337,12 +337,14 @@ async def pull_tabelle(
     return build_tabelle(teams=teams, spiele=spiele, rules=rules)
 
 
-async def pull_the_logo(*, pictures_collection: ReadCollection, team_id: Any, session: AsyncClientSession | None = None) -> FLTeamLogo | None:
-    """The club's logo, hidden or not, for its own seats and the administration alone."""
+async def pull_the_logo_id(
+    *, pictures_collection: ReadCollection, team_id: Any, session: AsyncClientSession | None = None
+) -> CustomObjectId | None:
+    """The club's logo by its id, `None` where it has none."""
 
-    logo = await pictures_collection.find_one({"owner_id": team_id}, {"report": 1}, session=session)
+    logo = await pictures_collection.find_one({"owner_id": team_id}, {"_id": 1}, session=session)
 
-    return None if logo is None else FLTeamLogo(id=logo["_id"], hidden=logo["report"] is not None)
+    return None if logo is None else logo["_id"]
 
 
 async def pull_team_names_and_codes(*, teams_collection: ReadCollection, team_ids: Iterable[Any]) -> tuple[dict[Any, str], dict[Any, str]]:

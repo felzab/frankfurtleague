@@ -39,13 +39,9 @@ async def replace_picture_in_session(
     picture: Picture,
     session: AsyncClientSession,
 ) -> None:
-    """A pupil's photo or a club's logo in place of the standing one, refused `photo_reported` while a report hides that one."""
+    """A pupil's photo or a club's logo in place of the standing one, whose open report goes with it."""
 
-    standing = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
-    # The refusal ends the transaction, which keeps the picture.
-    if standing is not None and standing["report"] is not None:
-        raise APIError(HTTPStatus.CONFLICT, Code.PHOTO_REPORTED)
-
+    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
     await _insert(pictures_collection=pictures_collection, kind=kind, owner_id=owner_id, saison_id=None, picture=picture, session=session)
 
 
@@ -58,7 +54,7 @@ async def add_match_picture_in_session(
     picture: Picture,
     session: AsyncClientSession,
 ) -> None:
-    """One more picture of a match, refused `spiel_photos_full` past `SPIEL_PHOTOS_MAX`, hidden ones counted."""
+    """One more picture of a match, refused `spiel_photos_full` past `SPIEL_PHOTOS_MAX`."""
 
     if await pictures_collection.count_documents({"owner_id": spiel_id}, session=session) >= SPIEL_PHOTOS_MAX:
         raise APIError(

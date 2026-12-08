@@ -386,7 +386,7 @@ class TestAStalePage:
             after = await _records(database)
 
         assert withdrawn.status_code == 204, withdrawn.text
-        assert (first_tab["photo"] is not None, photos) == (True, 0)
+        assert (first_tab["photo_id"] is not None, photos) == (True, 0)
         assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
         assert after == before
         assert after[PUPIL_OID]["einwilligung"]["media"] is False

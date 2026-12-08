@@ -72,7 +72,7 @@ async def mails_of(database: AsyncDatabase) -> set[tuple[str, str, str]]:
     return {(row["to"], row["kind"], row["data"].get("stage") or f"{row['data']['object']}, {row['data']['reason']}") for row in rows}
 
 
-async def test_a_second_report_of_a_hidden_picture_changes_nothing_and_mails_nobody(mongo_replica_set_url: str):
+async def test_a_second_report_of_a_picture_changes_nothing_and_mails_nobody(mongo_replica_set_url: str):
     """A second report written over the first would lose the first reporter's answer."""
 
     async with served(mongo_replica_set_url) as (database, http):
@@ -111,7 +111,7 @@ async def test_a_decision_is_recorded_and_tells_whom_it_concerns(
         await pictures.insert_one(documents.picture_document(kind, owner_id, _id=PHOTO, report=report))
 
         declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH))
-        shown = await pictures.count_documents({"_id": PHOTO, "report": None})
+        unreported = await pictures.count_documents({"_id": PHOTO, "report": None})
         kept = await mails_of(database)
 
         await pictures.update_one({"_id": PHOTO}, {"$set": {"report": report}})
@@ -121,7 +121,7 @@ async def test_a_decision_is_recorded_and_tells_whom_it_concerns(
         mails = await mails_of(database)
         acts = [(action, record_id) for action, _, _, record_id in await acts_of(database)]
 
-    assert (declined.status_code, shown, kept) == (204, 1, {(REPORTER, "report", "kept")})
+    assert (declined.status_code, unreported, kept) == (204, 1, {(REPORTER, "report", "kept")})
     assert (decided.status_code, left) == (204, 0)
     assert mails - kept == {(REPORTER, "report", "removed"), (recipient, "picture_removed", f"{removed}, sexual")}
     assert acts == [("report.declined", owner_id), (f"report.{removed}_removed", owner_id)]
@@ -149,7 +149,7 @@ async def test_a_persons_count_holds_the_administrations_removals_of_their_photo
         uncounted = [await remove(await uploaded("spiel", SPIEL, report=documents.report_document()))]
         own = await uploaded("spieler", SPIELER, report=documents.report_document())
         with caplog.at_level(logging.INFO):
-            response = await http.delete("/api/photos/own", headers=dict(StampedHeaders(PERSON, ADMIN_KEY, lane="person")))
+            response = await http.delete("/api/photos/self", headers=dict(StampedHeaders(PERSON, ADMIN_KEY, lane="person")))
         uncounted.append(response.status_code)
 
         standing = await uploaded("spieler", SPIELER, report=documents.report_document())

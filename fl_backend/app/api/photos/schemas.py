@@ -34,7 +34,7 @@ class FLPictureRecord(BaseModel):
     image: bytes
     # The small copy a list loads.
     preview: bytes
-    # Set means hidden, so a picture holds one open report at most.
+    # A picture holds one open report at most.
     report: FLPictureReport | None
 
 
@@ -96,7 +96,6 @@ class FLReportRow(BaseReadModel):
     photo_id: CustomObjectId
     belongs_to: FLPictureBelongsTo
     reason: FLReportReason
-    received_at: datetime
 
 
 class FLReportListResponse(BaseReadModel):
@@ -115,6 +114,7 @@ class FLReportedPerson(BaseReadModel):
 class FLReportResponse(FLReportRow):
     """One open report with everything its decision reads."""
 
+    received_at: datetime
     note: str | None
     # The reporter's address, null where none was given or its person was erased.
     email: str | None

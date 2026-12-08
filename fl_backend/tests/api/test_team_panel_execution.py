@@ -80,7 +80,6 @@ LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)  # The opponent's exit b
 LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the departed club fielded away.
 CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
 SPIELE = [VORSCHLAG, DECLINED, AGREED, OVERDUE, EXPIRED, UNDATED, MOVED, VALID, LEFT_HOME, LEFT_AWAY, CALLED_OFF]
-LOGO = documents.picture_document("team", TEAM, report=documents.report_document())
 AUSTRITT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 
 
@@ -147,7 +146,6 @@ async def seed(database: AsyncDatabase) -> None:
             documents.saison_team_document(SAISON_ID, LEFT_AWAY_TEAM, "Wraxlington", "WRX", austritt=dict(AUSTRITT)),
         ]
     )
-    await database[Collection.PICTURES].insert_one(dict(LOGO))
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1, start="2026-03-01", end="2026-06-30"))
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
     await database[Collection.SPIELE].insert_many([dict(spiel_raw) for spiel_raw in SPIELE])
@@ -242,8 +240,6 @@ class TestTheOverview:
 
         assert status == 200
         assert (served["shorthand"], served["full_name"]) == ("ZOX", "Zorbanax-Schule")
-        # Reported, and still served to the team, whose page „Logo“ says so and offers its removal.
-        assert served["logo"] == {"id": str(LOGO["_id"]), "hidden": True}
         # The date agreed, the discarded decline, the row about a slot left and the call-off ask nothing; the others by
         # their day.
         assert [

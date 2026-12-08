@@ -84,7 +84,7 @@ export default async function TeamEditorPage({ params }: Props) {
   const [read, holder] = await Promise.all([find(params), getAdminHolder()]);
   if (read === null) notFound();
 
-  const { team, saison, membership, link, logo, retire_blocked_by: blocked } = read;
+  const { team, saison, membership, link, logo_id: logo, retire_blocked_by: blocked } = read;
   const retired = team.inactive_since !== null;
   const row = membership === null || link === null ? null : rowOf(read, membership, link);
   const closed = retired ? SERVER_COPY.refusalLine.team_retired : saison.status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
@@ -108,7 +108,7 @@ export default async function TeamEditorPage({ params }: Props) {
         logo === null ? undefined : (
           <RemovalDialog
             kind="team"
-            picture={logo}
+            id={logo}
             rules={boxRulesOf(removePicture)}
           />
         )

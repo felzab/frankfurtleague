@@ -1,13 +1,12 @@
 from fastapi import APIRouter, status
 from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
-from starlette.responses import Response
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.photos.crud import add_match_picture_in_session
 from app.api.photos.reports import Holders, belongings_of, decline_report, remove_for_the_administration
 from app.api.photos.schemas import FLRemovePicturePayload, FLReportedPerson, FLReportListResponse, FLReportResponse, FLReportRow
-from app.api.photos.services import JPEG_BODY, JpegResponse, Preview, Upload, field_of, serve
+from app.api.photos.services import JPEG_BODY, Upload
 from app.core.crud import pull_and_anchor_one_in_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
     ActionLogReadCollection,
@@ -31,15 +30,6 @@ REPORT_PATH = f"{by_id('photo_id')}/report"
 
 # Everything of a reported picture but its bytes.
 REPORT_FIELDS = ["kind", "owner_id", "report"]
-
-
-@router.get(f"/admin{by_id('photo_id')}", summary="Any picture as an administrator sees it, hidden or not", response_class=JpegResponse)
-async def get_photo_admin(photo_id: CustomObjectId, pictures_collection: PicturesReadCollection, preview: Preview = False) -> Response:
-    """The picture's JPEG, whatever hides it from everyone else."""
-
-    field = field_of(preview=preview)
-
-    return serve(await pictures_collection.find_one({"_id": photo_id}, {field: 1}), field)
 
 
 @router.post(
@@ -104,7 +94,7 @@ async def post_photo_removal(
 
 @router.get("/reports", summary="List the open reports")
 async def get_reports(pictures_collection: PicturesReadCollection, holders: Holders, session: SnapshotSession) -> FLReportListResponse:
-    """Every picture a report hides, the longest waiting first."""
+    """Every reported picture, the longest waiting first."""
 
     pictures = await pull_whole_from_db(
         collection=pictures_collection,
@@ -118,12 +108,7 @@ async def get_reports(pictures_collection: PicturesReadCollection, holders: Hold
 
     return FLReportListResponse(
         reports=[
-            FLReportRow(
-                photo_id=picture["_id"],
-                belongs_to=belongings[picture["owner_id"]],
-                reason=picture["report"]["reason"],
-                received_at=picture["report"]["received_at"],
-            )
+            FLReportRow(photo_id=picture["_id"], belongs_to=belongings[picture["owner_id"]], reason=picture["report"]["reason"])
             for picture in pictures
         ]
     )
@@ -137,7 +122,7 @@ async def get_report(
     holders: Holders,
     session: SnapshotSession,
 ) -> FLReportResponse:
-    """The report hiding this picture, a 404 where none does."""
+    """The picture's report, a 404 where none stands."""
 
     picture = await pull_one_from_db(
         collection=pictures_collection, db_filter={"_id": photo_id, "report": {"$ne": None}}, projection=REPORT_FIELDS, session=session
@@ -170,7 +155,7 @@ async def post_report_decline(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Show the picture again and tell its reporter, a 404 where no report stands."""
+    """End the report, the picture staying, and tell its reporter, a 404 where no report stands."""
 
     await decline_report(
         photo_id, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, holders=holders, now=germany_now

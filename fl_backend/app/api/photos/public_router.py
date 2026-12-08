@@ -6,7 +6,7 @@ from starlette.responses import Response
 
 from app.api.photos.reports import report_picture
 from app.api.photos.schemas import FLReportPayload
-from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of, field_of, serve
+from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of
 from app.core.crud import aggregate_many_from_db
 from app.core.dependencies import DBClient, GermanyNow, OutboxCollection, PicturesCollection, PicturesReadCollection
 from app.core.exceptions import DocumentNotFoundError
@@ -29,14 +29,14 @@ async def get_photo(
     preview: Preview = False,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld."""
+    """The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld."""
 
     etag = etag_of(photo_id, preview=preview)
-    field = field_of(preview=preview)
+    field = "preview" if preview else "image"
     # Searched for, since the header may list several tags, and a proxy may mark one weak.
     held = etag in (if_none_match or "")
 
-    # Judged before the 304 too, so a picture hidden since is gone at the next view; the bytes are read only to be sent.
+    # Judged before the 304 too, so a photo withdrawn since is gone at the next view; the bytes are read only to be sent.
     found = await aggregate_many_from_db(
         collection=pictures_collection,
         pipeline=build_public_picture_pipeline(photo_id, projection={"_id": 1} if held else {field: 1}),
@@ -46,7 +46,7 @@ async def get_photo(
     if held:
         return Response(status_code=HTTPStatus.NOT_MODIFIED, headers={"ETag": etag})
 
-    return serve(found[0], field, headers={"ETag": etag})
+    return JpegResponse(found[0][field], headers={"ETag": etag})
 
 
 @router.post(f"{by_id('photo_id')}/report", status_code=status.HTTP_204_NO_CONTENT, summary="Report one picture")
@@ -58,7 +58,7 @@ async def post_report(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed."""
+    """Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone."""
 
     await report_picture(
         photo_id, report_data, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, now=germany_now
