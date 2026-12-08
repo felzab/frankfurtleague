@@ -22,7 +22,7 @@ from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
-from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
+from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter, compose_photo
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
@@ -573,15 +573,25 @@ def build_account_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_self_pupil_filter(identifier)},
         {"$project": {"first_name": 1, "last_name": 1, "birth_date": 1, "einwilligung": 1}},
+        {
+            "$lookup": {
+                "from": DbCollection.PICTURES,
+                "localField": "_id",
+                "foreignField": "owner_id",
+                "pipeline": [{"$project": {"report": 1}}],
+                "as": "photos",
+            }
+        },
         {"$sort": SELF_PUPIL_ORDER},
     ]
 
 
 def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
-    """The pupil's account entry: its stored data and its consent."""
+    """The pupil's account entry: its stored data, its photo and its consent."""
 
     return {
         **_compose_spieler_person(row),
+        "photo": compose_photo(next(iter(row["photos"]), None)),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
     }

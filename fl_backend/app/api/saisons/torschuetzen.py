@@ -9,7 +9,7 @@ from pydantic import Field
 
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import bericht_state_of
-from app.api.spieler.services import PUBLIC_PERSON
+from app.api.spieler.services import PUBLIC_PICTURED_PERSON
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLSpielerPosition
@@ -19,7 +19,7 @@ from app.shared.schemas.responses import BaseReadModel
 class FLTorschuetze(BaseReadModel):
     """One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
 
-    Both names, the number and the position are null where the pupil's consent withholds the name.
+    Both names, the number, the position and the photo are null where the pupil's consent withholds the name.
     """
 
     # No record id: it would tie together every row of a pupil whose name is withheld.
@@ -29,6 +29,7 @@ class FLTorschuetze(BaseReadModel):
     last_name: str | None
     nummer: str | None
     position: FLSpielerPosition | None
+    photo_id: CustomObjectId | None
     team_id: CustomObjectId
     team_name: str
     team_shorthand: str
@@ -68,7 +69,7 @@ def build_torschuetzen_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectI
                 "localField": "spieler_id",
                 "foreignField": "_id",
                 # Masked at the join, so no consent record and no withheld name leaves the database.
-                "pipeline": [{"$project": {"_id": 0, **PUBLIC_PERSON}}],
+                "pipeline": PUBLIC_PICTURED_PERSON,
                 "as": "person",
             }
         },
@@ -89,6 +90,7 @@ def build_torschuetzen_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectI
                 "spieler_id": 1,
                 "first_name": "$person.first_name",
                 "last_name": "$person.last_name",
+                "photo_id": "$person.photo_id",
                 "nummer": 1,
                 "position": 1,
                 "team_id": 1,

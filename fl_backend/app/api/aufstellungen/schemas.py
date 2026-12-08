@@ -152,6 +152,7 @@ class FLAufstellungEntryPublic(BaseReadModel):
     nummer: str | None
     position: FLSpielerPosition | None
     rolle: FLSpielerRolle | None
+    photo_id: CustomObjectId | None
     starts: bool
 
 

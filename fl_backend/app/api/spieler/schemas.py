@@ -81,6 +81,8 @@ class FLSpielerPublic(_SpielerPerson, BaseReadModel):
     # The captaincy the squad row holds, for the mark beside the name: null wherever the name is withheld, beside which
     # it would say who the nameless pupil is.
     rolle: FLSpielerRolle | None
+    # Null wherever the photo is not everyone's to see, so beside a withheld name always.
+    photo_id: CustomObjectId | None
 
 
 class FLSpielerRecord(_SpielerPerson, Anchored):
@@ -150,6 +152,13 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
+class FLSpielerPhoto(BaseReadModel):
+    """A pupil's own photo as they and the administration read it, `hidden` while a report on it is open."""
+
+    id: CustomObjectId
+    hidden: bool
+
+
 class FLSpielerAnswer(BaseReadModel):
     """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
 
@@ -181,6 +190,7 @@ class FLSpielerSaisonAdminResponse(BaseReadModel):
     # The one count this page saves on, its two documents' added.
     version: int = Field(ge=0)
     person: FLSpielerSaisonPerson
+    photo: FLSpielerPhoto | None
     kader: FLSpielerSaisonKader
     # What the Stufe box may offer, beside a value the row already holds.
     allowed_stufen: list[FLSpielerStufe] = Field(min_length=1)

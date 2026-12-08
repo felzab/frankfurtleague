@@ -3,10 +3,11 @@ from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import Any, Final, NamedTuple
 
+from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerRolle
+from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerPhoto, FLSpielerRolle
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -35,6 +36,34 @@ PUBLIC_PERSON: Mapping[str, Any] = {
     "first_name": {"$cond": {"if": NAME_IS_PUBLIC, "then": "$first_name", "else": None}},
     "last_name": {"$cond": {"if": NAME_IS_PUBLIC, "then": PUBLIC_LAST_NAME, "else": None}},
 }
+
+_PHOTO_AS = "photo"
+
+# A list's person with their photo's id, judged inside the join, so no read serves the id of a photo it must not show.
+PUBLIC_PICTURED_PERSON: Final[Sequence[Mapping[str, Any]]] = (
+    {
+        "$lookup": {
+            "from": Collection.PICTURES,
+            "localField": "_id",
+            "foreignField": "owner_id",
+            "pipeline": [{"$match": {"report": {"$type": "null"}}}, {"$project": {"_id": 1}}],
+            "as": _PHOTO_AS,
+        }
+    },
+    {
+        "$project": {
+            **PUBLIC_PERSON,
+            # `$ifNull`, so a person holding no photo serves null rather than leaving the field out.
+            "photo_id": {"$cond": {"if": PHOTO_IS_PUBLIC, "then": {"$ifNull": [{"$first": f"${_PHOTO_AS}._id"}, None]}, "else": None}},
+        }
+    },
+)
+
+
+def compose_photo(picture: Mapping[str, Any] | None) -> FLSpielerPhoto | None:
+    """A person's stored photo, read as its `report` alone; `None` where they hold none."""
+
+    return None if picture is None else FLSpielerPhoto(id=picture["_id"], hidden=picture["report"] is not None)
 
 
 # The key a nameless row sorts by, true where the join withheld the name, so those rows come after the named ones.
@@ -75,7 +104,7 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
                 "foreignField": "_id",
                 # The mask applied inside the join, so the consent record it reads and every other
                 # field of the person never leave the sub-pipeline.
-                "pipeline": [{"$project": {"_id": 0, **PUBLIC_PERSON}}],
+                "pipeline": PUBLIC_PICTURED_PERSON,
                 "as": AS_NAME,
             }
         },
@@ -90,6 +119,7 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
                 "_id": 0,
                 "first_name": f"${AS_NAME}.first_name",
                 "last_name": f"${AS_NAME}.last_name",
+                "photo_id": f"${AS_NAME}.photo_id",
                 # The number, the position and the captaincy beside a name alone: beside a withheld one they would
                 # say which of the squad the nameless row is.
                 **{field: {"$cond": {"if": _NAME_WITHHELD, "then": None, "else": f"${field}"}} for field in ("position", "nummer", "rolle")},
