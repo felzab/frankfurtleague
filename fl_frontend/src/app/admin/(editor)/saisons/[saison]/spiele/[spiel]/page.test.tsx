@@ -25,8 +25,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spiel: {
     id: SPIEL_ID,
     spieltag_id: "64b000000000000000000002",
-    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", tore: null },
-    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", tore: null },
+    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", logo_id: null, tore: null },
+    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", logo_id: null, tore: null },
     team1_quelle: null,
     team2_quelle: null,
     date: "2026-11-14",

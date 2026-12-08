@@ -67,9 +67,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
         // A planned season's feed answers not found, as its club page does, and a finished one's brings nothing new.
         ...(isPublic && !(await isPastPublicSaison(saison))
           ? {
-              end: (
-                <CalendarMenu address={calendarAddress(saison, kader.team_id)} />
-              ),
+              end: <CalendarMenu address={calendarAddress(saison, kader.team_id)} />,
             }
           : {}),
         spiele: spiele.map((spiel) => {
