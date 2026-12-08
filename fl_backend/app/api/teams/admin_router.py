@@ -47,6 +47,7 @@ from app.api.teams.crud import (
     find_taken_trikot_farbe_refusal,
     found_a_team,
     pull_a_team_to_enter,
+    pull_the_logo,
     refuse_a_gruppe_move,
     write_the_team,
 )
@@ -120,6 +121,7 @@ from app.core.dependencies import (
     InvitationsReadCollection,
     OutboxCollection,
     OutboxReadCollection,
+    PicturesReadCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonsReadCollection,
@@ -306,6 +308,7 @@ async def get_team_saison_admin(
     spiele_collection: SpieleReadCollection,
     invitations_collection: InvitationsReadCollection,
     outbox_collection: OutboxReadCollection,
+    pictures_collection: PicturesReadCollection,
     today: GermanDay,
 ) -> FLTeamSaisonAdminResponse:
     """What the team editor shows in one read: the club, its row of the season, and what each act of the page would meet.
@@ -318,8 +321,9 @@ async def get_team_saison_admin(
     saison_raw = await pull_one_from_db(
         collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date", "rules", "registrierung"]
     )
-    team_raw, rows_raw, held_saison_ids = await concurrently(
+    team_raw, logo, rows_raw, held_saison_ids = await concurrently(
         pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}),
+        pull_the_logo(pictures_collection=pictures_collection, team_id=team_id),
         aggregate_many_from_db(collection=saison_teams_collection, pipeline=build_membership_pipeline(saison_id=saison_id, team_id=team_id)),
         # The seasons `retire_blocked` judges, by id alone: only this season's row is served.
         saison_teams_collection.distinct("saison_id", {"team_id": team_id}),
@@ -356,6 +360,7 @@ async def get_team_saison_admin(
     return FLTeamSaisonAdminResponse(
         version=composite_version(team_raw, *([] if row_raw is None else [row_raw])),
         team=FLTeamRecord.model_validate(team_raw),
+        logo=logo,
         saison=FLTeamSaisonFacts(
             id=saison_id,
             status=saison_raw["status"],

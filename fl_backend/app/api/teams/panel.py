@@ -8,7 +8,7 @@ from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.invitations.schemas import FLTeamLinkState
 from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState, FLSpielbestaetigungViewAnsetzung
-from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRecord, FLTeamSaisonFacts, FLTeamSeat
+from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamLogo, FLTeamMembership, FLTeamRecord, FLTeamSaisonFacts, FLTeamSeat
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId
 from app.shared.schemas.literals import FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BaseReadModel
@@ -69,6 +69,8 @@ class FLTeamOverviewResponse(BaseReadModel):
     # The season row's own code and the club's full name, which the page's head shows.
     shorthand: CustomNonEmptyString
     full_name: CustomNonEmptyString
+    # Null where the club has none; a hidden one is served.
+    logo: FLTeamLogo | None
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung]
     aufstellungen: list[FLTeamPanelAufstellung]
     registrierungen: list[FLTeamPanelRegistrierung]
@@ -100,6 +102,8 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     # The one count this page saves on.
     version: int = Field(ge=0)
     team: FLTeamRecord
+    # Null where the club has none; a hidden one is served.
+    logo: FLTeamLogo | None
     saison: FLTeamSaisonFacts
     # Null for a club holding no row of the season.
     membership: FLTeamMembership | None

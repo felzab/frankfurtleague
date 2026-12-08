@@ -28,6 +28,10 @@ from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenN
 
 AS_NAME = "saison_data"
 SAISON_PAST_AS_NAME = "saison_past_data"
+LOGO_AS_NAME = "logo_rows"
+
+# A club's `logo_id` off `build_logo_lookup`'s rows, a null where none is shown.
+LOGO_ID: Mapping[str, Any] = {"$ifNull": [{"$first": f"${LOGO_AS_NAME}._id"}, None]}
 
 # Derived from the model, so a field added to `FLTeamStatistik` cannot be forgotten here.
 ZERO_STATISTIK: Mapping[str, int] = {field_name: 0 for field_name in FLTeamStatistik.model_fields}
@@ -61,6 +65,21 @@ def build_retirement_stages(saison_id: str) -> list[Mapping[str, Any]]:
         # a club already stored retired in a running or planned season, so this match keeps one off the reads.
         {"$match": {"$or": [{"inactive_since": None}, {f"{SAISON_PAST_AS_NAME}.0": {"$exists": True}}]}},
     ]
+
+
+def build_logo_lookup(team_id_field: str) -> Mapping[str, Any]:
+    """The club's logo where no report hides it, its id alone."""
+
+    return {
+        "$lookup": {
+            "from": Collection.PICTURES,
+            "localField": team_id_field,
+            "foreignField": "owner_id",
+            # By type, as the public read judges it, so a picture lacking the key stays hidden.
+            "pipeline": [{"$match": {"report": {"$type": "null"}}}, {"$project": {"_id": 1}}],
+            "as": LOGO_AS_NAME,
+        }
+    }
 
 
 def build_team_pipeline(
@@ -101,6 +120,8 @@ def build_team_pipeline(
     # per season it played and a table of zeros that reads as an answer.
     pipeline.append({"$unwind": f"${AS_NAME}"})
 
+    pipeline.append(build_logo_lookup("_id"))
+
     pipeline.append(
         {
             "$project": {
@@ -117,6 +138,7 @@ def build_team_pipeline(
                 "inactive_since": 1,
                 "gruppe": f"${AS_NAME}.gruppe",
                 "austritt": f"${AS_NAME}.austritt",
+                "logo_id": LOGO_ID,
             }
         }
     )

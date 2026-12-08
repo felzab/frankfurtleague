@@ -74,10 +74,7 @@ async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> 
       {
         title: COPY.shared.email,
         kind: "facts",
-        facts: [
-          ...(occasion === null ? [] : [{ label: WORDS.occasion, value: occasion }]),
-          { label: WORDS.recipients, value: recipients },
-        ],
+        facts: [...(occasion === null ? [] : [{ label: WORDS.occasion, value: occasion }]), { label: WORDS.recipients, value: recipients }],
       },
       {
         title: COPY.shared.preview,

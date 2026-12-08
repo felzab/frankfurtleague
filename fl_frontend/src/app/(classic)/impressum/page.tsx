@@ -34,7 +34,10 @@ export default function LegalNoticePage() {
           },
           {
             heading: contact.heading,
-            blocks: [{ kind: "paragraph", text: [contact.lead, KONTAKT_LINK] }],
+            blocks: [
+              { kind: "paragraph", text: [contact.lead, KONTAKT_LINK] },
+              { kind: "paragraph", text: [contact.dsa] },
+            ],
           },
           { heading: register.heading, blocks: [{ kind: "paragraph", text: [register.entry] }] },
           { heading: licence.heading, blocks: [{ kind: "paragraph", text: [licence.lead, { href: SOURCE_URL, label: licence.link }] }] },

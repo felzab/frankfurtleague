@@ -88,7 +88,7 @@ describe("the effect's account carry", () => {
   });
 });
 
-// The privacy notice keeps a mailed link's cookie until the link is used, and the stop uses it as an answer does.
+// The harm: a later visitor of a shared browser meets the link, which the stop uses as an answer does.
 describe("the address on file's stop", () => {
   it("forgets the link on the page's own path before it leads to the stopped end", async () => {
     expect((await thrownRedirect(stopAddressChange({ token: TOKEN }))).address).toBe(`${ROUTES.addressChangeDone.path()}?end=stopped`);

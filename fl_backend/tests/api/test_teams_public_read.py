@@ -8,6 +8,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.saisons.public_router import get_teams as get_saison_teams
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.crud import advance_bracket_winners
+from app.api.spiele.services import build_spiele_pipeline
 from app.api.teams.services import build_team_pipeline
 from app.core.collections import Collection
 from tests import documents
@@ -40,6 +41,13 @@ RETIRED_ON = "2026-08-01"
 KONTAKT_EMAIL = "a.koerner@helmholtz.example.net"
 KONTAKT_PHONE = "+49 171 3920000"
 KONTAKT_BIRTH_DATE = "1984-05-09"
+
+
+# Helmholtz's logo stands, and a report hides Goethe's.
+LOGOS = {
+    "Helmholtz": documents.picture_document("team", TEAM_OIDS["Helmholtz"]),
+    "Goethe": documents.picture_document("team", TEAM_OIDS["Goethe"], report=documents.report_document()),
+}
 
 
 def saison_document(saison_id: str = SAISON, status: str = "active") -> dict[str, Any]:
@@ -85,12 +93,14 @@ def junction_row(key: str, shorthand: str, saison_id: str = SAISON) -> dict[str,
 
 @pytest.fixture(scope="module")
 async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
-    """A running season and a live club, its junction row carrying three people's contact records."""
+    """A running season and two clubs drawn against each other, each junction row carrying three people's contact records."""
 
     async def seed(database: AsyncDatabase) -> AsyncDatabase:
         await database[Collection.SAISONS].insert_one(saison_document())
-        await database[Collection.TEAMS].insert_one(team_document("Helmholtz", "HGX", inactive_since=None))
-        await database[Collection.SAISON_TEAMS].insert_one(junction_row("Helmholtz", "HGX"))
+        await database[Collection.TEAMS].insert_many([team_document(key, SHORTHANDS[key], inactive_since=None) for key in LOGOS])
+        await database[Collection.SAISON_TEAMS].insert_many([junction_row(key, SHORTHANDS[key]) for key in LOGOS])
+        await database[Collection.SPIELE].insert_one(spiel(FINALE, 1, SAISON, team1=side("Helmholtz", 2), team2=side("Goethe", 1)))
+        await database[Collection.PICTURES].insert_many(LOGOS.values())
 
         return database
 
@@ -223,3 +233,15 @@ class TestTheBaseTierReadsWithholdTheJunctionsKontaktRecords:
 
         assert response.teams
         assert KONTAKT_EMAIL not in response.model_dump_json()
+
+
+@pytest.mark.db
+async def test_a_reported_logo_s_id_is_served_by_no_public_join(corpus: AsyncDatabase):
+    """The address it names answers 404, so a page drawing it shows nothing that looks wrong."""
+
+    teams = await (await corpus[Collection.TEAMS].aggregate(build_team_pipeline(saison_id=SAISON))).to_list(length=None)
+    (fixture,) = await (await corpus[Collection.SPIELE].aggregate(build_spiele_pipeline({"_id": FINALE}))).to_list(length=None)
+
+    served = {"Helmholtz": LOGOS["Helmholtz"]["_id"], "Goethe": None}
+    assert {row["name"]: row["logo_id"] for row in teams} == served
+    assert {row["name"]: row["logo_id"] for row in (fixture["team1"], fixture["team2"])} == served

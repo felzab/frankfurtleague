@@ -4254,10 +4254,6 @@
         "title": "FLDeletionNoticeData",
         "type": "object"
       },
-      "FLDeliveryDeadlineDays": {
-        "const": 2,
-        "type": "integer"
-      },
       "FLEinwilligungRecordKind": {
         "enum": [
           "bewerbung",
@@ -8065,7 +8061,7 @@
       },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
-        "description": "One club's entry into a season, the club one the league holds.",
+        "description": "One club's entry into a season.",
         "properties": {
           "gruppe": {
             "$ref": "#/components/schemas/FLGruppenNames"
@@ -11970,8 +11966,20 @@
         "type": "object"
       },
       "FLSpielTeamFieldJoined": {
-        "description": "One side as a read serves it: its club's name and shorthand in the season.",
+        "description": "One side as a read serves it: its club's name and shorthand in the season, and its logo.",
         "properties": {
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -12004,7 +12012,8 @@
           "team_id",
           "tore",
           "name",
-          "shorthand"
+          "shorthand",
+          "logo_id"
         ],
         "title": "FLSpielTeamFieldJoined",
         "type": "object"
@@ -15131,6 +15140,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -15163,6 +15184,7 @@
           "shorthand",
           "statistik",
           "austritt_type",
+          "logo_id",
           "platz"
         ],
         "title": "FLTabelleRow",
@@ -15294,6 +15316,26 @@
         ],
         "type": "string"
       },
+      "FLTeamLogo": {
+        "description": "A club's logo as its contact seats and the administration see it, `hidden` while a report on it is open.",
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hidden"
+        ],
+        "title": "FLTeamLogo",
+        "type": "object"
+      },
       "FLTeamMembership": {
         "description": "One junction row as seen from its club: which season, which group, and the record if any.",
         "properties": {
@@ -15376,6 +15418,16 @@
             "title": "Full Name",
             "type": "string"
           },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTeamLogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLTeamPanelRegistrierung"
@@ -15406,6 +15458,7 @@
         "required": [
           "shorthand",
           "full_name",
+          "logo",
           "spielbestaetigungen",
           "aufstellungen",
           "registrierungen",
@@ -15699,6 +15752,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -15741,7 +15806,8 @@
           "address",
           "id",
           "gruppe",
-          "austritt"
+          "austritt",
+          "logo_id"
         ],
         "title": "FLTeamPageTeam",
         "type": "object"
@@ -16236,6 +16302,16 @@
               }
             ]
           },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTeamLogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "membership": {
             "anyOf": [
               {
@@ -16279,6 +16355,7 @@
         "required": [
           "version",
           "team",
+          "logo",
           "saison",
           "membership",
           "gruppen",

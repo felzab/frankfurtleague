@@ -77,6 +77,7 @@ const ADDRESS_WORDS = [
   "erasure",
   "erasures",
   "log",
+  "logo",
   "mail",
   "mails",
   "passkey",

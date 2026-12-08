@@ -42,8 +42,8 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, or the planned one while none is active, for a link that cannot know which: a route
-   * handler sending the request on to that season's Übersicht.
+   * The season the site is on, for a link that cannot know which: a route handler sending the request on to that
+   * season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
   // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
@@ -53,7 +53,7 @@ export const ROUTES = {
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
-  /** The season's Übersicht: its stages from the application to the final. */
+  /** The season's Übersicht. */
   saison: {
     path: (saison: string) => `/saisons/${saison}` as const,
     title: COPY.shared.overview,
@@ -109,7 +109,7 @@ export const ROUTES = {
     title: null,
     crawl: "noindex",
   },
-  /** One picture's bytes: a route handler, kept from every crawler, since most show a pupil. */
+  /** Kept from every crawler, since most pictures show a pupil. */
   photo: { path: (photo: string) => `/photos/${photo}` as const, title: null, crawl: "disallow" },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },
@@ -266,6 +266,12 @@ export const ROUTES = {
     title: COPY.page.registrierungen,
     crawl: "disallow",
   },
+  /** The club's one logo, whichever season its address names. */
+  teamLogo: {
+    path: (team: string, saison: string) => `/area/team/${team}/${saison}/logo` as const,
+    title: COPY.shared.logo,
+    crawl: "disallow",
+  },
 
   /**
    * The administration's root, which a link uses where it cannot know the season: it draws the Übersicht of the season
@@ -406,7 +412,6 @@ export const ROUTES = {
   },
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
   adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
-  /** One kind of mail the site sends, named by the kind. */
   adminMail: {
     path: (kind: string) => `/admin/mails/${kind}` as const,
     title: null,
@@ -460,7 +465,7 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice", "terms"] as const sa
  */
 export const JOIN_SECTION = "bewerbung";
 
-/** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
+/** The questions' fragment on `ROUTES.about`. */
 export const QUESTIONS_SECTION = "questions";
 
 /**

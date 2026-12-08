@@ -2869,7 +2869,7 @@ export const TeamsPostTeamEntryBody = zod
       zod.null(),
     ]),
   })
-  .describe("One club's entry into a season, the club one the league holds.");
+  .describe("One club's entry into a season.");
 
 /**
  * Retire a club from the league, its rows of the seasons it played left as they are.

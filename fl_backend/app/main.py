@@ -24,7 +24,7 @@ from app.api.grants.system_router import router as grants_system_router
 from app.api.identity.admin_router import router as identity_admin_router
 from app.api.identity.person_router import router as identity_person_router
 from app.api.identity.system_router import router as identity_system_router
-from app.api.outbox.services import FLDeliveryDeadlineDays, FLOutboxRetentionDays
+from app.api.outbox.services import FLOutboxRetentionDays
 from app.api.outbox.system_router import router as outbox_system_router
 from app.api.photos.admin_router import router as photos_admin_router
 from app.api.photos.person_router import router as photos_person_router
@@ -156,7 +156,6 @@ MIRRORED_CONSTANTS: Final = (
     FLAufstellungStartersMax,
     FLAuthFactor,
     FLBanDurationSaisons,
-    FLDeliveryDeadlineDays,
     FLEinwilligungTextVersion,
     FLErasedActorMarker,
     FLFetchTimeoutMs,
