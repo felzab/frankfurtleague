@@ -65,8 +65,11 @@ type MenuProps = {
   label: Copy;
   /** The kit control that opens it. */
   trigger: ReactElement;
-  /** Plain text above the entries, such as a person's name over their address, the detail shown whole and wrapping. */
-  head?: { name?: RecordText; detail: RecordText };
+  /**
+   * Plain text above the entries, such as a person's name over their address or a notice, the detail shown whole and
+   * wrapping.
+   */
+  head?: { name?: RecordText; detail: Words };
   /** The entries, a separator between two groups. */
   groups: ReadonlyArray<ReadonlyArray<MenuEntry>>;
   /** Where the menu opens on desktop: under its trigger, or above it for a trigger at the rail's foot. */
@@ -348,9 +351,10 @@ function Group({ entries, size, onOpenSubmenu }: { entries: ReadonlyArray<MenuEn
 
 function Head({ head, size }: { head: NonNullable<MenuProps["head"]>; size: Size }) {
   return (
-    <div className={size === "desktop" ? "grid px-3 py-2 text-sm" : "grid px-3 pt-3 pb-2 text-base"}>
+    // Capped on desktop, where the popover is as wide as its longest line and a sentence would never wrap.
+    <div className={size === "desktop" ? "grid max-w-72 px-3 py-2 text-sm" : "grid px-3 pt-3 pb-2 text-base"}>
       {head.name !== undefined && <span className="truncate font-semibold">{head.name.record}</span>}
-      <span className="font-numeric text-xs wrap-anywhere text-fg-muted">{head.detail.record}</span>
+      <span className="font-numeric text-xs wrap-anywhere text-fg-muted">{textOf(head.detail)}</span>
     </div>
   );
 }
