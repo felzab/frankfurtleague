@@ -179,6 +179,9 @@ class Code(StrEnum):
     ERGEBNIS_BEFORE_SAISON_START = auto()
     # An upload no browser of ours sends: too long, no JPEG, too many pixels or cut short.
     PHOTO_UNREADABLE = auto()
+    # A replacement would take a reported picture away before anybody judged it; its owner may still remove it.
+    PHOTO_REPORTED = auto()
+    SPIEL_PHOTOS_FULL = auto()
     RETIRE_BLOCKED = auto()
     # A played fixture never blocks: its `spielort` is a record of where it was played.
     SPIELORT_STILL_BOOKED = auto()

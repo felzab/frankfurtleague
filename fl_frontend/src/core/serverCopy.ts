@@ -226,6 +226,8 @@ export const SERVER_COPY = catalogue({
     voided_results_stale: ADMIN_COPY.overview.voidsLater,
     /** An upload the backend cannot read, which no browser running this page sends. */
     photo_unreadable: COPY.shared.failure.unexpected,
+    /** A picture past the most a match holds. */
+    spiel_photos_full: ({ max }: FLRefusedField["ctx"]) => (typeof max === "number" ? ADMIN_COPY.spiel.photosMax(max) : undefined),
   } satisfies Partial<Record<Code, string | Readonly<Record<string, string>> | ((context: FLRefusedField["ctx"]) => string | undefined)>>,
 
   /**

@@ -209,6 +209,10 @@ PERSON_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("/api/account/address_change", "post"),
         ("/api/account/address_change", "delete"),
         ("/api/photos/own/{photo_id}", "get"),
+        ("/api/photos/own", "put"),
+        ("/api/photos/own", "delete"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "put"),
+        ("/api/photos/teams/{team_id}/saisons/{saison_id}", "delete"),
     }
 )
 

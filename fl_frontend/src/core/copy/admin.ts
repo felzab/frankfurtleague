@@ -220,6 +220,10 @@ export const ADMIN_COPY = catalogue({
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
     voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
+    /** An upload past the most pictures a match holds, by the bound its refusal carries. */
+    photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
+    /** The people of a match who gave no media consent, whom its pictures may not show. */
+    withoutConsent: "Ohne Einwilligung",
   },
 
   bewerbung: {
@@ -395,6 +399,8 @@ export const ADMIN_COPY = catalogue({
       "spieltag.changed": "Spieltag geändert",
       "spiel.changed": "Spiel geändert",
       "spiel.ergebnis_changed": "Ergebnis geändert",
+      "spiel.photo_added": "Foto hochgeladen",
+      "spiel.photo_removed": "Foto entfernt",
       "spielbestaetigung.entered": "Zusage eingetragen",
       "spielbestaetigung.vorschlag_discarded": "Vorschlag verworfen",
       "spielbestaetigung.vorschlag_adopted": "Vorschlag übernommen",
@@ -404,6 +410,7 @@ export const ADMIN_COPY = catalogue({
       "team.created": "Team angelegt",
       "team.entered": "Team eingetragen",
       "team.changed": "Team geändert",
+      "team.logo_changed": "Logo geändert",
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
