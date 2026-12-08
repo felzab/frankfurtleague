@@ -421,10 +421,8 @@ Where each role's data is read:
 
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
-    section „Foto“ stands while the person has a photo of their own. The answer includes that photo:
-    a read-only query on `pictures.owner_id`, run with `mongosh --file`
-    ([section 23](#23-a-sitting-against-the-cluster)), gives its id, and `/photos/{photo_id}` opens
-    it whole.
+    section „Foto“ stands while the person has a photo of their own. The answer includes that photo,
+    which opens large from the pupil's row in the squad.
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
@@ -709,12 +707,12 @@ keeps as a controller of its own, and every message on WhatsApp is deleted from 
 while WhatsApp and a group's other members keep what they keep; and an erasure is keyed on an email
 address, so it clears every record that address holds, in every season and every collection. **The
 erasure takes the address typed, and reaches a record only where that record's address folds to the
-same spelling** once its capitals are lowered. **Erase only for the address the request came from**,
-as a withdrawal is entered (above), or point the person to deleting their data on Konto after
-signing in with it. **Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks
-over a count of each kind of record the address holds, the account and its passkeys among them, and
-names nobody; press it even where the page says that nothing stands there, since an open report of a
-picture may hold the address; „Eingeteilte Spiele“ above zero is the fixtures that need a new
+same spelling** once its capitals are lowered. **On a request, erase only for the address it came
+from**, as a withdrawal is entered (above), or point the person to deleting their data on Konto
+after signing in with it. **Read the counts before the final press**: „Löschen“ on `/admin/erasures`
+asks over a count of each kind of record the address holds, the account and its passkeys among them,
+and names nobody; press it even where the page says that nothing stands there, since an open report
+of a picture may hold the address; „Eingeteilte Spiele“ above zero is the fixtures that need a new
 referee afterwards, and a note in the dialog that the account may stand means pressing „Löschen“
 again, which deletes an account left standing. **Type the request's date and channel into the
 required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's

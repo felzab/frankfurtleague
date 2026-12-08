@@ -50,6 +50,7 @@ def build_public_picture_pipeline(photo_id: ObjectId, *, projection: Mapping[str
 
     return [
         {"$match": {"_id": photo_id}},
+        # A withdrawal deletes the photo, and a database restored to a moment before it holds both again.
         {
             "$lookup": {
                 "from": Collection.SPIELER,

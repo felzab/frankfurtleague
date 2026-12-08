@@ -322,7 +322,8 @@ async def admit(
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }
             ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
-            await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, ended=ended, session=session)
+            if ended:
+                await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=spieler_collection,
                 about=f"{Collection.SPIELER}/{spieler_id}",

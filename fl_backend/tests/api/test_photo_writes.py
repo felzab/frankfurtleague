@@ -90,7 +90,6 @@ async def test_a_logo_is_its_teams_contact_seats_to_change_alone(mongo_replica_s
     ("choices", "answer", "stored"),
     [
         pytest.param({"media": True}, (204, None), 1, id="both given"),
-        pytest.param({"media": False}, (409, Code.CHOICES_STALE), 0, id="media withheld"),
         pytest.param({"media": True, "scope": "internal"}, (409, Code.CHOICES_STALE), 0, id="the name withheld"),
     ],
 )

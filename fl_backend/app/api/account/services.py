@@ -173,15 +173,12 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     )
 
 
-async def end_the_photo_in_session(
-    *, collection: AsyncCollection, spieler_id: ObjectId, ended: Sequence[FLEinwilligungChoice], session: AsyncClientSession
-) -> None:
-    """Delete the pupil's own photo where an act ended a choice on their record, since the photo stands on both."""
+async def end_the_photo_in_session(*, collection: AsyncCollection, spieler_id: ObjectId, session: AsyncClientSession) -> None:
+    """Delete the pupil's own photo once an act ended a choice on their record, since the photo stands on both."""
 
-    if ended:
-        await remove_picture_in_session(
-            pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
-        )
+    await remove_picture_in_session(
+        pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
+    )
 
 
 def find_own_entry_refusal(*, held: bool) -> APIError | None:
@@ -291,7 +288,7 @@ async def press_own_einwilligung(
         if moved := withdrawal_line(blocks=[saved], chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
             if kind == DbCollection.SPIELER:
-                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], ended=moved, session=session)
+                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
                 about=f"{kind}/{row['_id']}",
@@ -509,7 +506,7 @@ async def withdraw_at_address(
                 session=session,
             )
             if kind.collection == DbCollection.SPIELER:
-                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], ended=withdrawal.moved, session=session)
+                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], session=session)
             await _record(withdrawal, collection=collection, teams=records.teams, session=session)
             journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.moved), seats=withdrawal.held.seats)
 
