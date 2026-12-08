@@ -8,11 +8,12 @@ from app.api.account.services import find_own_entry_refusal
 from app.api.identity.crud import refuse_without_a_seat, roles_of
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_spieler
-from app.api.photos.crud import remove_picture_in_session, replace_picture_in_session
+from app.api.photos.crud import note_removal, remove_picture_in_session, replace_picture_in_session
 from app.api.photos.services import JPEG_BODY, JpegResponse, Upload, find_media_refusal, serve
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.crud import anchor_in_db, refuse
 from app.core.dependencies import DBClient, PicturesCollection, PicturesReadCollection, SnapshotSession, SpielerCollection
+from app.core.journal import Journal
 from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -83,16 +84,22 @@ async def delete_own_photo(
 ) -> None:
     """Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands."""
 
+    journal = Journal()
+
+    @journal.attempted
     async def remove_it(session: AsyncClientSession) -> None:
         subject = await roles_of(identifier, records, session=session)
         refuse(find_own_entry_refusal(held=subject.spieler is not None))
         assert subject.spieler is not None
 
-        await remove_picture_in_session(
+        removed = await remove_picture_in_session(
             pictures_collection=pictures_collection, db_filter={"owner_id": subject.spieler.spieler_id}, session=session
         )
+        if removed is not None:
+            note_removal(journal, removed)
 
-    await transact(db, remove_it)
+    async with journal:
+        await transact(db, remove_it)
 
 
 async def _record_the_logo(
@@ -153,13 +160,18 @@ async def delete_logo(
 ) -> None:
     """Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands."""
 
+    journal = Journal()
+
+    @journal.attempted
     async def remove_it(session: AsyncClientSession) -> None:
         await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
         removed = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": team_id}, session=session)
         if removed is not None:
+            note_removal(journal, removed)
             await _record_the_logo(
                 pictures_collection=pictures_collection, records=records, team_id=team_id, saison_id=saison_id, session=session
             )
 
-    await transact(db, remove_it)
+    async with journal:
+        await transact(db, remove_it)

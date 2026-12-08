@@ -8,8 +8,10 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.photos.schemas import FLPictureKind
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db, post_one_to_db
 from app.core.exceptions import APIError, Subject
+from app.core.journal import Journal
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.pictures import Picture
 
@@ -81,6 +83,12 @@ async def remove_picture_in_session(
     """The one picture `db_filter` names, its open report going with it, answered without its bytes; `None` where none stands."""
 
     return await pictures_collection.find_one_and_delete(db_filter, projection={"image": 0, "preview": 0}, session=session)
+
+
+def note_removal(journal: Journal, picture: Mapping[str, Any]) -> None:
+    """The line of a picture somebody removed, which a restored database would otherwise show again."""
+
+    journal.note("removal", [f"{Collection.PICTURES}/{picture['_id']}"])
 
 
 async def strip_the_saisons_pictures(
