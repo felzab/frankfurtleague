@@ -49,8 +49,7 @@ class FLSaisonRules(BaseModel):
     win_points: int = Field(gt=0)
     draw_points: int = Field(ge=0)
     loss_points: int = Field(ge=0)
-    # Null where a group draw stands; a number sends a level group match to a shoot-out, its winner getting that number
-    # and its loser `draw_points`.
+    # Null where a group draw stands, else what a shoot-out's winner gets, its loser getting `draw_points`.
     elfmeterschiessen_win_points: Annotated[int, Field(ge=0)] | None
     qualifiers_per_gruppe: QualifiersPerGruppe
 
@@ -359,7 +358,6 @@ class FLTeamPageSpiel(FLSpielJoined):
 
     spieltag_position: int = Field(ge=1)
     count_spieltage_in_phase: int = Field(ge=1)
-    # Raised by every save of the match, so the calendar feed can number its revisions.
     version: int
 
 

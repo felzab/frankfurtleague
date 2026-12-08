@@ -157,10 +157,9 @@ def _listed_team(past_ids: list[Any]) -> tuple[Mapping[str, Any], ...]:
 async def _league_counts(
     *, saisons_collection: ReadCollection, spiele_collection: ReadCollection, saison_teams_collection: ReadCollection
 ) -> FLLandingCounts:
-    """The league's figures over every season but a planned one: those seasons read once, then the two counts over them at once."""
+    """The league's figures over every season but a planned one."""
 
-    # By the rule a season's contents are read under, so a planned season's clubs and fixtures count once they are public.
-    # Whole: a season past the page would drop its clubs and matches from the figures in silence.
+    # Whole, since a season past the page would drop its clubs and matches from the figures in silence.
     public = await pull_whole_from_db(collection=saisons_collection, db_filter=base_tier_status_term(), projection=["status"])
     in_a_public_saison = {"saison_id": {"$in": [row["_id"] for row in public]}}
     counted_raw, schulen_raw = await concurrently(
@@ -307,14 +306,14 @@ async def get_stages(
     spiele_collection: SpieleReadCollection,
     today: GermanDay,
 ) -> FLSaisonStagesResponse:
-    """One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+    """One season as its stages, the one it stands at today and, once decided, its podium.
 
     A planned season is served with nothing of its draw; 404 for an unknown one.
     """
 
     in_saison = {"saison_id": saison_id}
     saison_raw, spieltage_raw, unplayed_raw, finale_by_saison = await concurrently(
-        # By its id alone, past the rule a season's contents are read under: `compose_stages` withholds a planned one's draw.
+        # By its id alone: `compose_stages` withholds a planned season's draw.
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}),
         pull_whole_from_db(collection=spieltage_collection, db_filter=in_saison),
         pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id", "date"]),

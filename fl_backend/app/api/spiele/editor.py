@@ -332,7 +332,6 @@ async def _aufstellungen_of(
         projection=["team_id", "spieler.starts"],
     )
     stored_by_team: dict[Any, Mapping[str, Any]] = {row["team_id"]: row for row in stored_raw}
-    # A fixture decided, called off or fielding a club out by its day owes no line-up.
     owes_none = joined_decision_of(spiel_raw) is not None
 
     def summary_of(side: FLSpielSide) -> FLAufstellungSummary | None:
