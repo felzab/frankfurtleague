@@ -2678,7 +2678,7 @@ export const FLWithdrawalNoticeChoice = {
 } as const;
 
 /**
- * Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent.
+ * Every holder's word that a person ended a consent a holder carries out by hand.
  */
 export interface FLWithdrawalNoticeData {
   erased: boolean;

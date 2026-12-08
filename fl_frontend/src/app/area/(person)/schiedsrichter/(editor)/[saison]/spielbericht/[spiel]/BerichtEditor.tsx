@@ -148,7 +148,6 @@ export function BerichtEditor({
       />
     ),
   };
-  /** A row's player, from its side's squad, the list opening on „Anonym“ where `unknown` gives it. */
   const spielerCell = (unknown: (spielerId: string | null) => readonly Option[]): Cells["main"] => ({
     field: "spieler_id",
     label: COPY.shared.spieler,
@@ -188,7 +187,7 @@ export function BerichtEditor({
                 <ScoreRows
                   sides={[sides.team1, sides.team2]}
                   tore={{ label: COPY.shared.tore, counted: [tore.team1, tore.team2] }}
-                  // Shown where the match takes a shoot-out; a knockout match's may stay empty, the report then proposing no winner.
+                  // A knockout match's may stay empty, the report then proposing no winner.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

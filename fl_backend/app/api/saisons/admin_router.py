@@ -920,8 +920,7 @@ async def delete_spielplan(
             )
         )
 
-        # Fixtures first, the reverse of the draw's write order. Confirmations, reports, line-ups and
-        # pictures go first of all, each naming the fixture it is about.
+        # All that names a fixture before the fixtures, and those before their matchdays, the reverse of the draw.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
         await remove_the_saisons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)

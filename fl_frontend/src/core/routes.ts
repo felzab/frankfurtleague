@@ -18,9 +18,8 @@ export type RouteEntry = {
   readonly title: Copy | ((...names: never) => Copy) | null;
   readonly crawl: Crawl;
   /**
-   * The page this one belongs to where its address lies under another's, which the frame leads back to and marks:
-   * `entry` is its row, taking this page's dynamic segments in order, `pattern` this page's folder path, and
-   * `back: false` a page whose entry is marked alone, with no way back in the phone's band.
+   * The page this one belongs to, which the frame marks and leads back to: `entry` its row, taking this page's dynamic
+   * segments in order, `pattern` this page's folder path, and `back: false` where it is marked alone.
    */
   readonly place?: { readonly entry: string; readonly pattern: `/${string}`; readonly back?: false };
 };
@@ -53,7 +52,6 @@ export const ROUTES = {
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
   saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
-  /** The season's Übersicht. */
   saison: {
     path: (saison: string) => `/saisons/${saison}` as const,
     title: COPY.shared.overview,

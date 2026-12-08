@@ -21,10 +21,7 @@ const GROUPS = [
 
 const BAR = ["saison", "spielplan", "kORunde", "tabelle"] as const satisfies ReadonlyArray<(typeof SAISON_PAGES)[number]>;
 
-/**
- * `null` while no season is active. Read at request time, so the frame's prerendered shell holds none: the image's
- * build reaches no backend.
- */
+/** Read at request time, since the image's build reaches no backend; `null` while no season is active. */
 async function readSaisons(): Promise<Saisons | null> {
   await connection();
   const { saisons, active_saison_id: active } = await getSaisonFrame();

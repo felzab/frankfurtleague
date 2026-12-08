@@ -15,10 +15,7 @@ export function spieltagLabel({ phase, ordinal, countInPhase }: { phase: FLSaiso
 
 type Placed = { saison_phase: FLSaisonPhase; position: number };
 
-/**
- * The address names a matchday's tab by its stored phase and position, unique together in a season, so it reads without
- * a database id.
- */
+/** Unique in a season, so the address needs no database id. */
 export const spieltagTab = ({ saison_phase: phase, position }: Placed) => `${phase}-${String(position)}`;
 
 /**

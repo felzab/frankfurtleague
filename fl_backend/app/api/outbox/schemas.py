@@ -77,7 +77,7 @@ class FLWithdrawalNoticeSeat(BaseReadModel):
 
 
 class FLWithdrawalNoticeData(BaseReadModel):
-    """Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or the name consent."""
+    """Every holder's word that a person ended a consent a holder carries out by hand."""
 
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.

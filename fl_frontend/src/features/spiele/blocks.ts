@@ -78,7 +78,6 @@ export function quelleWords(quelle: FLSpielQuelle | null): { short: Copy; long: 
     : { short: words.verliererShort(quelle.spiel_nr), long: words.verlierer(quelle.spiel_nr) };
 }
 
-/** One side: the club, its plaque and its logo, or, while the draw has not settled it, where it comes from. */
 function sideOf(team: FLSpielTeamFieldJoined | null, quelle: FLSpielQuelle | null): SpielSide {
   if (team !== null) return { name: { record: team.name }, plaque: { record: team.shorthand }, logo: team.logo_id };
   const words = quelleWords(quelle);

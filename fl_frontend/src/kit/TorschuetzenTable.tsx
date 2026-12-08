@@ -70,7 +70,6 @@ const HEADS = [
   ["tore", COPY.shared.tore],
 ] as const;
 
-/** A season's scorers in the order given, a named scorer's row opening their club. */
 export function TorschuetzenTable({ rows }: { rows: ReadonlyArray<TorschuetzenRow> }) {
   const s = torschuetzen();
   return (

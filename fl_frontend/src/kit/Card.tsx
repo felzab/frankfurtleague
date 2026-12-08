@@ -147,7 +147,6 @@ export type CardActRowProps = {
    */
   href?: Route;
   name: Words;
-  /** A club's, before its name. */
   plaque?: Plaque;
   chip?: ChipProps;
   line?: Words;
