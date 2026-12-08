@@ -119,9 +119,20 @@ const noneFound = (empty: EmptyStateProps | Clear) => sentenceOf(empty.kind === 
  * What a screen reader hears of a search once the typing rests, standing empty from the first render, since a region
  * drawn together with its first words is not reliably heard.
  */
-function SearchStatus({ count, empty }: { count: number | null; empty: EmptyStateProps | Clear }) {
+export function SearchStatus({
+  count,
+  empty,
+  served,
+}: {
+  count: number | null;
+  empty: EmptyStateProps | Clear;
+  /** The search a list searched on the server answers, whose count is said only once it is the text typed. */
+  served?: string;
+}) {
   const { query } = useContext(ListQuery);
-  const sentence = query.trim() === "" || count === null ? null : count === 0 ? noneFound(empty) : COPY.shared.searchCount(count);
+  const typed = query.trim();
+  const isAnswered = count !== null && typed !== "" && (served === undefined || served === typed);
+  const sentence = !isAnswered ? null : count === 0 ? noneFound(empty) : COPY.shared.searchCount(count);
   const [said, setSaid] = useState<Copy | null>(null);
   useEffect(() => {
     const pause = setTimeout(() => setSaid(sentence), SEARCH_PAUSE_MS);
@@ -360,9 +371,9 @@ export function ListTable({ table, more }: { table: TableProps; more?: ListMore 
   // A list past one read's cap holds what the server's search answered.
   const rows = more === undefined ? searched(current.rows, query, rowWords, hold).shown : current.rows;
   const failure = current.failure;
-  // The server's rows count the search once they answer the text typed, all of them and with no failure: a failure is
-  // said on the list's own status line, and a page with more after it counts not all the search found.
-  const isAnswered = more === undefined || (more.query === query.trim() && current.cursor === null && failure === null);
+  // The rows count the search once they are all of them and no read failed: a failure is said on the list's own status
+  // line, and a page with more after it counts not all the search found.
+  const isCounted = current.cursor === null && failure === null;
 
   return (
     <>
@@ -374,8 +385,9 @@ export function ListTable({ table, more }: { table: TableProps; more?: ListMore 
         empty={isSearching && table.empty.kind !== "clear" ? { ...table.empty, kind: "search" } : table.empty}
       />
       <SearchStatus
-        count={isAnswered ? rows.length : null}
+        count={isCounted ? rows.length : null}
         empty={table.empty}
+        served={more?.query}
       />
       {more !== undefined && (
         <div className="flex items-center gap-3">

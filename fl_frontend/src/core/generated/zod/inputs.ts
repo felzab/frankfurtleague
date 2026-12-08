@@ -692,7 +692,7 @@ export const BewerbungenGetBewerbungParams = zod.object({
  * Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
  *
  * It cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed
- * the acceptance.
+ * the acceptance, with the note verbatim where one is given.
  * @summary Accept a Bewerbung and enter the school into the season
  */
 export const bewerbungenAcceptBewerbungPathBewerbungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -701,12 +701,24 @@ export const BewerbungenAcceptBewerbungParams = zod.object({
   bewerbung_id: zod.string().regex(bewerbungenAcceptBewerbungPathBewerbungIdRegExp),
 });
 
+export const bewerbungenAcceptBewerbungBodyNoteOneMin = 1;
+export const bewerbungenAcceptBewerbungBodyNoteOneMax = 1000;
+
+export const bewerbungenAcceptBewerbungBodyNoteOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
 export const bewerbungenAcceptBewerbungBodyShorthandOneRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
 export const bewerbungenAcceptBewerbungBodyVersionMin = 0;
 
 export const BewerbungenAcceptBewerbungBody = zod
   .object({
     gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
+    note: zod.union([
+      zod
+        .string()
+        .min(bewerbungenAcceptBewerbungBodyNoteOneMin)
+        .max(bewerbungenAcceptBewerbungBodyNoteOneMax)
+        .regex(bewerbungenAcceptBewerbungBodyNoteOneRegExp),
+      zod.null(),
+    ]),
     shorthand: zod.union([zod.string().regex(bewerbungenAcceptBewerbungBodyShorthandOneRegExp), zod.null()]),
     trikot_farbe: zod.union([
       zod.enum([
@@ -739,7 +751,9 @@ export const BewerbungenAcceptBewerbungBody = zod
     ]),
     version: zod.int().min(bewerbungenAcceptBewerbungBodyVersionMin),
   })
-  .describe("Which group the school enters, and the kit colour the league assigns it; the season is the application's own.");
+  .describe(
+    "Which group the school enters, the kit colour the league assigns it and a note to its people; the season is the application's own.",
+  );
 
 /**
  * Decline an application with the reason given, mailed verbatim to each person the application mailed.
@@ -1540,6 +1554,16 @@ export const SaisonsPostSpielplanParams = zod.object({
 });
 
 /**
+ * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ *
+ * A planned season is served with nothing of its draw; 404 for an unknown one.
+ * @summary One Saison's stages
+ */
+export const SaisonsGetStagesParams = zod.object({
+  saison_id: zod.string(),
+});
+
+/**
  * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
@@ -1572,6 +1596,16 @@ export const saisonsGetTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const SaisonsGetTeamParams = zod.object({
   saison_id: zod.string(),
   team_id: zod.string().regex(saisonsGetTeamPathTeamIdRegExp),
+});
+
+/**
+ * Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+ *
+ * 404 for a season this tier may not read.
+ * @summary One Saison's Torschützen
+ */
+export const SaisonsGetTorschuetzenParams = zod.object({
+  saison_id: zod.string(),
 });
 
 /**

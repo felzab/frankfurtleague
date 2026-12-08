@@ -12,7 +12,7 @@ import type { SpielList } from "@/kit/SpielRow";
 import type { ComponentProps, ReactElement } from "react";
 
 const FRAME = {
-  saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
+  saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "active" }],
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 

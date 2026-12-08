@@ -32,13 +32,19 @@ type GroupContent =
   /** A record's seats, each its person and the page's acts on them. */
   | { kind: "seats"; label: Copy; rows: ReadonlyArray<SeatRow> }
   /** Tables each folded behind its card's head, such as a match's line-ups, or, `null`, why there are none yet. */
-  | { kind: "folds"; folds: ReactElement | null; empty: EmptyStateProps };
+  | { kind: "folds"; folds: ReactElement | null; empty: EmptyStateProps }
+  /** A kit block the page places itself, such as a mail's preview. */
+  | { kind: "drawn"; content: ReactElement };
 
 /**
  * One group of a read page, under its title; a group whose content names itself, its tiles or its folded card's head,
  * may stand without one.
  */
-type ReadGroup = { title?: Copy } & GroupContent;
+type ReadGroup = {
+  title?: Copy;
+  /** A control at the title's end, such as the calendar subscription over a club's matches. */
+  end?: ReactElement;
+} & GroupContent;
 
 export type ReadRecord = {
   /** The record names the page. */
@@ -67,6 +73,17 @@ const column = tv({
 });
 
 type ReadWidth = "form" | "content";
+
+function GroupTitle({ title, end }: Pick<ReadGroup, "title" | "end">) {
+  if (title === undefined) return null;
+  if (end === undefined) return <SectionTitle text={title} />;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <SectionTitle text={title} />
+      {end}
+    </div>
+  );
+}
 
 function GroupBody({ group }: { group: GroupContent }) {
   switch (group.kind) {
@@ -102,6 +119,8 @@ function GroupBody({ group }: { group: GroupContent }) {
       );
     case "folds":
       return group.folds ?? <EmptyBox {...group.empty} />;
+    case "drawn":
+      return group.content;
   }
 }
 
@@ -147,7 +166,10 @@ export async function ReadPage({ scope, width, record }: { scope: "saison" | "ar
           </div>
         )}
         <section className="grid gap-3">
-          {first.title !== undefined && <SectionTitle text={first.title} />}
+          <GroupTitle
+            title={first.title}
+            end={first.end}
+          />
           <GroupBody group={first} />
           {acts !== undefined && acts.length > 0 && <div className={readActs()}>{acts}</div>}
         </section>
@@ -155,7 +177,10 @@ export async function ReadPage({ scope, width, record }: { scope: "saison" | "ar
           <section
             key={group.title ?? index}
             className="grid gap-3">
-            {group.title !== undefined && <SectionTitle text={group.title} />}
+            <GroupTitle
+              title={group.title}
+              end={group.end}
+            />
             <GroupBody group={group} />
           </section>
         ))}

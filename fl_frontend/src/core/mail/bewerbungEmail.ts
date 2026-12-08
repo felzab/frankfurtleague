@@ -34,7 +34,7 @@ const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDa
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
 export function buildBewerbungZusageEmail(
-  { team, shorthand, saison_id, seats, gruppe, trikot_farbe }: FLBewerbungZusageData,
+  { team, shorthand, saison_id, seats, gruppe, trikot_farbe, note }: FLBewerbungZusageData,
   { origin }: MailOrigin,
 ): Mail {
   const farbe = TRIKOT_FARBEN.find((entry) => entry.value === trikot_farbe);
@@ -57,6 +57,7 @@ export function buildBewerbungZusageEmail(
         },
         // The one row that differs per reader: each person is told the seats they were entered for.
         { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
+        ...(note === null ? [] : [{ label: COPY.shared.note, value: note }]),
       ],
     },
     afterBlock: [[WORDS.zusage.signIn]],

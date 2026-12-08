@@ -1,19 +1,30 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from datetime import date
 from http import HTTPStatus
 from typing import Any
 
+from app.api.bewerbungen.services import form_window_state
 from app.api.saisons.schedule import knockout_phases_for, qualifier_count, schedule_for
 from app.api.saisons.schemas import (
     FIRST_SAISON_YEAR,
     MAX_TEAMS_PER_GRUPPE,
     MIN_TEAMS_PER_GRUPPE,
+    FLLandingSide,
+    FLPodium,
+    FLSaisonRecord,
     FLSaisonRegistrierung,
     FLSaisonRules,
+    FLSaisonStagesResponse,
     FLSpielplanShape,
+    FLStageNow,
+    FLStagesBewerbung,
+    FLStagesSpieltag,
+    saison_start,
 )
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
+from app.api.spieltage.schemas import FLSpieltag
+from app.api.spieltage.services import order_spieltage
 from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN
 from app.api.teams.services import offered_gruppen
 from app.core.clock import days_after
@@ -24,7 +35,7 @@ from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 
 
 def base_tier_status_term() -> dict[str, Any]:
-    """The `status` term every base-tier season read filters on, so a withheld `future` season misses as an unknown id does."""
+    """The `status` term a base-tier read of a season's contents filters on, so a `future` season misses as an unknown id does."""
 
     return {"status": {"$ne": "future"}}
 
@@ -116,6 +127,104 @@ def decided_podium(finale: Sequence[FLSpielJoinedInternal]) -> DecidedPodium | N
             return (first_place, second_place, third_place, fourth_place)
         case _:
             return None
+
+
+def public_podium(finale: Sequence[FLSpielJoinedInternal]) -> FLPodium | None:
+    """`decided_podium` as the public reads it, each side its name and shorthand."""
+
+    podium = decided_podium(finale)
+    if podium is None:
+        return None
+
+    first, second, third, fourth = (None if side is None else FLLandingSide(name=side.name, shorthand=side.shorthand) for side in podium)
+
+    return (first, second, third, fourth)
+
+
+def find_stage_now(
+    *,
+    saison: FLSaisonRecord,
+    # Finished, or its four places in.
+    over: bool,
+    bewerbung: FLStagesBewerbung | None,
+    # In playing order, the matchdays holding a match still to be played.
+    open_spieltage: Sequence[FLSpieltag],
+    today: str,
+) -> FLStageNow | None:
+    """The stage the season stands at on `today`: on a day inside no stage's dates the next one, not running."""
+
+    if over:
+        return None
+
+    if saison.status == "future":
+        if bewerbung is None or today <= bewerbung.end:
+            return FLStageNow(stage="bewerbung", running=bewerbung is not None and bewerbung.state == "running")
+        # Until the activation, drawn or not: a later stage would tell a visitor of the draw.
+        return FLStageNow(stage="teams", running=False)
+
+    registrierung = saison.registrierung
+    if registrierung is not None and today <= registrierung.end:
+        return FLStageNow(stage="registrierung", running=registrierung.open)
+
+    if not open_spieltage:
+        return None
+
+    start, end = open_spieltage[0].start, open_spieltage[0].end
+
+    return FLStageNow(stage="spieltag", running=start is not None and end is not None and start <= today <= end)
+
+
+def compose_stages(
+    *,
+    saison: FLSaisonRecord,
+    spieltage: Sequence[FLSpieltag],
+    # The matchdays holding a match still to be played.
+    unplayed_ids: Container[Any],
+    podium: FLPodium | None,
+    today: str,
+) -> FLSaisonStagesResponse:
+    """A season's stages, with nothing of its draw while it is `future`: an administrator rearranges the draw until the activation."""
+
+    withheld = saison.status == "future"
+    shown = [] if withheld else order_spieltage(list(spieltage))
+    reached = None if withheld else podium
+    window = saison.bewerbung
+    bewerbung = (
+        None
+        if window is None
+        else FLStagesBewerbung(
+            start=window.start,
+            end=window.end,
+            state=form_window_state(saison_status=saison.status, bewerbung=window.model_dump(), today=today),
+        )
+    )
+    # Nothing is left to play once a season is finished or decided, whatever its fixtures still lack.
+    over = saison.status == "past" or reached is not None
+    ahead = [] if over else [spieltag for spieltag in shown if spieltag.id in unplayed_ids]
+    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, open_spieltage=ahead, today=today)
+    ahead_ids = [spieltag.id for spieltag in ahead]
+    now_id = ahead_ids[0] if now is not None and now.stage == "spieltag" else None
+
+    return FLSaisonStagesResponse(
+        bewerbung=bewerbung,
+        drawn_on=None if withheld or saison.spielplan is None else saison.spielplan.generated_at,
+        registrierung_ends_on=None if saison.registrierung is None else saison.registrierung.end,
+        starts_at=saison_start(saison.start_date),
+        phases=[entry.phase for entry in schedule_for(saison.rules)],
+        spieltage=[
+            FLStagesSpieltag(
+                id=spieltag.id,
+                saison_phase=spieltag.saison_phase,
+                position=spieltag.position,
+                start=spieltag.start,
+                end=spieltag.end,
+                state="now" if spieltag.id == now_id else "coming" if spieltag.id in ahead_ids else "done",
+            )
+            for spieltag in shown
+        ],
+        now=now,
+        podium=reached,
+    )
 
 
 def next_saison_id(newest_id: str | None) -> str:

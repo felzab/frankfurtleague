@@ -16,13 +16,26 @@ import type { ReactNode } from "react";
  * `Card`'s folded form, not `<details>`, since a heading inside `<summary>` is not a heading in every reader, and
  * folded on every screen unless `open`, so that the server's markup is its first frame everywhere.
  */
-export function CardFold({ title, count, open, children }: { title: Words; count?: number; open?: true; children: ReactNode }) {
+export function CardFold({
+  title,
+  level = 2,
+  count,
+  open,
+  children,
+}: {
+  title: Words;
+  /** The title's heading step: the third under a section's own heading. */
+  level?: 2 | 3;
+  count?: number;
+  open?: true;
+  children: ReactNode;
+}) {
   const s = card({ body: "rows", fold: true });
   return (
     <Disclosure
       className={s.root()}
       defaultExpanded={open === true}>
-      <Heading level={2}>
+      <Heading level={level}>
         <Button
           slot="trigger"
           data-kit-focus="inset"

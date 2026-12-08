@@ -9,7 +9,7 @@ import type { ReactElement, ReactNode } from "react";
 type HeroAct = { label: Copy; href: Route };
 
 export type LandingContent = {
-  /** The Spielplan, in every state. */
+  /** The season, in every state. */
   primary: HeroAct;
   /** Applying while a window is open, the league's own page while none is. */
   secondary: HeroAct;

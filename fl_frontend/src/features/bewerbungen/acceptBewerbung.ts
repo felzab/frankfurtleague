@@ -19,9 +19,13 @@ export const acceptBewerbung = action({
     // A known club's closed box posts nothing, no code to set; an open one, a new school's, is judged as a code, so its
     // derived rule requires it.
     shorthand: accepted.shorthand.options[0].optional().transform((code) => code ?? null),
+    // The Sammel-Zusage shows no such box and posts nothing.
+    note: blankIsNull(accepted.note)
+      .optional()
+      .transform((note) => note ?? null),
     version: numberBox(accepted.version),
   }),
-  boxes: ["shorthand", "trikot_farbe"],
+  boxes: ["shorthand", "trikot_farbe", "note"],
   examples: { shorthand: COPY.team.shorthandExample },
   run: async ({ id, ...body }) => {
     await bewerbungenAcceptBewerbung(id, body);

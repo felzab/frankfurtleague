@@ -1288,7 +1288,8 @@ const eslintConfig = defineConfig([
   ...BAN_BLOCKS,
 
   // The one write path is a server action built by `src/core/action.ts`, which runs its lane's guard; the kept routes
-  // are those a page's script or a service calls, and dispatchers answering a GET with one redirect.
+  // are those a page's script or a service calls, a feed a calendar app fetches, and dispatchers answering a GET with
+  // one redirect.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
@@ -1303,6 +1304,7 @@ const eslintConfig = defineConfig([
             "src/app/api/client-error/route.ts",
             "src/app/(classic)/signin/continue/route.ts",
             "src/app/area/(person)/(landing)/route.ts",
+            "src/app/calendar/[saison]/[team]/route.ts",
             "src/app/saisons/route.ts",
             "src/app/saisons/ko-runde/route.ts",
             "src/app/saisons/search/route.ts",
