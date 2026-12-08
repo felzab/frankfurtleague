@@ -100,7 +100,7 @@ function Viewed({ pictures, start }: { pictures: readonly ViewedPicture[]; start
                 alt={picture.label}
                 fill
                 sizes="100vw"
-                // Never drawn larger than it is stored, which would blur a 256-px photo over the whole screen.
+                // Never drawn larger than it is stored, which would blur a person's photo over a whole desktop.
                 className="object-scale-down"
               />
             </div>

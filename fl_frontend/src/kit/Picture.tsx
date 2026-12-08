@@ -6,7 +6,7 @@ import { tv } from "./tv";
 /** Whose reader a hidden picture is served to as well: its owner, or the administration. */
 type HiddenView = "own" | "admin";
 
-/** A picture's address, `preview` for a match picture's small copy. */
+/** A picture's address, `preview` for its small copy, which the owner's own view does not serve. */
 export function pictureAddress(id: string, { view, preview = false }: { view?: HiddenView; preview?: boolean } = {}) {
   const query = new URLSearchParams({ ...(view === undefined ? {} : { view }), ...(preview ? { preview: "true" } : {}) }).toString();
   return query === "" ? ROUTES.photo.path(id) : `${ROUTES.photo.path(id)}?${query}`;
@@ -77,16 +77,17 @@ type PictureProps = {
 export function Picture({ id, kind, size, view, dimmed = false }: PictureProps) {
   const named =
     size === "report" ? { role: "img", "aria-label": kind === "team" ? COPY.shared.logo : COPY.shared.photo } : { "aria-hidden": true };
+  const address = id === null ? null : pictureAddress(id, { view, preview: size !== "report" && view !== "own" });
   return (
     <span
       {...named}
       className={pictureFrame({ kind, size, dimmed })}>
       {DEFAULTS[kind]}
-      {id !== null && (
+      {address !== null && (
         <span
           // The hairline gives a logo's white ground its edge on a white card.
           className={`absolute inset-0 rounded-[inherit] bg-contain bg-center bg-no-repeat ${kind === "team" ? "inset-ring inset-ring-border" : ""}`}
-          style={{ backgroundImage: `url("${pictureAddress(id, { view })}")` }}
+          style={{ backgroundImage: `url("${address}")` }}
         />
       )}
     </span>
