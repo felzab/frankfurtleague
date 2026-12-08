@@ -5,6 +5,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import erase_pupil_from_aufstellungen_in_session
+from app.api.photos.crud import remove_picture_in_session
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielberichte.crud import empty_pupil_entries_in_session
@@ -177,13 +178,14 @@ async def erase_person_in_session(
     saison_spieler_collection: AsyncCollection,
     spielberichte_collection: AsyncCollection,
     aufstellungen_collection: AsyncCollection,
+    pictures_collection: AsyncCollection,
     # A pupil the caller has judged erasable, which nothing here asks again.
     spieler_id: CustomObjectId,
     now: datetime,
     # Required, so a caller forgetting it is a TypeError rather than writes committing one by one.
     session: AsyncClientSession,
 ) -> PersonErased:
-    """Empty their report entries and their played matches' line-up entries, drop their other ones, remove them and their squad rows."""
+    """Empty their report and played line-up entries, drop their other ones, remove them, their photo and their squad rows."""
 
     # Before any write, so an id no person holds is a 404 rather than an erasure of nothing.
     await pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}, projection={"_id": 1}, session=session)
@@ -194,6 +196,7 @@ async def erase_person_in_session(
     await erase_pupil_from_aufstellungen_in_session(
         aufstellungen_collection=aufstellungen_collection, spieler_id=spieler_id, now=now, session=session
     )
+    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": spieler_id}, session=session)
 
     # The squad rows first: the public read starts from them and drops a row whose person its `$lookup` cannot
     # find, so a row left behind is orphaned invisibly rather than surfacing as a fault somebody would notice.

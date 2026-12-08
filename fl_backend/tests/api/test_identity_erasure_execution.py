@@ -64,6 +64,7 @@ from tests.erasure_corpus import (
     PHONE,
     PUPIL_MOVING_ELSEWHERE_CHANGE_OID,
     PUPIL_OID,
+    REPORTED_LOGO_OID,
     SAISON_ID,
     SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID,
     SCHIEDSRICHTER_OID,
@@ -71,6 +72,7 @@ from tests.erasure_corpus import (
     TEAM_SPIELBESTAETIGUNG_OID,
     THEIR_GRANT_OID,
     THEIR_KADER_ROW_OID,
+    THEIR_PHOTO_OID,
     THEIR_REMARKS,
     THEIR_SPIELBERICHT_OID,
     THEIR_SPIELBESTAETIGUNG_OID,
@@ -110,7 +112,15 @@ TO_COME_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00064")
 THEIR_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c5")
 # Every record of their own the erasure removes, each id looked for in the whole database afterwards: a reference left
 # naming one names nobody.
-THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, SCHIEDSRICHTER_OID, PENDING_OID, DECLINED_OID, THEIR_SPIELBESTAETIGUNG_OID)
+THEIR_RECORDS = (
+    PUPIL_OID,
+    THEIR_KADER_ROW_OID,
+    THEIR_PHOTO_OID,
+    SCHIEDSRICHTER_OID,
+    PENDING_OID,
+    DECLINED_OID,
+    THEIR_SPIELBESTAETIGUNG_OID,
+)
 
 
 async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
@@ -412,6 +422,7 @@ class TestTheJournal:
         rows = {
             f"{Collection.ADDRESS_CHANGES}/{OTHER_SCHIEDSRICHTER_CHANGE_OID}/email",
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
+            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/report.email",
             f"{Collection.OUTBOX}/{mail_id}/to",
         }
 

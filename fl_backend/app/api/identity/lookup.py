@@ -14,6 +14,7 @@ from app.core.dependencies import (
     GrantsCollection,
     MailboxAnchorsCollection,
     OutboxCollection,
+    PicturesCollection,
     RegistrierungenCollection,
     RegistrierungenReadCollection,
     SaisonSpielerCollection,
@@ -54,6 +55,7 @@ class ErasureCollections:
     spielbestaetigungen_collection: SpielbestaetigungenCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
+    pictures_collection: PicturesCollection
     registrierungen_collection: RegistrierungenCollection
     action_log_collection: ActionLogCollection
     grants_collection: GrantsCollection
