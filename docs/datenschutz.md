@@ -278,8 +278,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **A season's page „Torschützen“ publishes each scorer's goals of that season, under their club.**
   The goals are those of the adopted reports, counted on each read and stored nowhere. Every pupil
   passes the squad's rule above. One whose name is withheld is ranked by their goals like every
-  other, as a nameless slot showing the club and the count alone, after the named pupils level with
-  them.
+  other, as a nameless slot showing its place, the club and the count alone, after the named pupils
+  level with them.
 - **A photograph, a video or an interview needs its own consent, from 18**, published on this site
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.
