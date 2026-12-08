@@ -6071,8 +6071,10 @@
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
+                "picture_removed": "#/components/schemas/FLPictureRemovedData",
                 "registrierung_absage": "#/components/schemas/FLRegistrierungAbsageData",
                 "registrierung_confirmation": "#/components/schemas/FLRegistrierungLinkData",
+                "report": "#/components/schemas/FLReportData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
                 "sign_in_code": "#/components/schemas/FLSignInCodeData",
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
@@ -6174,6 +6176,12 @@
               },
               {
                 "$ref": "#/components/schemas/FLKontaktLinkData"
+              },
+              {
+                "$ref": "#/components/schemas/FLReportData"
+              },
+              {
+                "$ref": "#/components/schemas/FLPictureRemovedData"
               }
             ],
             "title": "Data"
@@ -7588,6 +7596,34 @@
         "const": 30,
         "type": "integer"
       },
+      "FLPictureRemovedData": {
+        "description": "A pupil's own photo or a club's logo the administration removed, with the reason its person is owed.",
+        "properties": {
+          "kind": {
+            "const": "picture_removed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "object": {
+            "enum": [
+              "photo",
+              "logo"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FLReportReason"
+          }
+        },
+        "required": [
+          "kind",
+          "object",
+          "reason"
+        ],
+        "title": "FLPictureRemovedData",
+        "type": "object"
+      },
       "FLPostBanListEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -8345,6 +8381,40 @@
         ],
         "title": "FLReplaceSaisonTeamPayload",
         "type": "object"
+      },
+      "FLReportData": {
+        "description": "One step of a picture's report, as the person who reported it is told it.",
+        "properties": {
+          "kind": {
+            "const": "report",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "received",
+              "removed",
+              "kept"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "stage"
+        ],
+        "title": "FLReportData",
+        "type": "object"
+      },
+      "FLReportReason": {
+        "enum": [
+          "person",
+          "sexual",
+          "abuse",
+          "other"
+        ],
+        "type": "string"
       },
       "FLSaisonActRefusals": {
         "description": "Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.\n\n`activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules\nover the clubs entered.",
