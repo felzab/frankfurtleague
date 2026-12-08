@@ -77,9 +77,7 @@ const PERSON_ONLY = "Die Person selbst";
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
-// The confirmation pages' shared sentences, each written once.
-const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist.`;
-// Around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
+// An entry's deadline, around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
 // The same in an application, where any seat's lapse takes the whole application with it, so the deletion names no day:
 // another seat's earlier day can overtake the reader's own.
@@ -87,10 +85,10 @@ const bewerbungDeadline = (day: string) =>
   ["Bestätige bis zum ", { strong: day }, ". Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung."] as const;
 // The same in a pupil's registration, which goes alone.
 const registrierungDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
-// Around the league's address, which a mail sets as its address and a page as its link.
+// Around the league's address, which a mail sets as its link and the privacy notice as plain text.
 const objectionRight = <Contact>(contact: Contact) =>
   [
-    "Du kannst der Verarbeitung deiner Angaben jederzeit widersprechen, aus Gründen, die sich aus deiner besonderen Situation ergeben (Art.\u00A021 DSGVO). Eine formlose E-Mail an ",
+    "Aus Gründen deiner besonderen Situation kannst du der Verarbeitung deiner Daten jederzeit widersprechen (Art.\u00A021 DSGVO). Eine E-Mail an ",
     contact,
     " genügt.",
   ] as const;
@@ -98,10 +96,6 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
-// A referee's confirmation's opening, which its mail opens on too, and what the league stores of the entry.
-const SCHIEDSRICHTER_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.";
-const SCHIEDSRICHTER_STORED =
-  "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
@@ -110,7 +104,6 @@ const SCHIEDSRICHTER_STORED =
 type RetentionBounds = {
   /** The backend's one `CONFIRMATION_DEADLINE_DAYS`, which bounds every row's unconfirmed and declined items alike. */
   confirmationDays: number;
-  addressChangeLinkHours: number;
   codeMinutes: number;
   /** The hour both of an address's hashes stand, the mailbox's and the mail count's. */
   hashHours: 1;
@@ -118,8 +111,6 @@ type RetentionBounds = {
   sessionDays: number;
   /** How many seasons after its own a ban runs, the backend's `BAN_DURATION_SAISONS`. */
   banSaisons: number;
-  /** The days an ended address change's record stands. */
-  addressChangeRetentionDays: number;
   /** The years the Protokoll keeps a row, which the table states in months. */
   actionLogYears: number;
   /** The days a sent or given-up mail's row stands. */
@@ -220,7 +211,6 @@ export const SERVER_COPY = catalogue({
     voided_results_stale: ADMIN_COPY.overview.voidsLater,
     /** An upload the backend cannot read, which no browser running this page sends. */
     photo_unreadable: COPY.shared.failure.unexpected,
-    /** A picture past the most a match holds. */
     spiel_photos_full: ({ max }: FLRefusedField["ctx"]) => (typeof max === "number" ? ADMIN_COPY.spiel.photosMax(max) : undefined),
   } satisfies Partial<Record<Code, string | Readonly<Record<string, string>> | ((context: FLRefusedField["ctx"]) => string | undefined)>>,
 
@@ -323,7 +313,6 @@ export const SERVER_COPY = catalogue({
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
-      answerMissing: (team: Words) => `Die Antwort von ${textOf(team)} fehlt noch.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Any seat of the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
@@ -424,7 +413,6 @@ export const SERVER_COPY = catalogue({
       },
       reminder: {
         subject: (saison: string) => `Erinnerung: Eintrag für die ${COPY.shared.saisonName(saison)}`,
-        missing: "Deine Antwort fehlt noch.",
       },
       zusage: {
         subject: (saison: string) => `${MAIL_NAME.zusage} für die ${COPY.shared.saisonName(saison)}`,
@@ -438,8 +426,6 @@ export const SERVER_COPY = catalogue({
         lead: (team: string, saison: string) =>
           ["Danke für die Bewerbung von ", { strong: team }, ` für die ${COPY.shared.saisonNameBound(saison)}.`] as const,
         decision: "In dieser Saison können wir das Team nicht aufnehmen.",
-        /** After `decision`: the decline stands as the application's deletion notice, so no second mail follows. */
-        deletion: (days: number) => `Die Bewerbung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
       },
       erasure: {
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
@@ -447,8 +433,6 @@ export const SERVER_COPY = catalogue({
       objection: {
         subject: (saison: string) => `${MAIL_NAME.objection}: ${COPY.shared.saisonName(saison)}`,
         lead: (seat: string) => ["Die Kontaktperson als ", { strong: seat }, " hat dem Eintrag widersprochen."] as const,
-        // No pronoun: „Diese Angaben“ reads correctly for every seat.
-        removed: "Diese Angaben haben wir aus der Bewerbung entfernt.",
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,
@@ -479,10 +463,7 @@ export const SERVER_COPY = catalogue({
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
     },
 
-    /**
-     * The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`, and its
-     * consequence the deletion box's own sentence, `ACCOUNT_COPY.erasure.description`.
-     */
+    /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
     erasureLink: {
       lead: "Du hast angefordert, dein Konto zu löschen.",
     },
@@ -513,18 +494,12 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    /**
-     * A ban's notice, the one record its reader ever gets: Art. 14 asks the rights here, the transparency guidelines
-     * what would surprise the reader, and the shell's objection closes it.
-     */
+    /** A ban's notice, the one record its reader ever gets, which the shell's objection closes. */
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
-      afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
-      rights: (address: string) =>
-        ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
     /** The notice to every holder and the person named, by what changed. */
@@ -575,8 +550,7 @@ export const SERVER_COPY = catalogue({
 
     /**
      * Every holder's word that a person ended a consent a holder carries out by hand, or erased their account holding
-     * one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its
-     * club and season.
+     * one.
      */
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
@@ -619,14 +593,13 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
-     * or an application's that did not come about, to each seat that confirmed.
+     * The one notice of a deletion: an account's, which reads the deletion box's own sentence, or an application's that
+     * did not come about, to each seat that confirmed.
      */
     deletion: {
       bewerbung: {
         // True of a lapse and of an application undecided at its season's end alike.
         lead: (saison: string) => `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} kam nicht zustande.`,
-        deleted: "Wir haben sie mit allen Angaben gelöscht.",
       },
     },
 
@@ -638,7 +611,6 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
-      key: "Wer den Link hat, kann sich für dein Team registrieren.",
       admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
     },
 
@@ -661,8 +633,6 @@ export const SERVER_COPY = catalogue({
         /** In `askTeam`'s place where the team answered that the address is another person's. */
         otherPerson: "Unter dieser Adresse steht schon eine andere Person.",
         registerAgain: "Registriere dich mit deiner eigenen Adresse neu.",
-        /** The decline stands as the registration's deletion notice, as an application's does. */
-        deletion: (days: number) => `Die Registrierung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
       },
     },
   },
@@ -765,7 +735,7 @@ export const SERVER_COPY = catalogue({
         text: "Jedes Team behält seinen Vorverkauf und bekommt 40\u00A0% vom Verkauf vor Ort. Der Rest geht an Preisgeld und Liga.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: "5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Vereinsmitglieder frei." },
+      admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -821,7 +791,7 @@ export const SERVER_COPY = catalogue({
       playerAge: {
         question: "Wie alt muss ich sein, um mitzuspielen?",
         answer: (minAge: number) =>
-          `Aus datenschutzrechtlichen Gründen musst du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Außerdem musst du in der Regel in der zwölften Klasse sein.`,
+          `Aus datenschutzrechtlichen Gründen musst du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Außerdem musst du in der Regel zum Abi-Jahrgang gehören.`,
       },
       joinKader: {
         question: "Wie komme ich in den Kader meines Teams?",
@@ -977,7 +947,6 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      /** A key to the standing's marks, a shoot-out's two only where the table draws their columns. */
       help: (elfmeterschiessenInGruppenphase: boolean) =>
         [
           `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
@@ -1023,8 +992,8 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * The legal pages' text. Every bound the code holds, the frontend's or one the backend publishes, is a parameter,
-   * so the text states the one the code keeps; a period a provider or the host holds is written out.
+   * Every bound the code holds is a parameter, so the text states the one the code keeps; a period a provider or the
+   * host holds is written out.
    */
   legal: {
     privacyNotice: {
@@ -1035,7 +1004,7 @@ export const SERVER_COPY = catalogue({
       },
       basis: {
         heading: "Rechtsgrundlagen",
-        text: "Wo nichts anderes steht, verarbeiten wir deine Daten auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO. Unser berechtigtes Interesse ist, den Spielbetrieb der Liga durchzuführen und zu zeigen, dich zu erreichen, Fehler in den Daten zu erkennen und die Website vor Angriffen und Missbrauch zu schützen. Wo du eine Einwilligung gibst, ist sie die Grundlage (Art.\u00A06 Abs.\u00A01 lit.\u00A0a DSGVO). Die Namen des Vorstands im Impressum nennen wir, weil das Gesetz es verlangt (§\u00A05 DDG, Art.\u00A06 Abs.\u00A01 lit.\u00A0c DSGVO).",
+        text: "Wo nichts anderes steht, verarbeiten wir deine Daten auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO. Unser berechtigtes Interesse ist, den Spielbetrieb der Liga durchzuführen und zu zeigen, dich zu erreichen, Fehler in den Daten zu erkennen und die Website vor Angriffen und Missbrauch zu schützen. Wo du eine Einwilligung gibst, ist sie die Grundlage (Art.\u00A06 Abs.\u00A01 lit.\u00A0a DSGVO). Die Namen des Vorstands im Impressum verlangt das Gesetz (§\u00A018 MStV, §\u00A05 DDG, Art.\u00A06 Abs.\u00A01 lit.\u00A0c DSGVO).",
       },
       provided: {
         heading: "Deine Angaben",
@@ -1043,21 +1012,19 @@ export const SERVER_COPY = catalogue({
       },
       website: {
         heading: "Website und Browser",
-        browser:
-          "In deinem Browser speichert die Website nur, was ihr Betrieb braucht: Cookies für die Anmeldung und für Links, die du öffnest, und die Darstellung, die du wählst.",
+        browser: "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest.",
         turnstile:
-          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt. Cloudflare nutzt diese Merkmale auch in eigener Verantwortung, um automatisierte Zugriffe besser zu erkennen.",
+          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Teams mit Schule und Anschrift, Kader, Spielpläne, Ergebnisse, Tabellen, Aufstellungen, Tore, Karten und die Torschützen jeder Saison. Dazu kommen Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
-        media:
-          "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram. Widerrufst du eine Einwilligung, entfernen wir, was wir damit gezeigt haben.",
+        media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
         organisers:
-          "Die Vornamen der Personen, die die Liga organisieren, zeigen wir mit ihrer Einwilligung, auch im öffentlichen Quellcode und in den Programmpaketen der Website. Deren frühere Versionen behalten einen Namen auch nach einem Widerruf.",
+          "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
       },
       recipients: {
         heading: "Empfänger",
@@ -1070,7 +1037,7 @@ export const SERVER_COPY = catalogue({
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
-          "Cloudflare, Inc.: jede Anfrage und Turnstile;",
+          "Cloudflare, Inc., für die Merkmale aus Turnstile auch selbst verantwortlich: jede Anfrage und Turnstile;",
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
@@ -1093,30 +1060,24 @@ export const SERVER_COPY = catalogue({
         content: "Inhalt",
         period: "Dauer",
         rows: [
-          {
-            name: "Bewerbung",
-            content: "Schule, Team, Kontaktpersonen",
-            period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn nicht alle bestätigen; abgelehnt ${boundBy(formatNumber(bound.confirmationDays), "Tage")}; sonst bis zum Ende der Saison danach`,
-          },
           // A seat's block holds the person's own confirmation and, beside it, their two consents.
           {
-            name: "Kontaktpersonen",
-            content: "Name, Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
+            name: "Bewerbung und Kontaktpersonen",
+            content: "Schule, Team, Name, Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
           { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
           {
             name: "Registrierung",
-            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
+            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zur Aufnahme, längstens bis zum Ende der Saison`,
           },
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
+            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
@@ -1169,8 +1130,7 @@ export const SERVER_COPY = catalogue({
           {
             name: "Adressänderung",
             content: "Beide Adressen",
-            period: (bound: RetentionBounds) =>
-              `jeder Link ${boundBy(formatNumber(bound.addressChangeLinkHours), "Stunden")}; Adressen bis zu ihrem Ende, der Rest ${boundBy(formatNumber(bound.addressChangeRetentionDays), "Tage")} danach`,
+            period: "bis zu ihrem Ende",
           },
           {
             name: "Protokoll der Liga",
@@ -1215,20 +1175,20 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist unter „Speicherdauer“ Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was wir mit deiner Einwilligung auf Instagram oder als Fotos, Videos und Interviews zeigen, entfernen wir von Hand, ebenso dich aus WhatsApp-Gruppen. Was andere schon erhalten haben, bleibt bei ihnen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir dich auch auf Instagram, auf Fotos von Spielen und aus WhatsApp-Gruppen.",
       },
       rights: {
         heading: "Deine Rechte",
         text: (mail: TextLink<Words>) =>
           [
-            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit für die Zukunft, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine formlose E-Mail an ",
+            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine formlose E-Mail an ",
             mail,
             ".",
           ] as const,
         /** The Art. 21 DSGVO objection, set apart as Art. 21 (4) asks; a callout's text holds no link, so it names the address. */
         objection: {
           title: "Recht auf Widerspruch",
-          text: `Jeder Verarbeitung auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO kannst du aus Gründen deiner besonderen Situation widersprechen (Art.\u00A021 DSGVO); eine E-Mail an ${KONTAKT_EMAIL} genügt.`,
+          text: objectionRight(KONTAKT_EMAIL).join(""),
         },
         closing:
           "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, etwa beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit.",
@@ -1267,8 +1227,6 @@ export const SERVER_COPY = catalogue({
         dsa: "Kontaktstelle nach Art.\u00A011 und 12 DSA, auf Deutsch und Englisch",
       },
       register: { heading: "Registereintrag", entry: VEREINSREGISTER },
-      /** Before the repository's link, which the page sets after it under `link`. */
-      licence: { heading: "Lizenz", lead: "Der Quellcode dieser Website steht unter der Elastic License 2.0: ", link: "Quellcode auf GitHub" },
     },
   },
 
@@ -1292,13 +1250,8 @@ export const SERVER_COPY = catalogue({
   registrierung: {
     /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
     nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
-    /** The season's Übersicht, since no public page leads to the form. */
+    /** No public page leads to the form. */
     linkFromTeam: "Den Registrierungslink bekommst du von deinem Team.",
-    /**
-     * The Art. 21 DSGVO objection, read before anything is typed, in the one wording the first-contact mail closes on,
-     * around the league's address, which the page sets as a link.
-     */
-    objection: (link: TextLink<string>) => objectionRight(link),
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
@@ -1327,14 +1280,9 @@ export const SERVER_COPY = catalogue({
       saisonRow: (team: Words, saison: string, seats: Words) =>
         `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
-    stored: "Wir speichern deinen Namen, deine Kontaktdaten und dein Geburtsdatum längstens bis zum Ende der Saison danach.",
-    /** The same on a closed row, whose seat no confirmation filled, so no birthdate stands on it. */
-    closedStored: "Wir speichern deinen Namen und deine Kontaktdaten längstens bis zum Ende der Saison danach.",
-    /** At the birthdate's field, by the seat's floor: Art. 13 asks the purpose where the date is asked. */
-    ageCheck,
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
-    /** At the objection's control, read before the press, by the record the seat stands on. */
+    /** The objection's question's sentence, by the record the seat stands on. */
     objectionEffect: {
       bewerbung: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
       saisonRow: OBJECTION_DELETES_ENTRY,
@@ -1369,8 +1317,8 @@ export const SERVER_COPY = catalogue({
    * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
-    opening: SCHIEDSRICHTER_OPENING,
-    stored: SCHIEDSRICHTER_STORED,
+    /** Its mail's opening too. */
+    opening: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
@@ -1381,11 +1329,6 @@ export const SERVER_COPY = catalogue({
   registrierungConfirmation: {
     opening: (team: Words, saison: string) =>
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
-    // Admitted, the pupil's data stands on their squad rows, which the erasure sweep keeps until the season after the
-    // last: the privacy notice's „Kader und Aufstellungen“ row in its own words.
-    stored:
-      "Wir speichern deinen Namen, deine E-Mail-Adresse, dein Geburtsdatum und, wenn du sie angegeben hast, Trikotnummer, Position und Stufe, längstens bis zum Ende der Saison nach deiner letzten im Kader.",
-    ageCheck,
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
@@ -1412,7 +1355,7 @@ export const SERVER_COPY = catalogue({
       `${COPY.page.spiel(team1, team2)} in der ${COPY.shared.saisonName(saison)} der ${COPY.brand.name}: Termin, Ort, Ergebnis und Aufstellungen.`,
     contact: `Die ${COPY.brand.name} erreichst du per E-Mail, auf Instagram und auf Threads.`,
     sponsors: `Die Sponsoren der ${COPY.brand.name}, und wie du die Liga unterstützen kannst.`,
-    legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name} nach §\u00A05 DDG.`,
+    legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name}.`,
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
     terms: `Die ${COPY.page.terms} der ${COPY.brand.name}.`,
     sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,

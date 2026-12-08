@@ -43,7 +43,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 type Case = { readonly id: string; readonly mail: Mail };
 
-/** Every case of one kind through the builder that sends it. */
 function casesOf<A extends MailKind>(kind: A): readonly [Case, ...Case[]] {
   const [first, ...rest] = MAIL_SAMPLES[kind].cases;
   const built = ({ key, data, ...handout }: typeof first): Case => ({
@@ -53,7 +52,6 @@ function casesOf<A extends MailKind>(kind: A): readonly [Case, ...Case[]] {
   return [built(first), ...rest.map(built)];
 }
 
-/** A case by its subject, or by its lead where another case of its kind shares the subject. */
 function optionOf({ id, mail }: Case, cases: readonly Case[]) {
   const subject = mail.subjectLine;
   const shared = cases.some((other) => other.id !== id && other.mail.subjectLine === subject);

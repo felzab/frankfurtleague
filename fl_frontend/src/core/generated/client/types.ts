@@ -883,8 +883,6 @@ export const FLAddressChangePreviousState = {
   waiting_period: "waiting_period",
 } as const;
 
-export type FLAddressChangeRetentionDays = 30;
-
 /**
  * One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.
  */

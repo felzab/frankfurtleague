@@ -60,7 +60,6 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
   from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
 
-/** The fixture under its pairing, its ground and then `more`; after a move, the move's rows in the day's and the time's place. */
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
   movedFrom: FLSpielMailAppointment | null,
@@ -106,7 +105,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
     ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
-      ? [WORDS.reminderSubject(day), [WORDS.answerMissing({ record: team }), ask]]
+      ? [WORDS.reminderSubject(day), [ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
 
   return {

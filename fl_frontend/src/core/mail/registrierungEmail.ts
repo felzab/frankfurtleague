@@ -1,6 +1,5 @@
 import "server-only";
 
-import { CONFIRMATION_DEADLINE_DAYS } from "../bounds";
 import { COPY } from "../copy/shared";
 import { dayOf, formatDateLong } from "../format";
 import { mailedLinkTo, ROUTES } from "../routes";
@@ -52,10 +51,6 @@ export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reaso
     audience: "notice",
     subjectLine: WORDS.absage.subject(team),
     origin,
-    paragraphs: [
-      [WORDS.absage.lead(team, saisonId)],
-      DECLINE_NEXT_STEPS[reason ?? "none"],
-      [WORDS.absage.deletion(CONFIRMATION_DEADLINE_DAYS)],
-    ],
+    paragraphs: [[WORDS.absage.lead(team, saisonId)], DECLINE_NEXT_STEPS[reason ?? "none"]],
   };
 }

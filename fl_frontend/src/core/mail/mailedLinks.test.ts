@@ -28,7 +28,6 @@ function tokenLinksIn(value: unknown): string[] {
   return [];
 }
 
-/** The links carrying a credential in any case of a kind, built through the drain's own `mailFor` with a made-up token and secret. */
 function tokenLinksOf<A extends OutboxKind>(kind: A): string[] {
   return MAIL_SAMPLES[kind].cases.flatMap(({ data, to }) =>
     tokenLinksIn(mailFor(kind, data, { token: TOKEN, secret: TOKEN, origin: ORIGIN, to })),

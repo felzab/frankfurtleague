@@ -1804,10 +1804,6 @@
         ],
         "type": "string"
       },
-      "FLAddressChangeRetentionDays": {
-        "const": 30,
-        "type": "integer"
-      },
       "FLAddressChangeSweepResponse": {
         "description": "One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.",
         "properties": {
