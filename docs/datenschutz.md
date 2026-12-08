@@ -433,7 +433,7 @@ bound's conditions follow the table.
 - **A ban removes itself on the league's calendar rather than a count of days**, at the activation
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone, and names its
-  season and its reason. A lift mails nobody.
+  season, its reason and how to object. A lift mails nobody.
 
 ## 7. Processors and third parties
 
