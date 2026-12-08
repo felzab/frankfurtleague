@@ -456,7 +456,7 @@ export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies R
 export const JOIN_SECTION = "bewerbung";
 
 /** The section of questions and answers, its fragment on `ROUTES.about`, which the start page links to. */
-export const QUESTIONS_SECTION = "fragen";
+export const QUESTIONS_SECTION = "questions";
 
 /**
  * The query parameter a mailed link carries its token in: the name each page a mail opens reads, and the one the proxy's

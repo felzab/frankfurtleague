@@ -78,7 +78,7 @@ function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null)
 async function heroOf(read: Promise<FLLandingResponse>): Promise<LandingContent> {
   const { saison, bewerbung_window: window } = await read;
   return {
-    primary: { label: words.toSaison, href: ROUTES.saisons.path() },
+    primary: { label: words.toSaison, href: saison === null ? ROUTES.saisons.path() : ROUTES.saison.path(saison.id) },
     secondary: window === null ? ABOUT : { label: words.toBewerbung, href: ROUTES.bewerbungRoot.path() },
     aside: asideOf(saison, window),
   };
