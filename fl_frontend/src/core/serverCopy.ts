@@ -691,7 +691,7 @@ export const SERVER_COPY = catalogue({
       },
       spiel_einteilung_lifted: {
         name: MAIL_NAME.unbooked,
-        occasion: "Die Verwaltung nimmt die eingeteilte Person vom Spiel",
+        occasion: "Die Verwaltung nimmt die eingeteilte Person vom Spiel, oder ein Team scheidet aus",
         recipients: "An die bisher eingeteilte Person",
       },
       spiel_vorschlag_discarded: {
@@ -711,7 +711,7 @@ export const SERVER_COPY = catalogue({
       },
       bewerbung_confirmation: {
         name: "Eintrag in der Bewerbung",
-        occasion: "Eine Schule bewirbt sich, oder die Verwaltung besetzt einen Sitz neu",
+        occasion: "Eine Schule bewirbt sich, oder die Verwaltung besetzt einen Sitz neu oder sendet den Link neu",
         recipients: "An jede eingetragene Kontaktperson",
       },
       bewerbung_reminder: {
@@ -781,7 +781,7 @@ export const SERVER_COPY = catalogue({
       },
       deletion_notice: {
         name: ERASURE,
-        occasion: "Ein Konto ist gelöscht, oder eine Bewerbung kommt nicht zustande",
+        occasion: "Die Verwaltung oder eine Frist löscht ein Konto, oder eine Bewerbung kommt nicht zustande",
         recipients: "An die gelöschte Person, oder jede bestätigte Kontaktperson",
       },
       address_change_link: {
