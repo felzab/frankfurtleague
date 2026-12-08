@@ -108,6 +108,9 @@ const SCHIEDSRICHTER_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schi
 const SCHIEDSRICHTER_STORED =
   "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
+/** What a ban does, in its own mail and in the terms. */
+const BAN_EFFECT = "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.";
+
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
  * publishes, passed by its page. An hour read „1 Stunde“ is typed as its one figure, the singular being the sentence's.
@@ -521,7 +524,7 @@ export const SERVER_COPY = catalogue({
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
-      effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
+      effect: BAN_EFFECT,
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
       afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
       rights: (address: string) =>
@@ -1425,8 +1428,36 @@ export const SERVER_COPY = catalogue({
         closing:
           "Automatisierte Entscheidungen im Sinne von Art.\u00A022 DSGVO treffen wir nicht. Einen Datenschutzbeauftragten haben wir nicht bestellt. Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, für uns beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden.",
       },
-      /** The notice's last paragraph: the day its words took effect. */
-      asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
+    },
+
+    /** The day the notice's or the terms' words took effect, under the page's title. */
+    asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
+
+    terms: {
+      scope: {
+        heading: "Geltung",
+        photo: "Diese Bedingungen gelten für das Foto, das du in deinem Konto von dir hochlädst.",
+        logo: "Sie gelten ebenso für das Logo, das eine Kontaktperson für ihr Team hochlädt, mit „Logo“ an Stelle von „Foto“.",
+      },
+      forbidden: {
+        heading: "Nicht erlaubt",
+        lead: "Dein Foto darf nicht zeigen:",
+        items: [
+          "Nacktheit oder sexuelle Inhalte",
+          "Beleidigungen, Drohungen oder Hetze",
+          "andere Personen",
+          "Inhalte, an denen du keine Rechte hast",
+        ],
+      },
+      licence: {
+        heading: "Rechte am Foto",
+        text: `Du räumst dem ${VEREIN_NAME} das einfache, unentgeltliche Recht ein, dein Foto auf dieser Website und auf Instagram öffentlich zu zeigen, solange es dort steht. Du versicherst, dass du dieses Recht einräumen darfst.`,
+      },
+      consequences: {
+        heading: "Folgen",
+        text: (saisons: number) =>
+          `Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse für ${boundBy(formatNumber(saisons), "Saisons")} auf der Sperrliste eintragen. ${BAN_EFFECT}`,
+      },
     },
 
     legalNotice: {
@@ -1591,6 +1622,7 @@ export const SERVER_COPY = catalogue({
     sponsors: `Die Sponsoren der ${COPY.brand.name}, und wie du die Liga unterstützen kannst.`,
     legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name} nach §\u00A05 DDG.`,
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
+    terms: `Die Regeln der ${COPY.brand.name} für eigene Fotos und die Logos der Teams.`,
     sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,
   } satisfies Record<ListedRoute, string | ((...names: never) => string)>,
 });

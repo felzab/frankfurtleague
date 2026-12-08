@@ -88,6 +88,7 @@ const ADDRESS_WORDS = [
   "signin",
   "sitemap",
   "sponsors",
+  "terms",
   "withdrawals",
   // The one exception, two German words naming no league thing: the Impressum is a duty under German law, and
   // `/impressum` and `/datenschutz` are where a German visitor looks for it and for the privacy notice.

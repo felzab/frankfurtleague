@@ -151,6 +151,8 @@ export const COPY = catalogue({
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
     note: "Notiz",
+    /** „2 von 3“, a figure under its column's or its fact's name, or a picture's place among several. */
+    ofTotal: (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`,
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
     mediaFrom: (age: number) => `Erst ab ${boundBy(formatNumber(age), "Jahren")}`,
@@ -377,6 +379,7 @@ export const COPY = catalogue({
     sponsors: "Sponsoren",
     legalNotice: "Impressum",
     privacyNotice: PRIVACY_NOTICE,
+    terms: "Nutzungsbedingungen",
     sitemap: "Sitemap",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,

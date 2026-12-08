@@ -58,7 +58,7 @@ function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
 /** In the words the person chose it in. */
 function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
-    { label: EINWILLIGUNG.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.naming, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
     { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
     { label: WORDS.confirmedOn, value: { record: formatDate(dayOf(einwilligung.confirmed_at)) }, figures: true },
   ];

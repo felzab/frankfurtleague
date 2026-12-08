@@ -71,7 +71,7 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
 function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingleResponse): Fact[] {
   if (einwilligung === null) return [];
   return [
-    { label: EINWILLIGUNG.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.naming, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
     { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
   ];
 }

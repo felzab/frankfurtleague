@@ -38,3 +38,5 @@ export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, 
  * take the notice off the static shell.
  */
 export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-08";
+/** The day the terms' words took effect, set by hand as the notice's is. */
+export const TERMS_AS_OF: CalendarDay = "2026-12-08";

@@ -164,7 +164,7 @@ export default function PrivacyNoticePage() {
   return (
     <ReadingPage
       title={COPY.page.privacyNotice}
-      date={words.asOf(DATENSCHUTZ_AS_OF)}
+      date={SERVER_COPY.legal.asOf(DATENSCHUTZ_AS_OF)}
       sections={sections}
     />
   );

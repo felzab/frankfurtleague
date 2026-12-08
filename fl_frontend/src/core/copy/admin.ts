@@ -41,7 +41,7 @@ const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
-const NAME_ON_SITE = "Name auf der Website";
+const NAMING = "Namensnennung";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
@@ -72,8 +72,6 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting for the season's start, in the lock line's own words. */
   untilStart: `Gesperrt ${LOCK.untilStart}`,
-  /** „2 von 3“, a figure under its column's or its fact's name. */
-  seatsOf: (confirmed: number, seats: number) => `${formatNumber(confirmed)} von ${formatNumber(seats)}`,
   /** A seat's or a link's chip where its last mail met trouble. */
   delivery: {
     delayed: "Noch nicht zugestellt",
@@ -276,7 +274,7 @@ export const ADMIN_COPY = catalogue({
 
   /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
   einwilligung: {
-    nameOnSite: NAME_ON_SITE,
+    naming: NAMING,
     whatsapp: WHATSAPP,
     media: MEDIA,
     yes: "Ja",
@@ -340,7 +338,7 @@ export const ADMIN_COPY = catalogue({
 
   withdrawal: {
     object: "Widerruf",
-    choice: { name: NAME_ON_SITE, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
+    choice: { name: NAMING, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
     ended: (kinds: readonly Copy[]) => formatList(kinds),
     /** What no press of the administration undoes: no administrative write grants a consent. */
     consequence: "Nur die Person kann wieder einwilligen.",

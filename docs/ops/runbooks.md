@@ -605,7 +605,7 @@ empties an unconfirmed one past its own day.
 
 **A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
-the mail withdraws, and press „Eintragen“: „Name auf der Website“ for the name a pupil's, a
+the mail withdraws, and press „Eintragen“: „Namensnennung“ for the name a pupil's, a
 referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
 and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
 naming one ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp

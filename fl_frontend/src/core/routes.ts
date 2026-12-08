@@ -114,6 +114,7 @@ export const ROUTES = {
   sponsors: { path: () => "/sponsors" as const, title: COPY.page.sponsors, crawl: "index" },
   legalNotice: { path: () => "/impressum" as const, title: COPY.page.legalNotice, crawl: "index" },
   privacyNotice: { path: () => "/datenschutz" as const, title: COPY.page.privacyNotice, crawl: "index" },
+  terms: { path: () => "/terms" as const, title: COPY.page.terms, crawl: "index" },
   /** The site's pages for a person; `/sitemap.xml` is the crawler's list. */
   sitemap: { path: () => "/sitemap" as const, title: COPY.page.sitemap, crawl: "index" },
   /**
@@ -449,7 +450,7 @@ export const LIGA_PAGES = ["about", "contact", "sponsors"] as const satisfies Re
  * Opened rarely, the legal pages are prefetched by no link that stands on every page: a prefetch would load each one's
  * shell on every view, and a press on one waits a server round trip instead.
  */
-export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+export const LEGAL_PAGES = ["legalNotice", "privacyNotice", "terms"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**
  * The landing's section on how a school joins the league, its fragment on `ROUTES.home`. No page links to it: the
