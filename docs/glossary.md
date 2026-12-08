@@ -112,7 +112,8 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 **Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
-written from it, only by an administrator in the match editor.\
+written from it, only by an administrator in the match editor. Each goal names its pupil; a null
+`spieler_id` is one erased since, or a card's player nobody could name.\
 **In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 

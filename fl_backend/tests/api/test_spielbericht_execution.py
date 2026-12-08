@@ -224,7 +224,7 @@ class TestTheSpielberichtNeverWritesTheSpiel:
         async with on_the_league(mongo_replica_set_url) as (database, client):
             # The anchor's counter aside, which the report advances on its fixture and no reader sees.
             before = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
-            await put(database, client, bericht([tor("team1", LINA), tor("team1", None), tor("team2", MIA)]))
+            await put(database, client, bericht([tor("team1", LINA), tor("team1", LINA, "40"), tor("team2", MIA)]))
             after = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
 
         assert before == after
@@ -276,9 +276,10 @@ class TestAFormOpenedBeforeAnotherWrite:
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
-            await put(database, client, bericht([tor("team1", LINA), tor("team1", None)], version=0))
+            correction = [tor("team1", LINA), tor("team1", LINA, "40")]
+            await put(database, client, bericht(correction, version=0))
             stale = await outcome_of(put(database, client, bericht(version=0, remarks="Starker Regen.")))
-            fresh = await outcome_of(put(database, client, bericht([tor("team1", LINA), tor("team1", None)], version=1, remarks="Regen.")))
+            fresh = await outcome_of(put(database, client, bericht(correction, version=1, remarks="Regen.")))
             document = (await stored(database))[0]
 
         assert stale == Code.VERSION_STALE
@@ -419,7 +420,7 @@ class TestTheReads:
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
-            await put(database, client, bericht([tor("team1", None)], version=0))
+            await put(database, client, bericht([tor("team1", LINA, "24")], version=0))
             await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(SAISON_ID, REFIELDED, "Dachs", "DAX"))
             await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"team2": side(REFIELDED), "sonderereignis": "abgebrochen"}})
             form = await form_read(database, client)
@@ -691,8 +692,8 @@ async def correct_the_feeder(
     await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, confirming=[], now=NOW)
 
 
-async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoClient, scorer: ObjectId | None) -> None:
-    """Adler won the round of 16 and the referee reported the quarter-final 1:0 for Adler; then the round of 16 went to Biber."""
+async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+    """Adler won the round of 16 and the referee reported the quarter-final as Lina's 1:0 for Adler; then the round of 16 went to Biber."""
 
     # A matchday of its own, dated today and booked to the referee: what a played tie holds.
     await database[Collection.SPIELE].update_one(
@@ -706,7 +707,7 @@ async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoCl
         },
     )
     await correct_the_feeder(database, client, 1, 0)
-    await put(database, client, bericht([tor("team1", scorer)], cards=[]), spiel_id=VIERTELFINALE)
+    await put(database, client, bericht([tor("team1", LINA)], cards=[]), spiel_id=VIERTELFINALE)
     await correct_the_feeder(database, client, 0, 1)
 
 
@@ -727,7 +728,9 @@ class TestASpielberichtOutlivingItsSpieleTeam:
             async def states() -> Any:
                 return [state for spiel_id, state in await spielbericht_states(database) if spiel_id == VIERTELFINALE]
 
-            await a_reported_quarter_final(database, client, None)
+            await a_reported_quarter_final(database, client)
+            # Her goal as her erasure leaves it, which the write takes on either club's side.
+            await database[Collection.SPIELBERICHTE].update_one({"spiel_id": VIERTELFINALE}, {"$set": {"bericht.scorers.0.spieler_id": None}})
             moved = await states()
             await put(database, client, bericht([tor("team1", None)], cards=[], version=0), spiel_id=VIERTELFINALE)
             sent_again = await states()
@@ -742,7 +745,7 @@ class TestASpielberichtOutlivingItsSpieleTeam:
         """Lina scored for Adler: sent again unchanged, she would stand on the report as Biber's scorer."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
-            await a_reported_quarter_final(database, client, LINA)
+            await a_reported_quarter_final(database, client)
             again = await outcome_of(put(database, client, bericht([tor("team1", LINA)], cards=[], version=0), spiel_id=VIERTELFINALE))
             document = await quarter_final_spielbericht(database)
 

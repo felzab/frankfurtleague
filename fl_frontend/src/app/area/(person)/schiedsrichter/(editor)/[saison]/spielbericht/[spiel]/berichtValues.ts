@@ -10,8 +10,8 @@ import type {
 } from "@/core/generated/client/types";
 
 /**
- * The player list's first entry on a goal and a card, a player nobody can name, which the write takes as a null player;
- * a row's `null` is a player not yet chosen, which the form refuses.
+ * A player nobody can name, the null player of the write: a card's to choose, and a goal's only where stored so; a row's
+ * `null` is a player not yet chosen, which the form refuses.
  */
 export const UNKNOWN_SPIELER = "unknown";
 

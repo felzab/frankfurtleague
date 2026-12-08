@@ -11,6 +11,7 @@ from app.api.spielberichte.services import (
     bericht_state_of,
     compose_bericht_update,
     compose_new_bericht,
+    count_nameless,
     find_cancelled_refusal,
     find_not_in_kader_refusal,
     find_not_played_refusal,
@@ -177,8 +178,8 @@ class TestASpielberichtFollowsTheAnpfiff:
         early = ANPFIFF - timedelta(minutes=1)
 
         with pytest.raises(APIError) as refused:
-            judge_bericht(context=context(), payload=spielbericht, new=none_new, now=early)
-        judge_bericht(context=context(), payload=spielbericht, new=none_new, now=ANPFIFF)
+            judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=0, now=early)
+        judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=0, now=ANPFIFF)
 
         assert refused.value.error_code == Code.BERICHT_NOT_PLAYED
         assert (takes_a_bericht(spiel(), now=early), takes_a_bericht(spiel(), now=ANPFIFF)) == (False, True)
@@ -230,6 +231,36 @@ class TestANewlyNamedPupilIsInTheKader:
         new = newly_named(FLSpielberichtBerichtPayload.model_validate(payload([tor("team1", LIVE2)])), None, spiel())
 
         assert refused_with(Code.SPIELER_NOT_IN_KADER, find_not_in_kader_refusal(context=context(), new=new))
+
+
+class TestAGoalNamesItsPupil:
+    """Through the judgement the write asks: a goal naming nobody is missing from its scorer's count, which nobody sees."""
+
+    def refused(self, scorers: list[dict[str, Any]], stored: dict[str, Any] | None) -> list[tuple[str, FieldPath]]:
+        none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
+        spielbericht = FLSpielberichtBerichtPayload.model_validate(payload(scorers))
+        try:
+            judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=count_nameless(stored), now=NOW)
+        except APIError as refusal:
+            return [(fault.code, fault.path) for fault in refusal.faults]
+
+        return []
+
+    def test_a_new_one_naming_nobody_is_refused_on_its_box_an_eigentor_too(self):
+        scorers = [tor("team1", LIVE1), tor("team1"), tor("team2", eigentor=True)]
+
+        assert self.refused(scorers, None) == [
+            (Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 1, "spieler_id")),
+            (Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 2, "spieler_id")),
+        ]
+
+    def test_one_stored_naming_nobody_is_kept_and_one_beside_it_refused(self):
+        """An erasure leaves one: refused, its referee could never correct that report again."""
+
+        stored = bericht_document(scorers=[tor("team1"), tor("team2", LIVE2)])
+
+        assert self.refused([tor("team1"), tor("team2", LIVE2)], stored) == []
+        assert self.refused([tor("team1"), tor("team2")], stored) == [(Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 1, "spieler_id"))]
 
 
 # The clubs `spiel` fields, as the report's last write found them.
@@ -341,7 +372,9 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
     def refusal_of(self, body: dict[str, Any], **judged: Any) -> tuple[str, list[FieldPath]] | None:
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
         try:
-            judge_bericht(context=context(**judged), payload=FLSpielberichtBerichtPayload.model_validate(body), new=none_new, now=NOW)
+            judge_bericht(
+                context=context(**judged), payload=FLSpielberichtBerichtPayload.model_validate(body), new=none_new, nameless=0, now=NOW
+            )
         except APIError as refusal:
             return refusal.error_code, [fault.path for fault in refusal.faults]
 
@@ -367,7 +400,7 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
         [
             pytest.param(payload([]), {"elfmeterschiessen_in_gruppenphase": False}, id="a season whose group draw stands"),
             pytest.param(payload([], sonderereignis="abgebrochen"), {}, id="abandoned before any shoot-out"),
-            pytest.param(payload([tor("team1")]), {}, id="decided by its goals"),
+            pytest.param(payload([tor("team1", LIVE1)]), {}, id="decided by its goals"),
             pytest.param(payload([]), {"saison_phase": "achtelfinale"}, id="a knockout fixture"),
         ],
     )
