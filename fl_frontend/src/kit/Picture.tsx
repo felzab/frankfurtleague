@@ -10,7 +10,7 @@ export function pictureAddress(id: string, { preview = false }: { preview?: bool
 
 /** The mark's frame, which the upload's preview stands in too, so it shows the picture as the site will. */
 export const pictureFrame = tv({
-  base: "relative inline-flex shrink-0 overflow-hidden bg-bg-muted text-fg-muted",
+  base: "relative inline-flex shrink-0 overflow-hidden bg-fg/12 text-fg-muted",
   variants: {
     kind: { spieler: "rounded-full", team: "rounded-lg", spiel: "" },
     size: {
