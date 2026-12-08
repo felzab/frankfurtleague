@@ -65,6 +65,7 @@ const ADDRESS_WORDS = [
   "auth",
   "ban-list",
   "bulk",
+  "calendar",
   "client-error",
   "confirm",
   "contact",
@@ -76,6 +77,7 @@ const ADDRESS_WORDS = [
   "erasures",
   "log",
   "mail",
+  "mails",
   "passkey",
   // A Funktion's code word, `role`, in the plural.
   "roles",

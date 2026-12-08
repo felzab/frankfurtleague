@@ -91,6 +91,15 @@ export const ROUTES = {
     crawl: "noindex",
     place: { entry: "spielplan", pattern: "/saisons/[saison]/search", back: false },
   },
+  /**
+   * A club's matches in one season as a calendar app fetches them, a route handler's file and no page. Never
+   * `disallow`: Google Calendar obeys robots.txt and would refuse the subscription.
+   */
+  calendar: {
+    path: (saison: string, team: string) => `/calendar/${saison}/${team}` as const,
+    title: null,
+    crawl: "noindex",
+  },
   about: { path: () => "/about" as const, title: COPY.page.about, crawl: "index" },
   contact: { path: () => "/contact" as const, title: COPY.page.contact, crawl: "index" },
   sponsors: { path: () => "/sponsors" as const, title: COPY.page.sponsors, crawl: "index" },
@@ -384,6 +393,9 @@ export const ROUTES = {
     crawl: "disallow",
   },
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
+  adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
+  /** One kind of mail the site sends, named by the kind. */
+  adminMail: { path: (kind: string) => `/admin/mails/${kind}` as const, title: null, crawl: "disallow" },
 } as const satisfies Record<string, RouteEntry>;
 
 /** A season's public pages in the one order every frame lists them, the rail and the phone bar on a season page. */
