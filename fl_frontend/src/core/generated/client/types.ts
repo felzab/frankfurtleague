@@ -4520,6 +4520,15 @@ export interface FLSpielEditorBericht {
 }
 
 /**
+ * One picture of the match, `hidden` while a report keeps it off the site.
+ */
+export interface FLSpielEditorPhoto {
+  hidden: boolean;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+}
+
+/**
  * A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.
  */
 export interface FLSpielEditorSchiedsrichter {
@@ -4627,14 +4636,16 @@ export interface FLSpielSideStandings {
  * One match as its page and its pop-up show it.
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
- * each side stands, each side's line-up from the moment its club stores one, and what the public may read of its
- * report, null where none is stored.
+ * each side stands, each side's line-up from the moment its club stores one, what the public may read of its
+ * report, null where none is stored, and its pictures' ids in upload order, without a reported one's.
  */
 export interface FLSpielPageResponse {
   aufstellungen: FLAufstellungenPublic;
   bericht: FLSpielberichtPublic | null;
   /** @minimum 1 */
   count_spieltage_in_phase: number;
+  /** @items.pattern ^[0-9a-fA-F]{24}$ */
+  photo_ids: string[];
   spiel: FLSpielJoined;
   /** @minimum 1 */
   spieltag_position: number;
@@ -4951,6 +4962,7 @@ export interface FLSpieleAdminSingleResponse {
   aufstellung_marks: FLSpielEditorAufstellungMarks;
   aufstellungen: FLSpielEditorAufstellungen;
   elfmeterschiessen_in_gruppenphase: boolean;
+  photos: FLSpielEditorPhoto[];
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -4959,6 +4971,7 @@ export interface FLSpieleAdminSingleResponse {
   spielbestaetigungen: FLSpielbestaetigungEditorRow[];
   spielorte: FLSpielEditorSpielort[];
   teams: FLSpielEditorTeam[] | null;
+  without_einwilligung: string[];
 }
 
 /**

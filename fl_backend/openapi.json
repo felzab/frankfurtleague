@@ -10734,6 +10734,26 @@
         "title": "FLSpielEditorBericht",
         "type": "object"
       },
+      "FLSpielEditorPhoto": {
+        "description": "One picture of the match, `hidden` while a report keeps it off the site.",
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hidden"
+        ],
+        "title": "FLSpielEditorPhoto",
+        "type": "object"
+      },
       "FLSpielEditorSchiedsrichter": {
         "description": "A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.",
         "properties": {
@@ -11567,7 +11587,7 @@
         "type": "string"
       },
       "FLSpielPageResponse": {
-        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, and what the public may read of its\nreport, null where none is stored.",
+        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order, without a reported one's.",
         "properties": {
           "aufstellungen": {
             "$ref": "#/components/schemas/FLAufstellungenPublic"
@@ -11587,6 +11607,14 @@
             "title": "Count Spieltage In Phase",
             "type": "integer"
           },
+          "photo_ids": {
+            "items": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "type": "string"
+            },
+            "title": "Photo Ids",
+            "type": "array"
+          },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoined"
           },
@@ -11605,7 +11633,8 @@
           "count_spieltage_in_phase",
           "standings",
           "aufstellungen",
-          "bericht"
+          "bericht",
+          "photo_ids"
         ],
         "title": "FLSpielPageResponse",
         "type": "object"
@@ -13431,6 +13460,13 @@
             "title": "Elfmeterschiessen In Gruppenphase",
             "type": "boolean"
           },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielEditorPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -13485,6 +13521,13 @@
               }
             ],
             "title": "Teams"
+          },
+          "without_einwilligung": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Einwilligung",
+            "type": "array"
           }
         },
         "required": [
@@ -13498,7 +13541,9 @@
           "spielbericht",
           "spielbestaetigungen",
           "aufstellungen",
-          "aufstellung_marks"
+          "aufstellung_marks",
+          "photos",
+          "without_einwilligung"
         ],
         "title": "FLSpieleAdminSingleResponse",
         "type": "object"
@@ -20702,7 +20747,7 @@
     },
     "/api/saisons/{saison_id}/spielplan": {
       "delete": {
-        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
+        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
         "operationId": "saisons_delete_spielplan",
         "parameters": [
           {
@@ -20810,7 +20855,7 @@
     },
     "/api/saisons/{saison_id}/stages": {
       "get": {
-        "description": "One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.\n\nA planned season is served with nothing of its draw; 404 for an unknown one.",
+        "description": "One season as its stages, the one it stands at today and, once decided, its podium.\n\nA planned season is served with nothing of its draw; 404 for an unknown one.",
         "operationId": "saisons_get_stages",
         "parameters": [
           {
@@ -22001,7 +22046,7 @@
     },
     "/api/spiele/{spiel_id}": {
       "get": {
-        "description": "The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.\n\nBeside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,\nconfirmation rows and line-up counts.",
+        "description": "The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.\n\nBeside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,\nconfirmation rows, line-up counts and pictures, and whom no picture may show.",
         "operationId": "spiele_get_spiel_admin",
         "parameters": [
           {

@@ -1663,7 +1663,7 @@ export const SaisonsGetSpielParams = zod.object({
 });
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports and line-ups, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
  *
  * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
@@ -1693,7 +1693,7 @@ export const SaisonsPostSpielplanParams = zod.object({
 });
 
 /**
- * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ * One season as its stages, the one it stands at today and, once decided, its podium.
  *
  * A planned season is served with nothing of its draw; 404 for an unknown one.
  * @summary One Saison's stages
@@ -2228,8 +2228,8 @@ export const SpielbestaetigungenEnterSpielbestaetigungBody = zod
 /**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
  *
- * Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
- * confirmation rows and line-up counts.
+ * Beside it come the venues and referees to book, the clubs a knockout fixture may field, the fixture's report,
+ * confirmation rows, line-up counts and pictures, and whom no picture may show.
  * @summary One Spiel and all the match editor offers and shows beside it
  */
 export const spieleGetSpielAdminPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

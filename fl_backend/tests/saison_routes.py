@@ -200,7 +200,7 @@ async def the_saison_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID)
     """One season's draw, its records and its watermark, read outside any transaction, each collection counted on its own."""
 
     spieltage, spiele = await counts_now(database, saison_id=saison_id)
-    named = (Collection.SPIELBESTAETIGUNGEN, Collection.SPIELBERICHTE, Collection.AUFSTELLUNGEN)
+    named = (Collection.SPIELBESTAETIGUNGEN, Collection.SPIELBERICHTE, Collection.AUFSTELLUNGEN, Collection.PICTURES)
 
     return {
         "spieltage": spieltage,
@@ -211,9 +211,10 @@ async def the_saison_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID)
 
 
 async def a_record_of_each_kind_on_both_saisons(database: AsyncDatabase) -> None:
-    """A Spielbestätigung, a report and a line-up on the season under test and on its neighbour."""
+    """A Spielbestätigung, a report, a line-up and a match picture on the season under test and on its neighbour."""
 
     for saison_id in (SAISON_ID, NEIGHBOUR_SAISON_ID):
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(a_spielbestaetigung(saison_id))
         await database[Collection.SPIELBERICHTE].insert_one(a_spielbericht(saison_id))
         await database[Collection.AUFSTELLUNGEN].insert_one(an_aufstellung(saison_id))
+        await database[Collection.PICTURES].insert_one(documents.picture_document("spiel", ObjectId(), saison_id=saison_id))
