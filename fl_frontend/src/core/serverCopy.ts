@@ -665,7 +665,7 @@ export const SERVER_COPY = catalogue({
       },
       spiel_reminder: {
         name: "Erinnerung an die Anfrage",
-        occasion: "Automatisch, solange die Antwort eines Teams fehlt",
+        occasion: "Automatisch, wenn die Antwort eines Teams fehlt",
         recipients: MAIL_RECIPIENTS.teamSeats,
       },
       spiel_einteilung: {
@@ -700,7 +700,7 @@ export const SERVER_COPY = catalogue({
       },
       aufstellung_reminder: {
         name: "Erinnerung an die Aufstellung",
-        occasion: "Automatisch, solange vor einem Spiel die Aufstellung fehlt",
+        occasion: "Automatisch, wenn vor einem Spiel die Aufstellung fehlt",
         recipients: MAIL_RECIPIENTS.teamSeats,
       },
       schiedsrichter_confirmation: {
@@ -715,7 +715,7 @@ export const SERVER_COPY = catalogue({
       },
       bewerbung_reminder: {
         name: "Erinnerung an den Eintrag",
-        occasion: "Automatisch, solange eine Kontaktperson nicht geantwortet hat",
+        occasion: "Automatisch, wenn eine Kontaktperson nicht geantwortet hat",
         recipients: "An jede Kontaktperson ohne Antwort",
       },
       bewerbung_objection: {
@@ -924,7 +924,7 @@ export const SERVER_COPY = catalogue({
       title: "Die Liga in Zahlen",
     },
 
-    /** The visitors' questions closing About, the answers the owner's own words; an age is the bound the code keeps. */
+    /** The visitors' questions closing About; an age is the bound the code keeps. */
     questions: {
       eyebrow: "Gut zu wissen",
       title: "Häufige Fragen",
@@ -1225,7 +1225,7 @@ export const SERVER_COPY = catalogue({
         heading: "Was wir veröffentlichen",
         record:
           "Auf der Website stehen Name, Kürzel, Schule und Anschrift jedes Teams. Dazu kommen Spielpläne, Ergebnisse und Tabellen. Aufstellungen stehen dort, sobald ein Team sie einträgt, Tore und Karten, sobald der Spielbericht feststeht. Als freier Text stehen dort Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
-        names: `Stehst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Beides zeigen wir nur mit deiner Einwilligung, sonst steht dort nur „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
+        names: `Stehst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Deinen Namen zeigen wir nur mit deiner Einwilligung, sonst steht dort „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
         // The names stand in the public source code and in every published frontend image too, whose earlier versions
         // keep a removed one.
         organisers: `Ebenfalls nur mit Einwilligung zeigen wir die Vornamen der Personen, die die Liga organisieren. Sie stehen auf der Startseite, unter „${COPY.page.about}“, im öffentlichen Quellcode der Website und in ihren veröffentlichten Programmpaketen. Widerruft jemand von ihnen, entfernen wir den Namen von der Website und aus dem aktuellen Quellcode. Frühere Versionen des Quellcodes und schon veröffentlichte Programmpakete behalten ihn.`,

@@ -16,7 +16,6 @@ test("the landing's first act leads to the season's Übersicht, and a landing ma
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: TAGLINE })).toBeVisible();
   await ready;
 
-  // The hero's first act leads straight to the Übersicht of the season the site is on.
   await page.getByRole("main").getByRole("link", { name: "Zur Saison", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Übersicht" })).toBeVisible();

@@ -37,7 +37,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        // A matchday's link shared while the Spielplan stood at the season's own address still opens that matchday.
+        // Shared links name a matchday on the season's own address, and open it on the Spielplan.
         source: "/saisons/:saison(\\d{4})",
         has: [{ type: "query", key: "tab" }],
         destination: "/saisons/:saison/spielplan",

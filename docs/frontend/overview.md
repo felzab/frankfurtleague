@@ -49,9 +49,8 @@ to the next planned season's while none is active
 (`fl_frontend/src/features/saisons/resolvers.ts :: standardSaisonOf`).
 
 **A planned season's Übersicht shows its stages, and its other pages say that nothing is there
-yet**, since its draw may still change until the activation. The backend answers 404 for its
-matches, clubs and scorers, which a season page shows as its empty state and a club's or a match's
-page as not found.
+yet.** The backend answers 404 for its matches, clubs and scorers, which a season page shows as its
+empty state and a club's or a match's page as not found.
 
 ## Data flow
 
@@ -102,15 +101,15 @@ nothing the link holds.
 share**. They are the session reads (`fl_frontend/src/core/auth/session.ts :: readRequestSession`
 and the sign-in landing's), and `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which
 every admin, person and uncached public read passes. A component that reaches a `"use cache"` read
-or the clock before the URL or any of those awaits `connection()` too. This looks like it defeats
-static rendering and is deliberate. The Docker builder stage has no reachable backend or sign-in
-store, so a page that tried to prerender its data would fail the image build, and a prefetched shell
-carries nothing a read past the wait decides. A `"use cache"` body may not call `connection()`, so
-the wait stands at its caller.
+before the URL or any of those awaits `connection()` too, and so does one that reads the clock
+before any of those. This looks like it defeats static rendering and is deliberate. The Docker
+builder stage has no reachable backend or sign-in store, so a page that tried to prerender its data
+would fail the image build, and a prefetched shell carries nothing a read past the wait decides. A
+`"use cache"` body may not call `connection()`, so the wait stands at its caller.
 
-**The administration's two mail pages, the list `/admin/mails` and each mail's own, read nothing
-from the backend.** A mail's page runs the samples of `fl_frontend/src/core/mail/samples.ts` through
-the builders that send, on each request, so its preview is the mail as it goes out.
+**The administration's two mail pages, the list `/admin/mails` and each mail's own, read no league
+data.** A mail's page runs the samples of `fl_frontend/src/core/mail/samples.ts` through the
+builders that send, on each request, so its preview is the mail as it goes out.
 
 **Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs

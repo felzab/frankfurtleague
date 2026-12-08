@@ -14,8 +14,7 @@ test("a visitor opens a match from the Spielplan, and Back returns to the matchd
   const prefetched = hydrated(page);
   await page.goto(`/saisons/${RUNNING}/spielplan`);
 
-  // The tabs open on the current matchday, the first holding a match still to play: the seed's running season played its
-  // first matchday, and its second is today.
+  // The tabs open on the next match's matchday: the seed's running season played its first matchday, and its second is today.
   const tabs = page.getByRole("navigation", { name: "Spieltage" });
   await expect(tabs.getByRole("link", { name: "2. Spieltag" })).toHaveAttribute("aria-current", "page");
   await prefetched;

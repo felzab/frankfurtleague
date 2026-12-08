@@ -124,10 +124,9 @@ removed outright, with no row here brought up to date.
   all three (`saison_past`). A season closed by mistake is repaired at the database.
 
 **A coming season is public as its stages, and everything of its draw waits for its activation.**
-From its creation a visitor reads its application window, the end of its registration, its start and
-the phases its rules play. Its clubs, its matchdays, its fixtures and the day it was drawn are
-served once it is `active`, so a draw still being changed is read by nobody outside the
-administration.
+From its creation a visitor reads its application window, the end of its registration and its start.
+Its clubs, its matchdays, its fixtures and the day it was drawn are public once it is `active`,
+since the draw may change until then.
 
 **A season is never deleted, and neither is a club's place in one.** No endpoint removes a `saisons`
 document, which would orphan every `saison_id` in the database, and none removes a `saison_teams`
@@ -260,7 +259,9 @@ closed.
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
   one stands on the administrators' Übersicht from its due mark until both are in or the match has
-  its result. It refuses and locks nothing: the match counts either way.
+  its result, is called off or fields a club that has left by its day; while the match owes an
+  answer, the answer's row stands in its place. It refuses and locks nothing: the match counts
+  either way.
 
 ---
 

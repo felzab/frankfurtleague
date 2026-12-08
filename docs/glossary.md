@@ -162,7 +162,8 @@ season runs the first `rules.number_of_gruppen` of them.\
 
 **Is:** a season's whole draw, every matchday and every fixture of one season, composed in one
 operation from its `rules` and the clubs entered. Whether a season is drawn is read off its stored
-fixtures, never off the `spielplan` watermark, which only dates the draw.\
+fixtures, never off the `spielplan` watermark, which only dates the draw. It is also the public page
+showing it, whose address segment is `spielplan`.\
 **In code:** `fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`; the watermark
 `fl_backend/app/api/saisons/schemas.py :: FLSaisonSpielplan`.\
 **See:** [`domain.md`](domain.md#the-life-of-a-season).
@@ -257,10 +258,12 @@ display text.\
 ### `Platz`
 
 **Is:** the `platz` a Tabelle row and a bracket reference carry, `1` being the group winner. It is
-also a place on the podium, one to four, served by position rather than as a field.\
+also a place on the podium, one to four, served by position rather than as a field, and a scorer's
+rank on the Torschützen, which pupils level on goals share.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielQuelle`;
 `fl_backend/app/api/teams/schemas.py :: FLTabelleRow`; the podium
-`fl_backend/app/api/saisons/schemas.py :: FLLandingDecided`.
+`fl_backend/app/api/saisons/schemas.py :: FLLandingDecided`; the scorer's
+`fl_backend/app/api/saisons/scorers.py :: FLTorschuetze`.
 
 ### `Ausgang`
 
@@ -498,7 +501,7 @@ tree its fixtures are drawn as.\
 | `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization) |
 | `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))           |
 | `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                     |
-| `Anpfiff`                   | Kick-off, on screen the landing's label for the season's opening match (`FLLandingOpeningSpiel`)        |
+| `Anpfiff`                   | Kick-off, on screen the label of the season's opening match (`FLLandingOpeningSpiel`)                   |
 | `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)               |
 
 ### `Aktion` · `action_log_entry`

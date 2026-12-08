@@ -277,8 +277,9 @@ or a hash on the inline hydration scripts of a prerendered shell**, and every pa
 `fl_frontend/node_modules/next/dist/docs/app/guides/content-security-policy.md`, calls Partial
 Prerendering, which `cacheComponents` turns on, incompatible with a nonce-based CSP. The
 compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which keeps
-every HTML sink out of the application, run by an eslint whose line takes no further fix
-([#236](https://github.com/felzab/frankfurtleague/issues/236)). **Revisit when the application
+`dangerouslySetInnerHTML` out of the application, run by an eslint whose line takes no further fix
+([#236](https://github.com/felzab/frankfurtleague/issues/236)). The mail preview's `srcdoc` frame,
+which the rule does not see, runs no script, by its `sandbox`. **Revisit when the application
 renders user-supplied markup, or when Next ships inline-script hashing that covers prerendered
 shells**, and at the first, reconsider the policy, never the lint rule.
 

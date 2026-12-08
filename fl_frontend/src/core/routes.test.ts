@@ -123,8 +123,7 @@ describe("every address", () => {
   });
 });
 
-// A matchday's link shared while the Spielplan stood at the season's own address would open the season beside its
-// matchday, which nobody reports.
+// The harm: a shared link naming a matchday opens the season's Übersicht instead, which nobody reports.
 describe("a matchday's link to the season's own address", () => {
   it("is sent on to that matchday of the Spielplan", async () => {
     const origin = "https://example.com";

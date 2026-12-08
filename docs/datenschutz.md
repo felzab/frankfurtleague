@@ -45,10 +45,11 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   is collected is that and no more, and every record has the end
   [section 6](#6-retention-is-bounded-where-a-bound-was-chosen) names.
 - **The interest is weighed against a small minority of participants being 16 or 17.** Of a pupil,
-  only the nameless slot is published on this basis, in a squad, a line-up or beside a goal or card.
-  It carries no name, no number, no position and no record id linking the pupil's seasons. A
-  line-up's slot says whether it starts, a goal's its minute, its side and whether it was an own
-  goal, and a card's its minute, its side and its colour
+  only the nameless slot is published on this basis, in a squad, a line-up, beside a goal or card or
+  on a season's Torschützen. It carries no name, no number, no position and no record id linking the
+  pupil's seasons. A line-up's slot says whether it starts, a goal's its minute, its side and
+  whether it was an own goal, a card's its minute, its side and its colour, and one on the
+  Torschützen its club, its place and its goals of the season
   ([section 4](#4-what-is-published-and-on-what-basis)). It is weighed as personal data, since
   teammates and classmates can very probably tell whose it is, and the notice says it stands
   whatever the name's consent. No birthdate reaches a public read, and anyone may object under Art.

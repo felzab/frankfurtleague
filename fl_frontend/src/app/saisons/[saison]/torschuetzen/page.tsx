@@ -50,7 +50,7 @@ async function readTorschuetzen(params: Props["params"]) {
     <EmptyBox
       // A finished season takes no report any more, so its goals were never recorded rather than still to come.
       kind={(await isPastPublicSaison(saison)) ? "unrecorded" : "none"}
-      plural={COPY.shared.tore}
+      plural={COPY.spielplan.scorers}
       glyph="torschuetzen"
     />
   );
