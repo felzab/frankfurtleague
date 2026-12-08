@@ -278,7 +278,7 @@ async def patch_einwilligung(
         kind=Collection.SPIELER,
         collection=spieler_collection,
         own_entry=build_self_pupil_filter(identifier),
-        projection={"einwilligung": 1, "birth_date": 1},
+        projection={"einwilligung": 1},
         owns=is_own_spieler,
         may_give=may_always_give,
         # Past the count: no form saves the consent, so the Spieler editor's next save stands; the press's read in its

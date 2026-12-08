@@ -61,7 +61,7 @@ async def patch_einwilligung(
         kind=Collection.SCHIEDSRICHTER,
         collection=schiedsrichter_collection,
         own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
-        projection={"kontakt.email": 1, "birth_date": 1, EINWILLIGUNG_FIELD: 1},
+        projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),
         may_give=may_give,
