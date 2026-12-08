@@ -70,7 +70,6 @@ export const saveEinwilligung = action({
   claim: "account",
   name: "saveEinwilligung",
   input: Einwilligung,
-  boxes: ["media"],
   run: async (press) => {
     switch (press.kind) {
       case "spieler":

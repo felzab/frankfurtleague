@@ -76,8 +76,8 @@ export const answerKontakt = action({
   input: Answer,
   exempt: "mailedLink",
   // The age the write judges on its own day, which the boxes bound before the send by the page's day: the birthdate's
-  // range and the media switch's floor, each on its box from the bounds the refusal carries.
-  boxes: ["birth_date", "media"],
+  // range.
+  boxes: ["birth_date"],
   run: async (answer) => {
     if (answer.act === "secondary") return ended({ answer: "declined", token: answer.token }, "objected");
     const { token, birth_date: birthDate, whatsapp, media, text_versions } = answer;

@@ -348,7 +348,12 @@ class TestTheMail:
 
 
 class TestTheHoldersNotice:
-    async def test_an_own_erasure_of_a_whatsapp_seat_and_a_pupils_name_and_media_tells_every_holder(self, mongo_replica_set_url: str):
+    @pytest.mark.parametrize(
+        "unnamed", [(Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID), (Collection.SPIELER, PUPIL_OID)], ids=["spieler", "schiedsrichter"]
+    )
+    async def test_an_own_erasure_of_a_whatsapp_seat_a_name_and_media_tells_every_holder(
+        self, mongo_replica_set_url: str, unnamed: tuple[Collection, ObjectId]
+    ):
         """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or Instagram."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -357,6 +362,7 @@ class TestTheHoldersNotice:
                 {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
             )
             await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
+            await database[unnamed[0]].update_one({"_id": unnamed[1]}, {"$set": {"einwilligung.scope": "none"}})
             response = await erased_over_http(mongo_replica_set_url)
 
             found = [(row["to"], row["data"]) async for row in database[Collection.OUTBOX].find({"kind": "withdrawal_notice"})]
