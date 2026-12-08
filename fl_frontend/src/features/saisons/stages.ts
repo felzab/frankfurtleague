@@ -9,19 +9,16 @@ import type { FLSaisonStagesResponse, FLSpielJoined, FLStagesSpieltag } from "@/
 import type { ChipProps } from "@/kit/Chip";
 import type { Stage } from "@/kit/StageLine";
 
-/** A stage's row, the chip its open card carries, and the matchday it is, where it is one. */
 export type SaisonStage = Omit<Stage, "card"> & { chip?: ChipProps; spieltag?: FLStagesSpieltag };
 
 /** The stages before the first matchday, in the line's order. */
 export const EARLY = ["bewerbung", "teams", "spielplan", "registrierung"] as const;
 
-/** A stage's dates, one day written once; none while they are not set. */
 const periodOf = (dates: { start: string | null; end: string | null } | null): { detail?: Words } => {
   if (dates === null || dates.start === null || dates.end === null) return {};
   return { detail: { record: formatPeriod(dayOf(dates.start), dayOf(dates.end)) } };
 };
 
-/** A season's line as its read gives it; a season holding no matchday yet shows its two rounds. */
 export function stagesOf({
   bewerbung,
   drawn_on: drawnOn,

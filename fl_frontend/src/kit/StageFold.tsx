@@ -54,7 +54,6 @@ export function StageFolds({ open, children }: { open: string | undefined; child
   return <DisclosureGroup defaultExpandedKeys={open === undefined ? [] : [open]}>{children}</DisclosureGroup>;
 }
 
-/** A stage that opens in place, a bare row while closed and a card while open. */
 export function StageFold({
   id,
   title,
