@@ -47,6 +47,7 @@ const SPIEL: FLSpielerSaisonSelfSpiel = {
   team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", tore: null },
   team2_quelle: null,
   time: "18:00",
+  version: 1,
 };
 
 async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfSpiel = SPIEL) {

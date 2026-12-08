@@ -57,6 +57,7 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
   submitted_at: null,
   reportable: false,
   bericht_owed: false,
+  version: 1,
   ...overrides,
 });
 

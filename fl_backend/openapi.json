@@ -8988,7 +8988,7 @@
         "type": "object"
       },
       "FLSaisonStagesResponse": {
-        "description": "One season as its stages, with no match.\n\nUntil its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what\nits rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.",
+        "description": "One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.\n\n`now` is null once nothing is left to play, and `podium` until all four places are in.",
         "properties": {
           "bewerbung": {
             "anyOf": [
@@ -9021,13 +9021,6 @@
                 "type": "null"
               }
             ]
-          },
-          "phases": {
-            "items": {
-              "$ref": "#/components/schemas/FLSaisonPhase"
-            },
-            "title": "Phases",
-            "type": "array"
           },
           "podium": {
             "anyOf": [
@@ -9114,7 +9107,6 @@
           "drawn_on",
           "registrierung_ends_on",
           "starts_at",
-          "phases",
           "spieltage",
           "now",
           "podium"
@@ -9994,6 +9986,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -10018,6 +10014,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung_id",
           "state",
           "officiates",
@@ -12030,7 +12027,7 @@
         "type": "object"
       },
       "FLSpielberichtScorer": {
-        "description": "One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds.",
+        "description": "One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.",
         "properties": {
           "eigentor": {
             "title": "Eigentor",
@@ -13725,6 +13722,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -13749,6 +13750,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "starts"
         ],
         "title": "FLSpielerSaisonSelfSpiel",
@@ -15155,6 +15157,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -15178,7 +15184,8 @@
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
-          "count_spieltage_in_phase"
+          "count_spieltage_in_phase",
+          "version"
         ],
         "title": "FLTeamPageSpiel",
         "type": "object"
@@ -15539,6 +15546,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -15563,6 +15574,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung",
           "aufstellung"
         ],
@@ -16100,7 +16112,7 @@
         "type": "object"
       },
       "FLTorschuetze": {
-        "description": "One pupil's goals of a season, under the club their squad row of it names.\n\nThe surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the\nname.",
+        "description": "One pupil's goals of a season, under the club their squad row of it names, the surname an initial.\n\nBoth names, the number and the position are null where the pupil's consent withholds the name.",
         "properties": {
           "first_name": {
             "anyOf": [
@@ -16184,7 +16196,7 @@
         "type": "object"
       },
       "FLTorschuetzenResponse": {
-        "description": "Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.\n\nPupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads\nadopted, as the match's page shows it.",
+        "description": "Every scorer of one season by goals, counted from reports that read adopted, an own goal and a goal naming nobody counting for no one.\n\nPupils level on goals share a `platz`, the named ahead of the nameless.",
         "properties": {
           "torschuetzen": {
             "items": {
@@ -19937,7 +19949,7 @@
     },
     "/api/saisons/{saison_id}/torschuetzen": {
       "get": {
-        "description": "Every scorer of one season by goals, counted on every read, each pupil through the public mask.\n\n404 for a season this tier may not read.",
+        "description": "Every scorer of one season by goals, counted on every read, a name withheld where the pupil's consent withholds it.\n\n404 for a season this tier may not read.",
         "operationId": "saisons_get_torschuetzen",
         "parameters": [
           {

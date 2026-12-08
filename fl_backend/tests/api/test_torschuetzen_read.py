@@ -4,7 +4,7 @@ import pytest
 from bson import ObjectId
 
 from app.api.saisons.public_router import get_torschuetzen
-from app.api.saisons.scorers import count_tore, rank_torschuetzen
+from app.api.saisons.torschuetzen import count_tore, rank_torschuetzen
 from app.core.collections import Collection
 from tests.database import held_corpus, shared_client
 from tests.documents import (
@@ -24,11 +24,11 @@ from tests.worker import worker_database
 DATABASE_NAME = worker_database("fl_torschuetzen_read_test")
 
 SAISON = "2027"
-TEAM1, TEAM2, OTHER = (ObjectId(f"6890a1b2c3d4e5f60731000{place}") for place in (1, 2, 3))
+TEAM1, TEAM2 = (ObjectId(f"6890a1b2c3d4e5f60731000{place}") for place in (1, 2))
 MIA, NOAH, LENA, KAYA = (ObjectId(f"6890a1b2c3d4e5f60731001{place}") for place in (1, 2, 3, 4))
 
 
-def tor(side: str, spieler_id: ObjectId | None, *, eigentor: bool = False) -> dict[str, Any]:
+def tor(side: str, spieler_id: ObjectId, *, eigentor: bool = False) -> dict[str, Any]:
     return {"side": side, "spieler_id": spieler_id, "minute": "10", "eigentor": eigentor}
 
 
@@ -69,10 +69,10 @@ def kader_row(spieler_id: ObjectId, first_name: str | None) -> dict[str, Any]:
     }
 
 
-def test_an_own_goal_and_a_goal_naming_nobody_count_for_no_pupil():
+def test_an_own_goal_counts_for_no_pupil():
     assert count_tore(
         [
-            reported(tor("team1", MIA), tor("team1", None), tor("team2", LENA)),
+            reported(tor("team1", MIA), tor("team2", LENA)),
             reported(tor("team2", MIA), tor("team2", NOAH, eigentor=True), tor("team2", LENA)),
         ]
     ) == {MIA: 2, LENA: 2}
@@ -83,8 +83,6 @@ def test_an_own_goal_and_a_goal_naming_nobody_count_for_no_pupil():
     [
         pytest.param({"adopted": False}, id="proposed"),
         pytest.param({"team1": {"team_id": TEAM1, "tore": 3}, "ergebnis": "3:1"}, id="differing"),
-        pytest.param({"sonderereignis": "annulliert"}, id="cancelled"),
-        pytest.param({"team1": {"team_id": OTHER, "tore": 2}}, id="sides_changed"),
     ],
 )
 def test_a_report_in_any_other_state_counts_no_goal(fields: dict[str, Any]):

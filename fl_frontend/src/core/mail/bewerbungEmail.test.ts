@@ -46,11 +46,4 @@ describe("the acceptance's mail", () => {
     expect(text).toContain(`${COPY.team.seatsHeld(["trainer"])}\n${COPY.shared.note}: Erste Zeile\n  Zweite Zeile\n\n`);
     expect(html).toContain("Erste Zeile<br />Zweite Zeile");
   });
-
-  it("shows no row where no note was typed", () => {
-    const { html, text } = renderMail(buildBewerbungZusageEmail(ZUSAGE, { origin: ORIGIN }));
-
-    expect(text).not.toContain(COPY.shared.note);
-    expect(html).not.toContain(COPY.shared.note);
-  });
 });

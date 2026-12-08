@@ -1943,7 +1943,7 @@ export const getSaisonsGetTorschuetzenUrl = (saisonId: string) => {
 };
 
 /**
- * Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+ * Every scorer of one season by goals, counted on every read, a name withheld where the pupil's consent withholds it.
  *
  * 404 for a season this tier may not read.
  * @summary One Saison's Torschützen

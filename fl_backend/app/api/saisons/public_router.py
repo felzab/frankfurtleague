@@ -24,7 +24,6 @@ from app.api.saisons.schemas import (
     FLTeamPageResponse,
     saison_start,
 )
-from app.api.saisons.scorers import FLTorschuetzenResponse, build_scorers_pipeline, count_tore, rank_torschuetzen
 from app.api.saisons.services import (
     SPIELTAG_POSITION_LOOKUP,
     SPIELTAG_ROWS_AS,
@@ -34,6 +33,7 @@ from app.api.saisons.services import (
     public_podium,
     spieltag_of,
 )
+from app.api.saisons.torschuetzen import FLTorschuetzenResponse, build_torschuetzen_pipeline, count_tore, rank_torschuetzen
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
 from app.api.spielberichte.services import build_public_bericht_pipeline, build_state_pipeline, compose_public_bericht
 from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, team_id_of, unplayed_filter
@@ -433,7 +433,7 @@ async def get_torschuetzen(
     spielberichte_collection: SpielberichteReadCollection,
     saison_spieler_collection: SaisonSpielerReadCollection,
 ) -> FLTorschuetzenResponse:
-    """Every scorer of one season by goals, counted on every read, each pupil through the public mask.
+    """Every scorer of one season by goals, counted on every read, a name withheld where the pupil's consent withholds it.
 
     404 for a season this tier may not read.
     """
@@ -445,7 +445,7 @@ async def get_torschuetzen(
     tore = count_tore(berichte)
     kader_rows = await aggregate_many_from_db(
         collection=saison_spieler_collection,
-        pipeline=build_scorers_pipeline(saison_id=saison_id, spieler_ids=list(tore)),
+        pipeline=build_torschuetzen_pipeline(saison_id=saison_id, spieler_ids=list(tore)),
         collation=GERMAN_COLLATION,
     )
 

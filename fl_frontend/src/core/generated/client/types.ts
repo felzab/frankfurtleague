@@ -4006,16 +4006,14 @@ export interface FLStagesSpieltag {
 }
 
 /**
- * One season as its stages, with no match.
+ * One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
  *
- * Until its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what
- * its rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.
+ * `now` is null once nothing is left to play, and `podium` until all four places are in.
  */
 export interface FLSaisonStagesResponse {
   bewerbung: FLStagesBewerbung | null;
   drawn_on: string | null;
   now: FLStageNow | null;
-  phases: FLSaisonPhase[];
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
   registrierung_ends_on: string | null;
   spieltage: FLStagesSpieltag[];
@@ -4242,6 +4240,7 @@ export interface FLSchiedsrichterSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -4344,7 +4343,7 @@ export const FLSpielSide = {
 } as const;
 
 /**
- * One goal. A null `spieler_id` names nobody, as an erasure leaves it; a write sends at most as many as the stored report holds.
+ * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;
@@ -4990,6 +4989,7 @@ export interface FLSpielerSaisonSelfSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5348,6 +5348,7 @@ export interface FLTeamPageSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5423,6 +5424,7 @@ export interface FLTeamPanelSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5521,10 +5523,9 @@ export interface FLTokenPayload {
 }
 
 /**
- * One pupil's goals of a season, under the club their squad row of it names.
+ * One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
  *
- * The surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the
- * name.
+ * Both names, the number and the position are null where the pupil's consent withholds the name.
  */
 export interface FLTorschuetze {
   first_name: string | null;
@@ -5542,10 +5543,9 @@ export interface FLTorschuetze {
 }
 
 /**
- * Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.
+ * Every scorer of one season by goals, counted from reports that read adopted, an own goal and a goal naming nobody counting for no one.
  *
- * Pupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads
- * adopted, as the match's page shows it.
+ * Pupils level on goals share a `platz`, the named ahead of the nameless.
  */
 export interface FLTorschuetzenResponse {
   torschuetzen: FLTorschuetze[];

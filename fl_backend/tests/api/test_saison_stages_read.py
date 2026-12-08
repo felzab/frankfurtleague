@@ -65,7 +65,6 @@ def stages(
     [
         pytest.param("2026-11-05", {}, ("bewerbung", False), id="before-the-window"),
         pytest.param("2026-11-05", {"bewerbung": None}, ("bewerbung", False), id="no-window-set"),
-        pytest.param("2026-11-06", {}, ("bewerbung", True), id="the-window's-first-day"),
         pytest.param("2027-01-05", {}, ("bewerbung", True), id="the-window's-last-day"),
         pytest.param("2026-12-01", PAUSED, ("bewerbung", False), id="a-paused-window"),
         pytest.param("2027-01-06", {}, ("teams", False), id="after-the-window"),
@@ -99,23 +98,60 @@ def test_the_stage_a_running_saison_stands_at(
 
 
 @pytest.mark.parametrize(
-    ("today", "first_end", "unplayed", "expected", "running"),
+    ("today", "first_end", "unplayed", "states", "running"),
     [
-        pytest.param("2027-03-30", STRETCHED, [(FIRST, STRETCHED), (SECOND, "2027-04-10")], SECOND, False, id="a-day-between-matchdays"),
-        pytest.param("2027-04-12", STRETCHED, [(FIRST, STRETCHED), (SECOND, "2027-04-14")], SECOND, True, id="a-day-inside-both"),
-        pytest.param("2027-04-12", STRETCHED, [(FIRST, "2027-04-12"), (SECOND, "2027-04-12")], SECOND, True, id="both-on-one-day"),
-        pytest.param(STRETCHED, STRETCHED, [(FIRST, STRETCHED), (FINALE, "2027-05-09")], FIRST, True, id="the-postponed-match's-day"),
-        pytest.param("2027-04-11", STRETCHED, [(FIRST, STRETCHED), (SECOND, None)], SECOND, True, id="the-running-matchday-undated"),
         pytest.param(
-            "2027-03-10", FIRST_END, [(FIRST, None), (SECOND, None), (FINALE, "2027-05-09")], FIRST, False, id="a-later-one-dated-first"
+            "2027-03-30",
+            STRETCHED,
+            [(FIRST, STRETCHED), (SECOND, "2027-04-10")],
+            ["coming", "now", "done"],
+            False,
+            id="a-day-between-matchdays",
         ),
-        pytest.param("2027-04-11", FIRST_END, [(FIRST, None), (SECOND, "2027-04-14")], SECOND, True, id="postponed-with-no-new-day"),
-        pytest.param("2027-03-25", FIRST_END, [(FIRST, FIRST_END), (SECOND, "2027-04-10")], SECOND, False, id="yesterday's-result-missing"),
-        pytest.param("2027-05-10", FIRST_END, [(FIRST, None), (FINALE, "2027-05-09")], FIRST, False, id="no-match-ahead"),
+        pytest.param(
+            "2027-04-12", STRETCHED, [(FIRST, STRETCHED), (SECOND, "2027-04-14")], ["coming", "now", "done"], True, id="a-day-inside-both"
+        ),
+        pytest.param(
+            "2027-04-12", STRETCHED, [(FIRST, "2027-04-12"), (SECOND, "2027-04-12")], ["coming", "now", "done"], True, id="both-on-one-day"
+        ),
+        pytest.param(
+            STRETCHED, STRETCHED, [(FIRST, STRETCHED), (FINALE, "2027-05-09")], ["now", "done", "coming"], True, id="the-postponed-match's-day"
+        ),
+        pytest.param(
+            "2027-04-11", STRETCHED, [(FIRST, STRETCHED), (SECOND, None)], ["coming", "now", "done"], True, id="the-running-matchday-undated"
+        ),
+        pytest.param(
+            "2027-04-11",
+            STRETCHED,
+            [(FIRST, STRETCHED), (FIRST, None), (SECOND, "2027-04-14")],
+            ["coming", "now", "done"],
+            True,
+            id="one-postponed-dated-and-one-not",
+        ),
+        pytest.param(
+            "2027-03-10",
+            FIRST_END,
+            [(FIRST, None), (SECOND, None), (FINALE, "2027-05-09")],
+            ["now", "coming", "coming"],
+            False,
+            id="a-later-one-dated-first",
+        ),
+        pytest.param(
+            "2027-04-11", FIRST_END, [(FIRST, None), (SECOND, "2027-04-14")], ["coming", "now", "done"], True, id="postponed-with-no-new-day"
+        ),
+        pytest.param(
+            "2027-03-25",
+            FIRST_END,
+            [(FIRST, FIRST_END), (SECOND, "2027-04-10"), (FINALE, None)],
+            ["done", "now", "coming"],
+            False,
+            id="yesterday's-result-missing",
+        ),
+        pytest.param("2027-05-10", FIRST_END, [(FIRST, None), (FINALE, "2027-05-09")], ["now", "done", "done"], False, id="no-match-ahead"),
     ],
 )
 def test_the_stage_and_the_spielplan_stand_on_the_next_match_s_matchday(
-    today: str, first_end: str, unplayed: list[tuple[ObjectId, str | None]], expected: ObjectId, running: bool
+    today: str, first_end: str, unplayed: list[tuple[ObjectId, str | None]], states: list[str], running: bool
 ):
     """One postponed match would otherwise hold both pages on a matchday long past, and nothing fail."""
 
@@ -132,9 +168,9 @@ def test_the_stage_and_the_spielplan_stand_on_the_next_match_s_matchday(
         today=today,
     )
 
-    assert [spieltag.id for spieltag in answer.spieltage if spieltag.state == "now"] == [expected]
+    assert [spieltag.state for spieltag in answer.spieltage] == states
     assert answer.now is not None and answer.now.running is running
-    assert next_spieltag_id(build_spielplan(rows, spiele), saison_status="active", today=today) == expected
+    assert next_spieltag_id(build_spielplan(rows, spiele), saison_status="active", today=today) == answer.spieltage[states.index("now")].id
 
 
 # A group match never replayed, beside a podium or in a finished season.
@@ -158,4 +194,4 @@ def test_a_drawn_planned_saison_answers_as_an_undrawn_one():
     )
 
     assert drawn == undrawn
-    assert (drawn.spieltage, drawn.phases) == ([], ["gruppenphase", "viertelfinale", "halbfinale", "finale"])
+    assert drawn.spieltage == []

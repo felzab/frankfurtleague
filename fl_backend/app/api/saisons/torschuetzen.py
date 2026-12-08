@@ -17,10 +17,9 @@ from app.shared.schemas.responses import BaseReadModel
 
 
 class FLTorschuetze(BaseReadModel):
-    """One pupil's goals of a season, under the club their squad row of it names.
+    """One pupil's goals of a season, under the club their squad row of it names, the surname an initial.
 
-    The surname is an initial. Both names, the number and the position are null where the pupil's consent withholds the
-    name.
+    Both names, the number and the position are null where the pupil's consent withholds the name.
     """
 
     # No record id: it would tie together every row of a pupil whose name is withheld.
@@ -32,17 +31,16 @@ class FLTorschuetze(BaseReadModel):
     nummer: str | None
     position: FLSpielerPosition | None
     team_id: CustomObjectId
-    # Both as the club plays the season under.
+    # The name and the shorthand the club plays the season under.
     team_name: str
     team_shorthand: str
     tore: int = Field(ge=1)
 
 
 class FLTorschuetzenResponse(BaseReadModel):
-    """Every scorer of one season by goals, an own goal and a goal naming nobody counting for no one.
+    """Every scorer of one season by goals, counted from reports that read adopted, an own goal and a goal naming nobody counting for no one.
 
-    Pupils level on goals share a `platz`, the named ahead of the nameless. A goal counts while its match's report reads
-    adopted, as the match's page shows it.
+    Pupils level on goals share a `platz`, the named ahead of the nameless.
     """
 
     torschuetzen: list[FLTorschuetze]
@@ -61,7 +59,7 @@ def count_tore(berichte: Iterable[Mapping[str, Any]]) -> Counter[ObjectId]:
     return tore
 
 
-def build_scorers_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectId]) -> list[Mapping[str, Any]]:
+def build_torschuetzen_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectId]) -> list[Mapping[str, Any]]:
     """These pupils' squad rows of the season by the name served, a retired row among them, run on `saison_spieler`."""
 
     return [
@@ -105,7 +103,7 @@ def build_scorers_pipeline(*, saison_id: str, spieler_ids: Sequence[ObjectId]) -
 
 
 def rank_torschuetzen(tore: Mapping[ObjectId, int], kader_rows: Iterable[Mapping[str, Any]]) -> list[FLTorschuetze]:
-    """`build_scorers_pipeline`'s rows ranked by their goals, their order kept among the named and among the nameless of one place."""
+    """`build_torschuetzen_pipeline`'s rows ranked by their goals, their order kept among the named and among the nameless of one place."""
 
     ranked = sorted(kader_rows, key=lambda row: (-tore[row["spieler_id"]], row["first_name"] is None))
     counts = [tore[row["spieler_id"]] for row in ranked]
