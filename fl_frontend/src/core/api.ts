@@ -129,11 +129,8 @@ async function dispatchRequest<T>(sent: SentRequest, send: () => Promise<T>): Pr
   }
 }
 
-/**
- * One call to the backend, answering its success body as the type the caller names: typed, never parsed, as the
- * generated types describe the backend's own answer.
- */
-export async function sendToBackend<T>(endpoint: string, options: FetchOptions): Promise<T> {
+/** The one call to the backend both exports below send, its answer's body unread. */
+async function callBackend(endpoint: string, options: FetchOptions) {
   // Unseeded outside a request scope, a `"use cache"` fill or the sign-in library's route handler, where minting is safe
   // since the id reaches the header and the errors, never the returned value.
   const traceId = getRequestTraceId() ?? mintTraceId();
@@ -175,8 +172,8 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   }
 
   const sent = sentRequestOf(customOptions.method, readOnly);
-  // Bounds the body read too: `fetch` resolves on headers, and a stalled backend would otherwise hang the render on
-  // `res.json()`.
+  // Bounds the body read too: `fetch` resolves on headers, and a stalled backend would otherwise hang the caller on
+  // the body.
   const signal = boundCall(pass ? PASS_FETCH_TIMEOUT_MS : FETCH_TIMEOUT_MS);
 
   const asNetworkError = (error: unknown) =>
@@ -203,13 +200,29 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
       throw asNetworkError(error);
     }
     // Thrown inside the dispatch, which takes a write the backend refused back from those that may stand.
-    if (!answered.ok) throw await refusalOf({ res: answered, traceId });
+    // A 304 answers only a call that sent `If-None-Match`, as its success.
+    if (!answered.ok && answered.status !== 304) throw await refusalOf({ res: answered, traceId });
     return answered;
   });
 
   // A landed write may have owed a mail in its own transaction, so the Postausgang drains behind the response, save in a
   // background pass, which drains its own.
   if (mayHaveWritten(sent) && !inBackground()) drainSoon();
+
+  return { res, asNetworkError };
+}
+
+/** One read whose answer is no JSON, such as a picture: the backend's own `Response`, a success or a 304. */
+export async function readFromBackend(endpoint: string, options: Pick<FetchOptions, "authType" | "headers">): Promise<Response> {
+  return (await callBackend(endpoint, options)).res;
+}
+
+/**
+ * One call to the backend, answering its success body as the type the caller names: typed, never parsed, as the
+ * generated types describe the backend's own answer.
+ */
+export async function sendToBackend<T>(endpoint: string, options: FetchOptions): Promise<T> {
+  const { res, asNetworkError } = await callBackend(endpoint, options);
   if (res.status === 204 || res.headers.get("content-length") === "0") return null as T;
 
   try {

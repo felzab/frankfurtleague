@@ -598,6 +598,12 @@ deliberately off.
   `/_next/static/` need no rule: Next names each by its content and sends it
   `public, max-age=31536000, immutable`. The check is the zone's list of cache rules, which holds
   none matching a page's path.
+- **No cache rule caches a picture**, so a removed one is gone at its next view. `/photos/<id>`
+  (`fl_frontend/src/app/photos/[id]/route.ts`) answers a public picture `private, no-cache` with an
+  ETag: the browser keeps its copy and asks before each use, and the backend answers `304` while the
+  picture is still shown. The views `?view=own` and `?view=admin`, which serve a hidden picture too,
+  and every `404` answer `no-store`. The check is the same list, which holds none matching
+  `/photos/`.
 - **A Turnstile widget serves the bot check**, in Managed mode, on the hostname `frankfurtleague.de`
   alone, `www` redirecting before any form renders, with pre-clearance off. Its site key is the
   server's `TURNSTILE_SITE_KEY` and its secret `./secrets/turnstile_secret_key` (§1.2); that the
