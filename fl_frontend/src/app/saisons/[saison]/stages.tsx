@@ -4,7 +4,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
 import { sonderereignisChipOf, spielRowOf, whenOf } from "@/features/spiele/blocks";
-import { byAnpfiff } from "@/features/spieltage/spieltagLabel";
+import { byAnpfiff, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { austrittChip } from "@/features/teams/team";
 import { CardActRow } from "@/kit/Card";
 import { TAB_PARAM } from "@/kit/filterValue";
@@ -153,12 +153,10 @@ function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], s
   }
 
   const card = spieltagBody(spieltag, title, saison) ?? emptyCard(saison, COPY.page.spiele);
-  // The Spielplan's tabs name a matchday by its phase and its position.
-  const tab = `${spieltag.saison_phase}-${String(spieltag.position)}`;
   return {
     ...card,
     links: [
-      { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${tab}`, label: COPY.page.spielplan },
+      { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${spieltagTab(spieltag)}`, label: COPY.page.spielplan },
       spieltag.saison_phase === "gruppenphase" ? tabelle : kORunde,
     ],
   };

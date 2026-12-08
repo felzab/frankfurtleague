@@ -4,7 +4,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
 import { spielRowOf } from "@/features/spiele/blocks";
-import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
+import { byAnpfiff, spieltagNamer, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
 import { ListPage } from "@/kit/ListPage";
@@ -48,9 +48,6 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
   const spieltage = spielplan?.spieltage ?? [];
   const nameOf = spieltagNamer(spieltage);
-  // The address names a matchday by its stored phase and position, unique together in a season, so it reads
-  // without a database id.
-  const keyOf = (spieltag: (typeof spieltage)[number]) => `${spieltag.saison_phase}-${String(spieltag.position)}`;
   const opening = spieltage.find((spieltag) => spieltag.id === spielplan?.current_spieltag_id);
   return {
     tabs:
@@ -58,9 +55,9 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
         ? null
         : {
             label: COPY.spielplan.spieltage,
-            selectedKey: chosenTab(await searchParams, spieltage.map(keyOf), keyOf(opening)),
+            selectedKey: chosenTab(await searchParams, spieltage.map(spieltagTab), spieltagTab(opening)),
             tabs: spieltage.map((spieltag) => ({
-              id: keyOf(spieltag),
+              id: spieltagTab(spieltag),
               label: nameOf(spieltag),
               panel: (
                 <SpielList
