@@ -14,7 +14,7 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 | Section                                                                                              | Answers                                                    |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | [1. Responsibility and the request route](#1-responsibility-and-the-request-route)                   | Art. 30(1)(a): who the controller is, where a request goes |
-| [2. Consent comes from the person, from 16 or 18](#2-consent-comes-from-the-person-from-16-or-18)    | The bases, the ages, and who answers for whom              |
+| [2. Consent comes from the person, from 16](#2-consent-comes-from-the-person-from-16)                | The bases, the ages, and who answers for whom              |
 | [3. The processing activities](#3-the-processing-activities)                                         | Art. 30(1)(b) to (d): each activity, its people and data   |
 | [4. What is published, and on what basis](#4-what-is-published-and-on-what-basis)                    | What a visitor reads about a person, and why               |
 | [5. Erasure reaches everyone who asks](#5-erasure-reaches-everyone-who-asks)                         | What an erasure reaches, and what outlives it              |
@@ -36,7 +36,7 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure that answers one.
 
-## 2. Consent comes from the person, from 16 or 18
+## 2. Consent comes from the person, from 16
 
 - **Taking part rests on legitimate interest, Art. 6(1)(f), for every participant whatever their
   age; publication rests on consent, Art. 6(1)(a).** The interest is running the competition. A
@@ -73,8 +73,13 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   contact person's date reaches the database only through their own confirmation. Each confirmation
   judges the typed birthdate against its role's floor before anything is written, a contact person's
   against the floor of their seat.
-- **A media consent is taken only from 18.** The switch shows only from that age, and each
-  confirmation refuses a `true` from anyone younger.
+- **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
+  name's, the media and the WhatsApp consent are each given alone from 16.
+- **Two consents cover what the league publishes of a pupil, the name's and the media one**, each
+  for this site and the league's Instagram account. A referee's name consent covers the fixture list
+  alone, and a contact person gives the media one alone. A pupil's name was asked for the site alone
+  under the label `2026-11-name-kader-1`. A yes under it stays good for the site and covers nothing
+  on Instagram, and a press names `2026-12-name-kader-2`, whose question names both.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended. The action log holds no act from before 2026-10-28
   08:25 (Europe/Berlin). Each label names one wording of its consent, frozen with its words. Only
@@ -143,7 +148,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, who decide an admission; the booked referee, who
     reads both squads for their fixture's report while the fixture takes one and its season runs;
-    the public, as section 4 says.
+    the public, as section 4 says; Meta, of the name and the media on Instagram (section 7).
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name on a fixture and
     media on consent.
@@ -221,9 +226,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     `SECURITY.md` names first, with its reporter's GitHub account, read by those who maintain the
     repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
-    members of each WhatsApp group a person is in; every holder in effect, by mail, of a person's
-    own withdrawal of WhatsApp or the media consent, or own erasure ending either, naming the person
-    and, for a seat's withdrawal, its club and season.
+    members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
+    ending the WhatsApp, the media or a pupil's name consent, by their own withdrawal, own erasure
+    or a new registration's answer at its admission, naming the person and, for a seat's withdrawal,
+    its club and season.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -243,7 +249,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       member's and a stranger's alike, and lives as long as the code.
   - Recipients: Hetzner and Cloudflare (section 7).
 - **Media and the organisers' names.**
-  - Purpose and basis: showing the league; consent, from 18 for media.
+  - Purpose and basis: showing the league; consent.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
     - the organisers' first names. Each organiser is a member of the association and agreed by word,
@@ -257,14 +263,17 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 
 - **A club's street address is public, and the application form and the acceptance screen say so.**
   **Datenschutzexperte consulted.**
-- **A pupil's name is published only on their own consent, given alone from 16.** Every public read
-  of a pupil decides by one predicate. It asks that the consent record be present, its `scope`
-  `kader_public` and its `confirmed_at` stamped. Every other row is a nameless slot, „anonym“,
-  served after the named rows. It carries no number, no position and no record id, which would say
-  whose it is or link its seasons. The gate fails closed. A squad's Kapitän and Co-Kapitän carry a
-  mark after their name on the public squad and in a match's line-ups, and a nameless slot carries
-  none. The mark is served only where the name is, so it publishes nothing about a pupil whose name
-  is withheld.
+- **A pupil's name is published only on their own consent, given alone from 16**, on this site and
+  the league's Instagram account. Every public read of a pupil decides by one predicate. It asks
+  that the consent record be present, its `scope` `kader_public` and its `confirmed_at` stamped.
+  Every other row is a nameless slot, „anonym“, served after the named rows. It carries no number,
+  no position and no record id, which would say whose it is or link its seasons. The gate fails
+  closed. A squad's Kapitän and Co-Kapitän carry a mark after their name on the public squad and in
+  a match's line-ups, and a nameless slot carries none. The mark is served only where the name is,
+  so it publishes nothing about a pupil whose name is withheld.
+- **A squad post on Instagram names whom the squad page names**, for seasons from 2027, whose pupils
+  were asked for both places. A post showing a face beside a name needs both of that person's
+  consents. No code reaches Instagram, so a withdrawn name goes from there by an organiser's hand.
 - **A referee's name stands on a fixture only on their own consent, and only once they agreed to the
   booking**, through the same predicate. No fixture carries the referee's record id.
 - **A match's page publishes the clubs' line-ups and, on an adopted report, each goal's and card's
@@ -280,9 +289,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   out of the squad since stays listed. Every pupil passes the squad's rule above. One whose name is
   withheld is ranked by their goals like every other, as a nameless slot showing its place, the club
   and the count alone, after the named pupils level with them.
-- **A photograph, a video or an interview needs its own consent, from 18**, published on this site
-  and the league's Instagram account. A withdrawal takes it down from both, which the notice
-  promises. No code publishes media, so the takedown is the organisers' step by hand.
+- **A photograph, a video or an interview needs its person's media consent, given alone from 16**,
+  published on this site and the league's Instagram account. A withdrawal takes it down from both,
+  which the notice promises. No code publishes media, so the takedown is the organisers' step by
+  hand.
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
@@ -340,15 +350,16 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     erasure does not reach (section 7);
   - the access notices already delivered to other holders' private mailboxes, each naming the
     address it concerns, beyond reach as section 7 says;
-  - the holders' notices of the person's own withdrawals and of an own erasure, naming the person,
-    their facts until sent and the delivered copies beyond reach as section 7 says;
+  - the holders' notices of each consent the person ended (section 3), naming the person, their
+    facts until sent and the delivered copies beyond reach as section 7 says;
   - half of their fee in the request and reminder mails to the two teams' contact people, naming
     nobody: in one still owed until it is sent or given up, and in the delivered copies, beyond
     reach;
   - their name and number in each group of the league's WhatsApp community, until an organiser
     removes them (section 7);
-  - the photos, videos and interviews of them published on this site and the league's Instagram
-    account, until an organiser takes them down, and whatever Meta keeps of them (section 7);
+  - their name on the league's Instagram account, and the photos, videos and interviews of them
+    published there and on this site, until an organiser takes them down, and whatever Meta keeps of
+    them (section 7);
   - each request's record at the edge: the server journal's access lines for its age limit (section
     6), and Cloudflare's own record for its period (section 7);
   - the privacy lines, which name a record's id and a seat's confirmation day and no address or
@@ -567,9 +578,9 @@ each was last read.
     (<https://cloud.google.com/terms/alternative-transfer-solution>, last modified 2026-09-29, read
     2026-11-12).
 - **Private mailboxes.**
-  - What reaches them: every access notice to a holder, and every notice of a person's own
-    withdrawal or own erasure, at the address the grant holds. Every message to a league address
-    too, where the member of the association it is passed on to reads it in one.
+  - What reaches them: every access notice to a holder, and every notice of a consent a person ended
+    (section 3), at the address the grant holds. Every message to a league address too, where the
+    member of the association it is passed on to reads it in one.
   - Agreement: **none**, and no safeguard for a transfer outside an adequacy decision: a gap
     accepted and disclosed (2026-10-25).
   - Where: not committed; Proton (Switzerland) and Gmail on 2026-10-25.
@@ -589,9 +600,10 @@ each was last read.
   - Where: Ireland, onward to the United States on the Framework (its policy effective 2026-12-02,
     read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**
-  - What reaches it: what the league publishes there, each on its person's consent from 18, and
-    every message a person sends the league on Instagram or Threads, with the account it comes from.
-    The league deletes a message there once its matter is closed
+  - What reaches it: a pupil's name and the photos, videos and interviews the league publishes
+    there, each on its person's consent, and every message a person sends the league on Instagram or
+    Threads, with the account it comes from. The league deletes a message there once its matter is
+    closed
     ([`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)),
     and the account and the profile when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).

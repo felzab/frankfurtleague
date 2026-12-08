@@ -47,7 +47,6 @@ ACTIVE_SAISON = "2026"
 
 # Stored folded, as every pupil row stores its address.
 IDENTIFIER = "ortrud.zwiebelmayer@schule.example.org"
-YOUNG = "jonas.jungspund@schule.example.org"
 BYSTANDER = "baldur.krautzberger@example.com"
 NOBODY = "niemand@schule.example.org"
 # The administrator saving the Spieler editor.
@@ -58,7 +57,6 @@ EDITOR = "admin@frankfurtleague.de"
 TEAM_A_OID = ObjectId("6890a1b2c3d4e5f607840002")
 TEAM_B_OID = ObjectId("6890a1b2c3d4e5f607840001")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607840011")
-YOUNG_OID = ObjectId("6890a1b2c3d4e5f607840013")
 BYSTANDER_OID = ObjectId("6890a1b2c3d4e5f607840019")
 
 # The name each season row was entered under, apart from the club's current one, so serving the
@@ -89,8 +87,6 @@ EARLIER_EVIDENCE = {
     "scope": {"at": "2026-09-20T17:30:00+00:00", "text_version": SPIELER_TEXT_VERSIONS["scope"]},
     "media": {"at": "2026-09-02T08:00:00+00:00", "text_version": SPIELER_TEXT_VERSIONS["media"]},
 }
-# Seventeen on `NOW`, eighteen a day later: the floor is judged on the day, not the year.
-SEVENTEEN_BIRTHDATE = "2008-10-04"
 
 
 # The instant each seeded record's own confirmation was pressed.
@@ -99,10 +95,6 @@ CONFIRMED_AT = "2026-09-02T08:00:00+00:00"
 
 def _einwilligung(**fields: Any) -> dict[str, Any]:
     return own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2026-09-02", at=CONFIRMED_AT, **fields)
-
-
-# What a page serves for a record seeded granting media, which the retired and the young pupil's are or become.
-MEDIA_GRANTED_STATE = evidence_state_of(blocks=[_einwilligung(media=True)])
 
 
 # What a page served that record echoes.
@@ -151,7 +143,6 @@ async def _seed(database: AsyncDatabase) -> None:
     await database[Collection.SPIELER].insert_many(
         [
             pupil(PUPIL_OID, "Ortrud", "Zwiebelmayer", IDENTIFIER),
-            pupil(YOUNG_OID, "Jonas", "Jungspund", YOUNG, birth_date=SEVENTEEN_BIRTHDATE),
             pupil(BYSTANDER_OID, "Baldur", "Krautzberger", BYSTANDER),
         ]
     )
@@ -322,27 +313,6 @@ class TestAnEditorReadBeforeThePress:
 
         assert (pressed.status_code, saved.status_code) == (204, 200), (pressed.text, saved.text)
         assert (stored["first_name"], stored["einwilligung"]["scope"]) == ("Ortrun", "internal")
-
-
-@pytest.mark.db
-class TestTheMediaAge:
-    async def test_a_media_einwilligung_below_the_floor_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        async with served(mongo_replica_set_url) as (http, database):
-            response, before, after, _ = await _press(http, database, YOUNG, _payload(media=True))
-
-        assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
-        assert after == before
-
-    async def test_a_stored_media_einwilligung_resent_unchanged_lets_the_scope_move(self, mongo_replica_set_url: str):
-        """A record stamped while the switch was offered from sixteen: judging the unchanged answer would lock the other switch."""
-
-        async with served(mongo_replica_set_url) as (http, database):
-            # Granted under the earlier label.
-            await database[Collection.SPIELER].update_one({"_id": YOUNG_OID}, {"$set": {"einwilligung.media": True}})
-            response, _, after, _ = await _press(http, database, YOUNG, _payload(scope="internal", media=True, state=MEDIA_GRANTED_STATE))
-
-        assert response.status_code == 204, response.text
-        assert (after[YOUNG_OID]["einwilligung"]["scope"], after[YOUNG_OID]["einwilligung"]["media"]) == ("internal", True)
 
 
 @pytest.mark.db

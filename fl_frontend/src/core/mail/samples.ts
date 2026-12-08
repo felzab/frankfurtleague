@@ -354,6 +354,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["administration"],
     cases: [
       { ...TO_HOLDER, key: "withdrawn", data: WITHDRAWAL },
+      { ...TO_HOLDER, key: "withdrawn_pupil", data: { ...WITHDRAWAL, seat: null, withdrawn: ["name", "media"] } },
       { ...TO_HOLDER, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },

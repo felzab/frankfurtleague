@@ -605,18 +605,19 @@ empties an unconfirmed one past its own day.
 
 **A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
-the mail withdraws, and press „Eintragen“: „Namensnennung“ for the name a pupil's, a
-referee's or a registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent,
-and „Fotos und Videos“ for the media consent on every record. A mail withdrawing its consent without
-naming one ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp
-and take them out of the WhatsApp groups
+the mail withdraws, and press „Eintragen“: „Namensnennung“ for the name a pupil's, a referee's or a
+registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent, and „Fotos und
+Videos“ for the media consent on every record. A mail withdrawing its consent without naming one
+ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp and take
+them out of the WhatsApp groups
 ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
 record the address holds, and where the page's question says that nothing of it is granted, tell the
 person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
 
 **A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator is acted on as this entry is**,
-with no entry made: it tells of a person's own withdrawal on „Deine Einträge“ or own erasure on
-Konto, and says what to remove.
+with no entry made: it tells of a person's own withdrawal on „Deine Einträge“, of their own erasure
+on Konto, or of a team admitting a registration that answers no to a consent they gave before, and
+says what to remove.
 
 **„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
 „Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
@@ -628,10 +629,15 @@ Konto, and says what to remove.
 - **A mail withdrawing on one record alone**, one season's seat say, is pointed to „Deine Einträge“,
   which withdraws record by record: the page withdraws on every record the address holds.
 - **A withdrawn name** leaves the public squad page and the fixture list at the next read; check the
-  squad page before you answer. An admission carries a registration's withdrawal onto the pupil.
+  squad page before you answer. Take a pupil's name off the league's Instagram by hand. An admission
+  carries a registration's withdrawal onto the pupil.
 - **A withdrawn media consent** stops what is published from then on; take down by hand any photo,
   video or interview of the person already on the website or the league's Instagram, as the privacy
   notice promises.
+
+**A squad post on Instagram names whom the squad page names, for seasons from 2027 alone**, since
+the pupils of earlier seasons were asked for the website alone. A post showing a face beside a name
+needs both of that person's consents, the name's and the one to „Fotos und Videos“.
 
 **Taking a contact person off their seat is an erasure, unless the seat's own link still takes their
 Widerspruch.** On an application, which of the three cases below you are in is decided by that
@@ -669,7 +675,7 @@ person's to choose:
   address their record holds. **Never edit a consent block by hand**, in the console or anywhere
   else: a choice the person did not make is not their consent. The write that withholds the name
   drops the cached squad list, and the next read serves the row as a nameless slot; check the public
-  squad page before you answer.
+  squad page and take the name off the league's Instagram before you answer.
 
 Tell them that the first cannot be undone, and that the second is theirs to change back on „Deine
 Einträge“.
@@ -702,8 +708,8 @@ account left standing. **Type the request's date and channel into the required �
 Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's row on `/admin/log`,
 which outlives the person and is matched to the request by it later. **Then stop writing to the
 person on WhatsApp, delete the league's chats with them, take them out of the WhatsApp groups**
-([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down any photo,
-video or interview of them** on the website or the league's Instagram.
+([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take down their name on
+the league's Instagram and any photo, video or interview of them** there or on the website.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the

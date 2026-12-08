@@ -14,7 +14,6 @@ from app.api.bewerbungen.schemas import FLBewerbungKontaktSeatPayload
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
@@ -221,9 +220,9 @@ class TestWhatAConfirmationWrites:
 
 
 class TestTheMediaEinwilligung:
-    """A seat's own media consent, asked on its confirmation page as on a pupil's and a referee's (`media_age`)."""
+    """A seat's own media consent, asked on its confirmation page as on a pupil's and a referee's."""
 
-    async def test_a_confirmation_giving_media_from_a_person_of_age_stores_it_on_the_seat_with_its_evidence(self, mongo_replica_set_url: str):
+    async def test_a_confirmation_giving_media_stores_it_on_the_seat_with_its_evidence(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await answer(database, client, RAW["trainer"], media=True)
             document = await stored(database)
@@ -232,17 +231,6 @@ class TestTheMediaEinwilligung:
 
         assert einwilligung["media"] is True
         assert einwilligung["evidence"]["media"] == {"at": "2026-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSIONS["media"]}
-
-    async def test_a_trainer_below_the_media_age_giving_media_is_refused_and_spends_nothing(self, mongo_replica_set_url: str):
-        """Seventeen clears the Trainer's own floor and not the media one, so the age refusal stays silent and this one speaks."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            with pytest.raises(APIError) as refused:
-                await answer(database, client, RAW["trainer"], birth_date=A_SEVENTEEN_YEAR_OLDS_BIRTHDATE, media=True)
-            refusal, document = refused.value, await stored(database)
-
-        assert (refusal.error_code, refusal.status_code) == (Code.MEDIA_AGE, 422)
-        assert document == bewerbung_document()
 
 
 class TestTheDaysTheViewNames:

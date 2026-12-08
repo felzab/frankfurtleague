@@ -45,6 +45,19 @@ export const EINWILLIGUNG_WORDINGS = {
       ".",
     ],
   },
+  "2026-12-name-kader-2": {
+    question: "Was darf von deinem Namen auf der Website und auf Instagram stehen?",
+    options: {
+      kader_public: "Vorname und Anfangsbuchstabe des Nachnamens",
+      internal: "Kein Name",
+    },
+    line: [
+      "Ohne Namen steht dort „anonym“. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de ändern. Mehr unter ",
+      { href: PRIVACY_NOTICE, label: "Datenschutz" },
+      ".",
+    ],
+  },
+  // No page shows it: a pupil's stored yes under it stays good for the website.
   "2026-11-name-kader-1": {
     question: "Was darf von deinem Namen auf der Website stehen?",
     options: {
@@ -69,14 +82,13 @@ export const EINWILLIGUNG_WORDINGS = {
       ".",
     ],
   },
-  // A rewording takes a new label, dated the month it goes live, in the old one's place, since its deploy clears every
-  // record citing the old one.
+  // A rewording takes a new label, dated the month it goes live, and the old one goes only once no stored record cites it.
 } as const satisfies Readonly<Record<FLEinwilligungTextVersion, SwitchWording | ScopeWording>>;
 
 // Each choice's current label, the one the backend's request schema admits, so a press from a page drawn before a
 // rewording is answered as a stale page, and a label moved there alone fails the type check here.
 export const SEAT_TEXT_VERSIONS = { scope: "2026-12-whatsapp-2", media: "2026-11-media-1" } as const satisfies FLSeatTextVersions;
-export const SPIELER_TEXT_VERSIONS = { scope: "2026-11-name-kader-1", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
+export const SPIELER_TEXT_VERSIONS = { scope: "2026-12-name-kader-2", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
 export const SCHIEDSRICHTER_TEXT_VERSIONS = {
   scope: "2026-11-name-spielplan-1",
   media: "2026-11-media-1",

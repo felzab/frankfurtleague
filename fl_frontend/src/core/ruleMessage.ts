@@ -94,8 +94,6 @@ const PATTERNED = {
   state_nichtantreten_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
-  // A media consent given below its floor, the phrase its switch shows while closed.
-  media_age: ({ min }) => (typeof min === "number" ? COPY.shared.mediaFrom(min) : undefined),
   aufstellung_nominee_without_shortage: atMost,
   // A season's rules held to what the season already holds, each bound read by the server from the season as it stands.
   rules_qualifiers_above_gruppe: atMost,

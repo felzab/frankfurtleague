@@ -578,15 +578,15 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * Every holder's word that a person withdrew, on their own account page, a consent a holder carries out by hand, or
-     * erased their account holding one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“
-     * ticks it; a seat's names its club and season.
+     * Every holder's word that a person ended a consent a holder carries out by hand, or erased their account holding
+     * one. The lead opens on the name, set semibold, and names each consent as „Widerrufe“ ticks it; a seat's names its
+     * club and season.
      */
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
-        const consents = formatList(withdrawn.map((choice) => `zu ${ADMIN_COPY.withdrawal.choice[choice]}`));
+        const consents = formatList(withdrawn.map((choice) => `${choice === "name" ? "zur" : "zu"} ${ADMIN_COPY.withdrawal.choice[choice]}`));
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
 
         return [
@@ -596,6 +596,7 @@ export const SERVER_COPY = catalogue({
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
+        name: "Entferne den Namen der Person vom Instagram-Kanal der Liga.",
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne Fotos, Videos und Interviews der Person von der Website und vom Instagram-Kanal der Liga.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
@@ -960,7 +961,7 @@ export const SERVER_COPY = catalogue({
       publishedName: {
         question: "Steht mein Name auf der Website?",
         answer:
-          "Wenn du bei deiner Registrierung eingewilligt hast, stehen dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Website. Sonst steht dort „anonym“.",
+          "Wenn du bei deiner Registrierung eingewilligt hast, stehen dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Website und auf Instagram. Sonst steht dort „anonym“.",
       },
       media: {
         question: "Gibt es Fotos von mir?",
@@ -1229,12 +1230,12 @@ export const SERVER_COPY = catalogue({
         heading: "Was wir veröffentlichen",
         record:
           "Auf der Website stehen Name, Kürzel, Schule und Anschrift jedes Teams. Dazu kommen Spielpläne, Ergebnisse und Tabellen. Aufstellungen stehen dort, sobald ein Team sie einträgt, Tore und Karten, sobald der Spielbericht feststeht. Als freier Text stehen dort Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
-        names: `Bist oder warst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Deinen Namen zeigen wir nur mit deiner Einwilligung, sonst steht dort „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
+        names: `Bist oder warst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten, auf dem Instagram-Kanal der Liga und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Deinen Namen zeigen wir nur mit deiner Einwilligung, sonst steht dort „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
         // The names stand in the public source code and in every published frontend image too, whose earlier versions
         // keep a removed one.
         organisers: `Ebenfalls nur mit Einwilligung zeigen wir die Vornamen der Personen, die die Liga organisieren. Sie stehen auf der Startseite, unter „${COPY.page.about}“, im öffentlichen Quellcode der Website und in ihren veröffentlichten Programmpaketen. Widerruft jemand von ihnen, entfernen wir den Namen von der Website und aus dem aktuellen Quellcode. Frühere Versionen des Quellcodes und schon veröffentlichte Programmpakete behalten ihn.`,
-        media: (mediaAge: number) =>
-          `Ab ${boundBy(formatNumber(mediaAge), "Jahren")} zeigen wir, ebenfalls nur mit deiner Einwilligung, Fotos, Videos und Interviews, auf denen du zu erkennen bist, hier und auf dem Instagram-Kanal der Liga. Widerrufst du, entfernen wir Fotos, Videos und Interviews von dir von der Website und vom Instagram-Kanal der Liga.`,
+        media:
+          "Fotos, Videos und Interviews, auf denen du zu erkennen bist, zeigen wir ebenfalls nur mit deiner Einwilligung, hier und auf dem Instagram-Kanal der Liga. Das Foto aus deinem Konto zeigen wir auch neben deinem Namen. Widerrufst du, entfernen wir alles davon.",
         // The Stufe is a squad row's; no referee record holds one.
         never:
           "Nie veröffentlichen wir Kontaktdaten, Geburtsdaten, Registrierungen, Kontaktpersonen, Antworten zu Einwilligungen, die Stufe im Kader, Schule und Honorar einer Schiedsrichterin oder eines Schiedsrichters und die Bemerkungen eines Spielberichts.",
@@ -1248,10 +1249,10 @@ export const SERVER_COPY = catalogue({
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn in deinem Konto deine Einwilligung zu WhatsApp oder zu Fotos, Videos und Interviews endet, bei einem Widerruf für einen Sitz auch Team und Saison, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
+          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn eine deiner Einwilligungen endet, bei einem Widerruf für einen Sitz auch Team und Saison, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
           "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
-          "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
+          "Meta (Instagram, Threads), selbst verantwortlich: dein Name, Fotos, Videos und Interviews, soweit du es erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
         ],
         transfers:
@@ -1401,7 +1402,7 @@ export const SERVER_COPY = catalogue({
           "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
           "die Hälfte deines Honorars in E-Mails, die Kontaktpersonen schon erhalten haben;",
           "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
-          "Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
+          "dein Name auf Instagram und Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
           "freie Texte, die nicht unter deiner Adresse stehen;",
           `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
           `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,

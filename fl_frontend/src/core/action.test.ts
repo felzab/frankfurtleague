@@ -484,16 +484,6 @@ describe("a refusal naming several faults", () => {
       reason: stale,
     });
   });
-
-  // A media consent refused for an age under its floor, which the switch's own closed phrase words.
-  it("words a media consent refused for its age by the floor the fault carries", async () => {
-    expect(await save(["media"], "media_age", [at("media_age", ["media"], { min: 16 })])(SENT)).toStrictEqual({
-      ok: false,
-      errorCode: "media_age",
-      fieldErrors: { media: COPY.shared.mediaFrom(16) },
-      kinds: { media: "media_age" },
-    });
-  });
 });
 
 /* The harm: a lane's own check wording a box in words of its own, or answering on the status line what stands on a box,

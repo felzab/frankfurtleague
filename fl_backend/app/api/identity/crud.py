@@ -308,13 +308,13 @@ def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
 
 
 def ended_by_hand(subject: Subject) -> EndedByHand | None:
-    """WhatsApp and the media consent, where any record the erasure takes grants them; `None` where none does."""
+    """The consents a holder carries out by hand that any record the erasure takes grants; `None` where none does."""
 
     granting: list[tuple[str, str, list[FLWithdrawalNoticeChoice]]] = []
     for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
-            withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), on_a_seat=True)
+            withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
             granting.append((f"{collection}/{row['_id']}", name_of(person), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
     for collection, rows, fields in (
@@ -323,7 +323,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
         (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
     ):
         for row in rows:
-            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), on_a_seat=False)
+            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name" if collection == Collection.SPIELER else None)
             granting.append((f"{collection}/{row['_id']}", name_of(row, fields), withdrawn))
 
     held = [entry for entry in granting if entry[2]]

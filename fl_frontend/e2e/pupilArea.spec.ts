@@ -21,10 +21,7 @@ function pupilOf(team: string) {
   };
 }
 
-/**
- * The first of January seventeen years back: a full sixteen on every day of the year, which the confirmation's floor
- * asks, and short of the media consent's eighteen, so the form offers no media box.
- */
+/** The first of January seventeen years back: a full sixteen on every day of the year, which the confirmation's floor asks. */
 function birthDate(): string {
   return `0101${String(new Date().getFullYear() - 17)}`;
 }

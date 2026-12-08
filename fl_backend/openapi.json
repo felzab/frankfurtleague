@@ -104,7 +104,6 @@
           "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
-          "media_age",
           "giving_not_allowed",
           "eligibility_disqualified",
           "eligibility_team_not_in_saison",
@@ -788,10 +787,6 @@
           "kontakt": {
             "$ref": "#/components/schemas/FLKontakt"
           },
-          "media_offered": {
-            "title": "Media Offered",
-            "type": "boolean"
-          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -823,8 +818,7 @@
           "default_payment",
           "einwilligung",
           "evidence_state",
-          "givable",
-          "media_offered"
+          "givable"
         ],
         "title": "FLAccountSchiedsrichterEinwilligung",
         "type": "object"
@@ -841,10 +835,6 @@
           },
           "media": {
             "title": "Media",
-            "type": "boolean"
-          },
-          "media_offered": {
-            "title": "Media Offered",
             "type": "boolean"
           },
           "persons": {
@@ -889,7 +879,6 @@
           "scope",
           "media",
           "evidence_state",
-          "media_offered",
           "givable"
         ],
         "title": "FLAccountSeatEinwilligung",
@@ -966,10 +955,6 @@
             ],
             "title": "Last Name"
           },
-          "media_offered": {
-            "title": "Media Offered",
-            "type": "boolean"
-          },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spieler Id",
@@ -982,8 +967,7 @@
           "spieler_id",
           "birth_date",
           "einwilligung",
-          "evidence_state",
-          "media_offered"
+          "evidence_state"
         ],
         "title": "FLAccountSpielerEinwilligung",
         "type": "object"
@@ -4350,6 +4334,9 @@
             "$ref": "#/components/schemas/FLNameKaderTextVersion"
           },
           {
+            "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
+          },
+          {
             "$ref": "#/components/schemas/FLNameSpielplanTextVersion"
           },
           {
@@ -5854,15 +5841,15 @@
         "const": 1,
         "type": "integer"
       },
-      "FLMediaMinAgeYears": {
-        "const": 18,
-        "type": "integer"
-      },
       "FLMediaTextVersion": {
         "const": "2026-11-media-1",
         "type": "string"
       },
       "FLNameKaderTextVersion": {
+        "const": "2026-12-name-kader-2",
+        "type": "string"
+      },
+      "FLNameKaderWebsiteTextVersion": {
         "const": "2026-11-name-kader-1",
         "type": "string"
       },
@@ -16277,13 +16264,14 @@
       },
       "FLWithdrawalNoticeChoice": {
         "enum": [
+          "name",
           "whatsapp",
           "media"
         ],
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
-        "description": "Every holder's word that a person withdrew WhatsApp or the media consent, or erased their account, on their account page.",
+        "description": "Every holder's word that a person ended a consent a holder carries out by hand: the WhatsApp, the media or a pupil's name consent.",
         "properties": {
           "erased": {
             "title": "Erased",
@@ -16374,7 +16362,6 @@
           "eligibility_disqualified",
           "state_nichtantreten_without_two_sides",
           "state_ergebnis_on_a_non_event",
-          "media_age",
           "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
           "rules_unentschieden_outvalues_win",
@@ -19018,7 +19005,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and nobody is mailed.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased. Nobody is mailed, save every\nadministrator where the registration's answers end a consent the person gave before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {

@@ -50,7 +50,6 @@ from app.core.dependencies import (
     AddressChangeCollection,
     AddressChangeReadCollection,
     DBClient,
-    GermanDay,
     GermanyNow,
     GrantsCollection,
     OutboxCollection,
@@ -71,7 +70,6 @@ router = APIRouter(
 async def get_einwilligungen(
     identifier: PersonIdentifier,
     records: SubjectLookup,
-    today: GermanDay,
 ) -> FLAccountEinwilligungenResponse:
     """Every confirmed consent record the signed-in address holds, pending applications and registrations as withdraw-only.
 
@@ -96,13 +94,13 @@ async def get_einwilligungen(
 
     return FLAccountEinwilligungenResponse.model_validate(
         {
-            "spieler": None if pupil is None else compose_spieler_account(pupil, today=today),
+            "spieler": None if pupil is None else compose_spieler_account(pupil),
             "schiedsrichter": [
-                compose_schiedsrichter_account(row, givable=may_grant_on_schiedsrichter(subject, row["_id"]), today=today)
+                compose_schiedsrichter_account(row, givable=may_grant_on_schiedsrichter(subject, row["_id"]))
                 for row in schiedsrichter
                 if is_own_schiedsrichter(row, identifier)
             ],
-            "seats": compose_seats_self(seat_rows, identifier, seats_with_panel=subject.seats, today=today),
+            "seats": compose_seats_self(seat_rows, identifier, seats_with_panel=subject.seats),
             "bewerbungen": compose_bewerbung_seats_self(bewerbung_rows, identifier),
             "registrierungen": compose_registrierungen_self(registrierung_rows, identifier, teams=teams),
         }

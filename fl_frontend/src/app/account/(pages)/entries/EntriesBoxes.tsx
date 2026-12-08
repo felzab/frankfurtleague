@@ -33,8 +33,6 @@ export type Entry = {
   readonly media: boolean;
   /** A grant may be given here; where not, the box takes withdrawals alone. */
   readonly givable: boolean;
-  /** Why the media choice may not be given, its record short of the floor. */
-  readonly mediaFrom: Copy | null;
 };
 
 function ScopeChoice({ entry }: { entry: Entry }) {
@@ -89,8 +87,7 @@ function MediaChoice({ entry }: { entry: Entry }) {
         aria-describedby={lineId}
         name="media"
         defaultSelected={entry.media}
-        isDisabled={(!entry.givable || entry.mediaFrom !== null) && !entry.media}
-        description={entry.mediaFrom ?? undefined}
+        isDisabled={!entry.givable && !entry.media}
       />
       <EinwilligungLine
         id={lineId}

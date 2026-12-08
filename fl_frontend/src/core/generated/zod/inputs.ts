@@ -1189,7 +1189,7 @@ export const RegistrierungenPostConfirmationBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
     token: zod
@@ -1261,7 +1261,8 @@ export const RegistrierungenGetOpenRegistrierungenParams = zod.object({
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and nobody is mailed.
+ * the registration and every other pending one of its address this season are erased. Nobody is mailed, save every
+ * administrator where the registration's answers end a consent the person gave before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmitPathRegistrierungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1320,7 +1321,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
   })
@@ -2297,7 +2298,7 @@ export const SpielerPatchEinwilligungBody = zod
     text_versions: zod
       .object({
         media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-11-name-kader-1"),
+        scope: zod.literal("2026-12-name-kader-2"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
   })

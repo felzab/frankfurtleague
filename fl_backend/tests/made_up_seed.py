@@ -891,7 +891,7 @@ class MadeUpLeague:
     def pupil(
         self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, scope: str = "kader_public"
     ) -> dict[str, Any]:
-        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
+        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back."""
 
         on = self.consented if consented_on is None else consented_on
         einwilligung = compose_initial(
