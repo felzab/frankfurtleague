@@ -680,6 +680,21 @@ class TestThePersonAnAdmissionNames:
         assert {mail["to"]: mail["data"] for mail in owed} == {grant["address"]: notice for grant in grants_for_the_suite()}
         assert photos == 0
 
+    async def test_a_returning_pupil_who_grants_both_again_keeps_the_photo(self, mongo_replica_set_url: str):
+        stored_id = ObjectId()
+        again = documents.own_einwilligung_document(
+            text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", media=True
+        )
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
+            await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
+            await admit(database, client, await seed(database, registrierung_document(einwilligung=again)))
+            einwilligung = (await persons(database))[0]["einwilligung"]
+            photos = await database[Collection.PICTURES].count_documents({})
+
+        assert (photos, einwilligung["confirmed_at"]) == (1, "2026-03-31")
+
     async def test_a_body_naming_anyone_but_the_address_match_is_refused(self, mongo_replica_set_url: str):
         other_id = ObjectId()
 

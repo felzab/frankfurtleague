@@ -85,8 +85,14 @@ async def test_every_report_is_kept_and_the_first_alone_tells_the_owner(mongo_re
         for email, reason in ((REPORTER, "person"), (SECOND, "sexual"), ("rita+2@example.com", "other"), (None, "other"), (None, "abuse")):
             body = {"reason": reason, "note": None, "email": email}
             answers.append((await http.post(f"/api/photos/{PHOTO}/report", headers=dict(BASE_AUTH), json=body)).status_code)
-        picture = await database[Collection.PICTURES].find_one({"_id": PHOTO})
         mails = await mails_of(database)
+        listed = (await http.get("/api/photos/reports", headers=dict(ADMIN_AUTH))).json()["reports"]
+        reports = (await http.get(f"/api/photos/{PHOTO}/report", headers=dict(ADMIN_AUTH))).json()["reports"]
+
+        await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH), json={"newest": reports[-1]["received_at"]})
+        await http.post(f"/api/photos/{PHOTO}/report", headers=dict(BASE_AUTH), json={"reason": "abuse", "note": None, "email": None})
+        # Told again, since a picture kept may be reported anew.
+        told = await database[Collection.OUTBOX].count_documents({"kind": "report_notice"})
 
     assert answers == [204] * 5
     assert mails == Counter(
@@ -96,8 +102,8 @@ async def test_every_report_is_kept_and_the_first_alone_tells_the_owner(mongo_re
             (ADMINISTRATORS[0], "report_notice", "person"),
         ]
     )
-    assert picture is not None
-    assert [(report["email"], report["reason"]) for report in picture["reports"]] == [
+    assert ([row["photo_id"] for row in listed], told) == ([str(PHOTO)], 2)
+    assert [(report["email"], report["reason"]) for report in reports] == [
         (REPORTER, "person"),
         (SECOND, "sexual"),
         (None, "other"),
