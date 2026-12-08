@@ -55,7 +55,7 @@ type ButtonProps =
   | (Act & {
       icon: IconName;
       label: Copy;
-      /** The part opening a split button's menu, in the primary fill of the main part it is squared against. */
+      /** The part opening a split button's menu. */
       joined?: true;
       variant?: never;
       leadingIcon?: never;

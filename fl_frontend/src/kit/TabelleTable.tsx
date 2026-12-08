@@ -103,7 +103,6 @@ const tabelle = tv({
     },
     // A column's least width, on its head cell, which sets it for the whole column.
     width: {
-      // None on a phone, where four counts in columns of their own fit only at their figures' width.
       count: { head: "@2xl:min-w-12" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
       marked: { head: "min-w-16 @max-2xl:min-w-11" },

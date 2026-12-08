@@ -35,7 +35,6 @@ doubleNextRequest();
 
 const { default: SaisonsLayout } = await import("./layout");
 
-/** Where the frame's menus lead for „Tabelle“. */
 async function tabelleLinks() {
   // Called once, as the server calls it, since drawn as a component each retry by the browser's React would begin its
   // read anew, and a read answered over the network would never settle.

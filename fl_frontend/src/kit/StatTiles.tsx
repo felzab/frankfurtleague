@@ -16,7 +16,7 @@ import type { Counts } from "./RecordFigures";
 export type StatTile = {
   label: Copy;
   value: Words;
-  /** The line under the value: its own words, or a club's won, drawn and lost counts, „3-1-0“. */
+  /** The line under the value: its own words, or a club's counts. */
   line?: Words | { counts: Counts };
   words?: true;
   href?: Route;

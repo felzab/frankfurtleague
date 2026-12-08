@@ -49,7 +49,7 @@ export function SeatActs<Key>({
   holder: string;
   /** The fresh link's press, `null` while the seat waits on nobody. */
   link: { send: (key: Key) => Promise<ActionAnswer>; seat: Key } | null;
-  /** The mail a newly seated person gets: an application's seat and a team's send their own. */
+  /** The mail a newly seated person gets. */
   mail: "bewerbung_confirmation" | "kontakt_confirmation";
   /** The boxes this record's seat holds beside the person's. */
   children?: ReactNode;

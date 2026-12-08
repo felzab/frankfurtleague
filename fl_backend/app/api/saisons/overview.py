@@ -49,8 +49,7 @@ from app.shared.schemas.responses import BaseReadModel
 # slots and casts, then the applications.
 type FLOverviewCardName = Literal["due", "ergebnisse", "dates", "bewerbungen"]
 
-# What a fixture lacks; a referee missing is one kind whether nobody was booked or the booked one declined, since either
-# asks the same act.
+# A missing referee is one kind, since nobody booked and a decline ask the same act.
 type FLOverviewGapKind = Literal[
     "aufstellung_missing", "ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing"
 ]
@@ -97,7 +96,7 @@ ROW_ANSWER: Final = "answer"
 
 
 class FLOverviewSpielRow(BaseModel):
-    """A fixture lacking what its kind names: its result once played, a club's line-up once due."""
+    """A fixture lacking what its kind names."""
 
     kind: FLOverviewGapKind
     spiel: FLSpielJoinedAdmin
@@ -343,7 +342,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
 
 
 def _lacks_aufstellung(spiel_raw: Mapping[str, Any], *, aufstellungen: Iterable[Mapping[str, Any]], now: datetime) -> bool:
-    """Whether a club the fixture fields has no line-up standing past its due mark; a decided fixture or one a club left owes none."""
+    """Whether a club the fixture fields has no line-up standing past its due mark."""
 
     if joined_decision_of(spiel_raw) is not None:
         return False

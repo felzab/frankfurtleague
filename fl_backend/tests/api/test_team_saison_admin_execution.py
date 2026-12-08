@@ -116,8 +116,6 @@ async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = No
 
 
 async def enter(database: AsyncDatabase, team_id: ObjectId) -> None:
-    """The club's entry into A, in red."""
-
     await enter_the_team(database, saison_id=SAISON_ID, team_id=team_id, gruppe="A", trikot_farbe="rot")
 
 

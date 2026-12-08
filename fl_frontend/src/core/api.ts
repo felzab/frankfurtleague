@@ -129,7 +129,7 @@ async function dispatchRequest<T>(sent: SentRequest, send: () => Promise<T>): Pr
   }
 }
 
-/** The one call to the backend both exports below send, its answer's body unread. */
+/** The backend's answer, its body unread. */
 async function callBackend(endpoint: string, options: FetchOptions) {
   // Unseeded outside a request scope, a `"use cache"` fill or the sign-in library's route handler, where minting is safe
   // since the id reaches the header and the errors, never the returned value.
@@ -200,7 +200,6 @@ async function callBackend(endpoint: string, options: FetchOptions) {
       throw asNetworkError(error);
     }
     // Thrown inside the dispatch, which takes a write the backend refused back from those that may stand.
-    // A 304 answers only a call that sent `If-None-Match`, as its success.
     if (!answered.ok && answered.status !== 304) throw await refusalOf({ res: answered, traceId });
     return answered;
   });
