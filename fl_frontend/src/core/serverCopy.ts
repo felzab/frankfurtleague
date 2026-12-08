@@ -30,7 +30,6 @@ const { team1, team2 } = COPY.shared.teamPair;
 const ownerTier = COPY.shared.owner;
 
 const PLATZ = "Platz";
-const TEAM = "Team";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
 const SIEGE_ELFMETERSCHIESSEN = "SE";
@@ -751,10 +750,6 @@ export const SERVER_COPY = catalogue({
       /** A place left vacant, its club having left the season before it was decided, beside the dashed open plaque. */
       vacant: "Nicht vergeben",
     },
-
-    contact: {
-      email: "E-Mail",
-    },
   },
 
   notFound: "Seite nicht gefunden",
@@ -802,7 +797,7 @@ export const SERVER_COPY = catalogue({
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {
       platz: PLATZ,
-      team: TEAM,
+      team: COPY.shared.facts.team,
       spiele: SPIELE_SHORT,
       siege: "S",
       siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,

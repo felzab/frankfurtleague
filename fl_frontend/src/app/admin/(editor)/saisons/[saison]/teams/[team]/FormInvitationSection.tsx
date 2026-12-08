@@ -50,7 +50,7 @@ export function FormInvitationSection({ team, saison, view }: { team: string; sa
     });
   };
   // The minted link's copy, the footer's first act while the link shows: it writes nothing, so it answers in its toast.
-  const copying: SectionActItem[] = fresh === null ? [] : [{ label: WORDS.copyLink, press: () => copy(fresh) }];
+  const copying: SectionActItem[] = fresh === null ? [] : [{ label: COPY.shared.copyLink, press: () => copy(fresh) }];
 
   return (
     <>

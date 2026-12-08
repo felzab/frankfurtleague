@@ -40,7 +40,7 @@ const DOORS = {
   more: { label: COPY.page.contact, href: ROUTES.contact.path() },
   question: {
     ...words.doors.question,
-    email: { label: words.contact.email, href: KONTAKT_MAILTO },
+    email: { label: COPY.shared.email, href: KONTAKT_MAILTO },
     instagram: INSTAGRAM_URL,
     threads: THREADS_URL,
   },
