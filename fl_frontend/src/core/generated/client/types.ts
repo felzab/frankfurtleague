@@ -2500,6 +2500,7 @@ export interface FLSaisonTeamEntry {
   gruppe: FLGruppenNames;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
+  logo_id: string | null;
   /** @minLength 1 */
   name: string;
   /** @pattern ^[A-Z]{3}$ */

@@ -4,6 +4,7 @@ import { BlockBox } from "./BlockBox";
 import { cardSurface } from "./cardStyles";
 import { Chip } from "./Chip";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
@@ -15,7 +16,15 @@ import type { ChipProps } from "./Chip";
 export type Sponsor = { name: RecordText; short?: RecordText; logo: string; href: string };
 
 /** A club of the season, its `line` a fact under its name, such as its group. */
-export type SchoolTile = { name: RecordText; plaque: RecordText; href: Route; line?: Copy; chip?: ChipProps; muted?: boolean };
+export type SchoolTile = {
+  name: RecordText;
+  plaque: RecordText;
+  logo: string | null;
+  href: Route;
+  line?: Copy;
+  chip?: ChipProps;
+  muted?: boolean;
+};
 
 const grid = tv({
   slots: {
@@ -23,6 +32,8 @@ const grid = tv({
     // The tile's edge and corners hold the link, which fills under the pointer and rings inside them.
     tile: `overflow-hidden ${cardSurface()}`,
     content: "text-sm font-medium",
+    // The logo above the plaque where four tiles share less than 56 rem or two a phone, whose names need the width.
+    marks: "flex shrink-0 items-center gap-1 @max-4xl:flex-col @4xl:gap-2",
   },
   variants: {
     kind: {
@@ -46,10 +57,17 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
               href={school.href}
               placement="card">
               <span className={slots.content({ class: school.muted === true ? "text-fg-muted" : undefined })}>
-                <TeamPlaque
-                  plaque={school.plaque}
-                  muted={school.muted === true}
-                />
+                <span className={slots.marks()}>
+                  <Picture
+                    kind="team"
+                    size={24}
+                    id={school.logo}
+                  />
+                  <TeamPlaque
+                    plaque={school.plaque}
+                    muted={school.muted === true}
+                  />
+                </span>
                 <span className="grid min-w-0">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="min-w-0">{school.name.record}</span>

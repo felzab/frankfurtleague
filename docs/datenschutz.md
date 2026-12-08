@@ -252,7 +252,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   it.
 - **A match's pictures stand on the match's page**, under the rule of
   [`ops/runbooks.md`](ops/runbooks.md#29-match-pictures-and-taking-a-picture-down).
-- **A club's logo stands on its page, at its matches and in the Tabelle.**
+- **A club's logo stands on its page, at its matches, in the Tabelle, on „Teams“ and on the start
+  page.**
 - **Anyone can report a picture, which stays on the site until an administrator removes it.**
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and

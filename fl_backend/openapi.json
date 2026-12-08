@@ -9736,6 +9736,18 @@
             "title": "Id",
             "type": "string"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -9752,7 +9764,8 @@
           "name",
           "shorthand",
           "gruppe",
-          "austritt_type"
+          "austritt_type",
+          "logo_id"
         ],
         "title": "FLSaisonTeamEntry",
         "type": "object"

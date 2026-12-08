@@ -54,6 +54,7 @@ export default function TeamsPage({ params, searchParams }: Props) {
               tile: {
                 name: { record: team.name },
                 plaque: { record: team.shorthand },
+                logo: team.logo_id,
                 href: ROUTES.team.path(saison, team.id),
                 line: SERVER_COPY.saison.gruppe(team.gruppe),
                 muted: team.austritt_type !== null,

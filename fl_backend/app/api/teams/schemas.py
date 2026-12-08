@@ -321,6 +321,7 @@ class FLSaisonTeamEntry(BaseReadModel):
     gruppe: FLGruppenNames
     # The type alone: the club's own page publishes the reason and the date.
     austritt_type: FLAustrittType | None
+    logo_id: CustomObjectId | None
 
 
 FLSaisonTeamEntryListAdapter = TypeAdapter(list[FLSaisonTeamEntry])
