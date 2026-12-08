@@ -1,6 +1,7 @@
 """A report from its post to its decision: who is mailed, what the Protokoll and the journal keep, and whose removals count."""
 
 import logging
+from collections import Counter
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -33,6 +34,7 @@ PHOTO = ObjectId("6890a1b2c3d4e5f607540004")
 PERSON = "pia.person@example.com"
 TRAINER = "tom.trainer@example.com"
 REPORTER = "rita@example.com"
+SECOND = "second@example.com"
 
 
 @asynccontextmanager
@@ -64,32 +66,46 @@ async def served(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncClient]]:
         yield database, http
 
 
-async def mails_of(database: AsyncDatabase) -> set[tuple[str, str, str]]:
-    """Every owed mail as its recipient, its kind and the fact telling it from the kind's others."""
+async def mails_of(database: AsyncDatabase) -> Counter[tuple[str, str, str]]:
+    """Every owed mail as its recipient, its kind and the facts telling it from the kind's others."""
 
     rows = await database[Collection.OUTBOX].find().to_list()
 
-    return {(row["to"], row["kind"], row["data"].get("stage") or f"{row['data']['object']}, {row['data']['reason']}") for row in rows}
+    return Counter((row["to"], row["kind"], ", ".join(value for key, value in row["data"].items() if key != "kind")) for row in rows)
 
 
-async def test_a_second_report_of_a_picture_changes_nothing_and_mails_nobody(mongo_replica_set_url: str):
-    """A second report written over the first would lose the first reporter's answer."""
+async def test_every_report_is_kept_and_answered_and_the_first_alone_tells_the_holders(mongo_replica_set_url: str):
+    """A report thrown away answers its sender „Gemeldet“ and reaches nobody, and one address mailed at each press floods a stranger."""
 
     async with served(mongo_replica_set_url) as (database, http):
         await database[Collection.PICTURES].insert_one(documents.picture_document("spiel", SPIEL, saison_id=SAISON, _id=PHOTO))
 
-        async def report(email: str) -> tuple[int, Any]:
-            body = {"reason": "person", "note": None, "email": email}
-            response = await http.post(f"/api/photos/{PHOTO}/report", headers=dict(BASE_AUTH), json=body)
-            return response.status_code, await database[Collection.PICTURES].find_one({"_id": PHOTO}, {"report": 1})
-
-        first = await report(REPORTER)
-        second = await report("second@example.com")
+        answers: list[int] = []
+        for email, reason in ((REPORTER, "person"), (SECOND, "sexual"), (REPORTER.upper(), "other"), (None, "other"), (None, "abuse")):
+            body = {"reason": reason, "note": None, "email": email}
+            answers.append((await http.post(f"/api/photos/{PHOTO}/report", headers=dict(BASE_AUTH), json=body)).status_code)
+        picture = await database[Collection.PICTURES].find_one({"_id": PHOTO})
         mails = await mails_of(database)
 
-    assert first[0] == 204 and first[1]["report"]["email"] == REPORTER
-    assert second == first
-    assert mails == {(REPORTER, "report", "received")}
+        declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH))
+        decided = await mails_of(database) - mails
+
+    assert answers == [204] * 5
+    assert mails == Counter(
+        [
+            (REPORTER, "report", "received"),
+            (SECOND, "report", "received"),
+            *((grant["address"], "report_notice", "person") for grant in grants_for_the_suite()),
+        ]
+    )
+    assert picture is not None
+    assert [(report["email"], report["reason"]) for report in picture["reports"]] == [
+        (REPORTER, "person"),
+        (SECOND, "sexual"),
+        (None, "other"),
+        (None, "abuse"),
+    ]
+    assert (declined.status_code, decided) == (204, Counter([(REPORTER, "report", "kept"), (SECOND, "report", "kept")]))
 
 
 @pytest.mark.parametrize(
@@ -104,26 +120,29 @@ async def test_a_decision_is_recorded_and_tells_whom_it_concerns(
 ):
     """A decision that lost a mail, its act or its journal line would show on no page."""
 
-    report = documents.report_document(email=REPORTER)
+    # Of one moment, whose mails a key by the moment alone would refuse together.
+    reports = [documents.report_document(email=email) for email in (REPORTER, SECOND)]
 
     async with served(mongo_replica_set_url) as (database, http):
         pictures = database[Collection.PICTURES]
-        await pictures.insert_one(documents.picture_document(kind, owner_id, _id=PHOTO, report=report))
+        await pictures.insert_one(documents.picture_document(kind, owner_id, _id=PHOTO, reports=reports))
 
         declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH))
-        unreported = await pictures.count_documents({"_id": PHOTO, "report": None})
+        unreported = await pictures.count_documents({"_id": PHOTO, "reports": []})
         kept = await mails_of(database)
 
-        await pictures.update_one({"_id": PHOTO}, {"$set": {"report": report}})
+        await pictures.update_one({"_id": PHOTO}, {"$set": {"reports": reports}})
         with caplog.at_level(logging.INFO):
             decided = await http.post(f"/api/photos/{PHOTO}/remove", headers=dict(ADMIN_AUTH), json={"reason": "sexual"})
         left = await pictures.count_documents({})
         mails = await mails_of(database)
         acts = [(action, record_id) for action, _, _, record_id in await acts_of(database)]
 
-    assert (declined.status_code, unreported, kept) == (204, 1, {(REPORTER, "report", "kept")})
+    assert (declined.status_code, unreported, kept) == (204, 1, Counter([(REPORTER, "report", "kept"), (SECOND, "report", "kept")]))
     assert (decided.status_code, left) == (204, 0)
-    assert mails - kept == {(REPORTER, "report", "removed"), (recipient, "picture_removed", f"{removed}, sexual")}
+    assert mails - kept == Counter(
+        [(REPORTER, "report", "removed"), (SECOND, "report", "removed"), (recipient, "picture_removed", f"{removed}, sexual")]
+    )
     assert acts == [("report.declined", owner_id), (f"report.{removed}_removed", owner_id)]
     assert [(vars(line)["act"], vars(line)["records"]) for line in journal_records(caplog)] == [("removal", [f"pictures/{PHOTO}"])]
 
@@ -144,15 +163,15 @@ async def test_a_persons_count_holds_the_administrations_removals_of_their_photo
             return (await http.post(f"/api/photos/{photo_id}/remove", headers=dict(ADMIN_AUTH), json={"reason": "other"})).status_code
 
         counted = [await remove(await uploaded("spieler", SPIELER))]
-        counted.append(await remove(await uploaded("spieler", SPIELER, report=documents.report_document())))
+        counted.append(await remove(await uploaded("spieler", SPIELER, reports=[documents.report_document()])))
 
-        uncounted = [await remove(await uploaded("spiel", SPIEL, report=documents.report_document()))]
-        own = await uploaded("spieler", SPIELER, report=documents.report_document())
+        uncounted = [await remove(await uploaded("spiel", SPIEL, reports=[documents.report_document()]))]
+        own = await uploaded("spieler", SPIELER, reports=[documents.report_document()])
         with caplog.at_level(logging.INFO):
             response = await http.delete("/api/photos/self", headers=dict(StampedHeaders(PERSON, ADMIN_KEY, lane="person")))
         uncounted.append(response.status_code)
 
-        standing = await uploaded("spieler", SPIELER, report=documents.report_document())
+        standing = await uploaded("spieler", SPIELER, reports=[documents.report_document()])
         served_report = await http.get(f"/api/photos/{standing}/report", headers=dict(ADMIN_AUTH))
         actions = [action for action, *_ in await acts_of(database)]
 

@@ -428,7 +428,7 @@ class TestTheJournal:
         rows = {
             f"{Collection.ADDRESS_CHANGES}/{OTHER_SCHIEDSRICHTER_CHANGE_OID}/email",
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
-            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/report.email",
+            f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/reports.1.email",
             f"{Collection.OUTBOX}/{mail_id}/to",
         }
 

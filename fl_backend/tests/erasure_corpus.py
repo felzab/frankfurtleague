@@ -276,7 +276,12 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
     await database[Collection.PICTURES].insert_many(
         [
             picture_document("spieler", PUPIL_OID, _id=THEIR_PHOTO_OID),
-            picture_document("team", OTHER_TEAM_OID, _id=REPORTED_LOGO_OID, report=report_document(email=IDENTIFIER)),
+            picture_document(
+                "team",
+                OTHER_TEAM_OID,
+                _id=REPORTED_LOGO_OID,
+                reports=[report_document(email="rita@example.com"), report_document(email=IDENTIFIER)],
+            ),
         ]
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(

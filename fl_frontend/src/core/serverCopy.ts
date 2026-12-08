@@ -19,6 +19,7 @@ import type {
   FLPictureRemovedData,
   FLRefusedField,
   FLReportData,
+  FLReportReason,
   FLSpielberichtOpenState,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
@@ -69,6 +70,7 @@ const MAIL_NAME = {
   passkeyErased: "Passkey gelöscht",
   addressChanged: "E-Mail-Adresse geändert",
   addressUnchanged: "E-Mail-Adresse nicht geändert",
+  reported: "Bild gemeldet",
 };
 // The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
 // it does not publish, so a change there is made here too.
@@ -585,6 +587,12 @@ export const SERVER_COPY = catalogue({
         "Bist du anderer Meinung, antworte auf diese E-Mail. Du kannst dich auch bei der Datenschutzaufsicht beschweren oder vor Gericht gehen.",
     },
 
+    /** Every holder's word of a reported picture, which its page alone shows. */
+    reportNotice: {
+      subject: MAIL_NAME.reported,
+      text: (reason: FLReportReason) => `${COPY.shared.reason}: ${COPY.shared.pictureReason[reason]}`,
+    },
+
     /** To the person of a removed own photo, or a removed logo's contact seats. */
     pictureRemoved: {
       object: { photo: "dein Foto", logo: "das Logo deines Teams" } satisfies Record<FLPictureRemovedData["object"], string>,
@@ -677,6 +685,7 @@ export const SERVER_COPY = catalogue({
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
       report: { name: ADMIN_COPY.report.object },
+      report_notice: { name: MAIL_NAME.reported },
       picture_removed: { name: "Bild entfernt" },
     } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string }>,
   },

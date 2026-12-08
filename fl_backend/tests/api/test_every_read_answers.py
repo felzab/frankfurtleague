@@ -234,8 +234,8 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
     await database[Collection.PICTURES].insert_many(
         [
             documents.picture_document("team", own_team, _id=LOGO),
-            documents.picture_document("spieler", PERSON_SPIELER, _id=REPORTED_PHOTO, report=documents.report_document()),
-            documents.picture_document("spiel", featured["_id"], saison_id=SAISON, report=documents.report_document()),
+            documents.picture_document("spieler", PERSON_SPIELER, _id=REPORTED_PHOTO, reports=[documents.report_document()]),
+            documents.picture_document("spiel", featured["_id"], saison_id=SAISON, reports=[documents.report_document()]),
         ]
     )
     if phase.reported:

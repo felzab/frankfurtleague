@@ -365,6 +365,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       { ...MAILED, key: "kept", data: { kind: "report", stage: "kept" } },
     ],
   },
+  report_notice: {
+    group: "accessAndPrivacy",
+    roles: ["administration"],
+    cases: [{ ...TO_HOLDER, key: "default", data: { kind: "report_notice", reason: "sexual" } }],
+  },
   picture_removed: {
     group: "accessAndPrivacy",
     roles: ["kontakt", "spieler"],

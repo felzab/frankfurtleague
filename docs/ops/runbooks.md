@@ -1787,16 +1787,18 @@ once.
 ### Deciding a report
 
 **A reported picture stays on the website until an administrator removes it on „Meldungen“,
-`/admin/reports`.** No mail tells the administrators of a new report, so look there whenever you are
-in the administration. Open the report and choose:
+`/admin/reports`.** A mail „Bild gemeldet“ tells every administrator of a picture's first open
+report. Decide it at once. Its page shows every open report of the picture, a later one, which mails
+no administrator, among them, and one decision closes them all. A photo or logo replaced meanwhile
+keeps its reports, so judge the picture the page shows. Choose:
 
 - **„Foto entfernen“ or „Logo entfernen“** where the picture breaks its rule. A match picture's is
   the one above. A pupil's own photo and a team's logo are held to the terms, `/terms`: no other
   person, nothing unlawful, sexual, insulting or otherwise unsuitable, and nobody else's picture.
-  The removal is for good. It is mailed to a reporter who gave an address, and with its reason to
-  the photo's pupil or the team's confirmed contact people.
-- **„Meldung ablehnen“** where it does not. The picture stays, and a reporter who gave an address is
-  told.
+  The removal is for good. It is mailed to each reporter who gave an address, and with the first
+  report's reason to the photo's pupil or the team's confirmed contact people.
+- **„Meldung ablehnen“** where it does not. The picture stays, and each reporter who gave an address
+  is told.
 
 **A reported picture you remove also leaves the league's Instagram**, by hand and at once.
 
@@ -1806,9 +1808,10 @@ doubt the picture goes. It goes for a person who gave the media consent too, who
 and pictures stay unless they withdraw.
 
 **For a serious or repeated breach by a pupil's own photo, enter the ban before you remove the
-photo**, since the report's page goes with it. „Entfernte Fotos“ counts the photos of theirs the
-administration removed in the last 12 months, and „Sperre eintragen“ opens the Sperrliste's dialog
-with their address, behind the passkey touch.
+photo**, since the report's page goes with it. Write into the ban's „Grund“ that the photo was
+removed, and why, since the ban stops the removal's own mail. „Entfernte Fotos“ counts the photos of
+theirs the administration removed in the last 12 months, and „Sperre eintragen“ opens the
+Sperrliste's dialog with their address, behind the passkey touch.
 
 ### Removing a picture nobody reported
 

@@ -28,7 +28,7 @@ router = APIRouter(prefix="/photos", dependencies=ADMIN_TIER)
 
 REPORT_PATH = f"{by_id('photo_id')}/report"
 
-REPORT_FIELDS = ["kind", "owner_id", "report"]
+REPORT_FIELDS = ["kind", "owner_id", "reports"]
 
 
 @router.post(
@@ -78,7 +78,7 @@ async def post_photo_removal(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people."""
+    """Delete the picture, deciding its open reports, and tell each reporter, and the photo's pupil or the team's contact people."""
 
     await remove_for_the_administration(
         photo_id,
@@ -91,29 +91,29 @@ async def post_photo_removal(
     )
 
 
-@router.get("/reports", summary="List the open reports")
+@router.get("/reports", summary="List the reported pictures")
 async def get_reports(pictures_collection: PicturesReadCollection, owners: Owners, session: SnapshotSession) -> FLReportListResponse:
     """Every reported picture, the longest waiting first."""
 
     pictures = await pull_whole_from_db(
         collection=pictures_collection,
         # The index's own filter, so the read loads no other picture.
-        db_filter={"report.received_at": {"$type": "date"}},
+        db_filter={"reports.received_at": {"$type": "date"}},
         projection=REPORT_FIELDS,
-        sort_by=[("report.received_at", ASCENDING)],
+        sort_by=[("reports.received_at", ASCENDING)],
         session=session,
     )
     belongs_to = await owners_of(pictures, owners, session=session)
 
     return FLReportListResponse(
         reports=[
-            FLReportRow(photo_id=picture["_id"], belongs_to=belongs_to[picture["owner_id"]], reason=picture["report"]["reason"])
+            FLReportRow(photo_id=picture["_id"], belongs_to=belongs_to[picture["owner_id"]], reason=picture["reports"][0]["reason"])
             for picture in pictures
         ]
     )
 
 
-@router.get(REPORT_PATH, summary="One picture's open report")
+@router.get(REPORT_PATH, summary="One picture's open reports")
 async def get_report(
     photo_id: CustomObjectId,
     pictures_collection: PicturesReadCollection,
@@ -121,10 +121,10 @@ async def get_report(
     owners: Owners,
     session: SnapshotSession,
 ) -> FLReportResponse:
-    """The picture's report, a 404 where none stands."""
+    """The picture's open reports, a 404 where none stands."""
 
     picture = await pull_one_from_db(
-        collection=pictures_collection, db_filter={"_id": photo_id, "report": {"$ne": None}}, projection=REPORT_FIELDS, session=session
+        collection=pictures_collection, db_filter={"_id": photo_id, "reports": {"$ne": []}}, projection=REPORT_FIELDS, session=session
     )
     person = None
     if picture["kind"] == "spieler":
@@ -140,12 +140,13 @@ async def get_report(
     return FLReportResponse(
         photo_id=photo_id,
         belongs_to=(await owners_of([picture], owners, session=session))[picture["owner_id"]],
+        reason=picture["reports"][0]["reason"],
+        reports=picture["reports"],
         person=person,
-        **picture["report"],
     )
 
 
-@router.post(f"{REPORT_PATH}/decline", status_code=status.HTTP_204_NO_CONTENT, summary="Decline a picture's report")
+@router.post(f"{REPORT_PATH}/decline", status_code=status.HTTP_204_NO_CONTENT, summary="Decline a picture's open reports")
 async def post_report_decline(
     photo_id: CustomObjectId,
     pictures_collection: PicturesCollection,
@@ -154,7 +155,7 @@ async def post_report_decline(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """End the report, the picture staying, and tell its reporter, a 404 where no report stands."""
+    """End the open reports, the picture staying, and tell each reporter, a 404 where none stands."""
 
     await decline_report(
         photo_id, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, owners=owners, now=germany_now

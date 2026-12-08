@@ -66,7 +66,7 @@ async def delete_own_photo(
     pictures_collection: PicturesCollection,
     db: DBClient,
 ) -> None:
-    """Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands."""
+    """Delete the photo of the pupil the caller is, its open reports going with it; nothing where none stands."""
 
     journal = Journal()
 
@@ -155,7 +155,7 @@ async def delete_logo(
     pictures_collection: PicturesCollection,
     db: DBClient,
 ) -> None:
-    """Delete the team's logo, as any contact seat of it may, an open report going with it; nothing where none stands."""
+    """Delete the team's logo, as any contact seat of it may, its open reports going with it; nothing where none stands."""
 
     journal = Journal()
 

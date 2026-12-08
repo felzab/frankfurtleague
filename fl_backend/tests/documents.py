@@ -320,7 +320,7 @@ def picture_document(kind: str, owner_id: Any, *, saison_id: str | None = None, 
             "saison_id": saison_id,
             "image": b"image",
             "preview": b"preview",
-            "report": None,
+            "reports": [],
             **fields,
         },
     )
