@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -34,8 +32,7 @@ export default function KoRundePage({ params }: Props) {
 
 async function readTree(params: Props["params"]) {
   const read = await getKoRunde(await resolvePublicSaisonParam(params));
-  if (read === null) notFound();
-  const tree = treeOf(read.spieltage);
+  const tree = treeOf(read?.spieltage ?? []);
   return tree === null ? (
     <EmptyBox
       kind="none"

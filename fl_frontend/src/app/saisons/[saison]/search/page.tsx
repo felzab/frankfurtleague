@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate, formatNumber } from "@/core/format";
@@ -24,8 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function readSpiele(params: Props["params"]) {
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
-  if (spielplan === null) notFound();
-  const { spieltage } = spielplan;
+  const spieltage = spielplan?.spieltage ?? [];
   const nameOf = spieltagNamer(spieltage);
   return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byAnpfiff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }
