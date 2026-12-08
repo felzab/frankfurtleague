@@ -11,8 +11,9 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.core.collections import Collection
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.config import BASE_AUTH
+from tests.config import ADMIN_KEY, BASE_AUTH
 from tests.database import held_corpus
+from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -114,3 +115,15 @@ async def test_a_picture_the_caller_holds_is_not_sent_again_while_it_shows(seede
     response = await read(seeded_url, case, **{"If-None-Match": etag})
 
     assert response.status_code == status
+
+
+@pytest.mark.parametrize(("reader", "status"), [pytest.param(REPORTED, 200, id="its pupil"), pytest.param(SHOWN, 404, id="another pupil")])
+async def test_a_hidden_photo_is_its_own_pupils_to_read_alone(seeded_url: str, reader: PictureCase, status: int):
+    """Served to any signed-in person, a reported photo would go on being seen, and nothing would say so."""
+
+    # The address `spieler_document` gives the pupil of that id.
+    headers = StampedHeaders(f"{owner_id_of(reader)}@schule.example", ADMIN_KEY, lane="person")
+    async with app_client(seeded_url, app=app_under_test(DATABASE_NAME)) as http:
+        response = await http.get(f"/api/photos/own/{photo_id_of(REPORTED)}", headers=dict(headers))
+
+    assert response.status_code == status, response.content
