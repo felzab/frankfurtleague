@@ -45,7 +45,7 @@ Spielplan at `/saisons/<saison>/spielplan`. The rail lists all six
 Teams and Torschützen to „Mehr“ (`fl_frontend/src/app/saisons/layout.tsx`).
 
 **An address naming no season, such as `/saisons/tabelle`, leads to the active season's page**, or
-to the next planned season's while none is active
+to the planned season's while none is active
 (`fl_frontend/src/features/saisons/resolvers.ts :: standardSaisonOf`).
 
 **A planned season's Übersicht shows its stages, and its other pages say that nothing is there

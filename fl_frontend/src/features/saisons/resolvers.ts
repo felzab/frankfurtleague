@@ -12,9 +12,9 @@ export function selectSaison<T extends { id: string; status: FLSaisonStatus }>(s
   return saisons.find((saison) => saison.status === "active") ?? saisons[0];
 }
 
-/** The season a public address naming none leads to: the active one, else the next planned one, the frame's last. */
+/** The season a public address naming none leads to: the active one, else the planned one. */
 export function standardSaisonOf({ saisons, active_saison_id: active }: FLSaisonFrameResponse): string | null {
-  return active ?? saisons.findLast((saison) => saison.status === "future")?.id ?? null;
+  return active ?? saisons.find((saison) => saison.status === "future")?.id ?? null;
 }
 
 /** Whether the public reads a season's clubs and matches, which a planned one withholds until its activation. */
