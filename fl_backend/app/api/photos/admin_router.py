@@ -27,14 +27,13 @@ from app.shared.schemas.custom import CustomObjectId
 
 router = APIRouter(prefix="/photos", dependencies=ADMIN_TIER)
 
-PHOTO_PATH = f"/admin{by_id('photo_id')}"
 REPORT_PATH = f"{by_id('photo_id')}/report"
 
 # Everything of a reported picture but its bytes.
 REPORT_FIELDS = ["kind", "owner_id", "report"]
 
 
-@router.get(PHOTO_PATH, summary="Any picture as an administrator sees it, hidden or not", response_class=JpegResponse)
+@router.get(f"/admin{by_id('photo_id')}", summary="Any picture as an administrator sees it, hidden or not", response_class=JpegResponse)
 async def get_photo_admin(photo_id: CustomObjectId, pictures_collection: PicturesReadCollection, preview: Preview = False) -> Response:
     """The picture's JPEG, whatever hides it from everyone else."""
 
@@ -80,28 +79,6 @@ async def post_spiel_photo(
     await transact(db, add_it)
 
 
-@router.delete(PHOTO_PATH, status_code=status.HTTP_204_NO_CONTENT, summary="Remove one picture from a match")
-async def delete_spiel_photo(
-    photo_id: CustomObjectId,
-    pictures_collection: PicturesCollection,
-    outbox_collection: OutboxCollection,
-    holders: Holders,
-    db: DBClient,
-    germany_now: GermanyNow,
-) -> None:
-    """Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo."""
-
-    await remove_for_the_administration(
-        {"_id": photo_id, "kind": "spiel"},
-        None,
-        db=db,
-        pictures_collection=pictures_collection,
-        outbox_collection=outbox_collection,
-        holders=holders,
-        now=germany_now,
-    )
-
-
 @router.post(f"{by_id('photo_id')}/remove", status_code=status.HTTP_204_NO_CONTENT, summary="Remove any picture for a reason")
 async def post_photo_removal(
     photo_id: CustomObjectId,
@@ -115,7 +92,7 @@ async def post_photo_removal(
     """Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people."""
 
     await remove_for_the_administration(
-        {"_id": photo_id},
+        photo_id,
         removal_data.reason,
         db=db,
         pictures_collection=pictures_collection,
