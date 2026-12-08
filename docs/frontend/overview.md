@@ -92,6 +92,10 @@ store, so a page that tried to prerender its data would fail the image build, an
 carries nothing a read past the wait decides. A `"use cache"` body may not call `connection()`, so
 the wait stands at its caller.
 
+**The administration's two mail pages, the list `/admin/mails` and each mail's own, read nothing
+from the backend.** A mail's page runs the samples of `fl_frontend/src/core/mail/samples.ts` through
+the builders that send, on each request, so its preview is the mail as it goes out.
+
 **Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
 more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last

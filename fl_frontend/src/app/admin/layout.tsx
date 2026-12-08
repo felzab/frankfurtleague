@@ -56,6 +56,7 @@ const RAIL_GROUPS: RailGroup[] = [
         href: ROUTES.adminAddressChanges.path(),
         icon: "email",
       },
+      { id: "mails", label: ROUTES.adminMails.title, href: ROUTES.adminMails.path(), icon: "mails" },
       { id: "action_log", label: ROUTES.adminActionLog.title, href: ROUTES.adminActionLog.path(), icon: "log" },
     ],
   },

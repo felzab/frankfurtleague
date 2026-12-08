@@ -191,7 +191,7 @@ function runHtml(run: Run): string {
   return linkHtml(run.url, run.url, "word-break:break-all;");
 }
 
-const sentenceText = (sentence: Sentence): string => runs(sentence).map(runText).join("");
+export const sentenceText = (sentence: Sentence): string => runs(sentence).map(runText).join("");
 const paragraphText = (paragraph: Paragraph): string => paragraph.map(sentenceText).join(" ");
 const paragraphHtml = (paragraph: Paragraph): string => paragraph.map((sentence) => runs(sentence).map(runHtml).join("")).join(" ");
 

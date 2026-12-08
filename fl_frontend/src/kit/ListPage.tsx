@@ -84,6 +84,8 @@ type ListContent =
     }
   | {
       kind: "drawn";
+      /** A search the page answers itself, its text in the address. */
+      search?: ListSearch & Required<Pick<ListSearch, "address">>;
       /** What the page draws from its read, its empty state included, so a page drawing no client block ships none of its code. */
       content: Promise<ReactElement>;
     }
@@ -112,6 +114,21 @@ type ListContent =
  */
 function Cards({ boxes, children }: { boxes: number; children: ReactNode }) {
   return boxes === 1 ? children : <CardGrid>{children}</CardGrid>;
+}
+
+const cardStack = tv({ base: "grid content-start gap-6" });
+
+/**
+ * Cards in two fixed columns, each stacking its own, so a folding card moves only those under it and none across; a
+ * column holding no card is not drawn.
+ */
+export function CardStacks({ left, right }: { left: readonly ReactElement[]; right: readonly ReactElement[] }) {
+  return (
+    <Cards boxes={[left, right].filter((stack) => stack.length > 0).length}>
+      {left.length > 0 && <div className={cardStack()}>{left}</div>}
+      {right.length > 0 && <div className={cardStack()}>{right}</div>}
+    </Cards>
+  );
 }
 
 /** The tab row, and under it the chosen matchday's matches alone: the other matchdays' matches never reach the page. */
@@ -293,7 +310,7 @@ export function ListPage({
   link?: ListLink;
   list: ListContent;
 }) {
-  const search = list.kind === "table" || list.kind === "spiele" || list.kind === "tiles" ? list.search : undefined;
+  const search = "search" in list ? list.search : undefined;
   const hasToolbar = search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
 
   return (
