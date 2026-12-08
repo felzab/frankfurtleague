@@ -42,8 +42,8 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, or the planned one while none is active, for a link that cannot know which: a route
-   * handler sending the request on to that season's Übersicht.
+   * The season the site is on, for a link that cannot know which: a route handler sending the request on to that
+   * season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
   // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
