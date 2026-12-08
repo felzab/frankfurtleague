@@ -42,8 +42,8 @@ export const ROUTES = {
   /** The landing, named by the line the footer carries; the title template adds the league's name. */
   home: { path: () => "/" as const, title: COPY.template.oberstufenliga, crawl: "index" },
   /**
-   * The season the site is on, for a link that cannot know which: a route handler sending the request on to that
-   * season's Spielplan.
+   * The season the site is on, or the next planned one while none is active, for a link that cannot know which: a route
+   * handler sending the request on to that season's Übersicht.
    */
   saisons: { path: () => "/saisons" as const, title: null, crawl: "noindex" },
   // The same for each of the season's pages, a fixed segment taking the address before `[saison]`.
@@ -51,6 +51,7 @@ export const ROUTES = {
   saisonsKORunde: { path: () => "/saisons/ko-runde" as const, title: null, crawl: "noindex" },
   saisonsTabelle: { path: () => "/saisons/tabelle" as const, title: null, crawl: "noindex" },
   saisonsTeams: { path: () => "/saisons/teams" as const, title: null, crawl: "noindex" },
+  saisonsTorschuetzen: { path: () => "/saisons/torschuetzen" as const, title: null, crawl: "noindex" },
   saisonsSpielSearch: { path: () => "/saisons/search" as const, title: null, crawl: "noindex" },
   /** The season's Übersicht: its stages from the application to the final. */
   saison: {
@@ -409,18 +410,22 @@ export const ROUTES = {
   adminMail: { path: (kind: string) => `/admin/mails/${kind}` as const, title: null, crawl: "disallow" },
 } as const satisfies Record<string, RouteEntry>;
 
-/** A season's public pages in the one order every frame lists them, the rail and the phone bar on a season page. */
-export const SAISON_PAGES = ["spielplan", "kORunde", "tabelle", "teams"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+/** A season's public pages in the order the rail lists them. */
+export const SAISON_PAGES = ["saison", "spielplan", "kORunde", "tabelle", "teams", "torschuetzen"] as const satisfies ReadonlyArray<
+  keyof typeof ROUTES
+>;
 
 /**
- * Each page of the season the site is on, with the address naming no season that leads to it, so the classic footer's
- * „Saison“ group reads nothing and never waits or goes stale.
+ * Each season page with the address naming no season that leads to it, so the classic footer's „Saison“ group reads
+ * nothing and never waits or goes stale.
  */
 export const SAISONLESS_PAGES = [
+  { route: "saisons", page: "saison" },
   { route: "saisonsSpielplan", page: "spielplan" },
   { route: "saisonsKORunde", page: "kORunde" },
   { route: "saisonsTabelle", page: "tabelle" },
   { route: "saisonsTeams", page: "teams" },
+  { route: "saisonsTorschuetzen", page: "torschuetzen" },
   { route: "saisonsSpielSearch", page: "spielSearch" },
 ] as const satisfies ReadonlyArray<{ route: keyof typeof ROUTES; page: keyof typeof ROUTES }>;
 

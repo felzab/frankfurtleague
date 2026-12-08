@@ -89,8 +89,8 @@ describe("a matchday's tab", () => {
   });
 });
 
-describe("a season the public cannot read", () => {
-  // Unknown, malformed or withheld alike: the page's title and canonical would name a Spielplan the page does not show.
+describe("a season the league does not hold", () => {
+  // Unknown and malformed alike: the page's title and canonical would name a Spielplan the page does not show.
   it.each(["2099", "abcd"])("answers %s as not-found in the metadata and the page, reading no Spielplan", async (saison) => {
     const params = Promise.resolve({ saison });
 

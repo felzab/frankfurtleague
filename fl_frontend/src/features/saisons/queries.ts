@@ -34,10 +34,7 @@ import type {
   FLTorschuetzenResponse,
 } from "@/core/generated/client/types";
 
-/**
- * Every season, newest first by id, the planned ones a base-tier read withholds included, since a club is entered into a
- * season only while it is planned.
- */
+/** Every season, newest first by id, a planned one included, since a club is entered into a season only while it is planned. */
 export const getAdminSaisons = cache(async (): Promise<FLSaisonsAdminListResponse> => runAdminRead(() => saisonsGetSaisonsAdmin()));
 
 /** `null` where no season holds the id. */
@@ -50,7 +47,7 @@ export const getSaisonOverview = cache(async (saisonId: string): Promise<FLSaiso
   runAdminRead(() => orMissing(saisonsGetSaisonOverview(saisonId))),
 );
 
-/** Every season the public may read, the newest first. */
+/** Every season, a planned one included, the newest first. */
 export async function getSaisonFrame(): Promise<FLSaisonFrameResponse> {
   "use cache";
 
@@ -89,7 +86,7 @@ export async function getSpielplan(saisonId: string): Promise<FLSpielplanRespons
   return orMissing(saisonsGetSpielplan(saisonId));
 }
 
-/** None before the draw. */
+/** A season's knockout matchdays, none before the draw; `null` for an unknown season and for a planned one. */
 export async function getKoRunde(saisonId: string): Promise<FLKoRundeResponse | null> {
   "use cache";
 

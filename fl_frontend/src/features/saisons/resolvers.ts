@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { getSaisonFrame } from "./queries";
 
-import type { FLSaisonStatus } from "@/core/generated/client/types";
+import type { FLSaisonFrameResponse, FLSaisonStatus } from "@/core/generated/client/types";
 
 /**
  * The season the admin frame opens on: the running one, else the list's first, `undefined` only for a league
@@ -12,26 +12,28 @@ export function selectSaison<T extends { id: string; status: FLSaisonStatus }>(s
   return saisons.find((saison) => saison.status === "active") ?? saisons[0];
 }
 
-/** Judged against the season pages' frame: a planned season the public may not read. */
+/** The season a public address naming none leads to: the active one, else the next planned one, the frame's last. */
+export function standardSaisonOf({ saisons, active_saison_id: active }: FLSaisonFrameResponse): string | null {
+  return active ?? saisons.findLast((saison) => saison.status === "future")?.id ?? null;
+}
+
+/** Whether the public reads a season's clubs and matches, which a planned one withholds until its activation. */
 export async function isPublicSaison(saisonId: string): Promise<boolean> {
-  return (await getSaisonFrame()).saisons.some((saison) => saison.id === saisonId);
+  return (await getSaisonFrame()).saisons.some((saison) => saison.id === saisonId && saison.status !== "future");
 }
 
-/**
- * Whether a season the public reads is over, so its lists hold all they will: the frame withholds the planned ones,
- * so every public season but the one the site is on is past.
- */
+/** Whether a season is over, so its lists hold all they will. */
 export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
-  return (await getSaisonFrame()).active_saison_id !== saisonId;
+  return (await getSaisonFrame()).saisons.some((saison) => saison.id === saisonId && saison.status === "past");
 }
 
 /**
- * A public season page's `[saison]` segment, or `null` for an unknown, malformed or withheld one, judged against the
- * frame's one read so no such segment reaches the backend or keys a cache entry of its own.
+ * A public season page's `[saison]` segment, a planned season's included, or `null` for an unknown or malformed one,
+ * judged against the frame's one read so no such segment reaches the backend or keys a cache entry of its own.
  */
 export async function publicSaisonOf(paramsPromise: Promise<{ saison: string }>): Promise<string | null> {
   const { saison } = await paramsPromise;
-  return (await isPublicSaison(saison)) ? saison : null;
+  return (await getSaisonFrame()).saisons.some(({ id }) => id === saison) ? saison : null;
 }
 
 /** A public season page's `[saison]` segment, or not-found, for the page's body. */

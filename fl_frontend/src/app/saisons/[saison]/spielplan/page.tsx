@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -48,13 +46,12 @@ export default function SpielplanPage({ params, searchParams }: Props) {
 
 async function readSpieltage(params: Props["params"], searchParams: Props["searchParams"]): Promise<SpieltageContent> {
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
-  if (spielplan === null) notFound();
-  const { spieltage, current_spieltag_id: current } = spielplan;
+  const spieltage = spielplan?.spieltage ?? [];
   const nameOf = spieltagNamer(spieltage);
   // The address names a matchday by its stored phase and position, unique together in a season, so it reads
   // without a database id.
   const keyOf = (spieltag: (typeof spieltage)[number]) => `${spieltag.saison_phase}-${String(spieltag.position)}`;
-  const opening = spieltage.find((spieltag) => spieltag.id === current);
+  const opening = spieltage.find((spieltag) => spieltag.id === spielplan?.current_spieltag_id);
   return {
     tabs:
       opening === undefined

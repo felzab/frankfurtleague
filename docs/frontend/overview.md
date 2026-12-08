@@ -37,6 +37,22 @@ neither `src/shared/` nor `src/features/`, `src/shared/` not `src/features/`, an
 `src/features/` nor `src/app/`. A module some `src/core/` module imports belongs in `src/core/`.
 Exports are named and no folder has a barrel file.
 
+## Season pages
+
+**A season's Übersicht is `/saisons/<saison>`, and its other public pages stand under it**, the
+Spielplan at `/saisons/<saison>/spielplan`. The rail lists all six
+(`fl_frontend/src/core/routes.ts :: SAISON_PAGES`), and the phone's bar, which holds four, leaves
+Teams and Torschützen to „Mehr“ (`fl_frontend/src/app/saisons/layout.tsx`).
+
+**An address naming no season, such as `/saisons/tabelle`, leads to the active season's page**, or
+to the next planned season's while none is active
+(`fl_frontend/src/features/saisons/resolvers.ts :: standardSaisonOf`).
+
+**A planned season's Übersicht shows its stages, and its other pages say that nothing is there
+yet**, since its draw may still change until the activation. The backend answers 404 for its
+matches, clubs and scorers, which a season page shows as its empty state and a club's or a match's
+page as not found.
+
 ## Data flow
 
 **Reads are cached with `"use cache"`, and a write is a server action** built by

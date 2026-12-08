@@ -7,10 +7,12 @@ import { RUNNING } from "../support/madeUpLeague";
 /** Each public page of the seed's running season, and the title it is read by once drawn. */
 const PAGES = [
   ["/", "Frankfurts Abi-Jahrgänge spielen um den Titel"],
+  [`/saisons/${RUNNING}`, "Übersicht"],
   [`/saisons/${RUNNING}/spielplan`, "Spielplan"],
   [`/saisons/${RUNNING}/tabelle`, "Tabelle"],
   [`/saisons/${RUNNING}/ko-runde`, "K.-o.-Runde"],
   [`/saisons/${RUNNING}/teams`, "Teams"],
+  [`/saisons/${RUNNING}/torschuetzen`, "Torschützen"],
 ] as const;
 
 test("no public page scrolls sideways at a phone's width", async ({ page }) => {

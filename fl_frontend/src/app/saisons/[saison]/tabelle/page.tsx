@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import { COPY } from "@/core/copy/shared";
 import { formatErgebnis, formatNumber, formatSigned } from "@/core/format";
 import { ROUTES } from "@/core/routes";
@@ -106,7 +104,7 @@ const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as c
 async function readGruppen(params: Props["params"]) {
   const saison = await resolvePublicSaisonParam(params);
   const tabelle = await getTabelle(saison);
-  if (tabelle === null) notFound();
+  if (tabelle === null) return <EmptyBox {...EMPTY} />;
   const elfmeterschiessenInGruppenphase = tabelle.elfmeterschiessen_in_gruppenphase;
   const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
   if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
