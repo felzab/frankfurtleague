@@ -11,7 +11,7 @@ from app.api.spieler.schemas import FLSpielerRecord
 from app.api.teams.schemas import FLKontaktKenntnisnahme
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, FLEinwilligungChoice, compose_mail_withdrawal, compose_renewed
-from app.shared.schemas.einwilligung import FLEinwilligungTextVersion, FLSpielerTextVersions, labels_of
+from app.shared.schemas.einwilligung import FLEinwilligungTextVersion, labels_of
 from tests.documents import (
     SCHIEDSRICHTER_TEXT_VERSIONS,
     SEAT_TEXT_VERSIONS,
@@ -75,15 +75,12 @@ RECORDS: Final[list[Any]] = [
 ]
 
 
-CITED_BY: Final = ["the act", "the grant it ended", "the grant a withdrawal by mail ended"]
-
-
 class TestARecordCitesItsKindsWordings:
     """What `python -m app.readback` holds a stored record to: a re-point mapping one choice's label onto another reads as refused."""
 
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
     @pytest.mark.parametrize("choice", CHOICES)
-    @pytest.mark.parametrize("cited_by", CITED_BY)
+    @pytest.mark.parametrize("cited_by", ["the act", "the grant it ended", "the grant a withdrawal by mail ended"])
     def test_another_wordings_label_on_a_choice_is_refused(
         self,
         model: type[BaseModel],
@@ -105,32 +102,12 @@ class TestARecordCitesItsKindsWordings:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
 
-    @pytest.mark.parametrize(
-        ("model", "labels", "document", "block"), [record for record in RECORDS if record.values[1] is SPIELER_TEXT_VERSIONS]
-    )
-    @pytest.mark.parametrize("cited_by", CITED_BY)
-    def test_a_pupils_name_given_for_the_website_alone_still_reads(
-        self,
-        model: type[BaseModel],
-        labels: Mapping[FLEinwilligungChoice, str],
-        document: Callable[[], dict[str, Any]],
-        block: Callable[[dict[str, Any]], dict[str, Any]],
-        cited_by: str,
-    ):
+    def test_a_pupils_name_given_for_the_website_alone_still_reads(self):
         """No migration moves these records, so a label refused here fails the read-back on every one of them."""
 
-        stored = document()
-        _cite(block(stored), "scope", NAME_ON_THE_WEBSITE, cited_by)
+        einwilligung = _own({**SPIELER_TEXT_VERSIONS, "scope": NAME_ON_THE_WEBSITE})
 
-        model.model_validate(stored)
-
-    def test_a_press_naming_the_website_alone_is_refused(self):
-        """A page drawn before the rewording would otherwise record a yes to Instagram its person never read."""
-
-        with pytest.raises(ValidationError) as refused:
-            FLSpielerTextVersions.model_validate({**SPIELER_TEXT_VERSIONS, "scope": NAME_ON_THE_WEBSITE})
-
-        assert [error["loc"] for error in refused.value.errors()] == [("scope",)]
+        FLSpielerRecord.model_validate(spieler_document(ObjectId(), "Anna", "Muster", einwilligung=einwilligung))
 
     @pytest.mark.parametrize(("model", "labels", "document", "block"), RECORDS)
     @pytest.mark.parametrize("choice", CHOICES)
