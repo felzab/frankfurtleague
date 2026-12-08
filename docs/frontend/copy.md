@@ -92,7 +92,7 @@ wraps and takes a second line, which moves what stands below it.
 | Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
 | Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
 | Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
-| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
+| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto or picture box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop      |
 | Tooltip                 | 5 words                                                         | names an icon-only control, or says why a locked act cannot run                                                                   |
 | Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
 | Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
@@ -119,10 +119,11 @@ fixture or a goal into a report. A control that only opens, folds out or leads o
 abonnieren“, takes plain words and no verb of the catalogue's set.
 
 Help text is a field description, a box description, one ⓘ per card or a callout, and text the
-reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
-title, since Konto's boxes are one shape whatever each holds. No ⓘ stands on a page title or a side
-panel, and no menu carries a hint save the calendar's, whose notice (`COPY.shared.calendar.notice`)
-says when the subscription ends and how late a changed date arrives.
+reader needs is never hidden behind an ⓘ. Konto's boxes and the picture box, which keeps their shape
+on a team's own page, are the only sections carrying a line under their title, since they are one
+shape whatever each holds. No ⓘ stands on a page title or a side panel, and no menu carries a hint
+save the calendar's, whose notice (`COPY.shared.calendar.notice`) says when the subscription ends
+and how late a changed date arrives.
 
 ## A recurring job takes its fixed pattern
 
@@ -135,10 +136,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
   box), with no full stop, no leading article and no field name. A new pattern joins `field` only
   where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
-  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“,
-  „Ausgetragen“ or „Erst ab 18 Jahren“ do, the box shows that entry, so one state reads one way on
-  every screen, the administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“
-  among them. Every code the backend raises on a box has its phrase in
+  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
+  „Ausgetragen“ do, the box shows that entry, so one state reads one way on every screen, the
+  administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“ among them. Every
+  code the backend raises on a box has its phrase in
   `fl_frontend/src/core/ruleMessage.ts :: PATTERNED`, which the type check holds to the backend's
   published set. The address example is `field.exampleAddress`, a reserved domain, never a school's
   address.

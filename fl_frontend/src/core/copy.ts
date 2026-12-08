@@ -93,6 +93,8 @@ export const VERB = {
   edit: "Bearbeiten",
   swap: "Tauschen",
   replace: "Ersetzen",
+  upload: "Hochladen",
+  report: "Melden",
   handOver: "Übergeben",
   activate: "Umstellen",
   retire: "Stilllegen",
@@ -164,6 +166,8 @@ export const BEWERBUNGEN = "Bewerbungen";
 export const REGISTRIERUNGEN = "Registrierungen";
 export const KONTAKTPERSONEN = "Kontaktpersonen";
 export const ADDRESS_CHANGES = "Adressänderungen";
+export const PHOTO_OF = "Foto von";
+export const LOGO_OF = "Logo von";
 export const EFFECTIVE_FROM = "Gilt ab";
 export const AFTER = "Neu";
 export const ACCOUNT_ERASED = "Konto gelöscht";
