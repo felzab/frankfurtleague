@@ -69,9 +69,7 @@ async def test_a_logo_is_its_teams_contact_seats_to_change_alone(mongo_replica_s
         await database[Collection.SAISON_TEAMS].insert_one(
             documents.saison_team_document(SAISON, TEAM, "Lessing", "LEX", kontakte=documents.kontakte_document(trainer=trainer))
         )
-        # Kept by the replacement, or an uploader ends a report nobody has read by sending the same picture again.
-        reports = [documents.report_document()]
-        await pictures.insert_one(documents.picture_document("team", TEAM, reports=reports))
+        await pictures.insert_one(documents.picture_document("team", TEAM))
 
         refusals = [await send(http, method, path, stranger) for method in ("PUT", "DELETE")]
         replaced = await send(http, "PUT", path, PERSON_AUTH)
@@ -81,7 +79,7 @@ async def test_a_logo_is_its_teams_contact_seats_to_change_alone(mongo_replica_s
         acts = await acts_of(database)
 
     assert refusals == [(403, Code.ROLE_NOT_HELD)] * 2
-    assert (replaced, len(standing), standing[0]["image"] != b"image", standing[0]["reports"]) == ((204, None), 1, True, reports)
+    assert (replaced, len(standing), standing[0]["image"] != b"image") == ((204, None), 1, True)
     assert (removed, left) == ((204, None), 0)
     assert acts == [("team.logo_changed", "kontakt", "Lessing", TEAM), ("team.logo_removed", "kontakt", "Lessing", TEAM)]
 

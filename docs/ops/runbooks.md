@@ -1784,8 +1784,8 @@ once.
 so before a time without mail the owner asks another administrator to look at „Meldungen“ every day.
 Decide it at once, but where the picture may be a crime, follow
 [these steps](#when-a-picture-may-be-a-crime) first. A later report of the same picture mails nobody
-in the administration. The report's page shows them all, and one decision closes them all. A photo
-or logo replaced meanwhile keeps its reports, so judge the picture the page shows. Choose:
+in the administration. The report's page shows them all, and one decision closes them all. A picture
+its uploader removes or replaces meanwhile takes its reports with it. Choose:
 
 - **„Foto entfernen“ or „Logo entfernen“** where the picture breaks its rule. A match picture's is
   the one above. A pupil's own photo and a team's logo are held to the terms, `/terms`: no other

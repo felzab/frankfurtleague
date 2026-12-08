@@ -579,7 +579,7 @@ export const SERVER_COPY = catalogue({
         removed: { subject: "Deine Meldung: Bild entfernt", text: "Wir haben das gemeldete Bild entfernt." },
         kept: {
           subject: "Deine Meldung: Bild bleibt",
-          text: "Wir haben das Bild geprüft, das jetzt auf der Website steht. Der gemeldete Grund trifft nicht zu, es bleibt.",
+          text: "Wir haben das Bild geprüft. Der gemeldete Grund trifft nicht zu, es bleibt.",
         },
       } satisfies Record<FLReportData["stage"], { subject: string; text: string }>,
       /** The redress a decision names, the removal's too: the authority and the courts by Art. 12(4) DSGVO. */

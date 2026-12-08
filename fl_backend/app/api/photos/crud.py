@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, Final
 
@@ -25,10 +25,9 @@ async def _insert(
     owner_id: ObjectId,
     saison_id: str | None,
     picture: Picture,
-    reports: Sequence[Mapping[str, Any]],
     session: AsyncClientSession,
 ) -> None:
-    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "reports": reports}
+    document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "reports": []}
     await post_one_to_db(collection=pictures_collection, document=document, session=session)
 
 
@@ -40,16 +39,15 @@ async def replace_picture_in_session(
     picture: Picture,
     session: AsyncClientSession,
 ) -> None:
-    """A pupil's photo or a club's logo in place of the standing one, whose open reports it takes over, nobody having judged them."""
+    """A pupil's photo or a club's logo in place of the standing one, whose open reports go with it."""
 
-    removed = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
+    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
     await _insert(
         pictures_collection=pictures_collection,
         kind=kind,
         owner_id=owner_id,
         saison_id=None,
         picture=picture,
-        reports=[] if removed is None else removed["reports"],
         session=session,
     )
 
@@ -78,7 +76,6 @@ async def add_match_picture_in_session(
         owner_id=spiel_id,
         saison_id=saison_id,
         picture=picture,
-        reports=[],
         session=session,
     )
 

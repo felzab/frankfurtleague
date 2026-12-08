@@ -130,7 +130,9 @@ export function HeldForm({
       {...attributes}
       ref={element}
       validationErrors={standing}
-      onInvalid={() => {
+      onInvalid={(event) => {
+        // It bubbles through a portal as the submit below does.
+        event.stopPropagation();
         // A report stands for no press, so it tells `onBlock` nothing.
         if (!isReporting.current) onBlock?.();
       }}
