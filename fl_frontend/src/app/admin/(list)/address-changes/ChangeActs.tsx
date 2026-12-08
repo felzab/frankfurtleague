@@ -13,6 +13,7 @@ import { resendChangeLink } from "./addressChangeActs";
 
 import type { Fact } from "@/kit/Facts";
 import type { SideAct } from "@/kit/SideActs";
+import type { ReactElement } from "react";
 
 /**
  * Each act asks the passkey touch from its own final press: the fresh link from its entry's or button's, the ending from
@@ -23,12 +24,15 @@ export function ChangeActs({
   resends,
   verb,
   facts,
+  mail,
   holder,
 }: {
   id: string;
   resends: boolean;
   verb: "discard" | "withdraw";
   facts: ReadonlyArray<Fact>;
+  /** The ending question's `mail`. */
+  mail?: ReactElement;
   /** The address the page was drawn for, which each act posts. */
   holder: string;
 }) {
@@ -56,6 +60,7 @@ export function ChangeActs({
           subject: COPY.shared.addressChange.change,
           consequence: COPY.shared.addressChange.previousStays,
           facts,
+          mail,
           tone: "danger",
         }}
         touch

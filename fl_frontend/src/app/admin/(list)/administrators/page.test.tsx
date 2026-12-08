@@ -136,8 +136,9 @@ describe("the owner's acts", () => {
     const locked = await read([THE_OWNER, grant("anna@example.org", { owner_from: FUTURE })]);
     const alone = await read([THE_OWNER, waitingAddition]);
 
-    const { options } = (open.side.children as ReactElement<{ options: ReadonlyArray<{ id: string }> }>).props;
-    expect(options.map(({ id }) => id)).toStrictEqual(["anna@example.org"]);
+    const [select] = (open.side.children as ReactElement<{ children: [ReactElement<{ options: ReadonlyArray<{ id: string }> }>] }>).props
+      .children;
+    expect(select.props.options.map(({ id }) => id)).toStrictEqual(["anna@example.org"]);
     expect(open.side.locked).toBeUndefined();
     expect(locked.side.locked).toBe(ADMIN_COPY.administrators.handoverRunning);
     expect(alone.side.locked).toBe(ADMIN_COPY.administrators.noAdministrator);

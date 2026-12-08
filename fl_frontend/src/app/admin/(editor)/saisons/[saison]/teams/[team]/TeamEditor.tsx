@@ -12,6 +12,7 @@ import { Segmented } from "@/kit/ChoiceButtons";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
+import { MailRow } from "@/kit/MailRow";
 import { SeatRows } from "@/kit/SeatRows";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
@@ -205,7 +206,8 @@ export function TeamEditor({
                         write={writeSeat}
                         carry={{ team_id: team, saison_id: saison, seat: target.seat, version: String(row.version) }}
                         holder={holder}
-                        link={link}>
+                        link={link}
+                        mail="kontakt_confirmation">
                         {target.seat === "trainer" && (
                           <Select
                             label={COPY.team.trainerAlso.label}
@@ -279,6 +281,10 @@ export function TeamEditor({
                   defaultValue={austrittSetup.today}
                   minValue={austrittSetup.earliest}
                   consequence={WORDS.austrittLine}
+                />
+                <MailRow
+                  kind="austritt_notice"
+                  case="default"
                 />
               </>
             ),

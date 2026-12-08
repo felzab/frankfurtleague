@@ -14,6 +14,7 @@ import { trikotFarbeLabel } from "@/features/teams/team";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { EmptyBox } from "@/kit/EmptyState";
 import { FocusOnArrival } from "@/kit/FocusOnArrival";
+import { MailRow } from "@/kit/MailRow";
 import { RailCardBody } from "@/kit/StatusCard";
 import { CheckStep, StepCard } from "@/kit/StepCard";
 import { answering } from "@/kit/useFormAction";
@@ -207,6 +208,12 @@ export function BulkAccept({
               verb: "accept",
               subject: WORDS.count(count),
               consequence: WORDS.acceptManyConsequence(saison),
+              mail: (
+                <MailRow
+                  kind="bewerbung_zusage"
+                  case="default"
+                />
+              ),
               tone: "primary",
             }}
             onConfirm={confirm}
