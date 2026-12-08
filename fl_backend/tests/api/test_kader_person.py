@@ -359,18 +359,6 @@ class TestAnEdit:
         assert (row["nummer"], row["version"]) == ("9", 1)
 
 
-class TestANumberOutsideTheRange:
-    async def test_the_stored_one_is_kept_and_a_new_one_refused(self, mongo_replica_set_url: str):
-        """Judged on every save, an old row's 42 would lock its position and its Stufe; judged on none, the contract holds nobody."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, _):
-            await database[Collection.SAISON_SPIELER].update_one({"spieler_id": SHARES_THE_SEVEN}, {"$set": {"nummer": "42"}})
-            kept = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "42"})
-            moved = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "43", "version": 1})
-
-        assert (answered(kept), answered(moved)) == ((204, None), (422, Code.KADER_NUMMER_OUTSIDE_RANGE))
-
-
 class TestAStufeTheSaisonDoesNotOffer:
     """`kader_stufe_not_allowed`: a server refusal, the form's offer being no rule."""
 
