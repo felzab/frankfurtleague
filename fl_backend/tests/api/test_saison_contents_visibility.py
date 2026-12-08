@@ -128,8 +128,7 @@ VALUE_OF: Mapping[str, Any] = {
 # A path parameter naming one document of a season's contents, which a by-id read judges by that document's season.
 SAISON_DOCUMENT_IDS = frozenset({"spiel_id", "spieltag_id"})
 
-# The application reads name a `future` season by design: it is the one taking applications. The stages read serves
-# one with nothing of its draw.
+# By design: the application reads name the season taking applications, and the stages read serves one without its draw.
 SERVES_A_PLANNED_SAISON = (f"{PREFIX}/bewerbungen/", f"{PREFIX}/saisons/{{saison_id}}/stages")
 
 

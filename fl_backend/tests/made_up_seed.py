@@ -1043,7 +1043,7 @@ class MadeUpLeague:
         ]
 
         # Match 1, Ahorn 2:1 Kastanie two weeks ago, reported by its referee and adopted since: a named scorer, one who hid
-        # their name, an erased pupil's goal, a caution and a red card. The finished season's match 1 was Ahorn's 3:0.
+        # their name, an erased pupil's goal, a caution and a red card.
         reported = self.running.spiel(1)
         finished = self.finished.spiel(1)
         noah = self.ahorn[0]
@@ -1066,6 +1066,7 @@ class MadeUpLeague:
                     adopted=True,
                 ),
             ),
+            # The finished season's match 1 was Ahorn's 3:0.
             spielbericht_document(
                 finished,
                 bericht=bericht_document(
