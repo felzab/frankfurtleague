@@ -19,8 +19,8 @@ function eventOf(spiel: FLTeamPageResponse["spiele"][number]): ICalEventData[] {
     {
       // The fixture's id alone, since a calendar app keeps a moved match's old date beside the new one under another.
       id: spiel.id,
-      // Never the clock, the package's default, so an unchanged fixture gives unchanged bytes.
-      stamp: start.toDate(),
+      // A calendar app takes a change to an event it holds only where this number has grown.
+      sequence: spiel.version,
       start: start.toDate(),
       end: start.add({ hours: 2 }).toDate(),
       summary: COPY.page.spiel(team1.name, team2.name),

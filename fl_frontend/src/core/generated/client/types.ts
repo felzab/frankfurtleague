@@ -4240,6 +4240,7 @@ export interface FLSchiedsrichterSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -4988,6 +4989,7 @@ export interface FLSpielerSaisonSelfSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5346,6 +5348,7 @@ export interface FLTeamPageSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**
@@ -5421,6 +5424,7 @@ export interface FLTeamPanelSpiel {
   team2: FLSpielTeamFieldJoined | null;
   team2_quelle: FLSpielQuelle | null;
   time: string | null;
+  version: number;
 }
 
 /**

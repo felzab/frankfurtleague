@@ -359,6 +359,8 @@ class FLTeamPageSpiel(FLSpielJoined):
 
     spieltag_position: int = Field(ge=1)
     count_spieltage_in_phase: int = Field(ge=1)
+    # Raised by every save of the match, which the calendar feed tells a subscriber's app of a change by.
+    version: int
 
 
 class FLTeamPageResponse(BaseReadModel):

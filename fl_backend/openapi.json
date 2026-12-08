@@ -9986,6 +9986,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -10010,6 +10014,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung_id",
           "state",
           "officiates",
@@ -13717,6 +13722,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -13741,6 +13750,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "starts"
         ],
         "title": "FLSpielerSaisonSelfSpiel",
@@ -15147,6 +15157,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -15170,7 +15184,8 @@
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
-          "count_spieltage_in_phase"
+          "count_spieltage_in_phase",
+          "version"
         ],
         "title": "FLTeamPageSpiel",
         "type": "object"
@@ -15531,6 +15546,10 @@
               }
             ],
             "title": "Time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -15555,6 +15574,7 @@
           "for_third_place",
           "spieltag_position",
           "count_spieltage_in_phase",
+          "version",
           "spielbestaetigung",
           "aufstellung"
         ],

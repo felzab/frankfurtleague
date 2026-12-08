@@ -39,6 +39,7 @@ const SPIEL: FLTeamPageSpiel = {
   team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", tore: null },
   team2_quelle: null,
   time: "18:00",
+  version: 4,
 };
 
 const linesOf = (spiel: FLTeamPageSpiel, name: string) =>
@@ -53,5 +54,16 @@ describe("a club's calendar feed", () => {
     expect(linesOf(moved, "DTSTART")).not.toStrictEqual(linesOf(SPIEL, "DTSTART"));
     expect(linesOf(SPIEL, "UID")).toHaveLength(1);
     expect(linesOf(moved, "UID")).toStrictEqual(linesOf(SPIEL, "UID"));
+  });
+
+  // The harm: a calendar app skips an event whose SEQUENCE stands still, so a moved match keeps its old date there.
+  it("counts a match's SEQUENCE by its version", () => {
+    expect(linesOf(SPIEL, "SEQUENCE")).toStrictEqual(["SEQUENCE:4"]);
+  });
+
+  // The harm: a subscriber turns up an hour off, or to a match called off, which nobody here sees.
+  it("gives the kick-off in Berlin time, and a match called off as cancelled", () => {
+    expect(linesOf(SPIEL, "DTSTART")).toStrictEqual(["DTSTART:20270313T170000Z"]);
+    expect(linesOf({ ...SPIEL, sonderereignis: "ausgefallen" }, "STATUS")).toStrictEqual(["STATUS:CANCELLED"]);
   });
 });
