@@ -9,7 +9,7 @@ export type MailKind = keyof typeof MAIL_SAMPLES;
 
 const WORDS = SERVER_COPY.adminMails;
 
-const KIND: Readonly<Record<MailKind, { readonly name: Copy; readonly occasion?: Copy }>> = WORDS.kind;
+const KIND: Readonly<Record<MailKind, { readonly name: Copy; readonly occasion?: Copy; readonly recipients?: Copy }>> = WORDS.kind;
 
 export const ROLE_OPTIONS: ReadonlyArray<{ id: Role["kind"]; label: Copy }> = [
   { id: "kontakt", label: COPY.team.kontakte },
@@ -19,11 +19,11 @@ export const ROLE_OPTIONS: ReadonlyArray<{ id: Role["kind"]; label: Copy }> = [
 ];
 
 export function wordsOf(kind: MailKind): { name: Copy; occasion: Copy | null; recipients: Copy } {
-  const { name, occasion = null } = KIND[kind];
-  const recipients = ROLE_OPTIONS.filter(({ id }) => MAIL_SAMPLES[kind].roles.includes(id));
+  const { name, occasion = null, recipients } = KIND[kind];
+  const roles = ROLE_OPTIONS.filter(({ id }) => MAIL_SAMPLES[kind].roles.includes(id));
   return {
     name,
     occasion,
-    recipients: recipients.length === ROLE_OPTIONS.length ? WORDS.person : COPY.shared.line(recipients.map(({ label }) => label)),
+    recipients: recipients ?? (roles.length === ROLE_OPTIONS.length ? WORDS.person : COPY.shared.line(roles.map(({ label }) => label))),
   };
 }
