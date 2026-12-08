@@ -13,7 +13,7 @@ import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
 import { sonderereignisChipOf, spielName, spielTitle } from "@/features/spiele/blocks";
-import { spielerName } from "@/features/spieler/spielerName";
+import { byShirtNumber, spielerName } from "@/features/spieler/spielerName";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -76,6 +76,9 @@ function optionOf({ spieler_id: id, nummer, first_name: first, last_name: last }
   return { id, label: { record: COPY.shared.line([nummer === null ? null : { record: nummer }, name]) } };
 }
 
+/** A squad by shirt number, then those wearing none by name as served, so a typed „7“ lists 7 above 17. */
+const squadOf = (kader: readonly FLSpielberichtSpieler[]): Option[] => kader.toSorted(byShirtNumber).map(optionOf);
+
 /**
  * A pupil a stored row names outside the squad is kept, disabled, so the row shows its name; a side fielding another
  * club since offers its squad alone, since its rows naming the old club's pupils have lost them.
@@ -83,14 +86,14 @@ function optionOf({ spieler_id: id, nummer, first_name: first, last_name: last }
 function kaderOf(read: FLSpielberichtSchiedsrichterResponse): Record<FLSpielSide, Option[]> {
   const stored = read.bericht;
   const sideOf = (side: FLSpielSide): Option[] => {
-    if (read.sides_changed.includes(side)) return read.kader[side].map(optionOf);
+    if (read.sides_changed.includes(side)) return squadOf(read.kader[side]);
     const named = new Set(
       [...(stored?.scorers ?? []), ...(stored?.cards ?? [])].filter((row) => row.side === side).map((row) => row.spieler_id),
     );
     const kept = read.named
       .filter((spieler) => named.has(spieler.spieler_id) && !read.kader[side].some((own) => own.spieler_id === spieler.spieler_id))
       .map((spieler): Option => ({ ...optionOf(spieler), isDisabled: true, note: COPY.kader.deregistered }));
-    return [...read.kader[side].map(optionOf), ...kept];
+    return [...squadOf(read.kader[side]), ...kept];
   };
   return { team1: sideOf("team1"), team2: sideOf("team2") };
 }
