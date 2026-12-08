@@ -14034,7 +14034,7 @@
         "type": "object"
       },
       "FLSpielplanResponse": {
-        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the first matchday holding a match still to be played, else the last, and the last in a\nfinished season; null for a season with no matchday.",
+        "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is the matchday of the next match, else the first holding a match still to be played, else the\nlast, and the last in a finished season; null for a season with no matchday.",
         "properties": {
           "current_spieltag_id": {
             "anyOf": [
