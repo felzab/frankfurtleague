@@ -8,6 +8,7 @@ import { CutText } from "./CutText";
 import { DialogTitle, RouteDialog, RouteDialogBody } from "./Dialog";
 import { Facts } from "./Facts";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 import { figures, GoalSeparator, look, sideMarks, toreOf } from "./SpielRow";
 import { StatusCardBody } from "./StatusCard";
 import { TeamPlaque } from "./TeamPlaque";
@@ -70,14 +71,25 @@ function Tore({ score, part }: { score: Figures; part: "team1" | "team2" }) {
 }
 
 /**
- * A side as the centred look sets it: the plaque over the name, and under it where the club stands. A struck name that
- * is a link takes the strike on the link itself, in the link's own colour and kept under its hover's underline.
+ * A side as the centred look sets it: the club's logo over its name, and under it where the club stands. A struck name
+ * that is a link takes the strike on the link itself, in the link's own colour and kept under its hover's underline.
  */
 function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figures; part: "team1" | "team2"; struck: boolean }) {
   const style = head({ ...look(score, part), struck: struck && side.href === undefined });
   return (
     <span className={style.side()}>
-      <TeamPlaque plaque={side.plaque} />
+      {/* As tall as the logo, so a club's name and an open side's stand on one line. */}
+      <span className="flex h-10 items-center">
+        {side.logo === undefined ? (
+          <TeamPlaque plaque={side.plaque} />
+        ) : (
+          <Picture
+            kind="team"
+            size={40}
+            id={side.logo}
+          />
+        )}
+      </span>
       <CutText
         text={textOf(side.name)}
         className={style.name()}>

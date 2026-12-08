@@ -157,7 +157,11 @@ async function readOverview(params: Props["params"]) {
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {
-    team: { plaque: { record: read.shorthand }, name: { record: read.full_name } },
+    team: {
+      logo: read.logo === null || read.logo.hidden ? null : read.logo.id,
+      plaque: { record: read.shorthand },
+      name: { record: read.full_name },
+    },
     cards: [
       {
         id: "spielbestaetigungen",

@@ -7,6 +7,7 @@ import { cardSurface, stacked } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutText } from "./CutText";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 import { RowEnd } from "./RowEnd";
 import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
@@ -19,7 +20,12 @@ import type { ChipProps } from "./Chip";
 import type { Plaque } from "./TeamPlaque";
 
 /** One side of a match: the club's name and its plaque, or the source of a side not yet known. */
-export type SpielSide = { name: Words; plaque: Plaque };
+export type SpielSide = {
+  name: Words;
+  plaque: Plaque;
+  /** The club's logo, `null` drawing the default; absent on a side not yet known, which draws none. */
+  logo?: string | null;
+};
 
 export type SpielRowProps = {
   /** The match's own page, opening as the pop-up over the list; absent where the match has no page to open yet. */
@@ -32,7 +38,7 @@ export type SpielRowProps = {
   result?: { tore: Pair; elfmeterschiessen?: Pair };
   /** The row's one chip, such as „Vorläufig“ on a match whose date is not confirmed. */
   chip?: ChipProps;
-  /** Something befell the match: its sides' names and plaques muted, the chip alone in its hue. */
+  /** Something befell the match: its sides' names and plaques muted, the logos and the chip in their own colours. */
   muted?: boolean;
   /** The side that did not turn up, its name struck, which is how a row says which; the chip does not repeat it. */
   absent?: "team1" | "team2";
@@ -119,7 +125,7 @@ const row = tv({
     name: "min-w-0 truncate",
   },
   variants: {
-    // The first side on desktop: the name before its plaque, so the plaque stands nearest the score.
+    // The first side on desktop: the name, its plaque, then the logo, so the logo stands nearest the score.
     mirrored: {
       true: { side: "justify-end" },
     },
@@ -169,14 +175,31 @@ function Side({ side, score, part, mirrored, muted, absent }: SideProps) {
       muted={muted === true}
     />
   );
+  const logo = side.logo !== undefined && (
+    <Picture
+      kind="team"
+      size={24}
+      id={side.logo}
+    />
+  );
   return (
     <span className={style.side()}>
-      {mirrored !== true && plaque}
+      {mirrored !== true && (
+        <>
+          {logo}
+          {plaque}
+        </>
+      )}
       <CutText
         text={name}
         className={style.name()}
       />
-      {mirrored === true && plaque}
+      {mirrored === true && (
+        <>
+          {plaque}
+          {logo}
+        </>
+      )}
     </span>
   );
 }
