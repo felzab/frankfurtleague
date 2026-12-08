@@ -13,8 +13,8 @@ from app.core.exceptions import APIError
 
 # What nginx and Next let through by default, so a larger body came from no browser.
 UPLOAD_MAX_BYTES: Final = 1024 * 1024
-# Twice the edge the browser sends, 31 MB once decoded: Pillow's own limit lets 537 MB through, past the container's memory.
-UPLOAD_MAX_EDGE: Final = 3200
+# The edge the browser sends: Pillow's own limit lets 537 MB through, past the container's memory.
+UPLOAD_MAX_EDGE: Final = 1600
 
 JPEG_QUALITY: Final = 80
 

@@ -519,6 +519,7 @@ export const FLAction = {
   teamentered: "team.entered",
   teamchanged: "team.changed",
   teamlogo_changed: "team.logo_changed",
+  teamlogo_removed: "team.logo_removed",
   teamretired: "team.retired",
   teamreactivated: "team.reactivated",
   teamaustritt_entered: "team.austritt_entered",
@@ -537,6 +538,7 @@ export const FLAction = {
   registrierungdeclined: "registrierung.declined",
   registrierungeinwilligung_withdrawn: "registrierung.einwilligung_withdrawn",
   spielerchanged: "spieler.changed",
+  spielerphoto_removed: "spieler.photo_removed",
   spielerderegistered: "spieler.deregistered",
   spielerreactivated: "spieler.reactivated",
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
@@ -560,6 +562,9 @@ export const FLAction = {
   grantaddress_switched: "grant.address_switched",
   banadded: "ban.added",
   banremoved: "ban.removed",
+  reportphoto_removed: "report.photo_removed",
+  reportlogo_removed: "report.logo_removed",
+  reportdeclined: "report.declined",
   address_changestarted: "address_change.started",
   address_changediscarded: "address_change.discarded",
   erasureon_request: "erasure.on_request",
@@ -613,6 +618,7 @@ export const FLActionType = {
   spielort: "spielort",
   grant: "grant",
   ban: "ban",
+  report: "report",
   address_change: "address_change",
   erasure: "erasure",
   retention: "retention",
@@ -3602,6 +3608,42 @@ export interface FLPatchTeamSaisonPayload {
 
 export type FLPersonWindowDays = 30;
 
+/**
+ * The match a picture was taken at, each side's name null while no club is set.
+ */
+export interface FLPictureOfSpiel {
+  kind: "spiel";
+  saison_id: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spiel_id: string;
+  spiel_nr: number;
+  team1: string | null;
+  team2: string | null;
+}
+
+/**
+ * The pupil an own photo shows.
+ */
+export interface FLPictureOfSpieler {
+  first_name: string;
+  kind: "spieler";
+  last_name: string | null;
+  saison_id: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+}
+
+/**
+ * The club a logo belongs to.
+ */
+export interface FLPictureOfTeam {
+  kind: "team";
+  name: string;
+  saison_id: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export interface FLPostBanListEntryPayload {
   /**
    * @minLength 1
@@ -3830,11 +3872,67 @@ export interface FLRegistrierungDeclinePayload {
 export type FLRegistrierungMinAgeYears = 16;
 
 /**
+ * Why the administration removes a picture, which the photo's person or the club's contact people are told.
+ */
+export interface FLRemovePicturePayload {
+  reason: FLReportReason;
+}
+
+/**
  * Which club takes this season's row over. The path names the club going out.
  */
 export interface FLReplaceSaisonTeamPayload {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   incoming_team_id: string;
+}
+
+/**
+ * One open report as the list shows it.
+ */
+export interface FLReportRow {
+  belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  photo_id: string;
+  reason: FLReportReason;
+  received_at: string;
+}
+
+/**
+ * Every open report, oldest first.
+ */
+export interface FLReportListResponse {
+  reports: FLReportRow[];
+}
+
+/**
+ * A visitor's report of one picture, with the address its answers go to where they gave one.
+ */
+export interface FLReportPayload {
+  email: string | null;
+  note: string | null;
+  reason: FLReportReason;
+}
+
+/**
+ * What a ban is judged on: the address of the photo's pupil, and how many photos of theirs the administration removed in 12 months.
+ */
+export interface FLReportedPerson {
+  email: string;
+  removed_count: number;
+}
+
+/**
+ * One open report with everything its decision reads.
+ */
+export interface FLReportResponse {
+  belongs_to: FLPictureOfSpieler | FLPictureOfTeam | FLPictureOfSpiel;
+  email: string | null;
+  note: string | null;
+  person: FLReportedPerson | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  photo_id: string;
+  reason: FLReportReason;
+  received_at: string;
 }
 
 /**

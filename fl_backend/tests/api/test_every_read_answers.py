@@ -54,6 +54,7 @@ SPIELORT = ObjectId("6890a1b2c3d4e5f607f00021")
 BEWERBUNG = ObjectId("6890a1b2c3d4e5f607f00031")
 REGISTRIERUNG = ObjectId("6890a1b2c3d4e5f607f00041")
 LOGO = ObjectId("6890a1b2c3d4e5f607f00051")
+REPORTED_PHOTO = ObjectId("6890a1b2c3d4e5f607f00052")
 
 CONSENTED_SCHIEDSRICHTER = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-01-10")
 CONSENTED_SPIELER = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2126-01-10")
@@ -230,7 +231,13 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
             documents.spielbestaetigung_document(featured, party={"kind": "schiedsrichter", "schiedsrichter_id": PERSON_SCHIEDSRICHTER}),
         ]
     )
-    await database[Collection.PICTURES].insert_one(documents.picture_document("team", own_team, _id=LOGO))
+    await database[Collection.PICTURES].insert_many(
+        [
+            documents.picture_document("team", own_team, _id=LOGO),
+            documents.picture_document("spieler", PERSON_SPIELER, _id=REPORTED_PHOTO, report=documents.report_document()),
+            documents.picture_document("spiel", featured["_id"], saison_id=SAISON, report=documents.report_document()),
+        ]
+    )
     if phase.reported:
         await database[Collection.SPIELBERICHTE].insert_many([documents.spielbericht_document(spiel) for spiel in phase.reported])
     await database[Collection.REGISTRIERUNGEN].insert_one(
@@ -262,7 +269,7 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
     await database[Collection.BAN_LIST].insert_one(documents.ban_document("gesperrt@example.com", until=NEXT_SAISON))
 
 
-def _path_values(phase: Phase) -> dict[str, str]:
+def _path_values(phase: Phase, route: APIRoute) -> dict[str, str]:
     """The value each path or query parameter of a read takes; a read asking one this lacks fails until it is added."""
 
     (own_team, _, _), *_ = TEAMS
@@ -276,8 +283,8 @@ def _path_values(phase: Phase) -> dict[str, str]:
         "spielort_id": str(SPIELORT),
         "spieltag_id": str(phase.featured["spieltag_id"]),
         "bewerbung_id": str(BEWERBUNG),
-        # The one picture all three picture reads serve: everyone's, the person's club's and the administration's.
-        "photo_id": str(LOGO),
+        # The logo is the one picture everyone's read, its club's and the administration's serve, and a report hides its own.
+        "photo_id": str(REPORTED_PHOTO if route.path.endswith("/report") else LOGO),
     }
 
 
@@ -356,7 +363,7 @@ async def test_the_league_stands_in_the_phase_each_seed_names(league: Phase, mon
 
 @pytest.mark.parametrize("route", GET_ROUTES, ids=lambda route: route.path)
 async def test_every_read_answers_the_league_in_this_phase(league: Phase, route: APIRoute, mongo_replica_set_url: str):
-    values = _path_values(league)
+    values = _path_values(league, route)
 
     response = await _get(league, mongo_replica_set_url, _path(route, values), headers=_headers(route), params=_query(route, values))
 

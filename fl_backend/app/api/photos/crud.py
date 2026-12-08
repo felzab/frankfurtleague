@@ -8,8 +8,10 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.photos.schemas import FLPictureKind
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db, post_one_to_db
 from app.core.exceptions import APIError, Subject
+from app.core.journal import Journal
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.pictures import Picture
 
@@ -39,12 +41,11 @@ async def replace_picture_in_session(
 ) -> None:
     """A pupil's photo or a club's logo in place of the standing one, refused `photo_reported` while a report hides that one."""
 
-    standing = await pictures_collection.find_one({"owner_id": owner_id}, {"report": 1}, session=session)
+    standing = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
+    # The refusal ends the transaction, which keeps the picture.
     if standing is not None and standing["report"] is not None:
         raise APIError(HTTPStatus.CONFLICT, Code.PHOTO_REPORTED)
 
-    # Judged above and deleted here in one transaction, so a report received in between conflicts with the delete.
-    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
     await _insert(pictures_collection=pictures_collection, kind=kind, owner_id=owner_id, saison_id=None, picture=picture, session=session)
 
 
@@ -82,6 +83,12 @@ async def remove_picture_in_session(
     """The one picture `db_filter` names, its open report going with it, answered without its bytes; `None` where none stands."""
 
     return await pictures_collection.find_one_and_delete(db_filter, projection={"image": 0, "preview": 0}, session=session)
+
+
+def note_removal(journal: Journal, picture: Mapping[str, Any]) -> None:
+    """The line of a picture somebody removed, which a restored database would otherwise show again."""
+
+    journal.note("removal", [f"{Collection.PICTURES}/{picture['_id']}"])
 
 
 async def strip_the_saisons_pictures(

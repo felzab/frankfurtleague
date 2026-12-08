@@ -28,6 +28,7 @@ const TYPES = {
   registrierung: COPY.page.registrierungen,
   grant: COPY.page.adminAdministrators,
   ban: COPY.page.adminBanList,
+  report: COPY.page.adminReports,
   erasure: COPY.page.adminErasures,
   address_change: COPY.page.adminAddressChanges,
 } satisfies Partial<Record<FLActionType, Copy>>;
@@ -50,6 +51,7 @@ const CHOICE_OF: Record<FLActionType, ActionTypeChoice> = {
   spielort: "spielort",
   grant: "grant",
   ban: "ban",
+  report: "report",
   address_change: "address_change",
   erasure: "erasure",
   retention: "erasure",

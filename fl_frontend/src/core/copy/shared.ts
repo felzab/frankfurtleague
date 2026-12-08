@@ -419,6 +419,7 @@ export const COPY = catalogue({
     teamKader: KADER,
     adminAdministrators: "Administratoren",
     adminBanList: "Sperrliste",
+    adminReports: "Meldungen",
     adminErasures: "Löschungen",
     adminWithdrawals: "Widerrufe",
     adminAddressChanges: ADDRESS_CHANGES,

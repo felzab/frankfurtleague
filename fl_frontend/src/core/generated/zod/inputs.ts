@@ -32,7 +32,7 @@ export const actionLogGetActionLogBodySaisonIdOneMax = 200;
 
 export const actionLogGetActionLogBodySpielNrOneExclusiveMin = 0;
 
-export const actionLogGetActionLogBodyTypeOneMax = 17;
+export const actionLogGetActionLogBodyTypeOneMax = 18;
 
 export const ActionLogGetActionLogBody = zod
   .object({
@@ -61,6 +61,7 @@ export const ActionLogGetActionLogBody = zod
               "spielort",
               "grant",
               "ban",
+              "report",
               "address_change",
               "erasure",
               "retention",
@@ -1115,7 +1116,7 @@ export const OutboxPostSignInBody = zod
   .describe("One mail of the sign-in library, owed to the address it names.");
 
 /**
- * Delete one match picture, a 404 for a pupil's photo and a team's logo.
+ * Delete one match picture, deciding a report that stands, a 404 for a pupil's photo and a team's logo.
  * @summary Remove one picture from a match
  */
 export const photosDeleteSpielPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1186,6 +1187,71 @@ export const photosGetPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const PhotosGetPhotoParams = zod.object({
   photo_id: zod.string().regex(photosGetPhotoPathPhotoIdRegExp),
+});
+
+/**
+ * Delete the picture, deciding a report that stands, and tell the reporter, and the photo's pupil or the team's contact people.
+ * @summary Remove any picture for a reason
+ */
+export const photosPostPhotoRemovalPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostPhotoRemovalParams = zod.object({
+  photo_id: zod.string().regex(photosPostPhotoRemovalPathPhotoIdRegExp),
+});
+
+export const PhotosPostPhotoRemovalBody = zod
+  .object({
+    reason: zod.enum(["person", "sexual", "abuse", "other"]),
+  })
+  .describe("Why the administration removes a picture, which the photo's person or the club's contact people are told.");
+
+/**
+ * The report hiding this picture, a 404 where none does.
+ * @summary One picture's open report
+ */
+export const photosGetReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosGetReportParams = zod.object({
+  photo_id: zod.string().regex(photosGetReportPathPhotoIdRegExp),
+});
+
+/**
+ * Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.
+ * @summary Report one picture
+ */
+export const photosPostReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostReportParams = zod.object({
+  photo_id: zod.string().regex(photosPostReportPathPhotoIdRegExp),
+});
+
+export const photosPostReportBodyEmailOneMin = 1;
+export const photosPostReportBodyEmailOneMax = 254;
+
+export const photosPostReportBodyNoteOneMin = 1;
+export const photosPostReportBodyNoteOneMax = 1000;
+
+export const photosPostReportBodyNoteOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
+
+export const PhotosPostReportBody = zod
+  .object({
+    email: zod.union([zod.string().min(photosPostReportBodyEmailOneMin).max(photosPostReportBodyEmailOneMax), zod.null()]),
+    note: zod.union([
+      zod.string().min(photosPostReportBodyNoteOneMin).max(photosPostReportBodyNoteOneMax).regex(photosPostReportBodyNoteOneRegExp),
+      zod.null(),
+    ]),
+    reason: zod.enum(["person", "sexual", "abuse", "other"]),
+  })
+  .describe("A visitor's report of one picture, with the address its answers go to where they gave one.");
+
+/**
+ * Show the picture again and tell its reporter, a 404 where no report stands.
+ * @summary Decline a picture's report
+ */
+export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const PhotosPostReportDeclineParams = zod.object({
+  photo_id: zod.string().regex(photosPostReportDeclinePathPhotoIdRegExp),
 });
 
 /**
