@@ -261,11 +261,7 @@ async def press_own_einwilligung(
     db: AsyncMongoClient,
     now: datetime,
 ) -> None:
-    """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
-
-    `may_give` is asked in the press's transaction, and is `None` for a kind taking withdrawals alone. What the press withdrew is
-    journalled once its transaction lands, and what of it a holder carries out by hand is told to every holder inside it.
-    """
+    """One press on a person's own consent record of `kind`, refused unless it `owns` it; `may_give` is `None` where the kind takes no grant."""
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
     evidence_state = einwilligung_data.evidence_state.model_dump()

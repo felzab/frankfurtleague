@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { removePicture } from "@/features/reports/removalActs";
 import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
@@ -29,7 +30,7 @@ import { TextField } from "@/kit/TextField";
 import { TimeField } from "@/kit/TimeField";
 import { useEditor } from "@/kit/useEditor";
 
-import { removePhoto, uploadPhoto } from "./photoActs";
+import { uploadPhoto } from "./photoActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
@@ -241,14 +242,15 @@ export function SpielEditor({
     fields: (
       <PictureEditor
         pictures={photos}
-        remove={(id) => removePhoto({ photo_id: id })}
+        // Any reason serves, since a match picture's removal tells nobody one.
+        remove={(id) => removePicture({ photo_id: id, reason: "other" })}
         upload={uploadPhoto}
         carry={{ spiel_id: record.id }}>
         {/* Folded, since it can name both squads whole. */}
         {withoutEinwilligung.length > 0 && (
           <BlockBox>
             <CardFold
-              title={WORDS.withoutConsent}
+              title={WORDS.withoutEinwilligung}
               level={3}
               count={withoutEinwilligung.length}>
               {withoutEinwilligung.map((name) => (
@@ -396,7 +398,7 @@ export function SpielEditor({
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
                     isLocked: ergebnisLocked,
                   }}
-                  // Shown where the match takes a shoot-out; a knockout match may leave it empty, it and the bracket after it waiting.
+                  // A knockout match may leave it empty, it and the bracket after it waiting.
                   elfmeterschiessen={
                     elfmeterschiessen
                       ? {

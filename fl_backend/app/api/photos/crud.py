@@ -48,7 +48,7 @@ async def replace_picture_in_session(
 async def add_match_picture_in_session(
     *,
     pictures_collection: AsyncCollection,
-    # Anchored by the caller, so two uploads to one match run one after another and the second counts the first.
+    # Anchored by the caller, so the count below holds.
     spiel_id: ObjectId,
     saison_id: str,
     picture: Picture,

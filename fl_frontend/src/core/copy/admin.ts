@@ -222,10 +222,8 @@ export const ADMIN_COPY = catalogue({
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
     voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
-    /** An upload past the most pictures a match holds, by the bound its refusal carries. */
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
-    /** The people of a match who gave no media consent, whom its pictures may not show. */
-    withoutConsent: "Ohne Einwilligung",
+    withoutEinwilligung: "Ohne Einwilligung",
   },
 
   bewerbung: {

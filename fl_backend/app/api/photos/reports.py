@@ -35,7 +35,7 @@ from app.shared.schemas.literals import SIDES
 
 
 @dataclass(frozen=True, kw_only=True)
-class HolderCollections:
+class OwnerCollections:
     """What a picture's pupil, club or match is read from."""
 
     spieler_collection: SpielerReadCollection
@@ -46,11 +46,11 @@ class HolderCollections:
     spiele_collection: SpieleReadCollection
 
 
-Holders = Annotated[HolderCollections, Depends()]
+Owners = Annotated[OwnerCollections, Depends()]
 
 
-async def belongings_of(
-    pictures: Iterable[Mapping[str, Any]], holders: HolderCollections, *, session: AsyncClientSession
+async def owners_of(
+    pictures: Iterable[Mapping[str, Any]], owners: OwnerCollections, *, session: AsyncClientSession
 ) -> dict[ObjectId, FLPictureBelongsTo]:
     """What each picture belongs to, by its `owner_id`."""
 
@@ -59,31 +59,31 @@ async def belongings_of(
         ids[picture["kind"]].append(picture["owner_id"])
 
     people = await pull_whole_from_db(
-        collection=holders.spieler_collection,
+        collection=owners.spieler_collection,
         db_filter={"_id": {"$in": ids["spieler"]}},
         projection=["first_name", "last_name"],
         session=session,
     )
     # Oldest season first, here and for the clubs, so the last row a mapping keeps is the newest season's.
     kader = await pull_whole_from_db(
-        collection=holders.saison_spieler_collection,
+        collection=owners.saison_spieler_collection,
         db_filter={"spieler_id": {"$in": ids["spieler"]}},
         projection=["spieler_id", "saison_id"],
         sort_by=[("saison_id", ASCENDING)],
         session=session,
     )
     teams = await pull_whole_from_db(
-        collection=holders.teams_collection, db_filter={"_id": {"$in": ids["team"]}}, projection=["name"], session=session
+        collection=owners.teams_collection, db_filter={"_id": {"$in": ids["team"]}}, projection=["name"], session=session
     )
     spiele = await pull_whole_from_db(
-        collection=holders.spiele_collection,
+        collection=owners.spiele_collection,
         db_filter={"_id": {"$in": ids["spiel"]}},
         projection=["saison_id", "spiel_nr", "team1.team_id", "team2.team_id"],
         session=session,
     )
     sides = {spiel["_id"]: [(spiel["saison_id"], team_id_of(spiel, side)) for side in SIDES] for spiel in spiele}
     entries = await pull_whole_from_db(
-        collection=holders.saison_teams_collection,
+        collection=owners.saison_teams_collection,
         db_filter={"team_id": {"$in": [*ids["team"], *(team_id for pair in sides.values() for _, team_id in pair)]}},
         projection=["team_id", "saison_id", "name"],
         sort_by=[("saison_id", ASCENDING)],
@@ -93,9 +93,9 @@ async def belongings_of(
     team_saison = {row["team_id"]: row["saison_id"] for row in entries}
     names = {(row["saison_id"], row["team_id"]): row["name"] for row in entries}
 
-    belongings: dict[ObjectId, FLPictureBelongsTo] = {}
+    found: dict[ObjectId, FLPictureBelongsTo] = {}
     for person in people:
-        belongings[person["_id"]] = FLPictureOfSpieler(
+        found[person["_id"]] = FLPictureOfSpieler(
             kind="spieler",
             spieler_id=person["_id"],
             first_name=person["first_name"],
@@ -103,14 +103,14 @@ async def belongings_of(
             saison_id=kader_saison.get(person["_id"]),
         )
     for team in teams:
-        belongings[team["_id"]] = FLPictureOfTeam(kind="team", team_id=team["_id"], name=team["name"], saison_id=team_saison.get(team["_id"]))
+        found[team["_id"]] = FLPictureOfTeam(kind="team", team_id=team["_id"], name=team["name"], saison_id=team_saison.get(team["_id"]))
     for spiel in spiele:
         team1, team2 = (names.get(side) for side in sides[spiel["_id"]])
-        belongings[spiel["_id"]] = FLPictureOfSpiel(
+        found[spiel["_id"]] = FLPictureOfSpiel(
             kind="spiel", spiel_id=spiel["_id"], saison_id=spiel["saison_id"], spiel_nr=spiel["spiel_nr"], team1=team1, team2=team2
         )
 
-    return belongings
+    return found
 
 
 def _owed_to_the_reporter(
@@ -126,20 +126,20 @@ def _owed_to_the_reporter(
 
 
 async def _owed_to_the_pictures_people(
-    picture: Mapping[str, Any], reason: FLReportReason, holders: HolderCollections, *, session: AsyncClientSession
+    picture: Mapping[str, Any], reason: FLReportReason, owners: OwnerCollections, *, session: AsyncClientSession
 ) -> Sequence[OwedMail]:
     """The removal's reason to the photo's pupil, or to each confirmed seat the club holds in a running or coming season."""
 
     key = f"picture_removed/{picture['_id']}"
     if picture["kind"] == "spieler":
         person = await pull_one_from_db(
-            collection=holders.spieler_collection, db_filter={"_id": picture["owner_id"]}, projection=["email"], session=session
+            collection=owners.spieler_collection, db_filter={"_id": picture["owner_id"]}, projection=["email"], session=session
         )
         return [OwedMail(key=key, to=person["email"], data=FLPictureRemovedData(kind="picture_removed", object="photo", reason=reason))]
 
-    saisons = await pull_whole_from_db(collection=holders.saisons_collection, db_filter={}, projection=["status"], session=session)
+    saisons = await pull_whole_from_db(collection=owners.saisons_collection, db_filter={}, projection=["status"], session=session)
     rows = await pull_whole_from_db(
-        collection=holders.saison_teams_collection,
+        collection=owners.saison_teams_collection,
         db_filter={
             "team_id": picture["owner_id"],
             "saison_id": {"$in": [saison["_id"] for saison in saisons if grants_a_panel(saison["status"])]},
@@ -207,7 +207,7 @@ async def decline_report(
     db: AsyncMongoClient,
     pictures_collection: AsyncCollection,
     outbox_collection: AsyncCollection,
-    holders: HolderCollections,
+    owners: OwnerCollections,
     now: datetime,
 ) -> None:
     """End a picture's report, the picture staying, and tell its reporter, a 404 where no report stands."""
@@ -220,7 +220,7 @@ async def decline_report(
             session=session,
         )
         await patch_many_in_db(collection=pictures_collection, db_filter={"_id": photo_id}, update={"$set": {"report": None}}, session=session)
-        saison_id, spiel_nr, label = _act_facts((await belongings_of([picture], holders, session=session))[picture["owner_id"]])
+        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
         await record_act(
             collection=pictures_collection,
             action="report.declined",
@@ -243,7 +243,7 @@ async def remove_for_the_administration(
     db: AsyncMongoClient,
     pictures_collection: AsyncCollection,
     outbox_collection: AsyncCollection,
-    holders: HolderCollections,
+    owners: OwnerCollections,
     now: datetime,
 ) -> None:
     """Delete the picture and tell whom it concerns, deciding a report that stands; a 404 where the picture is gone."""
@@ -258,7 +258,7 @@ async def remove_for_the_administration(
         note_removal(journal, picture)
 
         kind, report = picture["kind"], picture["report"]
-        saison_id, spiel_nr, label = _act_facts((await belongings_of([picture], holders, session=session))[picture["owner_id"]])
+        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
         await record_act(
             collection=pictures_collection,
             action=("report.logo_removed" if kind == "team" else "report.photo_removed")
@@ -274,7 +274,7 @@ async def remove_for_the_administration(
 
         mails = _owed_to_the_reporter(picture["_id"], report, "removed")
         if kind != "spiel":
-            mails += await _owed_to_the_pictures_people(picture, reason, holders, session=session)
+            mails += await _owed_to_the_pictures_people(picture, reason, owners, session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     async with journal:

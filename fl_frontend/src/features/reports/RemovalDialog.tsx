@@ -19,7 +19,6 @@ import type { FLReportReason } from "@/core/generated/client/types";
 const { pictureReason } = COPY.shared;
 const REASONS = Object.keys(pictureReason) as FLReportReason[];
 
-/** A standing picture in an editor's section, and the dialog removing it for a reason its person or its team is told. */
 export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; id: string; rules: BoxRules }) {
   const [isOpen, setOpen] = useState(false);
   const noun = kind === "team" ? "logo" : "photo";

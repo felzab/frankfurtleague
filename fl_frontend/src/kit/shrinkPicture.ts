@@ -21,8 +21,8 @@ export async function shrinkPicture(file: File): Promise<ShrunkPicture> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, LONGEST_EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("The browser gave no canvas to draw on.");
   // A JPEG has no transparency, and a crest's clear ground would turn black.

@@ -27,7 +27,6 @@ class FLPictureRecord(BaseModel):
     # New at each upload, so an address never serves a second picture.
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     kind: FLPictureKind
-    # The pupil's, the club's or the match's id.
     owner_id: CustomObjectId
     # A match picture's season, null for the two kinds that outlive one.
     saison_id: str | None
@@ -116,7 +115,7 @@ class FLReportResponse(FLReportRow):
 
     received_at: datetime
     note: str | None
-    # The reporter's address, null where none was given or its person was erased.
+    # The reporter's.
     email: str | None
     # Null on a logo's and a match picture's report.
     person: FLReportedPerson | None

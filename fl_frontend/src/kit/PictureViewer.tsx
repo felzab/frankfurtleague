@@ -151,7 +151,6 @@ const press = tv({
   },
 });
 
-/** A mark drawn on the server, pressed to open its picture. */
 export function PicturePress({ kind, picture, children }: { kind: "spieler" | "team"; picture: ViewedPicture; children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const slots = press({ kind });

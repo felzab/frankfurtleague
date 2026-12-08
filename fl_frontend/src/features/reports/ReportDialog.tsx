@@ -18,7 +18,6 @@ import type { FLReportReason } from "@/core/generated/client/types";
 const { pictureReason } = COPY.shared;
 const REASONS = Object.keys(pictureReason) as FLReportReason[];
 
-/** „Melden“ under the picture the viewer shows. */
 export function ReportDialog({ id, noun, rules, siteKey }: { id: string; noun: "photo" | "logo"; rules: BoxRules; siteKey: string }) {
   // Compact, since the dialog's content on a 375-px phone is narrower than the 300 px the flexible widget takes.
   const check = useBotCheck({ siteKey, size: "compact" });

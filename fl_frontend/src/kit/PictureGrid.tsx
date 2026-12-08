@@ -38,7 +38,6 @@ const tiles = tv({
   },
 });
 
-/** A match's pictures on its page, in the order given, a tile opening the viewer at its picture. */
 export function PictureGrid({ pictures }: { pictures: ReadonlyArray<Omit<ViewedPicture, "label">> }) {
   const [start, setStart] = useState(0);
   const [isOpen, setOpen] = useState(false);
@@ -84,7 +83,7 @@ export function PictureEditor({
   pictures,
   remove,
   upload,
-  carry = {},
+  carry,
   children,
 }: {
   /** The pictures' ids. */
@@ -92,7 +91,7 @@ export function PictureEditor({
   remove: (id: string) => Promise<ActionAnswer<unknown>>;
   /** Sent one file at a time, a refusal ending the run with what went before it kept. */
   upload: PictureAct;
-  carry?: Carried;
+  carry: Carried;
   /** What stands between the pictures and the upload. */
   children?: ReactNode;
 }) {

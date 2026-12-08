@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { FileTrigger } from "react-aria-components/FileTrigger";
 
@@ -12,8 +12,8 @@ import { cardSurface } from "./cardStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { ActScope } from "./DialogOverlay";
+import { EinwilligungLine } from "./EinwilligungLine";
 import { FormFooter } from "./FormFooter";
-import { Link } from "./Link";
 import { Picture, pictureFrame } from "./Picture";
 import { boxHead, SectionTitle } from "./Section";
 import { PICTURE_TYPES, shrinkPicture } from "./shrinkPicture";
@@ -23,7 +23,6 @@ import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ShrunkPicture } from "./shrinkPicture";
 
-/** A button opening the device's own picker, busy until `onPick` settles. */
 export function PictureFileButton({
   label,
   several = false,
@@ -94,7 +93,6 @@ export function pictureForm(carry: Carried, jpeg?: Blob) {
 const NOUN = { spieler: COPY.shared.photo, team: COPY.shared.logo };
 const NO_RULES = {};
 
-/** The box in which a person changes their own photo, or a team's contact person the club's logo. */
 export function PictureBox({
   kind,
   description,
@@ -102,7 +100,7 @@ export function PictureBox({
   withheld,
   upload,
   remove,
-  carry = {},
+  carry,
 }: {
   kind: "spieler" | "team";
   description?: Copy;
@@ -112,14 +110,12 @@ export function PictureBox({
   withheld?: Copy;
   upload: PictureAct;
   remove: PictureAct;
-  carry?: Carried;
+  carry: Carried;
 }) {
   const [chosen, setChosen] = useState<ShrunkPicture | null>(null);
   const [isOpen, setOpen] = useState(false);
   const [isUnreadable, setUnreadable] = useState(false);
-  const part = useRef<HTMLElement>(null);
   const noun = NOUN[kind];
-  const [before, terms, after] = COPY.shared.termsLine({ href: ROUTES.terms.path(), label: COPY.page.terms });
   const slots = boxHead({ ruled: true });
 
   const pick = async ([file]: readonly File[]) => {
@@ -136,10 +132,8 @@ export function PictureBox({
 
   return (
     // The removal takes its own button with it, so the focus goes to the box's upload.
-    <ActScope box={part}>
-      <section
-        ref={part}
-        className={cardSurface({ class: "overflow-hidden" })}>
+    <ActScope>
+      <section className={cardSurface({ class: "overflow-hidden" })}>
         <div className={slots.head()}>
           <SectionTitle text={noun} />
           {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
@@ -181,16 +175,10 @@ export function PictureBox({
             }}
             className={pictureFrame({ kind, size: 96, class: preview({ kind }) })}
           />
-          <p className="text-sm text-fg-muted">
-            {before}
-            <Link
-              href={terms.href}
-              placement="text"
-              newTab
-              label={terms.label}
-            />
-            {after}
-          </p>
+          <EinwilligungLine
+            line={COPY.shared.termsLine({ href: ROUTES.terms.path(), label: COPY.page.terms })}
+            newTab
+          />
         </Dialog>
       </section>
     </ActScope>

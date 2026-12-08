@@ -12,7 +12,6 @@ export function pictureAddress(id: string, { preview = false }: { preview?: bool
 export const pictureFrame = tv({
   base: "relative inline-flex shrink-0 overflow-hidden bg-bg-muted text-fg-muted",
   variants: {
-    // A person is round and a club square, as Primer and Atlassian draw them.
     kind: { spieler: "rounded-full", team: "rounded-lg", spiel: "" },
     size: {
       24: "size-6",

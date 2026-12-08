@@ -22,20 +22,7 @@ function reportAct(id: string, noun: "photo" | "logo") {
   );
 }
 
-/**
- * A person's picture in a row, or a club's at the head of its page, that opens large; one with no picture shows the
- * default, with nothing to press.
- */
-export function PictureView({
-  kind,
-  id,
-  name,
-}: {
-  kind: "spieler" | "team";
-  id: string | null;
-  /** Whose picture it is, which names the press. */
-  name: Words;
-}) {
+export function PictureView({ kind, id, name }: { kind: "spieler" | "team"; id: string | null; name: Words }) {
   const mark = (
     <Picture
       kind={kind}
@@ -54,7 +41,6 @@ export function PictureView({
   );
 }
 
-/** A match's pictures, each opening large among the others. */
 export function SpielPictures({ ids }: { ids: readonly string[] }) {
   return <PictureGrid pictures={ids.map((id) => ({ id, act: reportAct(id, "photo") }))} />;
 }
