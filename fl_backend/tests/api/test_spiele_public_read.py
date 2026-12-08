@@ -227,17 +227,16 @@ class TestTheSpielShapes:
             assert AUSTRITT_DETAIL_KEYS & keys_under(dumped, side) == set()
 
 
-# (stored, what the base tier serves): the surname is everything after the first space, so a
-# particle and a double surname reduce whole rather than leaking their front half.
+# (stored, what the base tier serves): the first word and the last one's initial, whatever stands between them.
 SCHIEDSRICHTER_NAME_CASES = [
     pytest.param(SCHIEDSRICHTER_NAME, PUBLIC_SCHIEDSRICHTER_NAME, id="one surname"),
-    pytest.param("Ada van der Berg", "Ada v.", id="a particle"),
-    pytest.param("Anna Müller Schmidt", "Anna M.", id="a double surname"),
+    pytest.param("Anna Maria Schmidt", "Anna S.", id="a second forename"),
+    pytest.param("Ada van der Berg", "Ada B.", id="a particle"),
 ]
 
 
 class TestTheSurnameReduction:
-    """A rule taking the last word would serve `Ada van der B.` and `Anna Müller S.`, publishing a particle or half a surname."""
+    """A rule shortening the last word alone would serve `Ada van der B.`, publishing a particle or half a double surname."""
 
     @pytest.mark.parametrize(("stored", "served"), SCHIEDSRICHTER_NAME_CASES)
     def test_the_base_tier_shape_applies_it(self, stored: str, served: str):

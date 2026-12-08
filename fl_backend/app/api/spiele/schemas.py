@@ -225,13 +225,13 @@ class FLSpielortField(FLSpielortFieldPublic):
 
 
 def public_schiedsrichter_name(name: str | None) -> str | None:
-    """A referee's name as a public read serves it, the surname an initial, split at the first space so no particle is published."""
+    """A referee's name as a public read serves it: its first word and the last one's initial, nothing between them published."""
 
     # A booking naming nobody stays nameless: an initial composed for a name nobody holds would read as a name.
     if name is None:
         return None
 
-    first_name, separator, last_name = name.partition(" ")
+    first_name, separator, rest = name.partition(" ")
 
     if not separator:
         return name
@@ -240,7 +240,7 @@ def public_schiedsrichter_name(name: str | None) -> str | None:
     # indistinguishable on the public page deliberately: a disambiguator would undo it.
 
     # Sliced on a `str`, which is by code point as `$substrCP` is: a byte slice halves `Öztürk`.
-    return f"{first_name} {last_name[:1]}."
+    return f"{first_name} {rest.rpartition(' ')[2][:1]}."
 
 
 # Private, so the shapes state the booked id once; a null id names nobody, a referee erased after the match was played,
