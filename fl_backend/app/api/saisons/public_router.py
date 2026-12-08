@@ -56,6 +56,7 @@ from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
     GermanDay,
+    PicturesReadCollection,
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SaisonTeamsReadCollection,
@@ -547,6 +548,7 @@ async def get_spiel(
     spiele_collection: SpieleReadCollection,
     teams_collection: TeamsReadCollection,
     spielberichte_collection: SpielberichteReadCollection,
+    pictures_collection: PicturesReadCollection,
 ) -> FLSpielPageResponse:
     """One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.
 
@@ -554,7 +556,7 @@ async def get_spiel(
     and unchanged since, every pupil through the public mask.
     """
 
-    saison, spiele_raw, berichte_raw = await concurrently(
+    saison, spiele_raw, berichte_raw, pictures_raw = await concurrently(
         resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
         aggregate_many_from_db(
             collection=spiele_collection,
@@ -566,6 +568,8 @@ async def get_spiel(
             limit=1,
         ),
         aggregate_many_from_db(collection=spielberichte_collection, pipeline=build_public_bericht_pipeline(spiel_id), limit=1),
+        # By type, so a picture lacking the key stays hidden.
+        pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id, "report": {"$type": "null"}}, projection=["_id"]),
     )
     if not spiele_raw:
         raise DocumentNotFoundError()
@@ -591,4 +595,6 @@ async def get_spiel(
         standings=standings,
         aufstellungen=compose_public_aufstellungen(spiel_raw),
         bericht=compose_public_bericht(berichte_raw[0], spiel_raw) if berichte_raw else None,
+        # Sorted here, so the database sorts no picture's bytes.
+        photo_ids=sorted(row["_id"] for row in pictures_raw),
     )

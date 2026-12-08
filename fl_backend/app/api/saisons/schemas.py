@@ -416,8 +416,8 @@ class FLSpielPageResponse(BaseReadModel):
     """One match as its page and its pop-up show it.
 
     The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
-    each side stands, each side's line-up from the moment its club stores one, and what the public may read of its
-    report, null where none is stored.
+    each side stands, each side's line-up from the moment its club stores one, what the public may read of its
+    report, null where none is stored, and its pictures' ids in upload order, without a reported one's.
     """
 
     spiel: FLSpielJoined
@@ -427,6 +427,7 @@ class FLSpielPageResponse(BaseReadModel):
     # Beside the report and never inside it: a line-up is the club's own, stored days before any report.
     aufstellungen: FLAufstellungenPublic
     bericht: FLSpielberichtPublic | None
+    photo_ids: list[CustomObjectId]
 
 
 class FLLandingSide(BaseReadModel):
