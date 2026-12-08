@@ -705,7 +705,7 @@ export const SERVER_COPY = catalogue({
       grant: { name: ADMINISTRATION_ACCESS },
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
-      report: { name: "Meldung" },
+      report: { name: ADMIN_COPY.report.object },
       picture_removed: { name: "Bild entfernt" },
     } satisfies Record<MailKind, { name: string; occasion?: string }>,
   },
