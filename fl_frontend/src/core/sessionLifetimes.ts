@@ -17,9 +17,9 @@ export const ADMIN_LIFETIME: Lifetime = { idle: ADMIN_IDLE_HOURS * HOUR_MS, abso
 
 // A person's cap, from the sign-in however recently the session was used. The backend publishes it, and
 // its actor check refuses a person-lane token older than it.
-export const PERSON_WINDOW_DAYS = 30 satisfies FLPersonWindowDays;
+const PERSON_WINDOW_DAYS = 30 satisfies FLPersonWindowDays;
 
-export const PERSON_IDLE_DAYS = 14;
+const PERSON_IDLE_DAYS = 14;
 
 // A sliding window with no cap means a stolen cookie used weekly never expires, which is why the
 // second figure is here and never redundant.

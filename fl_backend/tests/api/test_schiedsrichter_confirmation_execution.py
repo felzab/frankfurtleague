@@ -528,7 +528,7 @@ class TestTheConfirmation:
 
 class TestTheObjection:
     async def test_it_erases_the_entry_in_its_own_write_and_its_link_opens_nothing(self, mongo_replica_set_url: str):
-        """An objection deletes the entry, as the privacy notice says, and a link still opening it would take a refused consent."""
+        """An objection deletes the entry, and a link still opening it would take a refused consent."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)

@@ -124,7 +124,7 @@ function Text({ sections }: { sections: ReturnType<typeof identified> }) {
   return (
     <div className={slots.text()}>
       {sections.map(({ id, heading, blocks }) => (
-        // Unnamed, so the sections stay out of the landmarks a reader lists: a text of fourteen would bury the page's own.
+        // Unnamed, so the sections stay out of the landmarks a reader lists: a text of nine would bury the page's own.
         <section
           key={id}
           id={id}

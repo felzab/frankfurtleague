@@ -111,7 +111,9 @@ type RetentionBounds = {
   /** The backend's one `CONFIRMATION_DEADLINE_DAYS`, which bounds every row's unconfirmed and declined items alike. */
   confirmationDays: number;
   addressChangeLinkHours: number;
-  code: { minutes: number; mailHours: 1 };
+  codeMinutes: number;
+  /** The hour both of an address's hashes stand, the mailbox's and the mail count's. */
+  hashHours: 1;
   /** The days a session's row stands past its last use, which the library's sliding expiry and the TTL index keep. */
   sessionDays: number;
   /** How many seasons after its own a ban runs, the backend's `BAN_DURATION_SAISONS`. */
@@ -1020,122 +1022,65 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * The two legal pages' text. Every bound the code holds, the frontend's or one the backend publishes, is a parameter,
+   * The legal pages' text. Every bound the code holds, the frontend's or one the backend publishes, is a parameter,
    * so the text states the one the code keeps; a period a provider or the host holds is written out.
    */
   legal: {
     privacyNotice: {
-      firstLayer: {
-        heading: "Das Wichtigste",
-        items: [
-          `Verantwortlich ist der ${VEREIN_NAME}, ${VEREIN_ADDRESS}.`,
-          "Wir verarbeiten, was du uns für eine Bewerbung, einen Kader, ein Spiel oder deine Anmeldung angibst, und die technischen Daten jedes Aufrufs.",
-          "Wir brauchen diese Daten, um den Spielbetrieb der Liga durchzuführen, dich zu erreichen und die Website sicher zu betreiben.",
-          "Öffentlich sind Teams, Spielpläne, Ergebnisse und Aufstellungen. Deinen Namen zeigen wir dort nur mit deiner Einwilligung.",
-          "Wir messen nicht, was du auf der Website tust, und verkaufen keine Daten.",
-          "Du kannst Auskunft über deine Daten verlangen, ihre Berichtigung, Löschung oder Einschränkung und ihre Herausgabe. Du kannst widersprechen und jede Einwilligung widerrufen. Und du kannst dich bei der Aufsichtsbehörde beschweren.",
-        ],
-        contact: (mail: TextLink<Words>) => ["Dafür genügt eine formlose E-Mail an ", mail, "."] as const,
+      controller: {
+        heading: "Verantwortlich",
+        text: (mail: TextLink<Words>) =>
+          [`Verantwortlich ist der ${VEREIN_NAME}, ${VEREIN_ADDRESS}. Du erreichst uns unter `, mail, "."] as const,
       },
       basis: {
         heading: "Rechtsgrundlagen",
-        text: "Wo nichts anderes steht, verarbeiten wir deine Daten auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO. Unser berechtigtes Interesse ist, den Spielbetrieb der Liga durchzuführen, dich zu erreichen, Fehler in den Daten zu erkennen und die Website vor Angriffen und Missbrauch zu schützen. Wo du eine Einwilligung gibst, ist sie die Grundlage (Art.\u00A06 Abs.\u00A01 lit.\u00A0a DSGVO). Die Namen des Vorstands im Impressum nennen wir, weil das Gesetz es verlangt (§\u00A05 DDG, Art.\u00A06 Abs.\u00A01 lit.\u00A0c DSGVO).",
+        text: "Wo nichts anderes steht, verarbeiten wir deine Daten auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO. Unser berechtigtes Interesse ist, den Spielbetrieb der Liga durchzuführen und zu zeigen, dich zu erreichen, Fehler in den Daten zu erkennen und die Website vor Angriffen und Missbrauch zu schützen. Wo du eine Einwilligung gibst, ist sie die Grundlage (Art.\u00A06 Abs.\u00A01 lit.\u00A0a DSGVO). Die Namen des Vorstands im Impressum nennen wir, weil das Gesetz es verlangt (§\u00A05 DDG, Art.\u00A06 Abs.\u00A01 lit.\u00A0c DSGVO).",
+      },
+      provided: {
+        heading: "Deine Angaben",
+        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz und kein Vertrag verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
       },
       website: {
         heading: "Website und Browser",
-        requests:
-          "Jede Anfrage an die Website läuft zuerst über Cloudflare, Inc. Cloudflare sieht dabei deine IP-Adresse, die aufgerufene Adresse, die Angaben deines Browsers und jedes Formular, das du abschickst. Bei jedem Aufruf speichert unser Server deine IP-Adresse, den Zeitpunkt, die aufgerufene Seite, den Statuscode und die Kennung deines Browsers.",
-        // The passkey cookie's 5 minutes are Better Auth's own, set alike for setting a passkey up and signing in, under no
-        // exported name; the mailed link's hour is typed as its one figure, the singular „Stunde“ being the sentence's.
-        browser: (codeMinutes: number, mailedLinkHours: 1) =>
-          `In deinem Browser legt die Website nur ab, was ihr Betrieb braucht. Meldest du dich an, legt sie ein Sitzungs-Cookie ab. Richtest du einen Passkey ein oder meldest du dich mit ihm an, legt sie ein Cookie ab, das 5\u00A0Minuten gilt. Forderst du einen Code zur Anmeldung an, legt sie ein Cookie ab, das den Code an diesen Browser bindet; es gilt ${boundBy(formatNumber(codeMinutes), "Minuten")}. Öffnest du einen Link aus einer E-Mail oder den Registrierungslink deines Teams, hält ein Cookie ihn ${boundBy(formatNumber(mailedLinkHours), "Stunde")} lang, bis du ihn benutzt. Im lokalen Speicher legt sie die Darstellung ab, die du wählst.`,
+        browser:
+          "In deinem Browser speichert die Website nur, was ihr Betrieb braucht: Cookies für die Anmeldung und für Links, die du öffnest, und die Darstellung, die du wählst.",
         turnstile:
-          "Auf der Anmeldeseite, im Bewerbungsformular und im Registrierungsformular prüft Cloudflare Turnstile, ob ein Mensch das Formular abschickt. Dafür fragt Turnstile Merkmale deines Browsers und deiner Verbindung ab. Cloudflare nutzt sie auch in eigener Verantwortung, um seine Erkennung automatisierter Zugriffe zu verbessern. Was die Website in deinem Browser ablegt und was Turnstile abfragt, ist nach §\u00A025 Abs.\u00A02 Nr.\u00A02 TDDDG ohne Einwilligung zulässig.",
-      },
-      bewerbung: {
-        heading: "Bewerbung einer Schule",
-        form: "Das Bewerbungsformular fragt Angaben zur Schule und zu ihrem Team ab, darunter die Anschrift der Schule. Für jeden Sitz fragt es Name, E-Mail-Adresse und Telefonnummer einer Person ab. Die Sitze sind Trainerin oder Trainer, Ansprechperson und Stellvertretung. Eine Person kann 2 Sitze haben. Freiwillig sind nur die Website der Schule, der Trikotsatz und der Wunschgegner. Die Angaben zu den Kontaktpersonen erhalten wir von der Person, die die Bewerbung einreicht.",
-        confirmation: (days: number, trainerAge: number, otherAge: number) =>
-          `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn wir sie selbst eintragen. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweiten Sitz ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
-        // An objection's mail names the seat it emptied, never its holder.
-        visibility:
-          "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihren Sitz, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Sitze der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
-        outcome:
-          "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Haben wir sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
-      },
-      kader: {
-        heading: "Im Kader",
-        text: (minAge: number, days: number) =>
-          `Für den Kader eines Teams registrierst du dich über dessen Link mit Name und E-Mail-Adresse. Wenn du willst, gibst du auch Trikotnummer, Position und Stufe an. Innerhalb von ${boundBy(formatNumber(days), "Tagen")} bestätigst du über einen Link mit deinem Geburtsdatum, dass du mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt bist. Über die Aufnahme entscheiden die Kontaktpersonen des Teams. Deine E-Mail-Adresse, dein Geburtsdatum und deine Einwilligungen sehen sie nicht. Wer ein Spiel deines Teams pfeift, sieht für den Spielbericht beide Kader mit Vor- und Nachnamen und Trikotnummer.`,
-      },
-      schiedsrichter: {
-        heading: "Schiedsrichterinnen und Schiedsrichter",
-        text: (days: number, minAge: number) =>
-          `Pfeifst du für die Liga, tragen wir dich mit Name, Kontaktdaten, Schule und Honorar ein. Diese Angaben haben wir von dir oder von der Person, die dich genannt hat. Über einen Link bestätigst du den Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} mit deinem Geburtsdatum. Pfeifen kann, wer mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist. Die Kontaktpersonen beider Teams erfahren die Hälfte deines Honorars, weil jedes Team eine Hälfte zahlt. ${OBJECTION_DELETES_ENTRY}`,
-      },
-      spiele: {
-        heading: "Spiele und Spielberichte",
-        // The decline's box is labelled „Grund“, and the administration's entry of an answer requires one.
-        text: "Vor einem Spiel fragen wir beide Teams und die Schiedsrichterin oder den Schiedsrichter, ob der Termin steht. Wer einen Termin ablehnt, kann einen Grund als freien Text angeben. Trägt die Verwaltung eine Antwort ein, schreibt sie dazu, wie sie zustande kam. Nach dem Spiel trägt die Schiedsrichterin oder der Schiedsrichter einen Spielbericht ein: Ergebnis, Tore und Karten mit Minute und Person sowie Bemerkungen als freien Text.",
-      },
-      /** A person's sign-in and account; what holds only with access to the administration is `administration`'s. */
-      account: {
-        heading: "Anmeldung und Konto",
-        signIn: (codeMinutes: number) =>
-          `Du meldest dich mit einem Code an, den wir dir schicken. Den Code löschen wir nach ${boundBy(formatNumber(codeMinutes), "Minuten")}.`,
-        sessions: (idleDays: number, days: number, sessionDays: number) =>
-          `Eine Sitzung endet nach ${boundBy(formatNumber(idleDays), "Tagen")} ohne Nutzung, spätestens nach ${boundBy(formatNumber(days), "Tagen")}. Wir löschen eine Sitzung ${boundBy(formatNumber(sessionDays), "Tage")} nach ihrer letzten Nutzung.`,
-        changes: (linkHours: number) =>
-          `Änderst du deine E-Mail-Adresse selbst, gilt jeder Link dafür ${boundBy(formatNumber(linkHours), "Stunden")}.`,
-        erasure: "Dein Konto bleibt, bis du es löschst oder unter deiner Adresse kein Eintrag mehr bei uns besteht.",
-        ban: "Stört eine Adresse den Spielbetrieb, kann die Verwaltung sie sperren. Mit ihr meldet sich dann niemand an, und sie bekommt keine E-Mails. Hat sie ein Konto, schreiben wir das dorthin.",
-      },
-      /** What holds only with access to the administration, the passkey among it: no other account holds one. */
-      administration: {
-        heading: ADMINISTRATION_ACCESS,
-        // The changes a grant's notice is about, each told to every holder and to the address it names.
-        text: `Mit Zugang zur Verwaltung meldest du dich nur mit einem Passkey an. Seinen privaten Schlüssel speichern wir nie. Kommt ein Zugang hinzu, endet einer, ändert eine Person mit Zugang ihre Adresse oder soll die ${ownerTier} wechseln, erfahren alle mit Zugang und die Person, um die es geht, sofort davon. Mit der ${ownerTier} kannst du dein Konto erst nach ihrer Übergabe löschen, weil die Liga immer eine ${ownerTier} braucht. Deine Rechte unter „Deine Rechte“ bleiben davon unberührt.`,
-      },
-      mail: {
-        heading: "E-Mail und Nachrichten",
-        resend: "Unsere E-Mails verschicken wir über Resend. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.",
-        forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter.",
-        whatsapp:
-          "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten. Hast du es erlaubt, nehmen wir dich auch in unsere WhatsApp-Gruppen auf, wo die anderen Mitglieder deinen Namen und deine Telefonnummer sehen. Widerrufst du, entfernen wir dich daraus.",
-        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta.",
+          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt. Cloudflare nutzt diese Merkmale auch in eigener Verantwortung, um automatisierte Zugriffe besser zu erkennen.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Name, Kürzel, Schule und Anschrift jedes Teams. Dazu kommen Spielpläne, Ergebnisse und Tabellen. Aufstellungen stehen dort, sobald ein Team sie einträgt, Tore und Karten, sobald der Spielbericht feststeht. Als freier Text stehen dort Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
-        names: `Bist oder warst du im Kader, zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens: im Kader, in Aufstellungen, bei Toren und Karten, auf dem Instagram-Kanal der Liga und auf der Seite „${COPY.spielplan.scorers}“. Dort zählen wir deine Tore einer Saison, sobald der Spielbericht feststeht. Pfeifst du, zeigen wir an deinen Spielen den ersten Teil deines Namens und den Anfangsbuchstaben des nächsten. Hast du nur einen Namen, zeigen wir ihn ganz. Deinen Namen zeigen wir nur mit deiner Einwilligung, sonst steht dort „anonym“. Trikotnummer und Position zeigen wir nur neben deinem Namen. Hast du im Kader die Rolle „Kapitän“ oder „Co-Kapitän“, zeigen wir sie dort und in Aufstellungen neben deinem Namen, nie neben „anonym“.`,
-        // The names stand in the public source code and in every published frontend image too, whose earlier versions
-        // keep a removed one.
-        organisers: `Ebenfalls nur mit Einwilligung zeigen wir die Vornamen der Personen, die die Liga organisieren. Sie stehen auf der Startseite, unter „${COPY.page.about}“, im öffentlichen Quellcode der Website und in ihren veröffentlichten Programmpaketen. Widerruft jemand von ihnen, entfernen wir den Namen von der Website und aus dem aktuellen Quellcode. Frühere Versionen des Quellcodes und schon veröffentlichte Programmpakete behalten ihn.`,
+          "Auf der Website stehen Teams mit Schule und Anschrift, Kader, Spielpläne, Ergebnisse, Tabellen, Aufstellungen, Tore, Karten und die Torschützen jeder Saison. Dazu kommen Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug.",
+        names:
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media:
-          "Fotos, Videos und Interviews, auf denen du zu erkennen bist, zeigen wir ebenfalls nur mit deiner Einwilligung, hier und auf dem Instagram-Kanal der Liga. Das Foto aus deinem Konto zeigen wir auch neben deinem Namen. Widerrufst du, entfernen wir alles davon.",
-        // The Stufe is a squad row's; no referee record holds one.
-        never:
-          "Nie veröffentlichen wir Kontaktdaten, Geburtsdaten, Registrierungen, Kontaktpersonen, Antworten zu Einwilligungen, die Stufe im Kader, Schule und Honorar einer Schiedsrichterin oder eines Schiedsrichters und die Bemerkungen eines Spielberichts.",
+          "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram. Widerrufst du eine Einwilligung, entfernen wir, was wir damit gezeigt haben.",
+        organisers:
+          "Die Vornamen der Personen, die die Liga organisieren, zeigen wir mit ihrer Einwilligung, auch im öffentlichen Quellcode und in den Programmpaketen der Website. Deren frühere Versionen behalten einen Namen auch nach einem Widerruf.",
       },
       recipients: {
         heading: "Empfänger",
-        lead: "Außer uns und den oben genannten Personen erhalten deine Daten nur:",
+        lead: "Außer uns erhalten deine Daten:",
         items: [
+          "die Kontaktpersonen deines Teams: deine Angaben für den Kader, ohne E-Mail-Adresse, Geburtsdatum und Einwilligungen;",
+          // An objection's mail names the seat it emptied, never its holder.
+          "bist du Kontaktperson, die anderen Kontaktpersonen deines Teams: dein Name, dein Sitz und ob du bestätigt hast; widersprichst du in einer Bewerbung, die Ansprechperson: dein Sitz;",
+          "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
+          "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
+          "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
           "Cloudflare, Inc.: jede Anfrage und Turnstile;",
           "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
           "Resend (Plus Five Five, Inc.): unsere E-Mails;",
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung, dein Name, wenn eine deiner Einwilligungen endet, bei einem Widerruf für einen Sitz auch Team und Saison, und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
-          "WhatsApp Ireland Limited: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
-          "die anderen Mitglieder unserer WhatsApp-Gruppen, in denen du bist: dein Name und deine Telefonnummer;",
-          "Meta (Instagram, Threads), selbst verantwortlich: dein Name, Fotos, Videos und Interviews, soweit du es erlaubst, und Nachrichten an die Liga;",
-          "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website, ihre veröffentlichten Programmpakete und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
+          "die Anbieter privater Postfächer der Verwaltung und des Vereins: E-Mails an die Liga und Mitteilungen zum Zugang zur Verwaltung und zum Ende deiner Einwilligungen;",
+          "WhatsApp Ireland Limited: Telefonnummern und Nachrichten auf WhatsApp;",
+          "die anderen Mitglieder unserer WhatsApp-Gruppen, nur wenn du es erlaubst: dein Name, deine Telefonnummer und deine Nachrichten dort;",
+          "Meta (Instagram, Threads), selbst verantwortlich: was du uns dort zu zeigen erlaubst, und Nachrichten an die Liga;",
+          "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode und die Programmpakete der Website und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto.",
         ],
         transfers:
-          "Daten, die in die Vereinigten Staaten gehen, übermitteln wir auf Grundlage des Angemessenheitsbeschlusses zum EU-US Data Privacy Framework (Art.\u00A045 DSGVO). Für Cloudflare gelten zusätzlich die Standardvertragsklauseln der Europäischen Kommission (Art.\u00A046 Abs.\u00A02 lit.\u00A0c DSGVO). Für Resend gelten sie ebenso. Google übermittelt in andere Länder ohne Angemessenheitsbeschluss auf Grundlage dieser Klauseln. Eine Kopie der Klauseln schicken wir dir auf Anfrage. Ein privates Postfach kann in einem Land ohne Angemessenheitsbeschluss liegen. Für diese Übermittlung gibt es keine geeigneten Garantien. Darüber hinaus geben wir keine Daten weiter, auch nicht an unsere Sponsoren.",
+          "In die Vereinigten Staaten übermitteln wir Daten auf Grundlage des Angemessenheitsbeschlusses zum EU-US Data Privacy Framework (Art.\u00A045 DSGVO), in andere Länder ohne Angemessenheitsbeschluss auf Grundlage der Standardvertragsklauseln der Europäischen Kommission (Art.\u00A046 Abs.\u00A02 lit.\u00A0c DSGVO). Eine Kopie der Klauseln schicken wir dir auf Anfrage. Nur für private Postfächer in solchen Ländern gibt es keine geeigneten Garantien.",
       },
       /**
        * The retention table: each store's name, what it holds and how long. A bound the code holds is a parameter; a
@@ -1156,7 +1101,7 @@ export const SERVER_COPY = catalogue({
           // A seat's block holds the person's own confirmation and, beside it, their two consents.
           {
             name: "Kontaktpersonen",
-            content: "Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
+            content: "Name, Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zum Ende der Saison danach`,
           },
@@ -1167,15 +1112,10 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zur Aufnahme, längstens bis zum Ende der Saison`,
           },
-          {
-            name: "Registrierungslinks",
-            content: "Team, Saison",
-            period: "ohne Frist",
-          },
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen",
+            content: "Name, Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
@@ -1185,9 +1125,16 @@ export const SERVER_COPY = catalogue({
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder wir den Eintrag beenden`,
           },
           {
+            name: "Veröffentlichtes mit Einwilligung",
+            content: "Name auf Instagram, Namen der Organisatoren, Fotos, Videos, Interviews",
+            period: "bis du widerrufst; Fotos von Spielen auf der Website längstens bis zum Ende der Saison danach",
+          },
+          { name: "Gemeldete Bilder", content: "Grund, Notiz, E-Mail-Adresse", period: "bis zur Entscheidung" },
+          {
             name: "Teams und Spiele",
             content: "Ergebnisse, Tore, Karten, Notizen",
-            period: "als Chronik der Liga; Namen darin nur, solange der Eintrag der Person besteht",
+            period:
+              "als Chronik der Liga; bei Aufstellungen, Toren, Karten und Schiedsrichtern Namen nur, solange der Eintrag der Person besteht",
           },
           {
             name: "Freie Texte zu Spielen",
@@ -1208,10 +1155,10 @@ export const SERVER_COPY = catalogue({
           { name: "Konto", content: "Adresse", period: "solange ein Eintrag besteht" },
           // The sign-in stores the plain address of anyone typed into the form, up to the mail cap.
           {
-            name: "Anmeldung",
-            content: "Adresse, Code; Zahl der angeforderten E-Mails je Adresse, pseudonymisiert",
+            name: "Anmeldung und Formulare",
+            content: "Adresse, Code; Hashwerte der Adresse",
             period: (bound: RetentionBounds) =>
-              `Code ${boundBy(formatNumber(bound.code.minutes), "Minuten")}; E-Mails ${boundBy(formatNumber(bound.code.mailHours), "Stunde")}`,
+              `Code ${boundBy(formatNumber(bound.codeMinutes), "Minuten")}; Hashwerte ${boundBy(formatNumber(bound.hashHours), "Stunde")}`,
           },
           {
             name: "Sitzungen",
@@ -1226,14 +1173,14 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Protokoll der Liga",
-            content: "Wer was wann geändert hat, ohne Inhalte; beim Zugang die Adresse",
+            content: "Wer was wann geändert hat, ohne Inhalte; die Adresse der Verwaltung und, beim Zugang, der genannten Person",
             period: (bound: RetentionBounds) => boundBy(monthsOf(bound.actionLogYears), "Monate"),
           },
           // The erasure journal is written as the server's own journald lines, kept nine days.
           {
             name: "Protokolle des Servers",
             content:
-              "Aufrufe, Anmeldungen; Löschungen, Widerrufe und Widersprüche mit der Nummer des Eintrags, bei Kontaktpersonen auch dem Tag der Bestätigung",
+              "Aufrufe mit IP-Adresse, Zeitpunkt, Seite und Browser; Anmeldungen; Löschungen, Widerrufe und Widersprüche mit der Nummer des Eintrags",
             period: "9\u00A0Tage",
           },
           {
@@ -1253,44 +1200,21 @@ export const SERVER_COPY = catalogue({
             period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           {
-            name: "Nachrichten auf WhatsApp, Instagram und Threads",
+            name: "Nachrichten auf WhatsApp, Instagram, Threads und GitHub",
             content: "Absender, Inhalt, Anhänge",
-            period: "bis ihr Anliegen erledigt ist",
+            period: "bis ihr Anliegen erledigt ist; bei den Anbietern und anderen Mitgliedern, solange sie sie behalten",
           },
-          { name: "Turnstile bei Cloudflare", content: "Signale deines Browsers beim Absenden eines Formulars", period: "7\u00A0Tage" },
+          {
+            name: "Cloudflare",
+            content: "Aufrufe; Merkmale deines Browsers beim Absenden eines Formulars",
+            period: "Aufrufe, solange Cloudflare sie behält; Merkmale 7\u00A0Tage",
+          },
+          { name: "Sicherungskopien", content: "die ganze Datenbank", period: "etwa 8\u00A0Tage" },
         ],
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir Daten, auf deinen Wunsch oder nach ihrer Frist, verschwinden sie sofort aus der Datenbank. Aus den Sicherungskopien verschwinden sie nach etwa 8\u00A0Tagen. Spielen wir eine ältere Sicherung ein, löschen wir sie erneut.",
-        remainsLead: "Es bleiben:",
-        /**
-         * What outlives a deletion, beside the stores `remainsBounded` names; no sweep deletes the address's mail rows,
-         * which it may still be owed under another role, so they keep the row „Unsere E-Mails“'s period.
-         */
-        remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
-          "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
-          "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
-          "was Cloudflare von deinen Aufrufen aufzeichnet, solange Cloudflare es behält;",
-          "von deinen Nachrichten auf WhatsApp, was WhatsApp und die anderen Mitglieder unserer WhatsApp-Gruppen davon behalten;",
-          "deine Meldung einer Sicherheitslücke bei GitHub;",
-          "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
-          "die E-Mail mit dem Link zur Löschung, bis der Link abläuft;",
-          `unsere Nachricht über die Löschung, höchstens ${boundBy(formatNumber(deliveryDays), "Tage")};`,
-          `deine Adresse, pseudonymisiert, ${boundBy(formatNumber(anchorHours), "Stunde")} lang;`,
-          "Mitteilungen zum Zugang zur Verwaltung, die andere schon erhalten haben, und die Mitteilung an die Verwaltung, dass du widerrufen oder dein Konto gelöscht hast;",
-          "die Hälfte deines Honorars in E-Mails, die Kontaktpersonen schon erhalten haben;",
-          "dein Name und deine Telefonnummer in unseren WhatsApp-Gruppen, bis wir dich daraus entfernen;",
-          "dein Name auf Instagram und Fotos, Videos und Interviews von dir, bis wir sie entfernen;",
-          "freie Texte, die nicht unter deiner Adresse stehen;",
-          `nach einer Löschung nach ihrer Frist unsere E-Mails an deine Adresse: ihr Inhalt bis zum Versand, der Rest ${boundBy(formatNumber(outboxDays), "Tage")} danach;`,
-          `nach einer Änderung deiner Adresse eine noch offene E-Mail zu deinem Passkey an die alte Adresse, bis ${boundBy(formatNumber(outboxDays), "Tage")} nach ihrem Versand oder dem letzten Versuch.`,
-        ],
-        // The stores that outlive a deletion whose period a row of the table states.
-        remainsBounded:
-          "Bis zu ihren Fristen unter „Speicherdauer“ bleiben außerdem unsere E-Mails bei Resend, deine E-Mails an uns bei Google, deine Nachrichten auf WhatsApp, Instagram und Threads, die Protokolle des Servers und eine Sperre deiner Adresse.",
-        log: (logYears: number) =>
-          `Was die Verwaltung an den Daten der Liga ändert, halten wir ${boundBy(monthsOf(logYears), "Monate")} im Protokoll der Liga fest. Ebenso halten wir fest, was Kontaktpersonen und Schiedsrichter für andere ändern, und die Löschung von Einträgen. Ein Eintrag sagt, wer es war, was geschah und wann, ohne alten oder neuen Inhalt. Beim Zugang zur Verwaltung steht darin die Adresse der genannten Person, auch wenn der Zugang nie galt. Die Verwaltung steht darin mit ihrer Adresse, alle anderen ohne Namen und Adresse. Zu einer Löschung stehen dort, wer sie veranlasst hat, und ein Verweis auf die Anfrage. Löschen wir deine Daten, ersetzt ein fester Vermerk deine Adresse.`,
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist unter „Speicherdauer“ Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was wir mit deiner Einwilligung auf Instagram oder als Fotos, Videos und Interviews zeigen und deinen Platz in WhatsApp-Gruppen entfernen wir von Hand. Was andere schon erhalten haben, bleibt bei ihnen.",
       },
       rights: {
         heading: "Deine Rechte",
@@ -1306,7 +1230,7 @@ export const SERVER_COPY = catalogue({
           text: `Jeder Verarbeitung auf Grundlage von Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO kannst du aus Gründen deiner besonderen Situation widersprechen (Art.\u00A021 DSGVO); eine E-Mail an ${KONTAKT_EMAIL} genügt.`,
         },
         closing:
-          "Automatisierte Entscheidungen im Sinne von Art.\u00A022 DSGVO treffen wir nicht. Einen Datenschutzbeauftragten haben wir nicht bestellt. Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, für uns beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden.",
+          "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, etwa beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit.",
       },
     },
 
