@@ -113,6 +113,7 @@ import type {
   FLSaisonOverviewResponse,
   FLSaisonRetentionResponse,
   FLSaisonsAdminListResponse,
+  FLSaisonStagesResponse,
   FLSaisonTeamsResponse,
   FLSchiedsrichterAccountEinwilligungPayload,
   FLSchiedsrichterConfirmationPayload,
@@ -1597,7 +1598,7 @@ export const getSaisonsGetFrameUrl = () => {
 };
 
 /**
- * Every season the public may read, the newest first, and the one the site is on; that one is null for a league that has none.
+ * Every season, a planned one included, the newest first, and the one the site is on, null for a league that has none.
  * @summary The season pages' frame
  */
 export const saisonsGetFrame = async (options?: Parameters<typeof baseKeyTransport>[1]): Promise<FLSaisonFrameResponse> => {
@@ -1614,7 +1615,7 @@ export const getSaisonsGetLandingUrl = () => {
 /**
  * The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.
  *
- * Beside it, the application windows and the league's figures over every season the public reads, counted on every read.
+ * Beside it, the application windows and the league's figures over every season but a planned one, counted on every read.
  * @summary The landing
  */
 export const saisonsGetLanding = async (options?: Parameters<typeof baseKeyTransport>[1]): Promise<FLLandingResponse> => {
@@ -1859,6 +1860,23 @@ export const saisonsPostSpielplan = async (saisonId: string, options?: Parameter
   return adminKeyTransport<void>(getSaisonsPostSpielplanUrl(saisonId), {
     ...options,
     method: "POST",
+  });
+};
+
+export const getSaisonsGetStagesUrl = (saisonId: string) => {
+  return `/api/saisons/${encodeURIComponent(String(saisonId))}/stages`;
+};
+
+/**
+ * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ *
+ * A planned season is served with nothing of its draw; 404 for an unknown one.
+ * @summary One Saison's stages
+ */
+export const saisonsGetStages = async (saisonId: string, options?: Parameters<typeof baseKeyTransport>[1]): Promise<FLSaisonStagesResponse> => {
+  return baseKeyTransport<FLSaisonStagesResponse>(getSaisonsGetStagesUrl(saisonId), {
+    ...options,
+    method: "GET",
   });
 };
 

@@ -17,8 +17,8 @@ const atAddress = (): NextContexts => ({ pathname: `/saisons/${address.saison}`,
 // Typed whole, so a field the frame stops serving fails the compile rather than standing in the fixture.
 const FRAME = {
   saisons: [
-    { id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" },
-    { id: "2026", start_date: "2025-09-01", end_date: "2026-06-30" },
+    { id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "active" },
+    { id: "2026", start_date: "2025-09-01", end_date: "2026-06-30", status: "past" },
   ],
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;

@@ -15,8 +15,9 @@ from app.api.saisons.schemas import (
     FLLandingOpeningSpiel,
     FLLandingResponse,
     FLLandingRunning,
-    FLLandingSide,
     FLSaisonFrameResponse,
+    FLSaisonRecord,
+    FLSaisonStagesResponse,
     FLSpielPageResponse,
     FLSpielSideStanding,
     FLSpielSideStandings,
@@ -27,17 +28,18 @@ from app.api.saisons.services import (
     SPIELTAG_POSITION_LOOKUP,
     SPIELTAG_ROWS_AS,
     base_tier_status_term,
-    decided_podium,
+    compose_stages,
     has_started,
+    public_podium,
     spieltag_of,
 )
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
 from app.api.spielberichte.services import build_public_bericht_pipeline, compose_public_bericht
-from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, FLSpielTeamFieldJoinedInternal, team_id_of, unplayed_filter
+from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, team_id_of, unplayed_filter
 from app.api.spiele.services import build_named_spiele_pipeline, build_spiele_pipeline
 from app.api.spieler.schemas import FLSpielerListAdapter
 from app.api.spieler.services import build_spieler_pipeline
-from app.api.spieltage.schemas import FLKoRundeResponse, FLSpielplanResponse, FLSpielplanSpieltag
+from app.api.spieltage.schemas import FLKoRundeResponse, FLSpielplanResponse, FLSpielplanSpieltag, FLSpieltag
 from app.api.spieltage.services import build_spielplan, current_spieltag_id
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import (
@@ -50,7 +52,7 @@ from app.api.teams.schemas import (
 from app.api.teams.services import build_team_pipeline, counting_spiele_match
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_whole_from_db
+from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
     GermanDay,
     SaisonSpielerReadCollection,
@@ -77,13 +79,13 @@ router = APIRouter(
 
 @router.get("/frame", summary="The season pages' frame")
 async def get_frame(saisons_collection: SaisonsReadCollection) -> FLSaisonFrameResponse:
-    """Every season the public may read, the newest first, and the one the site is on; that one is null for a league that has none."""
+    """Every season, a planned one included, the newest first, and the one the site is on, null for a league that has none."""
 
     saisons_raw = await pull_many_from_db(
         collection=saisons_collection,
-        db_filter=base_tier_status_term(),
+        db_filter={},
         sort_by=list(SAISON_FRAME_ORDER.items()),
-        projection=["_id", *SAISON_FRAME_FIELDS, "status"],
+        projection=["_id", *SAISON_FRAME_FIELDS],
         limit=LIST_LIMIT_DEFAULT,
     )
 
@@ -153,9 +155,9 @@ def _listed_team(past_ids: list[Any]) -> tuple[Mapping[str, Any], ...]:
 async def _league_counts(
     *, saisons_collection: ReadCollection, spiele_collection: ReadCollection, saison_teams_collection: ReadCollection
 ) -> FLLandingCounts:
-    """The league's figures over every season the public reads: those seasons read once, then the two counts over them at once."""
+    """The league's figures over every season but a planned one: those seasons read once, then the two counts over them at once."""
 
-    # By the rule every base-tier season read narrows on, so a planned season's clubs and fixtures count once it is read.
+    # By the rule a season's contents are read under, so a planned season's clubs and fixtures count once they are public.
     # Whole: a season past the page would drop its clubs and matches from the figures in silence.
     public = await pull_whole_from_db(collection=saisons_collection, db_filter=base_tier_status_term(), projection=["status"])
     in_a_public_saison = {"saison_id": {"$in": [row["_id"] for row in public]}}
@@ -237,39 +239,28 @@ async def _landing_saison(
     start = saison_start(saison_raw["start_date"])
 
     # Decided by the one rule every read of a season's podium uses, so no two say different words of one season.
-    podium = decided_podium(finale_by_saison.get(saison_id, []))
+    podium = public_podium(finale_by_saison.get(saison_id, []))
+    if podium is not None:
+        return FLLandingDecided(id=saison_id, state="decided", starts_at=start, podium=podium, teams=teams)
+    if started:
+        if recent_raw and upcoming_raw:
+            recent_raw, upcoming_raw = recent_raw[:1], upcoming_raw[:1]
+        return FLLandingRunning(
+            id=saison_id,
+            state="running",
+            starts_at=start,
+            recent=FLSpielJoinedListAdapter.validate_python(recent_raw),
+            upcoming=FLSpielJoinedListAdapter.validate_python(upcoming_raw),
+            teams=teams,
+        )
 
-    def landing_side(side: FLSpielTeamFieldJoinedInternal | None) -> FLLandingSide | None:
-        return None if side is None else FLLandingSide(name=side.name, shorthand=side.shorthand)
-
-    match podium:
-        case (first_place, second_place, third_place, fourth_place):
-            return FLLandingDecided(
-                id=saison_id,
-                state="decided",
-                starts_at=start,
-                podium=(landing_side(first_place), landing_side(second_place), landing_side(third_place), landing_side(fourth_place)),
-                teams=teams,
-            )
-        case _ if started:
-            if recent_raw and upcoming_raw:
-                recent_raw, upcoming_raw = recent_raw[:1], upcoming_raw[:1]
-            return FLLandingRunning(
-                id=saison_id,
-                state="running",
-                starts_at=start,
-                recent=FLSpielJoinedListAdapter.validate_python(recent_raw),
-                upcoming=FLSpielJoinedListAdapter.validate_python(upcoming_raw),
-                teams=teams,
-            )
-        case _:
-            return FLLandingBeforeStart(
-                id=saison_id,
-                state="before_start",
-                starts_at=start,
-                opening_spiel=FLLandingOpeningSpiel.model_validate(first_raw[0]) if first_raw else None,
-                teams=teams,
-            )
+    return FLLandingBeforeStart(
+        id=saison_id,
+        state="before_start",
+        starts_at=start,
+        opening_spiel=FLLandingOpeningSpiel.model_validate(first_raw[0]) if first_raw else None,
+        teams=teams,
+    )
 
 
 @router.get("/landing", summary="The landing")
@@ -282,7 +273,7 @@ async def get_landing(
 ) -> FLLandingResponse:
     """The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.
 
-    Beside it, the application windows and the league's figures over every season the public reads, counted on every read.
+    Beside it, the application windows and the league's figures over every season but a planned one, counted on every read.
     """
 
     # The windows and the figures beside the season's two steps rather than after them, so they add no step to the read.
@@ -303,6 +294,37 @@ async def get_landing(
         else FLBewerbungWindow(saison_id=str(windows.open["_id"]), end=windows.open["bewerbung"]["end"]),
         bewerbung_opens_on=windows.opens_on,
         counts=counts,
+    )
+
+
+@router.get("/{saison_id}/stages", summary="One Saison's stages")
+async def get_stages(
+    saison_id: str,
+    saisons_collection: SaisonsReadCollection,
+    spieltage_collection: SpieltageReadCollection,
+    spiele_collection: SpieleReadCollection,
+    today: GermanDay,
+) -> FLSaisonStagesResponse:
+    """One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+
+    A planned season is served with nothing of its draw; 404 for an unknown one.
+    """
+
+    in_saison = {"saison_id": saison_id}
+    saison_raw, spieltage_raw, unplayed_raw, finale_by_saison = await concurrently(
+        # By its id alone, past the rule a season's contents are read under: `compose_stages` withholds a planned one's draw.
+        pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}),
+        pull_whole_from_db(collection=spieltage_collection, db_filter=in_saison),
+        pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id"]),
+        pull_finale_by_saison(spiele_collection=spiele_collection, saison_ids=[saison_id]),
+    )
+
+    return compose_stages(
+        saison=FLSaisonRecord.model_validate(saison_raw),
+        spieltage=[FLSpieltag.model_validate(raw) for raw in spieltage_raw],
+        unplayed_ids={raw["spieltag_id"] for raw in unplayed_raw},
+        podium=public_podium(finale_by_saison.get(saison_id, [])),
+        today=today,
     )
 
 

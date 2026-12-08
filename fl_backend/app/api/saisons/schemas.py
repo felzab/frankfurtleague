@@ -5,6 +5,7 @@ from typing import Annotated, Final, Literal, get_args
 from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic
+from app.api.bewerbungen.schemas import FLBewerbungWindowState
 from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
@@ -15,7 +16,7 @@ from app.core.codes import Code
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -277,21 +278,22 @@ class FLSaisonsAdminListResponse(BaseReadModel):
 
 
 class FLSaisonFrameEntry(BaseReadModel):
-    """One season as a frame's season button lists it: its id and its span."""
+    """One season as a frame's season button lists it: its id, its span and its status."""
 
     id: str = Field(validation_alias="_id", serialization_alias="id")
     start_date: CustomDateString
     end_date: CustomDateString
+    status: FLSaisonStatus
 
 
 # What every season button's read projects of a season beside its id, and the order it lists them in, the newest
 # first: the public frame's and each person's own list alike, so no two buttons order one league's seasons apart.
-SAISON_FRAME_FIELDS: Final = ("start_date", "end_date")
+SAISON_FRAME_FIELDS: Final = ("start_date", "end_date", "status")
 SAISON_FRAME_ORDER: Final[Mapping[str, int]] = {"_id": -1}
 
 
 class FLSaisonFrameResponse(BaseReadModel):
-    """Every season the public may read, the newest first, and the one the site is on.
+    """Every season, a planned one included, the newest first, and the one the site is on.
 
     `active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,
     until the next is activated.
@@ -302,11 +304,7 @@ class FLSaisonFrameResponse(BaseReadModel):
 
 
 class FLOwnSaisonsResponse(BaseReadModel):
-    """The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers.
-
-    A season the public frame withholds, a planned one, is served as any other: the person's row in it is what the
-    frame leads to.
-    """
+    """The seasons a signed-in person holds a row in, the newest first, which their own frame's season button offers."""
 
     saisons: list[FLSaisonFrameEntry]
 
@@ -430,7 +428,7 @@ class FLSpielPageResponse(BaseReadModel):
 
 
 class FLLandingSide(BaseReadModel):
-    """A club as the landing names it, on the opening match or the podium, under the name and shorthand it plays the season under."""
+    """A club on the landing's opening match or on a season's podium, under the name and shorthand it plays the season under."""
 
     name: str
     shorthand: str
@@ -463,7 +461,7 @@ FLPodium = tuple[FLLandingSide | None, FLLandingSide | None, FLLandingSide | Non
 
 
 class FLLandingCounts(BaseReadModel):
-    """The league's four figures over every season the public reads, counted on every read and never stored.
+    """The league's four figures over every season but a planned one, counted on every read and never stored.
 
     `count_saisons` is those seasons; `count_schulen` the clubs that took part in any of them, each counted once;
     `count_spiele` every match of any phase the Tabelle would count, one carrying an `ergebnis`, a forfeit among them;
@@ -474,6 +472,52 @@ class FLLandingCounts(BaseReadModel):
     count_schulen: int = Field(ge=0)
     count_spiele: int = Field(ge=0)
     count_tore: int = Field(ge=0)
+
+
+class FLStagesBewerbung(BaseReadModel):
+    """The season's application window and where it stands today, a paused one `closed` inside its dates."""
+
+    start: CustomDateString
+    end: CustomDateString
+    state: FLBewerbungWindowState
+
+
+class FLStagesSpieltag(BaseReadModel):
+    """One matchday as a stage, with none of its matches: `done` once nothing of it is left to play."""
+
+    id: CustomObjectId
+    saison_phase: FLSaisonPhase
+    position: int = Field(ge=1)
+    start: CustomDateString | None
+    end: CustomDateString | None
+    state: Literal["done", "now", "coming"]
+
+
+class FLStageNow(BaseReadModel):
+    """The stage the season stands at, `spieltag` being the matchday whose `state` is `now`, and whether it runs today.
+
+    `running` is true only while the day lies inside the stage's own dates, and never on a paused window.
+    """
+
+    stage: Literal["bewerbung", "teams", "registrierung", "spieltag"]
+    running: bool
+
+
+class FLSaisonStagesResponse(BaseReadModel):
+    """One season as its stages, with no match.
+
+    Until its activation a season holds no matchday and no `drawn_on`, whether it is drawn or not, and `phases` is what
+    its rules play. `now` is null once nothing is left to play, and `podium` until all four places are in.
+    """
+
+    bewerbung: FLStagesBewerbung | None
+    drawn_on: CustomDateString | None
+    registrierung_ends_on: CustomDateString | None
+    start_date: CustomDateString
+    phases: list[FLSaisonPhase]
+    spieltage: list[FLStagesSpieltag]
+    now: FLStageNow | None
+    podium: FLPodium | None
 
 
 class _FLLandingSaisonFacts(BaseReadModel):

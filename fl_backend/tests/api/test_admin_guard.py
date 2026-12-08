@@ -268,6 +268,7 @@ BASE_READS = [
     ("/api/saisons/{saison_id}/ko_runde", "get"),
     ("/api/saisons/{saison_id}/spiele/{spiel_id}", "get"),
     ("/api/saisons/{saison_id}/spielplan", "get"),
+    ("/api/saisons/{saison_id}/stages", "get"),
     ("/api/saisons/{saison_id}/tabelle", "get"),
     ("/api/saisons/{saison_id}/teams", "get"),
     ("/api/saisons/{saison_id}/teams/{team_id}", "get"),

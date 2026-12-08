@@ -1540,6 +1540,16 @@ export const SaisonsPostSpielplanParams = zod.object({
 });
 
 /**
+ * One season as its stages, the one it stands at today and, once decided, its podium; it serves no match.
+ *
+ * A planned season is served with nothing of its draw; 404 for an unknown one.
+ * @summary One Saison's stages
+ */
+export const SaisonsGetStagesParams = zod.object({
+  saison_id: zod.string(),
+});
+
+/**
  * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
