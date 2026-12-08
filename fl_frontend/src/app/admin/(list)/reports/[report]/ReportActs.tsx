@@ -18,7 +18,6 @@ const REPORT = ADMIN_COPY.report.object;
 
 type Mail = ComponentProps<typeof MailRow>;
 
-/** A report's two decisions, the removal giving the report's own reason. */
 export function ReportActs({
   photo,
   noun,
@@ -28,7 +27,6 @@ export function ReportActs({
   photo: string;
   noun: "photo" | "logo";
   reason: FLReportReason;
-  /** The mail each decision owes, none where it tells nobody. */
   mails: { decline?: Mail; remove?: Mail };
 }) {
   const navigate = useNavigate();
@@ -45,7 +43,6 @@ export function ReportActs({
         question={{
           verb: "decline",
           subject: REPORT,
-          consequence: ADMIN_COPY.report.backConsequence,
           tone: "primary",
           mail: mails.decline && <MailRow {...mails.decline} />,
         }}

@@ -5,16 +5,20 @@ from http import HTTPStatus
 from io import BytesIO
 from typing import Final, NamedTuple
 
+import anyio
 import anyio.to_thread
 from PIL import Image, ImageOps
 
 from app.core.codes import Code
 from app.core.exceptions import APIError
 
-# What nginx and Next let through by default, so a larger body came from no browser.
-UPLOAD_MAX_BYTES: Final = 1024 * 1024
 # The edge the browser sends: Pillow's own limit lets 537 MB through, past the container's memory.
 UPLOAD_MAX_EDGE: Final = 1600
+# A browser writes one scan and an ordinary progressive file about ten; each makes the decoder walk the picture again, so
+# a 1 MB file of empty ones holds a processor for half a minute.
+UPLOAD_MAX_SCANS: Final = 16
+# The marker opening a scan, which no picture data holds.
+_SCAN: Final = b"\xff\xda"
 
 JPEG_QUALITY: Final = 80
 
@@ -42,9 +46,9 @@ def _unreadable() -> APIError:
 
 
 def _decoded(upload: bytes) -> Image.Image:
-    """The upload's pixels, refused `photo_unreadable` by its length, its format or its size before any pixel is decoded."""
+    """The upload's pixels, refused `photo_unreadable` by its scans, its format or its size before any pixel is decoded."""
 
-    if len(upload) > UPLOAD_MAX_BYTES:
+    if upload.count(_SCAN) > UPLOAD_MAX_SCANS:
         raise _unreadable()
 
     try:
@@ -90,27 +94,30 @@ def _whole(image: Image.Image, edge: int) -> Image.Image:
 
 
 def _picture(upload: bytes, draw: _Draw, edges: PictureEdges) -> Picture:
+    """Run on a worker thread, since a decode on the event loop would hold up every other request."""
+
     decoded = _decoded(upload)
 
     return Picture(image=_encoded(draw(decoded, edges.image)), preview=_encoded(draw(decoded, edges.preview)))
 
 
-# Each on a worker thread, since a decode on the event loop would hold up every other request.
+# Some 20 decodes at once would fill the container's memory.
+_AT_ONCE: Final = anyio.CapacityLimiter(2)
 
 
 async def photo_of(upload: bytes) -> Picture:
     """A person's photo, cut to fill its square."""
 
-    return await anyio.to_thread.run_sync(_picture, upload, _cut_to_fill, SQUARE_EDGES)
+    return await anyio.to_thread.run_sync(_picture, upload, _cut_to_fill, SQUARE_EDGES, limiter=_AT_ONCE)
 
 
 async def logo_of(upload: bytes) -> Picture:
     """A club's logo, whole on a white square."""
 
-    return await anyio.to_thread.run_sync(_picture, upload, _whole_on_white, SQUARE_EDGES)
+    return await anyio.to_thread.run_sync(_picture, upload, _whole_on_white, SQUARE_EDGES, limiter=_AT_ONCE)
 
 
 async def match_picture_of(upload: bytes) -> Picture:
     """A match's picture, whole in its own shape."""
 
-    return await anyio.to_thread.run_sync(_picture, upload, _whole, MATCH_EDGES)
+    return await anyio.to_thread.run_sync(_picture, upload, _whole, MATCH_EDGES, limiter=_AT_ONCE)

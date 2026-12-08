@@ -81,7 +81,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             scope: spieler.einwilligung.scope,
             media: spieler.einwilligung.media,
             givable: true,
-            photo: spieler.photo,
+            photo: spieler.photo_id,
           },
         ];
   const refereed = schiedsrichter.map((row): Entry => ({

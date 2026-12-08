@@ -7,7 +7,7 @@ from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerPhoto, FLSpielerRolle
+from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerRolle
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -46,7 +46,7 @@ PUBLIC_PICTURED_PERSON: Final[Sequence[Mapping[str, Any]]] = (
             "from": Collection.PICTURES,
             "localField": "_id",
             "foreignField": "owner_id",
-            "pipeline": [{"$match": {"report": {"$type": "null"}}}, {"$project": {"_id": 1}}],
+            "pipeline": [{"$project": {"_id": 1}}],
             "as": _PHOTO_AS,
         }
     },
@@ -58,12 +58,6 @@ PUBLIC_PICTURED_PERSON: Final[Sequence[Mapping[str, Any]]] = (
         }
     },
 )
-
-
-def compose_photo(picture: Mapping[str, Any] | None) -> FLSpielerPhoto | None:
-    """A person's stored photo, read as its `report` alone; `None` where they hold none."""
-
-    return None if picture is None else FLSpielerPhoto(id=picture["_id"], hidden=picture["report"] is not None)
 
 
 # The key a nameless row sorts by, true where the join withheld the name, so those rows come after the named ones.

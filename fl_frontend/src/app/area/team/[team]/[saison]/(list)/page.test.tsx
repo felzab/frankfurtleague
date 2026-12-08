@@ -60,7 +60,7 @@ async function rowsOf(
   stored.read = {
     shorthand: "AHO",
     full_name: "Ahorn-Gymnasium",
-    logo: null,
+    logo_id: null,
     spielbestaetigungen: [],
     aufstellungen: [],
     registrierungen: [],

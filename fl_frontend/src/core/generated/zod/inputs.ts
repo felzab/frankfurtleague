@@ -1116,26 +1116,6 @@ export const OutboxPostSignInBody = zod
   .describe("One mail of the sign-in library, owed to the address it names.");
 
 /**
- * The picture's JPEG, whatever hides it from everyone else.
- * @summary Any picture as an administrator sees it, hidden or not
- */
-export const photosGetPhotoAdminPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-
-export const PhotosGetPhotoAdminParams = zod.object({
-  photo_id: zod.string().regex(photosGetPhotoAdminPathPhotoIdRegExp),
-});
-
-/**
- * The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.
- * @summary The caller's own photo or their team's logo, hidden or not
- */
-export const photosGetOwnPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-
-export const PhotosGetOwnPhotoParams = zod.object({
-  photo_id: zod.string().regex(photosGetOwnPhotoPathPhotoIdRegExp),
-});
-
-/**
  * Store one more picture of the match, up to the most a match holds, which the refusal names as `max`.
  * @summary Add one picture to a match
  */
@@ -1157,7 +1137,7 @@ export const PhotosDeleteLogoParams = zod.object({
 });
 
 /**
- * Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.
+ * Store the team's logo, as any contact seat of it may.
  *
  * A team holds one logo, which outlives the season the seat stands in.
  * @summary Upload a team's logo as its seat holder, or replace the standing one
@@ -1170,7 +1150,7 @@ export const PhotosPutLogoParams = zod.object({
 });
 
 /**
- * The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.
+ * The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld.
  * @summary One picture as everyone may see it
  */
 export const photosGetPhotoPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1196,7 +1176,7 @@ export const PhotosPostPhotoRemovalBody = zod
   .describe("Why the administration removes a picture, which the photo's person or the club's contact people are told.");
 
 /**
- * The report hiding this picture, a 404 where none does.
+ * The picture's report, a 404 where none stands.
  * @summary One picture's open report
  */
 export const photosGetReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1206,7 +1186,7 @@ export const PhotosGetReportParams = zod.object({
 });
 
 /**
- * Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.
+ * Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1235,7 +1215,7 @@ export const PhotosPostReportBody = zod
   .describe("A visitor's report of one picture, with the address its answers go to where they gave one.");
 
 /**
- * Show the picture again and tell its reporter, a 404 where no report stands.
+ * End the report, the picture staying, and tell its reporter, a 404 where no report stands.
  * @summary Decline a picture's report
  */
 export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

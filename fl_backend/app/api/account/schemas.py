@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSelfPerson
-from app.api.spieler.schemas import FLSpielerPhoto, FLSpielerSelfPerson
+from app.api.spieler.schemas import FLSpielerSelfPerson
 from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.einwilligung import FLEinwilligungState
 from app.shared.schemas.literals import (
@@ -26,7 +26,7 @@ class FLAccountEinwilligung(BaseModel):
 class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
     """The signed-in pupil's own record: its stored data, its photo and its consent."""
 
-    photo: FLSpielerPhoto | None
+    photo_id: CustomObjectId | None
     # Required: only a confirmed record is served, so the block is always there.
     einwilligung: FLAccountEinwilligung
     # What the consent PATCH echoes back, computed by the function its precondition compares with.

@@ -271,8 +271,8 @@ async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_grant
                 expected = withdrawn(was, each) if kind in ends and each == record_choice else kept(was, each)
                 assert (held[each], held["evidence"][each]) == expected, (kind, path, each)
     assert len(acts) == len(ends)
-    # The photo stands on the media consent alone: a withheld name hides it.
-    assert photos == (0 if choice == "media" else 1)
+    # The photo stands on the name and the media consent both.
+    assert photos == (1 if choice == "whatsapp" else 0)
 
 
 async def test_the_dry_run_answers_the_entrys_report_and_writes_nothing(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):

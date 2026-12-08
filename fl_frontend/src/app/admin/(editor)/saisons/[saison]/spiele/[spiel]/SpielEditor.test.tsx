@@ -14,10 +14,11 @@ import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
 
-// The editor's server actions, as the client calls them: the save, answering the saved version, the venue's create and the photos'.
+// The editor's server actions, as the client calls them.
 vi.mock("@/features/spiele/saveSpiel", () => ({ saveSpiel: vi.fn() }));
 vi.mock("@/features/spielorte/createSpielort", () => ({ createSpielort: vi.fn() }));
-vi.mock("./photoActs", () => ({ uploadPhoto: vi.fn(), removePhoto: vi.fn() }));
+vi.mock("@/features/reports/removalActs", () => ({ removePicture: vi.fn() }));
+vi.mock("./photoActs", () => ({ uploadPhoto: vi.fn() }));
 
 const save = vi.mocked(saveSpiel);
 

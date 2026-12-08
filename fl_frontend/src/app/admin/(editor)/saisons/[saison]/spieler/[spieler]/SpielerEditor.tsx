@@ -54,7 +54,6 @@ export function SpielerEditor({
   ended: boolean;
   /** The address stands as a fact, since only an address change moves it. */
   person: readonly Fact[];
-  /** The person's standing photo and its removal. */
   photo?: ReactElement;
   /** The team stands as a fact, since no player moves between teams. */
   kader: readonly Fact[];

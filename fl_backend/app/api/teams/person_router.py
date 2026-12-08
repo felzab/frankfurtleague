@@ -38,7 +38,7 @@ from app.api.spielbestaetigungen.services import (
     view_ansetzung_of,
 )
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.teams.crud import pull_the_logo
+from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
@@ -406,7 +406,7 @@ async def get_team_overview(
     return FLTeamOverviewResponse(
         shorthand=row["shorthand"],
         full_name=team["full_name"],
-        logo=await pull_the_logo(pictures_collection=pictures_collection, team_id=team_id, session=session),
+        logo_id=await pull_the_logo_id(pictures_collection=pictures_collection, team_id=team_id, session=session),
         spielbestaetigungen=spielbestaetigungen,
         aufstellungen=aufstellungen,
         registrierungen=[

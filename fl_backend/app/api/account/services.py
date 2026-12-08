@@ -24,7 +24,7 @@ from app.api.photos.crud import remove_picture_in_session
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
-from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter, compose_photo
+from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
@@ -176,9 +176,9 @@ async def tell_the_holders_of_the_withdrawal_in_session(
 async def end_the_photo_in_session(
     *, collection: AsyncCollection, spieler_id: ObjectId, ended: Sequence[FLEinwilligungChoice], session: AsyncClientSession
 ) -> None:
-    """Delete the pupil's own photo where the choices an act ended on their record hold the media consent it stood on."""
+    """Delete the pupil's own photo where an act ended a choice on their record, since the photo stands on both."""
 
-    if "media" in ended:
+    if ended:
         await remove_picture_in_session(
             pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
         )
@@ -261,11 +261,7 @@ async def press_own_einwilligung(
     db: AsyncMongoClient,
     now: datetime,
 ) -> None:
-    """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
-
-    `may_give` is asked in the press's transaction, and is `None` for a kind taking withdrawals alone. What the press withdrew is
-    journalled once its transaction lands, and what of it a holder carries out by hand is told to every holder inside it.
-    """
+    """One press on a person's own consent record of `kind`, refused unless it `owns` it; `may_give` is `None` where the kind takes no grant."""
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
     evidence_state = einwilligung_data.evidence_state.model_dump()
@@ -588,7 +584,7 @@ def build_account_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "from": DbCollection.PICTURES,
                 "localField": "_id",
                 "foreignField": "owner_id",
-                "pipeline": [{"$project": {"report": 1}}],
+                "pipeline": [{"$project": {"_id": 1}}],
                 "as": "photos",
             }
         },
@@ -601,7 +597,7 @@ def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
 
     return {
         **_compose_spieler_person(row),
-        "photo": compose_photo(next(iter(row["photos"]), None)),
+        "photo_id": next((photo["_id"] for photo in row["photos"]), None),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
     }

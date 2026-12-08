@@ -12,7 +12,6 @@ from tests.documents import (
     bericht_document,
     own_einwilligung_document,
     picture_document,
-    report_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -135,10 +134,8 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
                 spieler_document(LENA, "Lena", "Kastner", einwilligung=consents["kader_public"]),
             ]
         )
-        # Kaya's stands beside a withheld name, and Lena's is reported.
-        await database[Collection.PICTURES].insert_many(
-            [shown, picture_document("spieler", KAYA), picture_document("spieler", LENA, report=report_document())]
-        )
+        # Kaya's stands beside a withheld name.
+        await database[Collection.PICTURES].insert_many([shown, picture_document("spieler", KAYA)])
         await database[Collection.SAISON_SPIELER].insert_many(
             [
                 saison_spieler_document(MIA, SAISON, TEAM1, nummer="9", inactive_since="2027-04-02"),

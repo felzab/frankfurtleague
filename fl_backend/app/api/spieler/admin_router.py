@@ -24,7 +24,6 @@ from app.api.spieler.schemas import (
 from app.api.spieler.services import (
     build_held_rollen_filter,
     build_kader_pipeline,
-    compose_photo,
     find_kader_nummer_refusal,
     find_kader_stufe_refusal,
     mark_shared_nummern,
@@ -126,7 +125,7 @@ async def get_spieler_saison(
         pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}),
         pull_one_from_db(collection=saison_spieler_collection, db_filter={"spieler_id": spieler_id, "saison_id": saison_id}),
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "status"]),
-        pictures_collection.find_one({"owner_id": spieler_id}, ["report"]),
+        pictures_collection.find_one({"owner_id": spieler_id}, ["_id"]),
     )
     team_id = row_raw["team_id"]
     held, team = await concurrently(
@@ -144,7 +143,7 @@ async def get_spieler_saison(
     return FLSpielerSaisonAdminResponse(
         version=composite_version(person_raw, row_raw),
         person=FLSpielerSaisonPerson.model_validate(person_raw),
-        photo=compose_photo(picture),
+        photo_id=None if picture is None else picture["_id"],
         kader=FLSpielerSaisonKader.model_validate({**row_raw, "team_name": (team or {}).get("name")}),
         allowed_stufen=FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen,
         taken_rollen=[row["rolle"] for row in held],

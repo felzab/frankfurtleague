@@ -567,8 +567,7 @@ async def get_spiel(
             limit=1,
         ),
         aggregate_many_from_db(collection=spielberichte_collection, pipeline=build_public_bericht_pipeline(spiel_id), limit=1),
-        # By type, so a picture lacking the key stays hidden.
-        pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id, "report": {"$type": "null"}}, projection=["_id"]),
+        pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id}, projection=["_id"]),
     )
     if not spiele_raw:
         raise DocumentNotFoundError()

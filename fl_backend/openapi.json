@@ -135,7 +135,6 @@
           "ergebnis_side_emptied",
           "ergebnis_before_saison_start",
           "photo_unreadable",
-          "photo_reported",
           "spiel_photos_full",
           "retire_blocked",
           "spielort_still_booked",
@@ -958,15 +957,17 @@
             ],
             "title": "Last Name"
           },
-          "photo": {
+          "photo_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielerPhoto"
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Photo Id"
           },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -979,7 +980,7 @@
           "last_name",
           "spieler_id",
           "birth_date",
-          "photo",
+          "photo_id",
           "einwilligung",
           "evidence_state"
         ],
@@ -8763,18 +8764,12 @@
           },
           "reason": {
             "$ref": "#/components/schemas/FLReportReason"
-          },
-          "received_at": {
-            "format": "date-time",
-            "title": "Received At",
-            "type": "string"
           }
         },
         "required": [
           "photo_id",
           "belongs_to",
-          "reason",
-          "received_at"
+          "reason"
         ],
         "title": "FLReportRow",
         "type": "object"
@@ -10750,26 +10745,6 @@
         "title": "FLSpielEditorBericht",
         "type": "object"
       },
-      "FLSpielEditorPhoto": {
-        "description": "One picture of the match, `hidden` while a report keeps it off the site.",
-        "properties": {
-          "hidden": {
-            "title": "Hidden",
-            "type": "boolean"
-          },
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "hidden"
-        ],
-        "title": "FLSpielEditorPhoto",
-        "type": "object"
-      },
       "FLSpielEditorSchiedsrichter": {
         "description": "A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.",
         "properties": {
@@ -11603,7 +11578,7 @@
         "type": "string"
       },
       "FLSpielPageResponse": {
-        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order, without a reported one's.",
+        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order.",
         "properties": {
           "aufstellungen": {
             "$ref": "#/components/schemas/FLAufstellungenPublic"
@@ -13489,11 +13464,12 @@
             "title": "Elfmeterschiessen In Gruppenphase",
             "type": "boolean"
           },
-          "photos": {
+          "photo_ids": {
             "items": {
-              "$ref": "#/components/schemas/FLSpielEditorPhoto"
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "type": "string"
             },
-            "title": "Photos",
+            "title": "Photo Ids",
             "type": "array"
           },
           "saison_begun": {
@@ -13571,7 +13547,7 @@
           "spielbestaetigungen",
           "aufstellungen",
           "aufstellung_marks",
-          "photos",
+          "photo_ids",
           "without_einwilligung"
         ],
         "title": "FLSpieleAdminSingleResponse",
@@ -13745,26 +13721,6 @@
         "title": "FLSpielerAnswer",
         "type": "object"
       },
-      "FLSpielerPhoto": {
-        "description": "A pupil's own photo as they and the administration read it, `hidden` while a report on it is open.",
-        "properties": {
-          "hidden": {
-            "title": "Hidden",
-            "type": "boolean"
-          },
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "hidden"
-        ],
-        "title": "FLSpielerPhoto",
-        "type": "object"
-      },
       "FLSpielerPosition": {
         "enum": [
           "Tor",
@@ -13878,15 +13834,17 @@
           "person": {
             "$ref": "#/components/schemas/FLSpielerSaisonPerson"
           },
-          "photo": {
+          "photo_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielerPhoto"
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Photo Id"
           },
           "saison_status": {
             "$ref": "#/components/schemas/FLSaisonStatus"
@@ -13907,7 +13865,7 @@
         "required": [
           "version",
           "person",
-          "photo",
+          "photo_id",
           "kader",
           "allowed_stufen",
           "taken_rollen",
@@ -15380,26 +15338,6 @@
         ],
         "type": "string"
       },
-      "FLTeamLogo": {
-        "description": "A club's logo as its contact seats and the administration see it, `hidden` while a report on it is open.",
-        "properties": {
-          "hidden": {
-            "title": "Hidden",
-            "type": "boolean"
-          },
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "hidden"
-        ],
-        "title": "FLTeamLogo",
-        "type": "object"
-      },
       "FLTeamMembership": {
         "description": "One junction row as seen from its club: which season, which group, and the record if any.",
         "properties": {
@@ -15482,15 +15420,17 @@
             "title": "Full Name",
             "type": "string"
           },
-          "logo": {
+          "logo_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLTeamLogo"
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Logo Id"
           },
           "registrierungen": {
             "items": {
@@ -15522,7 +15462,7 @@
         "required": [
           "shorthand",
           "full_name",
-          "logo",
+          "logo_id",
           "spielbestaetigungen",
           "aufstellungen",
           "registrierungen",
@@ -16366,15 +16306,17 @@
               }
             ]
           },
-          "logo": {
+          "logo_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLTeamLogo"
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Logo Id"
           },
           "membership": {
             "anyOf": [
@@ -16419,7 +16361,7 @@
         "required": [
           "version",
           "team",
-          "logo",
+          "logo_id",
           "saison",
           "membership",
           "gruppen",
@@ -19378,40 +19320,16 @@
         ]
       }
     },
-    "/api/photos/admin/{photo_id}": {
+    "/api/photos/reports": {
       "get": {
-        "description": "The picture's JPEG, whatever hides it from everyone else.",
-        "operationId": "photos_get_photo_admin",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "photo_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Photo Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "The picture's small copy",
-            "in": "query",
-            "name": "preview",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "The picture's small copy",
-              "title": "Preview",
-              "type": "boolean"
-            }
-          }
-        ],
+        "description": "Every reported picture, the longest waiting first.",
+        "operationId": "photos_get_reports",
         "responses": {
           "200": {
             "content": {
-              "image/jpeg": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/FLReportListResponse"
                 }
               }
             },
@@ -19427,13 +19345,13 @@
             "AdminKey": []
           }
         ],
-        "summary": "Any picture as an administrator sees it, hidden or not",
+        "summary": "List the open reports",
         "tags": [
           "photos"
         ]
       }
     },
-    "/api/photos/own": {
+    "/api/photos/self": {
       "delete": {
         "description": "Delete the photo of the pupil the caller is, an open report going with it; nothing where none stands.",
         "operationId": "photos_delete_own_photo",
@@ -19457,7 +19375,7 @@
         ]
       },
       "put": {
-        "description": "Store the photo of the pupil the caller is, whose media consent stands, unless a report hides the photo it would replace.",
+        "description": "Store the photo of the pupil the caller is, whose name and media consents both stand.",
         "operationId": "photos_put_own_photo",
         "requestBody": {
           "content": {
@@ -19485,80 +19403,6 @@
           }
         ],
         "summary": "Upload the caller's own photo, or replace the standing one",
-        "tags": [
-          "photos"
-        ]
-      }
-    },
-    "/api/photos/own/{photo_id}": {
-      "get": {
-        "description": "The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.",
-        "operationId": "photos_get_own_photo",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "photo_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Photo Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "image/jpeg": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "The caller's own photo or their team's logo, hidden or not",
-        "tags": [
-          "photos"
-        ]
-      }
-    },
-    "/api/photos/reports": {
-      "get": {
-        "description": "Every picture a report hides, the longest waiting first.",
-        "operationId": "photos_get_reports",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLReportListResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "List the open reports",
         "tags": [
           "photos"
         ]
@@ -19656,7 +19500,7 @@
         ]
       },
       "put": {
-        "description": "Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.\n\nA team holds one logo, which outlives the season the seat stands in.",
+        "description": "Store the team's logo, as any contact seat of it may.\n\nA team holds one logo, which outlives the season the seat stands in.",
         "operationId": "photos_put_logo",
         "parameters": [
           {
@@ -19712,7 +19556,7 @@
     },
     "/api/photos/{photo_id}": {
       "get": {
-        "description": "The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.",
+        "description": "The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld.",
         "operationId": "photos_get_photo",
         "parameters": [
           {
@@ -19832,7 +19676,7 @@
     },
     "/api/photos/{photo_id}/report": {
       "get": {
-        "description": "The report hiding this picture, a 404 where none does.",
+        "description": "The picture's report, a 404 where none stands.",
         "operationId": "photos_get_report",
         "parameters": [
           {
@@ -19873,7 +19717,7 @@
         ]
       },
       "post": {
-        "description": "Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.",
+        "description": "Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.",
         "operationId": "photos_post_report",
         "parameters": [
           {
@@ -19919,7 +19763,7 @@
     },
     "/api/photos/{photo_id}/report/decline": {
       "post": {
-        "description": "Show the picture again and tell its reporter, a 404 where no report stands.",
+        "description": "End the report, the picture staying, and tell its reporter, a 404 where no report stands.",
         "operationId": "photos_post_report_decline",
         "parameters": [
           {

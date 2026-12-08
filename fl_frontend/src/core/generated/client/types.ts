@@ -101,7 +101,6 @@ export const Code = {
   ergebnis_side_emptied: "ergebnis_side_emptied",
   ergebnis_before_saison_start: "ergebnis_before_saison_start",
   photo_unreadable: "photo_unreadable",
-  photo_reported: "photo_reported",
   spiel_photos_full: "spiel_photos_full",
   retire_blocked: "retire_blocked",
   spielort_still_booked: "spielort_still_booked",
@@ -404,15 +403,6 @@ export interface FLAccountSeatEinwilligung {
 }
 
 /**
- * A pupil's own photo as they and the administration read it, `hidden` while a report on it is open.
- */
-export interface FLSpielerPhoto {
-  hidden: boolean;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-}
-
-/**
  * The signed-in pupil's own record: its stored data, its photo and its consent.
  */
 export interface FLAccountSpielerEinwilligung {
@@ -423,7 +413,7 @@ export interface FLAccountSpielerEinwilligung {
   /** @minLength 1 */
   first_name: string;
   last_name: string | null;
-  photo: FLSpielerPhoto | null;
+  photo_id: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
 }
@@ -3902,7 +3892,6 @@ export interface FLReportRow {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   photo_id: string;
   reason: FLReportReason;
-  received_at: string;
 }
 
 /**
@@ -4528,15 +4517,6 @@ export interface FLSpielEditorBericht {
 }
 
 /**
- * One picture of the match, `hidden` while a report keeps it off the site.
- */
-export interface FLSpielEditorPhoto {
-  hidden: boolean;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-}
-
-/**
  * A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.
  */
 export interface FLSpielEditorSchiedsrichter {
@@ -4645,7 +4625,7 @@ export interface FLSpielSideStandings {
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
  * each side stands, each side's line-up from the moment its club stores one, what the public may read of its
- * report, null where none is stored, and its pictures' ids in upload order, without a reported one's.
+ * report, null where none is stored, and its pictures' ids in upload order.
  */
 export interface FLSpielPageResponse {
   aufstellungen: FLAufstellungenPublic;
@@ -4970,7 +4950,8 @@ export interface FLSpieleAdminSingleResponse {
   aufstellung_marks: FLSpielEditorAufstellungMarks;
   aufstellungen: FLSpielEditorAufstellungen;
   elfmeterschiessen_in_gruppenphase: boolean;
-  photos: FLSpielEditorPhoto[];
+  /** @items.pattern ^[0-9a-fA-F]{24}$ */
+  photo_ids: string[];
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -5097,7 +5078,7 @@ export interface FLSpielerSaisonAdminResponse {
   allowed_stufen: FLSpielerStufe[];
   kader: FLSpielerSaisonKader;
   person: FLSpielerSaisonPerson;
-  photo: FLSpielerPhoto | null;
+  photo_id: string | null;
   saison_status: FLSaisonStatus;
   taken_rollen: FLSpielerRolle[];
   /** @minimum 0 */
@@ -5386,15 +5367,6 @@ export const FLTeamListState = {
 } as const;
 
 /**
- * A club's logo as its contact seats and the administration see it, `hidden` while a report on it is open.
- */
-export interface FLTeamLogo {
-  hidden: boolean;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-}
-
-/**
  * One junction row as seen from its club: which season, which group, and the record if any.
  */
 export interface FLTeamMembership {
@@ -5482,7 +5454,7 @@ export interface FLTeamOverviewResponse {
   aufstellungen: FLTeamPanelAufstellung[];
   /** @minLength 1 */
   full_name: string;
-  logo: FLTeamLogo | null;
+  logo_id: string | null;
   registrierungen: FLTeamPanelRegistrierung[];
   seats: FLTeamSeat[];
   /** @minLength 1 */
@@ -5644,7 +5616,7 @@ export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
   link: FLTeamLinkState | null;
-  logo: FLTeamLogo | null;
+  logo_id: string | null;
   membership: FLTeamMembership | null;
   retire_blocked_by: string | null;
   saison: FLTeamSaisonFacts;
@@ -5860,11 +5832,6 @@ export type GrantsPostHandoverParams = {
 export type IdentityPostWithdrawalParams = {
   /** Report what this entry would end, and write nothing */
   dry_run?: boolean;
-};
-
-export type PhotosGetPhotoAdminParams = {
-  /** The picture's small copy */
-  preview?: boolean;
 };
 
 export type PhotosGetPhotoParams = {

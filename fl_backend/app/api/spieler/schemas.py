@@ -152,13 +152,6 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
-class FLSpielerPhoto(BaseReadModel):
-    """A pupil's own photo as they and the administration read it, `hidden` while a report on it is open."""
-
-    id: CustomObjectId
-    hidden: bool
-
-
 class FLSpielerAnswer(BaseReadModel):
     """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
 
@@ -190,7 +183,7 @@ class FLSpielerSaisonAdminResponse(BaseReadModel):
     # The one count this page saves on, its two documents' added.
     version: int = Field(ge=0)
     person: FLSpielerSaisonPerson
-    photo: FLSpielerPhoto | None
+    photo_id: CustomObjectId | None
     kader: FLSpielerSaisonKader
     # What the Stufe box may offer, beside a value the row already holds.
     allowed_stufen: list[FLSpielerStufe] = Field(min_length=1)

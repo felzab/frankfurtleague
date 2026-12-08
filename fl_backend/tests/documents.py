@@ -309,7 +309,7 @@ def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Se
 
 
 def picture_document(kind: str, owner_id: Any, *, saison_id: str | None = None, **fields: Any) -> dict[str, Any]:
-    """One shown picture as its upload stores it, a match picture given its season's id, its bytes no real JPEG's."""
+    """One picture as its upload stores it, a match picture given its season's id, its bytes no real JPEG's."""
 
     return read_back_document(
         Collection.PICTURES,
@@ -327,7 +327,7 @@ def picture_document(kind: str, owner_id: Any, *, saison_id: str | None = None, 
 
 
 def report_document(**fields: Any) -> dict[str, Any]:
-    """A picture's open report, which hides the picture while it stands."""
+    """A picture's open report."""
 
     return {"reason": "other", "note": None, "email": None, "received_at": datetime(2026, 3, 15, 20, tzinfo=UTC), **fields}
 

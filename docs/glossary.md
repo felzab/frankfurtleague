@@ -602,8 +602,8 @@ by `fl_backend/app/api/photos/person_router.py :: put_logo`.
 
 ### `Meldung` · `report`
 
-**Is:** a visitor's report of one `Foto` or `Logo`, which hides it until an administrator decides.
-In the code of the pictures `report` means this alone and never a `Spielbericht`.\
+**Is:** a visitor's report of one `Foto` or `Logo`, which an administrator decides. In the code of
+the pictures `report` means this alone and never a `Spielbericht`.\
 **In code:** `fl_backend/app/api/photos/schemas.py :: FLPictureReport`, decided in
 `fl_backend/app/api/photos/reports.py`.
 

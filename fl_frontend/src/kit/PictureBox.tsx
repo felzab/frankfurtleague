@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { FileTrigger } from "react-aria-components/FileTrigger";
 
@@ -12,19 +12,17 @@ import { cardSurface } from "./cardStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { ActScope } from "./DialogOverlay";
+import { EinwilligungLine } from "./EinwilligungLine";
 import { FormFooter } from "./FormFooter";
-import { Link } from "./Link";
 import { Picture, pictureFrame } from "./Picture";
 import { boxHead, SectionTitle } from "./Section";
 import { PICTURE_TYPES, shrinkPicture } from "./shrinkPicture";
-import { appToast } from "./Toast";
 import { tv } from "./tv";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ShrunkPicture } from "./shrinkPicture";
 
-/** A button opening the device's own picker, busy until `onPick` settles. */
 export function PictureFileButton({
   label,
   several = false,
@@ -95,7 +93,6 @@ export function pictureForm(carry: Carried, jpeg?: Blob) {
 const NOUN = { spieler: COPY.shared.photo, team: COPY.shared.logo };
 const NO_RULES = {};
 
-/** The box in which a person changes their own photo, or a team's contact person the club's logo. */
 export function PictureBox({
   kind,
   description,
@@ -103,32 +100,30 @@ export function PictureBox({
   withheld,
   upload,
   remove,
-  carry = {},
+  carry,
 }: {
   kind: "spieler" | "team";
   description?: Copy;
-  /** The standing picture, `hidden` while a report on it is open, which keeps it from being replaced. */
-  picture: { id: string; hidden: boolean } | null;
-  /** Why no picture shows whatever is uploaded, `closed` where none may be uploaded either. */
-  withheld?: { reason: Copy; closed?: true };
+  /** The standing picture's id. */
+  picture: string | null;
+  /** Why none may be uploaded, which closes the upload. */
+  withheld?: Copy;
   upload: PictureAct;
   remove: PictureAct;
-  carry?: Carried;
+  carry: Carried;
 }) {
   const [chosen, setChosen] = useState<ShrunkPicture | null>(null);
   const [isOpen, setOpen] = useState(false);
-  const part = useRef<HTMLElement>(null);
+  const [isUnreadable, setUnreadable] = useState(false);
   const noun = NOUN[kind];
-  const isHidden = picture?.hidden === true;
-  const line = isHidden ? COPY.shared.state.hidden : withheld?.reason;
-  const [before, terms, after] = COPY.shared.termsLine({ href: ROUTES.terms.path(), label: COPY.page.terms });
   const slots = boxHead({ ruled: true });
 
   const pick = async ([file]: readonly File[]) => {
     if (file === undefined) return;
+    setUnreadable(false);
     const shrunk = await shrinkPicture(file).catch(() => null);
     if (shrunk === null) {
-      appToast("danger", COPY.shared.failure.unexpected);
+      setUnreadable(true);
       return;
     }
     setChosen(shrunk);
@@ -137,10 +132,8 @@ export function PictureBox({
 
   return (
     // The removal takes its own button with it, so the focus goes to the box's upload.
-    <ActScope box={part}>
-      <section
-        ref={part}
-        className={cardSurface({ class: "overflow-hidden" })}>
+    <ActScope>
+      <section className={cardSurface({ class: "overflow-hidden" })}>
         <div className={slots.head()}>
           <SectionTitle text={noun} />
           {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
@@ -149,15 +142,13 @@ export function PictureBox({
           <Picture
             kind={kind}
             size={64}
-            id={picture?.id ?? null}
-            view="own"
-            dimmed={picture !== null && line !== undefined}
+            id={picture}
           />
-          {line !== undefined && <p className="text-sm text-fg-muted">{line}</p>}
+          {withheld !== undefined && <p className="text-sm text-fg-muted">{withheld}</p>}
         </div>
         <FormFooter
           place="strip"
-          status={null}>
+          status={isUnreadable ? { tone: "danger", text: COPY.shared.failure.unexpected } : null}>
           {picture !== null && (
             <ConfirmDialog
               question={{ verb: "remove", subject: noun, tone: "danger" }}
@@ -167,7 +158,7 @@ export function PictureBox({
           )}
           <PictureFileButton
             label={COPY.shared.withObject(noun, picture === null ? "upload" : "replace")}
-            isLocked={isHidden || withheld?.closed === true}
+            isLocked={withheld !== undefined}
             onPick={pick}
           />
         </FormFooter>
@@ -184,16 +175,10 @@ export function PictureBox({
             }}
             className={pictureFrame({ kind, size: 96, class: preview({ kind }) })}
           />
-          <p className="text-sm text-fg-muted">
-            {before}
-            <Link
-              href={terms.href}
-              placement="text"
-              newTab
-              label={terms.label}
-            />
-            {after}
-          </p>
+          <EinwilligungLine
+            line={COPY.shared.termsLine({ href: ROUTES.terms.path(), label: COPY.page.terms })}
+            newTab
+          />
         </Dialog>
       </section>
     </ActScope>

@@ -27,14 +27,13 @@ class FLPictureRecord(BaseModel):
     # New at each upload, so an address never serves a second picture.
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     kind: FLPictureKind
-    # The pupil's, the club's or the match's id.
     owner_id: CustomObjectId
     # A match picture's season, null for the two kinds that outlive one.
     saison_id: str | None
     image: bytes
     # The small copy a list loads.
     preview: bytes
-    # Set means hidden, so a picture holds one open report at most.
+    # A picture holds one open report at most.
     report: FLPictureReport | None
 
 
@@ -96,7 +95,6 @@ class FLReportRow(BaseReadModel):
     photo_id: CustomObjectId
     belongs_to: FLPictureBelongsTo
     reason: FLReportReason
-    received_at: datetime
 
 
 class FLReportListResponse(BaseReadModel):
@@ -115,8 +113,9 @@ class FLReportedPerson(BaseReadModel):
 class FLReportResponse(FLReportRow):
     """One open report with everything its decision reads."""
 
+    received_at: datetime
     note: str | None
-    # The reporter's address, null where none was given or its person was erased.
+    # The reporter's.
     email: str | None
     # Null on a logo's and a match picture's report.
     person: FLReportedPerson | None

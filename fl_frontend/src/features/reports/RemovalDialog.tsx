@@ -5,7 +5,6 @@ import { useState } from "react";
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
 import { DraftUnsaved } from "@/kit/draftUnsaved";
-import { Facts } from "@/kit/Facts";
 import { FormClosed } from "@/kit/formClosed";
 import { MailRow } from "@/kit/MailRow";
 import { Picture } from "@/kit/Picture";
@@ -20,16 +19,7 @@ import type { FLReportReason } from "@/core/generated/client/types";
 const { pictureReason } = COPY.shared;
 const REASONS = Object.keys(pictureReason) as FLReportReason[];
 
-/** A standing picture in an editor's section, and the dialog removing it for a reason its person or its team is told. */
-export function RemovalDialog({
-  kind,
-  picture: { id, hidden },
-  rules,
-}: {
-  kind: "spieler" | "team";
-  picture: { id: string; hidden: boolean };
-  rules: BoxRules;
-}) {
+export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; id: string; rules: BoxRules }) {
   const [isOpen, setOpen] = useState(false);
   const noun = kind === "team" ? "logo" : "photo";
   const name = COPY.shared.withObject(COPY.shared[noun], "remove");
@@ -41,10 +31,7 @@ export function RemovalDialog({
           kind={kind}
           size={64}
           id={id}
-          view="admin"
-          dimmed={hidden}
         />
-        {hidden && <Facts facts={[{ label: COPY.shared.facts.state, value: COPY.shared.state.hidden }]} />}
         <SectionAct acts={[{ label: name, tone: "danger", press: () => setOpen(true) }]} />
         <Dialog
           title={name}

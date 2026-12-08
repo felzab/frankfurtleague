@@ -160,7 +160,6 @@ import type {
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
   IdentityPostWithdrawalParams,
-  PhotosGetPhotoAdminParams,
   PhotosGetPhotoParams,
   SchiedsrichterPatchSchiedsrichterParams,
   SchiedsrichterPostSchiedsrichterParams,
@@ -1355,31 +1354,23 @@ export const outboxPostSignIn = async (
   });
 };
 
-export const getPhotosGetPhotoAdminUrl = (photoId: string, params?: PhotosGetPhotoAdminParams) => {
-  const stringifiedParams = serializeQuery(params);
-
-  return stringifiedParams.length > 0
-    ? `/api/photos/admin/${encodeURIComponent(String(photoId))}?${stringifiedParams}`
-    : `/api/photos/admin/${encodeURIComponent(String(photoId))}`;
+export const getPhotosGetReportsUrl = () => {
+  return `/api/photos/reports`;
 };
 
 /**
- * The picture's JPEG, whatever hides it from everyone else.
- * @summary Any picture as an administrator sees it, hidden or not
+ * Every reported picture, the longest waiting first.
+ * @summary List the open reports
  */
-export const photosGetPhotoAdmin = async (
-  photoId: string,
-  params?: PhotosGetPhotoAdminParams,
-  options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<Blob> => {
-  return adminKeyTransport<Blob>(getPhotosGetPhotoAdminUrl(photoId, params), {
+export const photosGetReports = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportListResponse> => {
+  return adminKeyTransport<FLReportListResponse>(getPhotosGetReportsUrl(), {
     ...options,
     method: "GET",
   });
 };
 
 export const getPhotosDeleteOwnPhotoUrl = () => {
-  return `/api/photos/own`;
+  return `/api/photos/self`;
 };
 
 /**
@@ -1394,11 +1385,11 @@ export const photosDeleteOwnPhoto = async (options?: Parameters<typeof adminKeyT
 };
 
 export const getPhotosPutOwnPhotoUrl = () => {
-  return `/api/photos/own`;
+  return `/api/photos/self`;
 };
 
 /**
- * Store the photo of the pupil the caller is, whose media consent stands, unless a report hides the photo it would replace.
+ * Store the photo of the pupil the caller is, whose name and media consents both stand.
  * @summary Upload the caller's own photo, or replace the standing one
  */
 export const photosPutOwnPhoto = async (photosPutOwnPhotoBody: Blob, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -1407,36 +1398,6 @@ export const photosPutOwnPhoto = async (photosPutOwnPhotoBody: Blob, options?: P
     method: "PUT",
     headers: getHeaders({ "Content-Type": "image/jpeg" }, options?.headers),
     body: photosPutOwnPhotoBody,
-  });
-};
-
-export const getPhotosGetOwnPhotoUrl = (photoId: string) => {
-  return `/api/photos/own/${encodeURIComponent(String(photoId))}`;
-};
-
-/**
- * The picture's JPEG, a 404 for any picture but the caller's own photo and the logo of a team they hold a contact seat in.
- * @summary The caller's own photo or their team's logo, hidden or not
- */
-export const photosGetOwnPhoto = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<Blob> => {
-  return adminKeyTransport<Blob>(getPhotosGetOwnPhotoUrl(photoId), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getPhotosGetReportsUrl = () => {
-  return `/api/photos/reports`;
-};
-
-/**
- * Every picture a report hides, the longest waiting first.
- * @summary List the open reports
- */
-export const photosGetReports = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportListResponse> => {
-  return adminKeyTransport<FLReportListResponse>(getPhotosGetReportsUrl(), {
-    ...options,
-    method: "GET",
   });
 };
 
@@ -1481,7 +1442,7 @@ export const getPhotosPutLogoUrl = (teamId: string, saisonId: string) => {
 };
 
 /**
- * Store the team's logo, as any contact seat of it may, unless a report hides the logo it would replace.
+ * Store the team's logo, as any contact seat of it may.
  *
  * A team holds one logo, which outlives the season the seat stands in.
  * @summary Upload a team's logo as its seat holder, or replace the standing one
@@ -1509,7 +1470,7 @@ export const getPhotosGetPhotoUrl = (photoId: string, params?: PhotosGetPhotoPar
 };
 
 /**
- * The picture's JPEG, or a 404 while a report hides it or, for a pupil's photo, the name or the media consent is withheld.
+ * The picture's JPEG, or a 404 for a pupil's photo while the name or the media consent is withheld.
  * @summary One picture as everyone may see it
  */
 export const photosGetPhoto = async (
@@ -1549,7 +1510,7 @@ export const getPhotosGetReportUrl = (photoId: string) => {
 };
 
 /**
- * The report hiding this picture, a 404 where none does.
+ * The picture's report, a 404 where none stands.
  * @summary One picture's open report
  */
 export const photosGetReport = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLReportResponse> => {
@@ -1564,7 +1525,7 @@ export const getPhotosPostReportUrl = (photoId: string) => {
 };
 
 /**
- * Take the picture off the site until an administrator decides; nothing where it is off already, by a report or removed.
+ * Report the picture, which stays until an administrator removes it; nothing where a report already stands or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReport = async (
@@ -1585,7 +1546,7 @@ export const getPhotosPostReportDeclineUrl = (photoId: string) => {
 };
 
 /**
- * Show the picture again and tell its reporter, a 404 where no report stands.
+ * End the report, the picture staying, and tell its reporter, a 404 where no report stands.
  * @summary Decline a picture's report
  */
 export const photosPostReportDecline = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {

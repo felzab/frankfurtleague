@@ -147,8 +147,6 @@ export const COPY = catalogue({
       kept: "Termin bleibt",
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
-      /** A picture a report took off the site until the league decides. */
-      hidden: "Ausgeblendet",
     },
     expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,
@@ -157,7 +155,6 @@ export const COPY = catalogue({
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
     note: "Notiz",
-    /** „2 von 3“, a figure under its column's or its fact's name, or a picture's place among several. */
     ofTotal,
     /** The description of a free text a mail hands to people it may not concern. */
     noNames: "Ohne Namen",
@@ -170,7 +167,6 @@ export const COPY = catalogue({
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
     },
-    /** Why a picture is reported or removed, one list for the report, the removal and the mail. */
     pictureReason: {
       person: "Person ohne Einwilligung",
       sexual: "Nacktheit oder sexuelle Inhalte",
@@ -320,7 +316,7 @@ export const COPY = catalogue({
     /** A knockout matchday where its phase spans several. */
     knockoutRound: (phase: Copy, position: number) => `${phase} (${formatNumber(position)})`,
     afterElfmeterschiessen: AFTER_ELFMETERSCHIESSEN,
-    /** The mark under a match head's score, „n. E. (0:0)“, the goals before the shoot-out kept on its line by a no-break space. */
+    /** „n. E. (0:0)“, the goals before the shoot-out kept on its line. */
     afterElfmeterschiessenFrom: (tore: Pair) => `${AFTER_ELFMETERSCHIESSEN}\u00A0(${formatErgebnis(tore)})`,
     /**
      * The two routes out of a season, each in its three wordings: `label` names the record, `state` the club's
