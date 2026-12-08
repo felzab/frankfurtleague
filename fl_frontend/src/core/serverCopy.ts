@@ -1388,6 +1388,7 @@ export const SERVER_COPY = catalogue({
         remains: (deliveryDays: number, anchorHours: 1, outboxDays: number) => [
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
           "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
+          "was Cloudflare von deinen Aufrufen aufzeichnet, solange Cloudflare es behält;",
           "von deinen Nachrichten auf WhatsApp, was WhatsApp und die anderen Mitglieder unserer WhatsApp-Gruppen davon behalten;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
