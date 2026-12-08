@@ -404,7 +404,12 @@ export const ROUTES = {
   adminActionLog: { path: () => "/admin/log" as const, title: COPY.page.adminActionLog, crawl: "disallow" },
   adminMails: { path: () => "/admin/mails" as const, title: COPY.page.adminMails, crawl: "disallow" },
   /** One kind of mail the site sends, named by the kind. */
-  adminMail: { path: (kind: string) => `/admin/mails/${kind}` as const, title: null, crawl: "disallow" },
+  adminMail: {
+    path: (kind: string) => `/admin/mails/${kind}` as const,
+    title: null,
+    crawl: "disallow",
+    place: { entry: "adminMails", pattern: "/admin/mails/[kind]" },
+  },
 } as const satisfies Record<string, RouteEntry>;
 
 /** A season's public pages in the order the rail lists them. */
