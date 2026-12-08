@@ -5,7 +5,14 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.grants.guard import ADMIN_TIER
 from app.api.photos.crud import add_match_picture_in_session
 from app.api.photos.reports import Owners, decline_report, owners_of, remove_for_the_administration
-from app.api.photos.schemas import FLRemovePicturePayload, FLReportedPerson, FLReportListResponse, FLReportResponse, FLReportRow
+from app.api.photos.schemas import (
+    FLDeclineReportPayload,
+    FLRemovePicturePayload,
+    FLReportedPerson,
+    FLReportListResponse,
+    FLReportResponse,
+    FLReportRow,
+)
 from app.api.photos.services import JPEG_BODY, Upload
 from app.core.crud import pull_and_anchor_one_in_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
@@ -149,14 +156,21 @@ async def get_report(
 @router.post(f"{REPORT_PATH}/decline", status_code=status.HTTP_204_NO_CONTENT, summary="Decline a picture's open reports")
 async def post_report_decline(
     photo_id: CustomObjectId,
+    decline_data: FLDeclineReportPayload,
     pictures_collection: PicturesCollection,
     outbox_collection: OutboxCollection,
     owners: Owners,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """End the open reports, the picture staying, and tell each reporter, a 404 where none stands."""
+    """End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands."""
 
     await decline_report(
-        photo_id, db=db, pictures_collection=pictures_collection, outbox_collection=outbox_collection, owners=owners, now=germany_now
+        photo_id,
+        decline_data.newest,
+        db=db,
+        pictures_collection=pictures_collection,
+        outbox_collection=outbox_collection,
+        owners=owners,
+        now=germany_now,
     )

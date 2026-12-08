@@ -2,27 +2,20 @@
 
 import { useState } from "react";
 
-import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
 import { DraftUnsaved } from "@/kit/draftUnsaved";
 import { FormClosed } from "@/kit/formClosed";
-import { MailRow } from "@/kit/MailRow";
 import { Picture } from "@/kit/Picture";
-import { RadioGroup } from "@/kit/RadioGroup";
 import { SectionAct } from "@/kit/SectionAct";
 
-import { removePicture } from "./removalActs";
+import { removalDialogAct } from "./removalDialogAct";
 
 import type { BoxRules } from "@/core/boxRules";
-import type { FLReportReason } from "@/core/generated/client/types";
-
-const { pictureReason } = COPY.shared;
-const REASONS = Object.keys(pictureReason) as FLReportReason[];
 
 export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; id: string; rules: BoxRules }) {
   const [isOpen, setOpen] = useState(false);
   const noun = kind === "team" ? "logo" : "photo";
-  const name = COPY.shared.withObject(COPY.shared[noun], "remove");
+  const act = removalDialogAct(noun, id, rules);
   return (
     // The editor's unsaved draft and its closed season lock neither the act nor its field: a removal raises no version.
     <DraftUnsaved value={undefined}>
@@ -32,27 +25,11 @@ export function RemovalDialog({ kind, id, rules }: { kind: "spieler" | "team"; i
           size={64}
           id={id}
         />
-        <SectionAct acts={[{ label: name, tone: "danger", press: () => setOpen(true) }]} />
+        <SectionAct acts={[{ label: act.title, tone: "danger", press: () => setOpen(true) }]} />
         <Dialog
-          title={name}
-          act={{ verb: "remove" }}
-          tone="danger"
-          run={removePicture}
-          rules={rules}
-          carry={{ photo_id: id }}
-          mail={
-            <MailRow
-              kind="picture_removed"
-              case={noun}
-            />
-          }
-          open={{ isOpen, onOpenChange: setOpen }}>
-          <RadioGroup
-            label={COPY.shared.reason}
-            name="reason"
-            choices={REASONS.map((reason) => ({ id: reason, label: pictureReason[reason] }))}
-          />
-        </Dialog>
+          {...act}
+          open={{ isOpen, onOpenChange: setOpen }}
+        />
       </FormClosed>
     </DraftUnsaved>
   );

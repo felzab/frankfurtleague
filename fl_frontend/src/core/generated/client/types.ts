@@ -1907,6 +1907,13 @@ export interface FLDeclineBewerbungPayload {
 }
 
 /**
+ * The moment of the newest report the page showed, so that a decline ends none nobody read.
+ */
+export interface FLDeclineReportPayload {
+  newest: string;
+}
+
+/**
  * The one deletion notice, to a person who confirmed what went: an application's owed by a league write, an account's here.
  */
 export interface FLDeletionNoticeData {

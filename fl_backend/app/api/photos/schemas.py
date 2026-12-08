@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from app.shared.schemas.custom import PARAGRAPH_PATTERN, CustomObjectId
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
@@ -33,7 +33,7 @@ class FLPictureRecord(BaseModel):
     image: bytes
     # The small copy a list loads.
     preview: bytes
-    # The open ones, oldest first, no address on two.
+    # The open ones, oldest first, no mailbox on two.
     reports: list[FLPictureReport]
 
 
@@ -52,6 +52,12 @@ class FLRemovePicturePayload(BasePayload):
     """Why the administration removes a picture, which the photo's person or the club's contact people are told."""
 
     reason: FLReportReason
+
+
+class FLDeclineReportPayload(BasePayload):
+    """The moment of the newest report the page showed, so that a decline ends none nobody read."""
+
+    newest: AwareDatetime
 
 
 class FLPictureOfSpieler(BaseModel):

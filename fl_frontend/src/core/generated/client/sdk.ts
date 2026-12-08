@@ -52,6 +52,7 @@ import type {
   FLBewerbungSingleResponse,
   FLConfirmationViewExpired,
   FLDeclineBewerbungPayload,
+  FLDeclineReportPayload,
   FLEinwilligungWithdrawalPayload,
   FLEinwilligungWithdrawalReport,
   FLEmailPayload,
@@ -1527,7 +1528,7 @@ export const getPhotosPostReportUrl = (photoId: string) => {
 /**
  * Report the picture, which stays until an administrator removes it.
  *
- * Nothing where an open report of it holds the address given, or the picture is gone.
+ * Nothing where an open report of it holds the given address's mailbox, or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReport = async (
@@ -1548,13 +1549,19 @@ export const getPhotosPostReportDeclineUrl = (photoId: string) => {
 };
 
 /**
- * End the open reports, the picture staying, and tell each reporter, a 404 where none stands.
+ * End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands.
  * @summary Decline a picture's open reports
  */
-export const photosPostReportDecline = async (photoId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
+export const photosPostReportDecline = async (
+  photoId: string,
+  fLDeclineReportPayload: FLDeclineReportPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
   return adminKeyTransport<void>(getPhotosPostReportDeclineUrl(photoId), {
     ...options,
     method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLDeclineReportPayload),
   });
 };
 

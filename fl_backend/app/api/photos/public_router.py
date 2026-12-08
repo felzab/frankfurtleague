@@ -60,7 +60,7 @@ async def post_report(
 ) -> None:
     """Report the picture, which stays until an administrator removes it.
 
-    Nothing where an open report of it holds the address given, or the picture is gone.
+    Nothing where an open report of it holds the given address's mailbox, or the picture is gone.
     """
 
     await report_picture(

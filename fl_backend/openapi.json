@@ -4248,6 +4248,22 @@
         "title": "FLDeclineBewerbungPayload",
         "type": "object"
       },
+      "FLDeclineReportPayload": {
+        "additionalProperties": false,
+        "description": "The moment of the newest report the page showed, so that a decline ends none nobody read.",
+        "properties": {
+          "newest": {
+            "format": "date-time",
+            "title": "Newest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newest"
+        ],
+        "title": "FLDeclineReportPayload",
+        "type": "object"
+      },
       "FLDeletionNoticeData": {
         "description": "The one deletion notice, to a person who confirmed what went: an application's owed by a league write, an account's here.",
         "properties": {
@@ -19762,7 +19778,7 @@
         ]
       },
       "post": {
-        "description": "Report the picture, which stays until an administrator removes it.\n\nNothing where an open report of it holds the address given, or the picture is gone.",
+        "description": "Report the picture, which stays until an administrator removes it.\n\nNothing where an open report of it holds the given address's mailbox, or the picture is gone.",
         "operationId": "photos_post_report",
         "parameters": [
           {
@@ -19808,7 +19824,7 @@
     },
     "/api/photos/{photo_id}/report/decline": {
       "post": {
-        "description": "End the open reports, the picture staying, and tell each reporter, a 404 where none stands.",
+        "description": "End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands.",
         "operationId": "photos_post_report_decline",
         "parameters": [
           {
@@ -19822,6 +19838,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLDeclineReportPayload"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "Successful Response"

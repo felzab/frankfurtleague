@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from bson import ObjectId
 from fastapi import Depends
@@ -33,6 +33,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.journal import Journal
 from app.core.recording import record_act
 from app.core.transactions import transact
+from app.shared.mailbox import mailbox_pattern
 from app.shared.schemas.literals import SIDES
 
 
@@ -179,6 +180,10 @@ def _act_facts(belongs_to: FLPictureBelongsTo) -> tuple[str | None, int | None, 
             return belongs_to.saison_id, belongs_to.spiel_nr, None
 
 
+# The open reports one mailbox is mailed for, the other forms' bound, since anyone may type a stranger's address.
+ANSWERED_REPORTS_PER_MAILBOX: Final = 3
+
+
 async def report_picture(
     photo_id: ObjectId,
     payload: FLReportPayload,
@@ -190,11 +195,23 @@ async def report_picture(
 ) -> None:
     """Add the report to its picture and owe its receipt and, for the first open one, every holder in effect the notice."""
 
-    report = {**payload.model_dump(), "received_at": now}
-    # One open report an address, so nobody has the league mail a stranger again and again.
-    unheld = {} if payload.email is None else {"reports.email": {"$ne": payload.email}}
+    mailbox = None if payload.email is None else {"$regex": mailbox_pattern(payload.email)}
 
     async def store_it(session: AsyncClientSession) -> None:
+        report = {**payload.model_dump(), "received_at": now}
+        if mailbox is not None:
+            held = await pictures_collection.count_documents(
+                # The date term is the open reports' index, without which the read walks every picture's bytes.
+                {"reports.received_at": {"$type": "date"}, "reports.email": mailbox},
+                limit=ANSWERED_REPORTS_PER_MAILBOX,
+                session=session,
+            )
+            # Kept without its address, since a refusal would leave the picture unreported.
+            if held >= ANSWERED_REPORTS_PER_MAILBOX:
+                report["email"] = None
+
+        # One open report of a picture a mailbox.
+        unheld = {} if mailbox is None else {"reports.email": {"$not": mailbox}}
         # Answered as it stood before the push.
         picture = await pictures_collection.find_one_and_update(
             {"_id": photo_id, **unheld}, {"$push": {"reports": report}}, projection=["reports"], session=session
@@ -218,6 +235,7 @@ async def report_picture(
 
 async def decline_report(
     photo_id: ObjectId,
+    newest: datetime,
     *,
     db: AsyncMongoClient,
     pictures_collection: AsyncCollection,
@@ -225,16 +243,21 @@ async def decline_report(
     owners: OwnerCollections,
     now: datetime,
 ) -> None:
-    """End a picture's open reports, the picture staying, and tell each reporter, a 404 where none stands."""
+    """End a picture's open reports up to the `newest` read, the picture staying, and tell each reporter, a 404 where none stands."""
 
     async def end_it(session: AsyncClientSession) -> None:
         picture = await pull_one_from_db(
             collection=pictures_collection,
-            db_filter={"_id": photo_id, "reports": {"$ne": []}},
+            db_filter={"_id": photo_id, "reports.received_at": {"$lte": newest}},
             projection=["kind", "owner_id", "reports"],
             session=session,
         )
-        await patch_many_in_db(collection=pictures_collection, db_filter={"_id": photo_id}, update={"$set": {"reports": []}}, session=session)
+        await patch_many_in_db(
+            collection=pictures_collection,
+            db_filter={"_id": photo_id},
+            update={"$pull": {"reports": {"received_at": {"$lte": newest}}}},
+            session=session,
+        )
         saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
         await record_act(
             collection=pictures_collection,
@@ -245,7 +268,8 @@ async def decline_report(
             label=label,
             session=session,
         )
-        mails = _owed_to_the_reporters(photo_id, picture["reports"], "kept")
+        ended = [report for report in picture["reports"] if report["received_at"] <= newest]
+        mails = _owed_to_the_reporters(photo_id, ended, "kept")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
     await transact(db, end_it)

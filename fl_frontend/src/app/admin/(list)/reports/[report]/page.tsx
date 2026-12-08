@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 
+import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { formatInstantShort, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getReport } from "@/features/reports/queries";
+import { removePicture } from "@/features/reports/removalActs";
 import { Dialog } from "@/kit/Dialog";
 import { Facts } from "@/kit/Facts";
 import { Picture } from "@/kit/Picture";
@@ -23,7 +25,6 @@ import type { FLReportResponse } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { Metadata } from "next";
-import type { ComponentProps } from "react";
 
 type Props = PageProps<"/admin/reports/[report]">;
 
@@ -55,16 +56,6 @@ function factsOf({ reason, note, email, received_at }: FLReportResponse["reports
       ? { label: COPY.shared.emailAddress, value: COPY.shared.noValue }
       : { label: COPY.shared.emailAddress, link: { href: `mailto:${email}`, label: { record: email } } },
   ];
-}
-
-function mailsOf({ belongs_to: { kind }, reports }: FLReportResponse): ComponentProps<typeof ReportActs>["mails"] {
-  return {
-    ...(reports.every(({ email }) => email === null)
-      ? {}
-      : { decline: { kind: "report", case: "kept" }, remove: { kind: "report", case: "removed" } }),
-    // Shown in place of the reporter's, since a question shows one mail and this one gives the reason.
-    ...(kind === "spiel" ? {} : { remove: { kind: "picture_removed", case: kind === "team" ? "logo" : "photo" } }),
-  };
 }
 
 async function readRecord(params: Props["params"]): Promise<ReadRecord> {
@@ -118,9 +109,11 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
       <ReportActs
         key="decide"
         photo={photo_id}
-        noun={belongsTo(belongs_to).noun}
+        kind={belongs_to.kind}
         reason={reason}
-        mails={mailsOf(report)}
+        newest={reports.at(-1)?.received_at ?? notFound()}
+        answers={reports.some(({ email }) => email !== null)}
+        rules={boxRulesOf(removePicture)}
       />,
     ],
   };

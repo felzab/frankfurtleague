@@ -4,6 +4,7 @@ import logging
 from collections import Counter
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -74,21 +75,18 @@ async def mails_of(database: AsyncDatabase) -> Counter[tuple[str, str, str]]:
     return Counter((row["to"], row["kind"], ", ".join(value for key, value in row["data"].items() if key != "kind")) for row in rows)
 
 
-async def test_every_report_is_kept_and_answered_and_the_first_alone_tells_the_holders(mongo_replica_set_url: str):
+async def test_every_report_is_kept_and_the_first_alone_tells_the_holders(mongo_replica_set_url: str):
     """A report thrown away answers its sender „Gemeldet“ and reaches nobody, and one address mailed at each press floods a stranger."""
 
     async with served(mongo_replica_set_url) as (database, http):
         await database[Collection.PICTURES].insert_one(documents.picture_document("spiel", SPIEL, saison_id=SAISON, _id=PHOTO))
 
         answers: list[int] = []
-        for email, reason in ((REPORTER, "person"), (SECOND, "sexual"), (REPORTER.upper(), "other"), (None, "other"), (None, "abuse")):
+        for email, reason in ((REPORTER, "person"), (SECOND, "sexual"), ("rita+2@example.com", "other"), (None, "other"), (None, "abuse")):
             body = {"reason": reason, "note": None, "email": email}
             answers.append((await http.post(f"/api/photos/{PHOTO}/report", headers=dict(BASE_AUTH), json=body)).status_code)
         picture = await database[Collection.PICTURES].find_one({"_id": PHOTO})
         mails = await mails_of(database)
-
-        declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH))
-        decided = await mails_of(database) - mails
 
     assert answers == [204] * 5
     assert mails == Counter(
@@ -105,7 +103,23 @@ async def test_every_report_is_kept_and_answered_and_the_first_alone_tells_the_h
         (None, "other"),
         (None, "abuse"),
     ]
-    assert (declined.status_code, decided) == (204, Counter([(REPORTER, "report", "kept"), (SECOND, "report", "kept")]))
+
+
+async def test_a_mailbox_on_three_open_reports_is_mailed_no_fourth_whose_report_stands(mongo_replica_set_url: str):
+    """One address typed on every picture of a match would fill a stranger's mailbox."""
+
+    async with served(mongo_replica_set_url) as (database, http):
+        pictures = [documents.picture_document("spiel", SPIEL, saison_id=SAISON) for _ in range(4)]
+        await database[Collection.PICTURES].insert_many(pictures)
+
+        for picture in pictures:
+            body = {"reason": "other", "note": None, "email": REPORTER}
+            await http.post(f"/api/photos/{picture['_id']}/report", headers=dict(BASE_AUTH), json=body)
+        stored = await database[Collection.PICTURES].find().to_list()
+        receipts = await database[Collection.OUTBOX].count_documents({"to": REPORTER})
+
+    assert Counter(report["email"] for picture in stored for report in picture["reports"]) == {REPORTER: 3, None: 1}
+    assert receipts == 3
 
 
 @pytest.mark.parametrize(
@@ -127,8 +141,12 @@ async def test_a_decision_is_recorded_and_tells_whom_it_concerns(
         pictures = database[Collection.PICTURES]
         await pictures.insert_one(documents.picture_document(kind, owner_id, _id=PHOTO, reports=reports))
 
-        declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH))
-        unreported = await pictures.count_documents({"_id": PHOTO, "reports": []})
+        later = documents.report_document(email="later@example.com", received_at=datetime(2026, 3, 15, 21, tzinfo=UTC))
+        await pictures.update_one({"_id": PHOTO}, {"$push": {"reports": later}})
+        shown = {"newest": reports[-1]["received_at"].isoformat()}
+        declined = await http.post(f"/api/photos/{PHOTO}/report/decline", headers=dict(ADMIN_AUTH), json=shown)
+        # The one that arrived once the page was read, which nobody judged.
+        unread = await pictures.count_documents({"_id": PHOTO, "reports": [later]})
         kept = await mails_of(database)
 
         await pictures.update_one({"_id": PHOTO}, {"$set": {"reports": reports}})
@@ -138,7 +156,7 @@ async def test_a_decision_is_recorded_and_tells_whom_it_concerns(
         mails = await mails_of(database)
         acts = [(action, record_id) for action, _, _, record_id in await acts_of(database)]
 
-    assert (declined.status_code, unreported, kept) == (204, 1, Counter([(REPORTER, "report", "kept"), (SECOND, "report", "kept")]))
+    assert (declined.status_code, unread, kept) == (204, 1, Counter([(REPORTER, "report", "kept"), (SECOND, "report", "kept")]))
     assert (decided.status_code, left) == (204, 0)
     assert mails - kept == Counter(
         [(REPORTER, "report", "removed"), (SECOND, "report", "removed"), (recipient, "picture_removed", f"{removed}, sexual")]

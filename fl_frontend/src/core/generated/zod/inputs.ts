@@ -1188,7 +1188,7 @@ export const PhotosGetReportParams = zod.object({
 /**
  * Report the picture, which stays until an administrator removes it.
  *
- * Nothing where an open report of it holds the address given, or the picture is gone.
+ * Nothing where an open report of it holds the given address's mailbox, or the picture is gone.
  * @summary Report one picture
  */
 export const photosPostReportPathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1217,7 +1217,7 @@ export const PhotosPostReportBody = zod
   .describe("A visitor's report of one picture, with the address its answers go to where they gave one.");
 
 /**
- * End the open reports, the picture staying, and tell each reporter, a 404 where none stands.
+ * End the open reports the page showed, the picture staying, and tell each reporter, a 404 where none of them stands.
  * @summary Decline a picture's open reports
  */
 export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1225,6 +1225,12 @@ export const photosPostReportDeclinePathPhotoIdRegExp = new RegExp("^[0-9a-fA-F]
 export const PhotosPostReportDeclineParams = zod.object({
   photo_id: zod.string().regex(photosPostReportDeclinePathPhotoIdRegExp),
 });
+
+export const PhotosPostReportDeclineBody = zod
+  .object({
+    newest: zod.iso.datetime({ offset: true }),
+  })
+  .describe("The moment of the newest report the page showed, so that a decline ends none nobody read.");
 
 /**
  * Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
