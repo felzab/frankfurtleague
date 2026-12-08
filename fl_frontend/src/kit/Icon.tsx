@@ -42,7 +42,6 @@ import Sun from "lucide-react/icons/sun";
 import Trash from "lucide-react/icons/trash-2";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import Trophy from "lucide-react/icons/trophy";
-import Upload from "lucide-react/icons/upload";
 import User from "lucide-react/icons/user";
 import UserPlus from "lucide-react/icons/user-plus";
 import Users from "lucide-react/icons/users";
@@ -120,7 +119,6 @@ const GLYPHS = {
   back: ChevronLeft,
   // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
-  upload: Upload,
   report: Flag,
 
   // A frame's menu pages, one glyph each, so no two entries of a rail or a phone bar share a mark.

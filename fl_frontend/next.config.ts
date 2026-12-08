@@ -17,8 +17,8 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.APP_VERSION || undefined,
   // Next names itself on every response by default, which tells a scanner which framework's flaws to try.
   poweredByHeader: false,
-  // `/_next/image` answers 404 rather than resizing for anyone who asks: the one picture, a sponsor's logo, is an SVG,
-  // and a raster one drawn later is served at its file's full size until this key goes.
+  // `/_next/image` answers 404 rather than resizing for anyone who asks: a sponsor's logo is an SVG, and a stored
+  // picture has its small copy.
   images: { unoptimized: true },
   async headers() {
     return [

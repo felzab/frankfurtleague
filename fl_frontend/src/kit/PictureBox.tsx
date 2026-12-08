@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 
 import { FileTrigger } from "react-aria-components/FileTrigger";
 
@@ -22,30 +22,35 @@ import { tv } from "./tv";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
-import type { IconName } from "./Icon";
 import type { ShrunkPicture } from "./shrinkPicture";
 
 /** A button opening the device's own picker, busy until `onPick` settles. */
 export function PictureFileButton({
   label,
-  leadingIcon,
   several = false,
   isLocked = false,
   onPick,
 }: {
   label: Copy;
-  leadingIcon?: IconName;
   several?: boolean;
   /** Closed for a reason its box already says. */
   isLocked?: boolean;
   onPick: (files: readonly File[]) => Promise<void>;
 }) {
-  const [isBusy, startPick] = useTransition();
+  // No transition, which every navigation and fresh read would wait for until the last file is sent.
+  const [isBusy, setBusy] = useState(false);
+  const pick = async (files: readonly File[]) => {
+    setBusy(true);
+    try {
+      await onPick(files);
+    } finally {
+      setBusy(false);
+    }
+  };
   const button = (
     <Button
       variant="secondary"
       label={label}
-      leadingIcon={leadingIcon}
       isBusy={isBusy}
       locked={isLocked || undefined}
     />
@@ -59,7 +64,7 @@ export function PictureFileButton({
       onSelect={(files) => {
         // Copied, since the browser empties its list at the next pick.
         const picked = [...(files ?? [])];
-        if (picked.length > 0) startPick(() => onPick(picked));
+        if (picked.length > 0) void pick(picked);
       }}>
       {button}
     </FileTrigger>
@@ -74,7 +79,18 @@ const preview = tv({
   },
 });
 
-type Act = (formData: FormData) => Promise<ActionAnswer>;
+/** A server action, an upload's reading the JPEG under `picture`. */
+export type PictureAct = (formData: FormData) => Promise<ActionAnswer>;
+
+/** What an act posts beside the picture, such as its club's id. */
+export type Carried = Readonly<Record<string, string>>;
+
+export function pictureForm(carry: Carried, jpeg?: Blob) {
+  const formData = new FormData();
+  for (const [name, value] of Object.entries(carry)) formData.set(name, value);
+  if (jpeg !== undefined) formData.set("picture", jpeg, "picture.jpg");
+  return formData;
+}
 
 const NOUN = { spieler: COPY.shared.photo, team: COPY.shared.logo };
 const NO_RULES = {};
@@ -90,16 +106,14 @@ export function PictureBox({
   carry = {},
 }: {
   kind: "spieler" | "team";
-  description: Copy;
+  description?: Copy;
   /** The standing picture, `hidden` while a report on it is open, which keeps it from being replaced. */
   picture: { id: string; hidden: boolean } | null;
   /** Why no picture shows whatever is uploaded, `closed` where none may be uploaded either. */
   withheld?: { reason: Copy; closed?: true };
-  /** A server action, which reads the JPEG under `picture`. */
-  upload: Act;
-  remove: Act;
-  /** What both acts post beside it, such as the club's id. */
-  carry?: Readonly<Record<string, string>>;
+  upload: PictureAct;
+  remove: PictureAct;
+  carry?: Carried;
 }) {
   const [chosen, setChosen] = useState<ShrunkPicture | null>(null);
   const [isOpen, setOpen] = useState(false);
@@ -129,7 +143,7 @@ export function PictureBox({
         className={cardSurface({ class: "overflow-hidden" })}>
         <div className={slots.head()}>
           <SectionTitle text={noun} />
-          <p className="text-sm text-fg-muted">{description}</p>
+          {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
         </div>
         <div className={slots.content({ class: "flex items-center gap-4" })}>
           <Picture
@@ -147,11 +161,7 @@ export function PictureBox({
           {picture !== null && (
             <ConfirmDialog
               question={{ verb: "remove", subject: noun, tone: "danger" }}
-              onConfirm={() => {
-                const formData = new FormData();
-                for (const [name, value] of Object.entries(carry)) formData.set(name, value);
-                return remove(formData);
-              }}
+              onConfirm={() => remove(pictureForm(carry))}
               trigger={{ label: COPY.shared.verb.remove }}
             />
           )}
@@ -164,12 +174,8 @@ export function PictureBox({
         <Dialog
           title={COPY.shared.withObject(noun, "upload")}
           act={{ verb: "upload" }}
-          run={(formData) => {
-            if (chosen !== null) formData.set("picture", chosen.jpeg, "picture.jpg");
-            return upload(formData);
-          }}
+          run={() => upload(pictureForm(carry, chosen?.jpeg))}
           rules={NO_RULES}
-          carry={carry}
           open={{ isOpen, onOpenChange: setOpen }}>
           <div
             // React draws nothing inside, so the shrunk canvas itself stands here: the page's policy refuses a `blob:` image.

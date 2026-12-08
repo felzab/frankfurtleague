@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 import { Button as AriaButton } from "react-aria-components/Button";
 
@@ -11,18 +12,20 @@ import { BlockBox } from "./BlockBox";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ActScope } from "./DialogOverlay";
 import { EmptyState } from "./EmptyState";
 import { FormFooter } from "./FormFooter";
 import { hoverLook } from "./hoverStyles";
 import { pictureAddress } from "./Picture";
-import { PictureFileButton } from "./PictureBox";
+import { PictureFileButton, pictureForm } from "./PictureBox";
 import { PictureViewer } from "./PictureViewer";
+import { shrinkPicture } from "./shrinkPicture";
+import { toastAnswer } from "./Toast";
 import { tv } from "./tv";
+import { answering } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
-import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
+import type { Carried, PictureAct } from "./PictureBox";
 import type { ViewedPicture } from "./PictureViewer";
 
 const tiles = tv({
@@ -81,25 +84,34 @@ export function PictureGrid({ pictures }: { pictures: ReadonlyArray<Omit<ViewedP
  */
 export function PictureEditor({
   pictures,
-  consequence,
   remove,
   upload,
+  carry = {},
   children,
 }: {
   pictures: ReadonlyArray<{ id: string; hidden: boolean }>;
-  /** What a removal does, under its question. */
-  consequence: Copy;
   remove: (id: string) => Promise<ActionAnswer<unknown>>;
-  /** Sends the picked files and answers each itself, the button busy until it settles. */
-  upload: (files: readonly File[]) => Promise<void>;
+  /** Sent one file at a time, a refusal ending the run with what went before it kept. */
+  upload: PictureAct;
+  carry?: Carried;
   /** What stands between the pictures and the upload. */
   children?: ReactNode;
 }) {
   const [asked, setAsked] = useState("");
   const [isAsking, setAsking] = useState(false);
+  const router = useRouter();
+  const send = answering(async (file: File) => upload(pictureForm(carry, (await shrinkPicture(file)).jpeg)), router.refresh);
+  const sendEach = async (files: readonly File[]) => {
+    for (const [index, file] of files.entries()) {
+      const answer = await send(file);
+      if (!answer.ok || index === files.length - 1) {
+        toastAnswer(answer, COPY.shared.toast.done.upload);
+        return;
+      }
+    }
+  };
   return (
-    // A removal takes its cross with it, so the focus goes to the section's first control.
-    <ActScope>
+    <>
       {pictures.length === 0 ? (
         <EmptyState
           kind="none"
@@ -151,16 +163,15 @@ export function PictureEditor({
         status={null}>
         <PictureFileButton
           label={COPY.shared.withObject(COPY.shared.photos, "upload")}
-          leadingIcon="upload"
           several
-          onPick={upload}
+          onPick={sendEach}
         />
       </FormFooter>
       <ConfirmDialog
-        question={{ verb: "remove", subject: COPY.shared.photo, consequence, tone: "danger" }}
+        question={{ verb: "remove", subject: COPY.shared.photo, tone: "danger" }}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
         onConfirm={() => remove(asked)}
       />
-    </ActScope>
+    </>
   );
 }

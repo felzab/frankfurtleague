@@ -65,7 +65,7 @@ type PictureProps = {
   /** A picture that is not on the site, as its box shows it. */
   dimmed?: boolean;
 } & (
-  | { kind: "spieler" | "team"; size: 24 | 32 | 40 | 64 | 96 }
+  | { kind: "spieler" | "team"; size: 24 | 32 | 40 | 64 }
   /** A report's own page, where the picture is what the page is about and so is named. */
   | { kind: "spieler" | "team" | "spiel"; size: "report" }
 );

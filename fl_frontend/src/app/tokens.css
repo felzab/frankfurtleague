@@ -13,7 +13,7 @@
     --bg-card: #ffffff;
     --bg-card-head: #eaeaea;
     --bg-overlay: #ffffff;
-    /* The plate a sponsor's logo stands on, white in both themes, so a logo keeps the ground it was drawn for. */
+    /* The plate a logo stands on, white in both themes, so a logo keeps the ground it was drawn for. */
     --bg-logo: #ffffff;
     --fg: #0a0a0a;
     --fg-muted: #525252;

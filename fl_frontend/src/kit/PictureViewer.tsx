@@ -1,17 +1,16 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 import { Button as AriaButton } from "react-aria-components/Button";
-import { Dialog as AriaDialog } from "react-aria-components/Dialog";
+import { Dialog as AriaDialog, OverlayTriggerStateContext } from "react-aria-components/Dialog";
 
 import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { DialogOverlay } from "./DialogOverlay";
 import { hoverLook } from "./hoverStyles";
-import { Icon } from "./Icon";
 import { pictureAddress } from "./Picture";
 import { tv } from "./tv";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
@@ -23,27 +22,22 @@ import type { HeldOpen } from "./useOpenUntilHidden";
 /** A picture the viewer shows, `act` standing under it while it does, such as its report. */
 export type ViewedPicture = { id: string; label: Copy; act?: ReactElement };
 
-const arrow = tv({
-  base: "flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-bg-overlay text-fg max-lg:hidden",
-  variants: {
-    // At the strip's end a press does nothing; disabled, the button would drop the focus.
-    ended: { true: "cursor-default opacity-50", false: hoverLook({ host: "aria" }) },
-  },
-});
+/** Closes the viewer around the caller, such as once the picture it shows is reported. */
+export function useCloseViewer() {
+  return useContext(OverlayTriggerStateContext)?.close;
+}
 
 function Arrow({ way, isEnded, onPress }: { way: "previous" | "next"; isEnded: boolean; onPress: () => void }) {
   return (
-    <AriaButton
-      data-kit-focus="ring"
-      aria-label={COPY.shared.viewer[way]}
-      aria-disabled={isEnded || undefined}
-      onPress={isEnded ? undefined : onPress}
-      className={arrow({ ended: isEnded })}>
-      <Icon
-        glyph={way === "previous" ? "back" : "forward"}
-        size={16}
+    // Hidden from a finger, which swipes, and never by the width, since a mouse in a narrow window has no other way on.
+    <span className="flex pointer-coarse:hidden">
+      <Button
+        icon={way === "previous" ? "back" : "forward"}
+        label={way === "previous" ? COPY.shared.back : COPY.shared.verb.next}
+        locked={isEnded || undefined}
+        onPress={onPress}
       />
-    </AriaButton>
+    </span>
   );
 }
 
@@ -78,7 +72,7 @@ function Viewed({ pictures, start }: { pictures: readonly ViewedPicture[]; start
           label={COPY.shared.close}
         />
       </div>
-      <div className="flex min-w-0 items-center lg:gap-4 lg:px-4">
+      <div className="flex min-w-0 items-center pointer-fine:gap-4 pointer-fine:px-4">
         {several && (
           <Arrow
             way="previous"

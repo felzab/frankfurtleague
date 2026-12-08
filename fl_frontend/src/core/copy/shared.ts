@@ -170,8 +170,13 @@ export const COPY = catalogue({
     logoOf: (name: Words) => `${LOGO_OF} ${textOf(name)}`,
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
-      previous: "Vorheriges Foto",
-      next: "Nächstes Foto",
+    },
+    /** Why a picture is reported or removed, one list for the report, the removal and the mail. */
+    pictureReason: {
+      person: "Person ohne Einwilligung",
+      sexual: "Nacktheit oder sexuelle Inhalte",
+      abuse: "Beleidigung oder Hetze",
+      other: "Unpassendes oder fremdes Bild",
     },
     termsLine: (terms: TextLink) => ["Mit dem Hochladen akzeptierst du die ", terms, "."] as const,
 
