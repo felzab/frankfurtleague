@@ -37,7 +37,7 @@ const grid = tv({
   },
   variants: {
     kind: {
-      // The name breaks at its own hyphens rather than being cut.
+      // The name breaks at its own hyphens, and is cut only beside a mark, which leaves it too little width.
       school: { content: "flex min-h-11 items-center gap-2 px-2.5 py-1 pointer-coarse:min-h-12" },
       sponsor: { content: "grid content-start gap-2 p-2 text-center" },
     },
@@ -70,7 +70,7 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
                 </span>
                 <span className="grid min-w-0">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0">{school.name.record}</span>
+                    <span className={school.chip === undefined ? "min-w-0" : "truncate"}>{school.name.record}</span>
                     {school.chip !== undefined && <Chip {...school.chip} />}
                   </span>
                   {school.line !== undefined && <span className="text-xs font-normal text-fg-muted">{school.line}</span>}
