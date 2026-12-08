@@ -3,7 +3,6 @@ import type {
   FLAddressChangeRetentionDays,
   FLBanDurationSaisons,
   FLConfirmationDeadlineDays,
-  FLDeliveryDeadlineDays,
   FLMailboxAnchorRetentionHours,
   FLOutboxRetentionDays,
   FLSchiedsrichterMinAgeYears,
@@ -33,9 +32,6 @@ export const ADDRESS_CHANGE_RETENTION_DAYS = 30 satisfies FLAddressChangeRetenti
 
 /** How long a mailbox's pseudonymised document outlives the last press naming it. */
 export const MAILBOX_ANCHOR_RETENTION_HOURS = 1 satisfies FLMailboxAnchorRetentionHours;
-
-/** How long a mail stays queued unsent before it is given up. */
-export const DELIVERY_DEADLINE_DAYS = 2 satisfies FLDeliveryDeadlineDays;
 
 /** How long a sent or given-up mail's row stands. */
 export const OUTBOX_RETENTION_DAYS = 30 satisfies FLOutboxRetentionDays;

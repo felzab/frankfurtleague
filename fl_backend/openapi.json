@@ -4254,10 +4254,6 @@
         "title": "FLDeletionNoticeData",
         "type": "object"
       },
-      "FLDeliveryDeadlineDays": {
-        "const": 2,
-        "type": "integer"
-      },
       "FLEinwilligungRecordKind": {
         "enum": [
           "bewerbung",

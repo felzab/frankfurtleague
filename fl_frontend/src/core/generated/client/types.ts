@@ -1915,8 +1915,6 @@ export interface FLDeletionNoticeData {
   saison_id: string | null;
 }
 
-export type FLDeliveryDeadlineDays = 2;
-
 export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
 
 export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;

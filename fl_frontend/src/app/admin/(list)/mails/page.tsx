@@ -79,7 +79,6 @@ function cardOf(group: MailGroup, found: readonly MailKind[]) {
   ];
 }
 
-/** The search and the filter stand in the address, so a reload and a shared link keep them. */
 export default async function MailsPage({ searchParams }: Props) {
   const named = await runAdminRead(() => searchParams);
   const typed = named[SEARCH];

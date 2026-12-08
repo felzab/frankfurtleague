@@ -143,8 +143,8 @@ SCHIEDSRICHTER_MIN_AGE_YEARS: Final[FLSchiedsrichterMinAgeYears] = 16
 type FLRegistrierungMinAgeYears = Literal[16]
 REGISTRIERUNG_MIN_AGE_YEARS: Final[FLRegistrierungMinAgeYears] = 16
 
-# Published as schemas of their own: the privacy notice and the consent pages state each figure, and the frontend
-# checks its constants against these aliases.
+# Published as schemas of their own: the consent pages state each figure, and the frontend checks its constants
+# against these aliases.
 AGE_AND_CONFIRMATION_BOUNDS: Final = (
     FLConfirmationDeadlineDays,
     FLBewerbungKontaktMinAgeYears,
@@ -163,6 +163,6 @@ ADMIN_WINDOW_HOURS: Final[FLAdminWindowHours] = 24
 type FLPersonWindowDays = Literal[30]
 PERSON_WINDOW_DAYS: Final[FLPersonWindowDays] = 30
 
-# Published as schemas of their own: the frontend ends its sessions at these figures and the privacy notice states
-# them, so a window moved here alone fails the frontend's type check rather than the two tiers ending a session apart.
+# Published as schemas of their own: the frontend ends its sessions at these figures, so a window moved here alone
+# fails the frontend's type check rather than the two tiers ending a session apart.
 SESSION_BOUNDS: Final = (FLAdminWindowHours, FLPersonWindowDays)
