@@ -10,7 +10,7 @@ from bson import ObjectId
 from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.overview import _gaps, _lacks_aufstellung, fault_line
+from app.api.saisons.overview import _gaps, _lacks_aufstellung, _undrawn, fault_line
 from app.api.spiele.schemas import (
     FLBracketFault,
     FLBracketFaultClash,
@@ -327,6 +327,28 @@ class TestWhatASpielStillLacks:
         open_side = joined(saison_phase="halbfinale", team2=None)
 
         assert (_gaps(sourced, today=TODAY), _gaps(open_side, today=TODAY)) == ([], ["team_missing"])
+
+
+class TestAnUndrawnSaison:
+    """A season with no fixture yet: what its draw still waits on, which nothing else in the administration lists."""
+
+    RULES: Any = {"number_of_gruppen": 3, "teams_per_gruppe": 4}
+
+    def test_its_spielplan_is_missing(self):
+        full = [{"_id": gruppe, "teams": 4} for gruppe in "ABC"]
+
+        assert [row.kind for row in _undrawn(rules=self.RULES, gruppen=full)] == ["spielplan_missing"]
+
+    def test_each_gruppe_short_of_its_teams_is_named(self):
+        """Group B holds three of its four clubs and group C none, so the draw waits on both."""
+
+        held = [{"_id": "A", "teams": 4}, {"_id": "B", "teams": 3}]
+
+        assert [row.model_dump() for row in _undrawn(rules=self.RULES, gruppen=held)] == [
+            {"kind": "gruppe_short", "gruppe": "B"},
+            {"kind": "gruppe_short", "gruppe": "C"},
+            {"kind": "spielplan_missing"},
+        ]
 
 
 # A kick-off tomorrow at noon, whose line-ups are due from `NOW` itself on.

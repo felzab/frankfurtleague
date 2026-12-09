@@ -39,6 +39,7 @@ from app.api.spiele.schemas import (
     team_id_of,
 )
 from app.api.spiele.services import build_spiele_pipeline
+from app.api.teams.services import offered_gruppen
 from app.core import clock
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
@@ -56,7 +57,11 @@ type FLOverviewGapKind = Literal[
 
 type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetigung_due"]
 
-type FLOverviewKind = FLOverviewGapKind | FLOverviewAnswerKind | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "bewerbung"]
+type FLOverviewKind = (
+    FLOverviewGapKind
+    | FLOverviewAnswerKind
+    | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "gruppe_short", "spielplan_missing", "bewerbung"]
+)
 
 # Which card each kind of open work stands on, in the order of the rows within a card; a fixture standing for several
 # kinds on one card stands once, for the first of them.
@@ -68,6 +73,9 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     # A report to adopt before a result missing: on a fixture played without one, the report is how the result comes.
     "spielbericht_open": "ergebnisse",
     "ergebnis_missing": "ergebnisse",
+    # A group short of clubs before the draw it holds up.
+    "gruppe_short": "dates",
+    "spielplan_missing": "dates",
     "vorschlag_open": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
@@ -88,6 +96,7 @@ SPIELBERICHTE_AS: Final = "spielberichte"
 AUFSTELLUNGEN_AS: Final = "aufstellungen"
 BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
+GRUPPEN_AS: Final = "gruppen"
 
 # The stored keys of a confirmation row this module reads raw, named once so the stored rename finds them: no model
 # of the rows serves the subset a card needs.
@@ -219,6 +228,19 @@ class FLOverviewBracketFaultRow(BaseModel):
     fault: FLOverviewFault
 
 
+class FLOverviewSpielplanRow(BaseModel):
+    """A season holding no fixture, its Spielplan not yet drawn."""
+
+    kind: Literal["spielplan_missing"]
+
+
+class FLOverviewGruppeRow(BaseModel):
+    """A group of a season not yet drawn holding fewer clubs than its rules seat, which holds up the draw."""
+
+    kind: Literal["gruppe_short"]
+    gruppe: FLGruppenNames
+
+
 class FLOverviewBewerbungRow(BaseModel):
     """One undecided application to play the season, by its school's name and how many of its seats have confirmed."""
 
@@ -235,6 +257,8 @@ type FLOverviewRow = Annotated[
     | FLOverviewVorschlagRow
     | FLOverviewSpielberichtRow
     | FLOverviewBracketFaultRow
+    | FLOverviewSpielplanRow
+    | FLOverviewGruppeRow
     | FLOverviewBewerbungRow,
     Field(discriminator="kind"),
 ]
@@ -312,6 +336,14 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                 # Whether each one holds an entry, and no pupil.
                 "pipeline": [{"$match": {"saison_id": saison_id}}, {"$project": {"_id": 0, "spiel_id": 1, "team_id": 1, "spieler.starts": 1}}],
                 "as": AUFSTELLUNGEN_AS,
+            }
+        },
+        # Each group's clubs, an exited one included, as the draw counts a group's seats.
+        {
+            "$lookup": {
+                "from": Collection.SAISON_TEAMS,
+                "pipeline": [{"$match": {"saison_id": saison_id}}, {"$group": {"_id": "$gruppe", "teams": {"$sum": 1}}}],
+                "as": GRUPPEN_AS,
             }
         },
         {
@@ -392,10 +424,25 @@ def _austritte(spiele: Iterable[FLSpielJoinedInternal]) -> dict[Any, str]:
     }
 
 
-def _order(row: FLOverviewRow) -> tuple[int, bool, str, int]:
-    """`CARD_OF`'s order of kinds, then the fixture's day, undated last, then its number; applications as the read sorted them."""
+def _undrawn(*, rules: Mapping[str, Any], gruppen: Iterable[Mapping[str, Any]]) -> list[FLOverviewRow]:
+    """A season holding no fixture: each group short of its clubs, by name, then the Spielplan the draw would make."""
 
-    if isinstance(row, FLOverviewBewerbungRow):
+    held = {row["_id"]: row["teams"] for row in gruppen}
+    rows: list[FLOverviewRow] = [
+        FLOverviewGruppeRow(kind="gruppe_short", gruppe=gruppe)
+        for gruppe in offered_gruppen(rules["number_of_gruppen"])
+        if held.get(gruppe, 0) < rules["teams_per_gruppe"]
+    ]
+
+    return [*rows, FLOverviewSpielplanRow(kind="spielplan_missing")]
+
+
+def _order(row: FLOverviewRow) -> tuple[int, bool, str, int]:
+    """`CARD_OF`'s order of kinds, then the fixture's day, undated last, then its number; groups by name, applications as read."""
+
+    if isinstance(row, FLOverviewGruppeRow):
+        return KIND_ORDER[row.kind], False, row.gruppe, 0
+    if isinstance(row, FLOverviewSpielplanRow | FLOverviewBewerbungRow):
         return KIND_ORDER[row.kind], False, "", 0
 
     return KIND_ORDER[row.kind], row.spiel.date is None, row.spiel.date or "", row.spiel.spiel_nr
@@ -471,6 +518,9 @@ def overview_of(
 
     rows.extend(FLOverviewBracketFaultRow(kind="bracket_fault", spiel=by_id[fault.spiel_id], fault=fault_line(fault)) for fault in faults)
 
+    if not spiele:
+        rows.extend(_undrawn(rules=read["rules"], gruppen=read[GRUPPEN_AS]))
+
     for bewerbung in read[BEWERBUNGEN_AS]:
         picked = bewerbung[PICKED_TEAM_AS]
         rows.append(
@@ -493,7 +543,8 @@ def _once(rows: Iterable[FLOverviewRow]) -> list[FLOverviewRow]:
     seen: set[Any] = set()
     kept: list[FLOverviewRow] = []
     for row in sorted(rows, key=_order):
-        if not isinstance(row, FLOverviewBewerbungRow):
+        # A row standing for no fixture stands for itself.
+        if not isinstance(row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewBewerbungRow):
             if row.spiel.id in seen:
                 continue
             seen.add(row.spiel.id)

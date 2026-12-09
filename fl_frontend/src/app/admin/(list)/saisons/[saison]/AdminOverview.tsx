@@ -125,13 +125,29 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
 }
 
 function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
-  if (row.kind === "bewerbung") {
-    return {
-      id: row.bewerbung_id,
-      href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
-      name: { record: row.name },
-      line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
-    };
+  switch (row.kind) {
+    case "bewerbung":
+      return {
+        id: row.bewerbung_id,
+        href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
+        name: { record: row.name },
+        line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
+      };
+    // Both repaired in the season's settings, where the groups are filled and the draw is made.
+    case "gruppe_short":
+      return {
+        id: row.gruppe,
+        href: ROUTES.adminSaison.path(saison),
+        name: SERVER_COPY.saison.gruppe(row.gruppe),
+        line: WORDS.missing(COPY.shared.facts.team),
+      };
+    case "spielplan_missing":
+      return {
+        id: row.kind,
+        href: ROUTES.adminSaison.path(saison),
+        name: COPY.shared.saisonName(saison),
+        line: WORDS.missing(COPY.page.spielplan),
+      };
   }
   const { chip, line, acts } = openOf(row);
   return {
