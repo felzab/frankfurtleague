@@ -123,13 +123,21 @@ async def pull_team_named(
     return await teams_collection.find_one({"name": name}, projection=["shorthand"], collation=GERMAN_CASELESS_COLLATION, session=session)
 
 
-async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
-    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+async def pull_held_clubs(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, Mapping[str, Any]]:
+    """By application, the club an open new school's name names, its `_id` and its code, which its acceptance takes rather than founds."""
 
     schools = [row for row in rows if row.get("team_id") is None and row.get("schule") is not None]
     held = await concurrently(*(pull_team_named(teams_collection=teams_collection, name=str(row["schule"]["team_name"])) for row in schools))
 
-    return {row["_id"]: str(team["shorthand"]) for row, team in zip(schools, held, strict=True) if team is not None}
+    return {row["_id"]: team for row, team in zip(schools, held, strict=True) if team is not None}
+
+
+async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
+    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+
+    return {
+        bewerbung_id: str(team["shorthand"]) for bewerbung_id, team in (await pull_held_clubs(rows, teams_collection=teams_collection)).items()
+    }
 
 
 async def revive_the_club_named(*, teams_collection: AsyncCollection, name: str, session: AsyncClientSession) -> Any | None:
