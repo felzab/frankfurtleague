@@ -272,6 +272,8 @@ export const ADMIN_COPY = catalogue({
     withArticle: "Das Team",
     ofSaison: "Alle Teams der Saison",
     gruppeFull: "Voll",
+    /** The entry box's phrase for a club an open application of the season already names, by the club or by its school. */
+    bewerbungOpen: "Bewerbung offen",
     /** A club of the league with no row in the season shown. */
     outside: "Nicht eingetragen",
     allEntered: "Alle Teams eingetragen",
