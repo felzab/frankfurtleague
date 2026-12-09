@@ -38,10 +38,14 @@ from app.api.schiedsrichter.services import (
     find_schiedsrichter_retire_refusal,
     owes_reactivation_mint,
 )
+from app.api.spiele.schemas import FLSpielJoinedAdmin
+from app.api.spiele.services import build_spiele_pipeline
 from app.core.collections import Collection
+from app.core.concurrency import concurrently
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
+    aggregate_many_from_db,
     find_stale_save_refusal,
     insert_live,
     is_held_elsewhere,
@@ -62,6 +66,7 @@ from app.core.dependencies import (
     SchiedsrichterReadCollection,
     SnapshotSession,
     SpieleCollection,
+    SpieleReadCollection,
 )
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
@@ -108,21 +113,31 @@ async def get_schiedsrichter_by_id(
     schiedsrichter_id: CustomObjectId,
     schiedsrichter_collection: SchiedsrichterReadCollection,
     outbox_collection: OutboxReadCollection,
+    spiele_collection: SpieleReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterSingleResponse:
-    """One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.
+    """One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
 
-    An erased referee's id answers 404.
+    Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
     """
 
     schiedsrichter_raw = await pull_one_from_db(collection=schiedsrichter_collection, db_filter={"_id": schiedsrichter_id})
-
-    return FLSchiedsrichterSingleResponse(
-        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
-        delivery=await delivery_of(
+    delivery, bookings = await concurrently(
+        delivery_of(
             outbox_collection=outbox_collection,
             reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),
         ),
+        # The retirement's own filter, so the page locks „Stilllegen“ exactly where the press would be refused.
+        aggregate_many_from_db(
+            collection=spiele_collection,
+            pipeline=build_spiele_pipeline(build_unplayed_assignment_filter(schiedsrichter_id), sort_by=[("saison_id", 1), ("spiel_nr", 1)]),
+        ),
+    )
+
+    return FLSchiedsrichterSingleResponse(
+        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
+        delivery=delivery,
+        bookings=[FLSpielJoinedAdmin.model_validate(row) for row in bookings],
     )
 
 

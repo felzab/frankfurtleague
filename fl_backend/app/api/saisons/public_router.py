@@ -407,7 +407,7 @@ async def get_tabelle(
     teams_collection: TeamsReadCollection,
     spiele_collection: SpieleReadCollection,
 ) -> FLTabelleResponse:
-    """Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
+    """Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
 
     A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
     neither does a club that has played no match, listed after every club that has; 404 for a season this tier may not
@@ -419,10 +419,15 @@ async def get_tabelle(
         teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
     )
 
+    rules = saison.rules
     return FLTabelleResponse(
         gruppen=tabelle,
-        qualifiers_per_gruppe=saison.rules.qualifiers_per_gruppe,
-        elfmeterschiessen_in_gruppenphase=saison.rules.elfmeterschiessen_win_points is not None,
+        qualifiers_per_gruppe=rules.qualifiers_per_gruppe,
+        win_points=rules.win_points,
+        draw_points=rules.draw_points,
+        loss_points=rules.loss_points,
+        elfmeterschiessen_win_points=rules.elfmeterschiessen_win_points,
+        tiebreak_order=rules.tiebreak_order,
     )
 
 

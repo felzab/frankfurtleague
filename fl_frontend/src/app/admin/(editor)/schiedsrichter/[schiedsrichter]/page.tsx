@@ -10,6 +10,7 @@ import { ROUTES } from "@/core/routes";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { adminSpielName, whenOf } from "@/features/spiele/blocks";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -19,7 +20,8 @@ import { SchiedsrichterEditor } from "./SchiedsrichterEditor";
 import { valuesOf } from "./schiedsrichterValues";
 
 import type { Copy } from "@/core/copy";
-import type { FLSchiedsrichterSingleResponse } from "@/core/generated/client/types";
+import type { FLSchiedsrichterSingleResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { Metadata } from "next";
@@ -107,7 +109,19 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       address={state === "confirmed" ? "fixed" : "asks"}
       confirmation={confirmationFacts(found)}
       asking={asking}
-      danger={retired ? { kind: "reactivate" } : { kind: "retire" }}
+      bookings={found.bookings.map(bookingRow)}
+      // The retirement's own refusal, its matches listed above it.
+      danger={retired ? { kind: "reactivate" } : { kind: "retire", ...(found.bookings.length === 0 ? {} : { locked: WORDS.retireLocked }) }}
     />
   );
+}
+
+/** A match still to come that books the referee, leading to its editor. */
+function bookingRow(spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } {
+  return {
+    id: spiel.id,
+    href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
+    name: adminSpielName(spiel, ADMIN_COPY.spiel.number),
+    line: whenOf(spiel),
+  };
 }

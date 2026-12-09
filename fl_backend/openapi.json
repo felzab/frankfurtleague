@@ -2221,11 +2221,16 @@
         "type": "object"
       },
       "FLAufstellungMarks": {
-        "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instant it is due, never one combined state: a page calls a line-up due where it is `open` with\nnone stored, and overdue where the due mark has passed with none stored.",
+        "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is\n`open` with none stored, and overdue where the due mark has passed with none stored.",
         "properties": {
           "due_at": {
             "format": "date-time",
             "title": "Due At",
+            "type": "string"
+          },
+          "locks_at": {
+            "format": "date-time",
+            "title": "Locks At",
             "type": "string"
           },
           "phase": {
@@ -2239,7 +2244,8 @@
         "required": [
           "stored",
           "phase",
-          "due_at"
+          "due_at",
+          "locks_at"
         ],
         "title": "FLAufstellungMarks",
         "type": "object"
@@ -6603,7 +6609,7 @@
         "type": "string"
       },
       "FLOverviewBewerbungRow": {
-        "description": "One undecided application to play the season, by its school's name and how many of its seats have confirmed.",
+        "description": "One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed.",
         "properties": {
           "bewerbung_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -6845,6 +6851,25 @@
         ],
         "type": "string"
       },
+      "FLOverviewGruppeRow": {
+        "description": "A group of a season not yet drawn holding fewer clubs than its rules seat, which holds up the draw.",
+        "properties": {
+          "gruppe": {
+            "$ref": "#/components/schemas/FLGruppenNames"
+          },
+          "kind": {
+            "const": "gruppe_short",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "gruppe"
+        ],
+        "title": "FLOverviewGruppeRow",
+        "type": "object"
+      },
       "FLOverviewParty": {
         "description": "One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.\n\n`name` is the one its own record holds.",
         "properties": {
@@ -6925,11 +6950,13 @@
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
+            "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
             "spielbestaetigung_due": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielbestaetigung_overdue": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielort_missing": "#/components/schemas/FLOverviewSpielRow",
+            "spielplan_missing": "#/components/schemas/FLOverviewSpielplanRow",
             "team_missing": "#/components/schemas/FLOverviewSpielRow",
             "vorschlag_open": "#/components/schemas/FLOverviewVorschlagRow"
           },
@@ -6950,6 +6977,12 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewBracketFaultRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewSpielplanRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewGruppeRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
@@ -7021,6 +7054,21 @@
         "title": "FLOverviewSpielbestaetigungRow",
         "type": "object"
       },
+      "FLOverviewSpielplanRow": {
+        "description": "A season holding no fixture, its Spielplan not yet drawn.",
+        "properties": {
+          "kind": {
+            "const": "spielplan_missing",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FLOverviewSpielplanRow",
+        "type": "object"
+      },
       "FLOverviewVorschlagRow": {
         "description": "A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.",
         "properties": {
@@ -7028,6 +7076,18 @@
             "const": "vorschlag_open",
             "title": "Kind",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoinedAdmin"
@@ -7051,7 +7111,8 @@
           "spiel",
           "spielbestaetigung_id",
           "team_id",
-          "vorschlag"
+          "vorschlag",
+          "reason"
         ],
         "title": "FLOverviewVorschlagRow",
         "type": "object"
@@ -9546,6 +9607,10 @@
       },
       "FLSaisonOverviewResponse": {
         "properties": {
+          "bewerbungen_saison_id": {
+            "title": "Bewerbungen Saison Id",
+            "type": "string"
+          },
           "cards": {
             "items": {
               "$ref": "#/components/schemas/FLOverviewCard"
@@ -9555,7 +9620,8 @@
           }
         },
         "required": [
-          "cards"
+          "cards",
+          "bewerbungen_saison_id"
         ],
         "title": "FLSaisonOverviewResponse",
         "type": "object"
@@ -10455,6 +10521,13 @@
       },
       "FLSchiedsrichterSingleResponse": {
         "properties": {
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielJoinedAdmin"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
           "delivery": {
             "anyOf": [
               {
@@ -10471,7 +10544,8 @@
         },
         "required": [
           "schiedsrichter",
-          "delivery"
+          "delivery",
+          "bookings"
         ],
         "title": "FLSchiedsrichterSingleResponse",
         "type": "object"
@@ -13644,14 +13718,27 @@
         "type": "object"
       },
       "FLSpielbestaetigungEditorVorschlag": {
-        "description": "A club's decline proposing another date and hour, neither adopted nor discarded.",
+        "description": "A club's decline proposing another date and hour, neither adopted nor discarded, with the reason it gave.",
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "vorschlag": {
             "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
           }
         },
         "required": [
-          "vorschlag"
+          "vorschlag",
+          "reason"
         ],
         "title": "FLSpielbestaetigungEditorVorschlag",
         "type": "object"
@@ -13934,6 +14021,18 @@
             "title": "Photo Ids",
             "type": "array"
           },
+          "request_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request On"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -13975,6 +14074,30 @@
             "title": "Spielorte",
             "type": "array"
           },
+          "spieltag_end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag End"
+          },
+          "spieltag_start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Start"
+          },
           "teams": {
             "anyOf": [
               {
@@ -13999,6 +14122,9 @@
         },
         "required": [
           "spiel",
+          "spieltag_start",
+          "spieltag_end",
+          "request_on",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -15001,12 +15127,20 @@
       },
       "FLSpielorteSingleResponse": {
         "properties": {
+          "spiele": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielJoinedAdmin"
+            },
+            "title": "Spiele",
+            "type": "array"
+          },
           "spielort": {
             "$ref": "#/components/schemas/FLSpielort"
           }
         },
         "required": [
-          "spielort"
+          "spielort",
+          "spiele"
         ],
         "title": "FLSpielorteSingleResponse",
         "type": "object"
@@ -15630,25 +15764,56 @@
         "type": "object"
       },
       "FLTabelleResponse": {
-        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.",
+        "description": "One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.",
         "properties": {
-          "elfmeterschiessen_in_gruppenphase": {
-            "title": "Elfmeterschiessen In Gruppenphase",
-            "type": "boolean"
+          "draw_points": {
+            "title": "Draw Points",
+            "type": "integer"
+          },
+          "elfmeterschiessen_win_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elfmeterschiessen Win Points"
           },
           "gruppen": {
             "$ref": "#/components/schemas/FLTabelle"
           },
+          "loss_points": {
+            "title": "Loss Points",
+            "type": "integer"
+          },
           "qualifiers_per_gruppe": {
             "exclusiveMinimum": 0.0,
             "title": "Qualifiers Per Gruppe",
+            "type": "integer"
+          },
+          "tiebreak_order": {
+            "enum": [
+              "tordifferenz",
+              "direkter_vergleich"
+            ],
+            "title": "Tiebreak Order",
+            "type": "string"
+          },
+          "win_points": {
+            "title": "Win Points",
             "type": "integer"
           }
         },
         "required": [
           "gruppen",
           "qualifiers_per_gruppe",
-          "elfmeterschiessen_in_gruppenphase"
+          "win_points",
+          "draw_points",
+          "loss_points",
+          "elfmeterschiessen_win_points",
+          "tiebreak_order"
         ],
         "title": "FLTabelleResponse",
         "type": "object"
@@ -21381,7 +21546,7 @@
     },
     "/api/saisons/{saison_id}/tabelle": {
       "get": {
-        "description": "Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.\n\nA club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and\nneither does a club that has played no match, listed after every club that has; 404 for a season this tier may not\nread.",
+        "description": "Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.\n\nA club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and\nneither does a club that has played no match, listed after every club that has; 404 for a season this tier may not\nread.",
         "operationId": "saisons_get_tabelle",
         "parameters": [
           {
@@ -21915,7 +22080,7 @@
         ]
       },
       "get": {
-        "description": "One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.\n\nAn erased referee's id answers 404.",
+        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail. An erased referee's id answers 404.",
         "operationId": "schiedsrichter_get_schiedsrichter_by_id",
         "parameters": [
           {
@@ -23291,7 +23456,7 @@
         ]
       },
       "get": {
-        "description": "One venue, a retired one included, with the `version` its save sends back.",
+        "description": "One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there.",
         "operationId": "spielorte_get_spielort",
         "parameters": [
           {

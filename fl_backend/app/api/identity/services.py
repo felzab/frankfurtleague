@@ -208,7 +208,6 @@ def compose_account_erasure_view(
     bewerbung_rows: Sequence[Mapping[str, Any]],
     schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
-    # The pupil's squad rows still in their squad, with their seasons.
     kader_rows: Sequence[Mapping[str, Any]],
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],

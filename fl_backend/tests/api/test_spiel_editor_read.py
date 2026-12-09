@@ -11,7 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
-from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
+from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter, FLSpielSideExited
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
@@ -144,6 +144,60 @@ async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replic
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
 
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
+
+
+async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set_url: str):
+    """The date box names the matchday's span, the bound its save refuses a day outside of."""
+
+    spiel = _spiel()
+    spieltag = documents.spieltag_document(spiel["spieltag_id"], SAISON_ID, 1, start="2026-05-01", end="2026-05-03")
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELTAGE].insert_one(spieltag)
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert (editor.spieltag_start, editor.spieltag_end) == ("2026-05-01", "2026-05-03")
+
+
+@pytest.mark.parametrize(
+    ("date", "exited"),
+    [
+        pytest.param("2026-04-30", None, id="the day before the exit, which the club played"),
+        pytest.param("2026-05-01", FLSpielSideExited(austritt_type="rueckzug", exited_since="2026-05-01"), id="the exit's own day"),
+    ],
+)
+async def test_a_departed_side_is_marked_from_the_fixtures_own_day_on(mongo_replica_set_url: str, date: str, exited: Any):
+    """The away club left on 1 May: read on 27 April, its fixture of 1 May is already marked and the one before never is."""
+
+    answer = await _read(mongo_replica_set_url, {**_spiel(), "date": date})
+
+    assert answer.spiel.team2 is not None
+    assert answer.spiel.team2.exited == exited
+
+
+SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
+
+
+async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo_replica_set_url: str):
+    """Read on 27 April, a match on 1 June is first asked about 21 days before it, on 11 May, as nobody was asked yet."""
+
+    spiel = {**_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}), "date": "2026-06-01"}
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant("2026-04-27", "12:00:00"))
+
+    assert editor.request_on == "2026-05-11"
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")

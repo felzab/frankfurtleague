@@ -16,6 +16,7 @@ import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
+import { austrittChip } from "@/features/teams/team";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, KEPT_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -176,12 +177,25 @@ const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
   row.state === "cancelled" ||
   (row.state === "valid" && row.asked_at === null);
 
-function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, slot: Slot): AnswerRow {
+/**
+ * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
+ * while its club held no confirmed seat is asked once one confirms, on no day the read can name.
+ */
+function answerRow(
+  id: string,
+  name: Words,
+  plaque: string | null,
+  row: FLSpielbestaetigungEditorRow | undefined,
+  slot: Slot,
+  requestOn: string | null,
+): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
   // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
   // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row)) {
-    return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line: WORDS.notAsked };
+    const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
+    const line = requestOn === null || waitsOnASeat ? WORDS.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+    return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
     // An exit or a decision that ended it before its answer was due ended it on no day, so the answer reads as missing.
@@ -234,7 +248,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
     // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
     if (closed && notAsked(row)) return [];
     const acts = closed ? undefined : actsOf(row, name, spiel);
-    return [{ ...answerRow(id, name, plaque, row, spiel), ...(acts === undefined ? {} : { acts }) }];
+    return [{ ...answerRow(id, name, plaque, row, spiel, view.request_on), ...(acts === undefined ? {} : { acts }) }];
   };
   // The rows are served newest first, so a party's first row is its newest.
   const teamRows = (side: "team1" | "team2", team: FLSpielTeamFieldJoined | null) =>
@@ -274,8 +288,14 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
     const stored = aufstellungen[side];
     // The served marks never read the season, so the page judges a finished one itself.
     const mark = closed ? null : marks[side];
-    // The club's lock locks nothing for the league, which still enters the line-up: a missing one past it is overdue here.
-    const chip = mark === null || mark.stored ? undefined : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
+    // A club gone by the match's day owes no line-up, so its row says why; else the club's lock locks nothing for the
+    // league, which still enters the line-up, and a missing one past it is overdue here.
+    const chip =
+      team.exited !== null
+        ? austrittChip(team.exited.austritt_type)
+        : mark === null || mark.stored
+          ? undefined
+          : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
     const line = stored !== null ? words.counts(stored.count, stored.starters, STARTERS_MAX) : mark !== null ? words.missing : undefined;
     return [
       {
@@ -328,6 +348,9 @@ export default async function SpielEditorPage({ params }: Props) {
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
       nummer={saved.spiel_nr}
+      {...(view.spieltag_start === null || view.spieltag_end === null
+        ? {}
+        : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={begun}

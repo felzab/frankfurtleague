@@ -3,7 +3,9 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { AddressFields } from "@/kit/AddressFields";
+import { CardActRow } from "@/kit/Card";
 import { EditorPage } from "@/kit/EditorPage";
+import { Section } from "@/kit/Section";
 import { ACTIVE_CHIP, RETIRED_CHIP } from "@/kit/stateChips";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
@@ -12,6 +14,7 @@ import { saveSpielort } from "./saveSpielort";
 import { reactivateSpielort, retireSpielort } from "./spielortActs";
 
 import type { BoxRules } from "@/core/boxRules";
+import type { CardActRowProps } from "@/kit/Card";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { EditorRecord } from "@/kit/useEditor";
@@ -25,11 +28,14 @@ export function SpielortEditor({
   record,
   rules,
   retired,
+  spiele,
 }: {
   title: PageTitle;
   record: EditorRecord<SpielortValues>;
   rules: BoxRules;
   retired: boolean;
+  /** The matches still to come at the venue, each leading to its editor. */
+  spiele: ReadonlyArray<CardActRowProps & { id: string }>;
 }) {
   const editor = useEditor(record, saveSpielort);
   const { draft, set } = editor;
@@ -93,6 +99,25 @@ export function SpielortEditor({
           title: COPY.shared.address.title,
           fields: <AddressFields draft={{ values: draft, set }} />,
         },
+        // Edge to edge in a box of its own, as a list of records is.
+        ...(spiele.length === 0
+          ? []
+          : [
+              {
+                id: "spiele",
+                block: (
+                  <Section
+                    title={COPY.page.spiele}
+                    list={spiele.map(({ id, ...row }) => (
+                      <CardActRow
+                        key={id}
+                        {...row}
+                      />
+                    ))}
+                  />
+                ),
+              },
+            ]),
       ]}
     />
   );
