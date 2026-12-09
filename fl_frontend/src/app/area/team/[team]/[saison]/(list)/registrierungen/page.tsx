@@ -41,7 +41,11 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
 
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = personName(row);
-  const notes = [...(row.person === null ? [] : [WORDS.returning]), ...(row.nummer_double ? [COPY.kader.nummerDouble] : [])];
+  const notes = [
+    ...(row.person === null ? [] : [WORDS.returning]),
+    ...(row.in_kader ? [WORDS.inKader] : []),
+    ...(row.nummer_double ? [COPY.kader.nummerDouble] : []),
+  ];
   const line = notes.length === 0 ? undefined : COPY.shared.line(notes);
   const received = { record: formatDate(dayOf(row.submitted_at)) };
   return {
@@ -82,7 +86,11 @@ const EMPTY = {
 
 async function readRegistrierungen(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
-  const { registrierungen } = await registrierungenOf(seat);
+  return registrierungenOf(seat);
+}
+
+async function drawn(read: ReturnType<typeof readRegistrierungen>) {
+  const { registrierungen } = await read;
   return {
     drawn: (
       <RegistrierungTable
@@ -95,14 +103,17 @@ async function readRegistrierungen(params: Props["params"]) {
 }
 
 export default function RegistrierungenPage({ params }: Props) {
+  // One read for the count and the rows, so a missing seat is turned away once.
+  const read = readRegistrierungen(params);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamRegistrierungen" } }}
+      count={read.then(({ kader_room }) => AREA_COPY.team.kaderCount(kader_room.size, kader_room.cap))}
       list={{
         kind: "table",
         search: { label: AREA_COPY.team.registrierung.search },
         head: HEAD,
-        content: readRegistrierungen(params),
+        content: drawn(read),
       }}
     />
   );

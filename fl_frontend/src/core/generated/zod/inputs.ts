@@ -1317,7 +1317,7 @@ export const RegistrierungenPostConfirmationBody = zod
   .describe("One pupil's own answer: their date of birth and the two consents.");
 
 /**
- * What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.
+ * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -1362,8 +1362,8 @@ export const RegistrierungenPostInvitationViewBody = zod
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
- * `kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or
- * consent record is served for anybody.
+ * `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
+ * and no address, telephone number, birthdate or consent record is served for anybody.
  * @summary A team's pending registrations for one season
  */
 export const registrierungenGetOpenRegistrierungenPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2442,11 +2442,12 @@ export const SpielerPatchEinwilligungBody = zod
   .describe("A pupil's or a registration's own two choices on their record.");
 
 /**
- * The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+ * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
- * where it does not name them or none is stored.
- * @summary A signed-in pupil's own season: their squad row and their team's fixtures
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
+ * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
+ * them or none is stored.
+ * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const SpielerGetSelfSaisonParams = zod.object({
   saison_id: zod.string(),
@@ -2455,7 +2456,8 @@ export const SpielerGetSelfSaisonParams = zod.object({
 /**
  * The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
  *
- * Each surname is whole, and no address or telephone number of anybody is served.
+ * Each surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the
+ * season's cap judges as the admission counts them.
  * @summary Read a team's squad as its seat holder
  */
 export const spielerGetKaderPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

@@ -8,7 +8,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.invitations.services import find_live_invitation_filter, find_unknown_invitation_refusal
 from app.api.outbox.services import enqueue_mails
-from app.api.registrierungen.crud import judge_the_mailbox_in_session
+from app.api.registrierungen.crud import judge_the_mailbox_in_session, persons_at
 from app.api.registrierungen.schemas import (
     FLInvitationViewResponse,
     FLPostRegistrierungPayload,
@@ -55,6 +55,7 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
+    SpielerReadCollection,
     TeamsReadCollection,
 )
 from app.core.readonly import ReadCollection
@@ -312,9 +313,10 @@ async def get_confirmation_view(
     registrierungen_collection: RegistrierungenReadCollection,
     teams_collection: TeamsReadCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
+    spieler_collection: SpielerReadCollection,
     today: GermanDay,
 ) -> FLRegistrierungConfirmationViewResponse:
-    """What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.
+    """What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
 
     A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
     """
@@ -322,7 +324,10 @@ async def get_confirmation_view(
     token_hash = hash_token(view_data.token)
 
     raw = await pull_by_token(
-        collection=registrierungen_collection, db_filter=build_confirmation_filter(token_hash=token_hash), projection=CONFIRMATION_FIELDS
+        collection=registrierungen_collection,
+        db_filter=build_confirmation_filter(token_hash=token_hash),
+        # The address too, read for the stored pupil it resolves to and served nowhere.
+        projection={**CONFIRMATION_FIELDS, "email": 1},
     )
 
     departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw)
@@ -348,6 +353,7 @@ async def get_confirmation_view(
         maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
         # The token filter matched inside the block, so it stands, and its record model requires the day.
         deadline=str(raw["confirmation"]["deadline"]),
+        returning=bool(await persons_at(spieler_collection=spieler_collection, addresses=[str(raw["email"])], session=None)),
     )
 
 

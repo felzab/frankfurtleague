@@ -5111,13 +5111,36 @@
             },
             "title": "Kader",
             "type": "array"
+          },
+          "kader_room": {
+            "$ref": "#/components/schemas/FLKaderRoom"
           }
         },
         "required": [
           "allowed_stufen",
+          "kader_room",
           "kader"
         ],
         "title": "FLKaderResponse",
+        "type": "object"
+      },
+      "FLKaderRoom": {
+        "description": "A squad's rows counted against `max_kader_size`, as the admission counts them, and that cap.",
+        "properties": {
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "cap"
+        ],
+        "title": "FLKaderRoom",
         "type": "object"
       },
       "FLKaderRow": {
@@ -5913,6 +5936,10 @@
             "title": "First Name",
             "type": "string"
           },
+          "in_kader": {
+            "title": "In Kader",
+            "type": "boolean"
+          },
           "kader_full": {
             "title": "Kader Full",
             "type": "boolean"
@@ -5989,6 +6016,7 @@
           "admissible",
           "kader_full",
           "nummer_double",
+          "in_kader",
           "person"
         ],
         "title": "FLOpenRegistrierung",
@@ -5997,6 +6025,9 @@
       "FLOpenRegistrierungenResponse": {
         "description": "One team's pending registrations for one season, newest first.",
         "properties": {
+          "kader_room": {
+            "$ref": "#/components/schemas/FLKaderRoom"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLOpenRegistrierung"
@@ -6017,6 +6048,7 @@
         "required": [
           "team_id",
           "saison_id",
+          "kader_room",
           "registrierungen"
         ],
         "title": "FLOpenRegistrierungenResponse",
@@ -8472,6 +8504,10 @@
             "title": "Minimum Age",
             "type": "integer"
           },
+          "returning": {
+            "title": "Returning",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -8499,7 +8535,8 @@
           "saison_id",
           "minimum_age",
           "maximum_age",
-          "deadline"
+          "deadline",
+          "returning"
         ],
         "title": "FLRegistrierungConfirmationViewValid",
         "type": "object"
@@ -14572,6 +14609,11 @@
           "team_name": {
             "title": "Team Name",
             "type": "string"
+          },
+          "tore": {
+            "minimum": 0.0,
+            "title": "Tore",
+            "type": "integer"
           }
         },
         "required": [
@@ -14583,7 +14625,8 @@
           "stufe",
           "rolle",
           "is_nachnominiert",
-          "inactive_since"
+          "inactive_since",
+          "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
         "type": "object"
@@ -20127,7 +20170,7 @@
     },
     "/api/registrierungen/confirmation/view": {
       "post": {
-        "description": "What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
+        "description": "What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
         "operationId": "registrierungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -20262,7 +20305,7 @@
     },
     "/api/registrierungen/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or\nconsent record is served for anybody.",
+        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,\nand no address, telephone number, birthdate or consent record is served for anybody.",
         "operationId": "registrierungen_get_open_registrierungen",
         "parameters": [
           {
@@ -22510,7 +22553,7 @@
     },
     "/api/spieler/self/saisons/{saison_id}": {
       "get": {
-        "description": "The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.\n\nEach fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null\nwhere it does not name them or none is stored.",
+        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each\none's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name\nthem or none is stored.",
         "operationId": "spieler_get_self_saison",
         "parameters": [
           {
@@ -22544,7 +22587,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "A signed-in pupil's own season: their squad row and their team's fixtures",
+        "summary": "A signed-in pupil's own season: their squad row, their goals and their matches",
         "tags": [
           "spieler"
         ]
@@ -22552,7 +22595,7 @@
     },
     "/api/spieler/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.\n\nEach surname is whole, and no address or telephone number of anybody is served.",
+        "description": "The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.\n\nEach surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the\nseason's cap judges as the admission counts them.",
         "operationId": "spieler_get_kader",
         "parameters": [
           {

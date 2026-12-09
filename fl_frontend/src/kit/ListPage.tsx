@@ -219,6 +219,11 @@ async function LinkOnceRead({ link }: { link: ListLink }) {
   );
 }
 
+/** A count the list as read is held to, such as a squad against its cap, muted at the height of the search field beside it. */
+async function CountOnceRead({ count }: { count: Copy | Promise<Copy> }) {
+  return <p className="flex h-8 items-center font-numeric text-sm text-fg-muted pointer-coarse:h-10">{await count}</p>;
+}
+
 async function ListBody({ list }: { list: ListContent }) {
   switch (list.kind) {
     case "table": {
@@ -294,6 +299,7 @@ export function ListPage({
   create,
   side,
   link,
+  count,
   list,
 }: {
   head: RailPageHead;
@@ -307,10 +313,13 @@ export function ListPage({
    */
   side?: ListCreate | Promise<ListCreate>;
   link?: ListLink;
+  /** A count the list is held to, stated or read with the list, at the toolbar row's start. */
+  count?: Copy | Promise<Copy>;
   list: ListContent;
 }) {
   const search = "search" in list ? list.search : undefined;
-  const hasToolbar = search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
+  const hasToolbar =
+    count !== undefined || search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
 
   return (
     <RailPage {...head}>
@@ -322,6 +331,7 @@ export function ListPage({
             end; on a phone the search keeps the width and the buttons share the next line. */}
           {hasToolbar && (
             <div className={toolbarRow()}>
+              {count !== undefined && <CountOnceRead count={count} />}
               {search !== undefined && <ListSearchField {...search} />}
               {filters !== undefined && <FiltersOnceRead filters={filters} />}
               {(side !== undefined || create !== undefined) && (

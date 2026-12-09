@@ -28,7 +28,7 @@ from app.api.registrierungen.services import (
 )
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import DocumentNotFoundError
+from app.core.exceptions import APIError, DocumentNotFoundError, Subject
 from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload, FLSpielerTextVersions
 from app.shared.tokens import hash_token
@@ -463,12 +463,15 @@ class TestTheKaderCap:
                     documents.saison_spieler_document(stored_id, SAISON_ID, OTHER_TEAM_OID, is_nachnominiert=True, inactive_since="2026-03-01")
                 )
             registrierung_id = await seed(database, registrierung_document())
-            (row,) = (await read(database, client)).registrierungen
+            listed = await read(database, client)
+            (row,) = listed.registrierungen
 
             marked = row.kader_full
             outcome = await outcome_of(admit(database, client, registrierung_id))
 
         assert (marked, outcome) == (full, Code.KADER_FULL if full else COMMITTED)
+        # The count the page shows beside the lock, the retired nominee of another club counted nowhere.
+        assert (listed.kader_room.size, listed.kader_room.cap) == (kader_size, 3)
 
 
 class TestAnUnconfirmedRegistrierung:
@@ -762,11 +765,15 @@ class TestAPersonAlreadyInAKader:
             await database[Collection.SAISON_SPIELER].insert_one(documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9"))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            with pytest.raises(APIError) as refused:
+                await admit(database, client, registrierung_id)
 
             after = await everything_in(database)
 
-        assert code == Code.REGISTRIERUNG_ALREADY_IN_KADER
+        # The club holding the pupil, by its name of the season, so the team knows whom to ask.
+        holder = "Zorbanax" if team_id == TEAM_OID else "Quillhilde"
+        assert refused.value.error_code == Code.REGISTRIERUNG_ALREADY_IN_KADER
+        assert refused.value.subject == Subject(path=("registrierung_id",), location="path", bounds={"team": holder})
         assert after == before
 
 
@@ -984,6 +991,55 @@ class TestThePendingReadServesTheShirtNumbers:
             listed = (await read(database, client)).registrierungen
 
         assert {row.first_name: (row.nummer, row.nummer_double) for row in listed} == {"Thessaly": ("17", False), "Doppelt": ("0", True)}
+
+
+class TestThePendingReadMarksAPupilTheKaderHolds:
+    async def test_by_name_under_any_address_or_by_the_person_the_address_resolves_to(self, mongo_replica_set_url: str):
+        """Under another address the admission writes a second person, so the team learns of the pupil it holds from the mark alone."""
+
+        mira, renamed, retired, elsewhere = ObjectId(), ObjectId(), ObjectId(), ObjectId()
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELER].insert_many(
+                [
+                    a_stored_person(mira, email="mira.okafor@beispielschule.example.org", first_name="Mira", last_name="Okafor"),
+                    # The registration's own address, stored under another first name.
+                    a_stored_person(renamed, first_name="Thessa"),
+                    a_stored_person(retired, email="rhea.lund@beispielschule.example.org", first_name="Rhea", last_name="Lund"),
+                    a_stored_person(elsewhere, email="ivo.brandt@beispielschule.example.org", first_name="Ivo", last_name="Brandt"),
+                ]
+            )
+            await database[Collection.SAISON_SPIELER].insert_many(
+                [
+                    documents.saison_spieler_document(mira, SAISON_ID, TEAM_OID),
+                    documents.saison_spieler_document(renamed, SAISON_ID, TEAM_OID),
+                    documents.saison_spieler_document(retired, SAISON_ID, TEAM_OID, inactive_since="2026-03-01"),
+                    documents.saison_spieler_document(elsewhere, SAISON_ID, OTHER_TEAM_OID),
+                ]
+            )
+            await seed(database, registrierung_document())
+            for first_name, last_name in (("MIRA", "okafor"), ("Rhea", "Lund"), ("Ivo", "Brandt"), ("Neele", "Sandvik")):
+                await seed(
+                    database,
+                    registrierung_document(
+                        confirmed=False,
+                        email=f"{first_name.lower()}.neu@beispielschule.example.org",
+                        first_name=first_name,
+                        last_name=last_name,
+                    ),
+                )
+
+            listed = (await read(database, client)).registrierungen
+
+        # Mira by name under a new address and unconfirmed; Thessaly by her address alone. A retired row and another
+        # club's squad mark nobody, and nor does a name the squad lacks.
+        assert {row.first_name: row.in_kader for row in listed} == {
+            "Thessaly": True,
+            "MIRA": True,
+            "Rhea": False,
+            "Ivo": False,
+            "Neele": False,
+        }
 
 
 class TestThePendingReadsCap:

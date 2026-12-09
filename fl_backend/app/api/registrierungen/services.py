@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail
@@ -10,7 +10,7 @@ from app.api.saisons.services import entry_is_a_nominee
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, link_invalid
+from app.core.exceptions import APIError, Subject, link_invalid
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial, compose_renewed
 from app.shared.folding import person_name_key, sign_in_identifier
@@ -364,20 +364,32 @@ def find_person_refusal(
     return APIError(HTTPStatus.CONFLICT, Code.REGISTRIERUNG_PERSON_NOT_NAMED)
 
 
-def find_already_in_kader_refusal(*, kader_raw: Mapping[str, Any] | None) -> APIError | None:
-    """`registrierung_already_in_kader`: the person already plays in a squad this season, and a season holds one row per player."""
+def stands_in_a_kader(kader_raw: Mapping[str, Any] | None) -> TypeGuard[Mapping[str, Any]]:
+    """Whether a person's row of the season is live, a season holding one row per player; a retired one the admission rewrites."""
 
-    # A retired row is no refusal: the admission rewrites it, whichever team it was on.
-    if kader_raw is None or kader_raw.get("inactive_since") is not None:
-        return None
+    return kader_raw is not None and kader_raw.get("inactive_since") is None
 
-    return APIError(HTTPStatus.CONFLICT, Code.REGISTRIERUNG_ALREADY_IN_KADER)
+
+def already_in_kader_refusal(*, holder: str) -> APIError:
+    """`registrierung_already_in_kader`, naming `holder`, the club whose live row the person holds."""
+
+    return APIError(
+        HTTPStatus.CONFLICT,
+        Code.REGISTRIERUNG_ALREADY_IN_KADER,
+        subject=Subject(path=("registrierung_id",), location="path", bounds={"team": holder}),
+    )
 
 
 def nummern_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
     """The shirt numbers the live squad wears, compared as stored strings: „07“ is not „7“."""
 
     return frozenset(nummer for row in rows if isinstance(nummer := row.get("nummer"), str))
+
+
+def names_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[tuple[str, ...]]:
+    """The live squad's persons by `person_name`, so a registration under an address no person holds still meets its namesake."""
+
+    return frozenset(name for row in rows for person in row["person"] if (name := person_name(person)) is not None)
 
 
 def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dict[str, Any]:

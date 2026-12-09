@@ -63,6 +63,7 @@ async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfS
       stufe: "Q2",
       team_id: "64b000000000000000000003",
       team_name: "Ahorn",
+      tore: 2,
     },
     spiele: [spiel],
   };

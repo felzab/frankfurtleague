@@ -17,6 +17,8 @@ export const AREA_COPY = catalogue({
     declineConsequence: "Über den Termin entscheidet die Liga.",
     /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
     leagueDecides: "Termin gilt, bis die Liga entscheidet",
+    /** The squad's rows the cap counts against the cap, on the Kader list and the registrations list alike. */
+    kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
@@ -24,6 +26,8 @@ export const AREA_COPY = catalogue({
       linkFromLeague: (league: TextLink<Words>) => ["Den Registrierungslink schickt die Liga, erreichbar unter ", league, "."] as const,
       /** The registration's address is a stored person's. */
       returning: "War schon in der Liga",
+      /** A live row of the squad carries the registration's name or its person, which may be a namesake. */
+      inKader: "Name steht schon im Kader",
       declineConsequence: "Die Person kommt nicht in den Kader.",
       /** A contact seat is served no address, so the line names the person alone. */
       earlierEntry: (name: Words) => `Ein früherer Eintrag nennt ${textOf(name)}.`,

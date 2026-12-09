@@ -227,6 +227,21 @@ class TestTheKaderRead:
         assert "email" not in text
         assert "einwilligung" not in text
 
+    async def test_it_counts_the_rows_the_cap_judges_against_the_saison_s_cap(self, mongo_replica_set_url: str):
+        """The page shows „4 von 6“: a nominee or a retired row counted would show a squad fuller than the admission finds it."""
+
+        nominee = ObjectId()
+
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await database[Collection.SAISONS].update_one({"_id": ACTIVE_SAISON}, {"$set": {"rules.max_kader_size": 6}})
+            await database[Collection.SPIELER].insert_one(_pupil(nominee, "Nina", "Nachgemeldet"))
+            await database[Collection.SAISON_SPIELER].insert_one(_row(nominee, TEAM_A, nummer="30", is_nachnominiert=True))
+            response = await send(mongo_replica_set_url, "GET", kader_url(), ANSPRECH)
+
+        assert response.status_code == 200, response.text
+        # Karla, Tom, Nora and Olga; Ali's row is retired, and Nina stands outside the cap.
+        assert response.json()["kader_room"] == {"size": 4, "cap": 6}
+
 
 # Each operation on team A's own row, asked by a seat granting it nothing: team B's, and team A's holder in a season
 # where they hold no seat or hold it on a `past` season.

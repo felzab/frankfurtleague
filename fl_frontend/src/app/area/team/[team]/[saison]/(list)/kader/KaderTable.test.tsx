@@ -42,7 +42,7 @@ function drawn() {
     <ListQueryScope>
       <KaderTable
         head={{ nameLabel: COPY.shared.name, columns: [] }}
-        read={{ allowed_stufen: ["Q1", "Q2"], kader: KADER }}
+        read={{ allowed_stufen: ["Q1", "Q2"], kader_room: { size: KADER.length, cap: 18 }, kader: KADER }}
         team={TEAM}
         saison={SAISON}
         rules={{}}

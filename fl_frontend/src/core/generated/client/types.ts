@@ -2255,12 +2255,21 @@ export interface FLKaderRow {
 }
 
 /**
+ * A squad's rows counted against `max_kader_size`, as the admission counts them, and that cap.
+ */
+export interface FLKaderRoom {
+  cap: number;
+  size: number;
+}
+
+/**
  * A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.
  */
 export interface FLKaderResponse {
   /** @minItems 1 */
   allowed_stufen: FLSpielerStufe[];
   kader: FLKaderRow[];
+  kader_room: FLKaderRoom;
 }
 
 /**
@@ -2601,6 +2610,7 @@ export interface FLOpenRegistrierung {
   admissible: boolean;
   /** @minLength 1 */
   first_name: string;
+  in_kader: boolean;
   kader_full: boolean;
   /** @minLength 1 */
   last_name: string;
@@ -2619,6 +2629,7 @@ export interface FLOpenRegistrierung {
  * One team's pending registrations for one season, newest first.
  */
 export interface FLOpenRegistrierungenResponse {
+  kader_room: FLKaderRoom;
   registrierungen: FLOpenRegistrierung[];
   saison_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -3930,6 +3941,7 @@ export interface FLRegistrierungConfirmationViewValid {
   /** @exclusiveMinimum 0 */
   maximum_age: number;
   minimum_age: number;
+  returning: boolean;
   saison_id: string;
   /** @minLength 1 */
   schule: string;
@@ -5172,6 +5184,8 @@ export interface FLSpielerSelfKaderRow {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
   team_name: string;
+  /** @minimum 0 */
+  tore: number;
 }
 
 /**
