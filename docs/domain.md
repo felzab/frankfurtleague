@@ -253,6 +253,14 @@ closed.
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
   one shows on the administrators' Übersicht and refuses nothing: the match counts either way.
+- **A club's answer falls due by the league's contract.** Its § 3(2) has a club confirm a fixture
+  seven calendar days before it, and „unverzüglich“ where it is set later. The site reads that word
+  as the end of the next day, or of the day asked where the next is match day
+  (`fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`).
+- **The contract's Anlage 3 A 3 sets the Kostenbeitrag's day.** It is due seven calendar days before
+  the fixture. For one set later it is due within two calendar days of the request and before
+  kick-off, which the site reads as match day at the latest
+  (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`).
 
 ---
 
