@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from pydantic import Field
 
@@ -47,6 +47,7 @@ from app.api.spiele.services import (
     stored_in_slice,
 )
 from app.core import clock
+from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, VERSION_FIELD, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
@@ -171,6 +172,9 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     """One fixture for the match editor, money and `version` included, and all its sections offer and show beside it."""
 
     spiel: FLSpielJoinedAdmin
+    # The span of the fixture's matchday, which bounds the day a save takes; null while the matchday holds none.
+    spieltag_start: CustomOptionalDateString
+    spieltag_end: CustomOptionalDateString
     # On the response rather than on the fixture: the editor alone asks it, to open a finished season's match read-only,
     # which the save refuses, and a fixture carries no season-scoped state.
     saison_status: FLSaisonStatus
@@ -398,6 +402,9 @@ async def _without_einwilligung(
     return list(dict.fromkeys([*map(name_of, [*spieler, *kontakte]), *(row["name"] for row in schiedsrichter)]))
 
 
+SPIELTAG_SPAN_AS: Final = "spieltag_span"
+
+
 async def read_spiel_editor(
     *,
     spiel_id: CustomObjectId,
@@ -417,11 +424,26 @@ async def read_spiel_editor(
     """Everything the match editor shows, the fixture first: `document_not_found` for an id no fixture holds."""
 
     spiele_raw = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), limit=1
+        collection=spiele_collection,
+        pipeline=[
+            *build_spiele_pipeline(db_filter={"_id": spiel_id}),
+            {
+                "$lookup": {
+                    "from": Collection.SPIELTAGE,
+                    "localField": "spieltag_id",
+                    "foreignField": "_id",
+                    "pipeline": [{"$project": {"_id": 0, "start": 1, "end": 1}}],
+                    "as": SPIELTAG_SPAN_AS,
+                }
+            },
+        ],
+        limit=1,
     )
     if not spiele_raw:
         raise DocumentNotFoundError()
     spiel = FLSpielJoinedAdmin.model_validate(spiele_raw[0])
+    # A fixture whose matchday the read finds none of is bounded by no span, as the save judges it.
+    span = next(iter(spiele_raw[0][SPIELTAG_SPAN_AS]), {"start": None, "end": None})
 
     booked_spielort = None if spiel.spielort is None else spiel.spielort.spielort_id
     booked_schiedsrichter = None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id
@@ -501,6 +523,8 @@ async def read_spiel_editor(
 
     return FLSpieleAdminSingleResponse(
         spiel=spiel,
+        spieltag_start=span["start"],
+        spieltag_end=span["end"],
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
         elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["elfmeterschiessen_win_points"] is not None,

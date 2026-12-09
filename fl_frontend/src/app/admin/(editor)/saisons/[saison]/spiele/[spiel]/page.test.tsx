@@ -47,9 +47,11 @@ const VIEW: FLSpieleAdminSingleResponse = {
   },
   aufstellungen: { team1: { count: 14, starters: 11 }, team2: null },
   aufstellung_marks: {
-    team1: { stored: true, phase: "overdue", due_at: "2026-11-11T15:00:00Z" },
-    team2: { stored: false, phase: "overdue", due_at: "2026-11-11T15:00:00Z" },
+    team1: { stored: true, phase: "overdue", due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
+    team2: { stored: false, phase: "overdue", due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
   },
+  spieltag_start: "2026-11-13",
+  spieltag_end: "2026-11-15",
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
@@ -106,7 +108,7 @@ describe("the match editor's links to the line-ups", () => {
   // The harm: a line-up still missing past the club's lock drawn with the club's grey „Gesperrt“, so the league reads
   // as locked to it a line-up its own page still enters.
   it("draws a line-up missing past the club's lock as overdue", async () => {
-    const team2 = { stored: false, phase: "locked" as const, due_at: "2026-11-11T15:00:00Z" };
+    const team2 = { stored: false, phase: "locked" as const, due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" };
     const editor = await editorOver({ ...VIEW, aufstellung_marks: { ...VIEW.aufstellung_marks, team2 } });
 
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);

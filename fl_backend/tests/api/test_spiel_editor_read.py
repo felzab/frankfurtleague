@@ -146,6 +146,24 @@ async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replic
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
 
 
+async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set_url: str):
+    """The date box names the matchday's span, the bound its save refuses a day outside of."""
+
+    spiel = _spiel()
+    spieltag = documents.spieltag_document(spiel["spieltag_id"], SAISON_ID, 1, start="2026-05-01", end="2026-05-03")
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELTAGE].insert_one(spieltag)
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert (editor.spieltag_start, editor.spieltag_end) == ("2026-05-01", "2026-05-03")
+
+
 @pytest.mark.parametrize(
     ("date", "exited"),
     [

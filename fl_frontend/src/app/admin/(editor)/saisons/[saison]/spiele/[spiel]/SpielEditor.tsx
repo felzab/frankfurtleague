@@ -78,6 +78,7 @@ export function SpielEditor({
   preview,
   record,
   nummer,
+  dateBound,
   phase,
   elfmeterschiessenInGruppenphase,
   begun,
@@ -104,6 +105,8 @@ export function SpielEditor({
   preview: Copy;
   record: EditorRecord<SpielValues>;
   nummer: number;
+  /** Under the date: the matchday's span, which bounds the day; none while the matchday holds no span. */
+  dateBound?: Copy;
   phase: FLSaisonPhase;
   elfmeterschiessenInGruppenphase: boolean;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
@@ -317,6 +320,7 @@ export function SpielEditor({
                 <DateField
                   label={COPY.spielplan.fact.date}
                   name="date"
+                  description={dateBound}
                   value={draft.date}
                   onChange={(date) => set("date", date)}
                 />

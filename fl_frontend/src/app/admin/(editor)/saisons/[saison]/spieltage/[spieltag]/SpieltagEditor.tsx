@@ -50,12 +50,14 @@ export function SpieltagEditor({
               <DateField
                 label={WORDS.start}
                 name="start"
+                description={WORDS.startBound}
                 value={draft.start}
                 onChange={(start) => set("start", start)}
               />
               <DateField
                 label={WORDS.end}
                 name="end"
+                description={WORDS.endBound}
                 value={draft.end}
                 onChange={(end) => set("end", end)}
                 // A span ending before it begins is refused here, before the write sees it.

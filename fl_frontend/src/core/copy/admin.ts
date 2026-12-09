@@ -52,6 +52,7 @@ const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
+const PERIOD = "Zeitraum";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
@@ -108,7 +109,14 @@ export const ADMIN_COPY = catalogue({
   bothTeamsLocked: "Erst mit beiden Teams",
 
   kind: "Art",
-  dates: { period: "Zeitraum", start: "Beginn", end: "Ende" },
+  dates: {
+    period: PERIOD,
+    start: "Beginn",
+    end: "Ende",
+    /** Under a matchday's dates: its fixtures' days bound them, which a match moved first frees. */
+    startBound: "Spätestens am Tag des ersten Spiels",
+    endBound: "Frühestens am Tag des letzten Spiels",
+  },
   confirmations: CONFIRMATIONS,
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
@@ -226,6 +234,8 @@ export const ADMIN_COPY = catalogue({
 
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
+    /** Under a match's date: the matchday's span, the bound its save refuses a day outside of. */
+    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Im ${PERIOD} des Spieltags, ${formatPeriod(start, end)}`,
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,

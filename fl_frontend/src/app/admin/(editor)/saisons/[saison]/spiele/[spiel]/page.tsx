@@ -335,6 +335,9 @@ export default async function SpielEditorPage({ params }: Props) {
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
       nummer={saved.spiel_nr}
+      {...(view.spieltag_start === null || view.spieltag_end === null
+        ? {}
+        : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={begun}
