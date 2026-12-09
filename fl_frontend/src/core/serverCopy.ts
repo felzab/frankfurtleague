@@ -685,6 +685,23 @@ export const SERVER_COPY = catalogue({
         registerAgain: "Registriere dich mit deiner eigenen Adresse neu.",
       },
     },
+
+    /**
+     * A pupil's own place in a team's squad, as an admission, a return or a removal leaves it: a fact with no actor, since
+     * the league brings a pupil back and takes one out as well as the team. The team's name is set semibold.
+     */
+    kader: {
+      subject: {
+        kader_admitted: (team: string) => `${COPY.shared.toast.done.admit}: ${team}`,
+        kader_retired: (team: string) => `${COPY.kader.deregistered}: ${team}`,
+      },
+      lead: {
+        kader_admitted: (team: string, saison: string) =>
+          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+        kader_retired: (team: string, saison: string) =>
+          ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+      },
+    },
   },
 
   adminMails: {
@@ -717,6 +734,8 @@ export const SERVER_COPY = catalogue({
       austritt_departed: { name: "Austritt des eigenen Teams" },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
+      kader_admitted: { name: ADMIN_COPY.actionLog.action["registrierung.admitted"] },
+      kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },

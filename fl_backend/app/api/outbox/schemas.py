@@ -355,6 +355,15 @@ class FLRegistrierungAbsageData(BaseReadModel):
     reason: FLRegistrierungDecisionReason | None
 
 
+class FLKaderNoticeData(BaseReadModel):
+    """A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it."""
+
+    kind: Literal["kader_admitted", "kader_retired"]
+    # The club's name in that season.
+    team: str
+    saison_id: str
+
+
 class FLInvitationData(BaseReadModel):
     """A team's registration link, to one confirmed contact seat, for the pupils to register through."""
 
@@ -477,6 +486,7 @@ FLOutboxData = Annotated[
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
+    | FLKaderNoticeData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -519,6 +529,8 @@ type FLOutboxKind = Literal[
     "austritt_departed",
     "registrierung_confirmation",
     "registrierung_absage",
+    "kader_admitted",
+    "kader_retired",
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",

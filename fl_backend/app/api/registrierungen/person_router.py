@@ -18,7 +18,7 @@ from app.api.account.services import (
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
-from app.api.outbox.schemas import FLRegistrierungAbsageData
+from app.api.outbox.schemas import FLKaderNoticeData, FLRegistrierungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
     kader_rows_of,
@@ -53,7 +53,7 @@ from app.api.registrierungen.services import (
     stands_in_a_kader,
 )
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
+from app.api.spieler.crud import owe_the_kader_notice, pull_kader_room, refuse_a_full_kader
 from app.api.spieler.services import find_full_kader_refusal
 from app.core.collections import Collection
 from app.core.crud import (
@@ -242,6 +242,7 @@ async def admit(
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
@@ -249,8 +250,8 @@ async def admit(
     """Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
 
     `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
-    the registration and every other pending one of its address this season are erased, and only the administrators
-    are mailed, where its answers end a consent given before.
+    the registration and every other pending one of its address this season are erased. The pupil is mailed the
+    admission, and the administrators where its answers end a consent given before.
     """
 
     async def admit_the_pupil(session: AsyncClientSession) -> None:
@@ -375,15 +376,26 @@ async def admit(
             db_filter=build_admission_erasure_filter(registrierung_id=registrierung_id, saison_id=saison_id, address=address),
             session=session,
         )
+        team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
             collection=registrierungen_collection,
             action="registrierung.admitted",
             by=ACT_BY_KONTAKT,
-            team=await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            team=team,
             record_id=registrierung_id,
             # The address's other pending rows the admission erased, another team's among them, which leave no act of
             # their own: every row deleted but the admitted one.
             count=erased.deleted_count - 1,
+            session=session,
+        )
+        await owe_the_kader_notice(
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            spieler_id=spieler_id,
+            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id),
+            # A registration is admitted once: this transaction erases the row it read.
+            key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/admitted",
+            now=germany_now,
             session=session,
         )
 

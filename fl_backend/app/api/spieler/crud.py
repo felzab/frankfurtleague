@@ -1,10 +1,13 @@
+from collections.abc import Mapping
 from datetime import datetime
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import erase_pupil_from_aufstellungen_in_session
+from app.api.outbox.schemas import FLKaderNoticeData
+from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.photos.crud import remove_picture_in_session
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
@@ -17,8 +20,10 @@ from app.api.spieler.services import (
     find_full_kader_refusal,
     find_kader_rolle_refusal,
 )
+from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
+    VERSION_FIELD,
     anchor_in_db,
     delete_many_from_db,
     pull_and_anchor_one_in_db,
@@ -164,6 +169,34 @@ async def another_pupil_holds(
     holder = await spieler_collection.find_one(build_self_pupil_filter(identifier), projection={"_id": 1}, session=session)
 
     return holder is not None and holder["_id"] != spieler_id
+
+
+def kader_row_notice_key(*, row: Mapping[str, Any], data: FLKaderNoticeData) -> str:
+    """A squad row's notice key by its count after the write, which every retirement and return raises, so each owes its own."""
+
+    return f"{Collection.SAISON_SPIELER}/{row['_id']}/{data.kind}/{row[VERSION_FIELD]}"
+
+
+async def owe_the_kader_notice(
+    *,
+    spieler_collection: AsyncCollection,
+    outbox_collection: AsyncCollection,
+    spieler_id: CustomObjectId,
+    data: FLKaderNoticeData,
+    key: str,
+    now: datetime,
+    # Required: the mail is owed by the write whose transaction this is.
+    session: AsyncClientSession,
+) -> None:
+    """The pupil's one mail of their squad row's write, to the address their record holds."""
+
+    person_raw = await pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}, projection=["email"], session=session)
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=[OwedMail(key=key, to=str(person_raw["email"]), data=data)],
+        now=now,
+    )
 
 
 class PersonErased(NamedTuple):
