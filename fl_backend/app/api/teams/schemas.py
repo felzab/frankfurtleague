@@ -305,11 +305,17 @@ type FLTabelle = Mapping[FLGruppenNames, list[FLTabelleRow]]
 
 
 class FLTabelleResponse(BaseReadModel):
-    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance."""
+    """One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored."""
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)
-    elfmeterschiessen_in_gruppenphase: bool
+    # What each result scores, as the season's rules hold them: a shoot-out's loser scores `draw_points`, and a null
+    # `elfmeterschiessen_win_points` leaves a level group match drawn.
+    win_points: int
+    draw_points: int
+    loss_points: int
+    elfmeterschiessen_win_points: int | None
+    tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
 
 
 class FLSaisonTeamEntry(BaseReadModel):
