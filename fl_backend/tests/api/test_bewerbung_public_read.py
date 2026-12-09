@@ -205,6 +205,19 @@ class TestTheWindowReads:
 
         assert window_of(landing)["saison_id"] == "2028"
 
+    async def test_the_open_window_names_its_saisons_start_and_the_end_of_its_registrierung(self, mongo_replica_set_url: str):
+        """The dates a school plans by beside the window's last day, read off the season the window is for."""
+
+        saison = {
+            **_saison("2027", bewerbung=dict(RUNNING_WINDOW)),
+            "start_date": "2026-09-01",
+            "registrierung": {"open": True, "end": "2026-08-15"},
+        }
+        window = window_of(await served_with(mongo_replica_set_url, [saison], LANDING))
+
+        assert datetime.fromisoformat(window["starts_at"]) == datetime(2026, 9, 1, tzinfo=ZoneInfo("Europe/Berlin"))
+        assert window["registrierung_ends_on"] == "2026-08-15"
+
     async def test_the_landing_names_the_day_the_next_window_opens(self, mongo_replica_set_url: str):
         """The later window sorts ahead of the sooner, and the pause and the ended season behind both open sooner still."""
 

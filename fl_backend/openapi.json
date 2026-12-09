@@ -362,11 +362,16 @@
             "minItems": 1,
             "title": "Seats",
             "type": "array"
+          },
+          "seats_confirmed": {
+            "title": "Seats Confirmed",
+            "type": "integer"
           }
         },
         "required": [
           "bewerbung_id",
           "saison_id",
+          "seats_confirmed",
           "seats",
           "persons",
           "scope",
@@ -3789,6 +3794,10 @@
             "title": "New School",
             "type": "boolean"
           },
+          "objected": {
+            "title": "Objected",
+            "type": "boolean"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -3853,7 +3862,8 @@
           "wunschgegner",
           "seats_confirmed",
           "duplicate",
-          "unmailed"
+          "unmailed",
+          "objected"
         ],
         "title": "FLBewerbungListRow",
         "type": "object"
@@ -4141,21 +4151,40 @@
         "type": "object"
       },
       "FLBewerbungWindow": {
-        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.",
+        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.\n\nBeside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.",
         "properties": {
           "end": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "End",
             "type": "string"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "saison_id": {
             "title": "Saison Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
             "type": "string"
           }
         },
         "required": [
           "saison_id",
-          "end"
+          "end",
+          "starts_at",
+          "registrierung_ends_on"
         ],
         "title": "FLBewerbungWindow",
         "type": "object"
@@ -9768,12 +9797,7 @@
             "type": "integer"
           },
           "tiebreak_order": {
-            "enum": [
-              "tordifferenz",
-              "direkter_vergleich"
-            ],
-            "title": "Tiebreak Order",
-            "type": "string"
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           },
           "win_points": {
             "exclusiveMinimum": 0.0,
@@ -15814,12 +15838,7 @@
             "type": "integer"
           },
           "tiebreak_order": {
-            "enum": [
-              "tordifferenz",
-              "direkter_vergleich"
-            ],
-            "title": "Tiebreak Order",
-            "type": "string"
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           },
           "win_points": {
             "title": "Win Points",
@@ -17344,6 +17363,13 @@
         ],
         "title": "FLTeamsAdminRow",
         "type": "object"
+      },
+      "FLTiebreakOrder": {
+        "enum": [
+          "tordifferenz",
+          "direkter_vergleich"
+        ],
+        "type": "string"
       },
       "FLTokenPayload": {
         "additionalProperties": false,

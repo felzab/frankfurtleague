@@ -880,6 +880,7 @@ def _lapsed_seat_term(*, seat: str, today: str) -> Mapping[str, Any]:
 def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     """Every application the confirmation deadline's clock takes, in the query, so a confirmed one never fills the read ahead of a due one."""
 
+    # `lapses_on` words this rule as the day the application page shows, so a change here changes it there too.
     # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
     # otherwise keep the others' details past their own.
     passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
@@ -1119,7 +1120,7 @@ def build_entry_offer_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
 # shows none.
 BEWERBUNG_LIST_FIELDS: Mapping[str, int] = {
     **_per_seat("kontakte", "einwilligung.confirmed_at"),
-    **_per_seat("confirmations", "sent_at", "confirmed_on"),
+    **_per_seat("confirmations", "sent_at", "confirmed_on", "declined_at"),
     "version": 1,
     "saison_id": 1,
     "status": 1,
@@ -1148,6 +1149,14 @@ def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
     return row["status"] == "submitted" and any(
         _entry_of(confirmations, seat) is not None and not _was_mailed(confirmations, seat) for seat in KONTAKT_SEATS
     )
+
+
+def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
+    """Whether this open application holds a seat its person objected to (`Widerspruch`) that no later link has reopened."""
+
+    confirmations = row.get("confirmations")
+
+    return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
 
 
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
@@ -1182,6 +1191,7 @@ def bewerbung_list_row(
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
+        "objected": holds_an_objection(row=row),
     }
 
 

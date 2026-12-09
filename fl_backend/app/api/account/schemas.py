@@ -84,6 +84,8 @@ class FLAccountBewerbungSeatEinwilligung(BaseModel):
 
     bewerbung_id: CustomObjectId
     saison_id: str
+    # Over every seat of the application, whoever holds it: how far it stands from the league's decision.
+    seats_confirmed: int
     seats: list[FLKontaktSeat] = Field(min_length=1)
     persons: list[FLAccountSeatPerson] = Field(min_length=1)
     scope: FLKontaktKenntnisnahmeScope

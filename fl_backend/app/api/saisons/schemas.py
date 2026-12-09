@@ -16,7 +16,7 @@ from app.core.codes import Code
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe, FLTiebreakOrder
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -57,7 +57,7 @@ class FLSaisonRules(BaseModel):
     teams_per_gruppe: TeamsPerGruppe
 
     # Which figure separates two clubs level on points. No default: one would make the order a constant chosen here.
-    tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
+    tiebreak_order: FLTiebreakOrder
 
     # A ceiling on one team's squad for one season, enforced at the squad write rather than here.
     max_kader_size: int = Field(gt=0, le=KADER_SIZE_MAX)
@@ -574,10 +574,15 @@ FLLandingSaison = Annotated[FLLandingBeforeStart | FLLandingRunning | FLLandingD
 
 
 class FLBewerbungWindow(BaseReadModel):
-    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day."""
+    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day.
+
+    Beside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.
+    """
 
     saison_id: str
     end: CustomDateString
+    starts_at: datetime
+    registrierung_ends_on: CustomDateString | None
 
 
 class FLLandingResponse(BaseReadModel):
