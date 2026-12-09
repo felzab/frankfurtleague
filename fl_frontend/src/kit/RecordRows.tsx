@@ -5,7 +5,7 @@ import { useContext, useId, useState } from "react";
 import { Button } from "./Button";
 import { smallCaps, stacked } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
-import { messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
+import { fieldLabel, fieldRoot, messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
 import { FormClosed } from "./formClosed";
 import { useFieldFaults } from "./HeldForm";
 import { tv } from "./tv";
@@ -18,15 +18,15 @@ type RowControl<Row extends EditorRow> = {
   row: Row;
   /** The box's name, the list's, the row's index and the field, `scorers.2.minute`, by which a kit field takes its refusal. */
   name: string;
-  /** The cell's label, which names the control to a screen reader alone (`labelHidden`). */
+  /** The cell's label, which stands over its control in every row. */
   label: Copy;
   /** Sets fields of this row, several where one choice empties another, as a goal's side empties its player. */
   change: (patch: Partial<Row>) => void;
 };
 
 /**
- * One cell of every row, its control a kit field with its label hidden and no description, so the line under a field
- * is its refusal's alone.
+ * One cell of every row, its control a kit field showing its label and no description, so the line under a field is
+ * its refusal's alone; `beside` is a toggle, which names itself, and `below` may hide a label its answers say.
  */
 type RowCell<Row extends EditorRow> = {
   field: keyof Row & string;
@@ -87,6 +87,20 @@ const recordRows = tv({
 
 type Slots = ReturnType<typeof recordRows>;
 
+/** A label's room, unseen, over a control no label stands over, so it stands level with the labelled controls beside it. */
+function UnderLabelRoom({ children }: { children: ReactNode }) {
+  return (
+    <div className={fieldRoot()}>
+      <span
+        aria-hidden
+        className={fieldLabel({ class: "invisible" })}>
+        &nbsp;
+      </span>
+      {children}
+    </div>
+  );
+}
+
 /** The keys of the rows as they stand, and the next key to give. */
 type Keys = { keys: readonly number[]; next: number };
 
@@ -126,7 +140,11 @@ function RecordRow<Row extends EditorRow>({
       <div className={slots.figure()}>{control(cells.figure)}</div>
       <div className={slots.second()}>
         <div className={slots.main()}>{control(cells.main)}</div>
-        {cells.beside !== undefined && <div className={slots.beside()}>{control(cells.beside)}</div>}
+        {cells.beside !== undefined && (
+          <div className={slots.beside()}>
+            <UnderLabelRoom>{control(cells.beside)}</UnderLabelRoom>
+          </div>
+        )}
         {cells.room !== undefined && (
           // The other list's box, drawn from the box's own recipes, unseen, unread and unreached: it holds the room the
           // box takes.
@@ -146,11 +164,13 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          <Button
-            icon="close"
-            label={removal.label}
-            onPress={removal.act}
-          />
+          <UnderLabelRoom>
+            <Button
+              icon="close"
+              label={removal.label}
+              onPress={removal.act}
+            />
+          </UnderLabelRoom>
         </div>
       )}
     </div>
