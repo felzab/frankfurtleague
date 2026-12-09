@@ -156,6 +156,8 @@ export const COPY = catalogue({
     ofTotal,
     /** The description of a free text others read, by mail, in the log or on a page, so it names nobody it may not concern. */
     noNames: "Ohne Namen, denn andere lesen den Text.",
+    /** Under a birth date or a seat's name: the youngest age the write takes for whoever it names. */
+    ageFloor: (age: number) => `Ab ${boundBy(formatNumber(age), "Jahren")}`,
 
     photo: PHOTO,
     photos: "Fotos",
@@ -559,6 +561,8 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noErgebnis: "Noch kein Ergebnis",
+    /** A party of a fixture the league has not yet asked about its date, the administration's line and a club's chip alike. */
+    notAsked: "Noch nicht angefragt",
     preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 
     answer: "Antwort",
