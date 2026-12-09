@@ -313,6 +313,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      /** The reminder's opening, ahead of the request's ask, which it repeats. */
+      noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
