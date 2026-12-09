@@ -194,7 +194,7 @@ function answerRow(
   // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row)) {
     const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
-    const line = requestOn === null || waitsOnASeat ? WORDS.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+    const line = requestOn === null || waitsOnASeat ? COPY.spielplan.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
