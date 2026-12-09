@@ -210,6 +210,9 @@ class FLOpenRegistrierung(BaseModel):
     # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
     nummer_double: bool
+    # Whether the registration names a pupil this squad holds live: by the person its address resolves to, or by name
+    # alone, since a pupil registering under another address would be admitted as a second person.
+    in_kader: bool
     # Empty on an unconfirmed row: its address is unproven, and resolving it would show the team
     # whoever stands behind an address anybody typed into the form.
     person: FLRegistrierungPerson | None

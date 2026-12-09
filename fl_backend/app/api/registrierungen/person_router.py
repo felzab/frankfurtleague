@@ -23,7 +23,7 @@ from app.api.outbox.schemas import FLRegistrierungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
     kader_rows_of,
-    nummern_rows,
+    live_kader_rows,
     persons_at,
     pull_open_registrierungen,
     pull_registrierung,
@@ -46,8 +46,10 @@ from app.api.registrierungen.services import (
     find_person_refusal,
     find_stufe_refusal,
     find_unconfirmed_refusal,
+    names_in_kader,
     nummern_in_kader,
     person_deviates,
+    person_name,
     registrierung_reference,
     stands_in_a_kader,
 )
@@ -112,8 +114,8 @@ async def get_open_registrierungen(
     """Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
 
     A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
-    `kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or
-    consent record is served for anybody.
+    `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
+    and no address, telephone number, birthdate or consent record is served for anybody.
     """
 
     # A snapshot rather than a transaction: this writes nothing, and one point in time keeps the
@@ -132,9 +134,10 @@ async def get_open_registrierungen(
     )
     by_address = {person["email"]: person for person in persons}
 
-    worn = nummern_in_kader(
-        await nummern_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
-    )
+    live = await live_kader_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
+    worn = nummern_in_kader(live)
+    members = {row["spieler_id"] for row in live}
+    namesakes = names_in_kader(live)
 
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
     # and each resolved person's row of the season for a stored Nachnominierung mark.
@@ -182,6 +185,7 @@ async def get_open_registrierungen(
                 "admissible": admissible,
                 "kader_full": find_full_kader_refusal(room=room, nominee=nominee) is not None,
                 "nummer_double": row.get("nummer") in worn,
+                "in_kader": (person is not None and person["_id"] in members) or person_name(row) in namesakes,
                 "person": None
                 if person is None
                 else {

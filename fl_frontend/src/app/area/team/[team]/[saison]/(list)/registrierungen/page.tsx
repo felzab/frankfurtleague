@@ -41,7 +41,11 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
 
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = personName(row);
-  const notes = [...(row.person === null ? [] : [WORDS.returning]), ...(row.nummer_double ? [COPY.kader.nummerDouble] : [])];
+  const notes = [
+    ...(row.person === null ? [] : [WORDS.returning]),
+    ...(row.in_kader ? [WORDS.inKader] : []),
+    ...(row.nummer_double ? [COPY.kader.nummerDouble] : []),
+  ];
   const line = notes.length === 0 ? undefined : COPY.shared.line(notes);
   const received = { record: formatDate(dayOf(row.submitted_at)) };
   return {

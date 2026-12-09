@@ -18,6 +18,7 @@ from app.api.registrierungen.services import (
 )
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
@@ -128,14 +129,27 @@ async def persons_at(
     )
 
 
-async def nummern_rows(
+async def live_kader_rows(
     *, saison_spieler_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
-    """The live squad's shirt numbers, a nominee's among them: the cap's filter leaves those out, and a nominee wears one too."""
+    """The live squad's persons, shirt numbers and names, a nominee's among them: the cap's filter leaves those out."""
 
     return await aggregate_many_from_db(
         collection=saison_spieler_collection,
-        pipeline=[{"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}}, {"$project": {"nummer": 1}}],
+        pipeline=[
+            {"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}},
+            {
+                "$lookup": {
+                    "from": Collection.SPIELER,
+                    "localField": "spieler_id",
+                    "foreignField": "_id",
+                    # An inclusion inside the join: the person row holds an address.
+                    "pipeline": [{"$project": {"_id": 0, "first_name": 1, "last_name": 1}}],
+                    "as": "person",
+                }
+            },
+            {"$project": {"spieler_id": 1, "nummer": 1, "person": 1}},
+        ],
         session=session,
         # The squad index's, without which the match walks every squad row of every kept season.
         collation=GERMAN_COLLATION,

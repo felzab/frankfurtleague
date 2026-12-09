@@ -990,6 +990,55 @@ class TestThePendingReadServesTheShirtNumbers:
         assert {row.first_name: (row.nummer, row.nummer_double) for row in listed} == {"Thessaly": ("17", False), "Doppelt": ("0", True)}
 
 
+class TestThePendingReadMarksAPupilTheKaderHolds:
+    async def test_by_name_under_any_address_or_by_the_person_the_address_resolves_to(self, mongo_replica_set_url: str):
+        """Under another address the admission writes a second person, so the team learns of the pupil it holds from the mark alone."""
+
+        mira, renamed, retired, elsewhere = ObjectId(), ObjectId(), ObjectId(), ObjectId()
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELER].insert_many(
+                [
+                    a_stored_person(mira, email="mira.okafor@beispielschule.example.org", first_name="Mira", last_name="Okafor"),
+                    # The registration's own address, stored under another first name.
+                    a_stored_person(renamed, first_name="Thessa"),
+                    a_stored_person(retired, email="rhea.lund@beispielschule.example.org", first_name="Rhea", last_name="Lund"),
+                    a_stored_person(elsewhere, email="ivo.brandt@beispielschule.example.org", first_name="Ivo", last_name="Brandt"),
+                ]
+            )
+            await database[Collection.SAISON_SPIELER].insert_many(
+                [
+                    documents.saison_spieler_document(mira, SAISON_ID, TEAM_OID),
+                    documents.saison_spieler_document(renamed, SAISON_ID, TEAM_OID),
+                    documents.saison_spieler_document(retired, SAISON_ID, TEAM_OID, inactive_since="2026-03-01"),
+                    documents.saison_spieler_document(elsewhere, SAISON_ID, OTHER_TEAM_OID),
+                ]
+            )
+            await seed(database, registrierung_document())
+            for first_name, last_name in (("MIRA", "okafor"), ("Rhea", "Lund"), ("Ivo", "Brandt"), ("Neele", "Sandvik")):
+                await seed(
+                    database,
+                    registrierung_document(
+                        confirmed=False,
+                        email=f"{first_name.lower()}.neu@beispielschule.example.org",
+                        first_name=first_name,
+                        last_name=last_name,
+                    ),
+                )
+
+            listed = (await read(database, client)).registrierungen
+
+        # Mira by name under a new address and unconfirmed; Thessaly by her address alone. A retired row and another
+        # club's squad mark nobody, and nor does a name the squad lacks.
+        assert {row.first_name: row.in_kader for row in listed} == {
+            "Thessaly": True,
+            "MIRA": True,
+            "Rhea": False,
+            "Ivo": False,
+            "Neele": False,
+        }
+
+
 class TestThePendingReadsCap:
     async def test_a_flood_of_unconfirmed_rows_hides_no_confirmed_one(self, mongo_replica_set_url: str):
         """Anybody holding the link types unconfirmed rows newer than every confirmed one, which newest first alone would cut."""
