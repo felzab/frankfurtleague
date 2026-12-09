@@ -450,9 +450,12 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it.\
+stores it. Both name the league's account to pay it to where the host sets one, read from the
+frontend's environment and never stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
-`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`.
+`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the account is
+`fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
+**See:** [`ops/spec.md`](ops/spec.md#15-the-environments).
 
 ### `saison_teams` · `saison_spieler`
 
