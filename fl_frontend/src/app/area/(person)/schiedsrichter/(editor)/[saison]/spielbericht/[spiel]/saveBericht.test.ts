@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
@@ -65,12 +66,13 @@ const writes = () => backend.sent.filter(({ method }) => method !== "GET");
 
 const sentPayload = () => writes()[0]?.body as FLSpielberichtPayload | undefined;
 
-// The harm: a report written onto another match than the one the form showed, which nobody would notice there.
+// The harm: a report written onto another match than the one the form showed, which nobody would notice there, or a
+// save saying only „Gespeichert“, which leaves the referee unsure the league has the report.
 describe("the report's save", () => {
-  it("reads and writes the match the form names, on the version it read", async () => {
+  it("reads and writes the match the form names, on the version it read, and says the league has it", async () => {
     const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { remarks: "Zehn Minuten zu spät" } });
 
-    expect(answer).toStrictEqual({ ok: true, value: 4 });
+    expect(answer).toStrictEqual({ ok: true, value: 4, note: AREA_COPY.schiedsrichter.spielbericht.withLeague });
     expect(backend.sent.map(({ method, path }) => [method, path])).toStrictEqual([
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
