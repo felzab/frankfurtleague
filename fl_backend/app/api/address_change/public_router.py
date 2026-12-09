@@ -224,7 +224,7 @@ async def post_address_change_answer(
                 now=germany_now,
                 session=session,
             )
-            return FLAddressChangeAnswerResponse(answer="declined", effective_from=None, effective=False)
+            return FLAddressChangeAnswerResponse(answer="declined", effective_from=None, effective=False, address=None)
 
         holdings = await read_the_holdings(
             str(record["address"]), records=collections.records, grants_collection=collections.grants_collection, session=session
@@ -252,7 +252,7 @@ async def post_address_change_answer(
                 now=germany_now,
                 session=session,
             )
-            return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=None, effective=True)
+            return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=None, effective=True, address=None)
 
         confirmed: Mapping[str, Any] = await patch_one_in_db(
             collection=collections.address_changes_collection,
@@ -282,7 +282,7 @@ async def post_address_change_answer(
                 session=session,
             )
 
-        return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=effective_from, effective=False)
+        return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=effective_from, effective=False, address=None)
 
     return await transact(db, answer_the_link)
 
@@ -313,7 +313,7 @@ async def _answer_for_the_address_on_file(
             now=germany_now,
             session=session,
         )
-        return FLAddressChangeAnswerResponse(answer="declined", effective_from=None, effective=False)
+        return FLAddressChangeAnswerResponse(answer="declined", effective_from=None, effective=False, address=str(record["address"]))
 
     if is_expired(record, now=germany_now):
         raise link_expired()
@@ -339,7 +339,7 @@ async def _answer_for_the_address_on_file(
         session=session,
     )
 
-    return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=None, effective=False)
+    return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=None, effective=False, address=None)
 
 
 @router.post(

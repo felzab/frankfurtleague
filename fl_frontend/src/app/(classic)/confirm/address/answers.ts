@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { action } from "@/core/action";
+import { endSessionsOfAddress } from "@/core/auth/accountSessions";
 import { requestOf } from "@/core/errors";
 import { addressChangePostAddressChangeAnswer, addressChangePostAddressChangeStop } from "@/core/generated/client/sdk";
 import { AddressChangePostAddressChangeAnswerBody } from "@/core/generated/zod/inputs";
@@ -48,6 +49,8 @@ export const answerAddressChange = action({
     }
 
     if (answered.effective) await carryTheAccount();
+    // The change may have been started from a session the address's holder no longer holds, such as an old phone's.
+    if (answered.address !== null) await endSessionsOfAddress(answered.address);
     await forgetMailedLink(ROUTES.addressChangeConfirmation.path());
     redirect(doneAt(side, answered.answer, answered.effective_from, way));
   },

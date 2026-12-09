@@ -161,13 +161,16 @@ class FLAddressChangeAnswerPayload(BasePayload):
 
 
 class FLAddressChangeAnswerResponse(BaseReadModel):
-    """The answer recorded, and no address of the change: the notices an effect owes are queued, never answered."""
+    """The answer recorded, and no new address: the notices an effect owes are queued, never answered."""
 
     answer: FLAddressChangeAnswer
     # Set where a change waiting after its confirmation now waits until then.
     effective_from: datetime | None
     # Set where the change took effect: its notice is owed in the Postausgang and its account's carry on the record.
     effective: bool
+    # The address on file where it declined the person's own change, whose sessions the frontend ends, since the change
+    # may have been started from a session its holder no longer holds; null on every other answer.
+    address: str | None
 
 
 class FLAddressChangeAdminOpen(BaseModel):

@@ -336,7 +336,8 @@ class TestTheAddressOnFileConfirmsFirst:
             minted = await start(database, client, released=False)
             confirmed, address = await answer(database, client, minted.stop_token), (await everything(database))["pupil"]["email"]
 
-        assert (confirmed.answer, confirmed.effective, confirmed.effective_from, address) == ("confirmed", False, None, EMAIL)
+        found = confirmed.answer, confirmed.effective, confirmed.effective_from, confirmed.address, address
+        assert found == ("confirmed", False, None, None, EMAIL)
 
     async def test_its_decline_ends_the_change_and_leaves_its_address_nowhere(self, mongo_replica_set_url: str):
         async with on_a_person(mongo_replica_set_url) as (database, client):
@@ -347,6 +348,8 @@ class TestTheAddressOnFileConfirmsFirst:
         assert (declined.answer, record["email"], record["ended"]["kind"], record["token_hashes"]) == ("declined", None, "declined", [])
         # `effective` true has the frontend carry the sign-in account to a mailbox nothing moved to.
         assert declined.effective is False
+        # The frontend ends every session of the account at the address on file, which a classmate's may be among.
+        assert declined.address == EMAIL
         assert (previous.state, previous.kind, previous.ended_on) == ("ended", "declined", TODAY)
         # Declined before it confirmed anything: the link names no day of a confirmation.
         assert (previous.way, previous.released_on) == ("account", None)
@@ -570,7 +573,8 @@ class TestTheConfirmation:
 
             record, held = await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
 
-        assert (answered.answer, answered.effective) == ("declined", False)
+        # No address: a stranger's mailbox the change named by mistake signs nobody out.
+        assert (answered.answer, answered.effective, answered.address) == ("declined", False, None)
         assert record["ended"]["kind"] == "declined"
         # Only the row of the link mail the league sent, which keeps its recipient until its retention ends.
         assert held == {NEW_EMAIL: ["outbox"]}
