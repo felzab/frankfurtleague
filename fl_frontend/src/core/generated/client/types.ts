@@ -3327,7 +3327,7 @@ export const FLSpielberichtOpenState = {
 } as const;
 
 /**
- * A report awaiting the administrator: not adopted, changed since its adoption, or written for other clubs.
+ * A report awaiting the administrator: not yet adopted or set aside, changed since, or written for other clubs.
  */
 export interface FLOverviewSpielberichtRow {
   kind: FLOverviewSpielberichtRowKind;
@@ -4520,6 +4520,19 @@ export interface FLSpielEditorAufstellungen {
   team2: FLAufstellungSummary | null;
 }
 
+/**
+ * One card: who was shown it, when, and its colour.
+ *
+ * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
+ */
+export interface FLSpielberichtCard {
+  colour: FLCardColour;
+  /** @pattern ^[0-9]{1,3}(\+[0-9]{1,2})?$ */
+  minute: string;
+  side: FLSpielSide;
+  spieler_id: string | null;
+}
+
 export type FLSpielberichtSonderereignis = (typeof FLSpielberichtSonderereignis)[keyof typeof FLSpielberichtSonderereignis];
 
 export const FLSpielberichtSonderereignis = {
@@ -4542,7 +4555,7 @@ export interface FLSpielberichtVorschlag {
 }
 
 /**
- * A pupil a goal names, by the names their record holds, both null where no record holds the pupil.
+ * A pupil a goal or a card names, by the names their record holds, both null where no record holds the pupil.
  */
 export interface FLSpielEditorSpieler {
   first_name: string | null;
@@ -4568,19 +4581,22 @@ export const FLSpielberichtState = {
   proposed: "proposed",
   adopted: "adopted",
   differing: "differing",
+  set_aside: "set_aside",
   cancelled: "cancelled",
   awarded: "awarded",
   sides_changed: "sides_changed",
 } as const;
 
 /**
- * The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.
+ * The fixture's report as the editor's Spielbericht section shows it: its goals, cards and remarks, and the result they propose.
  *
- * `version` is the report document's, which a save adopting the report sends back.
+ * `version` is the report document's, which a save adopting the report or setting it aside sends back.
  */
 export interface FLSpielEditorBericht {
+  cards: FLSpielberichtCard[];
   ergebnis_vorschlag: FLSpielberichtVorschlag;
   named: FLSpielEditorSpieler[];
+  remarks: string | null;
   scorers: FLSpielberichtScorer[];
   state: FLSpielberichtState;
   version: number;
@@ -4708,19 +4724,6 @@ export interface FLSpielPageResponse {
   /** @minimum 1 */
   spieltag_position: number;
   standings: FLSpielSideStandings;
-}
-
-/**
- * One card: who was shown it, when, and its colour.
- *
- * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
- */
-export interface FLSpielberichtCard {
-  colour: FLCardColour;
-  /** @pattern ^[0-9]{1,3}(\+[0-9]{1,2})?$ */
-  minute: string;
-  side: FLSpielSide;
-  spieler_id: string | null;
 }
 
 /**
@@ -5927,6 +5930,8 @@ export type SpieleGetSpieleSpielplanParams = {
 export type SpielePatchSpielParams = {
   /** The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted */
   adopts_bericht?: number | null;
+  /** The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs */
+  shows_bericht?: number | null;
   /** Report what this payload would move and destroy, and write nothing */
   dry_run?: boolean;
 };

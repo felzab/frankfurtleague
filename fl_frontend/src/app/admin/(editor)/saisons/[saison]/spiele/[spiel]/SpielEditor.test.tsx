@@ -56,6 +56,7 @@ const ADOPTION: Adoption = {
   version: 2,
   text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
   values: { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" },
+  differing: false,
 };
 
 const SONDEREREIGNISSE = [
@@ -64,12 +65,21 @@ const SONDEREREIGNISSE = [
   { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
 ];
 
-function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Parameters<typeof SpielEditor>[0]["closed"] }) {
+function Editor({
+  values = STORED,
+  adoption = ADOPTION,
+  closed,
+}: {
+  values?: SpielValues;
+  adoption?: Adoption;
+  closed?: Parameters<typeof SpielEditor>[0]["closed"];
+}) {
   return (
     <SpielEditor
       title={{ record: "Ahorn vs. Eiche" }}
       preview={ADOPTION.text}
       record={{ id: SPIEL_ID, version: 3, values }}
+      nummer={7}
       phase="gruppenphase"
       elfmeterschiessenInGruppenphase={false}
       begun
@@ -83,8 +93,15 @@ function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Pa
       schiedsrichter={[]}
       sonderereignisse={SONDEREREIGNISSE}
       rules={{}}
-      spielbericht={{ head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] }, rows: [] }}
-      adoption={ADOPTION}
+      spielbericht={{
+        head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] },
+        rows: [],
+        plural: COPY.shared.tore,
+        remarks: null,
+        sidesChanged: null,
+      }}
+      adoption={adoption}
+      showsBericht={adoption.version}
       answers={[]}
       aufstellungen={[]}
       photos={[]}
@@ -101,13 +118,36 @@ describe("a report whose proposal the fields already hold", () => {
   it("is offered for adoption, the press counting as one change whose save stamps the report", async () => {
     renderUnderNext(<Editor />, AT_ADDRESS);
 
+    // Turning down a proposal the result already holds would adopt it.
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.discard })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.adopt }));
 
     // The count keeps its no-break space, which the default normaliser would collapse.
     expect(screen.getByText(COPY.template.changesPending(1), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // No field of the match changed: the press is the whole save.
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: 2 }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: 2, showsBericht: 2 }));
+  });
+});
+
+// The harm: a result entered before the report arrived, the report proposing another, which no save could close, since
+// a save changing no field sends nothing: the Übersicht would list it for good.
+describe("a report whose proposal the stored result is not", () => {
+  it("is turned down by „Verwerfen“, the press counting as one change whose save sends the report's version alone", async () => {
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, tore1: "2" }}
+        adoption={{ ...ADOPTION, differing: true }}
+      />,
+      AT_ADDRESS,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.discard }));
+
+    expect(screen.getByText(COPY.template.changesPending(1), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    // Nothing adopted: the save sets the report aside against the result it leaves.
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
   });
 });
 
@@ -141,6 +181,8 @@ describe("the Sonderereignis select", () => {
     expect(document.querySelector<HTMLSelectElement>('select[name="sonderereignis"]')?.value).toBe("");
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // The save reads the empty entry as no event.
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "" }, adoptsBericht: null }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "" }, adoptsBericht: null, showsBericht: 2 }),
+    );
   });
 });

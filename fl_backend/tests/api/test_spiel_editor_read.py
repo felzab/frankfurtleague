@@ -1,4 +1,4 @@
-"""The match editor's confirmation rows, read by the state the party's pages judge, its line-ups, its pictures and whom they may not show."""
+"""The match editor's confirmation rows, judged as the party's pages judge them, its line-ups, report, pictures and whom they may not show."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -317,3 +317,37 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_re
         editor = await _editor_read(database, spiel["_id"], now=clock.now())
 
     assert editor.without_einwilligung == ["Ole Ohne", "Tarek Trainer", "Anna Körner"]
+
+
+async def test_the_spielbericht_serves_its_cards_by_pupil_and_its_remarks(mongo_replica_set_url: str):
+    """An administrator answering a school about a red card needs the card, its pupil and the referee's remarks."""
+
+    spiel = _spiel()
+    remarks = "Rot nach Tätlichkeit, die Partie lief danach ruhig."
+    bericht = documents.bericht_document(
+        scorers=[{"side": "team1", "spieler_id": LINA, "minute": "23", "eigentor": False}],
+        cards=[{"side": "team2", "spieler_id": MIA, "minute": "61", "colour": "rot"}],
+        remarks=remarks,
+        sides=documents.spielbericht_sides(spiel),
+    )
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SPIELER].insert_many(
+            [documents.spieler_document(LINA, "Lina", "Lang"), documents.spieler_document(MIA, "Mia", "Mit")]
+        )
+        await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel, bericht=bericht))
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert editor.spielbericht is not None
+    served = editor.spielbericht
+    # The card's pupil is named though no goal names her: a card naming nobody reads as an unknown player.
+    assert (
+        [(card.side, card.spieler_id, card.minute, card.colour) for card in served.cards],
+        served.remarks,
+        {person.spieler_id: (person.first_name, person.last_name) for person in served.named},
+    ) == ([("team2", MIA, "61", "rot")], remarks, {LINA: ("Lina", "Lang"), MIA: ("Mia", "Mit")})

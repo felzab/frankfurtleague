@@ -478,7 +478,17 @@ class TestASpielbestaetigungMintWhoseCommitAnswerIsLost:
 
 @pytest.mark.db
 class TestASpielSaveRefusedAtItsCommit:
-    async def test_takes_the_adoption_stamp_back_with_the_spiel(self, mongo_replica_set_url: str):
+    # The 3:1 saved differs from the report's 1:0, so a save showing the report and adopting nothing sets it aside.
+    @pytest.mark.parametrize(
+        ("adopts_bericht", "shows_bericht"),
+        [
+            pytest.param(spiel_saves.SEEDED_VERSION, None, id="adopted"),
+            pytest.param(None, spiel_saves.SEEDED_VERSION, id="set aside"),
+        ],
+    )
+    async def test_takes_the_adoption_stamp_back_with_the_spiel(
+        self, mongo_replica_set_url: str, adopts_bericht: int | None, shows_bericht: int | None
+    ):
         """Catches a stamp written off the save's session: every rule passes, so only the commit can refuse this save."""
 
         bracket, spielberichte = spiel_saves.a_bracket_with_spielberichte(quarter_final_at=spiel_saves.SEEDED_VERSION)
@@ -499,14 +509,15 @@ class TestASpielSaveRefusedAtItsCommit:
                         refusing,
                         spiel_saves.VIERTELFINALE,
                         spiel_data,
-                        adopts_bericht=spiel_saves.SEEDED_VERSION,
+                        adopts_bericht=adopts_bericht,
+                        shows_bericht=shows_bericht,
                     )
 
             commits, spiele, after = listener.answered, await spiel_saves.spiele_now(database), await spiel_saves.spielberichte_now(database)
 
         # The premise first: one commit, refused, and the fixture it carried not written.
         assert (commits, spiele[spiel_saves.VIERTELFINALE_NR]["ergebnis"]) == ([NO_SUCH_TRANSACTION], "1:3")
-        assert after[spiel_saves.VIERTELFINALE] == before[spiel_saves.VIERTELFINALE], "a save that never committed adopted the report"
+        assert after[spiel_saves.VIERTELFINALE] == before[spiel_saves.VIERTELFINALE], "a save that never committed decided on the report"
 
 
 @pytest.mark.db

@@ -112,9 +112,13 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 **Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
-written from it, only by an administrator in the match editor. A null `spieler_id` is a pupil erased
+written from it, only by an administrator in the match editor. Its `bericht.adopted` flag holds that
+an administrator's save decided on what the referee last wrote, and the referee's next write lowers
+it: the report reads adopted where the saved result is the proposal, and set aside where the save
+kept another, so it awaits nothing and leaves the Übersicht. A null `spieler_id` is a pupil erased
 since, or a card's player nobody could name.\
-**In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
+**In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`, its state
+`fl_backend/app/api/spielberichte/services.py :: bericht_state_of`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Aufstellung`

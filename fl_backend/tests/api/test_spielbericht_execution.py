@@ -684,12 +684,18 @@ class TestTheOverviewFindsEverySpielberichtAwaitingTheAdministrator:
 
 
 async def correct_the_feeder(
-    database: AsyncDatabase, client: AsyncMongoClient, team1: int, team2: int, *, adopts_bericht: int | None = None
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    team1: int,
+    team2: int,
+    *,
+    adopts_bericht: int | None = None,
+    shows_bericht: int | None = None,
 ) -> None:
     """The administrator's save of the round-of-16 result, whose winner the bracket resolves into the quarter-final's team 1."""
 
     payload = await payload_for(database, SPIEL, team1={**side(TEAM1), "tore": team1}, team2={**side(TEAM2), "tore": team2})
-    await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, confirming=[], now=NOW)
+    await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, shows_bericht=shows_bericht, confirming=[], now=NOW)
 
 
 async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -809,3 +815,35 @@ class TestTheAdoptionIsOneStoredAnswer:
             states = await saison_states(database)
 
         assert (document["version"] - read, document["bericht"]["scorers"][0]["spieler_id"], states) == (2, None, ["adopted"])
+
+
+class TestTheAdministratorSetsASpielberichtAside:
+    """A result saved unlike the report's proposal is the administrator's decision, closing the report as adopting it would."""
+
+    async def test_a_save_of_another_ergebnis_sets_the_spielbericht_aside_and_raises_its_version(self, mongo_replica_set_url: str):
+        """Lina's 1:0 reported, 2:0 saved: left differing, the report would await the administrator for good."""
+
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            await put(database, client, bericht())
+            [read] = await stored(database)
+            await database[Collection.SPIELE].update_one({"_id": VIERTELFINALE}, {"$set": {"spieltag_id": ObjectId()}})
+            await correct_the_feeder(database, client, 2, 0, shows_bericht=read["version"])
+            [document] = await stored(database)
+            states = await saison_states(database)
+
+        # Raised, as the adoption raises it: the referee's form shows the decision, so one read before it saves stale once.
+        assert (states, document["version"] - read["version"]) == (["set_aside"], 1)
+
+    async def test_an_ergebnis_saved_before_the_spielbericht_is_set_aside_by_a_save_changing_no_field(self, mongo_replica_set_url: str):
+        """„Verwerfen“ then „Speichern“ over a result standing first: the save writes no fixture, so the stamp alone closes the task."""
+
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELE].update_one({"_id": VIERTELFINALE}, {"$set": {"spieltag_id": ObjectId()}})
+            await correct_the_feeder(database, client, 2, 0)
+            await put(database, client, bericht())
+            [read] = await stored(database)
+            before = await saison_states(database)
+            await correct_the_feeder(database, client, 2, 0, shows_bericht=read["version"])
+            after = await saison_states(database)
+
+        assert (before, after) == (["differing"], ["set_aside"])

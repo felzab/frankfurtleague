@@ -25,6 +25,8 @@ import { SpielEditor } from "./SpielEditor";
 
 import type { Copy, Words } from "@/core/copy";
 import type {
+  FLSpielberichtCard,
+  FLSpielberichtScorer,
   FLSpielbestaetigungEditorRow,
   FLSpieleAdminSingleResponse,
   FLSpielEditorBericht,
@@ -38,7 +40,7 @@ import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import type { Adoption, Team } from "./SpielEditor";
+import type { Adoption, Spielbericht, Team } from "./SpielEditor";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
@@ -80,38 +82,55 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-function scorerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Words {
+function spielerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Words {
   const named = spielerId === null ? undefined : bericht.named.find((spieler) => spieler.spieler_id === spielerId);
   return named === undefined ? COPY.shared.anonymous : spielerName(named);
 }
 
-/** Read-only, since the report's referee writes them. */
+/** Read-only, since the report's referee writes them: its goals and cards by minute, each card's pupil named. */
 function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): TableRow[] {
   const words = SERVER_COPY.saison.spiel;
   const plaques = { team1: spiel.team1?.shorthand ?? null, team2: spiel.team2?.shorthand ?? null };
   const score = { team1: 0, team2: 0 };
-  // The sort is stable, so goals in the same minute keep the report's order.
-  return bericht.scorers
+  const rowOf = (id: string, entry: FLSpielberichtCard | FLSpielberichtScorer, cells: TableRow["cells"]) => {
+    const plaque = plaques[entry.side];
+    const row: TableRow = { id, name: spielerOf(bericht, entry.spieler_id), ...(plaque === null ? {} : { plaque: { record: plaque } }), cells };
+    return { minute: entry.minute, row };
+  };
+  // Each sort is stable, so entries in the same minute keep the report's order, its goals before its cards.
+  const goals = bericht.scorers
     .map((tor, index) => ({ tor, index }))
     .toSorted((one, other) => byMinute(one.tor.minute, other.tor.minute))
     .map(({ tor, index }) => {
       score[creditedSide(tor)] += 1;
-      const plaque = plaques[tor.side];
-      return {
-        id: String(index),
-        name: scorerOf(bericht, tor.spieler_id),
-        ...(plaque === null ? {} : { plaque: { record: plaque } }),
-        cells: {
-          event: tor.eigentor ? words.eigentor : COPY.spielplan.goal,
-          minute: { record: tor.minute },
-          score: COPY.spielplan.score(score, null),
-        },
-      };
+      const event = tor.eigentor ? words.eigentor : COPY.spielplan.goal;
+      return rowOf(`t${String(index)}`, tor, { event, minute: { record: tor.minute }, score: COPY.spielplan.score(score, null) });
     });
+  // A card moves no score, so its row leaves that cell empty.
+  const cards = bericht.cards.map((card, index) =>
+    rowOf(`k${String(index)}`, card, { event: words.card[card.colour], minute: { record: card.minute } }),
+  );
+  return [...goals, ...cards].toSorted((one, other) => byMinute(one.minute, other.minute)).map(({ row }) => row);
+}
+
+/** The report's section: none of its entries where it names other clubs than the sides, whose plaques they would take. */
+function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Spielbericht {
+  const shown = { head: SPIELBERICHT_HEAD, plural: SERVER_COPY.saison.spiel.toreAndCards };
+  if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null };
+  if (bericht.state === "sides_changed") {
+    return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed };
+  }
+  return {
+    ...shown,
+    rows: berichtRows(spiel, bericht),
+    remarks: bericht.remarks === null ? null : { record: bericht.remarks },
+    sidesChanged: null,
+  };
 }
 
 function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
   if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
+  const differing = bericht.state === "differing";
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
@@ -123,6 +142,7 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
           version: bericht.version,
           text: WORDS.fromSpielbericht(words.title),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
+          differing,
         };
   }
   if (tore1 === null || tore2 === null) return null;
@@ -138,6 +158,7 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     version: bericht.version,
     text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)),
     values,
+    differing,
   };
 }
 
@@ -306,6 +327,7 @@ export default async function SpielEditorPage({ params }: Props) {
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
+      nummer={saved.spiel_nr}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={begun}
@@ -343,8 +365,9 @@ export default async function SpielEditorPage({ params }: Props) {
       ]}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
-      spielbericht={{ head: SPIELBERICHT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
+      spielbericht={spielberichtOf(saved, view.spielbericht)}
       adoption={adoptionOf(saved, view.spielbericht)}
+      showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
       photos={view.photo_ids}

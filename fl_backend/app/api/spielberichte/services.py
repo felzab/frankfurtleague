@@ -109,22 +109,23 @@ def build_submitted_pipeline(*, saison_id: str, spiel_fields: Mapping[str, int])
     ]
 
 
+# The fixture's fields `bericht_state_of` reads.
+STATE_SPIEL_FIELDS: Final[Mapping[str, int]] = {
+    "team1.team_id": 1,
+    "team1.tore": 1,
+    "team2.team_id": 1,
+    "team2.tore": 1,
+    "ergebnis": 1,
+    "sonderereignis": 1,
+    "elfmeterschiessen": 1,
+}
+
+
 def build_state_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
     """A season's reports, each beside its fixture's result fields."""
 
     return [
-        *build_submitted_pipeline(
-            saison_id=saison_id,
-            spiel_fields={
-                "team1.team_id": 1,
-                "team1.tore": 1,
-                "team2.team_id": 1,
-                "team2.tore": 1,
-                "ergebnis": 1,
-                "sonderereignis": 1,
-                "elfmeterschiessen": 1,
-            },
-        ),
+        *build_submitted_pipeline(saison_id=saison_id, spiel_fields=STATE_SPIEL_FIELDS),
         {"$project": {"_id": 0, "spiel_id": 1, "bericht": 1, "spiel": 1}},
     ]
 
@@ -325,7 +326,7 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
 
 
-# The states awaiting the administrator: an adopted report awaits nothing, and one on a match that took no place awaits
+# The states awaiting the administrator: an adopted or set-aside report awaits nothing, and one on a match that took no place awaits
 # nothing anyone can do.
 type FLSpielberichtOpenState = Literal["proposed", "differing", "sides_changed"]
 
@@ -339,7 +340,7 @@ def is_open(state: FLSpielberichtState) -> TypeIs[FLSpielberichtOpenState]:
 
 
 def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any]) -> FLSpielberichtState:
-    """The state a report reads in, from the fixture and the adoption."""
+    """The state a report reads in, from the fixture and the administrator's decision on it."""
 
     if is_cancelled(sonderereignis=spiel_raw.get("sonderereignis")):
         return "cancelled"
@@ -356,7 +357,7 @@ def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any
         return "proposed"
 
     if not vorschlag_matches(bericht.ergebnis_vorschlag, spiel_raw):
-        return "differing"
+        return "set_aside" if bericht.adopted else "differing"
 
     # Awaiting only its adoption, which the match editor still offers: read as differing, a proposal the fields already
     # hold could never be adopted, and its cards would never be published.

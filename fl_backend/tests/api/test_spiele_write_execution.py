@@ -1241,20 +1241,20 @@ class TestOnlyALandedSaveStamps:
 
 class TestAStaleSeedIsNotAdopted:
     async def test_a_spielbericht_corrected_since_the_seed_stays_unstamped_and_the_save_lands(self, mongo_replica_set_url: str):
-        """The referee corrected the report after the editor read it, so the save carries a version the report has left."""
+        """The referee corrected the report after the editor read it, so the save carries a version the report has left for both stamps."""
 
         spiele, spielberichte = a_bracket_with_spielberichte(quarter_final_at=SEEDED_VERSION + 1)
 
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
             before = await with_spielberichte(database, spielberichte)
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
-            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION)
+            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
 
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)
 
         assert spiele_after[VIERTELFINALE_NR]["ergebnis"] == "3:1", "a stale seed cost the administrator the result they saved"
-        assert after[VIERTELFINALE] == before[VIERTELFINALE], "a report corrected since the seed was adopted unread"
+        assert after[VIERTELFINALE] == before[VIERTELFINALE], "a report corrected since the seed was decided on unread"
 
 
 class TestASpielberichtAboutOtherTeamsIsNotAdopted:
@@ -1268,7 +1268,7 @@ class TestASpielberichtAboutOtherTeamsIsNotAdopted:
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
             before = await with_spielberichte(database, [quarter_spielbericht, semi_spielbericht])
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
-            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION)
+            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
 
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)

@@ -48,6 +48,7 @@ export function AppointmentDialog({
       id: spiel,
       version,
       adoptsBericht: null,
+      showsBericht: null,
       changes: { date: posted(form, DATE), time: posted(form, TIME) },
     });
     // The note names the other fixtures the save moved, which the dialog's toast says as it closes.

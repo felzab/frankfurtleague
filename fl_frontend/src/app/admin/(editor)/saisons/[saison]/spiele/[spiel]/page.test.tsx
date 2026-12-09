@@ -2,6 +2,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { textOf } from "@/core/copy";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { FLSonderereignis } from "@/core/generated/client/types";
@@ -12,7 +13,7 @@ import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse } from "@/core/generated/client/types";
+import type { FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorBericht } from "@/core/generated/client/types";
 import type { ReactElement } from "react";
 import type { SpielEditor } from "./SpielEditor";
 
@@ -120,6 +121,73 @@ describe("the match editor's links to the line-ups", () => {
       { chip: undefined, line: COPY.aufstellung.counts(14, 11, 11) },
       { chip: undefined, line: undefined },
     ]);
+  });
+});
+
+describe("the match editor's report", () => {
+  const LINA = "64b000000000000000000021";
+  const MIA = "64b000000000000000000022";
+  const named = [
+    { spieler_id: LINA, first_name: "Lina", last_name: "Lang" },
+    { spieler_id: MIA, first_name: "Mia", last_name: "Mit" },
+  ];
+  const bericht = (state: FLSpielEditorBericht["state"]): FLSpielEditorBericht => ({
+    state,
+    version: 2,
+    ergebnis_vorschlag: { team1_tore: 1, team2_tore: 0, elfmeterschiessen: null, sonderereignis: null },
+    scorers: [{ side: "team1", spieler_id: LINA, minute: "23", eigentor: false }],
+    cards: [
+      { side: "team2", spieler_id: MIA, minute: "61", colour: "rot" },
+      { side: "team1", spieler_id: LINA, minute: "10", colour: "gelb" },
+    ],
+    remarks: "Rot nach Tätlichkeit.",
+    named,
+  });
+  const reportOver = async (state: FLSpielEditorBericht["state"]) => (await editorOver({ ...VIEW, spielbericht: bericht(state) })).props;
+
+  // The harm: an administrator answering a school about a red card finds neither the card, nor whom it was shown to,
+  // nor what the referee wrote.
+  it("draws the goals and the cards by minute, each by its pupil and club, and the remarks", async () => {
+    const { spielbericht } = await reportOver("proposed");
+
+    const words = SERVER_COPY.saison.spiel;
+    expect(spielbericht.rows.map(({ name, plaque, cells }) => [textOf(name), plaque, cells.event, cells.minute])).toStrictEqual([
+      ["Lina Lang", { record: "AHO" }, words.card.gelb, { record: "10" }],
+      ["Lina Lang", { record: "AHO" }, COPY.spielplan.goal, { record: "23" }],
+      ["Mia Mit", { record: "EIC" }, words.card.rot, { record: "61" }],
+    ]);
+    expect(spielbericht.remarks).toStrictEqual({ record: "Rot nach Tätlichkeit." });
+  });
+
+  // The harm: a report the knockout has since put other clubs beside lists the old club's pupils under the new sides'
+  // plaques, as if they had played for them.
+  it("draws none of the entries of a report naming other clubs, only that it does", async () => {
+    const { spielbericht, adoption } = await reportOver("sides_changed");
+
+    expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged, adoption]).toStrictEqual([
+      [],
+      null,
+      SERVER_COPY.overview.spielbericht.sides_changed,
+      null,
+    ]);
+  });
+
+  // The harm: a report the administrator set aside offered for „Übernehmen“, which a colleague presses and saves, so the
+  // referee's score replaces the one decided; or one differing offered no way to close it but changing the result.
+  it("offers „Übernehmen“ on an open report, „Verwerfen“ on a differing one alone, and neither once set aside", async () => {
+    // One read at a time: the backend's stand-in serves the view set last.
+    const offered = [];
+    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
+      offered.push((await reportOver(state)).adoption?.differing ?? null);
+    }
+
+    expect(offered).toStrictEqual([false, true, null, null]);
+  });
+
+  // The harm: a save that sends no report's version sets nothing aside, so a result unlike the report leaves its task
+  // open on the Übersicht for good.
+  it("hands the save the version of the report it shows, and none where none stands", async () => {
+    expect([(await reportOver("set_aside")).showsBericht, (await editorOver(VIEW)).props.showsBericht]).toStrictEqual([2, null]);
   });
 });
 
