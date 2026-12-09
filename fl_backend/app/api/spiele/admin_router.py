@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
+from app.api.spielberichte.crud import set_aside_a_differing_bericht
 from app.api.spiele.crud import (
     SpielSaveHandles,
     preview_spiel_save,
@@ -135,13 +136,19 @@ async def patch_spiel(
         int | None,
         Query(ge=0, description="The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted"),
     ] = None,
+    shows_bericht: Annotated[
+        int | None,
+        Query(ge=0, description="The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs"),
+    ] = None,
     dry_run: Annotated[bool, Query(description="Report what this payload would move and destroy, and write nothing")] = False,
 ) -> FLPatchSpielDataResponse:
     """Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
     A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
-    and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
-    fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
+    and refused where that stamp matches nothing. A save leaving a result unlike the Spielbericht's proposal sets the
+    report aside while it still stands at `shows_bericht`, so a correction sent since stays open. A save lifting a
+    call-off tells each party the call-off told, still the fixture's, at its address as it stands, that the match takes
+    place after all. Until a pass asks those parties
     afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
     what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
     again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
@@ -152,9 +159,19 @@ async def patch_spiel(
         return await preview_spiel_save(spiel_id=spiel_id, payload=spiel_data, collections=collections, now=germany_now, session=session)
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
-        return await save_spiel_in_session(
+        saved = await save_spiel_in_session(
             spiel_id=spiel_id, payload=spiel_data, collections=collections, adopts_bericht=adopts_bericht, now=germany_now, session=session
         )
+        # The administrator's save decides the report it disagrees with, so the report leaves the open work.
+        if shows_bericht is not None:
+            await set_aside_a_differing_bericht(
+                spiele_collection=collections.spiele_collection,
+                spielberichte_collection=collections.spielberichte_collection,
+                spiel_id=spiel_id,
+                version=shows_bericht,
+                session=session,
+            )
+        return saved
 
     # `transact` rather than a bare `start_transaction`: two saves in one season can
     # write-conflict on the same advanced fixture.

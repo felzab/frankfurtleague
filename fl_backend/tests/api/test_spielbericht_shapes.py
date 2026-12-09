@@ -281,13 +281,15 @@ def played(team1: int, team2: int, **fields: Any) -> dict[str, Any]:
 
 
 class TestTheAdoptedStateIsDerivedFromTwo:
-    """The adoption and the stored result; the 1:0 proposal of `bericht_document` throughout."""
+    """The administrator's decision and the stored result; the 1:0 proposal of `bericht_document` throughout."""
 
     def test_adopted_and_matching_reads_adopted(self):
         assert bericht_state_of(saved(adopted=True), played(1, 0)) == "adopted"
 
-    def test_the_sides_swapped_read_differing(self):
-        assert bericht_state_of(saved(adopted=True), played(0, 1)) == "differing"
+    def test_a_decision_over_another_result_reads_set_aside(self):
+        """Closed: read as differing, a report the administrator decided against would stay open for good."""
+
+        assert bericht_state_of(saved(adopted=True), played(0, 1)) == "set_aside"
 
     def test_an_ergebnis_matching_a_spielbericht_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
         """A typed result, or a report corrected since adopted, reads differing only where the goals differ, or it could never be adopted."""
@@ -304,7 +306,7 @@ class TestTheAdoptedStateIsDerivedFromTwo:
         bericht = saved(adopted=True, ergebnis_vorschlag=no_show, scorers=[])
 
         assert bericht_state_of(bericht, played(3, 0, sonderereignis="nichtantreten_team2")) == "adopted"
-        assert bericht_state_of(bericht, played(0, 3, sonderereignis="nichtantreten_team1")) == "differing"
+        assert bericht_state_of(bericht, played(0, 3, sonderereignis="nichtantreten_team1")) == "set_aside"
 
     def test_a_spiel_called_off_since_the_spielbericht_reads_cancelled(self):
         """Read-only and awaiting nobody: no write can adopt a report on a match that took no place."""
@@ -359,8 +361,8 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
         ("stored", "state"),
         [
             pytest.param({"team1": 4, "team2": 3}, "adopted", id="the-same-shoot-out"),
-            pytest.param({"team1": 3, "team2": 4}, "differing", id="the-other-winner"),
-            pytest.param(None, "differing", id="saved-without-one"),
+            pytest.param({"team1": 3, "team2": 4}, "set_aside", id="the-other-winner"),
+            pytest.param(None, "set_aside", id="saved-without-one"),
         ],
     )
     def test_a_level_knockout_matches_on_its_elfmeterschiessen(self, stored: dict[str, int] | None, state: str):
@@ -371,7 +373,7 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
     def test_a_level_knockout_proposing_none_differs_from_one_saved_with_one(self):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen={"team1": 4, "team2": 3})
 
-        assert bericht_state_of(level(1, 1, None), spiel) == "differing"
+        assert bericht_state_of(level(1, 1, None), spiel) == "set_aside"
 
 
 class TestAGruppeUnentschiedenFollowsItsSaison:

@@ -8,12 +8,15 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.spielberichte.schemas import (
+    FLSpielberichtBericht,
     FLSpielberichtBerichtPayload,
     FLSpielberichtSpieler,
 )
 from app.api.spielberichte.services import (
     SPIEL_FIELDS,
+    STATE_SPIEL_FIELDS,
     BerichtContext,
+    bericht_state_of,
     bericht_unchanged,
     build_bericht_kader_pipeline,
     build_saison_spielbericht_texts_filter,
@@ -234,7 +237,7 @@ async def stamp_the_adoption(
     # The fixture save's own, so a save that does not commit takes its stamp back with it.
     session: AsyncClientSession,
 ) -> bool:
-    """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did."""
+    """Stamp the administrator's decision on the report while its document still stands at `version`, answering whether it did."""
 
     # A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
     # raises `version`, so the referee's form read before it saves stale once.
@@ -246,6 +249,37 @@ async def stamp_the_adoption(
     )
 
     return stamped.modified_count > 0
+
+
+async def set_aside_a_differing_bericht(
+    *,
+    spiele_collection: AsyncCollection,
+    spielberichte_collection: AsyncCollection,
+    spiel_id: CustomObjectId,
+    # The report document's `version` the editor showed: a correction sent since stays open, since nobody decided on it.
+    version: int,
+    # The fixture save's own, after its write: the stamp and the result commit together or not at all.
+    session: AsyncClientSession,
+) -> None:
+    """Set the fixture's report aside where the result the save leaves differs from its proposal, while it stands at `version`."""
+
+    document = await spielberichte_collection.find_one({"spiel_id": spiel_id}, {"bericht": 1}, session=session)
+    if document is None:
+        return
+
+    spiel_raw = await pull_one_from_db(
+        collection=spiele_collection, db_filter={"_id": spiel_id}, projection=STATE_SPIEL_FIELDS, session=session
+    )
+    if bericht_state_of(FLSpielberichtBericht.model_validate(document["bericht"]), spiel_raw) != "differing":
+        return
+
+    await stamp_the_adoption(
+        spielberichte_collection=spielberichte_collection,
+        spiel_id=spiel_id,
+        version=version,
+        sides=sides_of(spiel_raw),
+        session=session,
+    )
 
 
 async def empty_pupil_entries_in_session(

@@ -39,7 +39,8 @@ type FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1"
 # Derived on every read from the report and the fixture, and stored nowhere. `cancelled` is a report on a fixture called
 # off or struck out since it was sent: the match took no place, so nothing awaits the administrator. `awarded` is one on
 # a match the league declared lost for a side: its result is the season's forfeit, so the report's counts for nothing.
-type FLSpielberichtState = Literal["proposed", "adopted", "differing", "cancelled", "awarded", "sides_changed"]
+# `set_aside` is one whose proposal an administrator's save turned down for another result, so it awaits nothing.
+type FLSpielberichtState = Literal["proposed", "adopted", "differing", "set_aside", "cancelled", "awarded", "sides_changed"]
 
 
 class FLSpielberichtVorschlag(BaseModel):
@@ -105,8 +106,8 @@ class FLSpielberichtBericht(BaseModel):
     remarks: CustomNonEmptyString | None
     sides: FLSpielberichtSides
     submitted_at: datetime
-    # Whether the administrator's save took this content over; the referee's every write clears it in the same update,
-    # and a job writing the document leaves it alone.
+    # Whether the administrator's save decided on this content, adopting it or, over another result, setting it aside;
+    # the referee's every write clears it in the same update, and a job writing the document leaves it alone.
     adopted: bool
 
 

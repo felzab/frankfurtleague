@@ -139,7 +139,7 @@ class FLOverviewVorschlagRow(BaseModel):
 
 
 class FLOverviewSpielberichtRow(BaseModel):
-    """A report awaiting the administrator: not adopted, changed since its adoption, or written for other clubs."""
+    """A report awaiting the administrator: not yet adopted or set aside, changed since, or written for other clubs."""
 
     kind: Literal["spielbericht_open"]
     spiel: FLSpielJoinedAdmin
