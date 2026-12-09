@@ -372,6 +372,8 @@ class FLBewerbungLinkData(BaseReadModel):
 
     kind: Literal["bewerbung_confirmation", "bewerbung_reminder"]
     saison_id: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     # The day the links stop working, which the reminder repeats rather than moves.
     deadline: CustomDateString
@@ -419,6 +421,8 @@ class FLKontaktLinkData(BaseReadModel):
     saison_id: str
     # The team's name in that season, which is the school the reader is asked about.
     schule: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     deadline: CustomDateString
 

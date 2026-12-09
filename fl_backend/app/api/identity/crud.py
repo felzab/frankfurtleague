@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.account.services import name_of, withdrawn_by_hand
+from app.api.account.services import withdrawn_by_hand
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.crud import (
     build_erasure_address_change_pipeline,
@@ -70,7 +70,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, is_given
-from app.shared.folding import sign_in_identifier
+from app.shared.folding import name_of, sign_in_identifier
 from app.shared.schemas.literals import FLSaisonStatus
 
 Rows = list[Mapping[str, Any]]

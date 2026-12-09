@@ -82,27 +82,27 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
   };
 }
 
-/** The confirmation page's own opening, naming the season and every seat the reader holds in the application. */
-const openingOf = (saison: string, seats: FLBewerbungLinkData["seats"]) =>
-  SERVER_COPY.kontaktConfirmation.opening.named(saison, COPY.team.seatsHeld(seats));
+/** The confirmation page's own opening, naming the season, the reader and every seat they hold in the application. */
+const openingOf = ({ saison_id, seats, name }: FLBewerbungLinkData) =>
+  SERVER_COPY.kontaktConfirmation.opening.named(saison_id, COPY.team.seatsHeld(seats), { record: name });
 
 /** What one person is asked to confirm: every seat they hold, answered through the one link. */
-export function buildBewerbungConfirmationEmail({ saison_id, seats, deadline }: FLBewerbungLinkData, { origin, token }: MailLink): Mail {
+export function buildBewerbungConfirmationEmail(data: FLBewerbungLinkData, { origin, token }: MailLink): Mail {
   return {
     audience: "firstContact",
-    subjectLine: WORDS.link.subject(saison_id),
+    subjectLine: WORDS.link.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(saison_id, seats), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(deadline)]],
+    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
 }
 
-export function buildBewerbungReminderEmail({ saison_id, seats, deadline }: FLBewerbungLinkData, { origin, token }: MailLink): Mail {
+export function buildBewerbungReminderEmail(data: FLBewerbungLinkData, { origin, token }: MailLink): Mail {
   return {
     audience: "firstContact",
-    subjectLine: WORDS.reminder.subject(saison_id),
+    subjectLine: WORDS.reminder.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(saison_id, seats), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(deadline)]],
+    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },

@@ -219,7 +219,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...LINKED,
         key: "default",
-        data: { kind: "bewerbung_confirmation", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON },
+        data: { kind: "bewerbung_confirmation", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON },
       },
     ],
   },
@@ -227,7 +227,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "bewerbungen",
     roles: ["kontakt"],
     cases: [
-      { ...LINKED, key: "default", data: { kind: "bewerbung_reminder", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON } },
+      {
+        ...LINKED,
+        key: "default",
+        data: { kind: "bewerbung_reminder", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON },
+      },
     ],
   },
   bewerbung_objection: {
@@ -280,7 +284,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...LINKED,
         key: "default",
-        data: { kind: "kontakt_confirmation", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON, schule: TEAM },
+        data: { kind: "kontakt_confirmation", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON, schule: TEAM },
       },
     ],
   },

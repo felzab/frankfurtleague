@@ -31,7 +31,7 @@ from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, Fie
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
-from app.shared.folding import normalise_phone, sign_in_identifier
+from app.shared.folding import name_of, normalise_phone, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
 from app.shared.schemas.bounds import (
@@ -241,7 +241,7 @@ KONTAKT_CHOICE_FIELDS: Final = ("einwilligung.scope", "einwilligung.media", "ein
 # rest of the document is what a base-tier read must not hold.
 EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "confirmed_on"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     # A declaration naming a seat, holding nobody's details; the view serves only the pair it resolves for this link's
     # own seat.
     "kontakte.trainer_is_also": 1,
@@ -415,7 +415,7 @@ def state_of(*, bewerbung_raw: Mapping[str, Any], seat: str, today: str) -> FLBe
 # An inclusion: the rest of the row is what a base-tier read must not hold. The club's season name is the page's `schule`.
 SAISON_EINWILLIGUNG_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     "kontakte.trainer_is_also": 1,
     "saison_id": 1,
     "name": 1,
@@ -528,11 +528,15 @@ def seat_view(
         # The answer's own resolution, so the page names exactly the seats a press will write and states the floor that
         # press will be judged by.
         seats = (seat,) if also is None else (seat, also)
+        person = person_of(kontakte, seat)
+        # The view refuses an open link on an emptied seat as an unknown token before it is composed.
+        assert person is not None
         return FLBewerbungEinwilligungViewValid(
             state=state,
             record=record,
             saison_id=saison_id,
             schule=schule,
+            name=name_of(person),
             seat=seat,
             also_seat=also,
             minimum_age=minimum_age_for(seats),
@@ -999,7 +1003,7 @@ def owed_link(
     return OwedMail(
         key=key,
         to=str(kontakte[seats[0]]["email"]),
-        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, seats=list(seats), deadline=deadline),
+        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, name=name_of(kontakte[seats[0]]), seats=list(seats), deadline=deadline),
         reference=bewerbung_reference(bewerbung_id, seats),
         link=bewerbung_link(seats, replaced=kind != "bewerbung_reminder"),
     )

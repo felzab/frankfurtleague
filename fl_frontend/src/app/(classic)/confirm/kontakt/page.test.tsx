@@ -67,6 +67,7 @@ describe("a closed row's link", () => {
       row: "saison_past",
       saison_id: "2027",
       schule: "Goethe-Gymnasium",
+      name: "Ada Ansprech",
       seat: "ansprechperson",
       also_seat: null,
     } as const;

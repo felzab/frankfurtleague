@@ -21,7 +21,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.folding import person_name_key, sign_in_identifier
+from app.shared.folding import name_of, person_name_key, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
@@ -456,6 +456,7 @@ def owed_kontakt_link(
                 kind="kontakt_confirmation",
                 saison_id=saison_id,
                 schule=str(row.get("name") or ""),
+                name=name_of(kontakte[seats[0]]),
                 seats=list(seats),
                 deadline=deadline,
             ),

@@ -10,7 +10,6 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
     end_the_photo_in_session,
-    name_of,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
@@ -89,6 +88,7 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
+from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
 

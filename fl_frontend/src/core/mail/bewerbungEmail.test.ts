@@ -12,6 +12,7 @@ const ORIGIN = "http://localhost:3000";
 const LINK: FLBewerbungLinkData = {
   kind: "bewerbung_confirmation",
   saison_id: "2627",
+  name: "Ada Ansprech",
   seats: ["trainer"],
   deadline: "2026-09-18",
 };

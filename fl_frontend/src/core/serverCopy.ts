@@ -1350,14 +1350,14 @@ export const SERVER_COPY = catalogue({
     ownEntry: "Dein Eintrag",
     opening: {
       /**
-       * A seat in an application, one text for all: it names no submitter, the form recording none, and no school, which
-       * anyone sending the form types, as the application's mails name none.
+       * A seat in an application, naming its holder so a forwarded link says whose seat it is: it names no submitter, the
+       * form recording none, and no school, which anyone sending the form types, as the application's mails name none.
        */
-      named: (saison: string, seats: Words) =>
-        `Du bist in der Bewerbung für die ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} genannt.`,
-      /** Seated by the league on a team's season, with no application. */
-      saisonRow: (team: Words, saison: string, seats: Words) =>
-        `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
+      named: (saison: string, seats: Words, holder: Words) =>
+        `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} nennt dich, ${textOf(holder)}, als ${textOf(seats)}.`,
+      /** Seated by the league on a team's season, with no application, naming the holder as `named` does. */
+      saisonRow: (team: Words, saison: string, seats: Words, holder: Words) =>
+        `Die Liga hat dich, ${textOf(holder)}, für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
