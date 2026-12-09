@@ -289,11 +289,15 @@ async def accept_bewerbung(
             kontakte=bewerbung_raw["kontakte"],
             session=session,
         )
+        saison_raw = await pull_one_from_db(
+            collection=saisons_collection, db_filter={"_id": row["saison_id"]}, projection=["start_date"], session=session
+        )
         await close_the_accepted_bewerbung(
             bewerbungen_collection=bewerbungen_collection,
             outbox_collection=outbox_collection,
             bewerbung_raw=bewerbung_raw,
             row=row,
+            saison_starts_on=str(saison_raw["start_date"]),
             version=acceptance_data.version,
             note=acceptance_data.note,
             today=today,

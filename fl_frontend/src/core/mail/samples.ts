@@ -44,6 +44,7 @@ const ADDRESS = COPY.shared.field.exampleAddress;
 const MASKED_ADDRESS = "n•••@e•••.com";
 
 const DEADLINE = "2030-03-08";
+const SAISON_START = "2030-04-06";
 const INSTANT = "2030-03-01T17:00:00Z";
 
 const MAILED: SampleHandout = { to: ADDRESS, token: null, secret: null };
@@ -258,6 +259,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
           note: NOTE,
           seats: ["ansprechperson"],
           saison_id: SAISON,
+          saison_starts_on: SAISON_START,
           shorthand: "[Kürzel]",
           team: TEAM,
           trikot_farbe: "blau",

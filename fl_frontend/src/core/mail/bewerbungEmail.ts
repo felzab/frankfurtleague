@@ -33,7 +33,7 @@ const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDa
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
 export function buildBewerbungZusageEmail(
-  { team, shorthand, saison_id, seats, gruppe, trikot_farbe, note }: FLBewerbungZusageData,
+  { team, shorthand, saison_id, saison_starts_on, seats, gruppe, trikot_farbe, note }: FLBewerbungZusageData,
   { origin }: MailOrigin,
 ): Mail {
   const farbe = TRIKOT_FARBEN.find((entry) => entry.value === trikot_farbe);
@@ -46,6 +46,7 @@ export function buildBewerbungZusageEmail(
     block: {
       title: COPY.shared.saisonName(saison_id),
       facts: [
+        { label: WORDS.zusage.kickOff, value: formatDateLong(dayOf(saison_starts_on)) },
         { label: COPY.team.shorthand, value: shorthand },
         { label: COPY.team.gruppe, value: gruppe },
         // A row either way, an absent colour being a fact too, and the hex beside the name, which alone leaves neighbours

@@ -387,6 +387,8 @@ class FLBewerbungZusageData(BaseReadModel):
     # The club's code, which a new school first holds through this acceptance.
     shorthand: str
     saison_id: str
+    # The season's first day, which the mail names as the kick-off.
+    saison_starts_on: CustomDateString
     seats: list[FLKontaktSeat] = Field(min_length=1)
     gruppe: FLGruppenNames
     # Null while no kit colour is assigned; the mail then says so rather than guessing one.

@@ -33,6 +33,7 @@ const ZUSAGE: FLBewerbungZusageData = {
   team: "Adler",
   shorthand: "ADX",
   saison_id: "2627",
+  saison_starts_on: "2026-09-05",
   seats: ["trainer"],
   gruppe: "A",
   trikot_farbe: "blau",
