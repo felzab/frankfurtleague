@@ -68,7 +68,10 @@ export type TableRow = {
   words?: string;
   /** A club's plaque before its name, or before a name of the club's own, such as a scorer's. */
   plaque?: Plaque;
-  /** A 32-px picture leading the row, centred over its name and its line; a press in it lifts itself over the row's link. */
+  /**
+   * A 32-px picture leading the row, centred over its name and its line on a stacked row and beside its name in a table's;
+   * a press in it lifts itself over the row's link.
+   */
   picture?: ReactElement;
   /** The role a player's row holds in its squad, the boxed letter directly after the name and before any chip. */
   mark?: RolleMarkProps;
@@ -158,6 +161,9 @@ const table = tv({
     // Its one track may shrink to nothing, which leaves the words out of the column's least width.
     line: "grid grid-cols-[minmax(0,max-content)] text-xs text-fg-muted",
     state: "px-3",
+    // In the name's line on a table's row, which Safari before 27 takes as no containing block (WebKit bug 240961), and
+    // against a stacked row, a grid in every engine, so it stands centred over the name and its line there.
+    picture: "flex items-center",
     chips: nameWithChips().chips(),
     lineChips: "",
     // The acts' last cell, as narrow as its buttons, as the chevrons' is, and the acts in it, on one line.
@@ -247,6 +253,7 @@ const table = tv({
         // A stacked row's chips stand on its name's line.
         state: "@max-2xl:hidden",
         line: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-2 @max-2xl:px-3 @max-2xl:pt-0.5",
+        picture: "@max-2xl:absolute @max-2xl:inset-y-0",
         lineWords: "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal",
         refusal: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-3 @max-2xl:px-3 @max-2xl:pt-0.5",
         cell: "@max-2xl:row-start-1",
@@ -265,6 +272,7 @@ const table = tv({
         name: "@max-[62rem]:contents",
         state: "@max-[62rem]:hidden",
         line: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-2 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
+        picture: "@max-[62rem]:absolute @max-[62rem]:inset-y-0",
         lineWords: "@max-[62rem]:wrap-anywhere @max-[62rem]:whitespace-normal",
         refusal: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-3 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
         cell: "@max-[62rem]:row-start-1",
@@ -556,8 +564,8 @@ function NameCell({
       <span className={nameLine({ shape, stacks, address })}>
         {picture !== undefined && (
           <span className="w-8 shrink-0">
-            {/* As tall as the row, and by no transform, whose stacking context would hold the press under the row's link. */}
-            <span className="absolute inset-y-0 flex items-center">{picture}</span>
+            {/* Centred by no transform, whose stacking context would hold the press under the row's link. */}
+            <span className={s.picture()}>{picture}</span>
           </span>
         )}
         {plaque !== undefined && (
