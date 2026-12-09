@@ -29,7 +29,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.registrierungConfirmation;
 
-/** A pupil the league already holds meets the same question as a new one. */
+/** The note's own id, read with the act's name by a screen reader. */
+const REPLACES_ID = "replaces-earlier";
+
+/** A pupil the league already holds meets the same question as a new one, told beside the act that it replaces their earlier answer. */
 export default function RegistrierungConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
@@ -54,6 +57,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     acts: { primary: COPY.page.registrierungConfirmation },
     // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
     carry: { token, "text_versions.scope": SPIELER_TEXT_VERSIONS.scope, "text_versions.media": SPIELER_TEXT_VERSIONS.media },
+    ...(view.returning ? { note: <p id={REPLACES_ID}>{WORDS.replacesEarlier}</p>, describedBy: REPLACES_ID } : {}),
     children: (
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
