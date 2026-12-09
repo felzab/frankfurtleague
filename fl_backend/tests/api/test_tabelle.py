@@ -767,7 +767,8 @@ class TestAnAustrittIsWeighedAgainstTheDayItsGruppeWasDecided:
 async def test_the_tabelle_read_serves_how_the_saison_scores_and_breaks_a_tie(mongo_replica_set_url: str):
     """The key under each group names the points and the tiebreak, which differ by season: a constant there would misstate one."""
 
-    scoring = {"win_points": 3, "draw_points": 1, "loss_points": 0, "elfmeterschiessen_win_points": 2, "tiebreak_order": "direkter_vergleich"}
+    # Each figure apart from the default rules', so a read serving those passes no part of it.
+    scoring = {"win_points": 4, "draw_points": 2, "loss_points": 1, "elfmeterschiessen_win_points": 3, "tiebreak_order": "direkter_vergleich"}
 
     async with a_clean_database(mongo_replica_set_url, worker_database("fl_tabelle_read_test")) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active", rules=rules_document(**scoring)))
