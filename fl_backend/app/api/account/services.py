@@ -51,6 +51,7 @@ from app.shared.einwilligung_evidence import (
     evidence_state_of,
     is_given,
 )
+from app.shared.folding import name_of
 from app.shared.schemas.einwilligung import (
     WITHHELD_BY_A_PERSON,
     WITHHELD_ON_A_SEAT,
@@ -134,12 +135,6 @@ def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["
     """The ended choices as a notice names them, `scope` as the record means it: WhatsApp on a seat, the name on every other."""
 
     return [scope if choice == "scope" else choice for choice in moved]
-
-
-def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "last_name")) -> str:
-    """A person as their record names them, its name fields joined."""
-
-    return " ".join(str(person.get(field) or "").strip() for field in fields).strip()
 
 
 async def tell_the_holders_of_the_withdrawal_in_session(
