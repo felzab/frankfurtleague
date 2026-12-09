@@ -80,4 +80,18 @@ describe("the K.-o.-Baum", () => {
     expect(screen.getByRole("region", { name: COPY.shared.kOBaum })).toBeTruthy();
     expect(rowsOf()).toStrictEqual(rows);
   });
+
+  // The harm: a round of 16 squeezed into a phone's width, its eight cards printing names and figures over each other.
+  // jsdom lays nothing out, so the case reads the classes that hold the width: the round at least eight cards wide, so
+  // the tree scrolls sideways, and each card the narrow card's width.
+  it("keeps an eight-match round's cards at their width, the tree scrolling sideways", () => {
+    render(<BracketTree rounds={bracket(4)} />);
+
+    const round = screen.getByRole("list", { name: phase.achtelfinale });
+    expect(round.parentElement?.classList.contains("min-w-[calc(8*var(--bracket-column))]")).toBe(true);
+    const cards = within(round)
+      .getAllByRole("listitem")
+      .map((item) => item.firstElementChild?.classList.contains("w-bracket-narrow"));
+    expect(cards).toStrictEqual(Array.from({ length: 8 }, () => true));
+  });
 });
