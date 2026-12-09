@@ -75,10 +75,12 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
 }
 
 function bewerbungFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
-  const { bewerbung, name } = read;
+  const { bewerbung, name, lapses_on: lapsesOn } = read;
   return [
     { label: FACTS.school, value: { record: bewerbung.schule?.full_name ?? name } },
     { label: COPY.shared.facts.received, value: { record: formatDate(dayOf(bewerbung.submitted_at)) } },
+    // A waiting seat's own day ends the whole application, whatever later day a re-send gives another seat.
+    ...(lapsesOn === null ? [] : [{ label: WORDS.validUntil, value: { record: formatDate(dayOf(lapsesOn)) } }]),
     figure(COPY.team.stufengroesse, bewerbung.stufengroesse),
     figure(COPY.team.expectedKader, bewerbung.kader.expected_size),
     figure(COPY.team.goodSpieler, bewerbung.kader.good_spieler),

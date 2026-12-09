@@ -895,6 +895,24 @@ def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     return {"saison_id": saison_id, "status": "submitted", "$or": [*passed, *erased]}
 
 
+def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
+    """The last day `build_deletion_filter` leaves an undecided application standing, or `None` where it waits on no seat."""
+
+    if _is_decided(status):
+        return None
+
+    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
+    waiting = [
+        day
+        for seat in KONTAKT_SEATS
+        if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str) and not seat_is_confirmed(person_of(kontakte, seat))
+    ]
+    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
+    erased = [max(days)] if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else []
+
+    return min([*waiting, *erased], default=None)
+
+
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
     """A season row's seats whose link's day is strictly past with no confirmation, a seat a Widerspruch emptied among them."""
 

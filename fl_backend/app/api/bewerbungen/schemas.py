@@ -287,6 +287,9 @@ class FLBewerbungSingleResponse(BaseReadModel):
     # accepted.
     shorthand: str | None
     seats_confirmed: int
+    # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
+    # is decided or waits on no seat.
+    lapses_on: CustomDateString | None
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     saison: FLBewerbungEntryOffer
