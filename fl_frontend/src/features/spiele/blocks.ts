@@ -248,20 +248,20 @@ function standingOf(spiel: FLSpielJoined, team: FLSpielTeamFieldJoined | null, s
 }
 
 /**
- * The match's head, as its pop-up and its page show it: the matchday over the pairing and its score, each club linked to
- * its page with where it stands under it, and the side that did not turn up struck.
+ * The match's head, as its pop-up and its page show it: the matchday and the match's number over the pairing and its
+ * score, each club linked to its page with where it stands under it, and the side that did not turn up struck.
  */
 export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSpielSideStandings): SpielHeadProps {
   const { team1, team2 } = sidesOf(spiel);
   const { absent } = befellOf(spiel);
-  const eyebrow = spieltagOf(spiel, spieltag);
+  const round = spieltagOf(spiel, spieltag);
   const side = (shown: SpielSide, team: FLSpielTeamFieldJoined | null, standing: FLSpielSideStanding | null) => ({
     ...shown,
     ...(team === null ? {} : { href: ROUTES.team.path(spiel.saison_id, team.team_id) }),
-    ...(team === null ? {} : { standing: standingOf(spiel, team, standing, eyebrow) }),
+    ...(team === null ? {} : { standing: standingOf(spiel, team, standing, round) }),
   });
   return {
-    eyebrow,
+    eyebrow: COPY.shared.line([round, COPY.spielplan.nummerName(spiel.spiel_nr)]),
     team1: side(team1, spiel.team1, standings.team1),
     team2: side(team2, spiel.team2, standings.team2),
     ...ergebnisOf(spiel),

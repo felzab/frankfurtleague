@@ -13,6 +13,7 @@ const ROUND_NAMES = [phase.achtelfinale, phase.viertelfinale, phase.halbfinale, 
 
 const spiel = (id: string): BracketSpiel => ({
   id,
+  nummer: 1,
   href: `/saisons/2027/spiele/${id}`,
   when: COPY.spielplan.when(null, null),
   team1: { name: { record: `Heim ${id}` }, plaque: { quelle: COPY.spielplan.quelle.gruppeShort("A", 1) } },
@@ -93,5 +94,20 @@ describe("the K.-o.-Baum", () => {
       .getAllByRole("listitem")
       .map((item) => item.firstElementChild?.classList.contains("w-bracket-narrow"));
     expect(cards).toStrictEqual(Array.from({ length: 8 }, () => true));
+  });
+
+  // The harm: a final won on penalties reading on a phone as a win in play, since its figures add the shoot-out's goals.
+  it("shows „n. E.“ on the narrow card after a shoot-out, not only to a screen reader", () => {
+    const finale = { ...spiel("finale"), result: { tore: { team1: 2, team2: 2 }, elfmeterschiessen: { team1: 2, team2: 4 } } };
+    render(<BracketTree rounds={[{ id: "finale", label: phase.finale, spiele: [finale] }]} />);
+
+    // The mark stands as a text node beside the number, so each match is the element holding it.
+    const marks = screen.getAllByText((_, element) =>
+      [...(element?.childNodes ?? [])].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent === COPY.shared.afterElfmeterschiessen,
+      ),
+    );
+    const hidden = marks.map((mark) => mark.closest('[class~="@max-2xl:sr-only"]') !== null);
+    expect(hidden).toStrictEqual([false]);
   });
 });

@@ -550,6 +550,8 @@ export const COPY = catalogue({
       /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
       nummer: "Spielnummer",
     },
+    /** A match by its `spiel_nr`, as a bracket side names it: on its card in the tree and over its head. */
+    nummerName: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
     spielbericht: "Spielbericht",
