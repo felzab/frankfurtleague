@@ -4,7 +4,7 @@ import { dayOf } from "@/core/format";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { seatRow } from "@/features/teams/seatRow";
 import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/team";
-import { CONFIRMED_CHIP, ERASED_CHIP, EXPIRED_CHIP, OBJECTED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { CONFIRMED_CHIP, EXPIRED_CHIP, OBJECTED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 
 import type { Copy } from "@/core/copy";
 import type {
@@ -31,18 +31,17 @@ export type SeatTarget = {
   trainerAlso: FLTrainerAlso | null;
 };
 
-/** Where a seat stands: its chip and the day under its name, `chip` none for a seat nobody ever held. */
+/** Where a seat stands: its chip and the day under its name, `chip` none for an empty seat nobody objected to. */
 function standingOf(
   person: FLKontaktpersonAdmin | null,
   link: FLSaisonTeamConfirmationView | null,
-  entered: boolean,
 ): { chip: ChipProps | null; day: Copy | null; asks: boolean } {
   if (person === null) {
     if (link?.declined_at != null) {
       return { chip: OBJECTED_CHIP, day: COPY.shared.onDay(dayOf(link.declined_at)), asks: false };
     }
-    // A row whose block stands holds an empty seat only by its person's erasure; a row with no block never held one.
-    return { chip: entered ? ERASED_CHIP : null, day: null, asks: false };
+    // An erasure stores the same nulls as a seat never held, so the row cannot say which emptied it.
+    return { chip: null, day: null, asks: false };
   }
   const confirmed = person.einwilligung.confirmed_at;
   if (confirmed !== null) return { chip: CONFIRMED_CHIP, day: COPY.shared.onDay(dayOf(confirmed)), asks: false };
@@ -71,7 +70,7 @@ export function seatsOf({
     const person = kontakte?.[seat] ?? null;
     const link = confirmations?.[seat] ?? null;
     const seats: FLKontaktSeat[] = seat === "trainer" && covered !== null ? [seat, covered] : [seat];
-    const { chip, day, asks } = standingOf(person, link, kontakte != null);
+    const { chip, day, asks } = standingOf(person, link);
     const delivery = deliveryChip(link?.delivery ?? null);
     return {
       id: seat,
