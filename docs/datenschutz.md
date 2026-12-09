@@ -59,9 +59,9 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
   only consents on its block are the optional WhatsApp scope and the media answer
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
-- **The minimum age is 16 for every seat, squad place and referee, and 18 for the Ansprechperson and
-  the Stellvertretung**, the two seats that commit the school. That 18 is contractual capacity
-  rather than a consent. A grant to the administration judges no age and stores no birthdate.
+- **The minimum age is 16 for every seat, squad place and referee.** Whether a person may sign a
+  team's contract is contractual capacity, which the league checks at the signing and this site does
+  not judge. A grant to the administration judges no age and stores no birthdate.
 - **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
   name's, the media and the WhatsApp consent are each given alone from 16.
 - **Two consents cover what the league publishes of a person, the name's and the media one**, each

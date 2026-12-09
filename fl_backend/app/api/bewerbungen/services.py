@@ -37,7 +37,6 @@ from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_patte
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
-    SIGNATORY_MIN_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
@@ -170,20 +169,6 @@ def compose_einwilligung(*, today: str) -> dict[str, Any]:
         "confirmed_at": None,
         "media": False,
     }
-
-
-# Every seat, so a fourth one is a `KeyError` at the confirmation rather than a silent sixteen.
-SEAT_MIN_AGE_YEARS: Mapping[str, int] = {
-    "trainer": BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
-    "ansprechperson": SIGNATORY_MIN_AGE_YEARS,
-    "stellvertretung": SIGNATORY_MIN_AGE_YEARS,
-}
-
-
-def minimum_age_for(seats: Sequence[str]) -> int:
-    """The floor the person clears, the highest any seat they hold asks for, so a Trainer in a second seat never passes at sixteen."""
-
-    return max(SEAT_MIN_AGE_YEARS[seat] for seat in seats)
 
 
 def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, Any]:
@@ -525,9 +510,6 @@ def seat_view(
     """What a link shows in a state both records serve, with the fields its page reads in that state and no others."""
 
     if state == "valid":
-        # The answer's own resolution, so the page names exactly the seats a press will write and states the floor that
-        # press will be judged by.
-        seats = (seat,) if also is None else (seat, also)
         person = person_of(kontakte, seat)
         # The view refuses an open link on an emptied seat as an unknown token before it is composed.
         assert person is not None
@@ -539,7 +521,7 @@ def seat_view(
             name=name_of(person),
             seat=seat,
             also_seat=also,
-            minimum_age=minimum_age_for(seats),
+            minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
             maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
             deadline=seat_deadline_of(confirmations=confirmations, seat=seat),
         )
