@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 import { seat } from "@/test-support/subjectFixtures";
@@ -9,6 +10,7 @@ import type { FLAufstellungResponse } from "@/core/generated/client/types";
 const TEAM = "6890a1b2c3d4e5f607250011";
 const OTHER_TEAM = "6890a1b2c3d4e5f607250012";
 const SPIEL = "6890a1b2c3d4e5f607250021";
+const PUPILS = Array.from({ length: 11 }, (_, index) => `6890a1b2c3d4e5f6072501${String(index).padStart(2, "0")}`);
 
 const STORED: FLAufstellungResponse = {
   spiel: {
@@ -28,7 +30,7 @@ const STORED: FLAufstellungResponse = {
   team_id: TEAM,
   kader: [],
   named: [],
-  spieler: [],
+  spieler: PUPILS.map((spieler_id) => ({ spieler_id, starts: true })),
   version: 3,
   marks: null,
 };
@@ -61,5 +63,16 @@ describe("a line-up's save", () => {
       { path: AUFSTELLUNG, method: "PUT" },
     ]);
     expect(answer).toStrictEqual({ ok: true, value: 4 });
+  });
+
+  // A short line-up is saved, never refused, so a plain „Gespeichert“ would leave the club unaware before the match day.
+  it("names what a short line-up lacks in its note", async () => {
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { picked: PUPILS.slice(0, 9), starters: [] } });
+
+    expect(answer).toStrictEqual({
+      ok: true,
+      value: 4,
+      note: COPY.aufstellung.savedShort([COPY.aufstellung.shortfall.picked(9), COPY.aufstellung.shortfall.startelf]),
+    });
   });
 });

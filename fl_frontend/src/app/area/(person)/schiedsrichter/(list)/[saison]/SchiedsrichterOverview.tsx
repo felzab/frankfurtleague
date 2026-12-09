@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
@@ -18,6 +19,7 @@ import { isOwnSaison } from "../../../ownSaison";
 import { EinsatzActs } from "./EinsatzActs";
 
 import type { FLSchiedsrichterSpiel } from "@/core/generated/client/types";
+import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { SpielRowProps } from "@/kit/SpielRow";
@@ -128,10 +130,18 @@ async function readSpiele(of: Promise<string | null>) {
   );
 }
 
+/** A referee gives the league no WhatsApp choice, so their match-day trouble goes to its mailbox. */
+const TROUBLE: CalloutProps = {
+  tone: "info",
+  title: AREA_COPY.spieltagTrouble.title,
+  text: AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK),
+};
+
 export function SchiedsrichterOverview({ saison }: { saison: Promise<string | null> }) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "schiedsrichterOverview" } }}
+      callout={TROUBLE}
       list={{ kind: "drawn", content: readSpiele(saison) }}
     />
   );

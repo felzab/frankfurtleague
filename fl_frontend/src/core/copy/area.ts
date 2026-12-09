@@ -11,6 +11,15 @@ export const AREA_COPY = catalogue({
     aufstellungPlace: { starts: "In der Startelf", bench: "Auf der Bank" },
   },
 
+  /** Where a club's contact or a referee turns when a match goes wrong on its day: by their own WhatsApp choice. */
+  spieltagTrouble: {
+    title: "Probleme am Spieltag?",
+    /** For a contact who allowed WhatsApp, whom the league adds to its groups by hand, so the code holds no link to one. */
+    inGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
+    /** Around the league's address, which the page sets as its link. */
+    byMail: (league: TextLink<Words>) => ["Schreib an ", league, "."] as const,
+  },
+
   team: {
     accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
     /** A team's proposal moves nothing until the league saves a date. */
