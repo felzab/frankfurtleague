@@ -100,16 +100,17 @@ removed outright, with no row here brought up to date.
 - **Created** — always `future`. Nothing an admin submits sets `status`, and the activation below is
   the only code path in the system that writes it.
 - **Applications** — a school applies while the day falls between the two dates of the season's own
-  window, both included, and the season is still `future`, the one status in which an acceptance can
-  enter its club (`bewerbung_window_closed`). Closing the window early is moving its end to today or
-  pausing it (`open`), its dates untouched. Accepting an application creates the club where no club
-  bears the school's name, capitals aside, and otherwise enters the club that does, which keeps its
-  code, and writes its junction row, held to the same entry rules a direct entry meets. It waits
-  until each contact person has confirmed their own seat (`bewerbung_kontakte_unconfirmed`), since
-  the confirmation is where that person agrees to hold the seat and gives the birth date their age
-  floor is judged on, and the acceptance seats them as they confirmed. While every group is full, a
-  complete application enters only through a replacement, which accepts it into a departed club's
-  place with its people and its „Zusage“, as an acceptance would.
+  window, both included, and the season is still `future` (`bewerbung_window_closed`). Closing the
+  window early is moving its end to today or pausing it (`open`), its dates untouched. Accepting an
+  application creates the club where no club bears the school's name, capitals aside, and otherwise
+  enters the club that does, which keeps its code, and writes its junction row, held to the same
+  entry rules a direct entry meets. It waits until each contact person has confirmed their own seat
+  (`bewerbung_kontakte_unconfirmed`), since the confirmation is where that person agrees to hold the
+  seat and gives the birth date their age floor is judged on, and the acceptance seats them as they
+  confirmed. While every group is full, a complete application enters only through a replacement,
+  which accepts it into a departed club's place with its people and its „Zusage“, as an acceptance
+  would. An acceptance enters its club only while the season is `future`, save through the
+  replacement, which also enters an `active` season until its start (`replace_saison_started`).
 - **Registration** — the season records a second window of its own, `registrierung`, which holds an
   end alone. It opens when the season is activated and runs to that end, which falls before the
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
