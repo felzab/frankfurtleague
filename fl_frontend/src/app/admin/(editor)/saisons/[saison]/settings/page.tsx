@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
+import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate } from "@/core/format";
+import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ownKeyOf } from "@/core/ownKeyOf";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -94,6 +95,7 @@ export default async function SaisonSettingsPage({ params }: Props) {
         begun: saison.begun,
         takenPlace: saison.taken_place,
         isCurrent: saison.status === "active",
+        today: dayIn(now()),
         siteShows: saisons.find((listed) => listed.status === "active")?.id ?? null,
         spielplan:
           spielplan === null ? null : { spieltage: spielplan.spieltage, spiele: spielplan.spiele, drawnOn: dayOf(spielplan.generated_at) },

@@ -60,6 +60,8 @@ export type SaisonFacts = {
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
   isCurrent: boolean;
+  /** The German day the page was drawn on, which a registration end on or before it leaves open today at most. */
+  today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
   /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
@@ -252,6 +254,7 @@ export function SaisonEditor({
   const { draft, set } = editor;
   const isClosed = closed !== undefined;
   const drawn = facts.spielplan !== null;
+  const registrierungEnd = record.values["registrierung.end"];
 
   // The qualifiers per group the typed counts admit, as the draw judges them; the stored count stays listed, so the
   // box never empties under its value.
@@ -485,6 +488,10 @@ export function SaisonEditor({
             value={draft["registrierung.end"]}
             onChange={(day) => set("registrierung.end", day)}
             {...(draft.start_date === null ? {} : { maxValue: dayBefore(draft.start_date) })}
+            // Days compare as their ISO text, so an end on or before today reads in the warn hue.
+            consequence={
+              draft["registrierung.end"] !== null && draft["registrierung.end"] <= facts.today ? WORDS.registrierungEndsToday : undefined
+            }
           />
           <Checkbox
             label={WORDS.registrierungPaused}
@@ -582,6 +589,13 @@ export function SaisonEditor({
                     verb: "send",
                     subject: WORDS.invitations,
                     consequence: WORDS.dispatchConsequence(links.mailed),
+                    // The stored window, which a link opens within: the press is locked while a change stands unsaved.
+                    facts: [
+                      {
+                        label: WORDS.registrierungsfenster,
+                        value: registrierungEnd === null ? COPY.shared.noValue : COPY.shared.until(registrierungEnd),
+                      },
+                    ],
                     mail: (
                       <MailRow
                         kind="invitation"
