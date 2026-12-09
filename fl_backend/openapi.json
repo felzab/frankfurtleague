@@ -645,6 +645,10 @@
             "title": "Bewerbungen",
             "type": "array"
           },
+          "in_kader": {
+            "title": "In Kader",
+            "type": "boolean"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLAccountErasureRegistrierung"
@@ -679,6 +683,7 @@
         },
         "required": [
           "spieler",
+          "in_kader",
           "schiedsrichter",
           "seats",
           "bewerbungen",

@@ -488,6 +488,7 @@ export interface FLAccountErasureViewResponse {
   address_change: number;
   admin_tier: FLAdminTier | null;
   bewerbungen: FLAccountErasureBewerbung[];
+  in_kader: boolean;
   registrierungen: FLAccountErasureRegistrierung[];
   schiedsrichter: FLAccountErasureSchiedsrichter[];
   seats: FLAccountErasureSeat[];

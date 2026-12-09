@@ -139,6 +139,9 @@ class FLAccountErasureView(BaseModel):
 
     # Null where the address holds no pupil record, and never more than one: `uniq_spieler_email` holds one per address.
     spieler: FLAccountErasureSpieler | None
+    # Whether the pupil still holds a place in a squad of a season not past, which the erasure ends at once; a pupil row
+    # outlives its last season, so `spieler` alone does not say it.
+    in_kader: bool
     schiedsrichter: list[FLAccountErasureSchiedsrichter]
     seats: list[FLAccountErasureSeat]
     bewerbungen: list[FLAccountErasureBewerbung]

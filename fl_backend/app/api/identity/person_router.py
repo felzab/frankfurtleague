@@ -7,13 +7,19 @@ from app.api.grants.crud import read_grants
 from app.api.identity.crud import ended_by_hand, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import FLAccountErasureViewResponse
-from app.api.identity.services import build_saison_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
+from app.api.identity.services import (
+    build_live_kader_pipeline,
+    build_saison_team_pipeline,
+    compose_account_erasure_view,
+    find_owner_erasure_refusal,
+)
 from app.core.crud import aggregate_many_from_db, refuse
 from app.core.dependencies import (
     AddressChangeReadCollection,
     DBClient,
     GermanyNow,
     GrantsReadCollection,
+    SaisonSpielerReadCollection,
     SnapshotSession,
 )
 from app.core.journal import Journal
@@ -90,6 +96,7 @@ async def get_account_erasure_view(
     records: SubjectLookup,
     address_changes_collection: AddressChangeReadCollection,
     grants_collection: GrantsReadCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
     session: SnapshotSession,
 ) -> FLAccountErasureViewResponse:
     """What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.
@@ -113,12 +120,20 @@ async def get_account_erasure_view(
         if subject.registrierungen
         else []
     )
+    kader_rows = (
+        await aggregate_many_from_db(
+            collection=saison_spieler_collection, pipeline=build_live_kader_pipeline(subject.spieler["_id"]), session=session
+        )
+        if subject.spieler is not None
+        else []
+    )
     view = compose_account_erasure_view(
         identifier,
         saison_team_rows=subject.saison_teams,
         bewerbung_rows=subject.bewerbungen,
         schiedsrichter_rows=subject.schiedsrichter,
         pupil_row=subject.spieler,
+        kader_rows=kader_rows,
         registrierung_rows=subject.registrierungen,
         # The person's own preview counts only what reached their mailbox, which an administrator's request has not yet.
         address_change_rows=known_to_the_new_mailbox(others_naming(subject.address_change, identifier)),
