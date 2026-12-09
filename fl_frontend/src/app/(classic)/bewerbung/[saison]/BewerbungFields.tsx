@@ -73,7 +73,7 @@ function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; b
       <TextField
         {...path("first_name")}
         label={shared.firstName}
-        description={bewerbung.seatFloor(floor)}
+        description={shared.ageFloor(floor)}
         kind="text"
       />
       <TextField
@@ -134,7 +134,14 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
               name={switchedOn ? undefined : "team_id"}
               isDisabled={switchedOn}
               options={schools}
-              plural={COPY.shared.schulen}
+              // The switch's own words as the list's last entry, so a school the search misses is one press from its boxes.
+              create={{
+                label: bewerbung.schoolNotListed,
+                onCreate: (name) => {
+                  if (name !== "") box("schule.team_name").onChange(name);
+                  setSwitchedOn(true);
+                },
+              }}
               value={switchedOn ? null : picked}
               onChange={setPicked}
             />

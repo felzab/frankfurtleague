@@ -301,6 +301,7 @@ export interface FLAccountBewerbungSeatEinwilligung {
   scope: FLKontaktKenntnisnahmeScope;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
+  seats_confirmed: number;
 }
 
 export type FLEinwilligungScope = (typeof FLEinwilligungScope)[keyof typeof FLEinwilligungScope];
@@ -1778,6 +1779,7 @@ export interface FLBewerbungListRow {
   id: string;
   name: string;
   new_school: boolean;
+  objected: boolean;
   seats_confirmed: number;
   shorthand: string | null;
   status: FLBewerbungStatus;
@@ -1847,11 +1849,15 @@ export interface FLBewerbungTrikotPayload {
 
 /**
  * The application window open today, by the one rule the submission refuses on: the season it is for and its last day.
+ *
+ * Beside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.
  */
 export interface FLBewerbungWindow {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   end: string;
+  registrierung_ends_on: string | null;
   saison_id: string;
+  starts_at: string;
 }
 
 /**
@@ -3515,9 +3521,9 @@ export interface FLSaisonForfeitErgebnis {
   verlierer_tore: number;
 }
 
-export type FLSaisonRulesTiebreakOrder = (typeof FLSaisonRulesTiebreakOrder)[keyof typeof FLSaisonRulesTiebreakOrder];
+export type FLTiebreakOrder = (typeof FLTiebreakOrder)[keyof typeof FLTiebreakOrder];
 
-export const FLSaisonRulesTiebreakOrder = {
+export const FLTiebreakOrder = {
   tordifferenz: "tordifferenz",
   direkter_vergleich: "direkter_vergleich",
 } as const;
@@ -3548,7 +3554,7 @@ export interface FLSaisonRules {
    * @maximum 8
    */
   teams_per_gruppe: number;
-  tiebreak_order: FLSaisonRulesTiebreakOrder;
+  tiebreak_order: FLTiebreakOrder;
   /** @exclusiveMinimum 0 */
   win_points: number;
 }
@@ -5501,13 +5507,6 @@ export interface FLTabelleRow {
 
 export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
 
-export type FLTabelleResponseTiebreakOrder = (typeof FLTabelleResponseTiebreakOrder)[keyof typeof FLTabelleResponseTiebreakOrder];
-
-export const FLTabelleResponseTiebreakOrder = {
-  tordifferenz: "tordifferenz",
-  direkter_vergleich: "direkter_vergleich",
-} as const;
-
 /**
  * One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.
  */
@@ -5518,7 +5517,7 @@ export interface FLTabelleResponse {
   loss_points: number;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
-  tiebreak_order: FLTabelleResponseTiebreakOrder;
+  tiebreak_order: FLTiebreakOrder;
   win_points: number;
 }
 

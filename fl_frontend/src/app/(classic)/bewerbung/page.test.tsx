@@ -41,7 +41,7 @@ async function state(): Promise<MailedState> {
 // runs, or failed while none does, loses applications in silence.
 describe("the application's address naming no season", () => {
   it("draws the form of the season whose window runs", async () => {
-    running = { saison_id: SAISON, end: "2028-01-31" };
+    running = { saison_id: SAISON, end: "2028-01-31", starts_at: "2028-08-31T22:00:00Z", registrierung_ends_on: null };
     expect(await state()).toMatchObject({ state: "question", carry: { saison_id: SAISON } });
   });
 

@@ -264,6 +264,17 @@ async def _landing_saison(
     )
 
 
+def _window_of(saison_raw: Mapping[str, Any]) -> FLBewerbungWindow:
+    registrierung = saison_raw.get("registrierung")
+
+    return FLBewerbungWindow(
+        saison_id=str(saison_raw["_id"]),
+        end=saison_raw["bewerbung"]["end"],
+        starts_at=saison_start(saison_raw["start_date"]),
+        registrierung_ends_on=None if registrierung is None else registrierung["end"],
+    )
+
+
 @router.get("/landing", summary="The landing")
 async def get_landing(
     saisons_collection: SaisonsReadCollection,
@@ -290,9 +301,7 @@ async def get_landing(
 
     return FLLandingResponse(
         saison=saison,
-        bewerbung_window=None
-        if windows.open is None
-        else FLBewerbungWindow(saison_id=str(windows.open["_id"]), end=windows.open["bewerbung"]["end"]),
+        bewerbung_window=None if windows.open is None else _window_of(windows.open),
         bewerbung_opens_on=windows.opens_on,
         counts=counts,
     )

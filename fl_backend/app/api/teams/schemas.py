@@ -40,6 +40,7 @@ from app.shared.schemas.literals import (
     FLKontaktSeat,
     FLSaisonStatus,
     FLSchulform,
+    FLTiebreakOrder,
     FLTrikotFarbe,
 )
 from app.shared.schemas.responses import BasePayload, BaseReadModel
@@ -315,7 +316,7 @@ class FLTabelleResponse(BaseReadModel):
     draw_points: int
     loss_points: int
     elfmeterschiessen_win_points: int | None
-    tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
+    tiebreak_order: FLTiebreakOrder
 
 
 class FLSaisonTeamEntry(BaseReadModel):

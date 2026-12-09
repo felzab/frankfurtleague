@@ -51,6 +51,8 @@ export default async function SpielortEditorPage({ params }: Props) {
       record={{ id: spielort.id, version: spielort.version, values: valuesOf(spielort) }}
       rules={boxRulesOf(saveSpielort)}
       retired={spielort.inactive_since !== null}
+      // The retirement's own refusal, its matches listed above it.
+      {...(found.spiele.length === 0 ? {} : { locked: ADMIN_COPY.schiedsrichter.retireLocked })}
       spiele={found.spiele.map(spielRow)}
     />
   );

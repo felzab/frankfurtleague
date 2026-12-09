@@ -35,7 +35,7 @@ async function readState(): Promise<MailedState> {
   const { bewerbung_window: window, bewerbung_opens_on: opensOn } = await readOnRequest();
   // The season's own read judges its window, so a window the cached landing still names as running reads as it stands.
   const form = window === null ? null : await readForm(window.saison_id);
-  if (window !== null && form !== null) return formStateOf(window.saison_id, form);
+  if (window !== null && form !== null) return formStateOf(window.saison_id, form, window);
   return { state: "end", tone: "info", title: opensOn === null ? WORDS.closed : WORDS.opensOn(dayOf(opensOn)), next: TO_HOME };
 }
 
