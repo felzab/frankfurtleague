@@ -880,6 +880,7 @@ def _lapsed_seat_term(*, seat: str, today: str) -> Mapping[str, Any]:
 def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     """Every application the confirmation deadline's clock takes, in the query, so a confirmed one never fills the read ahead of a due one."""
 
+    # `lapses_on` words this rule as the day the application page shows, so a change here changes it there too.
     # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
     # otherwise keep the others' details past their own.
     passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
