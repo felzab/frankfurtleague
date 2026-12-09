@@ -52,6 +52,7 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
+const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
 
@@ -313,6 +314,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      /** The reminder's opening, ahead of the request's ask, which it repeats. */
+      noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
@@ -367,6 +370,8 @@ export const SERVER_COPY = catalogue({
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
       /** The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“. */
       sayYesOrNo: "Sag zu oder lehne ab.",
+      /** A referee's answer has no deadline day: the backend takes it until kick-off. */
+      untilKickOff: "Das geht bis zum Anpfiff.",
       /** A referee taken off a fixture, around the moment they were booked for. */
       unbookedSubject: (day: CalendarDay) => `${MAIL_NAME.unbooked}: Spiel am ${formatDateLong(day)}`,
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
@@ -570,6 +575,8 @@ export const SERVER_COPY = catalogue({
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne die Fotos, Videos und Interviews von der Website und von Instagram.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
+      /** The day the administrators commit to carrying it out by, one month on, around that day set semibold. */
+      deadline: (day: string) => ["Erledige alles bis zum ", { strong: day }, "."] as const,
     },
 
     /** To the person who reported a picture, a photo and a logo alike „Bild“. */
@@ -709,7 +716,9 @@ export const SERVER_COPY = catalogue({
     declined: "Änderung abgelehnt",
   },
   accountErasure: {
-    question: "Alles oben wird endgültig gelöscht.",
+    question: `${ERASED_FOR_GOOD}.`,
+    /** The same where the account holds a squad place, which the erasure ends at once, mid-season too. */
+    questionInKader: `${ERASED_FOR_GOOD}, und dein Platz im Kader endet sofort.`,
   },
 
   /**
@@ -840,6 +849,11 @@ export const SERVER_COPY = catalogue({
             privacyNotice,
             "“.",
           ] as const,
+      },
+      /** The way on for someone whose old mailbox is gone, which an address change's own lines may not give, around Kontakt's link. */
+      lostAddress: {
+        question: "Ich komme nicht mehr an meine alte E-Mail-Adresse. Was jetzt?",
+        answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
       },
       costs: {
         question: "Was kostet die Teilnahme für eine Schule?",

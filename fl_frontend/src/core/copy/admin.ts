@@ -1,6 +1,7 @@
 import {
   ACCOUNT_ERASED,
   ADDRESS_CHANGES,
+  AFTER,
   BEWERBUNGEN,
   boundBy,
   catalogue,
@@ -9,6 +10,7 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
+  KONTAKT_SEAT_LONG_FORM,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
@@ -18,6 +20,7 @@ import {
   saisonNameBound,
   SCHIEDSRICHTER,
   searchLabel,
+  seatsText,
   SIEG,
   spieleNamed,
   SPIELER,
@@ -29,7 +32,7 @@ import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
 import type { CalendarDay } from "../format";
-import type { Code, FLAction, FLAddressChangeWaitsOn, FLWithdrawalChoice } from "../generated/client/types";
+import type { Code, FLAction, FLAddressChangeWaitsOn, FLKontaktSeat, FLWithdrawalChoice } from "../generated/client/types";
 
 const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
@@ -49,6 +52,8 @@ const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
+// The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
+const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -182,8 +187,16 @@ export const ADMIN_COPY = catalogue({
     dispatchConsequence: (count: number) =>
       count === 1 ? "1\u00A0Team bekommt seinen Link per E-Mail." : `${boundBy(formatNumber(count), "Teams")} bekommen ihren Link per E-Mail.`,
 
+    /** A swap's facts row, one per club, its value the club moving into that group. */
+    swapInto: (gruppe: string) => `${AFTER} in ${GRUPPE(gruppe)}`,
+    /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
+    elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
+    /** The registration end's warn-hue consequence while it is today or past. */
+    registrierungEndsToday: "Registrieren geht dann höchstens noch heute.",
+
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
-    activateConsequence: (saison: string) => `Die Website zeigt ab sofort die ${saisonNameBound(saison)}.`,
+    /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
+    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen, und wer zuletzt davor spielte, wird gelöscht.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {
@@ -217,7 +230,7 @@ export const ADMIN_COPY = catalogue({
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
-    notAsked: "Noch nicht angefragt",
+    notAsked: COPY.spielplan.notAsked,
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
@@ -244,6 +257,10 @@ export const ADMIN_COPY = catalogue({
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
     acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
     declinedOn: labelOnDay(COPY.shared.state.declined),
+    /** Why „Annehmen“ is locked while seats are unconfirmed, naming them in the seats' order: „Unbestätigt: Trainer“. */
+    unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, SEAT_SHORT_FORM)}`,
+    /** Why „Annehmen“ is locked while every group of the season is full. */
+    allGruppenFull: "Alle Gruppen voll",
     toBewerbungen: "Zu den Bewerbungen",
     toTeams: "Zu den Teams",
   },

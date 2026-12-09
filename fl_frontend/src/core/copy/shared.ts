@@ -33,6 +33,7 @@ import {
   formatDateLong,
   formatDateWithWeekday,
   formatErgebnis,
+  formatInstantShort,
   formatList,
   formatNumber,
   formatOrdinal,
@@ -154,14 +155,18 @@ export const COPY = catalogue({
     reason: "Grund",
     note: "Notiz",
     ofTotal,
-    /** The description of a free text a mail hands to people it may not concern. */
-    noNames: "Ohne Namen",
+    /** The description of a free text others read, by mail, in the log or on a page, so it names nobody it may not concern. */
+    noNames: "Ohne Namen, denn andere lesen den Text.",
+    /** Under a birth date or a seat's name: the youngest age the write takes for whoever it names. */
+    ageFloor: (age: number) => `Ab ${boundBy(formatNumber(age), "Jahren")}`,
 
     photo: PHOTO,
     photos: "Fotos",
     logo: "Logo",
     photoOf: (name: Words) => `${PHOTO} von ${textOf(name)}`,
     logoOf: (name: Words) => `Logo von ${textOf(name)}`,
+    /** A chosen file the browser cannot decode as a picture, on the picture box's status line. */
+    unreadablePicture: "Diese Datei ist kein lesbares Bild.",
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
     },
@@ -538,6 +543,8 @@ export const COPY = catalogue({
       time: "Uhrzeit",
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
+      /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
+      nummer: "Spielnummer",
     },
 
     ergebnis: "Ergebnis",
@@ -551,7 +558,7 @@ export const COPY = catalogue({
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     bySonderereignis: "Folgt aus dem Sonderereignis",
-    /** The chip of a knockout match whose pairing is not yet confirmed. */
+    /** The chip of a match whose date its clubs, asked about it, have not both confirmed. */
     provisional: "Vorläufig",
     /** A row's result: the goals, and after a shoot-out each side's goals and shoot-out goals added, marked „n. E.“. */
     score: (tore: Pair, elfmeterschiessen: Pair | null) =>
@@ -559,6 +566,8 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noErgebnis: "Noch kein Ergebnis",
+    /** A party of a fixture the league has not yet asked about its date, the administration's line and a club's chip alike. */
+    notAsked: "Noch nicht angefragt",
     preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 
     answer: "Antwort",
@@ -595,6 +604,15 @@ export const COPY = catalogue({
     /** By the bound the backend publishes, never a typed figure. */
     nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
+    /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
+    changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,
+    /** A save's note in the place of „Gespeichert“, naming what the saved line-up is short of, which refuses nothing. */
+    savedShort: (shortfalls: readonly [Copy, ...Copy[]]) => `${SAVED}, ${formatList(shortfalls)}`,
+    shortfall: {
+      startelf: "ohne Startelf",
+      /** Fewer named than a side fields. */
+      picked: (count: number) => `nur ${formatNumber(count)} aufgestellt`,
+    },
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,
     overdue: "Überfällig",

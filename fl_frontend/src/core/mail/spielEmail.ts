@@ -105,7 +105,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
     ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
-      ? [WORDS.reminderSubject(day), [ask]]
+      ? [WORDS.reminderSubject(day), [WORDS.noAnswerYet, ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
 
   return {
@@ -138,7 +138,7 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
     paragraphs: [[lead]],
     ...(moved ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom),
-    afterBlock: [[WORDS.sayYesOrNo]],
+    afterBlock: [[WORDS.sayYesOrNo, WORDS.untilKickOff]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }
