@@ -154,8 +154,8 @@ export const COPY = catalogue({
     reason: "Grund",
     note: "Notiz",
     ofTotal,
-    /** The description of a free text a mail hands to people it may not concern. */
-    noNames: "Ohne Namen",
+    /** The description of a free text others read, by mail, in the log or on a page, so it names nobody it may not concern. */
+    noNames: "Ohne Namen, denn andere lesen den Text.",
 
     photo: PHOTO,
     photos: "Fotos",
