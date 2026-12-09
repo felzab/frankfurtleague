@@ -389,7 +389,7 @@ class FLTeamPageResponse(BaseReadModel):
 
 
 class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
-    """One fixture of the pupil's club, with their own place in the club's line-up for it."""
+    """One of the pupil's matches, with their own place in the line-up that names them or their club's."""
 
     # True where the stored line-up starts them, false where it benches them, and null where it does not name them or
     # the club has stored none.
@@ -397,7 +397,7 @@ class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
 
 
 class FLSpielerSaisonSelfResponse(BaseReadModel):
-    """A pupil's own season: where they play, and their club's fixtures."""
+    """A pupil's own season: where they play, their goals, and their matches."""
 
     saison_id: str
     # Their squad row of this season, a deregistered one included; null where they hold none.
