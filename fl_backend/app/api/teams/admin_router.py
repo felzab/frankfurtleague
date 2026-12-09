@@ -874,7 +874,8 @@ async def replace_saison_team(
     The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
     confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
     what the change of club means for it. A complete application of the season taking the place is accepted as its
-    acceptance would be, its school's club seated with its people and each of them owed the „Zusage“.
+    acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
+    each of them owed the „Zusage“.
     """
 
     bewerbung = replacement_data.bewerbung
@@ -982,6 +983,19 @@ async def replace_saison_team(
             session=session,
         )
 
+        # An application's wished colour where no other row of the season holds it, which the acceptance's form proposes too.
+        trikot_farbe = None
+        if bewerbung_raw is not None:
+            wish = bewerbung_raw["trikot"]["wunschfarbe"]
+            taken = await find_taken_trikot_farbe_refusal(
+                saison_teams_collection=saison_teams_collection,
+                saison_id=saison_id,
+                trikot_farbe=wish,
+                own_id=outgoing_row["_id"],
+                session=session,
+            )
+            trikot_farbe = wish if taken is None else None
+
         updated_raw = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
@@ -990,7 +1004,7 @@ async def replace_saison_team(
             update={
                 "$set": {
                     **incoming_side,
-                    "trikot_farbe": None,
+                    "trikot_farbe": trikot_farbe,
                     "kontakte": None if bewerbung_raw is None else bewerbung_raw["kontakte"],
                     "confirmations": None,
                 }

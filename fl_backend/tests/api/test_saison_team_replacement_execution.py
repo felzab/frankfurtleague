@@ -410,7 +410,17 @@ COMPLETE_KONTAKTE = {**COMPLETE_SEATS, "trainer_is_also": None}
 class TestAnApplicationTakesThePlace:
     """A replacement seating the application's people while the application stays open lapses it with a deletion mail."""
 
-    async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(self, mongo_replica_set_url: str):
+    # Every other row of the season holds the outgoing club's colour, so a wish for it is taken and the row takes none.
+    @pytest.mark.parametrize(
+        ("wish", "trikot_farbe"),
+        [
+            pytest.param("rot", "rot", id="a wish no other row holds"),
+            pytest.param(OUTGOING_TRIKOT_FARBE, None, id="a wish another row holds"),
+        ],
+    )
+    async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(
+        self, mongo_replica_set_url: str, wish: str, trikot_farbe: str | None
+    ):
         async with on_a_seeded_saison(mongo_replica_set_url) as database:
             await database[Collection.BEWERBUNGEN].insert_one(
                 bewerbung_document(
@@ -420,6 +430,7 @@ class TestAnApplicationTakesThePlace:
                     kontakte=copy.deepcopy(COMPLETE_KONTAKTE),
                     submitted_at="2026-02-01",
                     schule=new_schule_document(NEW_SCHOOL_NAME),
+                    trikot={"existing_set": "none", "wunschfarbe": wish},
                 )
             )
             await replace_the_team(
@@ -440,7 +451,7 @@ class TestAnApplicationTakesThePlace:
             ]
 
         assert row is not None, "the place was not handed to the new school's club"
-        assert (row["name"], row["gruppe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", COMPLETE_KONTAKTE)
+        assert (row["name"], row["gruppe"], row["trikot_farbe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", trikot_farbe, COMPLETE_KONTAKTE)
         assert (stored["status"], stored["team_id"]) == ("accepted", founded["_id"]), "the application stayed open beside its seated people"
         assert sorted(zusagen) == sorted(person["email"] for person in COMPLETE_SEATS.values())
 
