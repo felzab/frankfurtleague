@@ -400,10 +400,11 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
 NEW_SCHOOL_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607260010")
 NEW_SCHOOL_NAME, NEW_SCHOOL_SHORTHAND = "Newcomer", "NWX"
 # Every seat confirmed by its own person, each at an address of its own, so each is owed a „Zusage“ of its own.
-COMPLETE_KONTAKTE = {
+COMPLETE_SEATS = {
     seat: kontaktperson_document(name, confirmed_at="2026-01-16", einwilligung={"date": "2026-01-15"})
     for seat, name in (("trainer", "Wren"), ("ansprechperson", "Odile"), ("stellvertretung", "Pim"))
-} | {"trainer_is_also": None}
+}
+COMPLETE_KONTAKTE = {**COMPLETE_SEATS, "trainer_is_also": None}
 
 
 class TestAnApplicationTakesThePlace:
@@ -441,7 +442,7 @@ class TestAnApplicationTakesThePlace:
         assert row is not None, "the place was not handed to the new school's club"
         assert (row["name"], row["gruppe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", COMPLETE_KONTAKTE)
         assert (stored["status"], stored["team_id"]) == ("accepted", founded["_id"]), "the application stayed open beside its seated people"
-        assert sorted(zusagen) == sorted(person["email"] for seat, person in COMPLETE_KONTAKTE.items() if seat != "trainer_is_also")
+        assert sorted(zusagen) == sorted(person["email"] for person in COMPLETE_SEATS.values())
 
 
 class TestAnAbortTakesTheRetirementBack:
@@ -527,17 +528,6 @@ class TestWhoMayArrive:
             code, _, _ = await _refused(database, incoming=RETIRED)
 
         assert code == Code.TEAM_RETIRED
-
-    async def test_a_team_named_as_another_of_the_saison_is_refused(self, mongo_replica_set_url: str):
-        """Two clubs of one season under one name are told apart by their Kürzel alone on every page naming them."""
-
-        async with on_a_seeded_saison(mongo_replica_set_url) as database:
-            await database[Collection.TEAMS].update_one({"_id": INCOMING}, {"$set": {"name": PLAYED_AS[RIVAL][0]}})
-            code, row, spiele = await _refused(database)
-
-        assert code == Code.TEAM_NAME_TAKEN
-        assert row is not None
-        assert spiele[1]["team1"] == side(WITHDRAWN)
 
     async def test_an_id_naming_no_team_is_a_404(self, mongo_replica_set_url: str):
         """Kills pointing the row at a club that is not there: the season would field a club no `teams` document holds."""

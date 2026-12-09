@@ -45,7 +45,6 @@ from app.api.teams.crud import (
     close_the_accepted_bewerbung,
     enter_a_team,
     find_open_bewerbung_refusal,
-    find_taken_name_refusal,
     find_taken_shorthand_refusal,
     find_taken_team_name_refusal,
     find_taken_trikot_farbe_refusal,
@@ -937,23 +936,12 @@ async def replace_saison_team(
                 incoming_already_entered=bool(incoming_rows),
             )
         )
-        # The outgoing club's row takes the incoming name, so it is no other's; under the anchor above.
-        refuse_faults(
-            await find_taken_name_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=saison_id,
-                name=str(incoming_raw["name"]),
-                path=("incoming_team_id",),
-                own_team_id=team_id,
-                session=session,
-            ),
-            None
-            if new_team is None
-            else await find_taken_shorthand_refusal(
-                teams_collection=teams_collection, shorthand=str(new_team["shorthand"]), own_id=None, session=session
-            ),
-        )
         if new_team is not None:
+            refuse_faults(
+                await find_taken_shorthand_refusal(
+                    teams_collection=teams_collection, shorthand=str(new_team["shorthand"]), own_id=None, session=session
+                )
+            )
             incoming_team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
 
         # Ahead of the hand-over, which clears the seats and retires the squad this reads.

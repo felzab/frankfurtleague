@@ -353,18 +353,19 @@ class TestTheSaisonsOwnEntryRulesReachTheAcceptance:
 
         assert (code, status) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, "submitted")
 
-    async def test_a_new_school_named_as_a_team_entered_since_is_refused_and_no_team_is_created(self, mongo_replica_set_url: str):
-        """A club may take the name between the application and its acceptance, which then founds no second club under it."""
+    async def test_a_new_school_whose_name_a_club_entered_since_took_is_refused_and_no_team_is_created(self, mongo_replica_set_url: str):
+        """A club may take the school's name and enter between the application and its acceptance, which founds no second club."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.TEAMS].update_one({"_id": EXISTING_OID}, {"$set": {"name": NEW_SCHOOL_NAME}})
             await database[Collection.SAISON_TEAMS].insert_one(junction_document(EXISTING_OID, NEW_SCHOOL_NAME, EXISTING_SHORTHAND, "B"))
             code, teams, status = (
-                await refused_code(accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND)),
+                await refused_code(accept(database, client, NEW_SCHOOL_BEWERBUNG)),
                 await database[Collection.TEAMS].count_documents({}),
                 (await stored_bewerbung(database, NEW_SCHOOL_BEWERBUNG))["status"],
             )
 
-        assert (code, teams, status) == (Code.TEAM_NAME_TAKEN, SEEDED_TEAMS, "submitted")
+        assert (code, teams, status) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, SEEDED_TEAMS, "submitted")
 
 
 UNCONFIRMED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920008")
