@@ -370,7 +370,8 @@ def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind
         ("ergebnis_missing", spiel.date is not None and spiel.date < today and spiel.ergebnis is None),
         ("appointment_missing", spiel.date is None or spiel.time is None),
         ("spielort_missing", spiel.spielort is None),
-        ("schiedsrichter_missing", spiel.schiedsrichter is None),
+        # A result entered says the match was played, whoever refereed it, so no booking is owed for it any more.
+        ("schiedsrichter_missing", spiel.schiedsrichter is None and spiel.ergebnis is None),
         # A knockout side with neither a club nor a source; the group phase carries no source.
         ("team_missing", open_side),
     )

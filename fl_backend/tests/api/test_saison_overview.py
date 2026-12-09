@@ -313,6 +313,13 @@ class TestWhatASpielStillLacks:
     def test_a_dated_spiel_with_no_time_still_lacks_its_date(self):
         assert _gaps(joined(time=None), today=TODAY) == ["appointment_missing"]
 
+    def test_a_spiel_with_its_ergebnis_lacks_no_schiedsrichter(self):
+        """A match played without a booked referee is done: a row asking for one would stand open for good."""
+
+        played = joined(schiedsrichter=None, date="2026-03-08", ergebnis="2:1", team1=_side(HOME, 2), team2=_side(AWAY, 1))
+
+        assert (_gaps(played, today=TODAY), _gaps(joined(schiedsrichter=None), today=TODAY)) == ([], ["schiedsrichter_missing"])
+
     def test_a_knockout_side_awaiting_its_quelle_is_no_missing_team(self):
         """Its club arrives with the bracket's resolution: listed, it asks the administrator to pick a club the draw will place."""
 
