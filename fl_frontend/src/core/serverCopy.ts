@@ -574,6 +574,8 @@ export const SERVER_COPY = catalogue({
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne die Fotos, Videos und Interviews von der Website und von Instagram.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
+      /** The day the administrators commit to carrying it out by, one month on, around that day set semibold. */
+      deadline: (day: string) => ["Erledige alles bis zum ", { strong: day }, "."] as const,
     },
 
     /** To the person who reported a picture, a photo and a logo alike „Bild“. */
