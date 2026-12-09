@@ -82,7 +82,7 @@ from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
-from app.api.teams.crud import pull_held_codes, pull_team_names_and_codes
+from app.api.teams.crud import pull_held_clubs, pull_team_names_and_codes
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -223,12 +223,15 @@ async def get_saisons_admin(
     )
 
 
-# Mounted after the public router, whose `/frame` and `/landing` it would otherwise take as season ids: routes match in
-# the order they are mounted, and a season id is a plain four-character string no convertor tells apart.
 async def _pull_incoming_bewerbungen(
-    *, saison_id: str, entered: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
-) -> list[FLSaisonAdminIncomingBewerbung]:
-    """The season's applications a replacement may accept, oldest first: complete by the acceptance's own rule, no club the season holds."""
+    *, saison_id: str, entered: set[Any], active: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
+) -> tuple[list[FLSaisonAdminIncomingBewerbung], set[Any]]:
+    """The season's applications a replacement may accept, oldest first, and every club an open one names.
+
+    An application is offered where it is complete by the acceptance's own rule and the season holds no club it names.
+    `active` is the league's clubs not retired: a returning school's retired club is refused, while a new school's name
+    naming a retired club revives it.
+    """
 
     rows = await pull_whole_from_db(
         collection=bewerbungen_collection,
@@ -236,25 +239,30 @@ async def _pull_incoming_bewerbungen(
         sort_by=build_bewerbungen_sort(order="asc"),
         projection=["version", "team_id", "schule.team_name", "kontakte"],
     )
-    complete = [
-        row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None and row.get("team_id") not in entered
-    ]
+    complete = [row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None]
     (names, codes), held = await concurrently(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in complete]),
-        pull_held_codes(complete, teams_collection=teams_collection),
+        pull_held_clubs(rows, teams_collection=teams_collection),
     )
+    # The club the write would seat, as it finds it: a new school's by the name it bears, a returning school's own.
+    club_of = {row["_id"]: held[row["_id"]]["_id"] if row["_id"] in held else row.get("team_id") for row in rows}
+    offered = [
+        row for row in complete if club_of[row["_id"]] not in entered and (row.get("schule") is not None or row.get("team_id") in active)
+    ]
 
     return [
         FLSaisonAdminIncomingBewerbung(
             id=row["_id"],
             version=row["version"],
             name=schule_name(bewerbung_raw=row, team_names=names),
-            shorthand=codes.get(row.get("team_id"), held.get(row["_id"])),
+            shorthand=codes.get(row.get("team_id"), str(held[row["_id"]]["shorthand"]) if row["_id"] in held else None),
         )
-        for row in complete
-    ]
+        for row in offered
+    ], {club for club in club_of.values() if club is not None}
 
 
+# Mounted after the public router, whose `/frame` and `/landing` it would otherwise take as season ids: routes match in
+# the order they are mounted, and a season id is a plain four-character string no convertor tells apart.
 @router.get("/{saison_id}", summary="One Saison for the admin editor")
 async def get_saison_admin(
     saison_id: str,
@@ -327,8 +335,12 @@ async def get_saison_admin(
     )
 
     entered = {row["team_id"] for row in rows}
-    incoming_bewerbungen = await _pull_incoming_bewerbungen(
-        saison_id=saison_id, entered=entered, bewerbungen_collection=bewerbungen_collection, teams_collection=teams_collection
+    incoming_bewerbungen, applied = await _pull_incoming_bewerbungen(
+        saison_id=saison_id,
+        entered=entered,
+        active={team["_id"] for team in teams},
+        bewerbungen_collection=bewerbungen_collection,
+        teams_collection=teams_collection,
     )
     saison = FLSaisonAdmin.model_validate(
         {
@@ -345,7 +357,10 @@ async def get_saison_admin(
     return FLSaisonAdminResponse(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
-        incoming_teams=[FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered],
+        # A club an open application names comes in by that application, which seats its people, and never on its own.
+        incoming_teams=[
+            FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered and team["_id"] not in applied
+        ],
         incoming_bewerbungen=incoming_bewerbungen,
         shapes=list(WORKABLE_SHAPES),
         spielplan=spielplan,
@@ -763,12 +778,13 @@ async def swap_gruppen(
         rows = await pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": {"$in": both_ids}},
-            projection=["team_id", "gruppe"],
+            projection=["team_id", "gruppe", "name"],
             session=session,
         )
         # Each stored group judged against the closed set before the first write: one outside it aborts the exchange
         # rather than being written onto the other club.
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
+        name_of = {row["team_id"]: str(row["name"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
         # clubs holding no row in it and of every write. Anchored, so the start and the status this is judged on belong to
@@ -831,7 +847,14 @@ async def swap_gruppen(
                 expected_version=None,
                 return_document=ReturnDocument.BEFORE,
             )
-        await record_act(collection=saisons_collection, action="saison.gruppen_swapped", saison_id=saison_id, session=session)
+        # Both clubs in the one label, set off as the Protokoll sets off a row's parts, so its search finds the act by either.
+        await record_act(
+            collection=saisons_collection,
+            action="saison.gruppen_swapped",
+            saison_id=saison_id,
+            label=" · ".join(name_of[team_id] for team_id in both_ids),
+            session=session,
+        )
 
     # `transact`, not a bare `start_transaction`: two admins on one season can write-conflict,
     # and a retry judges these rows as the rival left them.

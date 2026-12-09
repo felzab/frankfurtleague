@@ -22,8 +22,9 @@ function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry
   if (action === "registrierung.admitted" && count !== null && count > 0) return WORDS.admittedOthers(count);
   if (saison_id !== null) {
     const saison = COPY.shared.saisonName(saison_id);
-    // A fixture's number repeats each season, so the row keeps the season beside it.
-    return spiel_nr === null ? saison : SERVER_COPY.saison.labelled(saison, ADMIN_COPY.spiel.number(spiel_nr));
+    // A fixture's number repeats each season, so the row keeps the season beside it; a group swap's label names its clubs.
+    if (spiel_nr !== null) return SERVER_COPY.saison.labelled(saison, ADMIN_COPY.spiel.number(spiel_nr));
+    return label === null ? saison : SERVER_COPY.saison.labelled(saison, { record: label });
   }
   if (label === null) return null;
   return label === ERASED_ACTOR_MARKER ? ADMIN_COPY.erasedActor : { record: label };

@@ -4163,7 +4163,7 @@ export interface FLSaisonAdminIncomingBewerbung {
 }
 
 /**
- * A club a replacement may bring into the season: one still in the league that holds no row of it.
+ * A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.
  */
 export interface FLSaisonAdminIncomingTeam {
   /** @pattern ^[0-9a-fA-F]{24}$ */

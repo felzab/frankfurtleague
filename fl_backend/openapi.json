@@ -9230,7 +9230,7 @@
         "type": "object"
       },
       "FLSaisonAdminIncomingTeam": {
-        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it.",
+        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
