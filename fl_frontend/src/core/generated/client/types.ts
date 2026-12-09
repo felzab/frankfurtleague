@@ -56,6 +56,7 @@ export const Code = {
   bewerbung_kontakt_repeated: "bewerbung_kontakt_repeated",
   trikot_farbe_taken: "trikot_farbe_taken",
   team_name_taken: "team_name_taken",
+  team_entry_bewerbung_open: "team_entry_bewerbung_open",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
   spiel_double_booked: "spiel_double_booked",
@@ -4010,11 +4011,22 @@ export interface FLRemovePicturePayload {
 }
 
 /**
- * Which club takes this season's row over. The path names the club going out.
+ * A complete application of the season whose school takes the place, accepted by the replacement.
+ */
+export interface FLReplacementBewerbung {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  shorthand?: string | null;
+  /** @minimum 0 */
+  version: number;
+}
+
+/**
+ * Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out.
  */
 export interface FLReplaceSaisonTeamPayload {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  incoming_team_id: string;
+  bewerbung?: FLReplacementBewerbung | null;
+  incoming_team_id?: string | null;
 }
 
 /**
@@ -4109,6 +4121,17 @@ export interface FLSaisonAdmin {
 }
 
 /**
+ * A complete application of the season a replacement may accept into the place it hands over.
+ */
+export interface FLSaisonAdminIncomingBewerbung {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  name: string;
+  shorthand: string | null;
+  version: number;
+}
+
+/**
  * A club a replacement may bring into the season: one still in the league that holds no row of it.
  */
 export interface FLSaisonAdminIncomingTeam {
@@ -4191,6 +4214,7 @@ export interface FLSaisonAdminTeam {
  * holds one row per club, in `teams`' order.
  */
 export interface FLSaisonAdminResponse {
+  incoming_bewerbungen: FLSaisonAdminIncomingBewerbung[];
   incoming_teams: FLSaisonAdminIncomingTeam[];
   invitations: FLInvitationLinkRow[];
   refusals: FLSaisonActRefusals;
@@ -5233,7 +5257,7 @@ export interface FLSpielerSelfKaderRow {
 }
 
 /**
- * One fixture of the pupil's club, with their own place in the club's line-up for it.
+ * One of the pupil's matches, with their own place in the line-up that names them or their club's.
  */
 export interface FLSpielerSaisonSelfSpiel {
   ansetzung_confirmed: boolean | null;
@@ -5271,7 +5295,7 @@ export interface FLSpielerSaisonSelfSpiel {
 }
 
 /**
- * A pupil's own season: where they play, and their club's fixtures.
+ * A pupil's own season: where they play, their goals, and their matches.
  */
 export interface FLSpielerSaisonSelfResponse {
   kader: FLSpielerSelfKaderRow | null;
@@ -5850,6 +5874,7 @@ export const FieldCode = {
   bewerbung_kontakt_repeated: "bewerbung_kontakt_repeated",
   trikot_farbe_taken: "trikot_farbe_taken",
   team_name_taken: "team_name_taken",
+  team_entry_bewerbung_open: "team_entry_bewerbung_open",
   kader_rolle_taken: "kader_rolle_taken",
   kader_nummer_outside_range: "kader_nummer_outside_range",
   spiel_double_booked: "spiel_double_booked",

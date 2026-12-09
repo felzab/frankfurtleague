@@ -189,14 +189,21 @@ async def record_the_austritt(
 
 
 async def replace_the_team(
-    database: AsyncDatabase, *, team_id: Any, saison_id: str, incoming_team_id: Any, today: str, **replaced: Any
+    database: AsyncDatabase,
+    *,
+    team_id: Any,
+    saison_id: str,
+    incoming_team_id: Any = None,
+    bewerbung: Mapping[str, Any] | None = None,
+    today: str,
+    **replaced: Any,
 ) -> None:
-    """`POST .../replace`: `incoming_team_id` takes `team_id`'s place in the season, any collection replaced by name, at noon of `today`."""
+    """`POST .../replace`: a club or an application's school takes `team_id`'s place, any collection replaced by name, at noon of `today`."""
 
     await replace_saison_team(
         team_id=team_id,
         saison_id=saison_id,
-        replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=incoming_team_id),
+        replacement_data=FLReplaceSaisonTeamPayload.model_validate({"incoming_team_id": incoming_team_id, "bewerbung": bewerbung}),
         **wired(replace_saison_team, database, **replaced),
         db=database.client,
         today=today,

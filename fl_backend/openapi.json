@@ -90,6 +90,7 @@
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
           "team_name_taken",
+          "team_entry_bewerbung_open",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
           "spiel_double_booked",
@@ -8714,18 +8715,66 @@
       },
       "FLReplaceSaisonTeamPayload": {
         "additionalProperties": false,
-        "description": "Which club takes this season's row over. The path names the club going out.",
+        "description": "Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out.",
         "properties": {
+          "bewerbung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLReplacementBewerbung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "incoming_team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoming Team Id"
+          }
+        },
+        "title": "FLReplaceSaisonTeamPayload",
+        "type": "object"
+      },
+      "FLReplacementBewerbung": {
+        "additionalProperties": false,
+        "description": "A complete application of the season whose school takes the place, accepted by the replacement.",
+        "properties": {
+          "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Incoming Team Id",
+            "title": "Id",
             "type": "string"
+          },
+          "shorthand": {
+            "anyOf": [
+              {
+                "pattern": "^\\s*[A-Za-z]{3}\\s*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shorthand"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
-          "incoming_team_id"
+          "id",
+          "version"
         ],
-        "title": "FLReplaceSaisonTeamPayload",
+        "title": "FLReplacementBewerbung",
         "type": "object"
       },
       "FLReportData": {
@@ -9082,6 +9131,43 @@
         "title": "FLSaisonAdmin",
         "type": "object"
       },
+      "FLSaisonAdminIncomingBewerbung": {
+        "description": "A complete application of the season a replacement may accept into the place it hands over.",
+        "properties": {
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shorthand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shorthand"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "shorthand"
+        ],
+        "title": "FLSaisonAdminIncomingBewerbung",
+        "type": "object"
+      },
       "FLSaisonAdminIncomingTeam": {
         "description": "A club a replacement may bring into the season: one still in the league that holds no row of it.",
         "properties": {
@@ -9194,6 +9280,13 @@
       "FLSaisonAdminResponse": {
         "description": "What the season editor shows, in one read: its season, clubs, shapes and matchdays, its acts' states and its registration links.\n\n`shapes` is every shape the season's other rules admit, which its rules form offers;\n`spielplan` is the Spielplan the season holds, `null` while it holds no fixture; `invitations`\nholds one row per club, in `teams`' order.",
         "properties": {
+          "incoming_bewerbungen": {
+            "items": {
+              "$ref": "#/components/schemas/FLSaisonAdminIncomingBewerbung"
+            },
+            "title": "Incoming Bewerbungen",
+            "type": "array"
+          },
           "incoming_teams": {
             "items": {
               "$ref": "#/components/schemas/FLSaisonAdminIncomingTeam"
@@ -9243,6 +9336,7 @@
           "saison",
           "teams",
           "incoming_teams",
+          "incoming_bewerbungen",
           "shapes",
           "spielplan",
           "refusals",
@@ -14375,7 +14469,7 @@
         "type": "object"
       },
       "FLSpielerSaisonSelfResponse": {
-        "description": "A pupil's own season: where they play, and their club's fixtures.",
+        "description": "A pupil's own season: where they play, their goals, and their matches.",
         "properties": {
           "kader": {
             "anyOf": [
@@ -14408,7 +14502,7 @@
         "type": "object"
       },
       "FLSpielerSaisonSelfSpiel": {
-        "description": "One fixture of the pupil's club, with their own place in the club's line-up for it.",
+        "description": "One of the pupil's matches, with their own place in the line-up that names them or their club's.",
         "properties": {
           "ansetzung_confirmed": {
             "anyOf": [
@@ -17341,6 +17435,7 @@
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
           "team_name_taken",
+          "team_entry_bewerbung_open",
           "kader_rolle_taken",
           "kader_nummer_outside_range",
           "spiel_double_booked",
@@ -23544,7 +23639,7 @@
         ]
       },
       "post": {
-        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, a retired one included, is refused.",
+        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.",
         "operationId": "teams_post_team",
         "requestBody": {
           "content": {
@@ -23578,7 +23673,7 @@
     },
     "/api/teams/saisons/{saison_id}/entry": {
       "post": {
-        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.",
+        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.\n\nA club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its\nacceptance is the way in.",
         "operationId": "teams_post_team_entry",
         "parameters": [
           {
@@ -24267,7 +24362,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people and each of them owed the „Zusage“.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

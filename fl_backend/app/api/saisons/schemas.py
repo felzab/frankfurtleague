@@ -262,6 +262,18 @@ class FLSaisonAdminIncomingTeam(BaseReadModel):
     shorthand: str
 
 
+class FLSaisonAdminIncomingBewerbung(BaseReadModel):
+    """A complete application of the season a replacement may accept into the place it hands over."""
+
+    id: CustomObjectId
+    # What the replacement sends back, as its acceptance would.
+    version: int
+    # The school as submitted, or the picked club's own name.
+    name: str
+    # The code of the club it names, or that a new school's name names; null for a new school, which the replacement gives one.
+    shorthand: str | None
+
+
 class FLSaisonsAdminRefusals(BaseReadModel):
     """Why the list's act would be refused if pressed now, by its write's own judgement; null where it takes it."""
 
@@ -347,6 +359,7 @@ class FLSaisonAdminResponse(BaseReadModel):
     saison: FLSaisonAdmin
     teams: list[FLSaisonAdminTeam]
     incoming_teams: list[FLSaisonAdminIncomingTeam]
+    incoming_bewerbungen: list[FLSaisonAdminIncomingBewerbung]
     shapes: list[FLSpielplanShape]
     spielplan: FLSaisonDrawn | None
     refusals: FLSaisonActRefusals
@@ -376,7 +389,7 @@ class FLTeamPageResponse(BaseReadModel):
 
 
 class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
-    """One fixture of the pupil's club, with their own place in the club's line-up for it."""
+    """One of the pupil's matches, with their own place in the line-up that names them or their club's."""
 
     # True where the stored line-up starts them, false where it benches them, and null where it does not name them or
     # the club has stored none.
@@ -384,7 +397,7 @@ class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
 
 
 class FLSpielerSaisonSelfResponse(BaseReadModel):
-    """A pupil's own season: where they play, and their club's fixtures."""
+    """A pupil's own season: where they play, their goals, and their matches."""
 
     saison_id: str
     # Their squad row of this season, a deregistered one included; null where they hold none.

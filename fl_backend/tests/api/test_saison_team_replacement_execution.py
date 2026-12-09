@@ -9,7 +9,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.outbox.schemas import FLAustrittDepartedData
+from app.api.outbox.schemas import FLAustrittDepartedData, FLBewerbungZusageData
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -18,7 +18,10 @@ from app.core.exceptions import DocumentNotFoundError
 from tests.database import a_clean_database
 from tests.documents import (
     aufstellung_document,
+    bewerbung_document,
     confirmed_kenntnisnahme,
+    kontaktperson_document,
+    new_schule_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -394,6 +397,54 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
         assert [mail.data for mail in told] == [expected] * len(told)
 
 
+NEW_SCHOOL_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607260010")
+NEW_SCHOOL_NAME, NEW_SCHOOL_SHORTHAND = "Newcomer", "NWX"
+# Every seat confirmed by its own person, each at an address of its own, so each is owed a „Zusage“ of its own.
+COMPLETE_SEATS = {
+    seat: kontaktperson_document(name, confirmed_at="2026-01-16", einwilligung={"date": "2026-01-15"})
+    for seat, name in (("trainer", "Wren"), ("ansprechperson", "Odile"), ("stellvertretung", "Pim"))
+}
+COMPLETE_KONTAKTE = {**COMPLETE_SEATS, "trainer_is_also": None}
+
+
+class TestAnApplicationTakesThePlace:
+    """A replacement seating the application's people while the application stays open lapses it with a deletion mail."""
+
+    async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(self, mongo_replica_set_url: str):
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].insert_one(
+                bewerbung_document(
+                    NEW_SCHOOL_BEWERBUNG,
+                    SAISON_ID,
+                    "submitted",
+                    kontakte=copy.deepcopy(COMPLETE_KONTAKTE),
+                    submitted_at="2026-02-01",
+                    schule=new_schule_document(NEW_SCHOOL_NAME),
+                )
+            )
+            await replace_the_team(
+                database,
+                team_id=WITHDRAWN,
+                saison_id=SAISON_ID,
+                bewerbung={"id": NEW_SCHOOL_BEWERBUNG, "version": 0, "shorthand": NEW_SCHOOL_SHORTHAND},
+                today=REPLACED_ON,
+            )
+            founded = await database[Collection.TEAMS].find_one({"shorthand": NEW_SCHOOL_SHORTHAND})
+            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": NEW_SCHOOL_BEWERBUNG})
+            assert founded is not None and stored is not None
+            row = await row_of(database, founded["_id"])
+            zusagen = [
+                mail.to
+                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                if isinstance(mail.data, FLBewerbungZusageData)
+            ]
+
+        assert row is not None, "the place was not handed to the new school's club"
+        assert (row["name"], row["gruppe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", COMPLETE_KONTAKTE)
+        assert (stored["status"], stored["team_id"]) == ("accepted", founded["_id"]), "the application stayed open beside its seated people"
+        assert sorted(zusagen) == sorted(person["email"] for person in COMPLETE_SEATS.values())
+
+
 class TestAnAbortTakesTheRetirementBack:
     async def test_the_kader_stays_live_when_a_later_write_fails(self, mongo_replica_set_url: str):
         """Kills dropping `session=`, which retires a squad for a replacement whose line-ups' removal then fails."""
@@ -477,17 +528,6 @@ class TestWhoMayArrive:
             code, _, _ = await _refused(database, incoming=RETIRED)
 
         assert code == Code.TEAM_RETIRED
-
-    async def test_a_team_named_as_another_of_the_saison_is_refused(self, mongo_replica_set_url: str):
-        """Two clubs of one season under one name are told apart by their Kürzel alone on every page naming them."""
-
-        async with on_a_seeded_saison(mongo_replica_set_url) as database:
-            await database[Collection.TEAMS].update_one({"_id": INCOMING}, {"$set": {"name": PLAYED_AS[RIVAL][0]}})
-            code, row, spiele = await _refused(database)
-
-        assert code == Code.TEAM_NAME_TAKEN
-        assert row is not None
-        assert spiele[1]["team1"] == side(WITHDRAWN)
 
     async def test_an_id_naming_no_team_is_a_404(self, mongo_replica_set_url: str):
         """Kills pointing the row at a club that is not there: the season would field a club no `teams` document holds."""

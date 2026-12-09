@@ -427,12 +427,23 @@ class FLPostTeamEntryPayload(BasePayload):
     trikot_farbe: FLTrikotFarbe | None
 
 
-class FLReplaceSaisonTeamPayload(BasePayload):
-    """Which club takes this season's row over. The path names the club going out."""
+class FLReplacementBewerbung(BasePayload):
+    """A complete application of the season whose school takes the place, accepted by the replacement."""
 
-    # The only field: the row keeps the group it stands in, and its copy of the identity is reseeded
-    # from the incoming club, so a client-supplied name could only disagree with it.
-    incoming_team_id: CustomObjectId
+    id: CustomObjectId
+    # The application's, as the editor read it.
+    version: CustomVersion
+    # A new school's code, null for a club picked or bearing the school's name, which keeps its own.
+    shorthand: CustomShorthand | None = None
+
+
+class FLReplaceSaisonTeamPayload(BasePayload):
+    """Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out."""
+
+    # No name: the row keeps the group it stands in, and its copy of the identity is reseeded from the incoming club, so a
+    # client-supplied name could only disagree with it.
+    incoming_team_id: CustomObjectId | None = None
+    bewerbung: FLReplacementBewerbung | None = None
 
 
 class FLKontaktSeatPayload(_KontaktpersonWritablePayload):

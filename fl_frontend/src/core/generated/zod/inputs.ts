@@ -2772,7 +2772,7 @@ export const SpieltagePatchSpieltagBody = zod.object({
 /**
  * Create a club of the league, entered into no season.
  *
- * A `shorthand` another club holds, a retired one included, is refused.
+ * A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
  * @summary Create a team
  */
 export const teamsPostTeamBodyAddressCityMin = 1;
@@ -2828,6 +2828,9 @@ export const TeamsPostTeamBody = zod.object({
 
 /**
  * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ *
+ * A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+ * acceptance is the way in.
  * @summary Enter a club of the league into a season
  */
 export const TeamsPostTeamEntryParams = zod.object({
@@ -3206,7 +3209,8 @@ export const TeamsGetTeamOverviewParams = zod.object({
  *
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
  * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
- * what the change of club means for it.
+ * what the change of club means for it. A complete application of the season taking the place is accepted as its
+ * acceptance would be, its school's club seated with its people and each of them owed the „Zusage“.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3216,13 +3220,29 @@ export const TeamsReplaceSaisonTeamParams = zod.object({
   saison_id: zod.string(),
 });
 
-export const teamsReplaceSaisonTeamBodyIncomingTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneShorthandOneRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneVersionMin = 0;
+
+export const teamsReplaceSaisonTeamBodyIncomingTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const TeamsReplaceSaisonTeamBody = zod
   .object({
-    incoming_team_id: zod.string().regex(teamsReplaceSaisonTeamBodyIncomingTeamIdRegExp),
+    bewerbung: zod
+      .union([
+        zod
+          .object({
+            id: zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneIdRegExp),
+            shorthand: zod.union([zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneShorthandOneRegExp), zod.null()]).optional(),
+            version: zod.int().min(teamsReplaceSaisonTeamBodyBewerbungOneVersionMin),
+          })
+          .describe("A complete application of the season whose school takes the place, accepted by the replacement."),
+        zod.null(),
+      ])
+      .optional(),
+    incoming_team_id: zod.union([zod.string().regex(teamsReplaceSaisonTeamBodyIncomingTeamIdOneRegExp), zod.null()]).optional(),
   })
-  .describe("Which club takes this season's row over. The path names the club going out.");
+  .describe("Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out.");
 
 /**
  * Every fixture of the team in this season in the order the draw numbered them, for a person holding any contact seat on it.

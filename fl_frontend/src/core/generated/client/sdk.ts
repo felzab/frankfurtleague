@@ -3165,7 +3165,7 @@ export const getTeamsPostTeamUrl = () => {
 /**
  * Create a club of the league, entered into no season.
  *
- * A `shorthand` another club holds, a retired one included, is refused.
+ * A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
  * @summary Create a team
  */
 export const teamsPostTeam = async (fLPostTeamPayload: FLPostTeamPayload, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -3183,6 +3183,9 @@ export const getTeamsPostTeamEntryUrl = (saisonId: string) => {
 
 /**
  * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ *
+ * A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+ * acceptance is the way in.
  * @summary Enter a club of the league into a season
  */
 export const teamsPostTeamEntry = async (
@@ -3480,7 +3483,8 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  *
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
  * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
- * what the change of club means for it.
+ * what the change of club means for it. A complete application of the season taking the place is accepted as its
+ * acceptance would be, its school's club seated with its people and each of them owed the „Zusage“.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

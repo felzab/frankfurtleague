@@ -79,7 +79,7 @@ export default async function SaisonSettingsPage({ params }: Props) {
   // The frame's season list names the season the switch's question leaves from.
   const [read, { saisons }, holder] = await Promise.all([getAdminSaison(id), getAdminSaisons(), getAdminHolder()]);
   if (read === null) notFound();
-  const { saison, teams, incoming_teams, shapes, spielplan, refusals, invitations } = read;
+  const { saison, teams, incoming_teams, incoming_bewerbungen, shapes, spielplan, refusals, invitations } = read;
   // The teams the registration links' press would mail now, by the press's own plan.
   const mailed = invitations.filter((row) => row.skipped === null);
 
@@ -105,7 +105,14 @@ export default async function SaisonSettingsPage({ params }: Props) {
       }}
       shapes={shapes}
       teams={teams.map((team) => ({ id: team.team_id, name: team.name, gruppe: team.gruppe }))}
-      incoming={incoming_teams.map((team) => ({ id: team.id, name: team.name }))}
+      incoming={[
+        ...incoming_teams.map((team) => ({ id: team.id, name: team.name, bewerbung: null })),
+        ...incoming_bewerbungen.map(({ id, name, version, shorthand }) => ({
+          id,
+          name,
+          bewerbung: { version, newSchool: shorthand === null },
+        })),
+      ]}
       links={{
         head: LINKS_HEAD,
         rows: invitations.map((row): TableRow => {

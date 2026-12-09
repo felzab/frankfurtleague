@@ -106,11 +106,16 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
 
 /**
  * Why „Annehmen“ cannot run, by the order a repair could reach it: a season no longer planned repairs nothing, since an
- * acceptance enters its club, which the write does in a planned season alone.
+ * acceptance enters its club, which the write does in a planned season alone; the seats still waiting come next, and a
+ * season whose every group is full takes the school only into a departed club's place, by „Team ersetzen“.
  */
-function lockedReason(status: FLBewerbungSingleResponse["saison"]["status"], standing: Standing): Copy | undefined {
-  if (status !== "future") return ADMIN_COPY.onlyPlanned;
-  return standing === "complete" ? undefined : COPY.shared.afterConfirmation;
+function lockedReason({ bewerbung, saison }: FLBewerbungSingleResponse, standing: Standing): Copy | undefined {
+  if (saison.status !== "future") return ADMIN_COPY.onlyPlanned;
+  if (standing !== "complete") {
+    const waiting = seatsOf(bewerbung, false).filter(({ state }) => state !== "confirmed");
+    return WORDS.unconfirmedSeats(waiting.flatMap(({ seats }) => seats));
+  }
+  return saison.gruppen.every(({ free }) => free === 0) ? WORDS.allGruppenFull : undefined;
 }
 
 function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
@@ -139,7 +144,7 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
     ];
   }
   if (status !== "submitted") return [];
-  const locked = lockedReason(saison.status, standing);
+  const locked = lockedReason(read, standing);
   return [
     locked === undefined ? (
       <AcceptDialog

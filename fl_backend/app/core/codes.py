@@ -98,6 +98,9 @@ class Code(StrEnum):
     TRIKOT_FARBE_TAKEN = auto()
     # A club named as another club of the season is, on every write putting it there.
     TEAM_NAME_TAKEN = auto()
+    # A club entered by hand that an open application of the season names, by the club or by its school's name: its
+    # acceptance is the entry, and a second one would leave the application to lapse with notice.
+    TEAM_ENTRY_BEWERBUNG_OPEN = auto()
     # Judged on a reference the save moves, or keeps on a fixture it reopens: `spielort_still_booked` lets a venue
     # retire while only played or called-off fixtures hold it, so refusing an unrelated edit of one would be false.
     BOOKING_UNKNOWN_RESOURCE = auto()
@@ -287,6 +290,7 @@ type FieldCode = Literal[
     Code.BEWERBUNG_KONTAKT_REPEATED,
     Code.TRIKOT_FARBE_TAKEN,
     Code.TEAM_NAME_TAKEN,
+    Code.TEAM_ENTRY_BEWERBUNG_OPEN,
     Code.KADER_ROLLE_TAKEN,
     Code.KADER_NUMMER_OUTSIDE_RANGE,
     Code.SPIEL_DOUBLE_BOOKED,

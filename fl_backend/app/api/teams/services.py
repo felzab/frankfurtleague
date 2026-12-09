@@ -685,8 +685,11 @@ def find_entry_refusal(gruppe: FLGruppenNames, rules: FLSaisonRules, occupied: i
     return None
 
 
-def find_replacement_pair_refusal(*, team_id: Any, incoming_team_id: Any) -> APIError | None:
-    """Why this replacement names one club on both ends, or `None`, judged before any read."""
+def find_replacement_pair_refusal(*, team_id: Any, incoming_team_id: Any, bewerbung: Any) -> APIError | None:
+    """Why this replacement names not one incoming club or application, or one club on both ends, or `None`, judged before any read."""
+
+    if (incoming_team_id is None) == (bewerbung is None):
+        return APIError(HTTPStatus.UNPROCESSABLE_CONTENT, Code.PAYLOAD_REFUSED)
 
     if team_id != incoming_team_id:
         return None
