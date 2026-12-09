@@ -21,6 +21,7 @@ import type {
   FLReportData,
   FLReportReason,
   FLSpielberichtOpenState,
+  FLTabelleResponse,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
   Rule,
@@ -36,6 +37,18 @@ const ownerTier = COPY.shared.owner;
 const PLATZ = "Platz";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
+const SIEGE_SHORT = "S";
+const UNENTSCHIEDEN_SHORT = "U";
+const NIEDERLAGEN_SHORT = "N";
+const PUNKTE_SHORT = "Pkt.";
+// The figure parting clubs level on points, in the words the season editor offers it by.
+const TIEBREAK = {
+  tordifferenz: ADMIN_COPY.saison.tordifferenz,
+  direkter_vergleich: ADMIN_COPY.saison.direkterVergleich,
+} satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
+// Each result's mark with the points it scores, „S 3, U 1, N 0“.
+const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
+  scored.map(([mark, points]) => `${mark} ${formatNumber(points)}`).join(", ");
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
@@ -971,32 +984,55 @@ export const SERVER_COPY = catalogue({
       platz: PLATZ,
       team: COPY.shared.facts.team,
       spiele: SPIELE_SHORT,
-      siege: "S",
+      siege: SIEGE_SHORT,
       siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
       niederlagenElfmeterschiessen: NIEDERLAGEN_ELFMETERSCHIESSEN,
-      unentschieden: "U",
-      niederlagen: "N",
+      unentschieden: UNENTSCHIEDEN_SHORT,
+      niederlagen: NIEDERLAGEN_SHORT,
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
       differenz: DIFFERENZ,
-      punkte: "Pkt.",
+      punkte: PUNKTE_SHORT,
       nummer: "Nr.",
     },
 
     /**
-     * The ⓘ after each group's title on the Tabelle. The green edge marks a place a club holds alone within the qualifier
-     * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
+     * The ⓘ after each group's title on the Tabelle: the points each result scores, the figure that parts clubs level on
+     * them, and the marks. The green edge marks a place a club holds alone within the qualifier count as the table stands,
+     * in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      help: (elfmeterschiessenInGruppenphase: boolean) =>
+      help: ({
+        win_points: win,
+        draw_points: draw,
+        loss_points: loss,
+        elfmeterschiessen_win_points: elfmeterschiessenWin,
+        tiebreak_order: tiebreak,
+      }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
         [
+          // A shoot-out decides every level group match, so no draw is scored, and its loser takes the draw's points.
+          `${PUNKTE_SHORT}: ${pointsOf(
+            elfmeterschiessenWin === null
+              ? [
+                  [SIEGE_SHORT, win],
+                  [UNENTSCHIEDEN_SHORT, draw],
+                  [NIEDERLAGEN_SHORT, loss],
+                ]
+              : [
+                  [SIEGE_SHORT, win],
+                  [SIEGE_ELFMETERSCHIESSEN, elfmeterschiessenWin],
+                  [NIEDERLAGEN_ELFMETERSCHIESSEN, draw],
+                  [NIEDERLAGEN_SHORT, loss],
+                ],
+          )}`,
+          `${ADMIN_COPY.saison.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenInGruppenphase
-            ? [
+          ...(elfmeterschiessenWin === null
+            ? []
+            : [
                 `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
                 `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
-              ]
-            : []),
+              ]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
