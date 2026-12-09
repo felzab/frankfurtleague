@@ -28,15 +28,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set(["valid", "vorschlag"]);
 
-/** A match with no chip needs nothing from the club, so a stored or locked line-up carries none. */
-function openOn({ spielbestaetigung, aufstellung }: FLTeamPanelSpiel): ChipProps | undefined {
+/** Grey, since the league's own pass asks the club, which has nothing to do until it does. */
+const NOT_ASKED_CHIP: ChipProps = { tone: "neutral", label: COPY.spielplan.notAsked };
+
+/**
+ * Still to come and asked nothing about its date: a dated match before its line-up's lock, or one with no day or hour;
+ * a match played, called off or past its lock has its row closed, which reads the same.
+ */
+const notAsked = ({ spielbestaetigung, aufstellung, date, time, ergebnis, sonderereignis }: FLTeamPanelSpiel): boolean =>
+  spielbestaetigung === null &&
+  (aufstellung === null ? (date === null || time === null) && ergebnis === null && sonderereignis === null : aufstellung.phase !== "locked");
+
+/** What the club owes goes before the not-asked mark, and a stored or locked line-up carries no chip. */
+function openOn(spiel: FLTeamPanelSpiel): ChipProps | undefined {
+  const { spielbestaetigung, aufstellung } = spiel;
   const { missing } = SERVER_COPY.overview;
   if (UNANSWERED.has(spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
   if (spielbestaetigung === "expired") return EXPIRED_CHIP;
-  if (aufstellung === null || aufstellung.stored) return undefined;
-  if (aufstellung.phase === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
-  if (aufstellung.phase === "overdue") return { ...AUFSTELLUNG_CHIP.overdue, label: COPY.aufstellung.overdueOnCard };
-  return undefined;
+  const owed = aufstellung === null || aufstellung.stored ? null : aufstellung.phase;
+  if (owed === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
+  if (owed === "overdue") return { ...AUFSTELLUNG_CHIP.overdue, label: COPY.aufstellung.overdueOnCard };
+  return notAsked(spiel) ? NOT_ASKED_CHIP : undefined;
 }
 
 async function readSpiele(params: Props["params"]) {
