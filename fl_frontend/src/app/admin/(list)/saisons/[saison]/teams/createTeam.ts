@@ -28,7 +28,7 @@ export const createTeam = action({
   lane: "admin",
   name: "createTeam",
   input: CreateTeamForm,
-  boxes: ["shorthand"],
+  boxes: ["name", "shorthand"],
   examples: {
     shorthand: COPY.team.shorthandExample,
     postcode: COPY.shared.address.postcodeExample,
