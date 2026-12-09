@@ -324,7 +324,7 @@ class TestEachRefusalWritesNothing:
 
 
 # A change no report is judged on, so the fixture's save takes it whichever order the two commit in.
-MOVED_NOTE = "Halle Ost"
+MOVED_MIETPREIS = 45
 
 
 class TestASpielberichtAndASpielSaveCrossing:
@@ -354,7 +354,9 @@ class TestASpielberichtAndASpielSaveCrossing:
 
             # After the fixture save's reads and ahead of its write of the fixture.
             spiele = InterleavedCollection(database[Collection.SPIELE], the_schiedsrichter_submits, before="find_one_and_update")
-            payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE))
+            payload = FLPatchSpielDataPayload.model_validate(
+                spiel_patch_body(loaded, spielort={"spielort_id": SPIELORT, "mietpreis": MOVED_MIETPREIS})
+            )
             outcome = await outcome_of(call_patch(database, client, SPIEL, payload, confirming=[], now=NOW, spiele=spiele))
             saved = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
             documents_now = await stored(database)
@@ -362,9 +364,9 @@ class TestASpielberichtAndASpielSaveCrossing:
         # The fixture's save raised its version once; the report stands as the referee wrote it.
         assert (
             outcome,
-            (saved["note"], saved["version"] - loaded.get("version", 0)),
+            (saved["spielort"]["mietpreis"], saved["version"] - loaded.get("version", 0)),
             [document["version"] for document in documents_now],
-        ) == (COMMITTED, (MOVED_NOTE, 1), [0])
+        ) == (COMMITTED, (MOVED_MIETPREIS, 1), [0])
 
 
 class TestASaisonEndingUnderAFirstWrite:

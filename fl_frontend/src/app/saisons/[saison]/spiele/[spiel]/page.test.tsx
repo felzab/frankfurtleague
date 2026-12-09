@@ -30,7 +30,6 @@ const FORFEIT: FLSpielPageResponse = {
     sonderereignis: "nichtantreten_team2",
     ansetzung_confirmed: null,
     for_third_place: false,
-    note: null,
     spielort: null,
     schiedsrichter: null,
     team1: { team_id: "64b000000000000000000003", name: "Birke", shorthand: "BIR", gruppe: "A", logo_id: null, exited: null, tore: 3 },

@@ -16,7 +16,6 @@ from app.shared.schemas.custom import (
     CustomNonEmptyString,
     CustomObjectId,
     CustomOptionalDateString,
-    CustomOptionalString,
     CustomOptionalTimeString,
     CustomShorthand,
     CustomSpielNr,
@@ -493,10 +492,6 @@ class FLSpielVoidedErgebnis(BasePayload):
     voided_sonderereignis: FLSonderereignis | None
 
 
-# A fixture's admin note, bounded on the payload alone.
-SPIEL_NOTE_MAX_LENGTH: Final = 4096
-
-
 class FLPatchSpielDataPayload(BasePayload):
     # No `spiel_id`: the path names the match, the body describes the change (RFC 5789).
 
@@ -518,10 +513,6 @@ class FLPatchSpielDataPayload(BasePayload):
     time: CustomOptionalTimeString
     spielort: FLSpielortFieldPayload | None
     schiedsrichter: FLSpielSchiedsrichterFieldPayload | None
-
-    # Required too, since the `$set` overwrites a field the request omits; a blank note is read as None, which is how a
-    # note is removed.
-    note: CustomOptionalString = Field(max_length=SPIEL_NOTE_MAX_LENGTH)
 
     # The `version` the editor was served, with no default: the save is refused once another write has raised it
     # (`version_stale`), a referee's decline emptying the slot among them.
@@ -566,9 +557,6 @@ class FLSpielCommon(BaseReadModel):
     sonderereignis: FLSonderereignis | None
     saison_phase: FLSaisonPhase
     saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
-
-    # Public by decision, and a name typed into it outlives an erasure.
-    note: str | None
 
 
 class FLSpiel(FLSpielCommon, Anchored):

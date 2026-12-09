@@ -114,7 +114,6 @@ def spiel(spiel_id: ObjectId = SPIEL, *, spiel_nr: int = 1, saison_id: str = SAI
         "time": TIME,
         "spielort": {"spielort_id": SPIELORT, "mietpreis": 40},
         "schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20},
-        "note": "Flutlicht",
     }
 
     return documents.spiel_document(spiel_id=spiel_id, saison_id=saison_id, spiel_nr=spiel_nr, spieltag_id=SPIELTAG, **{**stored, **fields})
@@ -806,12 +805,12 @@ class TestASaveFromAnEditorOpenedBeforeTheDecline:
     async def test_a_save_keeping_the_schiedsrichter_who_declined_is_refused(self, mongo_replica_set_url: str):
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             # Built off the fixture as the editor loaded it, ahead of the decline.
-            from_the_editor = await payload_for(database, SPIEL, note="Halle umgebucht")
+            from_the_editor = await payload_for(database, SPIEL, spielort={"spielort_id": SPIELORT, "mietpreis": 45})
             await decline_as_schiedsrichter(database, client)
             outcome = await outcome_of(call_patch(database, client, SPIEL, from_the_editor, confirming=[], now=NOW))
             stored = await spiel_now(database)
 
-        assert (outcome, stored["schiedsrichter"], stored["note"]) == (Code.VERSION_STALE, None, "Flutlicht")
+        assert (outcome, stored["schiedsrichter"], stored["spielort"]["mietpreis"]) == (Code.VERSION_STALE, None, 40)
 
 
 class TestARowAnswersOnlyToItsOwnSchiedsrichter:

@@ -26,7 +26,6 @@ const SPIEL: FLTeamPageSpiel = {
   ergebnis: null,
   for_third_place: false,
   id: "64b000000000000000000001",
-  note: null,
   saison_id: "2027",
   saison_phase: "gruppenphase",
   schiedsrichter: null,

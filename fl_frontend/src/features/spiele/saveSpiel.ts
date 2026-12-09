@@ -76,7 +76,6 @@ const SaveSpiel = z.object({
       elfmeterschiessen1: figure(elfmeterschiessenShape.shape.team1),
       elfmeterschiessen2: figure(elfmeterschiessenShape.shape.team2),
       sonderereignis: blankIsNull(shape.sonderereignis),
-      note: shape.note,
     })
     .partial(),
 });
@@ -140,7 +139,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
     team2_quelle: changes.team2 === undefined ? saved.team2_quelle : null,
     elfmeterschiessen,
     sonderereignis,
-    note: changes.note === undefined ? stored.note : changes.note,
   };
 }
 

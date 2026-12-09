@@ -778,16 +778,16 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
             opened = await payload_for(database, VIERTELFINALE, version=0)
             # A change of its own: a save storing what stands raises no version.
-            first = await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"note": "Halle Ost"}))
+            first = await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"note": "stale"}))
+                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "20:00:00"}))
 
             spiele = await spiele_now(database)
 
         refusal = refused.value
         assert first.version == 1
         assert (refusal.status_code, refusal.error_code) == (409, Code.VERSION_STALE)
-        assert (spiele[VIERTELFINALE_NR]["note"], spiele[VIERTELFINALE_NR]["version"]) == ("Halle Ost", 1)
+        assert (spiele[VIERTELFINALE_NR]["time"], spiele[VIERTELFINALE_NR]["version"]) == ("19:00:00", 1)
 
     async def test_a_save_storing_what_stands_conflicts_with_a_rival_save_landing_under_it(self, mongo_replica_set_url: str):
         """It writes no field of the fixture, so its anchor alone keeps it from answering saved on a version a rival has left."""
@@ -796,7 +796,7 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
             opened = await payload_for(database, VIERTELFINALE)
 
             async def rival() -> None:
-                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"note": "Halle Ost"}))
+                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
 
             # After the save's first read of the fixture, which its transaction's snapshot holds from then on.
             interleaved = InterleavedCollection(database[Collection.SPIELE], rival, after="find_one")
@@ -804,7 +804,7 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
             spiele = await spiele_now(database)
 
         assert outcome == Code.VERSION_STALE
-        assert (spiele[VIERTELFINALE_NR]["note"], spiele[VIERTELFINALE_NR]["version"]) == ("Halle Ost", 1)
+        assert (spiele[VIERTELFINALE_NR]["time"], spiele[VIERTELFINALE_NR]["version"]) == ("19:00:00", 1)
 
 
 class TestAMidFlightFailureTakesTheWholeSaveBack:

@@ -75,24 +75,24 @@ async def save(database: AsyncDatabase, update: dict[str, Any], *, expected_vers
 class TestASaveNamingItsVersion:
     async def test_a_save_on_a_version_another_write_raised_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         async with on_two_spiele(mongo_replica_set_url) as database:
-            await save(database, {"$set": {"note": "first"}})
+            await save(database, {"$set": {"time": "18:00:00"}})
             with pytest.raises(APIError) as refused:
-                await save(database, {"$set": {"note": "stale"}}, expected_version=0)
+                await save(database, {"$set": {"time": "19:00:00"}}, expected_version=0)
 
             after = await stored(database, FIRST)
 
         assert (refused.value.status_code, refused.value.error_code) == (409, Code.VERSION_STALE)
-        assert (after["note"], after[VERSION_FIELD]) == ("first", 1)
+        assert (after["time"], after[VERSION_FIELD]) == ("18:00:00", 1)
 
 
 class TestEveryOtherWrite:
     async def test_a_save_naming_no_version_writes_and_raises_it(self, mongo_replica_set_url: str):
         async with on_two_spiele(mongo_replica_set_url) as database:
-            await save(database, {"$set": {"note": "without"}})
+            await save(database, {"$set": {"time": "18:00:00"}})
 
             after = await stored(database, FIRST)
 
-        assert (after["note"], after[VERSION_FIELD]) == ("without", 1)
+        assert (after["time"], after[VERSION_FIELD]) == ("18:00:00", 1)
 
     async def test_a_fan_out_raises_the_version_of_every_document_it_changes_and_of_no_other(self, mongo_replica_set_url: str):
         """Repeated, it changes nothing, so it counts nothing and the versions stand."""
@@ -101,7 +101,9 @@ class TestEveryOtherWrite:
             spiele = database[Collection.SPIELE]
             fanned_out = [
                 (
-                    await patch_many_in_db(collection=spiele, db_filter={"saison_id": "2026"}, update={"$set": {"note": "all"}}, session=None)
+                    await patch_many_in_db(
+                        collection=spiele, db_filter={"saison_id": "2026"}, update={"$set": {"time": "18:00:00"}}, session=None
+                    )
                 ).modified_count
                 for _ in range(2)
             ]

@@ -514,7 +514,6 @@ UNTOUCHED_SPIEL: Mapping[str, Any] = {
     # No block, as the draw writes neither: a referee's block naming nobody is a record of its own.
     "spielort": None,
     "schiedsrichter": None,
-    "note": None,
 }
 
 # The other shape the same draw writes, and the one an admin seeds by hand: a knockout slot wired to
@@ -579,7 +578,6 @@ RECORDED_EDITS: Mapping[str, RecordedEdit] = {
     "sonderereignis": RecordedEdit(why="a cancellation, which awards nothing and is still a record", gruppe={"sonderereignis": "ausgefallen"}),
     "spielort.spielort_id": RecordedEdit(why="a booked venue", gruppe={"spielort": {"spielort_id": SPIELORT}}),
     "schiedsrichter.schiedsrichter_id": RecordedEdit(why="a booked referee", gruppe={"schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER}}),
-    "note": RecordedEdit(why="an admin's note, which only `PATCH /spiele/{spiel_id}` writes", gruppe={"note": "Platz gesperrt"}),
 }
 
 

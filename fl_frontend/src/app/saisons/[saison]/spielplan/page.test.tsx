@@ -44,7 +44,6 @@ const spiel = (nr: number, date: string): FLSpielJoined => ({
   sonderereignis: null,
   ansetzung_confirmed: null,
   for_third_place: false,
-  note: null,
   spielort: null,
   schiedsrichter: null,
   team1: team("a", "Goethe"),

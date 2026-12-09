@@ -910,7 +910,6 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
             "ergebnis": result.ergebnis,
             "elfmeterschiessen": payload.elfmeterschiessen if keeps_elfmeterschiessen else None,
             "sonderereignis": payload.sonderereignis,
-            "note": payload.note,
         }
     )
 

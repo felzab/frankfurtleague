@@ -40,7 +40,6 @@ const VIEW: FLSpieleAdminSingleResponse = {
     sonderereignis: null,
     saison_phase: "gruppenphase",
     saison_id: "2027",
-    note: null,
     ansetzung_confirmed: null,
     for_third_place: false,
     version: 3,

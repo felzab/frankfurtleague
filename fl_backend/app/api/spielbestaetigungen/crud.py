@@ -33,7 +33,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.literals import SIDES
 
-# What a judgement, a page or a mail reads off a fixture through the name join: never the rent or the note.
+# What a judgement, a page or a mail reads off a fixture through the name join: never the rent or the referee's payment.
 JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     "_id": 1,
     **dict.fromkeys(ANSETZUNG_QUELLEN.values(), 1),

@@ -554,7 +554,6 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "sonderereignis",
     "spielort.spielort_id",
     "schiedsrichter.schiedsrichter_id",
-    "note",
 )
 
 # The one phase the draw fills the sides of; every other it wires and leaves empty.
@@ -587,11 +586,6 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
         return True
 
     if _a_side_is_off_the_spielplan(spiel):
-        return True
-
-    # Null where nothing is noted: the draw writes null, clearing a note stores null, and the fixture's save keeps "" off
-    # its route.
-    if spiel.get("note") is not None:
         return True
 
     # A referee's booking by its block, never its id: one naming nobody keeps a played match's fee once its referee was

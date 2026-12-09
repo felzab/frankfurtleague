@@ -45,7 +45,6 @@ const spiel = (
   sonderereignis: null,
   ansetzung_confirmed: null,
   for_third_place: false,
-  note: null,
   spielort: null,
   schiedsrichter: null,
   team1,

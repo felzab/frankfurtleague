@@ -146,8 +146,6 @@ BASE_TIER_SPIEL_FIELDS = frozenset(
         "sonderereignis",
         "saison_phase",
         "saison_id",
-        # Published by decision, and past what an erasure rewrites.
-        "note",
         # A verdict and never a row: no seat, no answer's reason.
         "ansetzung_confirmed",
         # The one rule for the match for third place, which the join composes.

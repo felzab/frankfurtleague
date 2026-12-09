@@ -159,7 +159,6 @@ def _spiel(
         "sonderereignis": None,
         "saison_phase": phase,
         "saison_id": saison_id,
-        "note": None,
     }
 
 

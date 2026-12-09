@@ -213,7 +213,6 @@ def spiel(
             "spieltag_id": SPIELTAG_ID,
             "spiel_nr": 1,
             "sonderereignis": None,
-            "note": None,
             "saison_phase": "gruppenphase",
             "saison_id": "2026",
             "version": 0,

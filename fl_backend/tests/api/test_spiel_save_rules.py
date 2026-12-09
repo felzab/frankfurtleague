@@ -302,13 +302,13 @@ class TestApplyingThePayload:
         assert patched.elfmeterschiessen is not None
         assert patched.elfmeterschiessen.team1 == 4
 
-    def test_the_second_sides_quelle_and_the_note_reach_the_spiel(self, saison):
-        """Each dropped, the save would report success and keep what the fixture held before."""
+    def test_the_second_sides_quelle_reaches_the_spiel(self, saison):
+        """Dropped, the save would report success and keep what the fixture held before."""
 
-        patched = patched_spiel(saison, 30, team2_quelle=sieger(2), note="Anpfiff auf dem Nebenplatz")
+        patched = patched_spiel(saison, 30, team2_quelle=sieger(2))
 
         assert patched.team2_quelle is not None
-        assert (patched.team2_quelle.model_dump(), patched.note) == (sieger(2), "Anpfiff auf dem Nebenplatz")
+        assert patched.team2_quelle.model_dump() == sieger(2)
 
 
 class TestComposingAForfeit:
@@ -937,7 +937,6 @@ def joined(
         "sonderereignis": sonderereignis,
         "saison_phase": saison_phase,
         "saison_id": SAISON_ID,
-        "note": None,
         "ansetzung_confirmed": None,
         "for_third_place": False,
         "version": 0,
@@ -1535,13 +1534,13 @@ class TestADoubleBookingALiftedNoShowLeaves:
         assert find_slot_claims(still_a_no_show) == []
 
     def test_a_save_keeping_either_slot_passes_and_a_claim_made_inside_the_buffer_is_refused(self, a_lifted_no_show_beside_a_later_booking):
-        """Both directions: a note stands on a claim already made, and a new hour inside the buffer of the other is judged."""
+        """Both directions: a save keeping its slot stands on a claim already made, and a new hour inside the buffer of the other is judged."""
 
         lifted, later = a_lifted_no_show_beside_a_later_booking
         holders = _holders_of([lifted, later])
 
-        assert _clash_refusal_of(lifted, holders, note="Nur eine Notiz") == ()
-        assert _clash_refusal_of(later, holders, note="Nur eine Notiz") == ()
+        assert _clash_refusal_of(lifted, holders) == ()
+        assert _clash_refusal_of(later, holders) == ()
 
         moved_inside = _clash_refusal_of(lifted, holders, time="17:30:00")
         assert [fault.code for fault in moved_inside] == [Code.SPIEL_DOUBLE_BOOKED]
