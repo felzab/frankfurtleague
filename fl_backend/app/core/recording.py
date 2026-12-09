@@ -183,7 +183,7 @@ async def record_act(
 
 
 async def seat_team_name(saison_teams_collection: ReadCollection, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession) -> str:
-    """The `team` a contact seat's act records beside `ACT_BY_KONTAKT`: its club's name, off the season row its seat check found."""
+    """A club's name in one season, off its season row: what a contact seat's act records and a pupil's squad mail names."""
 
     junction = await pull_one_from_db(
         collection=saison_teams_collection, db_filter={"team_id": team_id, "saison_id": saison_id}, projection=["name"], session=session
