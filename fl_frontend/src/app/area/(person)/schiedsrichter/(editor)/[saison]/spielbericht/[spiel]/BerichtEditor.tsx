@@ -22,6 +22,7 @@ import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielSide } from "@/core/generated/client/types";
+import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
@@ -66,6 +67,7 @@ export function BerichtEditor({
   rules,
   eigentor,
   closed,
+  callout,
   spielPage,
 }: {
   title: PageTitle;
@@ -85,6 +87,8 @@ export function BerichtEditor({
   eigentor: Copy;
   /** Why the report is read-only: its season has finished, and the write refuses it. */
   closed?: Copy;
+  /** Where the referee turns when the match goes wrong on its day. */
+  callout?: CalloutProps;
   /** The match's public page, where the public may read its season: the strip's way there. */
   spielPage?: Route;
 }) {
@@ -173,6 +177,7 @@ export function BerichtEditor({
       rules={rules}
       requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
+      callout={callout}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
       sections={[
         {
