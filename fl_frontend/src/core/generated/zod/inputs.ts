@@ -649,7 +649,7 @@ export const BewerbungenPostConfirmationBody = zod.union([
 ]);
 
 /**
- * What the confirmation page renders for the seat this token opens, and nothing of the person.
+ * What the confirmation page renders for the seat this token opens, and of its person the name alone.
  *
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
@@ -3210,7 +3210,9 @@ export const TeamsGetTeamOverviewParams = zod.object({
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
  * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
  * what the change of club means for it. A complete application of the season taking the place is accepted as its
- * acceptance would be, its school's club seated with its people and each of them owed the „Zusage“.
+ * acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
+ * each of them owed the „Zusage“. A club an open application of the season names arrives only by that application,
+ * and is refused on its own.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

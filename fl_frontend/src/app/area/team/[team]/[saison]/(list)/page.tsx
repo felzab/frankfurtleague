@@ -1,17 +1,21 @@
+import { KONTAKT_LINK } from "@/core/brand";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { getAccountEinwilligungen } from "@/features/account/queries";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { isPastPublicSaison } from "@/features/saisons/resolvers";
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
@@ -27,6 +31,7 @@ import type {
   FLTeamSeat,
 } from "@/core/generated/client/types";
 import type { TeamSeat } from "@/features/roles/personGuards";
+import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
@@ -36,6 +41,7 @@ type Row = CardActRowProps & { id: string };
 
 const WORDS = SERVER_COPY.overview;
 const TEAM = AREA_COPY.team;
+const TROUBLE = AREA_COPY.spieltagTrouble;
 const line = COPY.shared.line;
 
 const TITLES = {
@@ -50,7 +56,9 @@ const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.t
 const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) return pageMetadata(ROUTES.teamOverview, address(segments));
+  return teamMetadata(params, address, overviewOf, () => pageMetadata(ROUTES.teamOverview, address(segments)));
 }
 
 const spielortOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
@@ -106,7 +114,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
       return {
         ...base,
         chip: DECLINED_CHIP,
-        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag))]),
+        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag)), TEAM.leagueDecides]),
       };
   }
 }
@@ -150,6 +158,14 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
+/** A contact who allowed WhatsApp is in the league's group of their Gruppe, so trouble goes there, else to the mailbox. */
+async function troubleOf(params: Props["params"]): Promise<CalloutProps> {
+  const [{ team_id, saison_id }] = await requireTeamSeats(params, address);
+  const { seats } = await getAccountEinwilligungen();
+  const inGroup = seats.some((held) => held.team_id === team_id && held.saison_id === saison_id && held.scope === "kontakt_data_whatsapp");
+  return { tone: "info", title: TROUBLE.title, text: inGroup ? TROUBLE.inGroup : TROUBLE.byMail(KONTAKT_LINK) };
+}
+
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
@@ -180,10 +196,27 @@ async function readOverview(params: Props["params"]) {
   };
 }
 
-export default function TeamOverviewPage({ params }: Props) {
+/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why. */
+export default async function TeamOverviewPage({ params }: Props) {
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) {
+    await requireSubjectSession(address(segments));
+    return (
+      <StatusPage
+        scope="area"
+        title={{ route: "teamOverview" }}
+        card={{
+          tone: "info",
+          title: SERVER_COPY.refusalLine.saison_past,
+          next: { label: COPY.shared.end.toOverview, href: ROUTES.area.path() },
+        }}
+      />
+    );
+  }
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}
+      callout={troubleOf(params)}
       list={{ kind: "cards", content: readOverview(params) }}
     />
   );

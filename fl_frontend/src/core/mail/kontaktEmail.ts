@@ -17,7 +17,7 @@ const ENTRY = SERVER_COPY.entryConfirmation;
  * naming every seat that address holds, since an address is one person.
  */
 export function buildKontaktConfirmationEmail(
-  { seats, schule, saison_id: saison, deadline }: FLKontaktLinkData,
+  { seats, schule, name, saison_id: saison, deadline }: FLKontaktLinkData,
   { origin, token }: MailLink,
 ): Mail {
   return {
@@ -25,7 +25,7 @@ export function buildKontaktConfirmationEmail(
     origin,
     subjectLine: SERVER_COPY.mail.kontakt.subject(schule),
     paragraphs: [
-      [PAGE.opening.saisonRow({ record: schule }, saison, COPY.team.seatsHeld(seats)), ENTRY.confirmOrOppose],
+      [PAGE.opening.saisonRow({ record: schule }, saison, COPY.team.seatsHeld(seats), { record: name }), ENTRY.confirmOrOppose],
       [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },

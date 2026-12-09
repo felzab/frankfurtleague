@@ -104,6 +104,7 @@ from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
+from app.shared.folding import name_of
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
@@ -324,6 +325,7 @@ async def _saison_view(
     refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
 
     if state == "saison_past":
+        assert person is not None
         # Why the row takes no consent, read as the mint reads it, so the page can name it.
         return FLBewerbungEinwilligungViewSaisonPast(
             state=state,
@@ -331,6 +333,7 @@ async def _saison_view(
             row=kontakt_row_of(saison_status=saison_raw.get("status"), austritt=row.get("austritt")),
             saison_id=str(row["saison_id"]),
             schule=saison_schule(row),
+            name=name_of(person),
             seat=seat,
             also_seat=also,
         )
@@ -361,7 +364,7 @@ async def get_confirmation_view(
     teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLBewerbungEinwilligungViewResponse:
-    """What the confirmation page renders for the seat this token opens, and nothing of the person.
+    """What the confirmation page renders for the seat this token opens, and of its person the name alone.
 
     A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
     """

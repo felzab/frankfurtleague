@@ -29,7 +29,7 @@ import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvita
 import { requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
 
-import type { BoxRules } from "@/core/boxRules";
+import type { BoxRule, BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type { FLSpielplanShape } from "@/core/generated/client/types";
@@ -60,6 +60,8 @@ export type SaisonFacts = {
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
   isCurrent: boolean;
+  /** The German day the page was drawn on, which a registration end on or before it leaves open today at most. */
+  today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
   /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
@@ -84,6 +86,15 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   const chosen = teams.find((team) => team.id === first);
   // A swap within one group exchanges nothing: the second club is one of another group.
   const partners = chosen === undefined ? teams : teams.filter((team) => team.gruppe !== chosen.gruppe);
+  const partner = partners.find((team) => team.id === second);
+  // Each club under the group it moves into, which the question shows only once both are chosen.
+  const moves =
+    chosen === undefined || partner === undefined
+      ? []
+      : [
+          { label: WORDS.swapInto(partner.gruppe), value: { record: chosen.name } },
+          { label: WORDS.swapInto(chosen.gruppe), value: { record: partner.name } },
+        ];
   return (
     <SectionAct
       inputs={[first, second]}
@@ -92,6 +103,7 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
+          confirm: { verb: "swap", subject: WORDS.gruppen, facts: moves, tone: "primary" },
           run: async () =>
             first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
         },
@@ -128,15 +140,29 @@ const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
     ? { incoming_team_id: id }
     : { bewerbung_id: id, version: bewerbung.version, ...(bewerbung.newSchool ? { shorthand } : {}) };
 
+/**
+ * Why a new school's code cannot be sent yet, in the phrase its box's rule words, since the section holds no form to show
+ * a refusal on the box: none typed, or not of the code's shape.
+ */
+function codeLock(code: string, { patterns = [], example }: BoxRule): Copy | undefined {
+  const typed = code.trim();
+  if (typed === "") return COPY.shared.field.required;
+  const shaped = patterns.length === 0 || patterns.some((source) => new RegExp(source, "u").test(typed));
+  return shaped || example === undefined ? undefined : COPY.shared.field.format(example);
+}
+
 function Replacement({
   saison,
   teams,
   incoming,
+  codeRule,
   begun,
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
+  /** The new school's code box's rule, read on the server off the write's lane. */
+  codeRule: BoxRule;
 } & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
@@ -153,8 +179,14 @@ function Replacement({
       acts={[
         {
           act: { verb: "replace", object: TEAM },
-          locked: begun || (consequence === undefined ? ADMIN_COPY.bothTeamsLocked : undefined),
-          // Asked only once both clubs are chosen, the button locked with its reason until then.
+          locked:
+            begun ||
+            (consequence === undefined
+              ? ADMIN_COPY.bothTeamsLocked
+              : arriving?.bewerbung?.newSchool === true
+                ? codeLock(shorthand, codeRule)
+                : undefined),
+          // Asked only once both clubs are chosen and a new school's code is typed, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
           run: async () => {
             if (out === null || arriving === undefined) return { ok: false };
@@ -217,6 +249,7 @@ export function SaisonEditor({
   shapes,
   teams,
   incoming,
+  codeRule,
   links,
   holder,
   closed,
@@ -232,6 +265,8 @@ export function SaisonEditor({
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
+  /** Read on the server, where the replacement's lane is. */
+  codeRule: BoxRule;
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
@@ -242,6 +277,7 @@ export function SaisonEditor({
   const { draft, set } = editor;
   const isClosed = closed !== undefined;
   const drawn = facts.spielplan !== null;
+  const registrierungEnd = record.values["registrierung.end"];
 
   // The qualifiers per group the typed counts admit, as the draw judges them; the stored count stays listed, so the
   // box never empties under its value.
@@ -330,13 +366,13 @@ export function SaisonEditor({
               value={draft["rules.loss_points"]}
               onChange={(value) => set("rules.loss_points", value)}
             />
-            {/* Left empty, the season's group draws stand. */}
             <TextField
               label={COPY.spielplan.siegElfmeterschiessen}
               name="rules.elfmeterschiessen_win_points"
               holds={2}
               kind="digits"
               isLocked={facts.begun}
+              description={WORDS.elfmeterschiessenEmpty}
               value={draft["rules.elfmeterschiessen_win_points"]}
               onChange={(value) => set("rules.elfmeterschiessen_win_points", value)}
             />
@@ -475,6 +511,10 @@ export function SaisonEditor({
             value={draft["registrierung.end"]}
             onChange={(day) => set("registrierung.end", day)}
             {...(draft.start_date === null ? {} : { maxValue: dayBefore(draft.start_date) })}
+            // Days compare as their ISO text, so an end on or before today reads in the warn hue.
+            consequence={
+              draft["registrierung.end"] !== null && draft["registrierung.end"] <= facts.today ? WORDS.registrierungEndsToday : undefined
+            }
           />
           <Checkbox
             label={WORDS.registrierungPaused}
@@ -541,6 +581,7 @@ export function SaisonEditor({
                 saison={saison}
                 teams={teams}
                 incoming={incoming}
+                codeRule={codeRule}
                 begun={facts.begun}
               />
             ),
@@ -572,6 +613,13 @@ export function SaisonEditor({
                     verb: "send",
                     subject: WORDS.invitations,
                     consequence: WORDS.dispatchConsequence(links.mailed),
+                    // The stored window, which a link opens within: the press is locked while a change stands unsaved.
+                    facts: [
+                      {
+                        label: WORDS.registrierungsfenster,
+                        value: registrierungEnd === null ? COPY.shared.noValue : COPY.shared.until(registrierungEnd),
+                      },
+                    ],
                     mail: (
                       <MailRow
                         kind="invitation"

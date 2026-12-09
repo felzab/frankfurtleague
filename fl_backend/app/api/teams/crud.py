@@ -123,13 +123,21 @@ async def pull_team_named(
     return await teams_collection.find_one({"name": name}, projection=["shorthand"], collation=GERMAN_CASELESS_COLLATION, session=session)
 
 
-async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
-    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+async def pull_held_clubs(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, Mapping[str, Any]]:
+    """By application, the club an open new school's name names, its `_id` and its code, which its acceptance takes rather than founds."""
 
     schools = [row for row in rows if row.get("team_id") is None and row.get("schule") is not None]
     held = await concurrently(*(pull_team_named(teams_collection=teams_collection, name=str(row["schule"]["team_name"])) for row in schools))
 
-    return {row["_id"]: str(team["shorthand"]) for row, team in zip(schools, held, strict=True) if team is not None}
+    return {row["_id"]: team for row, team in zip(schools, held, strict=True) if team is not None}
+
+
+async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
+    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+
+    return {
+        bewerbung_id: str(team["shorthand"]) for bewerbung_id, team in (await pull_held_clubs(rows, teams_collection=teams_collection)).items()
+    }
 
 
 async def revive_the_club_named(*, teams_collection: AsyncCollection, name: str, session: AsyncClientSession) -> Any | None:
@@ -193,6 +201,8 @@ async def close_the_accepted_bewerbung(
     bewerbung_raw: Mapping[str, Any],
     # The season row the acceptance seated the application's people on.
     row: Mapping[str, Any],
+    # The season's stored `start_date`, which the „Zusage“ names.
+    saison_starts_on: str,
     version: int,
     note: str | None,
     today: str,
@@ -234,6 +244,7 @@ async def close_the_accepted_bewerbung(
                     team=name,
                     shorthand=str(row["shorthand"]),
                     saison_id=saison_id,
+                    saison_starts_on=saison_starts_on,
                     seats=seats,
                     gruppe=row["gruppe"],
                     trikot_farbe=row["trikot_farbe"],
@@ -249,9 +260,9 @@ async def close_the_accepted_bewerbung(
 
 
 async def find_open_bewerbung_refusal(
-    *, bewerbungen_collection: ReadCollection, saison_id: str, team_id: Any, name: str, session: AsyncClientSession
+    *, bewerbungen_collection: ReadCollection, saison_id: str, team_id: Any, name: str, path: FieldPath, session: AsyncClientSession
 ) -> FieldFault | None:
-    """`team_entry_bewerbung_open` on the picked club: an open application of the season names it, or names a new school as it is named."""
+    """`team_entry_bewerbung_open` on `path`, the picked club's: an open application of the season names it, or a new school as it is named."""
 
     # Through the season's queue index, which carries no collation, so the names are compared on the ids it finds alone.
     open_rows = await pull_whole_from_db(
@@ -268,7 +279,7 @@ async def find_open_bewerbung_refusal(
     if not named:
         return None
 
-    return FieldFault(path=("team_id",), code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=path, code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
 
 
 async def find_taken_name_refusal(

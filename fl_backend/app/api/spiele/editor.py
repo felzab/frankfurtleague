@@ -6,7 +6,6 @@ from typing import Any, Final
 
 from pydantic import Field
 
-from app.api.account.services import name_of
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
@@ -56,6 +55,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import is_given
+from app.shared.folding import name_of
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT, SPIEL_REQUEST_LEAD_TIME_DAYS, SPIELBESTAETIGUNG_DEADLINE_DAYS
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLSaisonStatus, FLSpielSide

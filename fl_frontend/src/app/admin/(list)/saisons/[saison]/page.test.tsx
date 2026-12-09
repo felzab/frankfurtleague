@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -85,7 +84,7 @@ describe("the overview's row of a fixture owing answers", () => {
       reads: "due, a club never asked",
       kind: "spielbestaetigung_due" as const,
       parties: [party("team", null, false), party("schiedsrichter", null)],
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, ADMIN_COPY.spiel.notAsked),
+      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.spielplan.notAsked),
     },
     {
       reads: "overdue",

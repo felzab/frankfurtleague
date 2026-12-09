@@ -195,6 +195,15 @@ class TestASwapExchangesTheTwoTeamsAndNothingElse:
             "date and the bookings; a fixture of neither club and a bracket side, a statement about the club, stand"
         )
 
+    async def test_the_log_row_names_both_clubs(self, mongo_replica_set_url: str):
+        """The swap is the season's act on two clubs, so its one row names both, which the Protokoll's search then finds."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, client):
+            await call_swap(database, client, ALPHA, BETA)
+            rows = await database[Collection.ACTION_LOG].find({"action": "saison.gruppen_swapped"}).to_list(length=None)
+
+        assert [(row["saison_id"], row["label"]) for row in rows] == [(SAISON_ID, "Alpha · Beta")]
+
 
 class TestWhatTheSwapJudgesBeforeItsFirstWrite:
     async def test_a_malformed_saison_id_is_a_404_and_writes_nothing(self, mongo_replica_set_url: str):

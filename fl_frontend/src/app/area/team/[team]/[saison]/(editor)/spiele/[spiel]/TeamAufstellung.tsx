@@ -8,6 +8,7 @@ import { saveAufstellung } from "./saveAufstellung";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
 import type { AufstellungEditing } from "@/features/aufstellungen/useAufstellungEditor";
+import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { PageTitle } from "@/kit/RailFrame";
 
@@ -22,6 +23,7 @@ export function TeamAufstellung({
   chip,
   lead,
   closed,
+  callout,
   ...editing
 }: Omit<AufstellungEditing, "save"> & {
   team: string;
@@ -30,6 +32,8 @@ export function TeamAufstellung({
   chip?: ChipProps;
   lead: Copy;
   closed?: Copy;
+  /** Where the club's contact turns when the match goes wrong on its day. */
+  callout?: CalloutProps;
 }) {
   const { editor, barText, block } = useAufstellungEditor({
     ...editing,
@@ -44,6 +48,7 @@ export function TeamAufstellung({
       rules={rules}
       barText={barText}
       closed={closed}
+      callout={callout}
       sections={[{ id: "aufstellung", block }]}
     />
   );

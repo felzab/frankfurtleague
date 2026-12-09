@@ -1567,6 +1567,7 @@ export const FLKontaktRow = {
  */
 export interface FLBewerbungEinwilligungViewSaisonPast {
   also_seat: FLKontaktSeat | null;
+  name: string;
   record: "saison";
   row: FLKontaktRow;
   saison_id: string;
@@ -1591,6 +1592,7 @@ export interface FLBewerbungEinwilligungViewValid {
   deadline: string;
   maximum_age: number;
   minimum_age: number;
+  name: string;
   record: FLEinwilligungRecordKind;
   saison_id: string;
   schule: string;
@@ -1760,6 +1762,7 @@ export interface FLBewerbungLinkData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: FLBewerbungLinkDataKind;
+  name: string;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
@@ -1829,6 +1832,7 @@ export interface FLBewerbungSingleResponse {
   bewerbung: FLBewerbung;
   duplicate: boolean;
   entry: FLBewerbungEntry | null;
+  lapses_on: string | null;
   name: string;
   saison: FLBewerbungEntryOffer;
   seats_confirmed: number;
@@ -1858,6 +1862,8 @@ export interface FLBewerbungZusageData {
   kind: "bewerbung_zusage";
   note: string | null;
   saison_id: string;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  saison_starts_on: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
   shorthand: string;
@@ -2336,19 +2342,10 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.
- */
-export interface FLSpielSideExited {
-  austritt_type: FLAustrittType;
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  exited_since: string;
-}
-
-/**
  * One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.
  */
 export interface FLSpielTeamFieldJoined {
-  exited: FLSpielSideExited | null;
+  exited: FLAustrittType | null;
   gruppe: FLGruppenNames;
   logo_id: string | null;
   /** @minLength 1 */
@@ -2474,6 +2471,7 @@ export interface FLKontaktLinkData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: "kontakt_confirmation";
+  name: string;
   saison_id: string;
   schule: string;
   /** @minItems 1 */
@@ -4163,7 +4161,7 @@ export interface FLSaisonAdminIncomingBewerbung {
 }
 
 /**
- * A club a replacement may bring into the season: one still in the league that holds no row of it.
+ * A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.
  */
 export interface FLSaisonAdminIncomingTeam {
   /** @pattern ^[0-9a-fA-F]{24}$ */

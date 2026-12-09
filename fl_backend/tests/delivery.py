@@ -17,7 +17,7 @@ def _bouncing_mail(*, bewerbung_id: Any, seat: FLKontaktSeat, to: str) -> OwedMa
     return OwedMail(
         key=f"{Collection.BEWERBUNGEN}/{bewerbung_id}/seeded-bounce/{seat}",
         to=to,
-        data=FLBewerbungLinkData(kind="bewerbung_confirmation", saison_id="2026", seats=[seat], deadline="2026-04-15"),
+        data=FLBewerbungLinkData(kind="bewerbung_confirmation", saison_id="2026", name="Ada Ansprech", seats=[seat], deadline="2026-04-15"),
         reference=FLOutboxReference(collection=Collection.BEWERBUNGEN, id=bewerbung_id, seat=seat),
     )
 

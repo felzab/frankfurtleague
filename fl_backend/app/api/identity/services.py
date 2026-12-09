@@ -381,7 +381,8 @@ def awaits_confirmation(confirmations: Iterable[bool]) -> bool:
 def grants_a_panel(saison_status: FLSaisonStatus) -> bool:
     """Whether a seat on a season of this status admits its holder to the team's panel.
 
-    A `future` season's seat grants too: a team's people act for it before its season starts.
+    A `future` season's seat grants too: a team's people act for it before its season starts. A `past` season's grants
+    nothing, since the seats exist to reach a club while its season runs.
     """
 
     return saison_status in ("active", "future")

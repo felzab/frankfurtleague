@@ -255,7 +255,7 @@ class FLSaisonAdminTeam(BaseReadModel):
 
 
 class FLSaisonAdminIncomingTeam(BaseReadModel):
-    """A club a replacement may bring into the season: one still in the league that holds no row of it."""
+    """A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     name: str

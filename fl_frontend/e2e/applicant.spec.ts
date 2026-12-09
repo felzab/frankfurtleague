@@ -17,6 +17,9 @@ test("a new school applies, every seat confirms, and the administration accepts 
   administration,
   applicants,
 }) => {
+  // A whole application in one case, the form, three seats confirmed from their mails and the acceptance: the phone's WebKit
+  // takes up to 27 s on an ordinary runner, so the default 30 s leaves a slower runner no room.
+  test.slow();
   const school = applicants.accepted;
   const before = await filedMessages();
 

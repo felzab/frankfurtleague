@@ -64,7 +64,7 @@ describe("a match as a row", () => {
   // The read serves the exit only on a match from its day on; a mark read from the wrong type would publish a
   // disqualified school as having withdrawn, and a lost one would list its cancelled matches as due, nothing failing.
   it("marks a side whose club has left by how it left, in a list's row and in the match's head", () => {
-    const exited = { austritt_type: "disqualifikation" as const, exited_since: "2027-03-01" };
+    const exited = "disqualifikation" as const;
     const left = {
       ...spiel(null),
       team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", gruppe: "A" as const, logo_id: null, exited, tore: null },

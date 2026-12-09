@@ -38,6 +38,7 @@ from app.api.bewerbungen.services import (
     find_seat_write_refusal,
     find_triage_refusal,
     is_duplicate,
+    lapses_on,
     mailed_seats,
     outbox_key,
     owed_link,
@@ -230,6 +231,9 @@ async def get_bewerbung(
         name=schule_name(bewerbung_raw=bewerbung_raw, team_names=team_names),
         shorthand=team_codes.get(team_id, held_codes.get(bewerbung_id)),
         seats_confirmed=seats_confirmed_of(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")),
+        lapses_on=lapses_on(
+            status=bewerbung_raw["status"], kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")
+        ),
         duplicate=is_duplicate(row=bewerbung_raw, doubled=teams),
         saison=offer,
     )
@@ -289,11 +293,15 @@ async def accept_bewerbung(
             kontakte=bewerbung_raw["kontakte"],
             session=session,
         )
+        saison_raw = await pull_one_from_db(
+            collection=saisons_collection, db_filter={"_id": row["saison_id"]}, projection=["start_date"], session=session
+        )
         await close_the_accepted_bewerbung(
             bewerbungen_collection=bewerbungen_collection,
             outbox_collection=outbox_collection,
             bewerbung_raw=bewerbung_raw,
             row=row,
+            saison_starts_on=str(saison_raw["start_date"]),
             version=acceptance_data.version,
             note=acceptance_data.note,
             today=today,

@@ -44,6 +44,7 @@ const ADDRESS = COPY.shared.field.exampleAddress;
 const MASKED_ADDRESS = "n•••@e•••.com";
 
 const DEADLINE = "2030-03-08";
+const SAISON_START = "2030-04-06";
 const INSTANT = "2030-03-01T17:00:00Z";
 
 const MAILED: SampleHandout = { to: ADDRESS, token: null, secret: null };
@@ -219,7 +220,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...LINKED,
         key: "default",
-        data: { kind: "bewerbung_confirmation", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON },
+        data: { kind: "bewerbung_confirmation", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON },
       },
     ],
   },
@@ -227,7 +228,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "bewerbungen",
     roles: ["kontakt"],
     cases: [
-      { ...LINKED, key: "default", data: { kind: "bewerbung_reminder", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON } },
+      {
+        ...LINKED,
+        key: "default",
+        data: { kind: "bewerbung_reminder", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON },
+      },
     ],
   },
   bewerbung_objection: {
@@ -254,6 +259,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
           note: NOTE,
           seats: ["ansprechperson"],
           saison_id: SAISON,
+          saison_starts_on: SAISON_START,
           shorthand: "[Kürzel]",
           team: TEAM,
           trikot_farbe: "blau",
@@ -280,7 +286,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...LINKED,
         key: "default",
-        data: { kind: "kontakt_confirmation", deadline: DEADLINE, seats: ["ansprechperson"], saison_id: SAISON, schule: TEAM },
+        data: { kind: "kontakt_confirmation", deadline: DEADLINE, name: NAME, seats: ["ansprechperson"], saison_id: SAISON, schule: TEAM },
       },
     ],
   },

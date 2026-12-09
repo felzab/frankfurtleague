@@ -64,7 +64,7 @@ function dueLine(parties: readonly FLOverviewParty[]): Copy {
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
   return SERVER_COPY.saison.labelled(
     { record: owing.name },
-    owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
+    owing.asked_at === null ? COPY.spielplan.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
   );
 }
 

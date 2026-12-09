@@ -3312,6 +3312,10 @@
               }
             ]
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "const": "saison",
             "title": "Record",
@@ -3340,6 +3344,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3375,6 +3380,10 @@
             "title": "Minimum Age",
             "type": "integer"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "$ref": "#/components/schemas/FLEinwilligungRecordKind"
           },
@@ -3398,6 +3407,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3728,6 +3738,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -3744,6 +3758,7 @@
         "required": [
           "kind",
           "saison_id",
+          "name",
           "seats",
           "deadline"
         ],
@@ -4032,6 +4047,18 @@
               }
             ]
           },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4061,6 +4088,7 @@
           "name",
           "shorthand",
           "seats_confirmed",
+          "lapses_on",
           "duplicate",
           "saison"
         ],
@@ -4167,6 +4195,11 @@
             "title": "Saison Id",
             "type": "string"
           },
+          "saison_starts_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Saison Starts On",
+            "type": "string"
+          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/FLKontaktSeat"
@@ -4199,6 +4232,7 @@
           "team",
           "shorthand",
           "saison_id",
+          "saison_starts_on",
           "seats",
           "gruppe",
           "trikot_farbe",
@@ -5415,6 +5449,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5436,6 +5474,7 @@
           "kind",
           "saison_id",
           "schule",
+          "name",
           "seats",
           "deadline"
         ],
@@ -9230,7 +9269,7 @@
         "type": "object"
       },
       "FLSaisonAdminIncomingTeam": {
-        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it.",
+        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -12403,25 +12442,6 @@
         ],
         "type": "string"
       },
-      "FLSpielSideExited": {
-        "description": "How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.",
-        "properties": {
-          "austritt_type": {
-            "$ref": "#/components/schemas/FLAustrittType"
-          },
-          "exited_since": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Exited Since",
-            "type": "string"
-          }
-        },
-        "required": [
-          "austritt_type",
-          "exited_since"
-        ],
-        "title": "FLSpielSideExited",
-        "type": "object"
-      },
       "FLSpielSideStanding": {
         "description": "Where one side of a group match stands in the Tabelle: its group, and its `platz`, null while it holds none.",
         "properties": {
@@ -12485,7 +12505,7 @@
           "exited": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielSideExited"
+                "$ref": "#/components/schemas/FLAustrittType"
               },
               {
                 "type": "null"
@@ -18826,7 +18846,7 @@
     },
     "/api/bewerbungen/confirmation/view": {
       "post": {
-        "description": "What the confirmation page renders for the seat this token opens, and nothing of the person.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
+        "description": "What the confirmation page renders for the seat this token opens, and of its person the name alone.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
         "operationId": "bewerbungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -24527,7 +24547,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people and each of them owed the „Zusage“.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and\neach of them owed the „Zusage“. A club an open application of the season names arrives only by that application,\nand is refused on its own.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {
