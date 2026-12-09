@@ -136,6 +136,8 @@ class FLOverviewVorschlagRow(BaseModel):
     spielbestaetigung_id: CustomObjectId
     team_id: CustomObjectId
     vorschlag: FLSpielbestaetigungAppointment
+    # The club's own words on its decline, which the discard question shows.
+    reason: CustomNonEmptyString | None
 
 
 class FLOverviewSpielberichtRow(BaseModel):
@@ -438,6 +440,7 @@ def overview_of(
                     spielbestaetigung_id=row["_id"],
                     team_id=row[ROW_PARTY]["team_id"],
                     vorschlag=FLSpielbestaetigungAppointment.model_validate(answer["vorschlag"]),
+                    reason=answer["reason"],
                 )
             )
             continue

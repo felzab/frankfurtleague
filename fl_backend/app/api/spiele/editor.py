@@ -134,9 +134,10 @@ class FLSpielEditorAufstellungMarks(BaseReadModel):
 
 
 class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
-    """A club's decline proposing another date and hour, neither adopted nor discarded."""
+    """A club's decline proposing another date and hour, neither adopted nor discarded, with the reason it gave."""
 
     vorschlag: FLSpielbestaetigungAppointment
+    reason: CustomNonEmptyString | None
 
 
 class FLSpielbestaetigungEditorRow(BaseReadModel):
@@ -494,7 +495,7 @@ async def read_spiel_editor(
                 "due_by": due_by_of(row),
                 "lapsed_on": lapsed_on(spielbestaetigung_raw=row, reason=reason, spiel=ansetzung_state.spiel, austritte=austritte, now=now),
                 "enterable": find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now) is None,
-                "vorschlag_open": {"vorschlag": row["answer"]["vorschlag"]} if proposing else None,
+                "vorschlag_open": {"vorschlag": row["answer"]["vorschlag"], "reason": row["answer"]["reason"]} if proposing else None,
             }
         )
 
