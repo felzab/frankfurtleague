@@ -82,7 +82,7 @@ from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
-from app.api.teams.crud import pull_held_codes, pull_team_names_and_codes
+from app.api.teams.crud import pull_held_clubs, pull_team_names_and_codes
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -224,9 +224,13 @@ async def get_saisons_admin(
 
 
 async def _pull_incoming_bewerbungen(
-    *, saison_id: str, entered: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
+    *, saison_id: str, entered: set[Any], active: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
 ) -> list[FLSaisonAdminIncomingBewerbung]:
-    """The season's applications a replacement may accept, oldest first: complete by the acceptance's own rule, no club the season holds."""
+    """The season's applications a replacement may accept, oldest first: complete by the acceptance's own rule, no club the season holds.
+
+    `active` is the league's clubs not retired: a returning school's retired club is refused, while a new school's name
+    naming a retired club revives it.
+    """
 
     rows = await pull_whole_from_db(
         collection=bewerbungen_collection,
@@ -234,22 +238,27 @@ async def _pull_incoming_bewerbungen(
         sort_by=build_bewerbungen_sort(order="asc"),
         projection=["version", "team_id", "schule.team_name", "kontakte"],
     )
-    complete = [
-        row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None and row.get("team_id") not in entered
-    ]
+    complete = [row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None]
     (names, codes), held = await concurrently(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in complete]),
-        pull_held_codes(complete, teams_collection=teams_collection),
+        pull_held_clubs(complete, teams_collection=teams_collection),
     )
+    # The club the write would seat, as it finds it: a new school's by the name it bears, a returning school's own.
+    offered = [
+        row
+        for row in complete
+        if (held[row["_id"]]["_id"] if row["_id"] in held else row.get("team_id")) not in entered
+        and (row.get("schule") is not None or row.get("team_id") in active)
+    ]
 
     return [
         FLSaisonAdminIncomingBewerbung(
             id=row["_id"],
             version=row["version"],
             name=schule_name(bewerbung_raw=row, team_names=names),
-            shorthand=codes.get(row.get("team_id"), held.get(row["_id"])),
+            shorthand=codes.get(row.get("team_id"), str(held[row["_id"]]["shorthand"]) if row["_id"] in held else None),
         )
-        for row in complete
+        for row in offered
     ]
 
 
@@ -328,7 +337,11 @@ async def get_saison_admin(
 
     entered = {row["team_id"] for row in rows}
     incoming_bewerbungen = await _pull_incoming_bewerbungen(
-        saison_id=saison_id, entered=entered, bewerbungen_collection=bewerbungen_collection, teams_collection=teams_collection
+        saison_id=saison_id,
+        entered=entered,
+        active={team["_id"] for team in teams},
+        bewerbungen_collection=bewerbungen_collection,
+        teams_collection=teams_collection,
     )
     saison = FLSaisonAdmin.model_validate(
         {

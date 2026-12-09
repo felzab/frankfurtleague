@@ -11,7 +11,16 @@ from app.api.saisons.schemas import FLSaisonAdminResponse
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import a_clean_database
-from tests.documents import saison_document, saison_team_document, spiel_document, spielbericht_document
+from tests.documents import (
+    bewerbung_document,
+    kontaktperson_document,
+    new_schule_document,
+    saison_document,
+    saison_team_document,
+    spiel_document,
+    spielbericht_document,
+    team_document,
+)
 from tests.handles import wired
 from tests.isolation import COMMITTED, outcome_of
 from tests.saison_routes import call_activate, call_draw, call_undraw
@@ -158,3 +167,57 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
             answered = await pressed(act, database, client)
 
         assert (served, answered) == (refused or COMMITTED,) * 2
+
+
+# Every seat confirmed by its own person, which the acceptance's rule asks of an application the replacement takes.
+COMPLETE_KONTAKTE = {
+    **{
+        seat: kontaktperson_document(name, confirmed_at="2026-01-16", einwilligung={"date": "2026-01-15"})
+        for seat, name in (("trainer", "Wren"), ("ansprechperson", "Odile"), ("stellvertretung", "Pim"))
+    },
+    "trainer_is_also": None,
+}
+ENTERED, RETIRED, OUTSIDE = (ObjectId(f"6890a1b2c3d4e5f6073500{index:02d}") for index in range(3))
+
+
+class TestTheReplacementOffersOnlyApplicationsItsWriteTakes:
+    async def test_an_application_naming_an_entered_or_a_retired_club_is_left_out(self, mongo_replica_set_url: str):
+        """Offered, either would be refused only after the press: `replace_incoming_already_entered` and `team_retired`."""
+
+        applications = [
+            ("Newcomer", None),
+            # A new school's name finds its club whatever its capitals, so this one names the entered club.
+            ("entered", None),
+            (None, RETIRED),
+            (None, OUTSIDE),
+            # The write revives a retired club a new school's name names, so this one is taken.
+            ("Retired", None),
+        ]
+        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+            await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "future", start_date=START))
+            await database[Collection.TEAMS].insert_many(
+                [
+                    team_document(ENTERED, "Entered", "ENX"),
+                    team_document(RETIRED, "Retired", "REX", inactive_since="2025-07-01"),
+                    team_document(OUTSIDE, "Outside", "OUX"),
+                ]
+            )
+            await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, ENTERED, "Entered", "ENX"))
+            await database[Collection.BEWERBUNGEN].insert_many(
+                [
+                    bewerbung_document(
+                        ObjectId(),
+                        SAISON_ID,
+                        "submitted",
+                        kontakte=COMPLETE_KONTAKTE,
+                        submitted_at=f"2026-02-0{index + 1}",
+                        team_id=team_id,
+                        schule=None if school is None else new_schule_document(school),
+                    )
+                    for index, (school, team_id) in enumerate(applications)
+                ]
+            )
+
+            offered = [(bewerbung.name, bewerbung.shorthand) for bewerbung in (await read(database)).incoming_bewerbungen]
+
+        assert offered == [("Newcomer", None), ("Outside", "OUX"), ("Retired", "REX")]
