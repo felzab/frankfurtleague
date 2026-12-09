@@ -73,7 +73,8 @@ const readState = cache(async (): Promise<MailedState> => {
     state: "question",
     title: COPY.page.accountErasure,
     facts: factsOf(subject.email, passkeys, view),
-    sentence: WORDS.question,
+    // A registration still waiting holds no squad place yet, so the pupil row alone decides.
+    sentence: view.spieler === null ? WORDS.question : WORDS.questionInKader,
     run: eraseAccount,
     rules: boxRulesOf(eraseAccount),
     acts: { primary: COPY.page.accountErasure, destroys: true },
