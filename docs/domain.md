@@ -100,11 +100,11 @@ removed outright, with no row here brought up to date.
 - **Created** — always `future`. Nothing an admin submits sets `status`, and the activation below is
   the only code path in the system that writes it.
 - **Applications** — a school applies while the day falls between the two dates of the season's own
-  window, both included, and the season has not ended (`bewerbung_window_closed`). Closing the
-  window early is moving its end to today or pausing it (`open`), its dates untouched. Accepting an
-  application creates the club where no club bears the school's name, capitals aside, and otherwise
-  enters the club that does, which keeps its code, and writes its junction row, held to the same
-  entry rules a direct entry meets.
+  window, both included, and the season is still `future`, the one status in which an acceptance can
+  enter its club (`bewerbung_window_closed`). Closing the window early is moving its end to today or
+  pausing it (`open`), its dates untouched. Accepting an application creates the club where no club
+  bears the school's name, capitals aside, and otherwise enters the club that does, which keeps its
+  code, and writes its junction row, held to the same entry rules a direct entry meets.
 - **Registration** — the season records a second window of its own, `registrierung`, which holds an
   end alone. It opens when the season is activated and runs to that end, which falls before the
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link

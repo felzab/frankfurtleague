@@ -99,9 +99,10 @@ def parse_new_team(*, composed_team: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) -> bool:
-    """Whether this season takes an application on `today`: not ended whatever its dates, its window open and spanning `today`."""
+    """Whether this season takes an application on `today`: not begun whatever its dates, its window open and spanning `today`."""
 
-    if bewerbung is None or not bewerbung["open"] or saison_status == "past":
+    # Only a planned season takes an entry, so an application taken later could only lapse.
+    if bewerbung is None or not bewerbung["open"] or saison_status != "future":
         return False
 
     return str(bewerbung["start"]) <= today <= str(bewerbung["end"])
@@ -116,7 +117,7 @@ def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):
         return "running"
 
-    return "upcoming" if bewerbung["open"] and today < str(bewerbung["start"]) else "closed"
+    return "upcoming" if saison_status == "future" and bewerbung["open"] and today < str(bewerbung["start"]) else "closed"
 
 
 def find_window_refusal(*, saison_status: Any, bewerbung: Any, today: str) -> APIError | None:
