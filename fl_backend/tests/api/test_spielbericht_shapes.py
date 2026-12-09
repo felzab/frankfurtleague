@@ -312,6 +312,14 @@ class TestTheAdoptedStateIsDerivedFromTwo:
         assert bericht_state_of(saved(), spiel(sonderereignis="ausgefallen")) == "cancelled"
         assert bericht_state_of(saved(adopted=True), spiel(sonderereignis="ausgefallen")) == "cancelled"
 
+    def test_a_spiel_the_league_declared_lost_reads_awarded(self):
+        """Awaiting nobody and counting for nothing: the result is the season's forfeit, so the report's goals and cards are no record."""
+
+        awarded = played(0, 3, sonderereignis="spielverlust_team1")
+
+        assert bericht_state_of(saved(), awarded) == "awarded"
+        assert bericht_state_of(saved(adopted=True), awarded) == "awarded"
+
     def test_an_abandonment_saved_without_its_ergebnis_reads_proposed(self):
         """It still owes a result, so nothing stands to differ from."""
 

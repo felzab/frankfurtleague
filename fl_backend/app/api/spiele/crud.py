@@ -367,11 +367,11 @@ def schiedsrichter_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
 
     for rewrite in rewrites:
         stored = by_id[rewrite.spiel_id]
-        # The result goes and only a no-show goes with it: a cancellation names no side and survives, so a
+        # The result goes and only a forfeit goes with it: a cancellation names no side and survives, so a
         # called-off fixture stays out of those still to be played.
         reopened = reopens(stored, ergebnis=None, sonderereignis=None if rewrite.voided_sonderereignis is not None else stored.sonderereignis)
 
-        # A lifted no-show claims its slot again even on a fixture that stays unplayed, which `spiel_double_booked` judges.
+        # A lifted forfeit claims its slot again even on a fixture that stays unplayed, which `spiel_double_booked` judges.
         if not reopened and rewrite.voided_sonderereignis is None:
             continue
 
@@ -470,7 +470,7 @@ async def advance_bracket_winners(
                     "team2": _stored_side(advancement.team2),
                     "ergebnis": None,
                     "elfmeterschiessen": None,
-                    # Conditional, so only a no-show goes: `ausgefallen`, `annulliert` and `abgebrochen`
+                    # Conditional, so only a forfeit goes: `ausgefallen`, `annulliert` and `abgebrochen`
                     # name no side, so replacing an occupant leaves each of them true.
                     **({"sonderereignis": None} if advancement.voided_sonderereignis is not None else {}),
                 }
@@ -514,7 +514,7 @@ def apply_release_to_spiel(spiel: FLSpiel, release: SpieltagRelease) -> FLSpiel:
             other: other_side.model_copy(update={"tore": None}) if other_side is not None else None,
             "ergebnis": None,
             "elfmeterschiessen": None,
-            # Conditional, so only a no-show goes: the other events name no side. Read off the release
+            # Conditional, so only a forfeit goes: the other events name no side. Read off the release
             # rather than off `spiel`, so the model and the `$set` cannot key on different facts.
             **({"sonderereignis": None} if release.voided_sonderereignis is not None else {}),
         }

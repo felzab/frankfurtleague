@@ -13,8 +13,8 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.schemas import (
     PHASE_RANK,
+    SONDEREREIGNIS_FORFEITED_BY,
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
-    SONDEREREIGNIS_NO_SHOW,
     SONDEREREIGNIS_PRODUCING_A_RECORD,
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLBracketFault,
@@ -459,10 +459,10 @@ def build_spiele_pipeline(
 ResolvedSides = tuple[FLSpielTeamField | None, FLSpielTeamField | None, bool]
 
 
-def voided_no_show(sonderereignis: FLSonderereignis | None) -> FLSonderereignis | None:
-    """The event a write rewriting a side destroys, or `None`: a no-show kept beside an emptied slot is one no save repairs."""
+def voided_forfeit(sonderereignis: FLSonderereignis | None) -> FLSonderereignis | None:
+    """The event a write rewriting a side destroys, or `None`: a forfeit kept beside an emptied slot is one no save repairs."""
 
-    return sonderereignis if sonderereignis in SONDEREREIGNIS_NO_SHOW else None
+    return sonderereignis if sonderereignis in SONDEREREIGNIS_FORFEITED_BY else None
 
 
 def reopens(stored: FLSpielCommon, *, ergebnis: str | None, sonderereignis: FLSonderereignis | None) -> bool:
@@ -752,7 +752,7 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], tabellen: Mapping[FLGruppen
                 team2=team2.model_copy(update={"tore": None}) if team2 is not None else None,
                 voided_ergebnis=spiel.ergebnis,
                 voided_elfmeterschiessen=spiel.elfmeterschiessen,
-                voided_sonderereignis=voided_no_show(spiel.sonderereignis),
+                voided_sonderereignis=voided_forfeit(spiel.sonderereignis),
             )
         )
 
@@ -816,11 +816,11 @@ def _composed_schiedsrichter(submitted: FLSpielSchiedsrichterFieldPayload | None
 
 @dataclass(frozen=True)
 class ComposedErgebnis:
-    """The goals a payload leaves on its fixture, and the no-show that composed them where one did."""
+    """The goals a payload leaves on its fixture, and the side whose forfeit composed them where one did."""
 
     team1_tore: int | None
     team2_tore: int | None
-    absent_side: FLSpielSide | None
+    forfeited_by: FLSpielSide | None
 
     @property
     def ergebnis(self) -> str | None:
@@ -838,16 +838,16 @@ def compose_ergebnis(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> 
 
     # `both_sides_known` again, so this function keeps the invariant its first lines state rather
     # than resting on `state_nichtantreten_without_two_sides` refusing the same shape one layer up.
-    absent_side = SONDEREREIGNIS_NO_SHOW.get(payload.sonderereignis or "") if both_sides_known else None
-    if absent_side is not None:
-        # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away takes
-        # the loser's goals.
+    forfeited_by = SONDEREREIGNIS_FORFEITED_BY.get(payload.sonderereignis or "") if both_sides_known else None
+    if forfeited_by is not None:
+        # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away, or
+        # that the league declared the match lost for, takes the loser's goals.
         awarded = rules.forfeit_ergebnis
         team1_tore, team2_tore = (
-            (awarded.verlierer_tore, awarded.sieger_tore) if absent_side == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
+            (awarded.verlierer_tore, awarded.sieger_tore) if forfeited_by == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
         )
 
-    return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, absent_side=absent_side)
+    return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, forfeited_by=forfeited_by)
 
 
 def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules, *, now: datetime) -> FLSpiel:
@@ -862,10 +862,10 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
         schiedsrichter = None
 
     plays_elfmeterschiessen = stored.saison_phase != "gruppenphase" or rules.elfmeterschiessen_win_points is not None
-    # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0 composes a level one,
-    # which would keep a submitted shoot-out and credit the club that never appeared.
+    # `forfeited_by` too: a composed forfeit stands in for any shoot-out, and a season regulating 0:0 composes a level
+    # one, which would keep a submitted shoot-out and credit the club the forfeit goes against.
     keeps_elfmeterschiessen = (
-        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
+        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.forfeited_by is None
     )
 
     return stored.model_copy(
@@ -906,9 +906,9 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
     if payload.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS and submitted_tore:
         return FieldFault(path=("sonderereignis",), code=Code.STATE_ERGEBNIS_ON_A_NON_EVENT, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
-    # An unresolved slot has nobody who could have failed to appear, and the award below would have
+    # An unresolved slot has nobody who could have failed to appear or lost the match, and the award below would have
     # no side to land on.
-    if payload.sonderereignis in SONDEREREIGNIS_NO_SHOW and (payload.team1 is None or payload.team2 is None):
+    if payload.sonderereignis in SONDEREREIGNIS_FORFEITED_BY and (payload.team1 is None or payload.team2 is None):
         return FieldFault(path=("sonderereignis",), code=Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
     return None
@@ -920,7 +920,7 @@ def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRule
     if rules.elfmeterschiessen_win_points is None or patched.saison_phase != "gruppenphase" or patched.elfmeterschiessen is not None:
         return ()
 
-    # Any event passes: an abandoned match never reached its shoot-out, and a no-show's award is the season's own.
+    # Any event passes: an abandoned match never reached its shoot-out, and a forfeit's result is the season's own.
     if patched.sonderereignis is not None or patched.ergebnis is None or patched.team1 is None or patched.team2 is None:
         return ()
 
@@ -933,7 +933,7 @@ def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRule
 
 
 def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, started: bool) -> APIError | None:
-    """`ergebnis_before_saison_start`: goals, a shoot-out, a no-show or an abandonment a save would newly store before the season's start."""
+    """`ergebnis_before_saison_start`: goals, a shoot-out, a forfeit or an abandonment a save would newly store before the season's start."""
 
     if started:
         return None
@@ -1508,7 +1508,7 @@ def judge_spieltag_occupancy(
                     other_side_present=(other.team2 if label == "team1" else other.team1) is not None,
                     voided_ergebnis=other.ergebnis,
                     voided_elfmeterschiessen=other.elfmeterschiessen,
-                    voided_sonderereignis=voided_no_show(other.sonderereignis),
+                    voided_sonderereignis=voided_forfeit(other.sonderereignis),
                 )
             )
 

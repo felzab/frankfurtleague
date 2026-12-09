@@ -14,7 +14,14 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtVorschlag,
 )
 from app.api.spielbestaetigungen.services import austritt_ends_the_booking
-from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielElfmeterschiessen, is_played, team_id_of
+from app.api.spiele.schemas import (
+    SONDEREREIGNIS_NO_SHOW,
+    SONDEREREIGNIS_SPIELVERLUST,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
+    FLSpielElfmeterschiessen,
+    is_played,
+    team_id_of,
+)
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -336,6 +343,9 @@ def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any
 
     if is_cancelled(sonderereignis=spiel_raw.get("sonderereignis")):
         return "cancelled"
+
+    if spiel_raw.get("sonderereignis") in SONDEREREIGNIS_SPIELVERLUST:
+        return "awarded"
 
     # Ahead of every comparison of the result: a proposal by side is about the clubs its last write found, and read
     # against another club's result it would credit that club.

@@ -35,19 +35,22 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # Each tuple below answers one question, whoever asks it, so two holding the same members agree by accident only.
 
-# The fixtures that used up their slot: an abandoned match used the ground and the referee, and every other event
-# records a non-event.
-SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "abgebrochen")
+# The fixtures that used up their slot: an abandoned match and one the league declared lost were played on the ground
+# before the referee, and every other event records a non-event.
+SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "abgebrochen", "spielverlust_team1", "spielverlust_team2")
 
 # The events barred from carrying a result, so they never award a point, where a no-show's awarded result stands among
 # the games played.
 SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS: tuple[FLSonderereignis, ...] = ("ausgefallen", "annulliert")
 
-# A no-show and an abandonment both leave a record of the match, where a fixture called off or struck out leaves none.
+# A no-show, an abandonment and a match declared lost each leave a record of the match, where a fixture called off or
+# struck out leaves none.
 SONDEREREIGNIS_PRODUCING_A_RECORD: tuple[FLSonderereignis, ...] = (
     "abgebrochen",
     "nichtantreten_team1",
     "nichtantreten_team2",
+    "spielverlust_team1",
+    "spielverlust_team2",
 )
 
 # What a fixture's confirmations read as a call-off once entered before the fixture's day: nobody is
@@ -71,6 +74,17 @@ SONDEREREIGNIS_NO_SHOW: Mapping[str, FLSpielSide] = {
     "nichtantreten_team1": "team1",
     "nichtantreten_team2": "team2",
 }
+
+# The side the league declared a played match lost for, so the award goes the other way and the result played counts
+# for nothing.
+SONDEREREIGNIS_SPIELVERLUST: Mapping[str, FLSpielSide] = {
+    "spielverlust_team1": "team1",
+    "spielverlust_team2": "team2",
+}
+
+# The side the season's forfeit result goes against, a no-show's or a declared loss's: each names a side, so its result
+# is composed and goes with that side's occupant.
+SONDEREREIGNIS_FORFEITED_BY: Mapping[str, FLSpielSide] = {**SONDEREREIGNIS_NO_SHOW, **SONDEREREIGNIS_SPIELVERLUST}
 
 
 def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, saison_phase: FLSaisonPhase) -> bool:
@@ -464,15 +478,15 @@ FLSpielSlotHolderListAdapter = TypeAdapter(list[FLSpielSlotHolder])
 
 
 class FLSpielVoidedErgebnis(BasePayload):
-    """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none."""
+    """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none."""
 
     # Beside the number: a caller matching a number against a list it read before the save can match the wrong one.
     spiel_id: CustomObjectId
     spiel_nr: CustomSpielNr
     voided_ergebnis: CustomErgebnisString | None
     voided_elfmeterschiessen: FLSpielElfmeterschiessen | None
-    # Only ever a no-show: `ausgefallen`, `annulliert` and `abgebrochen` name no side, so a replaced
-    # occupant leaves each of them true and none of them is cleared.
+    # Only ever a forfeit, a no-show or a match declared lost: `ausgefallen`, `annulliert` and `abgebrochen` name no
+    # side, so a replaced occupant leaves each of them true and none of them is cleared.
     voided_sonderereignis: FLSonderereignis | None
 
 
