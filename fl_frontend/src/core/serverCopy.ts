@@ -367,6 +367,8 @@ export const SERVER_COPY = catalogue({
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
       /** The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“. */
       sayYesOrNo: "Sag zu oder lehne ab.",
+      /** A referee's answer has no deadline day: the backend takes it until kick-off. */
+      untilKickOff: "Das geht bis zum Anpfiff.",
       /** A referee taken off a fixture, around the moment they were booked for. */
       unbookedSubject: (day: CalendarDay) => `${MAIL_NAME.unbooked}: Spiel am ${formatDateLong(day)}`,
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
