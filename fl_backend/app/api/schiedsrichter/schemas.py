@@ -33,7 +33,7 @@ class _SchiedsrichterWritable(BaseModel):
     default_payment: int = Field(ge=0)
 
 
-# The school a referee teaches at, named as a school's full name is.
+# The school the referee comes from, which the league asks to provide a referee for its games, bounded as a school's full name is.
 SCHIEDSRICHTER_SCHULE_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 
 
