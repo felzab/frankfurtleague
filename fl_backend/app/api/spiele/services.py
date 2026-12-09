@@ -77,8 +77,8 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
     """One side with its season row folded in by `$mergeObjects`, never a rebuilt object, which would copy `FLSpielTeamField`'s keys."""
 
     matching_row = {"$filter": {"input": f"${SAISON_TEAMS_AS_NAME}", "cond": {"$eq": ["$$this.team_id", f"${side}.team_id"]}}}
-    # From the exit's day on, an undated fixture included, as `find_departed_occupants` judges it: a string compares as a
-    # day, and a missing `date` reads as null, which no day equals.
+    # From the exit's day on, an undated fixture included: a string compares as a day, and a missing `date` reads as null,
+    # which no day equals.
     exited = {
         "$cond": [
             {
@@ -1308,18 +1308,13 @@ def find_ergebnis_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpie
 
 
 def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLBracketFaultOccupant]:
-    """Every fixture fielding a team that left the season, in every phase."""
+    """Every fixture fielding a team that left the season, in every phase, judged by the `exited` its read serves."""
 
     faults: list[FLBracketFaultOccupant] = []
     for spiel in sorted(spiele, key=lambda entry: (entry.saison_id, entry.spiel_nr)):
         for side in SIDES:
             occupant: FLSpielTeamFieldJoinedInternal | None = getattr(spiel, side)
-            if occupant is None or occupant.austritt is None:
-                continue
-
-            # The day rule `_joined_side` serves as `exited`, so the Übersicht's fault and the public mark agree.
-            effective = occupant.austritt.date
-            if spiel.date is not None and spiel.date < effective:
+            if occupant is None or occupant.austritt is None or occupant.exited is None:
                 continue
 
             if records_an_absence(side=side, sonderereignis=spiel.sonderereignis, saison_phase=spiel.saison_phase):
@@ -1334,7 +1329,7 @@ def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLB
                     team_id=occupant.team_id,
                     team_name=occupant.name,
                     austritt_type=occupant.austritt.type,
-                    exited_since=effective,
+                    exited_since=occupant.austritt.date,
                     spiel_date=spiel.date,
                 )
             )

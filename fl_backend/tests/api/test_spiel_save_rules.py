@@ -900,12 +900,13 @@ class TestApplyingARelease:
 
 
 def joined_side(team_id: str, name: str, disqualified_from: str | None = None, **fields: Any) -> dict[str, Any]:
-    """One side as the fault walk reads it: the whole exit record, which is what a fault names its effective day from."""
+    """One side as the fault walk reads it: the whole exit record, which a fault names its day from, and the read's mark beside it."""
 
-    # `type` is never varied: the rule reads the date, so a `rueckzug` would exercise the same branch.
+    # `type` is never varied: the rule reads the mark, so a `rueckzug` would exercise the same branch.
     record = None if disqualified_from is None else {"type": "disqualifikation", "reason": "Nicht angetreten", "date": disqualified_from}
+    exited = None if record is None else record["type"]
 
-    return {**team(team_id, name), "gruppe": "A", "logo_id": None, "austritt": record, "exited": None, **fields}
+    return {**team(team_id, name), "gruppe": "A", "logo_id": None, "austritt": record, "exited": exited, **fields}
 
 
 def joined(
@@ -950,13 +951,6 @@ def occupant_faults(*spiele: dict[str, Any]) -> list:
 class TestTheDisqualifiedOccupantFault:
     """Derived, never stored, and it empties nothing: what to do about the fixture is a competition decision."""
 
-    def test_a_spiel_on_the_effective_day_is_reported(self):
-        """`date` is the day the disqualification took effect, so that day's fixtures are affected."""
-
-        faults = occupant_faults(joined(nr=1, date="2026-03-15", side_disqualified_from="2026-03-15"))
-
-        assert [fault.reason for fault in faults] == ["departed_occupant"]
-
     def test_a_spiel_after_the_disqualification_is_reported(self):
         faults = occupant_faults(joined(nr=4, date="2026-04-01", side_disqualified_from="2026-03-15"))
 
@@ -966,25 +960,20 @@ class TestTheDisqualifiedOccupantFault:
         assert faults[0].exited_since == "2026-03-15"
         assert faults[0].spiel_date == "2026-04-01"
 
-    def test_an_undated_spiel_is_reported(self):
-        """Refuse-by-default, matching the write path."""
-
-        faults = occupant_faults(joined(nr=9, date=None, side_disqualified_from="2026-03-15"))
-
-        assert len(faults) == 1
-        assert faults[0].spiel_date is None
-
     def test_either_side_is_reported(self):
         faults = occupant_faults(joined(nr=2, date="2026-04-01", side_disqualified_from="2026-03-15", side="team2"))
 
         assert [fault.side for fault in faults] == ["team2"]
         assert faults[0].team_name == "Bieber"
 
-    def test_every_affected_spiel_is_reported(self):
-        """One fault per remaining fixture: each needs the same decision taken separately."""
+    def test_each_spiel_the_read_marks_is_reported_and_none_it_leaves_unmarked(self):
+        """One fault per marked fixture, each needing its own decision; the read leaves a fixture before the exit unmarked."""
+
+        played_before = joined(nr=1, date="2026-03-01", side_disqualified_from="2026-03-15")
+        played_before["team1"]["exited"] = None
 
         faults = occupant_faults(
-            joined(nr=1, date="2026-03-01", side_disqualified_from="2026-03-15"),
+            played_before,
             joined(nr=2, date="2026-04-01", side_disqualified_from="2026-03-15"),
             joined(nr=3, date="2026-05-01", side_disqualified_from="2026-03-15"),
         )
@@ -1366,7 +1355,7 @@ def filled_bracket_slot(spiel: PayloadFactory) -> list[FLSpielJoinedInternal]:
                     spieltag_id=SPIELTAG_ONE,
                     saison_phase="viertelfinale",
                     date=FEEDER_DATE,
-                    team1=joined_side(ADLER, "Adler", AUSTRITT_BEFORE_THE_SPIEL, tore=2),
+                    team1=joined_side(ADLER, "Adler", AUSTRITT_BEFORE_THE_SPIEL, tore=2, exited=None),
                     team2=joined_side(BIEBER, "Bieber", tore=1),
                     ergebnis="2:1",
                 )
