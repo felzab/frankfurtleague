@@ -97,6 +97,8 @@ AUFSTELLUNGEN_AS: Final = "aufstellungen"
 BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
 GRUPPEN_AS: Final = "gruppen"
+PLANNED_AS: Final = "planned"
+BEWERBUNGEN_SAISON_AS: Final = "bewerbungen_saison_id"
 
 # The stored keys of a confirmation row this module reads raw, named once so the stored rename finds them: no model
 # of the rows serves the subset a card needs.
@@ -242,7 +244,7 @@ class FLOverviewGruppeRow(BaseModel):
 
 
 class FLOverviewBewerbungRow(BaseModel):
-    """One undecided application to play the season, by its school's name and how many of its seats have confirmed."""
+    """One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed."""
 
     kind: Literal["bewerbung"]
     bewerbung_id: CustomObjectId
@@ -274,6 +276,9 @@ class FLOverviewCard(BaseModel):
 class FLSaisonOverviewResponse(BaseReadModel):
     # All four cards in `CARDS`' order, an empty one included, so the page keeps one shape every day.
     cards: list[FLOverviewCard]
+    # The season the applications card counts: the planned one wherever one stands, its applications being the open
+    # ones, else this one.
+    bewerbungen_saison_id: str
 
 
 PARTY_NAME_FIELD: Final = "party_name"
@@ -346,13 +351,17 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                 "as": GRUPPEN_AS,
             }
         },
+        # At most one season is planned, and the applications it takes are the open ones whichever season is read.
+        {"$lookup": {"from": Collection.SAISONS, "pipeline": [{"$match": {"status": "future"}}, {"$project": {"_id": 1}}], "as": PLANNED_AS}},
+        {"$set": {BEWERBUNGEN_SAISON_AS: {"$ifNull": [{"$first": f"${PLANNED_AS}._id"}, "$_id"]}}},
         {
             "$lookup": {
                 "from": Collection.BEWERBUNGEN,
+                "let": {"saison_id": f"${BEWERBUNGEN_SAISON_AS}"},
                 "pipeline": [
                     {
                         "$match": {
-                            "saison_id": saison_id,
+                            "$expr": {"$eq": ["$saison_id", "$$saison_id"]},
                             "status": "submitted",
                         }
                     },
@@ -533,7 +542,8 @@ def overview_of(
         )
 
     return FLSaisonOverviewResponse(
-        cards=[FLOverviewCard(card=card, rows=_once(row for row in rows if CARD_OF[row.kind] == card)) for card in CARDS]
+        cards=[FLOverviewCard(card=card, rows=_once(row for row in rows if CARD_OF[row.kind] == card)) for card in CARDS],
+        bewerbungen_saison_id=read[BEWERBUNGEN_SAISON_AS],
     )
 
 

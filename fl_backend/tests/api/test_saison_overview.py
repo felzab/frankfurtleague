@@ -10,7 +10,16 @@ from bson import ObjectId
 from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.overview import _gaps, _lacks_aufstellung, _undrawn, fault_line
+from app.api.saisons.overview import (
+    SPIELE_AS,
+    FLOverviewBewerbungRow,
+    _gaps,
+    _lacks_aufstellung,
+    _undrawn,
+    build_overview_pipeline,
+    fault_line,
+    overview_of,
+)
 from app.api.spiele.schemas import (
     FLBracketFault,
     FLBracketFaultClash,
@@ -19,12 +28,15 @@ from app.api.spiele.schemas import (
     FLBracketFaultSpiel,
     FLBracketFaultWiring,
     FLSpielJoinedInternal,
+    FLSpielJoinedInternalListAdapter,
 )
 from app.core.collections import Collection
+from app.core.crud import aggregate_many_from_db
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, build_test_config, grants_for_the_suite
-from tests.database import held_corpus
+from tests.database import a_clean_database, held_corpus
+from tests.worker import worker_database
 
 SAISON = "2026"
 OTHER_SAISON = "2025"
@@ -289,6 +301,38 @@ class TestEachKindLandsOnItsCard:
             {"reason": "fielded_twice", "team_name": "Lessing"},
             {"reason": "fielded_twice", "team_name": "Lessing"},
         ]
+
+
+PLANNED = "2027"
+NORDEND, LATE = ObjectId(OID.format(0x304)), ObjectId(OID.format(0x305))
+
+
+@pytest.mark.db
+async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications(mongo_replica_set_url: str):
+    # The running season's Übersicht is where the administration opens: the next season's applications, counted only on
+    # its own, would wait unseen there.
+
+    async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
+        await database[Collection.SAISONS].insert_many(
+            [documents.saison_document(SAISON, "active"), documents.saison_document(PLANNED, "future")]
+        )
+        await database[Collection.BEWERBUNGEN].insert_many(
+            [
+                {**bewerbung(LATE, "submitted", "2026-02-01", schule=documents.new_schule_document("Bornheim")), "saison_id": SAISON},
+                {**bewerbung(NORDEND, "submitted", "2026-03-01", schule=documents.new_schule_document("Nordend")), "saison_id": PLANNED},
+            ]
+        )
+        (read,) = await aggregate_many_from_db(
+            collection=database[Collection.SAISONS], pipeline=build_overview_pipeline(saison_id=SAISON, today=TODAY)
+        )
+
+    overview = overview_of(read=read, spiele=FLSpielJoinedInternalListAdapter.validate_python(read[SPIELE_AS]), faults=[], now=NOW)
+    (card,) = [card for card in overview.cards if card.card == "bewerbungen"]
+
+    assert (overview.bewerbungen_saison_id, [row.name for row in card.rows if isinstance(row, FLOverviewBewerbungRow)]) == (
+        PLANNED,
+        ["Nordend"],
+    )
 
 
 def joined(**fields: Any) -> FLSpielJoinedInternal:

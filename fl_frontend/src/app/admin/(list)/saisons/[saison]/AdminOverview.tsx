@@ -124,12 +124,13 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
   }
 }
 
-function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
+/** `bewerbungen` is the season whose applications the card counts, the planned one wherever one stands. */
+function rowOf(row: FLOverviewRow, saison: string, bewerbungen: string): CardActRowProps & { id: string } {
   switch (row.kind) {
     case "bewerbung":
       return {
         id: row.bewerbung_id,
-        href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
+        href: ROUTES.adminBewerbung.path(bewerbungen, row.bewerbung_id),
         name: { record: row.name },
         line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
       };
@@ -167,11 +168,14 @@ async function readOverview(of: Promise<string | null>) {
   if (saison === null) redirect(ROUTES.adminSaisons.path());
   const read = await getSaisonOverview(saison);
   if (read === null) notFound();
+  const bewerbungen = read.bewerbungen_saison_id;
   return {
     cards: read.cards.map(({ card, rows }) => ({
       id: card,
       title: WORDS.card[card],
-      rows: rows.map((row) => rowOf(row, saison)),
+      // The applications' list, which the title leads to whichever season's they are.
+      ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungen) } : {}),
+      rows: rows.map((row) => rowOf(row, saison, bewerbungen)),
     })),
   };
 }

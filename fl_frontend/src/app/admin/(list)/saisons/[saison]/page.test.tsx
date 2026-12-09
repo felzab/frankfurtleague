@@ -34,7 +34,7 @@ const SPIEL: FLSpielJoinedAdmin = {
   version: 3,
 };
 
-let served: FLSaisonOverviewResponse = { cards: [] };
+let served: FLSaisonOverviewResponse = { cards: [], bewerbungen_saison_id: "2027" };
 
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/2027/overview" ? served : undefined));
 signedInRequest();
@@ -42,7 +42,7 @@ signedInRequest();
 const { AdminOverview } = await import("./AdminOverview");
 
 async function dueRowOver(kind: "spielbestaetigung_due" | "spielbestaetigung_overdue", parties: FLOverviewParty[]) {
-  served = { cards: [{ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }] };
+  served = { cards: [{ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }], bewerbungen_saison_id: "2027" };
   const page = AdminOverview({ saison: Promise.resolve("2027") }) as ReactElement<{
     list: { content: Promise<{ cards: ReadonlyArray<{ rows: ReadonlyArray<CardActRowProps> }> }> };
   }>;
