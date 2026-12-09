@@ -16,7 +16,7 @@ from app.core.codes import Code
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe, FLTiebreakOrder
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -57,7 +57,7 @@ class FLSaisonRules(BaseModel):
     teams_per_gruppe: TeamsPerGruppe
 
     # Which figure separates two clubs level on points. No default: one would make the order a constant chosen here.
-    tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
+    tiebreak_order: FLTiebreakOrder
 
     # A ceiling on one team's squad for one season, enforced at the squad write rather than here.
     max_kader_size: int = Field(gt=0, le=KADER_SIZE_MAX)
