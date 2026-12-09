@@ -111,6 +111,18 @@ def build_erasure_pupil_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     ]
 
 
+def build_live_kader_pipeline(spieler_id: ObjectId) -> list[Mapping[str, Any]]:
+    """The pupil's squad rows still in their squad, each with its season, which `holds_a_kader_place` judges."""
+
+    return [{"$match": {"spieler_id": spieler_id, "inactive_since": None}}, {"$project": {"saison_id": 1}}, SAISON_LOOKUP]
+
+
+def holds_a_kader_place(kader_rows: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether one of these squad rows stands in a season not yet past: a past season's squad is its record, no place."""
+
+    return any(saison["status"] != "past" for saison in seat_saisons(kader_rows).values())
+
+
 def build_erasure_registrierung_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_erasure_registrierung_filter(identifier)},
@@ -196,6 +208,8 @@ def compose_account_erasure_view(
     bewerbung_rows: Sequence[Mapping[str, Any]],
     schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
+    # The pupil's squad rows still in their squad, with their seasons.
+    kader_rows: Sequence[Mapping[str, Any]],
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],
     # The season rows of the registrations' teams, which name each club that season; the seats are `saison_team_rows`.
@@ -208,6 +222,7 @@ def compose_account_erasure_view(
     return FLAccountErasureView.model_validate(
         {
             "spieler": None if pupil_row is None else _pupil_entry(pupil_row),
+            "in_kader": holds_a_kader_place(kader_rows),
             "schiedsrichter": [_schiedsrichter_entry(row) for row in schiedsrichter_rows],
             "seats": [{**_seat_entry(row, seat), "team_name": row.get("name")} for row, seat in seats_naming(saison_team_rows, identifier)],
             "bewerbungen": [_seat_entry(row, seat) for row, seat in seats_naming(bewerbung_rows, identifier)],

@@ -10,7 +10,8 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.admin_router import get_erasure_view
-from app.api.identity.schemas import FLErasureAddressPayload, FLErasureViewResponse
+from app.api.identity.person_router import get_account_erasure_view
+from app.api.identity.schemas import FLAccountErasureViewResponse, FLErasureAddressPayload, FLErasureViewResponse
 from app.api.teams.schemas import FLSaisonTeamKontakte
 from app.core.collections import Collection
 from app.shared.schemas.literals import KONTAKT_SEATS
@@ -387,3 +388,40 @@ async def test_the_reveal_lists_exactly_the_seats_the_erasure_then_clears(mongo_
     # Against the table above as well as the count: two figures agreeing on zero agree on nothing.
     assert named == ERASED_SEAT_COUNT
     assert named == cleared
+
+
+LAST_SEASONS_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607817001")
+LIVE_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607817002")
+TAKEN_OUT_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607817003")
+
+
+async def call_own_view(database: AsyncDatabase, client: AsyncMongoClient, email: str) -> FLAccountErasureViewResponse:
+    """The person's own preview, read in a snapshot as the page reads it."""
+
+    async with client.start_session(snapshot=True) as session:
+        return await get_account_erasure_view(
+            identifier=email, records=record_collections(database), **wired(get_account_erasure_view, database), session=session
+        )
+
+
+@pytest.mark.db
+async def test_the_own_preview_names_a_squad_place_only_where_one_stands(mongo_replica_set_url: str):
+    """A pupil record outlives its last season, so judged alone it tells last season's pupil, or one taken out, a place ends."""
+
+    pupils = (LAST_SEASONS_PUPIL_OID, LIVE_PUPIL_OID, TAKEN_OUT_PUPIL_OID)
+    async with on_a_league(mongo_replica_set_url) as (database, client):
+        await database[Collection.SAISONS].insert_many(
+            [documents.school_year_saison_document(EARLIER_SAISON, "past"), documents.school_year_saison_document(LATER_SAISON, "active")]
+        )
+        await database[Collection.SPIELER].insert_many([documents.spieler_document(pupil, "Vorname", "Kaderprobe") for pupil in pupils])
+        await database[Collection.SAISON_SPIELER].insert_many(
+            [
+                documents.saison_spieler_document(LAST_SEASONS_PUPIL_OID, EARLIER_SAISON, TEAM_A_OID),
+                documents.saison_spieler_document(LIVE_PUPIL_OID, LATER_SAISON, TEAM_A_OID),
+                documents.saison_spieler_document(TAKEN_OUT_PUPIL_OID, LATER_SAISON, TEAM_A_OID, inactive_since="2026-03-01"),
+            ]
+        )
+        views = [await call_own_view(database, client, f"{pupil}@schule.example") for pupil in pupils]
+
+    # The record is listed for all three, so the flag is the one thing telling them apart.
+    assert [(view.spieler is not None, view.in_kader) for view in views] == [(True, False), (True, True), (True, False)]
