@@ -32,11 +32,11 @@ const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set([
 const NOT_ASKED_CHIP: ChipProps = { tone: "neutral", label: COPY.spielplan.notAsked };
 
 /**
- * Still to come and asked nothing about its date: a dated match before its line-up's lock, or one with no day or hour;
- * a match played, called off or past its lock has its row closed, which reads the same.
+ * No club asked about the match as it stands, on one still to come: dated and before its line-up's lock, or with no day
+ * or hour; a match played, called off or past its lock has its rows closed, which reads the same.
  */
-const notAsked = ({ spielbestaetigung, aufstellung, date, time, ergebnis, sonderereignis }: FLTeamPanelSpiel): boolean =>
-  spielbestaetigung === null &&
+const notAsked = ({ ansetzung_confirmed, aufstellung, date, time, ergebnis, sonderereignis }: FLTeamPanelSpiel): boolean =>
+  ansetzung_confirmed === null &&
   (aufstellung === null ? (date === null || time === null) && ergebnis === null && sonderereignis === null : aufstellung.phase !== "locked");
 
 /** What the club owes goes before the not-asked mark, and a stored or locked line-up carries no chip. */
