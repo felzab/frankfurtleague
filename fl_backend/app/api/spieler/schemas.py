@@ -282,6 +282,9 @@ class FLSpielerSelfKaderRow(BaseModel):
     rolle: FLSpielerRolle | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
+    # Their goals of the season as the Torschützen count them, for every club they played it for: their own figure,
+    # whatever their consent withholds from the public list.
+    tore: int = Field(ge=0)
 
 
 class FLSpielerSelfPerson(_SpielerPerson):

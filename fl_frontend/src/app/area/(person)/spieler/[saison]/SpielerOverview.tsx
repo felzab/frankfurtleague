@@ -2,6 +2,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
+import { formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { calendarAddress } from "@/features/calendar/address";
 import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
@@ -29,7 +30,7 @@ export const saisonOf = cache(async (saison: string) => {
 
 const factOf = (value: string | null) => (value === null ? COPY.shared.noValue : { record: value });
 
-function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean): readonly [StatTile, StatTile, StatTile, StatTile] {
+function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean): readonly [StatTile, StatTile, StatTile, StatTile, StatTile] {
   const chip = rowChip(kader);
   return [
     {
@@ -43,6 +44,7 @@ function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean
     { label: WORDS.nummer, value: factOf(kader.nummer) },
     { label: WORDS.position, value: factOf(kader.position), words: true },
     { label: WORDS.stufe, value: factOf(kader.stufe), words: true },
+    { label: COPY.shared.tore, value: { record: formatNumber(kader.tore) } },
   ];
 }
 
@@ -61,7 +63,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
   return {
     title: TITLE,
     groups: [
-      { kind: "tiles", tiles: { layout: "four", items: tilesOf(saison, kader, isPublic) } },
+      { kind: "tiles", tiles: { layout: "five", items: tilesOf(saison, kader, isPublic) } },
       {
         ...SPIELE,
         // A planned season's feed answers not found, as its club page does, and a finished one's brings nothing new.

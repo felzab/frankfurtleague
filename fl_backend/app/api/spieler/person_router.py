@@ -11,6 +11,8 @@ from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
 from app.api.saisons.services import spieltag_of
+from app.api.saisons.torschuetzen import count_tore
+from app.api.spielberichte.services import build_state_pipeline
 from app.api.spieler.crud import find_a_taken_rolle, pull_kader_room
 from app.api.spieler.schemas import (
     FLKaderResponse,
@@ -47,6 +49,7 @@ from app.core.dependencies import (
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SnapshotSession,
+    SpielberichteReadCollection,
     SpielerCollection,
     SpielerReadCollection,
 )
@@ -315,12 +318,15 @@ async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: Spi
 
 @router.get(
     "/self/saisons/{saison_id}",
-    summary="A signed-in pupil's own season: their squad row and their team's fixtures",
+    summary="A signed-in pupil's own season: their squad row, their goals and their team's fixtures",
 )
 async def get_self_saison(
-    saison_id: str, identifier: PersonIdentifier, spieler_collection: SpielerReadCollection
+    saison_id: str,
+    identifier: PersonIdentifier,
+    spieler_collection: SpielerReadCollection,
+    spielberichte_collection: SpielberichteReadCollection,
 ) -> FLSpielerSaisonSelfResponse:
-    """The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+    """The signed-in pupil's squad row of one season with their goals, null where they hold none, and their club's fixtures in order.
 
     Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
     where it does not name them or none is stored.
@@ -331,7 +337,17 @@ async def get_self_saison(
             collection=spieler_collection, pipeline=build_self_saison_pipeline(identifier=identifier, saison_id=saison_id)
         )
     )
-    kader = row["kader"][0] if row["kader"] else None
-    spiele = [] if kader is None else [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in kader["spiele"]]
+    if not row["kader"]:
+        return FLSpielerSaisonSelfResponse(saison_id=saison_id, kader=None, spiele=[])
 
-    return FLSpielerSaisonSelfResponse.model_validate({"saison_id": saison_id, "kader": kader, "spiele": spiele})
+    kader = row["kader"][0]
+    berichte = await aggregate_many_from_db(
+        collection=spielberichte_collection,
+        # Only the reports naming them as a scorer, ahead of the season's whole join.
+        pipeline=[{"$match": {"bericht.scorers.spieler_id": row["_id"]}}, *build_state_pipeline(saison_id=saison_id)],
+    )
+    spiele = [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in kader["spiele"]]
+
+    return FLSpielerSaisonSelfResponse.model_validate(
+        {"saison_id": saison_id, "kader": {**kader, "tore": count_tore(berichte)[row["_id"]]}, "spiele": spiele}
+    )

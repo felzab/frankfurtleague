@@ -20,12 +20,15 @@ from tests.database import a_clean_database
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     aufstellung_document,
+    bericht_document,
     own_einwilligung_document,
     picture_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
     spiel_document,
+    spielbericht_document,
+    spielbericht_sides,
     spieler_document,
     spieltag_document,
     team_document,
@@ -258,6 +261,70 @@ class TestTheOwnSaison:
             (3, 2, 2, None),
             (4, 2, 2, None),
         ]
+
+
+# A third club, which the pupil's first club, B, played before the pupil moved to A, the club their row names now.
+TEAM_C_OID = ObjectId("6890a1b2c3d4e5f607840003")
+
+
+def _played(spiel_nr: int, team1: tuple[ObjectId, int], team2: tuple[ObjectId, int]) -> dict[str, Any]:
+    return spiel_document(
+        spiel_id=ObjectId(f"6890a1b2c3d4e5f6078400{50 + spiel_nr}"),
+        saison_id=ACTIVE_SAISON,
+        spiel_nr=spiel_nr,
+        spieltag_id=SPIELTAG_1_OID,
+        team1={"team_id": team1[0], "tore": team1[1]},
+        team2={"team_id": team2[0], "tore": team2[1]},
+        ergebnis=f"{team1[1]}:{team2[1]}",
+    )
+
+
+FOR_THE_FIRST_CLUB = _played(6, (TEAM_B_OID, 2), (TEAM_C_OID, 0))
+BEFORE_THE_MOVE = _played(7, (TEAM_A_OID, 1), (TEAM_C_OID, 1))
+TO_COME = _team_spiel(8, TEAM_C_OID, TEAM_A_OID)
+
+
+async def _seed_a_move(database: AsyncDatabase) -> None:
+    """The pupil's season after moving from B to A: B's played match naming them, and A's earlier one and next one."""
+
+    await database[Collection.TEAMS].insert_one(team_document(TEAM_C_OID, "Goethe", "GOX"))
+    await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(ACTIVE_SAISON, TEAM_C_OID, "Goethe", "GOX"))
+    await database[Collection.SPIELTAGE].insert_many(
+        [spieltag_document(oid, ACTIVE_SAISON, position) for oid, position in ((SPIELTAG_1_OID, 1), (SPIELTAG_2_OID, 2))]
+    )
+    await database[Collection.SPIELE].insert_many([FOR_THE_FIRST_CLUB, BEFORE_THE_MOVE, TO_COME])
+    await database[Collection.AUFSTELLUNGEN].insert_many(
+        [
+            aufstellung_document(FOR_THE_FIRST_CLUB, TEAM_B_OID, starters=[PUPIL_OID]),
+            aufstellung_document(BEFORE_THE_MOVE, TEAM_A_OID, starters=[BYSTANDER_OID]),
+        ]
+    )
+
+
+@pytest.mark.db
+class TestAPupilWhoChangedClub:
+    async def test_their_goals_of_the_saison_count_the_first_clubs_adopted_report(self, mongo_replica_set_url: str):
+        """Counted as the Torschützen count, over every club they played for: their own goal and another pupil's count nothing."""
+
+        bericht = bericht_document(
+            sides=spielbericht_sides(FOR_THE_FIRST_CLUB),
+            ergebnis_vorschlag={"team1_tore": 2, "team2_tore": 0, "elfmeterschiessen": None, "sonderereignis": None},
+            scorers=[
+                {"side": "team1", "spieler_id": PUPIL_OID, "minute": "12", "eigentor": False},
+                {"side": "team1", "spieler_id": PUPIL_OID, "minute": "70", "eigentor": False},
+                {"side": "team2", "spieler_id": PUPIL_OID, "minute": "80", "eigentor": True},
+                {"side": "team1", "spieler_id": BYSTANDER_OID, "minute": "88", "eigentor": False},
+            ],
+            adopted=True,
+        )
+
+        async with served(mongo_replica_set_url) as (http, database):
+            await _seed_a_move(database)
+            await database[Collection.SPIELBERICHTE].insert_one(spielbericht_document(FOR_THE_FIRST_CLUB, bericht=bericht))
+            response = await http.get(_saison_path(ACTIVE_SAISON), headers=_person(IDENTIFIER))
+
+        assert response.status_code == 200, response.text
+        assert response.json()["kader"]["tore"] == 2
 
 
 @pytest.mark.db
