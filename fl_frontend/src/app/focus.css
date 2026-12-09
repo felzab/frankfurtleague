@@ -57,15 +57,22 @@
   z-index: 1;
 }
 
-/* A table row's link is stretched over its row by its `::after`, so the ring is drawn there, inside the
-   row; the link's own outline rests at zero width with every other mark's. */
+/* A row's link is stretched over its row by its `::after`, so outside a table the ring is drawn there, inside the row;
+   the link's own outline rests at zero width with every other mark's. */
 [data-kit-focus="row"]::after {
   outline: 0 solid var(--focus-ring);
   outline-offset: -2px;
 }
 
-[data-kit-focus="row"]:focus-visible::after {
+[data-kit-focus="row"]:not(tr *):focus-visible::after {
   outline-width: 2px;
+}
+
+/* A table's row draws the ring itself, since Safari before 27 sizes the `::after` against a box outside the table, which
+   the row's clip cuts away (WebKit bug 240961). */
+tr:has([data-kit-focus="row"]:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 /* A composite control's active part is a fill, never a ring, and a list's entry is lit under the pointer, or under the
