@@ -1781,6 +1781,7 @@ def voided_notices_of(
             voided=_mail_ergebnis_of(held),
             caused_by=caused_by,
         )
-        mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{write}")
+        # The causing fixture's number, unique in the season, too: two fixtures at one version may each delete this result in turn.
+        mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{caused_by}/{write}")
 
     return mails
