@@ -961,6 +961,8 @@ export const SERVER_COPY = catalogue({
       unconfirmed: "Dein Eintrag ist noch nicht bestätigt.",
       /** A pupil whose confirmed registration waits on the team. */
       notAdmitted: "Dein Team hat dich noch nicht aufgenommen.",
+      /** A contact person whose confirmed seat waits on the league's decision on its application. */
+      bewerbung: "Über die Bewerbung entscheidet die Liga.",
     },
     schiedsrichter: {
       /** Before the kick-off, named by its day and time as the match's row names them (`COPY.spielplan.when`). */
