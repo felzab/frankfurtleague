@@ -284,8 +284,9 @@ const table = tv({
     lone: {
       true: {},
     },
+    // Clipped to itself, since Safari before 27 stretches every row's link over the whole table (WebKit bug 240961).
     linked: {
-      true: { row: cardHover() },
+      true: { row: `${cardHover()} [clip-path:inset(0)]` },
     },
     muted: {
       true: { row: "text-fg-muted" },
