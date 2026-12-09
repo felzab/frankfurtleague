@@ -25,6 +25,8 @@ export type SpielSide = {
   plaque: Plaque;
   /** The club's logo, `null` drawing the default; absent on a side not yet known, which draws none. */
   logo?: string | null;
+  /** How the club left the season, on a match from that day on, after its name. */
+  chip?: ChipProps;
 };
 
 export type SpielRowProps = {
@@ -71,10 +73,12 @@ const spielPairs = tv({
   },
 });
 
-function SpielPairList({ children }: { children: ReactNode }) {
+/** The boxes, and under them a muted line saying what the list's matches leave unsaid, such as the matchday's byes. */
+function SpielPairList({ children, note }: { children: ReactNode; note?: Copy | undefined }) {
   return (
     <BlockBox>
       <div className={spielPairs().list()}>{children}</div>
+      {note !== undefined && <p className="mt-3 text-sm text-fg-muted">{note}</p>}
     </BlockBox>
   );
 }
@@ -194,6 +198,7 @@ function Side({ side, score, part, mirrored, muted, absent }: SideProps) {
         text={name}
         className={style.name()}
       />
+      {side.chip !== undefined && <Chip {...side.chip} />}
       {mirrored === true && (
         <>
           {plaque}
@@ -352,12 +357,14 @@ export function SpielList({
   layout = "rows",
   bare = false,
   columns = "own",
+  note,
 }: { spiele: ReadonlyArray<SpielRowProps & { id: string }> } & (
-  { layout?: "rows"; bare?: boolean; columns?: "own" | "outer" } | { layout: "cards"; bare?: never; columns?: never }
+  | { layout?: "rows"; bare?: boolean; columns?: "own" | "outer"; note?: never }
+  | { layout: "cards"; bare?: never; columns?: never; note?: Copy | undefined }
 )) {
   if (layout === "cards") {
     return (
-      <SpielPairList>
+      <SpielPairList note={note}>
         {spiele.map(({ id, ...spiel }) => (
           <div
             key={id}
