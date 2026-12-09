@@ -11,6 +11,7 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
@@ -57,7 +58,17 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     acts: { primary: COPY.page.registrierungConfirmation },
     // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
     carry: { token, "text_versions.scope": SPIELER_TEXT_VERSIONS.scope, "text_versions.media": SPIELER_TEXT_VERSIONS.media },
-    ...(view.returning ? { note: <p id={REPLACES_ID}>{WORDS.replacesEarlier}</p>, describedBy: REPLACES_ID } : {}),
+    ...(view.returning
+      ? {
+          note: (
+            <EinwilligungLine
+              id={REPLACES_ID}
+              line={[WORDS.replacesEarlier]}
+            />
+          ),
+          describedBy: REPLACES_ID,
+        }
+      : {}),
     children: (
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
