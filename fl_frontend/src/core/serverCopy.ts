@@ -682,6 +682,8 @@ export const SERVER_COPY = catalogue({
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
+      /** A link replacing one the seat was mailed, which opens nothing since. */
+      replaced: ADMIN_COPY.team.linkVoidConsequence,
     },
 
     /**

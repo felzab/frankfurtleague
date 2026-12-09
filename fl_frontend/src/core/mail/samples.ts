@@ -297,7 +297,10 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   invitation: {
     group: "teams",
     roles: ["kontakt"],
-    cases: [{ ...LINKED, key: "default", data: { kind: "invitation", saison_id: SAISON, team: TEAM } }],
+    cases: [
+      { ...LINKED, key: "default", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
+      { ...LINKED, key: "replaced", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
+    ],
   },
   austritt_notice: {
     group: "teams",

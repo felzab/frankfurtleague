@@ -375,6 +375,8 @@ class FLInvitationData(BaseReadModel):
     # The junction row's name: a seat holding two teams tells them apart by it.
     team: str
     saison_id: str
+    # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
+    replaces_mailed_link: bool
 
 
 class FLBewerbungLinkData(BaseReadModel):

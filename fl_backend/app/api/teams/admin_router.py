@@ -22,10 +22,12 @@ from app.api.invitations.schemas import (
 from app.api.invitations.services import (
     WITHOUT_TOKEN_HASH,
     build_live_team_filter,
+    build_replaced_mailed_filter,
     compose_invitation,
     compose_revocation_update,
     compose_sent_update,
     confirmed_recipients,
+    invitation_is_sent,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -1278,11 +1280,18 @@ async def post_invitation_mail(
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         # The live row the caller read, never another: the filter is the judgement, and a miss is the 404.
-        await pull_one_from_db(
+        live = await pull_one_from_db(
             collection=invitations_collection,
             db_filter={"_id": mail_data.invitation_id, **build_live_team_filter(saison_id=saison_id, team_id=team_id)},
-            projection=["_id"],
+            projection=["sent_at"],
             session=session,
+        )
+        # Its first mail alone says a mailed link died: a later day's mail of the same link replaces nothing.
+        replaced = not invitation_is_sent(live) and (
+            await invitations_collection.find_one(
+                build_replaced_mailed_filter(saison_id=saison_id, team_id=team_id), projection={"_id": 1}, session=session
+            )
+            is not None
         )
         row = await pull_one_from_db(
             collection=saison_teams_collection,
@@ -1312,6 +1321,7 @@ async def post_invitation_mail(
                 saison_id=saison_id,
                 recipients=recipients,
                 occasion=f"mail/{today}",
+                replaces_mailed_link=replaced,
             ),
             now=germany_now,
         )
