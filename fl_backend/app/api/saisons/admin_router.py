@@ -763,12 +763,13 @@ async def swap_gruppen(
         rows = await pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": {"$in": both_ids}},
-            projection=["team_id", "gruppe"],
+            projection=["team_id", "gruppe", "name"],
             session=session,
         )
         # Each stored group judged against the closed set before the first write: one outside it aborts the exchange
         # rather than being written onto the other club.
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
+        name_of = {row["team_id"]: str(row["name"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
         # clubs holding no row in it and of every write. Anchored, so the start and the status this is judged on belong to
@@ -831,7 +832,14 @@ async def swap_gruppen(
                 expected_version=None,
                 return_document=ReturnDocument.BEFORE,
             )
-        await record_act(collection=saisons_collection, action="saison.gruppen_swapped", saison_id=saison_id, session=session)
+        # Both clubs in the one label, set off as the Protokoll sets off a row's parts, so its search finds the act by either.
+        await record_act(
+            collection=saisons_collection,
+            action="saison.gruppen_swapped",
+            saison_id=saison_id,
+            label=" · ".join(name_of[team_id] for team_id in both_ids),
+            session=session,
+        )
 
     # `transact`, not a bare `start_transaction`: two admins on one season can write-conflict,
     # and a retry judges these rows as the rival left them.

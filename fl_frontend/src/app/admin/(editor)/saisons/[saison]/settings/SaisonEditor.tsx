@@ -84,6 +84,15 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   const chosen = teams.find((team) => team.id === first);
   // A swap within one group exchanges nothing: the second club is one of another group.
   const partners = chosen === undefined ? teams : teams.filter((team) => team.gruppe !== chosen.gruppe);
+  const partner = partners.find((team) => team.id === second);
+  // Each club under the group it moves into, which the question shows only once both are chosen.
+  const moves =
+    chosen === undefined || partner === undefined
+      ? []
+      : [
+          { label: WORDS.swapInto(partner.gruppe), value: { record: chosen.name } },
+          { label: WORDS.swapInto(chosen.gruppe), value: { record: partner.name } },
+        ];
   return (
     <SectionAct
       inputs={[first, second]}
@@ -92,6 +101,7 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
+          confirm: { verb: "swap", subject: WORDS.gruppen, facts: moves, tone: "primary" },
           run: async () =>
             first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
         },
