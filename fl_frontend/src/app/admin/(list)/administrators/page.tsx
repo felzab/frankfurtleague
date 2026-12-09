@@ -259,6 +259,7 @@ async function foldsOf(access: Promise<Access>) {
         {
           title: WORDS.pending,
           count: waiting.length,
+          ...(waiting.length > 0 ? { open: true } : {}),
           tables: [tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting)],
         },
       ]}
