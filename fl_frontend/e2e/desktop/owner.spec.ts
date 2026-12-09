@@ -37,12 +37,9 @@ test("the owner stops what waits, adds an administrator and stops it, and hands 
   const touches = await assertionsSigned(context);
 
   await page.goto("/admin/administrators");
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: /^Angekündigt/ })
-    .click();
 
-  // What the seed left waiting: a handover, which locks a second one, and a holder's own change, the owner's alone to see.
+  // What the seed left waiting, in „Angekündigt“, which opens while a change waits: a handover, which locks a second one,
+  // and a holder's own change, the owner's alone to see.
   const seeded = waitingRow(page, "Übergabe der Leitung", SUCCESSOR);
   await expect(seeded).toBeVisible();
   await expect(waitingRow(page, "Neue E-Mail-Adresse", PEOPLE.administrators.moving)).toBeVisible();

@@ -241,7 +241,7 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 @pytest.mark.db
 async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stored_version_and_its_named_scorers(seeded_url: str):
-    """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
+    """The version is the one an adoption names, and each pupil a goal or a card names is named by their record."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)
 
@@ -255,9 +255,12 @@ async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stor
             {"side": "team1", "spieler_id": str(OLE), "minute": "30", "eigentor": False},
             {"side": "team2", "spieler_id": None, "minute": "77", "eigentor": False},
         ],
+        "cards": [{"side": "team2", "spieler_id": str(MIA), "minute": "40", "colour": "gelb"}],
+        "remarks": None,
         "named": [
             {"spieler_id": str(LINA), "first_name": "Lina", "last_name": "Krause"},
             {"spieler_id": str(OLE), "first_name": "Ole", "last_name": "Brettschneider"},
+            {"spieler_id": str(MIA), "first_name": "Mia", "last_name": "Westphal"},
         ],
     }
 

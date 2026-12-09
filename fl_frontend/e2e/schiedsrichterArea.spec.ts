@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { box, comboOptions, labelOf, save, toast, typeInto, valueOf } from "./support/controls";
+import { box, comboOptions, labelOf, saveBar, toast, typeInto, valueOf } from "./support/controls";
 import { test } from "./support/journey";
 import { RUNNING } from "./support/madeUpLeague";
 import { expectLandedAt, signInWithCode } from "./support/signIn";
@@ -84,7 +84,10 @@ test("a referee answers the coming game, saves the played game's report, and rea
   const cautioned = await pickPupil(page, card);
   await labelOf(card, "radio", "Gelb").click();
 
-  await save(page);
+  // The report's save says the league has it, in place of the editors' „Gespeichert“.
+  const bar = saveBar(page);
+  await bar.getByRole("button", { name: "Speichern" }).click();
+  await expect(bar.getByText("Liegt der Liga vor", { exact: true })).toBeVisible();
 
   // Read back from the server: both rows stand as entered.
   await page.reload();
