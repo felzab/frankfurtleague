@@ -68,12 +68,26 @@ export const swapGruppen = action({
   },
 });
 
+const INCOMING = TeamsReplaceSaisonTeamBody.shape;
+const APPLIED = INCOMING.bewerbung.unwrap().options[0].shape;
+
+/** Hands a club's place to a club of the league, or to a complete application's school, which the write accepts. */
 export const replaceTeam = action({
   lane: "admin",
   name: "replaceTeam",
-  input: TeamsReplaceSaisonTeamBody.extend({ ...SAISON, team_id: TeamsReplaceSaisonTeamParams.shape.team_id }),
-  run: async ({ saison_id, team_id, incoming_team_id }) => {
-    await teamsReplaceSaisonTeam(team_id, saison_id, { incoming_team_id });
+  input: z.object({
+    ...SAISON,
+    team_id: TeamsReplaceSaisonTeamParams.shape.team_id,
+    incoming_team_id: INCOMING.incoming_team_id,
+    bewerbung_id: APPLIED.id.optional(),
+    version: APPLIED.version.optional(),
+    // A new school's code, which only its application's arrival shows a box for.
+    shorthand: APPLIED.shorthand,
+  }),
+  boxes: ["shorthand"],
+  run: async ({ saison_id, team_id, incoming_team_id, bewerbung_id, version, shorthand }) => {
+    const bewerbung = bewerbung_id === undefined || version === undefined ? null : { id: bewerbung_id, version, shorthand: shorthand ?? null };
+    await teamsReplaceSaisonTeam(team_id, saison_id, { incoming_team_id: incoming_team_id ?? null, bewerbung });
     return { ok: true, value: undefined };
   },
 });

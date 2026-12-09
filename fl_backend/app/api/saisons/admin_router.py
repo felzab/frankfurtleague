@@ -10,6 +10,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
 
 from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
+from app.api.bewerbungen.services import build_bewerbungen_sort, find_unconfirmed_kontakte_refusal, schule_name
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -42,6 +43,7 @@ from app.api.saisons.schemas import (
     FLPostSaisonPayload,
     FLSaisonActRefusals,
     FLSaisonAdmin,
+    FLSaisonAdminIncomingBewerbung,
     FLSaisonAdminIncomingTeam,
     FLSaisonAdminResponse,
     FLSaisonAdminTeam,
@@ -80,6 +82,7 @@ from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
+from app.api.teams.crud import pull_held_codes, pull_team_names_and_codes
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -102,6 +105,7 @@ from app.core.crud import (
 from app.core.dependencies import (
     AufstellungenCollection,
     BanListCollection,
+    BewerbungenReadCollection,
     DBClient,
     GermanDay,
     GermanyNow,
@@ -221,6 +225,36 @@ async def get_saisons_admin(
 
 # Mounted after the public router, whose `/frame` and `/landing` it would otherwise take as season ids: routes match in
 # the order they are mounted, and a season id is a plain four-character string no convertor tells apart.
+async def _pull_incoming_bewerbungen(
+    *, saison_id: str, entered: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
+) -> list[FLSaisonAdminIncomingBewerbung]:
+    """The season's applications a replacement may accept, oldest first: complete by the acceptance's own rule, no club the season holds."""
+
+    rows = await pull_whole_from_db(
+        collection=bewerbungen_collection,
+        db_filter={"saison_id": saison_id, "status": "submitted"},
+        sort_by=build_bewerbungen_sort(order="asc"),
+        projection=["version", "team_id", "schule.team_name", "kontakte"],
+    )
+    complete = [
+        row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None and row.get("team_id") not in entered
+    ]
+    (names, codes), held = await concurrently(
+        pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in complete]),
+        pull_held_codes(complete, teams_collection=teams_collection),
+    )
+
+    return [
+        FLSaisonAdminIncomingBewerbung(
+            id=row["_id"],
+            version=row["version"],
+            name=schule_name(bewerbung_raw=row, team_names=names),
+            shorthand=codes.get(row.get("team_id"), held.get(row["_id"])),
+        )
+        for row in complete
+    ]
+
+
 @router.get("/{saison_id}", summary="One Saison for the admin editor")
 async def get_saison_admin(
     saison_id: str,
@@ -231,6 +265,7 @@ async def get_saison_admin(
     teams_collection: TeamsReadCollection,
     spielberichte_collection: SpielberichteReadCollection,
     invitations_collection: InvitationsReadCollection,
+    bewerbungen_collection: BewerbungenReadCollection,
     today: GermanDay,
 ) -> FLSaisonAdminResponse:
     """What the season editor shows in one read: its season, clubs, shapes and matchdays, its acts' states and its links.
@@ -292,6 +327,9 @@ async def get_saison_admin(
     )
 
     entered = {row["team_id"] for row in rows}
+    incoming_bewerbungen = await _pull_incoming_bewerbungen(
+        saison_id=saison_id, entered=entered, bewerbungen_collection=bewerbungen_collection, teams_collection=teams_collection
+    )
     saison = FLSaisonAdmin.model_validate(
         {
             **saison_raw,
@@ -308,6 +346,7 @@ async def get_saison_admin(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
         incoming_teams=[FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered],
+        incoming_bewerbungen=incoming_bewerbungen,
         shapes=list(WORKABLE_SHAPES),
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(

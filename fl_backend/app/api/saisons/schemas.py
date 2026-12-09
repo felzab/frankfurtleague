@@ -262,6 +262,18 @@ class FLSaisonAdminIncomingTeam(BaseReadModel):
     shorthand: str
 
 
+class FLSaisonAdminIncomingBewerbung(BaseReadModel):
+    """A complete application of the season a replacement may accept into the place it hands over."""
+
+    id: CustomObjectId
+    # What the replacement sends back, as its acceptance would.
+    version: int
+    # The school as submitted, or the picked club's own name.
+    name: str
+    # The code of the club it names, or that a new school's name names; null for a new school, which the replacement gives one.
+    shorthand: str | None
+
+
 class FLSaisonsAdminRefusals(BaseReadModel):
     """Why the list's act would be refused if pressed now, by its write's own judgement; null where it takes it."""
 
@@ -347,6 +359,7 @@ class FLSaisonAdminResponse(BaseReadModel):
     saison: FLSaisonAdmin
     teams: list[FLSaisonAdminTeam]
     incoming_teams: list[FLSaisonAdminIncomingTeam]
+    incoming_bewerbungen: list[FLSaisonAdminIncomingBewerbung]
     shapes: list[FLSpielplanShape]
     spielplan: FLSaisonDrawn | None
     refusals: FLSaisonActRefusals

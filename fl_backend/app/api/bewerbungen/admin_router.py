@@ -31,22 +31,17 @@ from app.api.bewerbungen.services import (
     build_duplicates_pipeline,
     build_entry_offer_pipeline,
     claimed_pair_seat,
-    compose_acceptance_seats,
     compose_kontakt_seat_update,
-    compose_new_team,
     compose_resend_update,
-    find_acceptance_code_refusal,
     find_already_answered_refusal,
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
     find_triage_refusal,
-    find_unconfirmed_kontakte_refusal,
     is_duplicate,
     mailed_seats,
     outbox_key,
     owed_link,
     paired_seat,
-    parse_new_team,
     people_with_address,
     pull_schule_name,
     schule_name,
@@ -55,11 +50,17 @@ from app.api.bewerbungen.services import (
 )
 from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.crud import deliveries_of
-from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungZusageData, FLOutboxTeam
+from app.api.outbox.schemas import FLBewerbungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
-from app.api.teams.crud import enter_a_team, pull_team_named, pull_team_names_and_codes, revive_the_club_named
+from app.api.teams.crud import (
+    close_the_accepted_bewerbung,
+    enter_a_team,
+    pull_held_codes,
+    pull_team_names_and_codes,
+    pull_the_bewerbung_to_accept,
+)
 from app.api.teams.services import offered_gruppen
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -141,15 +142,6 @@ async def _entry_of(bewerbung_raw: Mapping[str, Any], *, saison_teams_collection
     return None if row is None else FLBewerbungEntry.model_validate(row)
 
 
-async def _held_codes(rows: list[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
-    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
-
-    schools = [row for row in rows if row.get("team_id") is None and row.get("schule") is not None]
-    held = await concurrently(*(pull_team_named(teams_collection=teams_collection, name=str(row["schule"]["team_name"])) for row in schools))
-
-    return {row["_id"]: str(team["shorthand"]) for row, team in zip(schools, held, strict=True) if team is not None}
-
-
 async def _doubled_teams(*, saison_id: str, bewerbungen_collection: ReadCollection) -> set[Any]:
     """The clubs the season's `Dublette`n collide on."""
 
@@ -192,7 +184,7 @@ async def get_bewerbungen_admin(
     served = [*newest, *(row for row in confirmed if row["_id"] not in shown)]
     (team_names, team_codes), held_codes = await concurrently(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served]),
-        _held_codes(served, teams_collection=teams_collection),
+        pull_held_codes(served, teams_collection=teams_collection),
     )
 
     return FLBewerbungenAdminListResponse(
@@ -227,7 +219,7 @@ async def get_bewerbung(
     offer, (team_names, team_codes), held_codes, entry, teams = await concurrently(
         _entry_offer(saison_id=saison_id, saisons_collection=saisons_collection),
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[team_id]),
-        _held_codes([bewerbung_raw], teams_collection=teams_collection),
+        pull_held_codes([bewerbung_raw], teams_collection=teams_collection),
         _entry_of(bewerbung_raw, saison_teams_collection=saison_teams_collection),
         _doubled_teams(saison_id=saison_id, bewerbungen_collection=bewerbungen_collection),
     )
@@ -277,31 +269,12 @@ async def accept_bewerbung(
     async def accept_and_enter_the_school(session: AsyncClientSession) -> None:
         """One transaction over every write: a club created without its junction row is a school in no season that nothing reports."""
 
-        bewerbung_raw = await pull_one_from_db(collection=bewerbungen_collection, db_filter={"_id": bewerbung_id}, session=session)
-
-        refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
-        schule = bewerbung_raw.get("schule")
-        # In-session, so the block copied into `saison_teams` below carries every person's own date and stamp, a
-        # confirmation landing mid-request among them.
-        refuse(find_unconfirmed_kontakte_refusal(kontakte=bewerbung_raw.get("kontakte")))
-        # A returning school is accepted into its own club, whose code it keeps; a stored school takes it whatever
-        # `team_id` holds.
-        team_id = (
-            bewerbung_raw.get("team_id")
-            if schule is None
-            else await revive_the_club_named(teams_collection=teams_collection, name=str(schule["team_name"]), session=session)
-        )
-        # Ahead of the entry's own faults rather than in their answer: only a drifted client sends the wrong side of it,
-        # and a new school's missing code leaves the entry no club to judge.
-        refuse_faults(find_acceptance_code_refusal(new_school=schule is not None and team_id is None, shorthand=acceptance_data.shorthand))
-
-        saison_id = str(bewerbung_raw["saison_id"])
-        # Parsed before the entry judges the season, as a picked club's standing is: a school whose own details make no
-        # club is not repaired by picking another group.
-        new_team = (
-            parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=acceptance_data.shorthand))
-            if schule is not None and team_id is None
-            else None
+        bewerbung_raw, team_id, new_team = await pull_the_bewerbung_to_accept(
+            bewerbungen_collection=bewerbungen_collection,
+            teams_collection=teams_collection,
+            db_filter={"_id": bewerbung_id},
+            shorthand=acceptance_data.shorthand,
+            session=session,
         )
         row = await enter_a_team(
             teams_collection=teams_collection,
@@ -309,58 +282,23 @@ async def accept_bewerbung(
             saisons_collection=saisons_collection,
             team_id=team_id,
             new_team=new_team,
-            saison_id=saison_id,
+            saison_id=str(bewerbung_raw["saison_id"]),
             gruppe=acceptance_data.gruppe,
             trikot_farbe=acceptance_data.trikot_farbe,
             # The three people arrive with the row rather than in a later write: they are what the application was.
             kontakte=bewerbung_raw["kontakte"],
             session=session,
         )
-        team_id, name, shorthand = row["team_id"], str(row["name"]), str(row["shorthand"])
-
-        await patch_one_in_db(
-            collection=bewerbungen_collection,
-            # By `_id` alone: a decision landing after the read above conflicts with this write, and the
-            # retry's read refuses it, so no status term is reached.
-            db_filter={"_id": bewerbung_id},
-            # `team_id` too, the one join of a new school's accepted application to the club it produced, and the people
-            # leave with the season row's copy, so one copy of each stands.
-            update={
-                "$set": {
-                    "status": "accepted",
-                    "team_id": team_id,
-                    "decision": _decision(today=today, reason=None),
-                    **compose_acceptance_seats(kontakte=bewerbung_raw["kontakte"], confirmations=bewerbung_raw.get("confirmations")),
-                }
-            },
-            session=session,
-            expected_version=acceptance_data.version,
-            return_document=ReturnDocument.BEFORE,
-        )
-        await record_act(collection=bewerbungen_collection, action="bewerbung.accepted", record_id=bewerbung_id, label=name, session=session)
-        await enqueue_mails(
+        await close_the_accepted_bewerbung(
+            bewerbungen_collection=bewerbungen_collection,
             outbox_collection=outbox_collection,
+            bewerbung_raw=bewerbung_raw,
+            row=row,
+            version=acceptance_data.version,
+            note=acceptance_data.note,
+            today=today,
+            germany_now=germany_now,
             session=session,
-            mails=[
-                OwedMail(
-                    key=outbox_key(bewerbung_id, "zusage", seats[0]),
-                    to=email,
-                    data=FLBewerbungZusageData(
-                        kind="bewerbung_zusage",
-                        team=name,
-                        shorthand=shorthand,
-                        saison_id=saison_id,
-                        seats=seats,
-                        gruppe=acceptance_data.gruppe,
-                        trikot_farbe=acceptance_data.trikot_farbe,
-                        note=acceptance_data.note,
-                    ),
-                    # To the season row's seats written above, so the hand-out drops it once its person left the seat.
-                    team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
-                )
-                for email, seats in people_with_address(kontakte=bewerbung_raw.get("kontakte"))
-            ],
-            now=germany_now,
         )
 
     await transact(db, accept_and_enter_the_school)

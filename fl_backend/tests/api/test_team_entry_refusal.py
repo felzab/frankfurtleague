@@ -48,11 +48,11 @@ class TestEnteringASaison:
 
         team = ObjectId("6890a1b2c3d4e5f607230009")
 
-        refusal = find_replacement_pair_refusal(team_id=team, incoming_team_id=team)
+        refusal = find_replacement_pair_refusal(team_id=team, incoming_team_id=team, bewerbung=None)
 
         assert refusal is not None
         assert (refusal.error_code, refusal.faults, refusal.subject) == (Code.REPLACE_ONE_TEAM_ON_BOTH_ENDS, (), None)
-        assert find_replacement_pair_refusal(team_id=team, incoming_team_id=ObjectId("6890a1b2c3d4e5f60723000a")) is None
+        assert find_replacement_pair_refusal(team_id=team, incoming_team_id=ObjectId("6890a1b2c3d4e5f60723000a"), bewerbung=None) is None
 
 
 DATABASE_NAME = worker_database("fl_team_entry_test")

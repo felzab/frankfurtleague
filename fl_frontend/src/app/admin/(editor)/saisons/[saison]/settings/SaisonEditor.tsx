@@ -7,12 +7,15 @@ import { COPY } from "@/core/copy/shared";
 import { dayBefore } from "@/core/dayArithmetic";
 import { formatDate, formatNumber } from "@/core/format";
 import { FLSpielerStufe } from "@/core/generated/client/types";
+import { SHORTHAND_LENGTH } from "@/features/teams/team";
+import { Callout } from "@/kit/Callout";
 import { Checkbox } from "@/kit/Checkbox";
 import { ToggleBoxes } from "@/kit/ChoiceButtons";
 import { ComboBox } from "@/kit/ComboBox";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
+import { FieldGroup } from "@/kit/FieldGroup";
 import { FieldRows } from "@/kit/FieldRows";
 import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
@@ -116,6 +119,15 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   );
 }
 
+/** Where an arrival is a complete application's school, the application's version, and whether its school is new to the league. */
+export type Incoming = { id: string; name: string; bewerbung: { version: number; newSchool: boolean } | null };
+
+/** What the replacement sends for its arrival: a club by its id, or an application, a new school's with the code typed for it. */
+const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
+  bewerbung === null
+    ? { incoming_team_id: id }
+    : { bewerbung_id: id, version: bewerbung.version, ...(bewerbung.newSchool ? { shorthand } : {}) };
+
 function Replacement({
   saison,
   teams,
@@ -124,10 +136,11 @@ function Replacement({
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
-  incoming: readonly { id: string; name: string }[];
+  incoming: readonly Incoming[];
 } & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
+  const [shorthand, setShorthand] = useState("");
   const leaving = teams.find((team) => team.id === out);
   const arriving = incoming.find((team) => team.id === into);
   const consequence =
@@ -136,15 +149,21 @@ function Replacement({
       : WORDS.replaceConsequence({ record: arriving.name }, { record: leaving.name }, leaving.gruppe);
   return (
     <SectionAct
-      inputs={[out, into]}
+      inputs={[out, into, shorthand]}
       acts={[
         {
           act: { verb: "replace", object: TEAM },
           locked: begun || (consequence === undefined ? ADMIN_COPY.bothTeamsLocked : undefined),
           // Asked only once both clubs are chosen, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
-          run: async () =>
-            out === null || into === null ? { ok: false } : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into }),
+          run: async () => {
+            if (out === null || arriving === undefined) return { ok: false };
+            const answer = await replaceTeam({ saison_id: saison, team_id: out, ...arrivalOf(arriving, shorthand) });
+            // The code's box stands outside the question, so its question names the taken code, as the bulk card's chip does.
+            return !answer.ok && answer.kinds?.shorthand === "duplicate_key"
+              ? { ...answer, reason: ADMIN_COPY.bewerbung.shorthandTaken }
+              : answer;
+          },
         },
       ]}>
       <ComboBox
@@ -157,13 +176,33 @@ function Replacement({
       />
       <ComboBox
         label={WORDS.incoming}
-        options={incoming.map((team) => ({ id: team.id, label: { record: team.name } }))}
+        options={incoming.map((team) => ({
+          id: team.id,
+          label: team.bewerbung === null ? { record: team.name } : COPY.shared.line([{ record: team.name }, COPY.shared.bewerbung]),
+        }))}
         plural={COPY.page.teams}
         isLocked={begun}
         value={into}
         onChange={setInto}
         consequence={consequence}
       />
+      {arriving?.bewerbung?.newSchool === true && (
+        <FieldGroup name={ADMIN_COPY.newSchool}>
+          <TextField
+            label={COPY.team.shorthand}
+            holds={5}
+            kind="text"
+            isLocked={begun}
+            description={COPY.team.shorthandDescription(SHORTHAND_LENGTH)}
+            value={shorthand}
+            onChange={setShorthand}
+          />
+          <Callout
+            tone="info"
+            text={ADMIN_COPY.addressPublicOnZusage}
+          />
+        </FieldGroup>
+      )}
     </SectionAct>
   );
 }
@@ -192,7 +231,7 @@ export function SaisonEditor({
   /** Every shape the draw admits, which the qualifiers are offered from. */
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
-  incoming: readonly { id: string; name: string }[];
+  incoming: readonly Incoming[];
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
