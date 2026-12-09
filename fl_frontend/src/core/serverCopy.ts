@@ -756,7 +756,11 @@ export const SERVER_COPY = catalogue({
       austritt_departed: { name: "Austritt des eigenen Teams" },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
-      kader_admitted: { name: ADMIN_COPY.actionLog.action["registrierung.admitted"] },
+      kader_admitted: {
+        name: ADMIN_COPY.actionLog.action["registrierung.admitted"],
+        // An administrator's return of a pupil sends it too, which its name alone does not say.
+        occasion: `${ADMIN_COPY.actionLog.action["registrierung.admitted"]} oder ${ADMIN_COPY.actionLog.action["spieler.reactivated"]}`,
+      },
       kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
