@@ -216,6 +216,55 @@ describe("the notice of a match that will not be played", () => {
   });
 });
 
+/* Read backwards, both clubs are told the league counts the match for the school it declared it lost for, and a result
+   shown without its shoot-out reads as a draw. */
+describe("the notice of a match the league declared lost", () => {
+  it("names the side the match counts for, and the result before it and after", () => {
+    const spiel = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
+    const mail = mailFor(
+      "spiel_awarded",
+      {
+        kind: "spiel_awarded",
+        spiel_nr: 35,
+        spiel,
+        lost_by: "team2",
+        before: { tore: { team1: 1, team2: 1 }, elfmeterschiessen: { team1: 4, team2: 6 } },
+        after: { tore: { team1: 3, team2: 0 }, elfmeterschiessen: null },
+      },
+      { token: null, secret: null, origin: ORIGIN, to: TO },
+    );
+    const block = mail.block;
+    const facts = block !== undefined && "facts" in block ? block.facts : [];
+
+    expect(mail.subjectLine).toBe(WORDS.awardedSubject(35, spiel.team1));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.awarded(paarung(spiel), spiel.team1)]]);
+    expect(facts.slice(-2)).toStrictEqual([
+      { label: COPY.shared.facts.before, value: COPY.spielplan.score({ team1: 1, team2: 1 }, { team1: 4, team2: 6 }) },
+      { label: COPY.shared.facts.after, value: COPY.spielplan.score({ team1: 3, team2: 0 }, null) },
+    ]);
+    expect(mail.button).toBeUndefined();
+  });
+});
+
+/* Without the match that caused it, a club whose result vanished cannot tell a correction from a fault, and without the
+   result it cannot tell which match is meant. */
+describe("the notice of a deleted result", () => {
+  it("names the deleted result and the match whose change deleted it", () => {
+    const spiel = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-27", time: "14:30:00" };
+    const mail = mailFor(
+      "spiel_ergebnis_voided",
+      { kind: "spiel_ergebnis_voided", spiel_nr: 62, spiel, voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null }, caused_by: 35 },
+      { token: null, secret: null, origin: ORIGIN, to: TO },
+    );
+    const block = mail.block;
+    const facts = block !== undefined && "facts" in block ? block.facts : [];
+
+    expect(mail.subjectLine).toBe(WORDS.voidedSubject(62));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35), WORDS.enteredAgain]]);
+    expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.facts.before, value: COPY.spielplan.score({ team1: 2, team2: 1 }, null) });
+  });
+});
+
 /* A party told of a call-off and then that the match takes place is promised no request, which would be false on the
    match's own day, when nobody is asked. */
 describe("the notice of a lifted call-off", () => {

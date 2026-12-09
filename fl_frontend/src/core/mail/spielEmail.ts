@@ -9,10 +9,14 @@ import type { Copy } from "../copy";
 import type {
   FLAufstellungReminderData,
   FLAustrittNoticeData,
+  FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
+  FLSpielErgebnisVoidedData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
+  FLSpielMailEntry,
+  FLSpielMailErgebnis,
   FLSpielMovedData,
   FLSpielNoticeData,
   FLSpielReinstatedData,
@@ -277,6 +281,50 @@ export function buildAufstellungReminderEmail(
     afterBlock: [[words.dueUntil(formatInstant(dueAt))]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };
+}
+
+/** A result's row value, its shoot-out's goals added as a match's row shows it, or in words where the match held none. */
+const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
+  ergebnis === null ? COPY.spielplan.noErgebnis : COPY.spielplan.score(ergebnis.tore, ergebnis.elfmeterschiessen);
+
+/** The match's number and its moment, the rows naming a match a result mail is about. */
+const resultFacts = (spielNr: number, spiel: FLSpielMailEntry): Fact[] => [
+  { label: FACT.nummer, value: String(spielNr) },
+  { label: FACT.date, value: SERVER_COPY.mail.austrittNotice.when(dayOf(spiel.date), timeOf(spiel.time)) },
+];
+
+/**
+ * The word to both clubs of a played match that the league declared it lost for one side: the club it counts for, and
+ * the result before and after. No button, as every notice.
+ */
+export function buildSpielAwardedEmail(
+  { spiel_nr: spielNr, spiel, lost_by: lostBy, before, after }: FLSpielAwardedData,
+  { origin }: MailOrigin,
+): Mail {
+  const winner = lostBy === "team1" ? spiel.team2 : spiel.team1;
+
+  return noticeEmail(WORDS.awardedSubject(spielNr, winner), origin, [WORDS.awarded(paarung(spiel), winner)], {
+    title: paarung(spiel),
+    facts: [
+      ...resultFacts(spielNr, spiel),
+      { label: COPY.shared.facts.before, value: ergebnisOf(before) },
+      { label: COPY.shared.facts.after, value: ergebnisOf(after) },
+    ],
+  });
+}
+
+/**
+ * The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it.
+ * No button, as every notice.
+ */
+export function buildSpielErgebnisVoidedEmail(
+  { spiel_nr: spielNr, spiel, voided, caused_by: causedBy }: FLSpielErgebnisVoidedData,
+  { origin }: MailOrigin,
+): Mail {
+  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy), WORDS.enteredAgain], {
+    title: paarung(spiel),
+    facts: [...resultFacts(spielNr, spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
+  });
 }
 
 /**
