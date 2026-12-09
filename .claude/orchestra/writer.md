@@ -112,9 +112,14 @@ question's options as pictures, holds you to these rules.
 
 ## The contract
 
-Where your change moves `fl_backend/openapi.json`, run `pnpm run contract` in `fl_frontend`. It
-writes the document and the generated client under `fl_frontend/src/core/generated/`, and both are
-committed with the change.
+Where your change moves `fl_backend/openapi.json`, run `pnpm run contract` in `fl_frontend` before
+your checks. It writes the document and the generated client under
+`fl_frontend/src/core/generated/`. Commit both only where your brief's `Owns:` names them; otherwise
+restore both from your worktree's root with
+`git restore fl_backend/openapi.json fl_frontend/src/core/generated/` before your commit, since the
+landing regenerates and commits them. This takes the place of the writer definition's own rule to
+commit them with the change. Your committed tip then type-checks only after `pnpm run contract`, so
+run it again before any check you make after that commit.
 
 ## Traps
 
