@@ -86,8 +86,8 @@ export function SaisonButton({ placement }: { placement: "rail" | "band" }) {
             label: COPY.shared.saisonName(id),
             href,
             isCurrent: id === saison.active,
-            // The browser's Back skips a season switch, returning to the page before the season's pages.
-            replace: true,
+            // Back skips a switch between a page's seasons, yet returns to a page naming no season, which the switch leaves.
+            replace: typeof params.saison === "string",
           })),
         ]}
         trigger={
