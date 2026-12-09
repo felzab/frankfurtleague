@@ -257,9 +257,9 @@ async def close_the_accepted_bewerbung(
 
 
 async def find_open_bewerbung_refusal(
-    *, bewerbungen_collection: ReadCollection, saison_id: str, team_id: Any, name: str, session: AsyncClientSession
+    *, bewerbungen_collection: ReadCollection, saison_id: str, team_id: Any, name: str, path: FieldPath, session: AsyncClientSession
 ) -> FieldFault | None:
-    """`team_entry_bewerbung_open` on the picked club: an open application of the season names it, or names a new school as it is named."""
+    """`team_entry_bewerbung_open` on `path`, the picked club's: an open application of the season names it, or a new school as it is named."""
 
     # Through the season's queue index, which carries no collation, so the names are compared on the ids it finds alone.
     open_rows = await pull_whole_from_db(
@@ -276,7 +276,7 @@ async def find_open_bewerbung_refusal(
     if not named:
         return None
 
-    return FieldFault(path=("team_id",), code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=path, code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
 
 
 async def find_taken_name_refusal(
