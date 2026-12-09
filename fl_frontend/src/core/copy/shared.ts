@@ -551,7 +551,7 @@ export const COPY = catalogue({
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     bySonderereignis: "Folgt aus dem Sonderereignis",
-    /** The chip of a knockout match whose pairing is not yet confirmed. */
+    /** The chip of a match whose date its clubs, asked about it, have not both confirmed. */
     provisional: "Vorläufig",
     /** A row's result: the goals, and after a shoot-out each side's goals and shoot-out goals added, marked „n. E.“. */
     score: (tore: Pair, elfmeterschiessen: Pair | null) =>
