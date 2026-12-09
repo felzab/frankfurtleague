@@ -33,6 +33,7 @@ import {
   formatDateLong,
   formatDateWithWeekday,
   formatErgebnis,
+  formatInstantShort,
   formatList,
   formatNumber,
   formatOrdinal,
@@ -164,6 +165,8 @@ export const COPY = catalogue({
     logo: "Logo",
     photoOf: (name: Words) => `${PHOTO} von ${textOf(name)}`,
     logoOf: (name: Words) => `Logo von ${textOf(name)}`,
+    /** A chosen file the browser cannot decode as a picture, on the picture box's status line. */
+    unreadablePicture: "Diese Datei ist kein lesbares Bild.",
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
     },
@@ -540,6 +543,8 @@ export const COPY = catalogue({
       time: "Uhrzeit",
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
+      /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
+      nummer: "Spielnummer",
     },
 
     ergebnis: "Ergebnis",
@@ -599,6 +604,15 @@ export const COPY = catalogue({
     /** By the bound the backend publishes, never a typed figure. */
     nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
+    /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
+    changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,
+    /** A save's note in the place of „Gespeichert“, naming what the saved line-up is short of, which refuses nothing. */
+    savedShort: (shortfalls: readonly [Copy, ...Copy[]]) => `${SAVED}, ${formatList(shortfalls)}`,
+    shortfall: {
+      startelf: "ohne Startelf",
+      /** Fewer named than a side fields. */
+      picked: (count: number) => `nur ${formatNumber(count)} aufgestellt`,
+    },
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,
     overdue: "Überfällig",

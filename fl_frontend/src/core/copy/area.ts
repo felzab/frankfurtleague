@@ -45,6 +45,10 @@ export const AREA_COPY = catalogue({
       card: "Karte",
       colour: { gelb: "Gelb", gelb_rot: "Gelb-Rot", rot: "Rot" } satisfies Record<FLCardColour, string>,
       remarks: "Bemerkungen",
+      /** A goal's or a card's side as its column head: the player's own club, an own goal's too. */
+      spielerTeam: "Team des Spielers",
+      /** The save's note in the place of „Gespeichert“. */
+      withLeague: "Liegt der Liga vor",
       /** A goal's or a card's row, counting the rows from 1. */
       numbered: (noun: Copy, number: number) => `${noun} ${formatNumber(number)}`,
       /** The status card of a match called off or struck out, which takes no report. */

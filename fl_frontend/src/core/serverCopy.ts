@@ -52,6 +52,7 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
+const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
 
@@ -715,7 +716,9 @@ export const SERVER_COPY = catalogue({
     declined: "Änderung abgelehnt",
   },
   accountErasure: {
-    question: "Alles oben wird endgültig gelöscht.",
+    question: `${ERASED_FOR_GOOD}.`,
+    /** The same where the account holds a squad place, which the erasure ends at once, mid-season too. */
+    questionInKader: `${ERASED_FOR_GOOD}, und dein Platz im Kader endet sofort.`,
   },
 
   /**
