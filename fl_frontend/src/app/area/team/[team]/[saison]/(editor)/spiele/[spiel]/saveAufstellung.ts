@@ -6,10 +6,13 @@ import { action } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { aufstellungenPutAufstellungSelf } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungSelfBody, AufstellungenPutAufstellungSelfParams } from "@/core/generated/zod/inputs";
+import { STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { entriesOf, refusedRows } from "@/features/aufstellungen/payload";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 
 import type { LaneAnswer } from "@/core/action";
+import type { Copy } from "@/core/copy";
+import type { FLAufstellungEntry } from "@/core/generated/client/types";
 
 // A pupil's id: the editor names pupils alone, and the stored entries naming nobody go back as stored.
 const ids = AufstellungenPutAufstellungSelfBody.shape.spieler.element.shape.spieler_id.options[0];
@@ -42,6 +45,19 @@ export const saveAufstellung = action({
       if (rows === undefined) throw error;
       return rows;
     }
-    return { ok: true, value: written.version };
+    const short = shortfallsOf(spieler);
+    return short === null
+      ? { ok: true, value: written.version }
+      : { ok: true, value: written.version, note: COPY.aufstellung.savedShort(short) };
   },
 });
+
+/** A short line-up is saved all the same, so the save's note is where the contact learns it before the match day. */
+function shortfallsOf(spieler: readonly FLAufstellungEntry[]): [Copy, ...Copy[]] | null {
+  const words = COPY.aufstellung.shortfall;
+  const [first, ...rest] = [
+    ...(spieler.length < STARTERS_MAX ? [words.picked(spieler.length)] : []),
+    ...(spieler.some((entry) => entry.starts) ? [] : [words.startelf]),
+  ];
+  return first === undefined ? null : [first, ...rest];
+}
