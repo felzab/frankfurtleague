@@ -83,7 +83,7 @@ export function quelleWords(quelle: FLSpielQuelle | null): { short: Copy; long: 
 function sideOf(team: FLSpielTeamFieldJoined | null, quelle: FLSpielQuelle | null): SpielSide {
   if (team !== null) {
     const known = { name: { record: team.name }, plaque: { record: team.shorthand }, logo: team.logo_id };
-    return team.exited === null ? known : { ...known, chip: austrittChip(team.exited.austritt_type) };
+    return team.exited === null ? known : { ...known, chip: austrittChip(team.exited) };
   }
   const words = quelleWords(quelle);
   return words === null

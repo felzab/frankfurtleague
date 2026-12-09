@@ -12403,25 +12403,6 @@
         ],
         "type": "string"
       },
-      "FLSpielSideExited": {
-        "description": "How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.",
-        "properties": {
-          "austritt_type": {
-            "$ref": "#/components/schemas/FLAustrittType"
-          },
-          "exited_since": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Exited Since",
-            "type": "string"
-          }
-        },
-        "required": [
-          "austritt_type",
-          "exited_since"
-        ],
-        "title": "FLSpielSideExited",
-        "type": "object"
-      },
       "FLSpielSideStanding": {
         "description": "Where one side of a group match stands in the Tabelle: its group, and its `platz`, null while it holds none.",
         "properties": {
@@ -12485,7 +12466,7 @@
           "exited": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielSideExited"
+                "$ref": "#/components/schemas/FLAustrittType"
               },
               {
                 "type": "null"
@@ -24527,7 +24508,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people and each of them owed the „Zusage“.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and\neach of them owed the „Zusage“. A club an open application of the season names arrives only by that application,\nand is refused on its own.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

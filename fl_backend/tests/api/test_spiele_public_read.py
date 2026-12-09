@@ -23,8 +23,8 @@ MIETPREIS_KEY = "mietpreis"
 PAYMENT_KEY = "payment"
 MONEY_KEYS = frozenset({MIETPREIS_KEY, PAYMENT_KEY})
 
-# What the backend keeps off a served fixture side, the stored exit's free text naming a school and its day, spelled as a
-# document spells them, since a model's field name need not match: the day is served as `exited_since` alone.
+# What the backend keeps off a served fixture side, the free text naming a school and the day it took effect, spelled as a
+# document spells them, since a model's field name need not match.
 AUSTRITT_DETAIL_KEYS = frozenset({"reason", "date"})
 
 # Searched per side rather than over the whole body: a fixture's own `date` shares its name with a
@@ -85,7 +85,7 @@ def joined_document() -> dict[str, Any]:
             "gruppe": "A",
             "logo_id": None,
             "austritt": dict(AUSTRITT),
-            "exited": {"austritt_type": AUSTRITT["type"], "exited_since": AUSTRITT["date"]},
+            "exited": AUSTRITT["type"],
         },
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,

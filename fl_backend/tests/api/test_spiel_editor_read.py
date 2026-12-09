@@ -11,7 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
-from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter, FLSpielSideExited
+from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
@@ -168,7 +168,7 @@ async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set
     ("date", "exited"),
     [
         pytest.param("2026-04-30", None, id="the day before the exit, which the club played"),
-        pytest.param("2026-05-01", FLSpielSideExited(austritt_type="rueckzug", exited_since="2026-05-01"), id="the exit's own day"),
+        pytest.param("2026-05-01", "rueckzug", id="the exit's own day"),
     ],
 )
 async def test_a_departed_side_is_marked_from_the_fixtures_own_day_on(mongo_replica_set_url: str, date: str, exited: Any):

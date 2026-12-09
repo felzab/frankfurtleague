@@ -244,7 +244,6 @@ export const ADMIN_COPY = catalogue({
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
-    notAsked: COPY.spielplan.notAsked,
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */

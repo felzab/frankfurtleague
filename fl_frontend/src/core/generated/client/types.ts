@@ -2336,19 +2336,10 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.
- */
-export interface FLSpielSideExited {
-  austritt_type: FLAustrittType;
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  exited_since: string;
-}
-
-/**
  * One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.
  */
 export interface FLSpielTeamFieldJoined {
-  exited: FLSpielSideExited | null;
+  exited: FLAustrittType | null;
   gruppe: FLGruppenNames;
   logo_id: string | null;
   /** @minLength 1 */
