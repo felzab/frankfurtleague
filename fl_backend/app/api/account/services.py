@@ -13,7 +13,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name
+from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name, seats_confirmed_of
 from app.api.grants.crud import read_holders_in_effect
 from app.api.identity.schemas import FLEinwilligungWithdrawalReport, FLSubjectSeat
 from app.api.identity.services import holds_a_seat, is_own_registrierung, own_seats
@@ -759,6 +759,8 @@ def compose_bewerbung_seats_self(rows: Sequence[Mapping[str, Any]], identifier: 
             {
                 "bewerbung_id": row["_id"],
                 "saison_id": row["saison_id"],
+                # A pending application's stamps are its seats' own, so no kept confirmation is read.
+                "seats_confirmed": seats_confirmed_of(kontakte=row["kontakte"], confirmations=None),
                 "seats": seats,
                 "persons": _seat_persons(row, seats),
                 **_seat_choices_held(held),

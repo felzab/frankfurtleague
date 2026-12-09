@@ -6,6 +6,7 @@ import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
 import { personName } from "@/features/spieler/spielerName";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AccountPage } from "@/kit/AccountPage";
 import { EmptyBox } from "@/kit/EmptyState";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -139,7 +140,10 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     title: COPY.page.bewerbung(bewerbung.saison_id),
     description: WORDS.description.bewerbung,
     // No school: the read serves none, as a new school's name would be the form's sender's text.
-    facts: seatFacts(bewerbung.persons, null, bewerbung.seats),
+    facts: [
+      ...seatFacts(bewerbung.persons, null, bewerbung.seats),
+      { label: COPY.shared.state.confirmed, value: COPY.shared.ofTotal(bewerbung.seats_confirmed, KONTAKT_SEATS.length) },
+    ],
     ...saved({ kind: "bewerbung", bewerbung_id: bewerbung.bewerbung_id }, bewerbung.evidence_state, SEAT_TEXT_VERSIONS),
     scope: bewerbung.scope,
     media: bewerbung.media,
