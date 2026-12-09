@@ -31,6 +31,7 @@ vi.setSystemTime(new Date("2026-11-10T12:00:00+01:00"));
 
 const ANSWERED = /^\/spielbestaetigungen\/[0-9a-f]{24}\/answer\/team$/u;
 const backend = serveBackend(({ method, path }) => {
+  if (method === "GET" && path === "/saisons/frame") return { active_saison_id: "2027", saisons: [{ id: "2027", status: "active" }] };
   if (method === "GET" && path === `/teams/${TEAM}/saisons/2027/overview`) return stored.read;
   return method === "POST" && ANSWERED.test(path) ? new Response(null, { status: 204 }) : undefined;
 });
@@ -67,7 +68,9 @@ async function rowsOf(
     seats: [],
     ...held,
   } satisfies FLTeamOverviewResponse;
-  const page = TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<typeof TeamOverviewPage>[0]) as {
+  const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
+    typeof TeamOverviewPage
+  >[0])) as {
     props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: ReadonlyArray<CardActRowProps & { id: string }> }> }> } };
   };
   const { cards } = await page.props.list.content;

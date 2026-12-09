@@ -5,13 +5,15 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { isPastPublicSaison } from "@/features/saisons/resolvers";
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
@@ -50,7 +52,9 @@ const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.t
 const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) return pageMetadata(ROUTES.teamOverview, address(segments));
+  return teamMetadata(params, address, overviewOf, () => pageMetadata(ROUTES.teamOverview, address(segments)));
 }
 
 const spielortOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
@@ -180,7 +184,23 @@ async function readOverview(params: Props["params"]) {
   };
 }
 
-export default function TeamOverviewPage({ params }: Props) {
+/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why. */
+export default async function TeamOverviewPage({ params }: Props) {
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) {
+    await requireSubjectSession(address(segments));
+    return (
+      <StatusPage
+        scope="area"
+        title={{ route: "teamOverview" }}
+        card={{
+          tone: "info",
+          title: SERVER_COPY.refusalLine.saison_past,
+          next: { label: COPY.shared.end.toOverview, href: ROUTES.area.path() },
+        }}
+      />
+    );
+  }
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}

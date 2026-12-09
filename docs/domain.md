@@ -131,7 +131,9 @@ removed outright, with no row here brought up to date.
   incumbent still has fixtures neither played nor cancelled (`activate_saison_unfinished`).
 - **`past`** — the end, and there is no way out of it. A finished season's points, its groups and
   the table derived from them are the record of what happened, and activating it again would reopen
-  all three (`saison_past`). A season closed by mistake is repaired at the database.
+  all three (`saison_past`). A season closed by mistake is repaired at the database. Its clubs'
+  seats admit nobody to the team's area, since the seats exist to reach a club while its season runs
+  ([the privacy record](datenschutz.md#3-the-processing-activities)).
 
 **Until its activation a season is public as its stages alone**: its application window, the end of
 its registration and its start. The draw may change until then.
