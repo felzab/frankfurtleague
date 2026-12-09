@@ -103,7 +103,6 @@ export function SpielEditor({
   chip?: ChipProps;
   preview: Copy;
   record: EditorRecord<SpielValues>;
-  /** The match's `spiel_nr`. */
   nummer: number;
   phase: FLSaisonPhase;
   elfmeterschiessenInGruppenphase: boolean;
@@ -312,7 +311,6 @@ export function SpielEditor({
           title: WORDS.ansetzung,
           fields: (
             <>
-              {/* The number a bracket side and a refusal name the match by. */}
               <Facts facts={[{ label: COPY.spielplan.fact.nummer, value: { record: formatNumber(nummer) }, figures: true }]} />
               {/* A day and its time are one value, sharing their row at every width. */}
               <FieldPair>
@@ -473,8 +471,6 @@ export function SpielEditor({
             <TextField
               label={COPY.shared.note}
               labelHidden
-              // The note is public by decision, so it names no pupil.
-              description={COPY.shared.noNames}
               name="note"
               kind="paragraph"
               value={draft.note}
