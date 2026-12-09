@@ -187,16 +187,27 @@ class FLSpielTeamField(FLSpielTeamFieldPayload):
     """One side of a fixture as stored: the team and its goals, its name joined at read."""
 
 
+class FLSpielSideExited(BaseModel):
+    """How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason."""
+
+    austritt_type: FLAustrittType
+    exited_since: CustomDateString
+
+
 # Narrower than the season row: every public surface listing a fixture carries this side, and only a club's own page
 # renders the free text a withdrawal names.
 class FLSpielTeamFieldJoined(FLSpielTeamField):
-    """One side as a read serves it: its club's name and shorthand in the season, and its logo."""
+    """One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit."""
 
     # The season's own row, never the club's record: a past season keeps the name a club played it under.
     name: str = Field(min_length=1)
     shorthand: CustomShorthand
+    gruppe: FLGruppenNames
     # The club's own, whatever the season; null where none stands.
     logo_id: CustomObjectId | None
+    # Judged against the fixture's own day, never today's, since a cached read is cleared by writes alone; null on a
+    # fixture dated before the exit, which the club played.
+    exited: FLSpielSideExited | None
 
 
 class FLSpielTeamFieldJoinedInternal(FLSpielTeamFieldJoined):

@@ -23,8 +23,8 @@ MIETPREIS_KEY = "mietpreis"
 PAYMENT_KEY = "payment"
 MONEY_KEYS = frozenset({MIETPREIS_KEY, PAYMENT_KEY})
 
-# What the backend keeps off a served fixture side, the free text naming a school and the day it took effect, spelled as a
-# document spells them, since a model's field name need not match.
+# What the backend keeps off a served fixture side, the stored exit's free text naming a school and its day, spelled as a
+# document spells them, since a model's field name need not match: the day is served as `exited_since` alone.
 AUSTRITT_DETAIL_KEYS = frozenset({"reason", "date"})
 
 # Searched per side rather than over the whole body: a fixture's own `date` shares its name with a
@@ -77,8 +77,16 @@ def joined_document() -> dict[str, Any]:
 
     return {
         **document,
-        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "logo_id": None, "austritt": None},
-        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "logo_id": None, "austritt": dict(AUSTRITT)},
+        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "gruppe": "A", "logo_id": None, "austritt": None, "exited": None},
+        "team2": {
+            **document["team2"],
+            "name": "Beta",
+            "shorthand": "BEX",
+            "gruppe": "A",
+            "logo_id": None,
+            "austritt": dict(AUSTRITT),
+            "exited": {"austritt_type": AUSTRITT["type"], "exited_since": AUSTRITT["date"]},
+        },
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,
         "for_third_place": False,
@@ -164,7 +172,7 @@ class TestTheJoinedSideShapes:
     def test_the_served_side_declares_exactly_these_fields(self):
         """Pinned whole, since the internal shape inherits it and a subset relation against that survives a field added here."""
 
-        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "logo_id", "tore"}
+        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "gruppe", "logo_id", "exited", "tore"}
 
 
 # A withheld name reads `name` null, which the frontend words as „anonym“, and a published name keeps its surname's
@@ -199,6 +207,68 @@ class TestTheScheduleServesTheSchiedsrichterByEinwilligung:
 
         # The whole block, so the record id and the fee are refused as well as the name.
         assert [spiel["schiedsrichter"] for spiel in answer["spieltage"][0]["spiele"]] == [served]
+
+
+# Two groups of an odd and an even size, each club by its group.
+GRUPPEN = {"Ahorn": "A", "Birke": "A", "Eiche": "A", "Linde": "B", "Ulme": "B"}
+CLUB_IDS = {name: ObjectId(f"6890a1b2c3d4e5f6072401{index:02d}") for index, name in enumerate(GRUPPEN)}
+
+
+def club_side(name: str) -> dict[str, Any]:
+    """A side as the join hands it to the Spielplan, its group the club's season row's."""
+
+    return {
+        "team_id": CLUB_IDS[name],
+        "tore": None,
+        "name": name,
+        "shorthand": name[:3].upper(),
+        "gruppe": GRUPPEN[name],
+        "logo_id": None,
+        "austritt": None,
+        "exited": None,
+    }
+
+
+def a_pairing(spiel_nr: int, spieltag_id: ObjectId, home: str, away: str, saison_phase: str = "gruppenphase") -> dict[str, Any]:
+    document = joined_document()
+
+    return {
+        **document,
+        "_id": ObjectId(),
+        "spiel_nr": spiel_nr,
+        "spieltag_id": spieltag_id,
+        "saison_phase": saison_phase,
+        "team1": club_side(home),
+        "team2": club_side(away),
+        "ergebnis": None,
+    }
+
+
+class TestEachGroupMatchdayNamesItsByes:
+    def test_a_club_of_a_group_on_none_of_the_matchdays_spiele_sits_it_out(self):
+        """Derived on read: a group of three leaves one club out of every matchday, and a group with no match that day all of it."""
+
+        first, second, knockout = ObjectId(), ObjectId(), ObjectId()
+        spieltage = [
+            spieltag_document(first, SAISON_ID, 1),
+            spieltag_document(second, SAISON_ID, 2),
+            spieltag_document(knockout, SAISON_ID, 1, saison_phase="viertelfinale"),
+        ]
+        spiele = [
+            a_pairing(1, first, "Ahorn", "Birke"),
+            a_pairing(2, first, "Linde", "Ulme"),
+            a_pairing(3, second, "Birke", "Eiche"),
+            a_pairing(4, knockout, "Ahorn", "Linde", saison_phase="viertelfinale"),
+        ]
+
+        served = build_spielplan(spieltage, spiele)
+
+        assert [[(bye.name, bye.gruppe) for bye in spieltag.byes] for spieltag in served] == [
+            [("Eiche", "A")],
+            [("Ahorn", "A"), ("Linde", "B"), ("Ulme", "B")],
+            # A knockout round fields whom the bracket names, so nobody sits it out.
+            [],
+        ]
 
 
 class TestTheSpielShapes:
