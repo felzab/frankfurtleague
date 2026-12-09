@@ -154,7 +154,7 @@ export const SERVER_COPY = catalogue({
   refusalLine: {
     saison_past: "Diese Saison ist abgeschlossen.",
     spiel_outside_spieltag: "Dieses Datum liegt außerhalb des Spieltags.",
-    state_nichtantreten_without_two_sides: "Beide Teams stehen noch nicht fest.",
+    state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**

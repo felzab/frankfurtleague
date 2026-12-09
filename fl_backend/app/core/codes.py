@@ -235,7 +235,7 @@ class Code(StrEnum):
     # code for both writes, which read one rule against one squad.
     SPIELER_NOT_IN_KADER = auto()
     STATE_ERGEBNIS_ON_A_NON_EVENT = auto()
-    STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES = auto()
+    STATE_FORFEIT_WITHOUT_TWO_SIDES = auto()
     # Every pick of two clubs that is no swap, one club twice or a pair the season decides is none: the person's pick is
     # what is refused, so a 422.
     SWAP_NOT_A_SWAP = auto()
@@ -309,7 +309,7 @@ type FieldCode = Literal[
     Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED,
     Code.SPIELER_NOT_IN_KADER,
     Code.ELIGIBILITY_DISQUALIFIED,
-    Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES,
+    Code.STATE_FORFEIT_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
     Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
