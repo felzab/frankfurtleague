@@ -532,6 +532,28 @@ class TestWhoMayArrive:
         assert row is not None
         assert spiele[1]["team1"] == side(WITHDRAWN)
 
+    @pytest.mark.parametrize(
+        "names_it",
+        [
+            pytest.param({"team_id": INCOMING}, id="by the club"),
+            pytest.param({"schule": new_schule_document(TEAM_NAMES[INCOMING][0].upper())}, id="by its name, capitals aside"),
+        ],
+    )
+    async def test_a_team_an_open_bewerbung_names_is_refused(self, mongo_replica_set_url: str, names_it: dict[str, Any]):
+        """Its application is the way in: entered on its own, its people confirm twice and the application lapses with a deletion mail."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].insert_one(
+                bewerbung_document(
+                    ObjectId(), SAISON_ID, "submitted", kontakte=copy.deepcopy(COMPLETE_KONTAKTE), submitted_at="2026-02-01", **names_it
+                )
+            )
+            code, row, spiele = await _refused(database)
+
+        assert code == Code.TEAM_ENTRY_BEWERBUNG_OPEN
+        assert row is not None
+        assert spiele[1]["team1"] == side(WITHDRAWN)
+
     async def test_a_team_that_left_the_league_is_refused(self, mongo_replica_set_url: str):
         """The entry gate's own code, because a replacement is one more way of bringing a club into a season."""
 

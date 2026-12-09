@@ -438,6 +438,7 @@ async def post_team_entry(
                 saison_id=saison_id,
                 team_id=entry_data.team_id,
                 name=str(team_raw["name"]),
+                path=("team_id",),
                 session=session,
             )
         )
@@ -875,7 +876,8 @@ async def replace_saison_team(
     confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
     what the change of club means for it. A complete application of the season taking the place is accepted as its
     acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
-    each of them owed the „Zusage“.
+    each of them owed the „Zusage“. A club an open application of the season names arrives only by that application,
+    and is refused on its own.
     """
 
     bewerbung = replacement_data.bewerbung
@@ -937,6 +939,18 @@ async def replace_saison_team(
                 incoming_already_entered=bool(incoming_rows),
             )
         )
+        # A club an open application names comes in by that application, which seats its people, as at the hand entry.
+        if bewerbung is None:
+            refuse_faults(
+                await find_open_bewerbung_refusal(
+                    bewerbungen_collection=bewerbungen_collection,
+                    saison_id=saison_id,
+                    team_id=incoming_team_id,
+                    name=str(incoming_raw["name"]),
+                    path=("incoming_team_id",),
+                    session=session,
+                )
+            )
         if new_team is not None:
             refuse_faults(
                 await find_taken_shorthand_refusal(
