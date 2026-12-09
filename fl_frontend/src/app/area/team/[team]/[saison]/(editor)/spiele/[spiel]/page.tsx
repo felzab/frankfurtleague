@@ -59,14 +59,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** No due day once something befell the match, which then needs no line-up; due and overdue are words and refuse nothing. */
+/** No due day or lock once something befell the match, which then needs no line-up; due and overdue refuse nothing. */
 function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const when = COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
   const words = COPY.aufstellung;
-  const due =
-    marks === null || marks.stored || marks.phase === "locked" || spiel.sonderereignis !== null ? null : dayIn(new Date(marks.due_at));
-  const owed = due === null ? null : marks?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
+  const open = marks !== null && marks.phase !== "locked" && spiel.sonderereignis === null ? marks : null;
+  const due = open === null || open.stored ? null : dayIn(new Date(open.due_at));
+  const owed = due === null ? null : open?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
+  const until = open === null ? null : words.changeableUntil(open.locks_at);
+  return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed, until]);
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {
