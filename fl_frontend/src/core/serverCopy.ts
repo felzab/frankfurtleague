@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -51,7 +51,8 @@ const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
   scored.map(([mark, points]) => `${mark} ${formatNumber(points)}`).join(", ");
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
-const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
+// The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
+const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
@@ -1031,13 +1032,8 @@ export const SERVER_COPY = catalogue({
                 ],
           )}`,
           `${ADMIN_COPY.saison.tiebreak}: ${TIEBREAK[tiebreak]}`,
-          `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenWin === null
-            ? []
-            : [
-                `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
-                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
-              ]),
+          `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
+          ...(elfmeterschiessenWin === null ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
