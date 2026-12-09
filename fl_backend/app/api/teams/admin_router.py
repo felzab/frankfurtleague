@@ -45,6 +45,7 @@ from app.api.teams.crud import (
     enter_a_team,
     find_taken_name_refusal,
     find_taken_shorthand_refusal,
+    find_taken_team_name_refusal,
     find_taken_trikot_farbe_refusal,
     found_a_team,
     pull_a_team_to_enter,
@@ -388,12 +389,13 @@ async def post_team(
 ) -> None:
     """Create a club of the league, entered into no season.
 
-    A `shorthand` another club holds, a retired one included, is refused.
+    A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
     """
 
     async def create_the_team(session: AsyncClientSession) -> None:
         refuse_faults(
-            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session)
+            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session),
+            await find_taken_team_name_refusal(teams_collection=teams_collection, name=team_data.name, own_id=None, session=session),
         )
         team_id = await found_a_team(teams_collection=teams_collection, team=team_data.model_dump(mode="json"), session=session)
         await record_act(collection=teams_collection, action="team.created", record_id=team_id, label=team_data.name, session=session)
@@ -574,6 +576,7 @@ async def patch_team_saison(
             await find_taken_shorthand_refusal(
                 teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=team_id, session=session
             ),
+            await find_taken_team_name_refusal(teams_collection=teams_collection, name=team_data.name, own_id=team_id, session=session),
         )
 
         stored_team = await write_the_team(

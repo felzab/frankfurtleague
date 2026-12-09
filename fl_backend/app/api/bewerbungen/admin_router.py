@@ -59,7 +59,7 @@ from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungZusageData,
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
-from app.api.teams.crud import enter_a_team, pull_team_names_and_codes
+from app.api.teams.crud import enter_a_team, pull_team_named, pull_team_names_and_codes, revive_the_club_named
 from app.api.teams.services import offered_gruppen
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -141,6 +141,15 @@ async def _entry_of(bewerbung_raw: Mapping[str, Any], *, saison_teams_collection
     return None if row is None else FLBewerbungEntry.model_validate(row)
 
 
+async def _held_codes(rows: list[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
+    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+
+    schools = [row for row in rows if row.get("team_id") is None and row.get("schule") is not None]
+    held = await concurrently(*(pull_team_named(teams_collection=teams_collection, name=str(row["schule"]["team_name"])) for row in schools))
+
+    return {row["_id"]: str(team["shorthand"]) for row, team in zip(schools, held, strict=True) if team is not None}
+
+
 async def _doubled_teams(*, saison_id: str, bewerbungen_collection: ReadCollection) -> set[Any]:
     """The clubs the season's `Dublette`n collide on."""
 
@@ -181,12 +190,17 @@ async def get_bewerbungen_admin(
     shown = {row["_id"] for row in newest}
     # Past the newest rows, so the two reads' one order holds without a sort here.
     served = [*newest, *(row for row in confirmed if row["_id"] not in shown)]
-    team_names, team_codes = await pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served])
+    (team_names, team_codes), held_codes = await concurrently(
+        pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served]),
+        _held_codes(served, teams_collection=teams_collection),
+    )
 
     return FLBewerbungenAdminListResponse(
         saison=offer,
         bewerbungen=[
-            FLBewerbungListRow.model_validate(bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, doubled=teams))
+            FLBewerbungListRow.model_validate(
+                bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, held_codes=held_codes, doubled=teams)
+            )
             for row in served
         ],
     )
@@ -210,9 +224,10 @@ async def get_bewerbung(
 
     team_id = bewerbung_raw.get("team_id")
     saison_id = str(bewerbung_raw["saison_id"])
-    offer, (team_names, team_codes), entry, teams = await concurrently(
+    offer, (team_names, team_codes), held_codes, entry, teams = await concurrently(
         _entry_offer(saison_id=saison_id, saisons_collection=saisons_collection),
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[team_id]),
+        _held_codes([bewerbung_raw], teams_collection=teams_collection),
         _entry_of(bewerbung_raw, saison_teams_collection=saison_teams_collection),
         _doubled_teams(saison_id=saison_id, bewerbungen_collection=bewerbungen_collection),
     )
@@ -221,7 +236,7 @@ async def get_bewerbung(
         bewerbung=FLBewerbung(**served),
         entry=entry,
         name=schule_name(bewerbung_raw=bewerbung_raw, team_names=team_names),
-        shorthand=team_codes.get(team_id),
+        shorthand=team_codes.get(team_id, held_codes.get(bewerbung_id)),
         seats_confirmed=seats_confirmed_of(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")),
         duplicate=is_duplicate(row=bewerbung_raw, doubled=teams),
         saison=offer,
@@ -269,22 +284,30 @@ async def accept_bewerbung(
         # In-session, so the block copied into `saison_teams` below carries every person's own date and stamp, a
         # confirmation landing mid-request among them.
         refuse(find_unconfirmed_kontakte_refusal(kontakte=bewerbung_raw.get("kontakte")))
+        # A returning school is accepted into its own club, whose code it keeps; a stored school takes it whatever
+        # `team_id` holds.
+        team_id = (
+            bewerbung_raw.get("team_id")
+            if schule is None
+            else await revive_the_club_named(teams_collection=teams_collection, name=str(schule["team_name"]), session=session)
+        )
         # Ahead of the entry's own faults rather than in their answer: only a drifted client sends the wrong side of it,
         # and a new school's missing code leaves the entry no club to judge.
-        refuse_faults(find_acceptance_code_refusal(new_school=schule is not None, shorthand=acceptance_data.shorthand))
+        refuse_faults(find_acceptance_code_refusal(new_school=schule is not None and team_id is None, shorthand=acceptance_data.shorthand))
 
         saison_id = str(bewerbung_raw["saison_id"])
         # Parsed before the entry judges the season, as a picked club's standing is: a school whose own details make no
         # club is not repaired by picking another group.
         new_team = (
-            None if schule is None else parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=acceptance_data.shorthand))
+            parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=acceptance_data.shorthand))
+            if schule is not None and team_id is None
+            else None
         )
         row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
-            # A stored school takes the founding branch, whatever `team_id` holds.
-            team_id=bewerbung_raw.get("team_id") if new_team is None else None,
+            team_id=team_id,
             new_team=new_team,
             saison_id=saison_id,
             gruppe=acceptance_data.gruppe,

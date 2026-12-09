@@ -28,6 +28,9 @@ from app.core.readonly import ReadCollection
 # a collection default, since a collated operation cannot use a simple-collation index on a string bound.
 GERMAN_COLLATION: Mapping[str, Any] = {"locale": "de"}
 
+# „Buche“ and „buche“ as one name, which the German collation above tells apart; accents still differ at this strength.
+GERMAN_CASELESS_COLLATION: Mapping[str, Any] = {"locale": "de", "strength": 2}
+
 
 async def pull_one_from_db(
     *,
@@ -242,12 +245,14 @@ async def is_held_elsewhere(
     own_id: Any,
     # Required: asked in the write's transaction, so a retry asks it again.
     session: AsyncClientSession,
+    # The unique index's own, so the read finds what the index would refuse and walks its keys.
+    collation: Mapping[str, Any] | None = None,
 ) -> bool:
     """Whether another document holds `value` at `key`, a retired one included, so a typed field is refused before the index."""
 
     db_filter: dict[str, Any] = {key: value} if own_id is None else {key: value, "_id": {"$ne": own_id}}
 
-    return await collection.find_one(db_filter, projection={"_id": 1}, session=session) is not None
+    return await collection.find_one(db_filter, projection={"_id": 1}, collation=collation, session=session) is not None
 
 
 async def patch_past_the_version_in_db(

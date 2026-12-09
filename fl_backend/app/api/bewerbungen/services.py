@@ -63,7 +63,7 @@ _TEAM_FIELDS_FROM_SCHULE = {
 
 
 def find_acceptance_code_refusal(*, new_school: bool, shorthand: str | None) -> FieldFault | None:
-    """Why this acceptance's code is refused, or `None`: a new school takes one, a picked club keeps its own."""
+    """Why this acceptance's code is refused, or `None`: a new school takes one, a club picked or bearing its name keeps its own."""
 
     if new_school == (shorthand is None):
         return FieldFault(path=("shorthand",), code=Code.PAYLOAD_REFUSED, status=HTTPStatus.UNPROCESSABLE_CONTENT)
@@ -1134,7 +1134,13 @@ def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
 
 
 def bewerbung_list_row(
-    *, row: Mapping[str, Any], team_names: Mapping[Any, str], team_codes: Mapping[Any, str], doubled: Container[Any]
+    *,
+    row: Mapping[str, Any],
+    team_names: Mapping[Any, str],
+    team_codes: Mapping[Any, str],
+    # By application: the code of the club an open new school's name names, which its acceptance keeps.
+    held_codes: Mapping[Any, str],
+    doubled: Container[Any],
 ) -> dict[str, Any]:
     """One stored application as `FLBewerbungListRow` serves it."""
 
@@ -1145,7 +1151,7 @@ def bewerbung_list_row(
         "submitted_at": row["submitted_at"],
         "name": schule_name(bewerbung_raw=row, team_names=team_names),
         "new_school": row.get("schule") is not None,
-        "shorthand": team_codes.get(row.get("team_id")),
+        "shorthand": team_codes.get(row.get("team_id"), held_codes.get(row["_id"])),
         "wunschfarbe": row["trikot"]["wunschfarbe"],
         "stufengroesse": row["stufengroesse"],
         "expected_kader": row["kader"]["expected_size"],

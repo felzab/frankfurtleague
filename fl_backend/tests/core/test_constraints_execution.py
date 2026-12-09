@@ -196,6 +196,8 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "uniq_spieler_id_saison_id": (valid_documents()[Collection.SAISON_SPIELER], valid_document(Collection.SAISON_SPIELER, nummer="11")),
     "uniq_saison_id_spiel_nr": (valid_documents()[Collection.SPIELE], valid_document(Collection.SPIELE, _id=TEAM_OID, ergebnis="0:0")),
     "uniq_shorthand": (valid_documents()[Collection.TEAMS], valid_document(Collection.TEAMS, _id=SPIELER_OID, name="Lessing II")),
+    # Names differing by case alone, and two codes: a pair spelled alike would pass under an index of any collation.
+    "uniq_team_name_de": (team_document(TEAM_OID, "Buche", "BUC"), team_document(OTHER_TEAM_OID, "buche", "BCH")),
     # The second row differs in its price and its fee: what the index refuses on is the name alone,
     # and a pair differing in nothing else would pass while keyed on anything.
     "uniq_spielort_name": (valid_documents()[Collection.SPIELORTE], valid_document(Collection.SPIELORTE, _id=TEAM_OID, default_mietpreis=90)),

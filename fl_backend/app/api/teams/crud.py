@@ -25,6 +25,7 @@ from app.api.teams.tabelle import build_tabelle
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
+    GERMAN_CASELESS_COLLATION,
     GERMAN_COLLATION,
     aggregate_many_from_db,
     anchor_in_db,
@@ -39,9 +40,11 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    set_inactive_since,
 )
 from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
+from app.core.recording import record_act
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLGruppenNames, FLTrikotFarbe
@@ -84,6 +87,43 @@ async def find_taken_shorthand_refusal(
         return None
 
     return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
+
+
+async def find_taken_team_name_refusal(
+    *, teams_collection: AsyncCollection, name: str, own_id: Any, session: AsyncClientSession
+) -> FieldFault | None:
+    """`duplicate_key` on the name another club bears, its capitals aside and a retired one included, ahead of the index."""
+
+    if not await is_held_elsewhere(
+        collection=teams_collection, key="name", value=name, own_id=own_id, session=session, collation=GERMAN_CASELESS_COLLATION
+    ):
+        return None
+
+    return FieldFault(path=("name",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
+
+
+async def pull_team_named(
+    *, teams_collection: ReadCollection, name: str, session: AsyncClientSession | None = None
+) -> Mapping[str, Any] | None:
+    """The club bearing this name, its capitals aside and a retired one included, as the name's unique index matches it; `None` for none."""
+
+    return await teams_collection.find_one({"name": name}, projection=["shorthand"], collation=GERMAN_CASELESS_COLLATION, session=session)
+
+
+async def revive_the_club_named(*, teams_collection: AsyncCollection, name: str, session: AsyncClientSession) -> Any | None:
+    """The id of the club a new school's name names, brought back with its history where retired; `None` where no club bears it."""
+
+    held = await pull_team_named(teams_collection=teams_collection, name=name, session=session)
+    if held is None:
+        return None
+
+    revived = await set_inactive_since(collection=teams_collection, db_filter={"_id": held["_id"]}, when=None, session=session)
+    if revived is not None:
+        await record_act(
+            collection=teams_collection, action="team.reactivated", record_id=held["_id"], label=str(revived["name"]), session=session
+        )
+
+    return held["_id"]
 
 
 async def find_taken_name_refusal(

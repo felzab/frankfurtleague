@@ -5,7 +5,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
-from app.core.crud import GERMAN_COLLATION
+from app.core.crud import GERMAN_CASELESS_COLLATION, GERMAN_COLLATION
 from app.shared.schemas.bounds import ACTION_LOG_ENTRY_RETENTION_SECONDS, ADDRESS_CHANGE_RETENTION_DAYS, MAILBOX_ANCHOR_RETENTION_SECONDS
 from app.shared.schemas.literals import KONTAKT_SEATS
 
@@ -18,6 +18,9 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     (Collection.SAISON_SPIELER, IndexModel(["spieler_id", "saison_id"], name="uniq_spieler_id_saison_id", unique=True)),
     (Collection.SPIELE, IndexModel(["saison_id", "spiel_nr"], name="uniq_saison_id_spiel_nr", unique=True)),
     (Collection.TEAMS, IndexModel(["shorthand"], name="uniq_shorthand", unique=True)),
+    # Retired clubs included, and case set aside, so a returning school finds its own club; every read judging a name
+    # states this collation, or it walks none of these keys.
+    (Collection.TEAMS, IndexModel(["name"], name="uniq_team_name_de", unique=True, collation=GERMAN_CASELESS_COLLATION)),
     # Retired rows included, and refused at the create, since nothing merges two venues of one name.
     (Collection.SPIELORTE, IndexModel(["name"], name="uniq_spielort_name", unique=True)),
     # Every row: an erasure deletes the referee rather than nulling the name, so the index meets no null.

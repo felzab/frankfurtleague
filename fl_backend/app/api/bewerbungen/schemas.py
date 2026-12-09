@@ -202,8 +202,8 @@ class FLAcceptBewerbungPayload(BasePayload):
     # Assigned rather than read off `trikot.wunschfarbe`: a wish is not an assignment, and two
     # schools may wish for one colour.
     trikot_farbe: FLTrikotFarbe | None
-    # The club's code for a new school, null for a picked club, which holds its own. The administrator sets it here and
-    # the applicant never does, so a taken one is refused on this box.
+    # The club's code for a new school, null for a club picked or bearing the school's name, which holds its own. The
+    # administrator sets it here and the applicant never does, so a taken one is refused on this box.
     shorthand: CustomShorthand | None
     # Mailed and never stored on the application.
     note: CustomBewerbungDecisionText | None
@@ -246,7 +246,8 @@ class FLBewerbungListRow(BaseReadModel):
     name: str
     # Stated by `schule`, which an acceptance leaves in place.
     new_school: bool
-    # The code of the club it names; a new school takes one from the acceptance.
+    # The code of the club it names, or that an open new school's name names; any other new school takes one from the
+    # acceptance.
     shorthand: str | None
     wunschfarbe: FLTrikotFarbe
     stufengroesse: int
@@ -282,7 +283,8 @@ class FLBewerbungSingleResponse(BaseReadModel):
     entry: FLBewerbungEntry | None
     # The school as submitted, or the picked club's own name.
     name: str
-    # The code of the club it names; null for a new school until it is accepted.
+    # The code of the club it names, or that an open new school's name names; null for any other new school until it is
+    # accepted.
     shorthand: str | None
     seats_confirmed: int
     # Whether this open application and another one for the season name the same club (`Dublette`).

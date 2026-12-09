@@ -102,8 +102,9 @@ removed outright, with no row here brought up to date.
 - **Applications** — a school applies while the day falls between the two dates of the season's own
   window, both included, and the season has not ended (`bewerbung_window_closed`). Closing the
   window early is moving its end to today or pausing it (`open`), its dates untouched. Accepting an
-  application creates the club where it is new and writes its junction row, held to the same entry
-  rules a direct entry meets.
+  application creates the club where no club bears the school's name, capitals aside, and otherwise
+  enters the club that does, which keeps its code, and writes its junction row, held to the same
+  entry rules a direct entry meets.
 - **Registration** — the season records a second window of its own, `registrierung`, which holds an
   end alone. It opens when the season is activated and runs to that end, which falls before the
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
@@ -133,15 +134,18 @@ another club, and the row survives both.
 
 **Retirement everywhere else is a date and never a delete, and it never cascades.** `inactive_since`
 retires a row and clearing it revives one. A new club, venue or referee whose shorthand or name a
-retired row holds is refused `duplicate_key`, while a registration's admission rewrites its person's
-retired squad row of that season. What a retired row loses is new work. A retired club is entered
-into no season (`team_retired`). A retired venue or referee is assigned to no fixture that does not
-already hold it, nor kept on one a save makes unplayed again (`booking_unknown_resource`). Both
-judge the reference being made rather than one merely stored, and reopening a fixture makes its
-references again. That is what lets a venue retire while played or called-off fixtures still name
-it. A bracket resolution, or a side emptied for a Spieltag clash, reopening such a fixture is no
-save and refuses nothing: the retired row stays booked and is reported. `retire_blocked`,
-`spielort_still_booked` and `schiedsrichter_still_assigned` are every refusal a retirement meets.
+retired row holds is refused `duplicate_key`, a club's name compared with its capitals aside, so
+that a school returning in other capitals is no second club. An application whose new school bears a
+retired club's name revives that club instead, with its history and its code, and a registration's
+admission rewrites its person's retired squad row of that season. What a retired row loses is new
+work. A retired club is entered into no season (`team_retired`). A retired venue or referee is
+assigned to no fixture that does not already hold it, nor kept on one a save makes unplayed again
+(`booking_unknown_resource`). Both judge the reference being made rather than one merely stored, and
+reopening a fixture makes its references again. That is what lets a venue retire while played or
+called-off fixtures still name it. A bracket resolution, or a side emptied for a Spieltag clash,
+reopening such a fixture is no save and refuses nothing: the retired row stays booked and is
+reported. `retire_blocked`, `spielort_still_booked` and `schiedsrichter_still_assigned` are every
+refusal a retirement meets.
 
 **Where a document really is removed, the removal is what the operation is for.** An undraw takes a
 season's matchdays and fixtures away and writes nothing back, and what it is for is
