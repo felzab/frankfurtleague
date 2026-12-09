@@ -763,6 +763,7 @@ class TestAPendingBewerbungsSeats:
             {
                 "bewerbung_id": str(PENDING_OID),
                 "saison_id": ACTIVE_SAISON,
+                "seats_confirmed": 3,
                 "seats": ["trainer", "ansprechperson"],
                 "persons": [
                     {
