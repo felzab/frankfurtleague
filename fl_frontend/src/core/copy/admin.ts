@@ -231,8 +231,6 @@ export const ADMIN_COPY = catalogue({
     /** An event after which the match carries no result, chosen over a stored one. */
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
-    /** The referee's remarks in the report, as the referee's own form labels them. */
-    remarks: "Bemerkungen",
     event: "Ereignis",
     notAsked: COPY.spielplan.notAsked,
     /** An answer's line in a day's place, where an administrator entered it for its party. */

@@ -504,6 +504,8 @@ export const COPY = catalogue({
 
   spielplan: {
     spieltage: "Spieltage",
+    /** The referee's remarks in a match's report, in the referee's form and on the administrator's match page alike. */
+    remarks: "Bemerkungen",
     /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
     byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>

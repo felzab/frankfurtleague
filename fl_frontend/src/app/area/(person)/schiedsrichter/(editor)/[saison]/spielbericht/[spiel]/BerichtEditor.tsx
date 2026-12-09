@@ -300,10 +300,10 @@ export function BerichtEditor({
         },
         {
           id: "remarks",
-          title: WORDS.remarks,
+          title: COPY.spielplan.remarks,
           fields: (
             <TextField
-              label={WORDS.remarks}
+              label={COPY.spielplan.remarks}
               labelHidden
               name="remarks"
               kind="paragraph"

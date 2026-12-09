@@ -48,7 +48,6 @@ export const AREA_COPY = catalogue({
       cards: "Karten",
       card: "Karte",
       colour: { gelb: "Gelb", gelb_rot: "Gelb-Rot", rot: "Rot" } satisfies Record<FLCardColour, string>,
-      remarks: "Bemerkungen",
       /** A goal's or a card's side as its column head: the player's own club, an own goal's too. */
       spielerTeam: "Team des Spielers",
       /** The save's note in the place of „Gespeichert“. */

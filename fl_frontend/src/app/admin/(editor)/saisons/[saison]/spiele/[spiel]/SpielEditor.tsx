@@ -536,7 +536,7 @@ export function SpielEditor({
               ) : spielbericht.remarks !== null ? (
                 <Facts
                   look="free"
-                  facts={[{ label: WORDS.remarks, value: spielbericht.remarks }]}
+                  facts={[{ label: COPY.spielplan.remarks, value: spielbericht.remarks }]}
                 />
               ) : undefined}
             </Section>
