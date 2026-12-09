@@ -11,9 +11,10 @@ from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
 from app.api.saisons.services import spieltag_of
-from app.api.spieler.crud import find_a_taken_rolle
+from app.api.spieler.crud import find_a_taken_rolle, pull_kader_room
 from app.api.spieler.schemas import (
     FLKaderResponse,
+    FLKaderRoom,
     FLKaderRow,
     FLPatchKaderRowPayload,
 )
@@ -56,7 +57,6 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
-from app.shared.schemas.literals import FLSpielerStufe
 
 # The person lane's identifier in place of `bind_actor` and the grants check, which a seat holder holding
 # no grant would fail.
@@ -91,14 +91,14 @@ async def _read_the_kader(
     return [FLKaderRow.model_validate(row) for row in mark_shared_nummern(rows)]
 
 
-async def _allowed_stufen(*, saisons_collection: ReadCollection, saison_id: str, session: AsyncClientSession) -> list[FLSpielerStufe]:
+async def _rules(*, saisons_collection: ReadCollection, saison_id: str, session: AsyncClientSession) -> FLSaisonRules:
     # `find_one`, never a 404: every caller's seat check read this season on this session, and no season is ever deleted,
     # so a miss is a broken invariant.
     saison_raw = await saisons_collection.find_one({"_id": saison_id}, projection={"rules": 1}, session=session)
     assert saison_raw is not None
 
     # Through the model the rules are written under, so a list it refuses fails here rather than reaching the page.
-    return FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen
+    return FLSaisonRules.model_validate(saison_raw["rules"])
 
 
 @router.get(KADER_PATH, summary="Read a team's squad as its seat holder")
@@ -113,15 +113,27 @@ async def get_kader(
 ) -> FLKaderResponse:
     """The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
 
-    Each surname is whole, and no address or telephone number of anybody is served.
+    Each surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the
+    season's cap judges as the admission counts them.
     """
 
     # A snapshot, so the squad served is the one the seat was judged against; never a transaction,
     # which a read writing nothing has no conflict to retry and no anchor to take.
     await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
+    rules = await _rules(saisons_collection=saisons_collection, saison_id=saison_id, session=session)
+    room = await pull_kader_room(
+        saison_spieler_collection=saison_spieler_collection,
+        saison_id=saison_id,
+        team_id=team_id,
+        rules=rules,
+        excluding_spieler_id=None,
+        session=session,
+    )
+
     return FLKaderResponse(
-        allowed_stufen=await _allowed_stufen(saisons_collection=saisons_collection, saison_id=saison_id, session=session),
+        allowed_stufen=rules.allowed_stufen,
+        kader_room=FLKaderRoom(size=room.size, cap=room.cap),
         kader=await _read_the_kader(saison_spieler_collection=saison_spieler_collection, team_id=team_id, saison_id=saison_id, session=session),
     )
 
@@ -162,7 +174,7 @@ async def patch_kader_row(
             find_kader_stufe_refusal(
                 stufe=row_data.stufe,
                 stored_stufe=stored_raw.get("stufe"),
-                allowed_stufen=await _allowed_stufen(saisons_collection=saisons_collection, saison_id=saison_id, session=session),
+                allowed_stufen=(await _rules(saisons_collection=saisons_collection, saison_id=saison_id, session=session)).allowed_stufen,
             )
         )
         refuse_faults(

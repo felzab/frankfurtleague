@@ -216,12 +216,20 @@ class FLKaderRow(BaseReadModel):
     version: int
 
 
+class FLKaderRoom(BaseModel):
+    """A squad's rows counted against `max_kader_size`, as the admission counts them, and that cap."""
+
+    size: int
+    cap: int
+
+
 class FLKaderResponse(BaseReadModel):
     """A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer."""
 
     # What the editor may offer, the save refusing anything else a row was not already holding. At
     # least one, as the season's rules guarantee, so the document publishes what the season holds.
     allowed_stufen: list[FLSpielerStufe] = Field(min_length=1)
+    kader_room: FLKaderRoom
     kader: list[FLKaderRow]
 
 

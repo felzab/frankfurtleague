@@ -463,12 +463,15 @@ class TestTheKaderCap:
                     documents.saison_spieler_document(stored_id, SAISON_ID, OTHER_TEAM_OID, is_nachnominiert=True, inactive_since="2026-03-01")
                 )
             registrierung_id = await seed(database, registrierung_document())
-            (row,) = (await read(database, client)).registrierungen
+            listed = await read(database, client)
+            (row,) = listed.registrierungen
 
             marked = row.kader_full
             outcome = await outcome_of(admit(database, client, registrierung_id))
 
         assert (marked, outcome) == (full, Code.KADER_FULL if full else COMMITTED)
+        # The count the page shows beside the lock, the retired nominee of another club counted nowhere.
+        assert (listed.kader_room.size, listed.kader_room.cap) == (kader_size, 3)
 
 
 class TestAnUnconfirmedRegistrierung:

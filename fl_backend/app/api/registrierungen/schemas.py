@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung
+from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung, FLKaderRoom
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
@@ -223,6 +223,7 @@ class FLOpenRegistrierungenResponse(BaseReadModel):
 
     team_id: CustomObjectId
     saison_id: str
+    kader_room: FLKaderRoom
     registrierungen: list[FLOpenRegistrierung]
 
 
