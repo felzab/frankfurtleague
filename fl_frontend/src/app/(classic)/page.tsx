@@ -89,7 +89,7 @@ async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof S
   if (window !== null) {
     return {
       open: true,
-      sentence: words.saison.windowUntil(dayOf(window.end)),
+      sentence: words.saison.window(dayOf(window.end), new Date(window.starts_at)),
       act: { label: words.toBewerbung, href: ROUTES.bewerbungRoot.path() },
     };
   }
