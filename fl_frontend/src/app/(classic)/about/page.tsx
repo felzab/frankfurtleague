@@ -15,6 +15,7 @@ import { OrganisersSection, PillarsSection, SaisonSection } from "../LeagueSecti
 export const metadata = pageMetadata(ROUTES.about, { description: SERVER_COPY.description.about });
 
 const PRIVACY_NOTICE = { href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice };
+const CONTACT = { href: ROUTES.contact.path(), label: COPY.page.contact };
 
 // Here rather than beside the sections the start page shares, whose module would hand that page the fold's client code.
 function QuestionsSection() {
@@ -34,6 +35,7 @@ function QuestionsSection() {
           { question: asked.publishedName.question, answer: [asked.publishedName.answer] },
           { question: asked.media.question, answer: [asked.media.answer] },
           { question: asked.retention.question, answer: asked.retention.answer(PRIVACY_NOTICE) },
+          { question: asked.lostAddress.question, answer: asked.lostAddress.answer(CONTACT) },
           { question: asked.costs.question, answer: [asked.costs.answer] },
           { question: asked.tickets.question, answer: [asked.tickets.answer] },
           { question: asked.months.question, answer: [asked.months.answer] },
