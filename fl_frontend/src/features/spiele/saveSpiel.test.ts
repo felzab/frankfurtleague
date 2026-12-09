@@ -38,7 +38,6 @@ const STORED: FLSpielJoinedAdmin = {
   sonderereignis: null,
   saison_phase: "halbfinale",
   saison_id: "2027",
-  note: "Flutlicht",
   ansetzung_confirmed: null,
   for_third_place: false,
   version: 3,
@@ -56,7 +55,6 @@ const SENT_AS_STORED = {
   team2_quelle: { type: "spiel", spiel_nr: 26, ausgang: "sieger" },
   elfmeterschiessen: { team1: 4, team2: 3 },
   sonderereignis: null,
-  note: "Flutlicht",
   version: 3,
   // The later results the save deletes: none here.
   voided_ergebnisse: [],

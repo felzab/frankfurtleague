@@ -204,7 +204,6 @@ def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id:
             "ergebnis": None,
             "elfmeterschiessen": None,
             "sonderereignis": None,
-            "note": None,
             "version": 0,
             **fields,
         },

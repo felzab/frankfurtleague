@@ -28,7 +28,6 @@ export type SpielValues = {
   elfmeterschiessen1: string;
   elfmeterschiessen2: string;
   sonderereignis: string;
-  note: string;
 };
 
 /** An event after which the match carries no result at all, which the write refuses goals beside. */
@@ -116,6 +115,5 @@ export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
     elfmeterschiessen1: figure(spiel.elfmeterschiessen?.team1),
     elfmeterschiessen2: figure(spiel.elfmeterschiessen?.team2),
     sonderereignis: spiel.sonderereignis ?? "",
-    note: spiel.note ?? "",
   };
 }

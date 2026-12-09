@@ -468,22 +468,6 @@ export function SpielEditor({
             </>
           ),
         },
-        {
-          id: "note",
-          title: COPY.shared.note,
-          fields: (
-            <TextField
-              label={COPY.shared.note}
-              labelHidden
-              // The public match read serves the note, and a name typed into it outlives the pupil's erasure.
-              description={COPY.shared.noNames}
-              name="note"
-              kind="paragraph"
-              value={draft.note}
-              onChange={(note) => set("note", note)}
-            />
-          ),
-        },
         // What happened beyond the play, which decides whether the Ergebnis box takes a result at all.
         {
           id: "sonderereignis",

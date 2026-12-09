@@ -124,7 +124,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
   - People and data:
-    - a fixture's note (free text), its booked referee and their `payment`;
+    - a fixture's booked referee and their `payment`;
     - each party's answer with its reason (free text) and, for a club, the seat that gave it and
       never its holder;
     - each club's line-up by pupil (`aufstellungen`);
@@ -258,8 +258,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
-- **The free texts on public pages stay public**: a fixture's note, a team's reason for leaving a
-  season and a club's description.
+- **The free texts on public pages stay public**: a team's reason for leaving a season and a club's
+  description.
 
 ## 5. Erasure reaches everyone who asks
 
@@ -313,10 +313,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - a mailbox's hash in `mailbox_anchors` (section 6);
     - a ban's row, holding the address and a reason possibly naming the person (section 6);
     - free text keyed on no address, which only a name search could find, taking a namesake's text
-      with it: a fixture's note, an application's wished opponent and decision reason, a team's
-      leaving reason, a registration's decision reason, a club's description, a reason typed in a
-      fixture answer by another person or from a seat they have since left, a match report's
-      remarks, the note on a picture's report and an erasure's typed reference.
+      with it: an application's wished opponent and decision reason, a team's leaving reason, a
+      registration's decision reason, a club's description, a reason typed in a fixture answer by
+      another person or from a seat they have since left, a match report's remarks, the note on a
+      picture's report and an erasure's typed reference.
   - Naming nobody:
     - a played fixture's booking and `payment`, goals, cards and line-up entries;
     - the link of each seat they answered from, with the day of their confirmation or Widerspruch,

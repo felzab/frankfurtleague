@@ -55,7 +55,6 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
   ergebnis: null,
   elfmeterschiessen: null,
   sonderereignis: null,
-  note: null,
   ansetzung_confirmed: null,
   for_third_place: false,
   spielbestaetigung_id: "5f0000000000000000000b01",

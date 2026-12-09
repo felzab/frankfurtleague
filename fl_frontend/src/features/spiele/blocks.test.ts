@@ -25,7 +25,6 @@ const spiel = (tore: readonly [number, number] | null, sonderereignis: FLSondere
   sonderereignis,
   ansetzung_confirmed: null,
   for_third_place: false,
-  note: null,
   spielort: null,
   schiedsrichter: null,
   team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", gruppe: "A", logo_id: null, exited: null, tore: tore?.[0] ?? null },

@@ -2433,7 +2433,6 @@ export interface FLSpielJoined {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   /**
    * @minLength 4
    * @maxLength 4
@@ -3256,7 +3255,6 @@ export interface FLSpielJoinedAdmin {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   /**
    * @minLength 4
    * @maxLength 4
@@ -3673,7 +3671,6 @@ export interface FLSpielVoidedErgebnis {
 export interface FLPatchSpielDataPayload {
   date: string | null;
   elfmeterschiessen: FLSpielElfmeterschiessenPayload | null;
-  note: string | null;
   schiedsrichter: FLSpielSchiedsrichterFieldPayload | null;
   sonderereignis: FLSonderereignis | null;
   spielort: FLSpielortFieldPayload | null;
@@ -4562,7 +4559,6 @@ export interface FLSchiedsrichterSpiel {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   officiates: boolean;
   past: boolean;
   reportable: boolean;
@@ -5327,7 +5323,6 @@ export interface FLSpielerSaisonSelfSpiel {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   /**
    * @minLength 4
    * @maxLength 4
@@ -5693,7 +5688,6 @@ export interface FLTeamPageSpiel {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   /**
    * @minLength 4
    * @maxLength 4
@@ -5769,7 +5763,6 @@ export interface FLTeamPanelSpiel {
   for_third_place: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  note: string | null;
   /**
    * @minLength 4
    * @maxLength 4

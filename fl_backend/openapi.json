@@ -7482,18 +7482,6 @@
               }
             ]
           },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "schiedsrichter": {
             "anyOf": [
               {
@@ -7604,7 +7592,6 @@
           "time",
           "spielort",
           "schiedsrichter",
-          "note",
           "version"
         ],
         "title": "FLPatchSpielDataPayload",
@@ -10712,17 +10699,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "officiates": {
             "title": "Officiates",
             "type": "boolean"
@@ -10897,7 +10873,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -11608,17 +11583,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -11738,7 +11702,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place"
         ],
@@ -11801,17 +11764,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "saison_id": {
             "maxLength": 4,
@@ -11936,7 +11888,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "version"
@@ -14766,17 +14717,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -14916,7 +14856,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -16319,17 +16258,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -16458,7 +16386,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -16711,17 +16638,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -16860,7 +16776,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",

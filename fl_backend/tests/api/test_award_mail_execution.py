@@ -120,13 +120,13 @@ class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
         assert Counter(mail.data.kind for mail in mails) == {"spiel_awarded": 6, "spiel_ergebnis_voided": 6}
 
     async def test_a_later_save_of_the_declared_loss_tells_nobody_again(self, mongo_replica_set_url: str):
-        """A note saved on the match the league declared lost keeps the event as it stood, so no club hears of the award twice."""
+        """A new hour saved on the match the league declared lost keeps the event as it stood, so no club hears of the award twice."""
 
         async with on_the_bracket(mongo_replica_set_url) as (database, client):
             await save(database, client, sonderereignis="spielverlust_team2")
             await drained(database, client, now=ADOPTED_AT)
 
-            await save(database, client, note="Anpfiff auf dem Nebenplatz")
+            await save(database, client, time="19:00:00")
             mails = await drained(database, client, now=ADOPTED_AT)
 
         assert mails == []

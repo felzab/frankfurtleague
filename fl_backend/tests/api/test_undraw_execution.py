@@ -42,7 +42,10 @@ NOW = datetime(2026, 8, 21, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 # One field on one fixture, so nothing else about the season moves to reach a state the window reads as recorded.
 RECORDS_CLOSING_THE_WINDOW = (
     pytest.param({"sonderereignis": "ausgefallen"}, id="a cancellation, which has_taken_place reads as untouched"),
-    pytest.param({"note": "Platz gesperrt"}, id="an admin's note, for which the draw writes no key at all"),
+    pytest.param(
+        {"spielort": {"spielort_id": ObjectId("6890a1b2c3d4e5f607300001"), "mietpreis": 40}},
+        id="a booked venue, which only the recorded facts project",
+    ),
 )
 
 # `spielplan` moved into `required`, so the `$unset` that clears the watermark is the write the
@@ -152,7 +155,7 @@ class TestTheWindowIsReachedThroughTheRoute:
 
     @pytest.mark.parametrize("record", RECORDS_CLOSING_THE_WINDOW)
     async def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str, record: dict[str, Any]):
-        """Count these off anything but the stored rows and this fails; drop `note` from the projection and the last one does."""
+        """Count these off anything but the stored rows and this fails; drop the venue from the projection and the last one does."""
 
         # The season drawn, its window closed by `record` on one fixture, then the undraw asked for.
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
@@ -181,7 +184,6 @@ def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDa
             "time": None,
             "spielort": None,
             "schiedsrichter": None,
-            "note": None,
             "version": stored["version"],
         }
     )

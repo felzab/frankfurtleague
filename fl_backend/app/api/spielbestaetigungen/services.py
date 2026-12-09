@@ -464,7 +464,6 @@ def vorschlag_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment
                 schiedsrichter_id=stored.schiedsrichter.schiedsrichter_id, payment=stored.schiedsrichter.payment
             )
         ),
-        note=stored.note,
         version=stored.version,
     )
 

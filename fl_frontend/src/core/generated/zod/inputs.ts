@@ -2242,8 +2242,6 @@ export const spielePatchSpielBodyElfmeterschiessenOneTeam1Min = 0;
 
 export const spielePatchSpielBodyElfmeterschiessenOneTeam2Min = 0;
 
-export const spielePatchSpielBodyNoteOneMax = 4096;
-
 export const spielePatchSpielBodySchiedsrichterOnePaymentMin = 0;
 
 export const spielePatchSpielBodySchiedsrichterOneSchiedsrichterIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2288,7 +2286,6 @@ export const SpielePatchSpielBody = zod.object({
       .describe("A shoot-out as a save sends it: a key beside the two counts is refused, never dropped."),
     zod.null(),
   ]),
-  note: zod.union([zod.string().max(spielePatchSpielBodyNoteOneMax), zod.null()]),
   schiedsrichter: zod.union([
     zod
       .object({

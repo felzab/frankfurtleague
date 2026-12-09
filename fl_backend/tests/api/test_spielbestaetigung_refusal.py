@@ -71,7 +71,6 @@ def spiel(**overrides: Any) -> dict[str, Any]:
         "ergebnis": None,
         "elfmeterschiessen": None,
         "sonderereignis": None,
-        "note": "Flutlicht",
         "version": 0,
         **overrides,
     }
@@ -207,7 +206,7 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
 
 class TestTheVorschlagIsTheSpielOnItsNewDate:
     def test_a_knockout_decided_by_elfmeterschiessen_moves_only_its_day_and_hour(self):
-        """Every field the save writes is kept but the slot, or the adoption saving this payload would erase it, the note among them."""
+        """Every field the save writes is kept but the slot, or the adoption saving this payload would erase it, the shoot-out among them."""
 
         # Played before the hourly pass closed the decline, the shoot-out is the one field the plain fixture leaves null.
         stored = FLSpiel.model_validate(
