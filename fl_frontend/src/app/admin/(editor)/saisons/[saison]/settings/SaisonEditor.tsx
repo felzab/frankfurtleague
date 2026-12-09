@@ -29,7 +29,7 @@ import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvita
 import { requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
 
-import type { BoxRules } from "@/core/boxRules";
+import type { BoxRule, BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type { FLSpielplanShape } from "@/core/generated/client/types";
@@ -140,15 +140,29 @@ const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
     ? { incoming_team_id: id }
     : { bewerbung_id: id, version: bewerbung.version, ...(bewerbung.newSchool ? { shorthand } : {}) };
 
+/**
+ * Why a new school's code cannot be sent yet, in the phrase its box's rule words, since the section holds no form to show
+ * a refusal on the box: none typed, or not of the code's shape.
+ */
+function codeLock(code: string, { patterns = [], example }: BoxRule): Copy | undefined {
+  const typed = code.trim();
+  if (typed === "") return COPY.shared.field.required;
+  const shaped = patterns.length === 0 || patterns.some((source) => new RegExp(source, "u").test(typed));
+  return shaped || example === undefined ? undefined : COPY.shared.field.format(example);
+}
+
 function Replacement({
   saison,
   teams,
   incoming,
+  codeRule,
   begun,
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
+  /** The new school's code box's rule, read on the server off the write's lane. */
+  codeRule: BoxRule;
 } & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
@@ -165,8 +179,14 @@ function Replacement({
       acts={[
         {
           act: { verb: "replace", object: TEAM },
-          locked: begun || (consequence === undefined ? ADMIN_COPY.bothTeamsLocked : undefined),
-          // Asked only once both clubs are chosen, the button locked with its reason until then.
+          locked:
+            begun ||
+            (consequence === undefined
+              ? ADMIN_COPY.bothTeamsLocked
+              : arriving?.bewerbung?.newSchool === true
+                ? codeLock(shorthand, codeRule)
+                : undefined),
+          // Asked only once both clubs are chosen and a new school's code is typed, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
           run: async () => {
             if (out === null || arriving === undefined) return { ok: false };
@@ -229,6 +249,7 @@ export function SaisonEditor({
   shapes,
   teams,
   incoming,
+  codeRule,
   links,
   holder,
   closed,
@@ -244,6 +265,8 @@ export function SaisonEditor({
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
+  /** Read on the server, where the replacement's lane is. */
+  codeRule: BoxRule;
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
@@ -558,6 +581,7 @@ export function SaisonEditor({
                 saison={saison}
                 teams={teams}
                 incoming={incoming}
+                codeRule={codeRule}
                 begun={facts.begun}
               />
             ),

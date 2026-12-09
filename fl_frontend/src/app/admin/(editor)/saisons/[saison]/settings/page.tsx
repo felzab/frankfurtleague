@@ -16,6 +16,7 @@ import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { replaceTeam } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -91,6 +92,7 @@ export default async function SaisonSettingsPage({ params }: Props) {
       chip={saisonChipOf(saison)}
       record={{ id: saison.id, version: saison.version, values: valuesOf(saison) }}
       rules={boxRulesOf(saveSaison)}
+      codeRule={boxRulesOf(replaceTeam)["shorthand"] ?? {}}
       facts={{
         begun: saison.begun,
         takenPlace: saison.taken_place,
