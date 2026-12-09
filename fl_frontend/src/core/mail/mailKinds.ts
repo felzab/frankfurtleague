@@ -28,6 +28,7 @@ import { buildPictureRemovedEmail, buildReportEmail, buildReportNoticeEmail } fr
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
   buildAufstellungReminderEmail,
+  buildAustrittDepartedEmail,
   buildAustrittNoticeEmail,
   buildSpielAwardedEmail,
   buildSpielEinteilungEmail,
@@ -117,6 +118,7 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   spiel_awarded: buildSpielAwardedEmail,
   spiel_ergebnis_voided: buildSpielErgebnisVoidedEmail,
   austritt_notice: buildAustrittNoticeEmail,
+  austritt_departed: buildAustrittDepartedEmail,
   registrierung_confirmation: (data, handout) => buildRegistrierungConfirmationEmail(data, minted(handout)),
   registrierung_absage: buildRegistrierungAbsageEmail,
   invitation: (data, handout) => buildInvitationEmail(data, minted(handout)),

@@ -30,6 +30,7 @@ from app.api.invitations.services import (
     plan_invitation_mail,
 )
 from app.api.outbox.crud import deliveries_of
+from app.api.outbox.schemas import FLAustrittDepartedWay
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
@@ -39,7 +40,7 @@ from app.api.spielbestaetigungen.crud import (
     owe_the_told_notices_in_session,
     pull_told_spiele,
 )
-from app.api.spielbestaetigungen.services import changes_keyed_by_version
+from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
 from app.api.teams.crud import (
     enter_a_team,
     find_taken_name_refusal,
@@ -124,6 +125,7 @@ from app.core.dependencies import (
     PicturesReadCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
+    SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
@@ -132,6 +134,7 @@ from app.core.dependencies import (
     SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpieleReadCollection,
+    SpielerReadCollection,
     TeamsCollection,
     TeamsReadCollection,
 )
@@ -603,6 +606,48 @@ async def patch_team_saison(
     return await transact(db, save_the_team_and_its_row)
 
 
+async def _owe_the_departed_notice(
+    *,
+    saison_spieler_collection: ReadCollection,
+    spieler_collection: ReadCollection,
+    outbox_collection: AsyncCollection,
+    saison_id: str,
+    team_id: CustomObjectId,
+    departed: Mapping[str, Any],
+    austritt: FLAustrittDepartedWay | None,
+    now: datetime,
+    # The write's own, so the club leaves and is told in one commit; read before the write clears its seats or squad.
+    session: AsyncClientSession,
+) -> None:
+    """Owe the departed club's confirmed seats and the pupils of its live squad the notice of its leaving."""
+
+    # Under the squad index's collation, without which the read walks every squad row of every kept season.
+    squad = await pull_whole_from_db(
+        collection=saison_spieler_collection,
+        db_filter={"saison_id": saison_id, "team_id": team_id, "inactive_since": None},
+        projection=["spieler_id"],
+        collation=GERMAN_COLLATION,
+        session=session,
+    )
+    pupils = (
+        await pull_whole_from_db(
+            collection=spieler_collection,
+            db_filter={"_id": {"$in": [row["spieler_id"] for row in squad]}},
+            projection=["email"],
+            session=session,
+        )
+        if squad
+        else []
+    )
+
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=departed_notices_of(saison_id=saison_id, team_id=team_id, departed=departed, austritt=austritt, pupils=pupils),
+        now=now,
+    )
+
+
 @router.put(
     f"{by_id('team_id')}/saisons/{{saison_id}}/austritt",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -617,6 +662,8 @@ async def put_austritt(
     spiele_collection: SpieleCollection,
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
+    spieler_collection: SpielerReadCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -625,8 +672,8 @@ async def put_austritt(
     """Record how a team left the season, once: an exit is never lifted and never replaced.
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
-    finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
-    on is told the booking is lifted.
+    finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
+    reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -634,7 +681,7 @@ async def put_austritt(
 
     async def record_the_austritt(session: AsyncClientSession) -> None:
         stored = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name"], session=session
+            collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name", "kontakte"], session=session
         )
         # Two presses racing conflict on the row this writes, and the retry reads the exit the first left.
         refuse(find_austritt_standing_refusal(stored=stored.get("austritt")))
@@ -674,6 +721,17 @@ async def put_austritt(
             saison_id=saison_id,
             team_id=team_id,
             austritt_day=austritt_data.date,
+            now=germany_now,
+            session=session,
+        )
+        await _owe_the_departed_notice(
+            saison_spieler_collection=saison_spieler_collection,
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=team_id,
+            departed=stored,
+            austritt=FLAustrittDepartedWay(type=austritt_data.type, date=austritt_data.date),
             now=germany_now,
             session=session,
         )
@@ -776,6 +834,7 @@ async def replace_saison_team(
     saisons_collection: SaisonsCollection,
     spiele_collection: SpieleCollection,
     saison_spieler_collection: SaisonSpielerCollection,
+    spieler_collection: SpielerReadCollection,
     aufstellungen_collection: AufstellungenCollection,
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
@@ -786,8 +845,9 @@ async def replace_saison_team(
 ) -> None:
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
-    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
-    still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
+    confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
+    what the change of club means for it.
     """
 
     # Before any read: this one is refused whatever the season holds.
@@ -798,11 +858,12 @@ async def replace_saison_team(
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def hand_the_row_over(session: AsyncClientSession) -> None:
-        # For the 404. The outgoing club's own document is never read: nothing below needs it.
-        await pull_one_from_db(
+        # For the 404, and the name and seats the outgoing club's notice is owed by. The outgoing club's own document is
+        # never read: nothing below needs it.
+        outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            projection=["_id"],
+            projection=["_id", "name", "kontakte"],
             session=session,
         )
 
@@ -842,6 +903,19 @@ async def replace_saison_team(
                 own_team_id=team_id,
                 session=session,
             )
+        )
+
+        # Ahead of the hand-over, which clears the seats and retires the squad this reads.
+        await _owe_the_departed_notice(
+            saison_spieler_collection=saison_spieler_collection,
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=team_id,
+            departed=outgoing_row,
+            austritt=None,
+            now=germany_now,
+            session=session,
         )
 
         # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each

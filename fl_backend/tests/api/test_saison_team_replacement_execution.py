@@ -9,6 +9,8 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
+from app.api.outbox.schemas import FLAustrittDepartedData
+from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, VERSION_FIELD
@@ -21,9 +23,11 @@ from tests.documents import (
     saison_spieler_document,
     saison_team_document,
     spiel_document,
+    spieler_document,
     team_document,
 )
 from tests.isolation import COMMITTED, InterleavedCollection, SaisonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
+from tests.outbox import drained
 from tests.team_writes import replace_the_team
 from tests.worker import worker_database
 
@@ -363,6 +367,31 @@ class TestAReplacementHandsTheWholePlaceOver:
         assert after.aufstellungen == [(SAISON_ID, RIVAL), (PRIOR_SAISON_ID, WITHDRAWN)], (
             "the line-ups: the outgoing club's of this season go, and another club's and another season's stand"
         )
+
+
+class TestTheOutgoingTeamHearsOfItsReplacement:
+    """Owed in the replacement's own write, which clears the seats and retires the squad that nothing else would tell."""
+
+    async def test_its_confirmed_seats_and_its_live_pupils_are_told_and_no_other_teams_pupil(self, mongo_replica_set_url: str):
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            # A person behind each squad row of this season: the outgoing club's two live, its earlier leaver and the rival's.
+            await database[Collection.SPIELER].insert_many(
+                [spieler_document(ObjectId(KADER_PERSON_ID.format(index)), f"Person {index}", None) for index in (1, 2, 3, 4)]
+            )
+            await call_replace(database)
+
+            # Handed out on the replacement's day, so a mail checked against the seats the write cleared would be dropped here.
+            told = [
+                mail
+                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                if isinstance(mail.data, FLAustrittDepartedData)
+            ]
+
+        assert sorted(mail.to for mail in told) == sorted(
+            [OUTGOING_KONTAKTPERSON["email"], *(f"{KADER_PERSON_ID.format(index)}@schule.example" for index in (1, 2))]
+        )
+        expected = FLAustrittDepartedData(kind="austritt_departed", team=PLAYED_AS[WITHDRAWN][0], saison_id=SAISON_ID, austritt=None)
+        assert [mail.data for mail in told] == [expected] * len(told)
 
 
 class TestAnAbortTakesTheRetirementBack:

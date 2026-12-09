@@ -300,6 +300,9 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
         if kind == "austritt_notice":
             pass_.austritt_notices.append(mail.to)
             continue
+        # The departed club's own notice, which no case of the sweep reads.
+        if kind == "austritt_departed":
+            continue
 
         appointment = data["appointment"]
         old = FLSpielbestaetigungAppointment(date=appointment["date"], time=appointment["time"])

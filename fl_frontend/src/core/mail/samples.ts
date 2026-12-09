@@ -294,6 +294,18 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["kontakt"],
     cases: [{ ...MAILED, key: "default", data: { kind: "austritt_notice", saison_id: SAISON, team: TEAM, spiele: [APPOINTMENT] } }],
   },
+  austritt_departed: {
+    group: "teams",
+    roles: ["kontakt", "spieler"],
+    cases: [
+      {
+        ...MAILED,
+        key: "default",
+        data: { kind: "austritt_departed", saison_id: SAISON, team: TEAM, austritt: { type: "rueckzug", date: DEADLINE } },
+      },
+      { ...MAILED, key: "replaced", data: { kind: "austritt_departed", saison_id: SAISON, team: TEAM, austritt: null } },
+    ],
+  },
   registrierung_confirmation: {
     group: "teams",
     roles: ["spieler"],
