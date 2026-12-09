@@ -270,6 +270,8 @@ export const ADMIN_COPY = catalogue({
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
     acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
     declinedOn: labelOnDay(COPY.shared.state.declined),
+    /** An undecided application's last day, after which the deletion pass takes it unless every seat confirmed. */
+    validUntil: VALID_UNTIL,
     /** Why „Annehmen“ is locked while seats are unconfirmed, naming them in the seats' order: „Unbestätigt: Trainer“. */
     unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, SEAT_SHORT_FORM)}`,
     /** Why „Annehmen“ is locked while every group of the season is full. */
