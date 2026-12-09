@@ -3,13 +3,16 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
+from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.outbox.schemas import FLAustrittDepartedData, FLAustrittDepartedWay
 from app.api.spielbestaetigungen.crud import owe_the_austritt_notices_in_session
 from app.core.collections import Collection
 from app.core.transactions import transaction_session
+from tests import documents
 from tests.austritt_corpus import (
     AUSTRITT_DAY,
     DAY_BEFORE,
@@ -27,7 +30,8 @@ from tests.austritt_corpus import (
 )
 from tests.database import a_clean_database
 from tests.handles import wired
-from tests.outbox import MAIL_NOW
+from tests.outbox import MAIL_NOW, drained
+from tests.team_writes import record_the_austritt
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -95,3 +99,53 @@ class TestAnOpponentHearsOfAnAustrittAtTheAustrittsOwnWrite:
             ]
         # Never the opponent's seat: the team editor reads a seat's last mail as the delivery of its link.
         assert {(row["reference"]["id"], row["reference"]["seat"]) for row in rows} == {(DEPARTED_ROW, None)}
+
+
+# The departed club's live pupil, one who left its squad earlier, one holding a seat's address too, and the opponent's.
+PUPIL = ObjectId("6890a1b2c3d4e5f6077600c1")
+LEFT_EARLIER = ObjectId("6890a1b2c3d4e5f6077600c2")
+SEAT_HOLDER = ObjectId("6890a1b2c3d4e5f6077600c3")
+OPPONENTS_PUPIL = ObjectId("6890a1b2c3d4e5f6077600c4")
+
+
+class TestTheDepartedTeamHearsOfItsOwnAustritt:
+    """Owed in the exit's own write, since nothing else tells a club's pupils that their team is out of the season."""
+
+    async def test_its_confirmed_seats_and_its_live_pupils_are_told_once_and_no_other_teams_pupil(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url, spiele=[spiel(1, DEPARTED, OPPONENT, LATER)]) as (database, client):
+            seat_address = addresses(DEPARTED)[0]
+            await database[Collection.SPIELER].insert_many(
+                [
+                    documents.spieler_document(PUPIL, "Paula", "Pohl"),
+                    documents.spieler_document(LEFT_EARLIER, "Lena", "Lang"),
+                    documents.spieler_document(SEAT_HOLDER, "Sina", "Sitz", email=seat_address),
+                    documents.spieler_document(OPPONENTS_PUPIL, "Olga", "Ost"),
+                ]
+            )
+            await database[Collection.SAISON_SPIELER].insert_many(
+                [
+                    documents.saison_spieler_document(PUPIL, SAISON_ID, DEPARTED),
+                    documents.saison_spieler_document(LEFT_EARLIER, SAISON_ID, DEPARTED, inactive_since=DAY_BEFORE),
+                    documents.saison_spieler_document(SEAT_HOLDER, SAISON_ID, DEPARTED),
+                    documents.saison_spieler_document(OPPONENTS_PUPIL, SAISON_ID, OPPONENT),
+                ]
+            )
+            await record_the_austritt(
+                database,
+                {"type": "disqualifikation", "reason": "Nicht angetreten", "date": AUSTRITT_DAY},
+                team_id=DEPARTED,
+                saison_id=SAISON_ID,
+                today=MAIL_NOW.date().isoformat(),
+                germany_now=MAIL_NOW,
+            )
+
+            departed = [mail for mail in await drained(database, client) if isinstance(mail.data, FLAustrittDepartedData)]
+
+        assert sorted(mail.to for mail in departed) == sorted([*addresses(DEPARTED), f"{PUPIL}@schule.example"])
+        told = FLAustrittDepartedData(
+            kind="austritt_departed",
+            team="Goethe",
+            saison_id=SAISON_ID,
+            austritt=FLAustrittDepartedWay(type="disqualifikation", date=AUSTRITT_DAY),
+        )
+        assert [mail.data for mail in departed] == [told] * len(departed)

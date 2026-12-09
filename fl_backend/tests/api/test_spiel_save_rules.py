@@ -905,7 +905,7 @@ def joined_side(team_id: str, name: str, disqualified_from: str | None = None, *
     # `type` is never varied: the rule reads the date, so a `rueckzug` would exercise the same branch.
     record = None if disqualified_from is None else {"type": "disqualifikation", "reason": "Nicht angetreten", "date": disqualified_from}
 
-    return {**team(team_id, name), "logo_id": None, "austritt": record, **fields}
+    return {**team(team_id, name), "gruppe": "A", "logo_id": None, "austritt": record, "exited": None, **fields}
 
 
 def joined(

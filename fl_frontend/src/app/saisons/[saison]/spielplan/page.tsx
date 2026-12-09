@@ -63,6 +63,7 @@ async function readSpieltage(params: Props["params"], searchParams: Props["searc
                 <SpielList
                   spiele={spieltag.spiele.toSorted(byAnpfiff).map(spielRowOf)}
                   layout="cards"
+                  note={spieltag.byes.length === 0 ? undefined : COPY.spielplan.byes(spieltag.byes.map((bye) => bye.name))}
                 />
               ),
             })),

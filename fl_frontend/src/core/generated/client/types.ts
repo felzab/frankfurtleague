@@ -1200,6 +1200,25 @@ export interface FLAustritt {
 }
 
 /**
+ * How a club left a season and from which day, never why.
+ */
+export interface FLAustrittDepartedWay {
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  date: string;
+  type: FLAustrittType;
+}
+
+/**
+ * The departed club's own word that it is out of the season, to its confirmed seats and its pupils, owed at the write.
+ */
+export interface FLAustrittDepartedData {
+  austritt: FLAustrittDepartedWay | null;
+  kind: "austritt_departed";
+  saison_id: string;
+  team: string;
+}
+
+/**
  * A fixture as a mail lists it: its two sides in the fixture's order, its day and its hour where it holds them.
  */
 export interface FLSpielMailEntry {
@@ -2273,6 +2292,17 @@ export interface FLKaderResponse {
 }
 
 /**
+ * A club sitting a group matchday out, by its name and group in the season.
+ */
+export interface FLSpielplanBye {
+  gruppe: FLGruppenNames;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
+/**
  * The penalty shoot-out that settled a level fixture: the side with more goals in it won.
  */
 export interface FLSpielElfmeterschiessen {
@@ -2304,9 +2334,20 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * One side as a read serves it: its club's name and shorthand in the season, and its logo.
+ * How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.
+ */
+export interface FLSpielSideExited {
+  austritt_type: FLAustrittType;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  exited_since: string;
+}
+
+/**
+ * One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.
  */
 export interface FLSpielTeamFieldJoined {
+  exited: FLSpielSideExited | null;
+  gruppe: FLGruppenNames;
   logo_id: string | null;
   /** @minLength 1 */
   name: string;
@@ -2393,9 +2434,10 @@ export interface FLSpielJoined {
 }
 
 /**
- * One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them.
+ * One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes.
  */
 export interface FLSpielplanSpieltag {
+  byes: FLSpielplanBye[];
   end: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
@@ -2959,6 +3001,7 @@ export interface FLOutboxHandout {
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
+    | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
     | FLInvitationData
@@ -5052,6 +5095,7 @@ export interface FLSpieleAdminSingleResponse {
  * One matchday as the administrator's Spiele list shows it, its matches in the admin shape.
  */
 export interface FLSpielplanSpieltagAdmin {
+  byes: FLSpielplanBye[];
   end: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;

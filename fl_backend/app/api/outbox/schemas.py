@@ -9,7 +9,15 @@ from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
+from app.shared.schemas.literals import (
+    FLAddressChangeWay,
+    FLAdminTier,
+    FLAustrittType,
+    FLGruppenNames,
+    FLKontaktSeat,
+    FLSpielSide,
+    FLTrikotFarbe,
+)
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # A mail's data carries the facts its builder renders and never a sentence.
@@ -309,6 +317,24 @@ class FLAustrittNoticeData(BaseReadModel):
     spiele: list[FLSpielMailEntry] = Field(min_length=1)
 
 
+class FLAustrittDepartedWay(BaseReadModel):
+    """How a club left a season and from which day, never why."""
+
+    type: FLAustrittType
+    date: CustomDateString
+
+
+class FLAustrittDepartedData(BaseReadModel):
+    """The departed club's own word that it is out of the season, to its confirmed seats and its pupils, owed at the write."""
+
+    kind: Literal["austritt_departed"]
+    # The club's name in that season, as it stood before the write.
+    team: str
+    saison_id: str
+    # Null where a replacement took the club out before the season's start, which records no exit.
+    austritt: FLAustrittDepartedWay | None
+
+
 class FLRegistrierungLinkData(BaseReadModel):
     """A pupil's confirmation link, owed by the submission or a corrected address."""
 
@@ -442,6 +468,7 @@ FLOutboxData = Annotated[
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
+    | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
     | FLInvitationData
@@ -483,6 +510,7 @@ type FLOutboxKind = Literal[
     "spiel_awarded",
     "spiel_ergebnis_voided",
     "austritt_notice",
+    "austritt_departed",
     "registrierung_confirmation",
     "registrierung_absage",
     "invitation",

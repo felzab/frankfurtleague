@@ -77,6 +77,20 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
     """One side with its season row folded in by `$mergeObjects`, never a rebuilt object, which would copy `FLSpielTeamField`'s keys."""
 
     matching_row = {"$filter": {"input": f"${SAISON_TEAMS_AS_NAME}", "cond": {"$eq": ["$$this.team_id", f"${side}.team_id"]}}}
+    # From the exit's day on, an undated fixture included, as `find_departed_occupants` judges it: a string compares as a
+    # day, and a missing `date` reads as null, which no day equals.
+    exited = {
+        "$cond": [
+            {
+                "$and": [
+                    {"$ne": [{"$ifNull": ["$$row.austritt", None]}, None]},
+                    {"$or": [{"$eq": [{"$ifNull": ["$date", None]}, None]}, {"$gte": ["$date", "$$row.austritt.date"]}]},
+                ]
+            },
+            {"austritt_type": "$$row.austritt.type", "exited_since": "$$row.austritt.date"},
+            None,
+        ]
+    }
     # One `$let` for every key, so the name a side is served under and the way its club left can never
     # be answered off different rows. Merged last, so the row's name wins over anything the document holds.
     joined_state = {
@@ -85,7 +99,9 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
             "in": {
                 "name": "$$row.name",
                 "shorthand": "$$row.shorthand",
+                "gruppe": "$$row.gruppe",
                 "austritt": {"$ifNull": ["$$row.austritt", None]},
+                "exited": exited,
                 "logo_id": "$$row.logo_id",
             },
         }
@@ -349,7 +365,7 @@ def _joined_schiedsrichter() -> Mapping[str, Any]:
 
 
 def _junctions_lookup() -> Mapping[str, Any]:
-    """Both sides' rows of the fixture's own season: the name and shorthand each is played under, the way it left and its logo."""
+    """Both sides' rows of the fixture's own season: the name and shorthand each is played under, its group, the way it left and its logo."""
 
     return {
         "$lookup": {
@@ -375,7 +391,7 @@ def _junctions_lookup() -> Mapping[str, Any]:
                     }
                 },
                 build_logo_lookup("team_id"),
-                {"$project": {"_id": 0, "team_id": 1, "name": 1, "shorthand": 1, "austritt": 1, "logo_id": LOGO_ID}},
+                {"$project": {"_id": 0, "team_id": 1, "name": 1, "shorthand": 1, "gruppe": 1, "austritt": 1, "logo_id": LOGO_ID}},
             ],
             "as": SAISON_TEAMS_AS_NAME,
         }
@@ -1301,7 +1317,7 @@ def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLB
             if occupant is None or occupant.austritt is None:
                 continue
 
-            # The internal fixture: the ordering is against the day a club left, which no served side carries.
+            # The day rule `_joined_side` serves as `exited`, so the Übersicht's fault and the public mark agree.
             effective = occupant.austritt.date
             if spiel.date is not None and spiel.date < effective:
                 continue

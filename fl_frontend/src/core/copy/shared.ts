@@ -504,6 +504,8 @@ export const COPY = catalogue({
 
   spielplan: {
     spieltage: "Spieltage",
+    /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
+    byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 

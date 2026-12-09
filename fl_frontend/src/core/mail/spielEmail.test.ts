@@ -260,7 +260,7 @@ describe("the notice of a deleted result", () => {
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
     expect(mail.subjectLine).toBe(WORDS.voidedSubject(62));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35), WORDS.enteredAgain]]);
+    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35)]]);
     expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.facts.before, value: COPY.spielplan.score({ team1: 2, team2: 1 }, null) });
   });
 });
@@ -303,9 +303,33 @@ describe("the notice of a club's exit", () => {
     const labels = block !== undefined && "facts" in block ? block.facts.map((fact) => fact.label) : [];
 
     expect(labels).toStrictEqual(["14. März 2027 um 15:30", "21. März 2027", COPY.spielplan.when(null, null)]);
-    // The lead alone, before the block or after it: nothing mails the walkover, so a sentence saying the league writes
-    // again is a promise nobody keeps.
+    // The lead, and under the list only that the matches will probably not be played: nothing mails the walkover, so a
+    // sentence saying the league writes again is a promise nobody keeps.
     expect(mail.paragraphs).toStrictEqual([[expect.anything()]]);
-    expect(mail.afterBlock).toBeUndefined();
+    expect(mail.afterBlock).toStrictEqual([[SERVER_COPY.mail.austrittNotice.probablyNotPlayed]]);
+  });
+});
+
+/* A club told it left without the route would read a disqualification as its own withdrawal, and a replacement dated
+   by an exit nobody recorded would name a day that means nothing. */
+describe("the departed club's own notice", () => {
+  const data = { kind: "austritt_departed", team: "Goethe-Gymnasium", saison_id: "2027" } as const;
+  const handout = { token: null, secret: null, origin: ORIGIN, to: TO };
+
+  it("names an exit's route and its day", () => {
+    const mail = mailFor("austritt_departed", { ...data, austritt: { type: "disqualifikation", date: "2027-03-14" } }, handout);
+
+    expect(mail.subjectLine).toBe(SERVER_COPY.mail.austrittNotice.subject(data.team));
+    expect(mail.block).toStrictEqual({
+      title: COPY.shared.austritt.disqualifikation.label,
+      facts: [{ label: COPY.shared.facts.effectiveFrom, value: "14. März 2027" }],
+    });
+  });
+
+  it("names neither for a replacement", () => {
+    const mail = mailFor("austritt_departed", { ...data, austritt: null }, handout);
+
+    expect(mail.paragraphs).toStrictEqual([[SERVER_COPY.mail.austrittNotice.lead(data.team, data.saison_id)]]);
+    expect(mail.block).toBeUndefined();
   });
 });

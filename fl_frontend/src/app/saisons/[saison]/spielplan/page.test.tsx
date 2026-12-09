@@ -23,7 +23,9 @@ const team = (id: string, name: string) => ({
   team_id: id.repeat(24),
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
+  gruppe: "A" as const,
   logo_id: null,
+  exited: null,
   tore: null,
 });
 
@@ -64,6 +66,7 @@ const SPIELPLAN = {
       end: null,
       version: 1,
       spiele: [spiel(1, "2027-05-02"), spiel(2, "2027-05-01")],
+      byes: [],
     },
   ],
 } as FLSpielplanResponse;

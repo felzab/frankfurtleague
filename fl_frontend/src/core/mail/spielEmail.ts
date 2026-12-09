@@ -8,6 +8,7 @@ import { SERVER_COPY } from "../serverCopy";
 import type { Copy } from "../copy";
 import type {
   FLAufstellungReminderData,
+  FLAustrittDepartedData,
   FLAustrittNoticeData,
   FLSpielAwardedData,
   FLSpielEinteilungData,
@@ -321,7 +322,7 @@ export function buildSpielErgebnisVoidedEmail(
   { spiel_nr: spielNr, spiel, voided, caused_by: causedBy }: FLSpielErgebnisVoidedData,
   { origin }: MailOrigin,
 ): Mail {
-  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy), WORDS.enteredAgain], {
+  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {
     title: paarung(spiel),
     facts: [...resultFacts(spielNr, spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
   });
@@ -329,17 +330,41 @@ export function buildSpielErgebnisVoidedEmail(
 
 /**
  * The word to an opponent that a club left the season, listing the fixtures left open between them, an undated one by
- * what is still to settle. No button, as every notice, and no later mail promised: nothing mails a walkover.
+ * what is still to settle, and that they will probably not be played. No button, as every notice, and no later mail
+ * promised: nothing mails a walkover.
  */
 export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FLAustrittNoticeData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.austrittNotice;
 
-  return noticeEmail(words.subject(team), origin, [words.lead(team, saison)], {
-    title: COPY.page.spiele,
-    facts: spiele.map((spiel) => ({
-      label: words.when(dayOf(spiel.date), timeOf(spiel.time)),
-      value: paarung(spiel),
-    })),
-    labelsWrap: true,
-  });
+  return {
+    ...noticeEmail(words.subject(team), origin, [words.lead(team, saison)], {
+      title: COPY.page.spiele,
+      facts: spiele.map((spiel) => ({
+        label: words.when(dayOf(spiel.date), timeOf(spiel.time)),
+        value: paarung(spiel),
+      })),
+      labelsWrap: true,
+    }),
+    afterBlock: [[words.probablyNotPlayed]],
+  };
+}
+
+/**
+ * The word to the departed club's own seats and pupils, in the opponents' subject and lead: an exit names its route and
+ * its day, and a replacement before the season's start neither. No button, as every notice.
+ */
+export function buildAustrittDepartedEmail({ team, saison_id: saison, austritt }: FLAustrittDepartedData, { origin }: MailOrigin): Mail {
+  const words = SERVER_COPY.mail.austrittNotice;
+
+  return noticeEmail(
+    words.subject(team),
+    origin,
+    [words.lead(team, saison)],
+    austritt === null
+      ? undefined
+      : {
+          title: COPY.shared.austritt[austritt.type].label,
+          facts: [{ label: COPY.shared.facts.effectiveFrom, value: formatDateLong(dayOf(austritt.date)) }],
+        },
+  );
 }

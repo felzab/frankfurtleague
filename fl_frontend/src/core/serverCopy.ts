@@ -387,14 +387,10 @@ export const SERVER_COPY = catalogue({
        */
       awardedSubject: (spielNr: number, team: string) => `${spieleNamed([spielNr])} wird für ${team} gewertet`,
       awarded: (spiel: Words, team: string) => [`Die Liga hat ${textOf(spiel)} für `, { strong: team }, " gewertet."] as const,
-      /**
-       * A result a save deleted, to both clubs that played it, naming the match whose change caused it; the administration
-       * enters the result again once the match is played anew.
-       */
+      /** A result a save deleted, to both clubs that played it, naming the match whose change caused it. */
       voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
       voided: (spiel: Words, cause: number) =>
         `Wegen einer Änderung an ${spieleNamed([cause])} ist das Ergebnis von ${textOf(spiel)} gelöscht.`,
-      enteredAgain: "Es wird neu eingetragen.",
     },
 
     /**
@@ -408,12 +404,15 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * An opponent's word that a club left the season, its lead opening on the club's name, set semibold. A subject naming
-     * a team names it last, as every mail's does: a name runs to 60 characters, and a cut subject keeps what it is about.
+     * A club's leaving the season, as its opponents and its own seats and pupils are told it, the lead opening on the
+     * club's name, set semibold. A subject naming a team names it last, as every mail's does: a name runs to 60
+     * characters, and a cut subject keeps what it is about.
      */
     austrittNotice: {
       subject: (team: string) => `${MAIL_NAME.departed}: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
+      /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
+      probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
       /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
       when: (day: CalendarDay | null, time: TimeOfDay | null) =>
         day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
@@ -695,6 +694,7 @@ export const SERVER_COPY = catalogue({
       kontakt_confirmation: { name: "Eintrag im Team" },
       invitation: { name: ADMIN_COPY.team.registrierungLink },
       austritt_notice: { name: MAIL_NAME.departed },
+      austritt_departed: { name: "Austritt des eigenen Teams" },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       sign_in_code: { name: "Anmeldecode" },

@@ -2670,6 +2670,61 @@
         "title": "FLAustritt",
         "type": "object"
       },
+      "FLAustrittDepartedData": {
+        "description": "The departed club's own word that it is out of the season, to its confirmed seats and its pupils, owed at the write.",
+        "properties": {
+          "austritt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAustrittDepartedWay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "austritt_departed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id",
+          "austritt"
+        ],
+        "title": "FLAustrittDepartedData",
+        "type": "object"
+      },
+      "FLAustrittDepartedWay": {
+        "description": "How a club left a season and from which day, never why.",
+        "properties": {
+          "date": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FLAustrittType"
+          }
+        },
+        "required": [
+          "type",
+          "date"
+        ],
+        "title": "FLAustrittDepartedWay",
+        "type": "object"
+      },
       "FLAustrittNoticeData": {
         "description": "An opponent's word that a club left the season, owed at the exit's own write: the fixtures left open between them.",
         "properties": {
@@ -6127,6 +6182,7 @@
                 "address_change_link": "#/components/schemas/FLAddressChangeLinkData",
                 "address_change_notice": "#/components/schemas/FLAddressChangeNoticeData",
                 "aufstellung_reminder": "#/components/schemas/FLAufstellungReminderData",
+                "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
                 "ban": "#/components/schemas/FLBanData",
                 "bewerbung_absage": "#/components/schemas/FLBewerbungAbsageData",
@@ -6227,6 +6283,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLAustrittNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAustrittDepartedData"
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungLinkData"
@@ -12176,6 +12235,25 @@
         ],
         "type": "string"
       },
+      "FLSpielSideExited": {
+        "description": "How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.",
+        "properties": {
+          "austritt_type": {
+            "$ref": "#/components/schemas/FLAustrittType"
+          },
+          "exited_since": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Exited Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "austritt_type",
+          "exited_since"
+        ],
+        "title": "FLSpielSideExited",
+        "type": "object"
+      },
       "FLSpielSideStanding": {
         "description": "Where one side of a group match stands in the Tabelle: its group, and its `platz`, null while it holds none.",
         "properties": {
@@ -12234,8 +12312,21 @@
         "type": "object"
       },
       "FLSpielTeamFieldJoined": {
-        "description": "One side as a read serves it: its club's name and shorthand in the season, and its logo.",
+        "description": "One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.",
         "properties": {
+          "exited": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielSideExited"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gruppe": {
+            "$ref": "#/components/schemas/FLGruppenNames"
+          },
           "logo_id": {
             "anyOf": [
               {
@@ -12281,7 +12372,9 @@
           "tore",
           "name",
           "shorthand",
-          "logo_id"
+          "gruppe",
+          "logo_id",
+          "exited"
         ],
         "title": "FLSpielTeamFieldJoined",
         "type": "object"
@@ -14824,6 +14917,31 @@
         "title": "FLSpielorteSingleResponse",
         "type": "object"
       },
+      "FLSpielplanBye": {
+        "description": "A club sitting a group matchday out, by its name and group in the season.",
+        "properties": {
+          "gruppe": {
+            "$ref": "#/components/schemas/FLGruppenNames"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name",
+          "gruppe"
+        ],
+        "title": "FLSpielplanBye",
+        "type": "object"
+      },
       "FLSpielplanResponse": {
         "description": "A season's matchdays in the order they are played, and the one the Spielplan opens on.\n\n`current_spieltag_id` is null for a season with no matchday.",
         "properties": {
@@ -14884,8 +15002,15 @@
         "type": "object"
       },
       "FLSpielplanSpieltag": {
-        "description": "One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them.",
+        "description": "One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes.",
         "properties": {
+          "byes": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielplanBye"
+            },
+            "title": "Byes",
+            "type": "array"
+          },
           "end": {
             "anyOf": [
               {
@@ -14949,7 +15074,8 @@
           "saison_phase",
           "saison_id",
           "version",
-          "spiele"
+          "spiele",
+          "byes"
         ],
         "title": "FLSpielplanSpieltag",
         "type": "object"
@@ -14957,6 +15083,13 @@
       "FLSpielplanSpieltagAdmin": {
         "description": "One matchday as the administrator's Spiele list shows it, its matches in the admin shape.",
         "properties": {
+          "byes": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielplanBye"
+            },
+            "title": "Byes",
+            "type": "array"
+          },
           "end": {
             "anyOf": [
               {
@@ -15020,7 +15153,8 @@
           "saison_phase",
           "saison_id",
           "version",
-          "spiele"
+          "spiele",
+          "byes"
         ],
         "title": "FLSpielplanSpieltagAdmin",
         "type": "object"
@@ -23673,7 +23807,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is\non is told the booking is lifted.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -24133,7 +24267,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party\nstill on a fixture that a lifted call-off told it is on is told what the change of club means for it.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

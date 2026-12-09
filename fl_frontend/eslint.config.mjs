@@ -843,6 +843,7 @@ const DESIGN_BANS = [
         "src/kit/Card.tsx",
         "src/kit/Aufstellung.tsx",
         "src/kit/SpielRow.tsx",
+        "src/kit/SpielHead.tsx",
         "src/kit/StageFold.tsx",
         "src/kit/Facts.tsx",
         "src/kit/PictureGrid.tsx",

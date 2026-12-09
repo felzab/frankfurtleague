@@ -3285,8 +3285,8 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
  * Record how a team left the season, once: an exit is never lifted and never replaced.
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
- * on is told the booking is lifted.
+ * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
+ * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustritt = async (
@@ -3478,8 +3478,9 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
- * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+ * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
+ * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
+ * what the change of club means for it.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

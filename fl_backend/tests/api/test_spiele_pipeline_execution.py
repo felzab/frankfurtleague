@@ -132,6 +132,29 @@ class TestTheJoinedDisqualification:
         assert (team2["name"], team2["austritt"]) == ("Beta 2025", None)
 
 
+class TestTheExitMarksTheSpieleFromItsDay:
+    async def test_a_spiel_before_the_exit_is_unmarked_and_one_on_its_day_or_undated_is_marked(self, mongo_replica_set_url: str) -> None:
+        """Against each fixture's own day, never today's, since a cached page cleared by writes alone keeps its judgement."""
+
+        exit_day = AUSTRITT["date"]
+        played_before = {**a_spiel(), "date": "2026-03-13"}
+        on_the_day = {**a_spiel(), "_id": ObjectId(), "spiel_nr": 2, "date": exit_day}
+        undated = {**a_spiel(), "_id": ObjectId(), "spiel_nr": 3, "date": None, "time": None}
+
+        async with on_a_spiel(mongo_replica_set_url, played_before, []) as database:
+            await database[Collection.SPIELE].insert_many([on_the_day, undated])
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"saison_id": SAISON, "team_id": VERDICT_AWAY}, {"$set": {"austritt": dict(AUSTRITT)}}
+            )
+            cursor = await database[Collection.SPIELE].aggregate(
+                build_spiele_pipeline(db_filter={"saison_id": SAISON}, sort_by=[("spiel_nr", 1)])
+            )
+            spiele = await cursor.to_list()
+
+        exited = {"austritt_type": AUSTRITT["type"], "exited_since": exit_day}
+        assert [(spiel["team1"]["exited"], spiel["team2"]["exited"]) for spiel in spiele] == [(None, None), (None, exited), (None, exited)]
+
+
 class TestWhatTheMergeMustNotBreak:
     async def test_the_stored_keys_survive_the_merge(self, mongo_replica_set_url: str) -> None:
         """`$mergeObjects` adds one key where listing the stored ones would drop whatever it missed, and meets a null side too."""
@@ -140,7 +163,7 @@ class TestWhatTheMergeMustNotBreak:
         async with on_a_spiel(mongo_replica_set_url, spiel, []) as database:
             team2 = (await joined(database))["team2"]
 
-        assert (team2["team_id"], team2["name"], team2["tore"]) == (VERDICT_AWAY, "Beta", None)
+        assert (team2["team_id"], team2["name"], team2["gruppe"], team2["tore"]) == (VERDICT_AWAY, "Beta", "A", None)
 
 
 class TestASpielNamesItsSpielortAsItIsCalledNow:

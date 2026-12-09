@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_valida
 from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedAdmin
 from app.shared.schemas.bounds import SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLSaisonPhase, FLSaisonStatus
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -59,10 +59,21 @@ class FLPatchSpieltagPayload(BasePayload):
         return end
 
 
+class FLSpielplanBye(BaseModel):
+    """A club sitting a group matchday out, by its name and group in the season."""
+
+    team_id: CustomObjectId
+    name: str = Field(min_length=1)
+    gruppe: FLGruppenNames
+
+
 class FLSpielplanSpieltag(FLSpieltag):
-    """One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them."""
+    """One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes."""
 
     spiele: list[FLSpielJoined]
+    # Derived on read and stored nowhere: each club of a group on none of this matchday's fixtures, by group, then name;
+    # empty on a knockout matchday.
+    byes: list[FLSpielplanBye]
 
 
 FLSpielplanSpieltagListAdapter = TypeAdapter(list[FLSpielplanSpieltag])

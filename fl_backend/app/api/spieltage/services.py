@@ -13,7 +13,7 @@ from app.api.spieltage.schemas import (
 from app.core.codes import Code
 from app.core.exceptions import FieldFault, faults_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLSaisonStatus
+from app.shared.schemas.literals import SIDES, FLSaisonStatus
 
 
 def order_spieltage[Spieltag: FLSpieltag](spieltage: list[Spieltag]) -> list[Spieltag]:
@@ -26,16 +26,43 @@ def order_spieltage[Spieltag: FLSpieltag](spieltage: list[Spieltag]) -> list[Spi
     return sorted(spieltage, key=lambda spieltag: (PHASE_RANK[spieltag.saison_phase], spieltag.position, str(spieltag.id)))
 
 
+def _byes_of(
+    spieltag_raw: Mapping[str, Any], spiele_raw: Sequence[Mapping[str, Any]], gruppen: Mapping[str, Mapping[Any, Any]]
+) -> list[dict[str, Any]]:
+    """Each club of a group on none of a group matchday's joined fixtures, by group, then name; none on a knockout matchday."""
+
+    if spieltag_raw["saison_phase"] != "gruppenphase":
+        return []
+
+    fielded = {side["team_id"] for spiel_raw in spiele_raw for slot in SIDES if (side := spiel_raw.get(slot)) is not None}
+
+    return [
+        {"team_id": team_id, "name": name, "gruppe": gruppe}
+        for gruppe in sorted(gruppen)
+        for team_id, name in sorted(gruppen[gruppe].items(), key=lambda club: club[1])
+        if team_id not in fielded
+    ]
+
+
 def _with_their_spiele(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     spiele_by_spieltag: dict[Any, list[Mapping[str, Any]]] = {}
+    # Each group's clubs by their joined sides across the group phase, where the draw has every club of a group meet
+    # every other, so the read needs no second one of the season's rows.
+    gruppen: dict[str, dict[Any, str]] = {}
     for spiel_raw in sorted(spiele_raw, key=lambda spiel_raw: spiel_raw["spiel_nr"]):
         spiele_by_spieltag.setdefault(spiel_raw["spieltag_id"], []).append(spiel_raw)
+        if spiel_raw["saison_phase"] == "gruppenphase":
+            for slot in SIDES:
+                if (side := spiel_raw.get(slot)) is not None:
+                    gruppen.setdefault(side["gruppe"], {})[side["team_id"]] = side["name"]
 
-    return [{**raw, "spiele": spiele_by_spieltag.get(raw["_id"], [])} for raw in spieltage_raw]
+    return [
+        {**raw, "spiele": (spiele := spiele_by_spieltag.get(raw["_id"], [])), "byes": _byes_of(raw, spiele, gruppen)} for raw in spieltage_raw
+    ]
 
 
 def build_spielplan(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]) -> list[FLSpielplanSpieltag]:
-    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr`."""
+    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr` and its byes."""
 
     return order_spieltage(FLSpielplanSpieltagListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 

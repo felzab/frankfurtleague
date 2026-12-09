@@ -4,6 +4,7 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
+import { austrittChip } from "@/features/teams/team";
 
 import { isNoShow } from "./ergebnis";
 
@@ -78,8 +79,12 @@ export function quelleWords(quelle: FLSpielQuelle | null): { short: Copy; long: 
     : { short: words.verliererShort(quelle.spiel_nr), long: words.verlierer(quelle.spiel_nr) };
 }
 
+/** A side's club, with the chip of its exit on a match the read dates on or after the day it left. */
 function sideOf(team: FLSpielTeamFieldJoined | null, quelle: FLSpielQuelle | null): SpielSide {
-  if (team !== null) return { name: { record: team.name }, plaque: { record: team.shorthand }, logo: team.logo_id };
+  if (team !== null) {
+    const known = { name: { record: team.name }, plaque: { record: team.shorthand }, logo: team.logo_id };
+    return team.exited === null ? known : { ...known, chip: austrittChip(team.exited.austritt_type) };
+  }
   const words = quelleWords(quelle);
   return words === null
     ? { name: COPY.spielplan.quelle.open, plaque: { quelle: null } }
@@ -190,12 +195,14 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
 }
 
 /**
- * A match as a row of a matchday's list, the third-place match saying so before its date, since the final's tab holds it
- * beside the final.
+ * A match as a row of a matchday's list, saying before its date what the matchday's head does not: a group match its
+ * group, since one matchday holds every group's, and the third-place match its name, since the final's tab holds it.
  */
-export function spielRowOf(spiel: Listed): SpielRowProps & { id: string } {
+export function spielRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
-  return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.saison.labelled(SERVER_COPY.saison.platz3, when) : when);
+  const gruppe = spiel.saison_phase === "gruppenphase" ? (spiel.team1 ?? spiel.team2)?.gruppe : undefined;
+  const label = spiel.for_third_place ? SERVER_COPY.saison.platz3 : gruppe === undefined ? null : SERVER_COPY.saison.gruppe(gruppe);
+  return rowOf(spiel, label === null ? when : SERVER_COPY.saison.labelled(label, when));
 }
 
 /**
