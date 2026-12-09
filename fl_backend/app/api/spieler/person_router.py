@@ -14,12 +14,7 @@ from app.api.saisons.services import spieltag_of
 from app.api.saisons.torschuetzen import count_tore
 from app.api.spielberichte.services import build_state_pipeline
 from app.api.spieler.crud import find_a_taken_rolle, pull_kader_room
-from app.api.spieler.schemas import (
-    FLKaderResponse,
-    FLKaderRoom,
-    FLKaderRow,
-    FLPatchKaderRowPayload,
-)
+from app.api.spieler.schemas import FLKaderResponse, FLKaderRow, FLPatchKaderRowPayload
 from app.api.spieler.services import (
     build_kader_pipeline,
     build_self_pupil_filter,
@@ -136,7 +131,7 @@ async def get_kader(
 
     return FLKaderResponse(
         allowed_stufen=rules.allowed_stufen,
-        kader_room=FLKaderRoom(size=room.size, cap=room.cap),
+        kader_room=room,
         kader=await _read_the_kader(saison_spieler_collection=saison_spieler_collection, team_id=team_id, saison_id=saison_id, session=session),
     )
 

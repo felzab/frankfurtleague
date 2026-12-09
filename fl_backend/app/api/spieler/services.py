@@ -1,14 +1,14 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final, NamedTuple
+from typing import Any, Final
 
 from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP
 from app.api.spiele.schemas import unplayed_filter
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerRolle
+from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLKaderRoom, FLSpielerRolle
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -147,14 +147,7 @@ def build_live_kader_filter(*, saison_id: str, team_id: CustomObjectId, excludin
     }
 
 
-class KaderRoom(NamedTuple):
-    """One squad's capped rows and its season's `max_kader_size`."""
-
-    size: int
-    cap: int
-
-
-def find_full_kader_refusal(*, room: KaderRoom, nominee: bool) -> APIError | None:
+def find_full_kader_refusal(*, room: FLKaderRoom, nominee: bool) -> APIError | None:
     """`kader_full` where the squad takes no further entry, or `None`, a nominee standing outside the cap."""
 
     if nominee or room.size < room.cap:

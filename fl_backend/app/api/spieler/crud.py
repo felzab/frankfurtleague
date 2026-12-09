@@ -9,9 +9,8 @@ from app.api.photos.crud import remove_picture_in_session
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielberichte.crud import empty_pupil_entries_in_session
-from app.api.spieler.schemas import FLSpielerRolle
+from app.api.spieler.schemas import FLKaderRoom, FLSpielerRolle
 from app.api.spieler.services import (
-    KaderRoom,
     build_live_kader_filter,
     build_live_rolle_filter,
     build_self_pupil_filter,
@@ -80,7 +79,7 @@ async def pull_kader_room(
     # The writing player, whose own row takes no place from them; `None` where the count is asked for nobody.
     excluding_spieler_id: CustomObjectId | None,
     session: AsyncClientSession | None,
-) -> KaderRoom:
+) -> FLKaderRoom:
     """How many capped rows the squad holds and the season's cap on them."""
 
     # Under the squad index's collation, without which the count walks every squad row of every kept season.
@@ -90,7 +89,7 @@ async def pull_kader_room(
         collation=GERMAN_COLLATION,
     )
 
-    return KaderRoom(size=size, cap=rules.max_kader_size)
+    return FLKaderRoom(size=size, cap=rules.max_kader_size)
 
 
 async def refuse_a_closed_kader(

@@ -54,7 +54,6 @@ from app.api.registrierungen.services import (
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
-from app.api.spieler.schemas import FLKaderRoom
 from app.api.spieler.services import find_full_kader_refusal
 from app.core.collections import Collection
 from app.core.crud import (
@@ -201,7 +200,7 @@ async def get_open_registrierungen(
     return FLOpenRegistrierungenResponse(
         team_id=team_id,
         saison_id=saison_id,
-        kader_room=FLKaderRoom(size=room.size, cap=room.cap),
+        kader_room=room,
         registrierungen=[as_served(row) for row in served],
     )
 
