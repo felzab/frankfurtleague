@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useContext, useEffect, useState } from "react";
+import { createContext, use, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useParams, usePathname, useSelectedLayoutSegments } from "next/navigation";
 
 import { Button as AriaButton } from "react-aria-components/Button";
@@ -31,7 +31,7 @@ import { NavigationLink, useLeftArea, usePressed } from "./WholePage";
 
 import type { Copy, RecordText } from "@/core/copy";
 import type { Route } from "next";
-import type { ReactElement, ReactNode } from "react";
+import type { Dispatch, ReactElement, ReactNode, SetStateAction } from "react";
 import type { IconName } from "./Icon";
 import type { MenuEntry, MenuLink } from "./Menu";
 
@@ -99,20 +99,28 @@ export type FrameSaisons = SaisonFrame | TeamFrame;
 
 type SaisonScopeValue = (SaisonFrame & { pages: readonly SaisonPage[] }) | (TeamFrame & { pages: readonly TeamPage[] });
 
-const SaisonContext = createContext<(SaisonScopeValue & { chosen: string | undefined }) | null>(null);
+/** The season each history entry showed, by the entry's key, so Back and Forward show a page in the season it had. */
+type Seen = ReadonlyMap<string, string | undefined>;
+
+type Scope = SaisonScopeValue & { chosen: string | undefined; seen: Seen };
+
+const SaisonContext = createContext<Scope | null>(null);
 
 /**
- * Hands the frame's seasons to its menus and holds the last season an address named in React state alone, so a reload
- * or a new sign-in starts at the standard season.
+ * Hands the frame's seasons to its menus and holds the season last shown, and the one each history entry showed, in
+ * React state alone, so a reload or a new sign-in starts at the standard season.
  */
 export function SaisonScope({ value, children }: { value: SaisonScopeValue; children: ReactNode }) {
   const [chosen, setChosen] = useState<string>();
+  const [seen, setSeen] = useState<Seen>(new Map());
+  const scope = { ...value, chosen, seen };
   return (
-    <SaisonContext value={{ ...value, chosen }}>
+    <SaisonContext value={scope}>
       {/* Reads the address, which no prerender knows: it renders with the page, at the page's request. */}
       <SaisonMemory
-        root={rootOf(value)}
+        scope={scope}
         choose={setChosen}
+        remember={setSeen}
       />
       {children}
     </SaisonContext>
@@ -120,20 +128,64 @@ export function SaisonScope({ value, children }: { value: SaisonScopeValue; chil
 }
 
 /**
- * Records the season the address names, and forgets it at the frame's root, which works in the standard season and
- * would otherwise hand the next page naming none the season shown before it.
+ * Records the season the page shows, which the next page naming none continues in and Back to the page's history entry
+ * shows again; none at the frame's root, which works in the standard season.
  */
-function SaisonMemory({ root, choose }: { root: Route | undefined; choose: (saison: string | undefined) => void }) {
+function SaisonMemory({
+  scope,
+  choose,
+  remember,
+}: {
+  scope: Scope;
+  choose: (saison: string | undefined) => void;
+  remember: Dispatch<SetStateAction<Seen>>;
+}) {
   const { saison } = useParams();
   const path = usePathname();
+  const key = useEntryKey(path);
+  const shown = soughtIn(scope, saison, path, key);
   useEffect(() => {
-    if (typeof saison === "string") choose(saison);
-    else if (path === root) choose(undefined);
-  }, [saison, path, root, choose]);
+    choose(shown);
+    if (key !== undefined) remember((seen) => (seen.has(key) && seen.get(key) === shown ? seen : new Map(seen).set(key, shown)));
+  }, [shown, key, choose, remember]);
   return null;
 }
 
+/** The Navigation API, which TypeScript declares on every window though a browser before 2026 lacks it. */
+const navigationApi = (): Navigation | undefined => ("navigation" in window ? window.navigation : undefined);
+
+function onEntryChange(change: () => void) {
+  const api = navigationApi();
+  api?.addEventListener("currententrychange", change);
+  return () => api?.removeEventListener("currententrychange", change);
+}
+
+/**
+ * The key of the history entry the page on screen belongs to, none while the browser's entry and the rendered address
+ * differ, as between a traversal's change of entry and Next's render of its page.
+ */
+function useEntryKey(path: string): string | undefined {
+  const entry = useSyncExternalStore(
+    onEntryChange,
+    () => navigationApi()?.currentEntry ?? null,
+    () => null,
+  );
+  if (entry === null || entry.url === null) return undefined;
+  const at = new URL(entry.url);
+  return new URL(path, at).pathname === at.pathname ? entry.key : undefined;
+}
+
 type Params = ReturnType<typeof useParams>;
+
+/**
+ * The season a page asks for: the one its address names, none at the frame's root, else the one its history entry
+ * showed, else the one shown last.
+ */
+function soughtIn(scope: Scope, saison: Params[string], path: string, key: string | undefined) {
+  if (typeof saison === "string") return saison;
+  if (path === rootOf(scope)) return undefined;
+  return key !== undefined && scope.seen.has(key) ? scope.seen.get(key) : scope.chosen;
+}
 
 /** A season page's address in a season, the team the address names filled in where the page is a team's. */
 type SaisonAddress = (saison: string) => Route;
@@ -154,17 +206,18 @@ function rootOf(frame: SaisonScopeValue | null): Route | undefined {
 }
 
 /**
- * The season the page works in: the one its address names, the standard at the frame's root, else the one an address
- * last named, else the standard; `null` where the frame, or the team the address names, holds none.
+ * The season the page works in, the one `soughtIn` answers where the frame holds it, else the standard; `null` where the
+ * frame, or the team the address names, holds none.
  */
 export function useFrameSaison(): FrameSaison | null {
   const frame = useContext(SaisonContext);
   const { saison, team } = useParams();
   const path = usePathname();
+  const key = useEntryKey(path);
   if (frame === null) return null;
   // An address naming a season the frame does not hold, as a not-found page's, falls to the standard, since a menu
   // following it would lead every entry to another not-found page.
-  const sought = typeof saison === "string" ? saison : path === rootOf(frame) ? undefined : frame.chosen;
+  const sought = soughtIn(frame, saison, path, key);
   const activeIn = (held: Saisons) => held.entries.find((entry) => entry.id === sought)?.id ?? held.standard;
 
   if (frame.teams !== undefined) {
