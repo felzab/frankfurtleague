@@ -143,6 +143,9 @@ class FLRegistrierungConfirmationViewValid(BaseReadModel):
     maximum_age: int = Field(gt=0)
     # The link's last day, stored at the mint: the page states it as the mail did.
     deadline: CustomDateString
+    # Whether the link's address already holds a pupil, whose one consent per choice this answer replaces for every
+    # season; told only to the mailbox the link reached.
+    returning: bool
 
 
 class FLRegistrierungConfirmationViewConfirmed(BaseReadModel):
