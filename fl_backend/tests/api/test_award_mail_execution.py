@@ -18,14 +18,18 @@ from tests.spiel_saves import (
     ADOPTED_AT,
     ALPHA,
     BETA,
+    DELTA,
     GAMMA,
+    HALBFINALE,
     HALBFINALE_NR,
+    SPIELTAG_VIERTELFINALE,
     VIERTELFINALE,
     VIERTELFINALE_NR,
     bracket_saison,
     call_patch,
     payload_for,
     side,
+    spiel_document,
     the_saison,
 )
 from tests.worker import worker_database
@@ -47,11 +51,11 @@ def mailboxes(team_id: ObjectId) -> list[str]:
 
 
 @asynccontextmanager
-async def on_the_bracket(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+async def on_the_bracket(url: str, spiele: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A quarter-final Beta won 3:1 and the semi-final Beta then drew with Gamma and won on penalties, each club's seats confirmed."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-        await the_saison(database, bracket_saison())
+        await the_saison(database, bracket_saison() if spiele is None else spiele)
         for team_id, seats in SEATS.items():
             kontakte = {seat: kontaktperson_document(first_name, confirmed_at="2026-03-01") for seat, first_name in seats.items()}
             await database[Collection.SAISON_TEAMS].update_one(
@@ -137,3 +141,41 @@ class TestACorrectedScoreTellsOnlyTheClubsWhoseResultGoes:
             mails = await drained(database, client, now=ADOPTED_AT)
 
         assert mails == []
+
+
+SECOND_VIERTELFINALE = ObjectId("6890a1b2c3d4e5f607220013")
+SECOND_VIERTELFINALE_NR = 2
+
+
+def two_quarter_finals() -> list[dict[str, Any]]:
+    """The bracket with a second quarter-final, Gamma's 3:1 over Delta, feeding the semi-final's other side, both at one version."""
+
+    quarter, semi = bracket_saison()
+    second = spiel_document(
+        spiel_id=SECOND_VIERTELFINALE,
+        spiel_nr=SECOND_VIERTELFINALE_NR,
+        spieltag_id=SPIELTAG_VIERTELFINALE,
+        team1=side(GAMMA, 3),
+        team2=side(DELTA, 1),
+        ergebnis="3:1",
+    )
+
+    return [quarter, second, {**semi, "team2_quelle": {"type": "spiel", "spiel_nr": SECOND_VIERTELFINALE_NR, "ausgang": "sieger"}}]
+
+
+class TestEachDeletionOfOneResultIsTold:
+    async def test_a_second_quarter_final_deleting_the_replayed_semi_final_tells_its_clubs_again(self, mongo_replica_set_url: str):
+        """Gamma played both deleted results, each deleted by a different quarter-final saved at the same version."""
+
+        async with on_the_bracket(mongo_replica_set_url, two_quarter_finals()) as (database, client):
+            await save(database, client, team1=side(ALPHA, 3), team2=side(BETA, 1))
+            first = await drained(database, client, now=ADOPTED_AT)
+
+            replayed = await payload_for(database, HALBFINALE, team1=side(ALPHA, 1), team2=side(GAMMA, 0))
+            await call_patch(database, client, HALBFINALE, replayed, now=ADOPTED_AT)
+            corrected = await payload_for(database, SECOND_VIERTELFINALE, team1=side(GAMMA, 1), team2=side(DELTA, 3))
+            await call_patch(database, client, SECOND_VIERTELFINALE, corrected, now=ADOPTED_AT)
+            second = await drained(database, client, now=ADOPTED_AT)
+
+        assert owed(first, "spiel_ergebnis_voided")["to"] == sorted([*mailboxes(BETA), *mailboxes(GAMMA)])
+        assert owed(second, "spiel_ergebnis_voided")["to"] == sorted([*mailboxes(ALPHA), *mailboxes(GAMMA)])
