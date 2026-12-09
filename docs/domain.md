@@ -245,7 +245,12 @@ closed.
   so the group swap, which the start locks, never fields a departed club. No rule reads which route
   it took: only a day strictly before the record's date is still the club's. A fixture fielding the
   club from that date on is reported, a group placing decided from then falls to the club below, and
-  a podium place stands vacant.
+  a podium place stands vacant. Every page naming such a fixture marks the club by its route out,
+  judged by the fixture's own day and never by today's, so a match it played before leaving stays
+  unmarked. The exit's write mails each opponent of such a fixture that it will probably not take
+  place, and the club's contact seats and its pupils that their club has left the season; a
+  replacement mails the outgoing club's seats and pupils the same way, the pupils of no other club
+  among them.
 - **No match takes a result before its season's start** (`ergebnis_before_saison_start`, judged by
   `has_started`): goals, a shoot-out, a forfeit and an abandonment are refused, and a call-off or a
   strike-out, which records nothing, is saved. The save is what keeps a record off a fixture before
