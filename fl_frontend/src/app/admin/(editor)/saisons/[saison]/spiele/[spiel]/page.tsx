@@ -10,7 +10,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
+import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
@@ -50,6 +50,8 @@ const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
   nichtantreten_team2: WORDS.nichtantretenTeam2,
   abgebrochen: COPY.spielplan.sonderereignis.abgebrochen,
   annulliert: COPY.spielplan.sonderereignis.annulliert,
+  spielverlust_team1: WORDS.spielverlustTeam1,
+  spielverlust_team2: WORDS.spielverlustTeam2,
 };
 
 const SPIELBERICHT_HEAD: TableHead = {
@@ -283,7 +285,7 @@ export default async function SpielEditorPage({ params }: Props) {
   // A finished season's matches take no write (`saison_past`), so the editor opens on one read-only.
   const closed = view.saison_status === "past";
 
-  // An event recording the match waits for the season's start, and a no-show needs both sides: the write refuses
+  // An event recording the match waits for the season's start, and a forfeit needs both sides: the write refuses
   // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
   const begun = view.saison_begun;
   const bothSides = saved.team1 !== null && saved.team2 !== null;
@@ -292,7 +294,7 @@ export default async function SpielEditorPage({ params }: Props) {
     ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
       const label = SONDEREREIGNISSE[sonderereignis];
       if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isNoShow(sonderereignis)
+      return !bothSides && isForfeit(sonderereignis)
         ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
         : { id: sonderereignis, label };
     }),

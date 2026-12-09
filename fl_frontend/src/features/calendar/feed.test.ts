@@ -68,4 +68,9 @@ describe("a club's calendar feed", () => {
     expect(linesOf(SPIEL, "STATUS")).toStrictEqual([]);
     expect(linesOf({ ...SPIEL, sonderereignis: "ausgefallen" }, "STATUS")).toStrictEqual(["STATUS:CANCELLED"]);
   });
+
+  // The harm: a subscriber's calendar shows a match the league later declared lost as called off, though it was played.
+  it("keeps a match the league declared lost as it was played", () => {
+    expect(linesOf({ ...SPIEL, sonderereignis: "spielverlust_team2" }, "STATUS")).toStrictEqual([]);
+  });
 });

@@ -23,7 +23,15 @@ SIDES: Final[tuple[FLSpielSide, ...]] = get_args(FLSpielSide.__value__)
 
 # What happened to a fixture beyond being played. Nullable rather than total where a fixture carries it:
 # `null` is "nothing to say", so no read site spells an ordinary fixture out.
-type FLSonderereignis = Literal["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]
+type FLSonderereignis = Literal[
+    "ausgefallen",
+    "nichtantreten_team1",
+    "nichtantreten_team2",
+    "abgebrochen",
+    "annulliert",
+    "spielverlust_team1",
+    "spielverlust_team2",
+]
 
 # A withdrawal is not a sanction, so the two routes out of a season are told apart rather than both filed
 # as one.

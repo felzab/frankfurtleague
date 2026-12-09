@@ -133,6 +133,8 @@ describe("the match editor before its season's start", () => {
       "nichtantreten_team1",
       "nichtantreten_team2",
       "abgebrochen",
+      "spielverlust_team1",
+      "spielverlust_team2",
     ]);
   });
 });

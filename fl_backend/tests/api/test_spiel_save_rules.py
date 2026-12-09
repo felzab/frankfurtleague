@@ -314,13 +314,14 @@ class TestApplyingThePayload:
 class TestComposingAForfeit:
     """A no-show's goals come from the season's regulation, never from the client: a typed figure can disagree with the rule it states."""
 
-    def test_a_no_show_by_team1_awards_the_ergebnis_against_it(self, saison):
+    @pytest.mark.parametrize("sonderereignis", ["nichtantreten_team1", "spielverlust_team1"])
+    def test_a_forfeit_by_team1_awards_the_ergebnis_against_it(self, saison, sonderereignis: str):
         """The goals submitted are overwritten rather than trusted, which is what makes the award the regulation's."""
 
         patched = patched_spiel(
             saison,
             1,
-            sonderereignis="nichtantreten_team1",
+            sonderereignis=sonderereignis,
             team1=team(ADLER, "Adler", tore=9),
             team2=team(BIEBER, "Bieber", tore=9),
         )
@@ -329,10 +330,11 @@ class TestComposingAForfeit:
         assert patched.team1 is not None and patched.team1.tore == 0
         assert patched.team2 is not None and patched.team2.tore == 3
 
-    def test_a_no_show_by_team2_awards_it_the_other_way_round(self, saison):
+    @pytest.mark.parametrize("sonderereignis", ["nichtantreten_team2", "spielverlust_team2"])
+    def test_a_forfeit_by_team2_awards_it_the_other_way_round(self, saison, sonderereignis: str):
         """Not redundant with the case above: a composition reading one side only passes that one and reverses this."""
 
-        patched = patched_spiel(saison, 1, sonderereignis="nichtantreten_team2", team1=team(ADLER, "Adler"), team2=team(BIEBER, "Bieber"))
+        patched = patched_spiel(saison, 1, sonderereignis=sonderereignis, team1=team(ADLER, "Adler"), team2=team(BIEBER, "Bieber"))
 
         assert patched.ergebnis == "3:0"
         assert patched.team1 is not None and patched.team1.tore == 3
@@ -859,13 +861,22 @@ class TestApplyingARelease:
         [
             ("nichtantreten_team1", None),
             ("nichtantreten_team2", None),
+            ("spielverlust_team1", None),
+            ("spielverlust_team2", None),
             ("abgebrochen", "abgebrochen"),
             ("ausgefallen", "ausgefallen"),
         ],
-        ids=["the-emptied-side-stayed-away", "the-side-that-stays-stayed-away", "an-abandonment-survives", "a-called-off-match-survives"],
+        ids=[
+            "the-emptied-side-stayed-away",
+            "the-side-that-stays-stayed-away",
+            "the-emptied-side-lost-the-match",
+            "the-side-that-stays-lost-the-match",
+            "an-abandonment-survives",
+            "a-called-off-match-survives",
+        ],
     )
-    def test_a_no_show_goes_with_the_slot_it_needs(self, saison, stored_sonderereignis, after_the_release):
-        """A no-show is refused beside an unresolved slot, so one the release left behind no save could repair."""
+    def test_a_forfeit_goes_with_the_slot_it_needs(self, saison, stored_sonderereignis, after_the_release):
+        """A forfeit is refused beside an unresolved slot, so one the release left behind no save could repair."""
 
         released = released_spiel(
             saison,
@@ -1315,14 +1326,15 @@ class TestALevelGruppeErgebnisNeedsItsElfmeterschiessen:
         assert self.refused_on(saison, nr, rules, **overrides) == []
 
 
-class TestANoShowNeedsBothSides:
-    """An unresolved slot has nobody who could fail to appear, and the award no side to land on."""
+class TestAForfeitNeedsBothSides:
+    """An unresolved slot has nobody who could fail to appear or lose the match, and the award no side to land on."""
 
+    @pytest.mark.parametrize("sonderereignis", ["nichtantreten_team1", "spielverlust_team1"])
     @pytest.mark.parametrize("emptied", ["team1", "team2"])
-    def test_an_unresolved_slot_is_refused(self, saison, emptied):
-        """Either side, because the rule is about the fixture rather than about the club that stayed away."""
+    def test_an_unresolved_slot_is_refused(self, saison, emptied, sonderereignis):
+        """Either side, because the rule is about the fixture rather than about the club the forfeit goes against."""
 
-        refusal = state_refusal_for(saison, 1, sonderereignis="nichtantreten_team1", **{emptied: None})
+        refusal = state_refusal_for(saison, 1, sonderereignis=sonderereignis, **{emptied: None})
 
         assert refusal is not None
         assert (refusal.code, refusal.path) == (Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES, ("sonderereignis",))

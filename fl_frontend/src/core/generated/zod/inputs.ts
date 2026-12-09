@@ -2296,7 +2296,18 @@ export const SpielePatchSpielBody = zod.object({
       .describe("The referee as the save sends it: who, and what this fixture pays them."),
     zod.null(),
   ]),
-  sonderereignis: zod.union([zod.enum(["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]), zod.null()]),
+  sonderereignis: zod.union([
+    zod.enum([
+      "ausgefallen",
+      "nichtantreten_team1",
+      "nichtantreten_team2",
+      "abgebrochen",
+      "annulliert",
+      "spielverlust_team1",
+      "spielverlust_team2",
+    ]),
+    zod.null(),
+  ]),
   spielort: zod.union([
     zod
       .object({
@@ -2385,12 +2396,20 @@ export const SpielePatchSpielBody = zod.object({
           ]),
           voided_ergebnis: zod.union([zod.string().regex(spielePatchSpielBodyVoidedErgebnisseItemVoidedErgebnisOneRegExp), zod.null()]),
           voided_sonderereignis: zod.union([
-            zod.enum(["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]),
+            zod.enum([
+              "ausgefallen",
+              "nichtantreten_team1",
+              "nichtantreten_team2",
+              "abgebrochen",
+              "annulliert",
+              "spielverlust_team1",
+              "spielverlust_team2",
+            ]),
             zod.null(),
           ]),
         })
         .describe(
-          "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none.",
+          "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
         ),
     )
     .optional(),

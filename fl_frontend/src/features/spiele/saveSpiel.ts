@@ -11,7 +11,7 @@ import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 
 import { sidesOf } from "./blocks";
-import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
+import { admitsElfmeterschiessen, isForfeit } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
@@ -113,8 +113,8 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   );
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
-  // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
-  const scored = hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  // A forfeit's goals are the award the write composes, and a match called off or annulled takes none.
+  const scored = hasErgebnis && !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);

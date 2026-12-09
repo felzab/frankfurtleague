@@ -528,6 +528,8 @@ export const COPY = catalogue({
       nichtantretenChip: "Nicht angetreten",
       abgebrochen: "Abgebrochen",
       annulliert: "Annulliert",
+      /** A played match the league declared lost for a side, in the rules' verb, naming no body the league does not have. */
+      spielverlust: "Von der Liga gewertet",
       /** What the event means for the result; a no-show's forfeit is the mail's alone, the callout standing under its score. */
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",

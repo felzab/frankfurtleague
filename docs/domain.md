@@ -233,6 +233,12 @@ closed.
   plays a knockout round may not configure that award level
   (`rules_forfeit_unentschieden_in_a_knockout`), since a drawn forfeit would leave the round with
   nobody to advance.
+- **A match the league declares lost counts the forfeit's scoreline.** When the league upholds a
+  protest it records `spielverlust_team1` or `spielverlust_team2`, and the save composes the goals
+  from the season's award exactly as for a no-show, so the table and the bracket count them like any
+  result and never read the event. The referee's report of such a match reads `awarded`, never
+  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match, and
+  both clubs of every later result it deletes.
 - **A club leaves one season, never the league.** An `austritt` record says which of the two routes
   out it took, and the club's own document is untouched by it. It takes effect on the season's start
   or later (`austritt_before_saison_start`): before the start a club out of the season is replaced,
@@ -241,7 +247,7 @@ closed.
   club from that date on is reported, a group placing decided from then falls to the club below, and
   a podium place stands vacant.
 - **No match takes a result before its season's start** (`ergebnis_before_saison_start`, judged by
-  `has_started`): goals, a shoot-out, a no-show and an abandonment are refused, and a call-off or a
+  `has_started`): goals, a shoot-out, a forfeit and an abandonment are refused, and a call-off or a
   strike-out, which records nothing, is saved. The save is what keeps a record off a fixture before
   the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season

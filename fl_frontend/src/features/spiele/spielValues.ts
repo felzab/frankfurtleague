@@ -1,4 +1,4 @@
-import { admitsElfmeterschiessen, isNoShow, needsElfmeterschiessen } from "./ergebnis";
+import { admitsElfmeterschiessen, isForfeit, needsElfmeterschiessen } from "./ergebnis";
 
 import type { CalendarDay, TimeOfDay } from "@/core/format";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielJoinedAdmin } from "@/core/generated/client/types";
@@ -54,7 +54,7 @@ export function requiredOf(
   elfmeterschiessenInGruppenphase: boolean,
 ): readonly (keyof RequiredValues)[] {
   const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
-  const scored = values.hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const scored = values.hasErgebnis && !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
   // One typed before the goals moved off level is dropped, as the write drops it, so it is judged only where it stands.
   const takesElfmeterschiessen = admitsElfmeterschiessen(
@@ -95,11 +95,11 @@ export const adoptsBerichtOf = (ergebnisVorschlag: ErgebnisVorschlag | null, pre
 const figure = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
 /**
- * A no-show's goals are the award the write composed, never a result anyone entered, so its result control rests
+ * A forfeit's goals are the award the write composed, never a result anyone entered, so its result control rests
  * unticked.
  */
 export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
-  const hasErgebnis = spiel.ergebnis !== null && !isNoShow(spiel.sonderereignis);
+  const hasErgebnis = spiel.ergebnis !== null && !isForfeit(spiel.sonderereignis);
   return {
     team1: spiel.team1?.team_id ?? null,
     team2: spiel.team2?.team_id ?? null,

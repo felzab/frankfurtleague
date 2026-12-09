@@ -6115,9 +6115,11 @@
                 "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
                 "sign_in_code": "#/components/schemas/FLSignInCodeData",
+                "spiel_awarded": "#/components/schemas/FLSpielAwardedData",
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
+                "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6184,6 +6186,12 @@
               },
               {
                 "$ref": "#/components/schemas/FLAufstellungReminderData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielAwardedData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielErgebnisVoidedData"
               },
               {
                 "$ref": "#/components/schemas/FLAustrittNoticeData"
@@ -10720,9 +10728,54 @@
           "nichtantreten_team1",
           "nichtantreten_team2",
           "abgebrochen",
-          "annulliert"
+          "annulliert",
+          "spielverlust_team1",
+          "spielverlust_team2"
         ],
         "type": "string"
+      },
+      "FLSpielAwardedData": {
+        "description": "A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/FLSpielMailErgebnis"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailErgebnis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "spiel_awarded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lost_by": {
+            "$ref": "#/components/schemas/FLSpielSide"
+          },
+          "spiel": {
+            "$ref": "#/components/schemas/FLSpielMailEntry"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_nr",
+          "spiel",
+          "lost_by",
+          "before",
+          "after"
+        ],
+        "title": "FLSpielAwardedData",
+        "type": "object"
       },
       "FLSpielEditorAufstellungMarks": {
         "description": "Each side's line-up marks, whatever the season's status.\n\nNull for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or\ncalled off, or one fielding a club out by its day.",
@@ -11075,6 +11128,46 @@
           "team2"
         ],
         "title": "FLSpielElfmeterschiessenPayload",
+        "type": "object"
+      },
+      "FLSpielErgebnisVoidedData": {
+        "description": "A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.",
+        "properties": {
+          "caused_by": {
+            "title": "Caused By",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "spiel_ergebnis_voided",
+            "title": "Kind",
+            "type": "string"
+          },
+          "spiel": {
+            "$ref": "#/components/schemas/FLSpielMailEntry"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "voided": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailErgebnis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_nr",
+          "spiel",
+          "voided",
+          "caused_by"
+        ],
+        "title": "FLSpielErgebnisVoidedData",
         "type": "object"
       },
       "FLSpielJoined": {
@@ -11587,6 +11680,49 @@
           "time"
         ],
         "title": "FLSpielMailEntry",
+        "type": "object"
+      },
+      "FLSpielMailErgebnis": {
+        "description": "A result as a mail states it: the goals, and the shoot-out where one decided a level match.",
+        "properties": {
+          "elfmeterschiessen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailPair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tore": {
+            "$ref": "#/components/schemas/FLSpielMailPair"
+          }
+        },
+        "required": [
+          "tore",
+          "elfmeterschiessen"
+        ],
+        "title": "FLSpielMailErgebnis",
+        "type": "object"
+      },
+      "FLSpielMailPair": {
+        "description": "One count per side, in the fixture's order.",
+        "properties": {
+          "team1": {
+            "title": "Team1",
+            "type": "integer"
+          },
+          "team2": {
+            "title": "Team2",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team1",
+          "team2"
+        ],
+        "title": "FLSpielMailPair",
         "type": "object"
       },
       "FLSpielMovedData": {
@@ -12122,7 +12258,7 @@
       },
       "FLSpielVoidedErgebnis": {
         "additionalProperties": false,
-        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none.",
+        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
         "properties": {
           "spiel_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -12898,6 +13034,7 @@
           "adopted",
           "differing",
           "cancelled",
+          "awarded",
           "sides_changed"
         ],
         "type": "string"

@@ -6,6 +6,18 @@ from datetime import date, datetime
 from http import HTTPStatus
 from typing import Any, Final, Literal
 
+from app.api.invitations.services import confirmed_recipients
+from app.api.outbox.schemas import (
+    FLOutboxData,
+    FLOutboxReference,
+    FLOutboxTeam,
+    FLSpielAwardedData,
+    FLSpielErgebnisVoidedData,
+    FLSpielMailEntry,
+    FLSpielMailErgebnis,
+    FLSpielMailPair,
+)
+from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spielbestaetigungen.services import (
     ANSETZUNG_QUELLEN,
@@ -13,9 +25,10 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.schemas import (
     PHASE_RANK,
+    SONDEREREIGNIS_FORFEITED_BY,
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
-    SONDEREREIGNIS_NO_SHOW,
     SONDEREREIGNIS_PRODUCING_A_RECORD,
+    SONDEREREIGNIS_SPIELVERLUST,
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLBracketFault,
     FLBracketFaultBooking,
@@ -459,10 +472,10 @@ def build_spiele_pipeline(
 ResolvedSides = tuple[FLSpielTeamField | None, FLSpielTeamField | None, bool]
 
 
-def voided_no_show(sonderereignis: FLSonderereignis | None) -> FLSonderereignis | None:
-    """The event a write rewriting a side destroys, or `None`: a no-show kept beside an emptied slot is one no save repairs."""
+def voided_forfeit(sonderereignis: FLSonderereignis | None) -> FLSonderereignis | None:
+    """The event a write rewriting a side destroys, or `None`: a forfeit kept beside an emptied slot is one no save repairs."""
 
-    return sonderereignis if sonderereignis in SONDEREREIGNIS_NO_SHOW else None
+    return sonderereignis if sonderereignis in SONDEREREIGNIS_FORFEITED_BY else None
 
 
 def reopens(stored: FLSpielCommon, *, ergebnis: str | None, sonderereignis: FLSonderereignis | None) -> bool:
@@ -752,7 +765,7 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], tabellen: Mapping[FLGruppen
                 team2=team2.model_copy(update={"tore": None}) if team2 is not None else None,
                 voided_ergebnis=spiel.ergebnis,
                 voided_elfmeterschiessen=spiel.elfmeterschiessen,
-                voided_sonderereignis=voided_no_show(spiel.sonderereignis),
+                voided_sonderereignis=voided_forfeit(spiel.sonderereignis),
             )
         )
 
@@ -816,11 +829,11 @@ def _composed_schiedsrichter(submitted: FLSpielSchiedsrichterFieldPayload | None
 
 @dataclass(frozen=True)
 class ComposedErgebnis:
-    """The goals a payload leaves on its fixture, and the no-show that composed them where one did."""
+    """The goals a payload leaves on its fixture, and the side whose forfeit composed them where one did."""
 
     team1_tore: int | None
     team2_tore: int | None
-    absent_side: FLSpielSide | None
+    forfeited_by: FLSpielSide | None
 
     @property
     def ergebnis(self) -> str | None:
@@ -838,16 +851,16 @@ def compose_ergebnis(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> 
 
     # `both_sides_known` again, so this function keeps the invariant its first lines state rather
     # than resting on `state_nichtantreten_without_two_sides` refusing the same shape one layer up.
-    absent_side = SONDEREREIGNIS_NO_SHOW.get(payload.sonderereignis or "") if both_sides_known else None
-    if absent_side is not None:
-        # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away takes
-        # the loser's goals.
+    forfeited_by = SONDEREREIGNIS_FORFEITED_BY.get(payload.sonderereignis or "") if both_sides_known else None
+    if forfeited_by is not None:
+        # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away, or
+        # that the league declared the match lost for, takes the loser's goals.
         awarded = rules.forfeit_ergebnis
         team1_tore, team2_tore = (
-            (awarded.verlierer_tore, awarded.sieger_tore) if absent_side == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
+            (awarded.verlierer_tore, awarded.sieger_tore) if forfeited_by == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
         )
 
-    return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, absent_side=absent_side)
+    return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, forfeited_by=forfeited_by)
 
 
 def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules, *, now: datetime) -> FLSpiel:
@@ -862,10 +875,10 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
         schiedsrichter = None
 
     plays_elfmeterschiessen = stored.saison_phase != "gruppenphase" or rules.elfmeterschiessen_win_points is not None
-    # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0 composes a level one,
-    # which would keep a submitted shoot-out and credit the club that never appeared.
+    # `forfeited_by` too: a composed forfeit stands in for any shoot-out, and a season regulating 0:0 composes a level
+    # one, which would keep a submitted shoot-out and credit the club the forfeit goes against.
     keeps_elfmeterschiessen = (
-        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
+        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.forfeited_by is None
     )
 
     return stored.model_copy(
@@ -906,9 +919,9 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
     if payload.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS and submitted_tore:
         return FieldFault(path=("sonderereignis",), code=Code.STATE_ERGEBNIS_ON_A_NON_EVENT, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
-    # An unresolved slot has nobody who could have failed to appear, and the award below would have
+    # An unresolved slot has nobody who could have failed to appear or lost the match, and the award below would have
     # no side to land on.
-    if payload.sonderereignis in SONDEREREIGNIS_NO_SHOW and (payload.team1 is None or payload.team2 is None):
+    if payload.sonderereignis in SONDEREREIGNIS_FORFEITED_BY and (payload.team1 is None or payload.team2 is None):
         return FieldFault(path=("sonderereignis",), code=Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
     return None
@@ -920,7 +933,7 @@ def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRule
     if rules.elfmeterschiessen_win_points is None or patched.saison_phase != "gruppenphase" or patched.elfmeterschiessen is not None:
         return ()
 
-    # Any event passes: an abandoned match never reached its shoot-out, and a no-show's award is the season's own.
+    # Any event passes: an abandoned match never reached its shoot-out, and a forfeit's result is the season's own.
     if patched.sonderereignis is not None or patched.ergebnis is None or patched.team1 is None or patched.team2 is None:
         return ()
 
@@ -933,7 +946,7 @@ def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRule
 
 
 def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, started: bool) -> APIError | None:
-    """`ergebnis_before_saison_start`: goals, a shoot-out, a no-show or an abandonment a save would newly store before the season's start."""
+    """`ergebnis_before_saison_start`: goals, a shoot-out, a forfeit or an abandonment a save would newly store before the season's start."""
 
     if started:
         return None
@@ -1508,7 +1521,7 @@ def judge_spieltag_occupancy(
                     other_side_present=(other.team2 if label == "team1" else other.team1) is not None,
                     voided_ergebnis=other.ergebnis,
                     voided_elfmeterschiessen=other.elfmeterschiessen,
-                    voided_sonderereignis=voided_no_show(other.sonderereignis),
+                    voided_sonderereignis=voided_forfeit(other.sonderereignis),
                 )
             )
 
@@ -1658,3 +1671,100 @@ def find_wiring_refusal(
             return _wiring_refusal()
 
     return None
+
+
+def _mail_ergebnis_of(spiel: FLSpielCommon) -> FLSpielMailErgebnis | None:
+    """A fixture's result as a mail states it, `None` while either side holds no goals."""
+
+    if spiel.team1 is None or spiel.team2 is None or spiel.team1.tore is None or spiel.team2.tore is None:
+        return None
+
+    shoot_out = spiel.elfmeterschiessen
+
+    return FLSpielMailErgebnis(
+        tore=FLSpielMailPair(team1=spiel.team1.tore, team2=spiel.team2.tore),
+        elfmeterschiessen=None if shoot_out is None else FLSpielMailPair(team1=shoot_out.team1, team2=shoot_out.team2),
+    )
+
+
+def _mail_entry_of(spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]]) -> FLSpielMailEntry:
+    """A fixture holding both sides as a mail names it, each club by its season row's name."""
+
+    if spiel.team1 is None or spiel.team2 is None:
+        raise ValueError(f"spiel {spiel.spiel_nr} holds a result, so it fields both sides")
+
+    return FLSpielMailEntry(
+        team1=junctions[spiel.team1.team_id]["name"], team2=junctions[spiel.team2.team_id]["name"], date=spiel.date, time=spiel.time
+    )
+
+
+def _clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """A mail to each confirmed seat of both clubs `spiel` fields, keyed by `occasion`, the club and the seat."""
+
+    return [
+        OwedMail(
+            key=f"{occasion}/{side.team_id}/{recipient.seat}",
+            to=recipient.email,
+            data=data,
+            reference=FLOutboxReference(collection=Collection.SPIELE, id=spiel.id, seat=None),
+            team=FLOutboxTeam(saison_id=spiel.saison_id, team_id=side.team_id),
+        )
+        for side in (spiel.team1, spiel.team2)
+        if side is not None
+        for recipient in confirmed_recipients(kontakte=junctions[side.team_id].get("kontakte"))
+    ]
+
+
+def brings_a_declared_loss(*, stored: FLSpiel, patched: FLSpiel) -> bool:
+    """Whether a save leaving `stored` as `patched` brings a declared loss: the event newly entered, or turned to the other side."""
+
+    return patched.sonderereignis in SONDEREREIGNIS_SPIELVERLUST and patched.sonderereignis != stored.sonderereignis
+
+
+def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[Any, Mapping[str, Any]], write: str) -> list[OwedMail]:
+    """Both clubs' word where this save brings a declared loss, keyed by `write`, the `version` the save was made on."""
+
+    lost_by = SONDEREREIGNIS_SPIELVERLUST.get(patched.sonderereignis or "")
+    if lost_by is None or not brings_a_declared_loss(stored=stored, patched=patched):
+        return []
+
+    after = _mail_ergebnis_of(patched)
+    if after is None:
+        raise ValueError("a declared loss composes its result, which `state_nichtantreten_without_two_sides` guarantees")
+
+    data = FLSpielAwardedData(
+        kind="spiel_awarded",
+        spiel_nr=patched.spiel_nr,
+        spiel=_mail_entry_of(patched, junctions),
+        lost_by=lost_by,
+        before=_mail_ergebnis_of(stored),
+        after=after,
+    )
+
+    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{write}")
+
+
+def voided_notices_of(
+    *,
+    saison: Sequence[FLSpiel],
+    voided: Sequence[FLSpielVoidedErgebnis],
+    caused_by: int,
+    junctions: Mapping[Any, Mapping[str, Any]],
+    write: str,
+) -> list[OwedMail]:
+    """Both clubs' word of each result a save deletes, as `saison` held it before the save; `write` keys it as in `award_notices_of`."""
+
+    by_id = {spiel.id: spiel for spiel in saison}
+    mails: list[OwedMail] = []
+    for spiel_id in sorted({each.spiel_id for each in voided}, key=str):
+        held = by_id[spiel_id]
+        data = FLSpielErgebnisVoidedData(
+            kind="spiel_ergebnis_voided",
+            spiel_nr=held.spiel_nr,
+            spiel=_mail_entry_of(held, junctions),
+            voided=_mail_ergebnis_of(held),
+            caused_by=caused_by,
+        )
+        mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{write}")
+
+    return mails

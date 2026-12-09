@@ -123,13 +123,15 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
 }
 
 /**
- * A match called off or forfeited was never played, so it holds no line-up, while an annulled one may have been, so it
- * keeps a section that `holds` something.
+ * A match called off or not turned up to was never played, so it holds no line-up, while an annulled one may have been,
+ * so it keeps a section that `holds` something; an abandoned one and one the league declared lost were played.
  */
 function drawn(sonderereignis: FLSonderereignis | null, holds: boolean): boolean {
   switch (sonderereignis) {
     case null:
     case "abgebrochen":
+    case "spielverlust_team1":
+    case "spielverlust_team2":
       return true;
     case "annulliert":
       return holds;

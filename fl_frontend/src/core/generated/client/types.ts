@@ -1110,6 +1110,8 @@ export const FLSonderereignis = {
   nichtantreten_team2: "nichtantreten_team2",
   abgebrochen: "abgebrochen",
   annulliert: "annulliert",
+  spielverlust_team1: "spielverlust_team1",
+  spielverlust_team2: "spielverlust_team2",
 } as const;
 
 export interface FLSpielberichtTeam {
@@ -2800,6 +2802,52 @@ export interface FLSpielVorschlagDiscardedData {
 }
 
 /**
+ * One count per side, in the fixture's order.
+ */
+export interface FLSpielMailPair {
+  team1: number;
+  team2: number;
+}
+
+/**
+ * A result as a mail states it: the goals, and the shoot-out where one decided a level match.
+ */
+export interface FLSpielMailErgebnis {
+  elfmeterschiessen: FLSpielMailPair | null;
+  tore: FLSpielMailPair;
+}
+
+export type FLSpielSide = (typeof FLSpielSide)[keyof typeof FLSpielSide];
+
+export const FLSpielSide = {
+  team1: "team1",
+  team2: "team2",
+} as const;
+
+/**
+ * A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives.
+ */
+export interface FLSpielAwardedData {
+  after: FLSpielMailErgebnis;
+  before: FLSpielMailErgebnis | null;
+  kind: "spiel_awarded";
+  lost_by: FLSpielSide;
+  spiel: FLSpielMailEntry;
+  spiel_nr: number;
+}
+
+/**
+ * A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.
+ */
+export interface FLSpielErgebnisVoidedData {
+  caused_by: number;
+  kind: "spiel_ergebnis_voided";
+  spiel: FLSpielMailEntry;
+  spiel_nr: number;
+  voided: FLSpielMailErgebnis | null;
+}
+
+/**
  * A pupil's confirmation link, owed by the submission or a corrected address.
  */
 export interface FLRegistrierungLinkData {
@@ -2897,6 +2945,8 @@ export interface FLOutboxHandout {
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLSpielAwardedData
+    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
@@ -3501,7 +3551,7 @@ export interface FLSpielTeamFieldPayload {
 }
 
 /**
- * A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none.
+ * A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.
  */
 export interface FLSpielVoidedErgebnis {
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -4501,13 +4551,6 @@ export interface FLSpielEditorSpieler {
   spieler_id: string;
 }
 
-export type FLSpielSide = (typeof FLSpielSide)[keyof typeof FLSpielSide];
-
-export const FLSpielSide = {
-  team1: "team1",
-  team2: "team2",
-} as const;
-
 /**
  * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
  */
@@ -4526,6 +4569,7 @@ export const FLSpielberichtState = {
   adopted: "adopted",
   differing: "differing",
   cancelled: "cancelled",
+  awarded: "awarded",
   sides_changed: "sides_changed",
 } as const;
 

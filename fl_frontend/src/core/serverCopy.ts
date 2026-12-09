@@ -67,6 +67,7 @@ const MAIL_NAME = {
   zusage: "Zusage",
   absage: "Absage",
   departed: "Ausgeschieden",
+  voided: "Ergebnis gelöscht",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
   addressChanged: "E-Mail-Adresse geändert",
@@ -379,6 +380,21 @@ export const SERVER_COPY = catalogue({
       /** A club's proposal the league discarded, around the moment that stands. */
       keptSubject: (day: CalendarDay) => `${COPY.shared.state.kept}: Spiel am ${formatDateLong(day)}`,
       kept: (spiel: Words, moment: string) => [`${textOf(spiel)} bleibt am `, { strong: moment }, "."] as const,
+
+      /**
+       * A played match the league declared lost for a side, to both its clubs, in the rules' verb: the subject names the
+       * match by its number and the club it counts for last, as a cut subject keeps what it is about.
+       */
+      awardedSubject: (spielNr: number, team: string) => `${spieleNamed([spielNr])} wird für ${team} gewertet`,
+      awarded: (spiel: Words, team: string) => [`Die Liga hat ${textOf(spiel)} für `, { strong: team }, " gewertet."] as const,
+      /**
+       * A result a save deleted, to both clubs that played it, naming the match whose change caused it; the administration
+       * enters the result again once the match is played anew.
+       */
+      voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
+      voided: (spiel: Words, cause: number) =>
+        `Wegen einer Änderung an ${spieleNamed([cause])} ist das Ergebnis von ${textOf(spiel)} gelöscht.`,
+      enteredAgain: "Es wird neu eingetragen.",
     },
 
     /**
@@ -668,6 +684,8 @@ export const SERVER_COPY = catalogue({
       spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
       spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
       aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
+      spiel_awarded: { name: COPY.spielplan.sonderereignis.spielverlust },
+      spiel_ergebnis_voided: { name: MAIL_NAME.voided },
       schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },
       bewerbung_confirmation: { name: "Eintrag in der Bewerbung" },
       bewerbung_reminder: { name: "Erinnerung an den Eintrag" },

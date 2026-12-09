@@ -184,13 +184,14 @@ describe("the match editor's save", () => {
   });
 
   it("sends no goals and no shoot-out with an event that leaves the match without a typed result", async () => {
-    for (const sonderereignis of ["nichtantreten_team2", "ausgefallen"]) {
+    for (const sonderereignis of ["nichtantreten_team2", "spielverlust_team1", "ausgefallen"]) {
       await saveSpiel(saving({ sonderereignis }));
     }
 
     expect(state.sent).toMatchObject([
-      // A no-show's goals are the award the write composes.
+      // A forfeit's goals are the award the write composes.
       { sonderereignis: "nichtantreten_team2", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
+      { sonderereignis: "spielverlust_team1", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
       { sonderereignis: "ausgefallen", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
     ]);
   });

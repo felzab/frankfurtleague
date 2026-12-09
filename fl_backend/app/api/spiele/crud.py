@@ -10,6 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import drop_nameless_entries
+from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
@@ -45,6 +46,8 @@ from app.api.spiele.services import (
     SlotClaim,
     SpieltagRelease,
     apply_payload_to_spiel,
+    award_notices_of,
+    brings_a_declared_loss,
     build_slot_holder_filter,
     find_advancement_occupancy_refusal,
     find_booking_refusal,
@@ -71,6 +74,7 @@ from app.api.spiele.services import (
     slots_booked_against,
     stored_in_slice,
     voided_ergebnisse_of,
+    voided_notices_of,
 )
 from app.api.teams.schemas import FLTeamListAdapter
 from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, build_team_pipeline, offered_gruppen
@@ -367,11 +371,11 @@ def schiedsrichter_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
 
     for rewrite in rewrites:
         stored = by_id[rewrite.spiel_id]
-        # The result goes and only a no-show goes with it: a cancellation names no side and survives, so a
+        # The result goes and only a forfeit goes with it: a cancellation names no side and survives, so a
         # called-off fixture stays out of those still to be played.
         reopened = reopens(stored, ergebnis=None, sonderereignis=None if rewrite.voided_sonderereignis is not None else stored.sonderereignis)
 
-        # A lifted no-show claims its slot again even on a fixture that stays unplayed, which `spiel_double_booked` judges.
+        # A lifted forfeit claims its slot again even on a fixture that stays unplayed, which `spiel_double_booked` judges.
         if not reopened and rewrite.voided_sonderereignis is None:
             continue
 
@@ -470,7 +474,7 @@ async def advance_bracket_winners(
                     "team2": _stored_side(advancement.team2),
                     "ergebnis": None,
                     "elfmeterschiessen": None,
-                    # Conditional, so only a no-show goes: `ausgefallen`, `annulliert` and `abgebrochen`
+                    # Conditional, so only a forfeit goes: `ausgefallen`, `annulliert` and `abgebrochen`
                     # name no side, so replacing an occupant leaves each of them true.
                     **({"sonderereignis": None} if advancement.voided_sonderereignis is not None else {}),
                 }
@@ -514,7 +518,7 @@ def apply_release_to_spiel(spiel: FLSpiel, release: SpieltagRelease) -> FLSpiel:
             other: other_side.model_copy(update={"tore": None}) if other_side is not None else None,
             "ergebnis": None,
             "elfmeterschiessen": None,
-            # Conditional, so only a no-show goes: the other events name no side. Read off the release
+            # Conditional, so only a forfeit goes: the other events name no side. Read off the release
             # rather than off `spiel`, so the model and the `$set` cannot key on different facts.
             **({"sonderereignis": None} if release.voided_sonderereignis is not None else {}),
         }
@@ -790,6 +794,40 @@ async def _bracket_moves(judged: _JudgedSave, *, collections: SpielSaveCollectio
     return bool(resolution.advancements)
 
 
+async def _owe_the_result_notices(
+    *,
+    judged: _JudgedSave,
+    stored: FLSpiel,
+    voided: Sequence[FLSpielVoidedErgebnis],
+    collections: SpielSaveCollections,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Owe both clubs a declared loss this save brings, and both clubs of each result it deletes, in the save's transaction."""
+
+    # Ahead of the read, so a save owing no mail reads no season row.
+    if not voided and not brings_a_declared_loss(stored=stored, patched=judged.patched):
+        return
+
+    by_id = {spiel.id: spiel for spiel in judged.saison}
+    told = [judged.patched, *(by_id[each.spiel_id] for each in voided)]
+    clubs = {side.team_id for spiel in told for side in (spiel.team1, spiel.team2) if side is not None}
+    junctions = await pull_whole_from_db(
+        collection=collections.saison_teams_collection,
+        db_filter={"saison_id": judged.saison_id, "team_id": {"$in": sorted(clubs, key=str)}},
+        projection=["team_id", "name", "kontakte"],
+        session=session,
+    )
+    named = {row["team_id"]: row for row in junctions}
+    # Keyed by the `version` the save was made on, so a retried transaction owes nothing twice and every later save afresh.
+    write = str(stored.version)
+    mails = [
+        *award_notices_of(stored=stored, patched=judged.patched, junctions=named, write=write),
+        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named, write=write),
+    ]
+    await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
+
+
 async def save_spiel_in_session(
     *,
     spiel_id: CustomObjectId,
@@ -878,6 +916,8 @@ async def save_spiel_in_session(
     # dry run asked is refused rather than deleted unasked, and the whole save goes back with the refusal.
     voided_ergebnisse = voided_ergebnisse_of([*advanced_to, *released_sides])
     refuse(find_voided_ergebnisse_refusal(confirmed=payload.voided_ergebnisse, voided=voided_ergebnisse))
+
+    await _owe_the_result_notices(judged=judged, stored=stored, voided=voided_ergebnisse, collections=collections, now=now, session=session)
 
     # A write to the referee's row, since their erasure, retirement or a rival booking writes none of this save's fixtures;
     # a venue takes none, a fault landing beside the save being one the Übersicht names.

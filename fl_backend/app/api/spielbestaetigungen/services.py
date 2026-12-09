@@ -164,7 +164,7 @@ def austritte_of(rows: Iterable[Mapping[str, Any]]) -> dict[Any, str]:
 
 
 def _past_deadline(*, spielbestaetigung_raw: Mapping[str, Any], now: datetime) -> bool:
-    # Never a referee's row: the Einteilung names no deadline, so a referee answers until the kick-off, which
+    # Never a referee's row: the Einteilung names no deadline day, so a referee answers until the kick-off, which
     # `reason_to_close` judges.
     if spielbestaetigung_raw["party"]["kind"] == "schiedsrichter":
         return False
@@ -188,7 +188,7 @@ def reason_of(
 
 
 def due_by_of(spielbestaetigung_raw: Mapping[str, Any]) -> str:
-    """The day a party's answer is due by: a club's deadline, and a referee's slot, the Einteilung naming no deadline."""
+    """The day a party's answer is due by: a club's deadline, and a referee's slot, the Einteilung naming no deadline day."""
 
     if spielbestaetigung_raw["party"]["kind"] == "schiedsrichter":
         return str(spielbestaetigung_raw["ansetzung"]["date"])
