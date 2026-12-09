@@ -53,8 +53,9 @@ const torschuetzen = tv({
       tore: { head: "min-w-16 text-center @max-2xl:min-w-11", cell: "text-center font-numeric font-semibold" },
       end: { head: "@max-2xl:hidden" },
     },
+    // Clipped to itself, since Safari before 27 stretches every row's link over the whole table (WebKit bug 240961).
     linked: {
-      true: { row: cardHover() },
+      true: { row: `${cardHover()} [clip-path:inset(0)]` },
     },
   },
 });
