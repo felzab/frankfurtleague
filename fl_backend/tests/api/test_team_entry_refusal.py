@@ -15,8 +15,16 @@ from app.api.teams.services import (
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import DocumentNotFoundError
+from app.shared.schemas.literals import KONTAKT_SEATS
 from tests.database import a_clean_database
-from tests.documents import rules_document, saison_document, team_document
+from tests.documents import (
+    bewerbung_document,
+    kontaktperson_document,
+    new_schule_document,
+    rules_document,
+    saison_document,
+    team_document,
+)
 from tests.isolation import refused_code
 from tests.team_writes import enter_the_team
 from tests.worker import worker_database
@@ -55,6 +63,9 @@ RETIRED_OID = ObjectId("6890a1b2c3d4e5f607230002")
 ABSENT_OID = ObjectId("6890a1b2c3d4e5f607230003")
 
 TEAM_NAMES = {LIVE_OID: ("Adler", "ADX"), RETIRED_OID: ("Bieber", "BIX")}
+
+OPEN_BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607230004")
+KONTAKTE = {seat: kontaktperson_document(seat.capitalize()) for seat in KONTAKT_SEATS} | {"trainer_is_also": None}
 
 
 def seeded_team(team_id: ObjectId, inactive_since: str | None) -> dict[str, Any]:
@@ -110,3 +121,19 @@ class TestEnteringATeamThroughTheEndpoint:
             code, rows = await refused_code(enter(database, LIVE_OID)), await junction_rows(database)
 
         assert (code, rows) == (Code.ENTRY_SAISON_NOT_FUTURE, [])
+
+    @pytest.mark.parametrize(
+        "subject",
+        [{"team_id": LIVE_OID}, {"schule": new_schule_document(TEAM_NAMES[LIVE_OID][0].upper())}],
+        ids=["naming the club", "naming a new school as the club is named, capitals aside"],
+    )
+    async def test_a_club_an_open_bewerbung_names_is_refused_on_the_picker(self, mongo_replica_set_url: str, subject: dict[str, Any]):
+        """Entered by hand, the club's contacts confirm twice and its application lapses with a deletion mail to a school that plays."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].insert_one(
+                bewerbung_document(OPEN_BEWERBUNG_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", **subject)
+            )
+            code, rows = await refused_code(enter(database, LIVE_OID)), await junction_rows(database)
+
+        assert (code, rows) == (Code.TEAM_ENTRY_BEWERBUNG_OPEN, [])

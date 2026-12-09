@@ -43,6 +43,7 @@ from app.api.spielbestaetigungen.crud import (
 from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
 from app.api.teams.crud import (
     enter_a_team,
+    find_open_bewerbung_refusal,
     find_taken_name_refusal,
     find_taken_shorthand_refusal,
     find_taken_team_name_refusal,
@@ -116,6 +117,7 @@ from app.core.crud import (
 )
 from app.core.dependencies import (
     AufstellungenCollection,
+    BewerbungenReadCollection,
     DBClient,
     GermanDay,
     GermanyNow,
@@ -414,11 +416,29 @@ async def post_team_entry(
     teams_collection: TeamsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
+    bewerbungen_collection: BewerbungenReadCollection,
     db: DBClient,
 ) -> None:
-    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows."""
+    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+
+    A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+    acceptance is the way in.
+    """
 
     async def enter_the_team(session: AsyncClientSession) -> None:
+        # An id naming nothing 404s here, as the entry's own read would.
+        team_raw = await pull_one_from_db(
+            collection=teams_collection, db_filter={"_id": entry_data.team_id}, projection=["name"], session=session
+        )
+        refuse_faults(
+            await find_open_bewerbung_refusal(
+                bewerbungen_collection=bewerbungen_collection,
+                saison_id=saison_id,
+                team_id=entry_data.team_id,
+                name=str(team_raw["name"]),
+                session=session,
+            )
+        )
         row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,

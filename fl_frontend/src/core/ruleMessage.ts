@@ -68,6 +68,7 @@ const PATTERNED = {
   bewerbung_kontakt_repeated: taken,
   trikot_farbe_taken: taken,
   team_name_taken: taken,
+  team_entry_bewerbung_open: () => ADMIN_COPY.team.bewerbungOpen,
   kader_rolle_taken: taken,
   // The phrase leaves out the reserve keeper's 99, which the write accepts too.
   kader_nummer_outside_range: between,

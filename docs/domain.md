@@ -112,7 +112,10 @@ removed outright, with no row here brought up to date.
   any order or not at all.
 - **Entry** — a club takes a place in a group only while the season is `future`
   (`entry_saison_not_future`), only in a group the season runs (`entry_gruppe_not_offered`), and
-  only while that group has room (`entry_gruppe_full`).
+  only while that group has room (`entry_gruppe_full`). A club an open application of the season
+  names, by the club or by its new school's name, capitals aside, enters only by that application's
+  acceptance (`team_entry_bewerbung_open`): entered by hand, its people would confirm twice and the
+  application would lapse with a deletion mail to a school that plays.
 - **The draw** — `POST /saisons/{saison_id}/spielplan` composes every matchday and every fixture of
   the season in one operation, from the rules and the clubs entered. Nothing it writes carries a
   date; dating a matchday is a separate write afterwards.
