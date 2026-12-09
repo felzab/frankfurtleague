@@ -135,7 +135,7 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    /** Why „Stilllegen“ is locked: a match still to come books the person, which the page lists. */
+    /** Why „Stilllegen“ is locked: a match still to come books the person, or the venue, which the page lists. */
     retireLocked: "Noch für Spiele eingeteilt",
   },
 
