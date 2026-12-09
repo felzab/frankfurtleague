@@ -1673,7 +1673,7 @@ def find_wiring_refusal(
     return None
 
 
-def mail_ergebnis_of(spiel: FLSpielCommon) -> FLSpielMailErgebnis | None:
+def _mail_ergebnis_of(spiel: FLSpielCommon) -> FLSpielMailErgebnis | None:
     """A fixture's result as a mail states it, `None` while either side holds no goals."""
 
     if spiel.team1 is None or spiel.team2 is None or spiel.team1.tore is None or spiel.team2.tore is None:
@@ -1728,7 +1728,7 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
     if lost_by is None or not brings_a_declared_loss(stored=stored, patched=patched):
         return []
 
-    after = mail_ergebnis_of(patched)
+    after = _mail_ergebnis_of(patched)
     if after is None:
         raise ValueError("a declared loss composes its result, which `state_nichtantreten_without_two_sides` guarantees")
 
@@ -1737,7 +1737,7 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
         spiel_nr=patched.spiel_nr,
         spiel=_mail_entry_of(patched, junctions),
         lost_by=lost_by,
-        before=mail_ergebnis_of(stored),
+        before=_mail_ergebnis_of(stored),
         after=after,
     )
 
@@ -1762,7 +1762,7 @@ def voided_notices_of(
             kind="spiel_ergebnis_voided",
             spiel_nr=held.spiel_nr,
             spiel=_mail_entry_of(held, junctions),
-            voided=mail_ergebnis_of(held),
+            voided=_mail_ergebnis_of(held),
             caused_by=caused_by,
         )
         mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{write}")
