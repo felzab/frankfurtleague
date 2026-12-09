@@ -15,7 +15,8 @@ export const AREA_COPY = catalogue({
     accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
     /** A team's proposal moves nothing until the league saves a date. */
     declineConsequence: "Über den Termin entscheidet die Liga.",
-    leagueDecides: "Die Liga entscheidet",
+    /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
+    leagueDecides: "Termin gilt, bis die Liga entscheidet",
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
