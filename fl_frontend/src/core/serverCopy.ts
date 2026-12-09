@@ -460,8 +460,8 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
-        /** The facts row of the season's first day. */
-        kickOff: ANPFIFF,
+        /** The facts row of the season's first day, in the season editor's word: „Anpfiff“ is its opening match's. */
+        start: ADMIN_COPY.dates.start,
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
