@@ -1593,7 +1593,7 @@ export const FLEinwilligungRecordKind = {
 } as const;
 
 /**
- * A standing link: the question, until its day, judged by the age bounds of the seats it answers for.
+ * A standing link: the question, until its day, and the age bounds its answer is judged by.
  */
 export interface FLBewerbungEinwilligungViewValid {
   also_seat: FLKontaktSeat | null;
@@ -4638,8 +4638,6 @@ export interface FLSignInResponse {
   barred: boolean;
   unconfirmed: boolean;
 }
-
-export type FLSignatoryMinAgeYears = 18;
 
 /**
  * Each side's line-up marks, whatever the season's status.

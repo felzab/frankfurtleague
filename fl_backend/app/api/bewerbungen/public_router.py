@@ -45,7 +45,6 @@ from app.api.bewerbungen.services import (
     find_window_refusal,
     form_window_state,
     link_is_over,
-    minimum_age_for,
     open_links_on,
     outbox_key,
     owed_at_submission,
@@ -107,6 +106,7 @@ from app.core.transactions import transact
 from app.shared.folding import name_of
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
+from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
@@ -466,7 +466,7 @@ async def post_confirmation(
             # Every link on a closed row meets this here, whether minted before it closed, beside its
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
 
             # The person's own press, judged on the read above: an administrator's save read before it still lands, and
             # the seat write keeps a kept seat's record from its own in-session read.
@@ -548,9 +548,7 @@ async def post_confirmation(
         if answer_data.answer == "given":
             birth_date = answer_data.birth_date
 
-            # Over both seats, so a Trainer who also sits in one of the other two is judged as the
-            # person they are rather than as the link they pressed.
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
 
             # Past the count, as on the season row: a decision read before the press still lands.
             await patch_past_the_version_in_db(

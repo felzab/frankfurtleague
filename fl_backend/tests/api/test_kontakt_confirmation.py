@@ -12,7 +12,6 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS
 from app.api.identity.crud import roles_of
 from app.api.teams.admin_router import resend_kontakt_confirmation
 from app.api.teams.services import (
@@ -303,9 +302,6 @@ class TestTheSeatWriteMintsForEachPersonItNewlySeats:
         assert [mint.seats for mint in response.confirmations] == [["trainer", "stellvertretung"]]
         assert row["confirmations"]["trainer"] == row["confirmations"]["stellvertretung"]
         assert (view.seat, view.also_seat) == ("trainer", "stellvertretung")
-        # The floor of both seats, the Stellvertretung's being the higher: the page judges the birthdate by it.
-        assert SEAT_MIN_AGE_YEARS["stellvertretung"] > SEAT_MIN_AGE_YEARS["trainer"]
-        assert view.minimum_age == SEAT_MIN_AGE_YEARS["stellvertretung"]
 
     async def test_a_seat_handed_to_another_person_leaves_the_first_link_opening_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
@@ -414,7 +410,7 @@ class TestTheLinkConfirms:
     async def test_a_half_confirmed_pair_offers_and_confirms_only_the_seat_its_link_was_minted_for(
         self, mongo_replica_set_url: str, confirmed: str, newly: str
     ):
-        """The page names the one seat the press writes and its floor, and the earlier answer keeps its stamp, date and scope."""
+        """The page names the one seat the press writes, and the earlier answer keeps its stamp, date and scope."""
 
         before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2026-03-20"), newly: stored("Lea")}
         spent = {**compose_kontakt_confirmation(today="2026-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}
@@ -429,7 +425,7 @@ class TestTheLinkConfirms:
             row = await row_now(database)
 
         assert [mint.seats for mint in response.confirmations] == [[newly]]
-        assert (view.seat, view.also_seat, view.minimum_age) == (newly, None, SEAT_MIN_AGE_YEARS[newly])
+        assert (view.seat, view.also_seat) == (newly, None)
         held = row["kontakte"][confirmed]
         assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["scope"]) == ("2026-03-20", "kontakt_data")
         assert row["kontakte"][newly]["einwilligung"]["confirmed_at"] == TODAY, "the press confirmed nothing, so this case proves nothing"

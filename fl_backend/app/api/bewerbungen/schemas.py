@@ -476,12 +476,12 @@ class _FLBewerbungEinwilligungSeatView(BaseReadModel):
 
 
 class FLBewerbungEinwilligungViewValid(_FLBewerbungEinwilligungSeatView):
-    """A standing link: the question, until its day, judged by the age bounds of the seats it answers for."""
+    """A standing link: the question, until its day, and the age bounds its answer is judged by."""
 
     state: Literal["valid"]
     record: FLEinwilligungRecordKind
-    # The person's floor over the seats this link answers for, so the page bounds its date control
-    # and fills its own sentences from what the answer will judge rather than from a constant.
+    # Served, so the page bounds its date control and fills its own sentences from what the answer will judge rather
+    # than from a constant of its own.
     minimum_age: int
     maximum_age: int
     # The day this seat's link stops working, which the page's text names.
