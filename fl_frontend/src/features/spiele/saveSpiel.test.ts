@@ -133,6 +133,7 @@ const saving = (changes: Parameters<typeof saveSpiel>[0] extends infer Sent ? (S
   id: SPIEL_ID,
   version: STORED.version,
   adoptsBericht: null,
+  showsBericht: null,
   changes,
 });
 
@@ -154,6 +155,17 @@ describe("the match editor's save", () => {
     expect(answer).toEqual({ ok: true, value: 4 });
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=0`]);
     expect(state.sent).toEqual([SENT_AS_STORED]);
+  });
+
+  // The harm: a result saved unlike the report the editor showed leaves the report's task open on the Übersicht for good.
+  it("sends the version of the report the editor showed beside an adoption, so the write can set that report aside", async () => {
+    await saveSpiel({ ...saving({ time: "18:00:00" }), showsBericht: 3 });
+    await saveSpiel({ ...saving({}), adoptsBericht: 0, showsBericht: 0 });
+
+    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([
+      `/spiele/${SPIEL_ID}?shows_bericht=3`,
+      `/spiele/${SPIEL_ID}?adopts_bericht=0&shows_bericht=0`,
+    ]);
   });
 
   // The harm: a played match whose referee was erased loses its booking and the fee it recorded on any save of it.
