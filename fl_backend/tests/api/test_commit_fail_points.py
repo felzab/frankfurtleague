@@ -48,7 +48,7 @@ from tests.erasure_sweep_corpus import a_due_pupil, a_spielbericht_naming, seede
 from tests.erasure_sweep_corpus import numbered as pupil_numbered
 from tests.erasure_sweep_corpus import run as a_deletion_call
 from tests.erasure_sweep_corpus import the_league as the_pupils_league
-from tests.outbox import MAIL_NOW
+from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
@@ -578,7 +578,7 @@ class TestAnAustrittRefusedAtItsWrite:
     async def test_the_austritt_s_write_owes_the_notices_in_its_own_transaction(
         self, mongo_replica_set_url: str, commands: list[str], code: int
     ):
-        """The one case holding that the route owes the notices, and inside the exit's transaction, or a refused exit tells every opponent."""
+        """The one case holding that the route owes the notices inside the exit's transaction, or a refused exit tells everyone it names."""
 
         refusal = {"failCommands": commands, "appName": REFUSED_AUSTRITT_APP, "errorCode": code, "errorLabels": []}
 
@@ -587,10 +587,12 @@ class TestAnAustrittRefusedAtItsWrite:
             async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
                 with pytest.raises(PyMongoError):
                     await _austritt_through(refusing[database.name])
-            refused = await austritt.told(database, client)
+            refused = await drained(database, client)
             await _austritt_through(database)
 
-            notices = await austritt.told(database, client)
+            mails = await drained(database, client)
 
-        assert refused == {}
-        assert sorted(notices) == austritt.addresses(austritt.OPPONENT)
+        assert refused == []
+        # The opponent's notice and the departed club's own, both owed by the one write the refusal undid.
+        owed = [*austritt.addresses(austritt.OPPONENT), *austritt.addresses(austritt.DEPARTED)]
+        assert sorted(mail.to for mail in mails) == sorted(owed)
