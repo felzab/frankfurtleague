@@ -340,13 +340,13 @@ export function SaisonEditor({
               value={draft["rules.loss_points"]}
               onChange={(value) => set("rules.loss_points", value)}
             />
-            {/* Left empty, the season's group draws stand. */}
             <TextField
               label={COPY.spielplan.siegElfmeterschiessen}
               name="rules.elfmeterschiessen_win_points"
               holds={2}
               kind="digits"
               isLocked={facts.begun}
+              description={WORDS.elfmeterschiessenEmpty}
               value={draft["rules.elfmeterschiessen_win_points"]}
               onChange={(value) => set("rules.elfmeterschiessen_win_points", value)}
             />
