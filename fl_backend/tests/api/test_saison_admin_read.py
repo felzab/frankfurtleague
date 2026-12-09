@@ -177,10 +177,45 @@ COMPLETE_KONTAKTE = {
     },
     "trainer_is_also": None,
 }
-ENTERED, RETIRED, OUTSIDE = (ObjectId(f"6890a1b2c3d4e5f6073500{index:02d}") for index in range(3))
+ENTERED, RETIRED, OUTSIDE, SPARE, FREE = (ObjectId(f"6890a1b2c3d4e5f6073500{index:02d}") for index in range(5))
 
 
-class TestTheReplacementOffersOnlyApplicationsItsWriteTakes:
+async def with_applications(database: AsyncDatabase, applications: list[tuple[str | None, ObjectId | None]]) -> FLSaisonAdminResponse:
+    """The editor's read of a season holding one club, beside a retired club and three outside it, and these open applications.
+
+    Each application is a new school's name or a returning school's club, submitted a day after the one before.
+    """
+
+    await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "future", start_date=START))
+    await database[Collection.TEAMS].insert_many(
+        [
+            team_document(ENTERED, "Entered", "ENX"),
+            team_document(RETIRED, "Retired", "REX", inactive_since="2025-07-01"),
+            team_document(OUTSIDE, "Outside", "OUX"),
+            team_document(SPARE, "Spare", "SPX"),
+            team_document(FREE, "Free", "FRX"),
+        ]
+    )
+    await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, ENTERED, "Entered", "ENX"))
+    await database[Collection.BEWERBUNGEN].insert_many(
+        [
+            bewerbung_document(
+                ObjectId(),
+                SAISON_ID,
+                "submitted",
+                kontakte=COMPLETE_KONTAKTE,
+                submitted_at=f"2026-02-0{index + 1}",
+                team_id=team_id,
+                schule=None if school is None else new_schule_document(school),
+            )
+            for index, (school, team_id) in enumerate(applications)
+        ]
+    )
+
+    return await read(database)
+
+
+class TestTheReplacementOffersOnlyWhatItsWriteTakes:
     async def test_an_application_naming_an_entered_or_a_retired_club_is_left_out(self, mongo_replica_set_url: str):
         """Offered, either would be refused only after the press: `replace_incoming_already_entered` and `team_retired`."""
 
@@ -194,30 +229,19 @@ class TestTheReplacementOffersOnlyApplicationsItsWriteTakes:
             ("Retired", None),
         ]
         async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
-            await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "future", start_date=START))
-            await database[Collection.TEAMS].insert_many(
-                [
-                    team_document(ENTERED, "Entered", "ENX"),
-                    team_document(RETIRED, "Retired", "REX", inactive_since="2025-07-01"),
-                    team_document(OUTSIDE, "Outside", "OUX"),
-                ]
-            )
-            await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, ENTERED, "Entered", "ENX"))
-            await database[Collection.BEWERBUNGEN].insert_many(
-                [
-                    bewerbung_document(
-                        ObjectId(),
-                        SAISON_ID,
-                        "submitted",
-                        kontakte=COMPLETE_KONTAKTE,
-                        submitted_at=f"2026-02-0{index + 1}",
-                        team_id=team_id,
-                        schule=None if school is None else new_schule_document(school),
-                    )
-                    for index, (school, team_id) in enumerate(applications)
-                ]
-            )
+            served = await with_applications(database, applications)
 
-            offered = [(bewerbung.name, bewerbung.shorthand) for bewerbung in (await read(database)).incoming_bewerbungen]
+        assert [(bewerbung.name, bewerbung.shorthand) for bewerbung in served.incoming_bewerbungen] == [
+            ("Newcomer", None),
+            ("Outside", "OUX"),
+            ("Retired", "REX"),
+        ]
 
-        assert offered == [("Newcomer", None), ("Outside", "OUX"), ("Retired", "REX")]
+    async def test_a_club_an_open_application_names_is_offered_only_by_that_application(self, mongo_replica_set_url: str):
+        """Offered on its own too, the club would read twice in the picker, once without the people its application seats."""
+
+        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+            served = await with_applications(database, [(None, OUTSIDE), ("spare", None)])
+
+        assert [team.name for team in served.incoming_teams] == ["Free"]
+        assert [bewerbung.name for bewerbung in served.incoming_bewerbungen] == ["Outside", "spare"]
