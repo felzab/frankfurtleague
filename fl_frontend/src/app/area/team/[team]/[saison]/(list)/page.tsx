@@ -106,7 +106,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
       return {
         ...base,
         chip: DECLINED_CHIP,
-        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag))]),
+        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag)), TEAM.leagueDecides]),
       };
   }
 }
