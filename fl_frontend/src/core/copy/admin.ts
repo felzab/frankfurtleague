@@ -183,7 +183,8 @@ export const ADMIN_COPY = catalogue({
       count === 1 ? "1\u00A0Team bekommt seinen Link per E-Mail." : `${boundBy(formatNumber(count), "Teams")} bekommen ihren Link per E-Mail.`,
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
-    activateConsequence: (saison: string) => `Die Website zeigt ab sofort die ${saisonNameBound(saison)}.`,
+    /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
+    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen, und wer zuletzt davor spielte, wird gelöscht.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {

@@ -551,6 +551,9 @@ export function SaisonEditor({
     },
   ];
 
+  // Before the league's first season the switch closes nothing and starts no erasure, so it says nothing.
+  const activated = facts.siteShows === null ? {} : { consequence: WORDS.activateConsequence(facts.siteShows) };
+
   const danger: DangerAct[] = [
     ...(drawn
       ? [
@@ -576,11 +579,12 @@ export function SaisonEditor({
           {
             // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
             name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
-            consequence: WORDS.activateConsequence(saison),
+            ...activated,
             locked: facts.locked.activate,
             confirm: {
               verb: "activate",
               subject: WORDS.onto(saison),
+              ...activated,
               facts: [
                 {
                   label: COPY.shared.facts.before,
