@@ -37,18 +37,19 @@ from app.api.registrierungen.schemas import (
 from app.api.registrierungen.services import (
     SUBMITTED,
     admits_a_nominee,
+    already_in_kader_refusal,
     build_admission_erasure_filter,
     compose_decline_update,
     compose_kader_fields,
     compose_person,
     compose_person_update,
-    find_already_in_kader_refusal,
     find_person_refusal,
     find_stufe_refusal,
     find_unconfirmed_refusal,
     nummern_in_kader,
     person_deviates,
     registrierung_reference,
+    stands_in_a_kader,
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
@@ -279,7 +280,11 @@ async def admit(
             if person_raw is not None
             else None
         )
-        refuse(find_already_in_kader_refusal(kader_raw=kader_raw))
+        if stands_in_a_kader(kader_raw):
+            # A live row's club holds its season row, which a replacement rewrites only after retiring that squad.
+            raise already_in_kader_refusal(
+                holder=await seat_team_name(saison_teams_collection, team_id=kader_raw["team_id"], saison_id=saison_id, session=session)
+            )
 
         # Judged on the day the registration was submitted, never today's, and never lifted from a retired row.
         nominee = admits_a_nominee(

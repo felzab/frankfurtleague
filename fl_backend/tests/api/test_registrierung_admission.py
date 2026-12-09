@@ -28,7 +28,7 @@ from app.api.registrierungen.services import (
 )
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import DocumentNotFoundError
+from app.core.exceptions import APIError, DocumentNotFoundError, Subject
 from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload, FLSpielerTextVersions
 from app.shared.tokens import hash_token
@@ -762,11 +762,15 @@ class TestAPersonAlreadyInAKader:
             await database[Collection.SAISON_SPIELER].insert_one(documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9"))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            with pytest.raises(APIError) as refused:
+                await admit(database, client, registrierung_id)
 
             after = await everything_in(database)
 
-        assert code == Code.REGISTRIERUNG_ALREADY_IN_KADER
+        # The club holding the pupil, by its name of the season, so the team knows whom to ask.
+        holder = "Zorbanax" if team_id == TEAM_OID else "Quillhilde"
+        assert refused.value.error_code == Code.REGISTRIERUNG_ALREADY_IN_KADER
+        assert refused.value.subject == Subject(path=("registrierung_id",), location="path", bounds={"team": holder})
         assert after == before
 
 
