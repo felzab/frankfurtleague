@@ -475,6 +475,8 @@ export function SpielEditor({
             <TextField
               label={COPY.shared.note}
               labelHidden
+              // The public match read serves the note, and a name typed into it outlives the pupil's erasure.
+              description={COPY.shared.noNames}
               name="note"
               kind="paragraph"
               value={draft.note}
