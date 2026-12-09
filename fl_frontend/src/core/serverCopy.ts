@@ -271,6 +271,8 @@ export const SERVER_COPY = catalogue({
       bewerbungen: COPY.page.adminBewerbungen,
     } satisfies Record<FLOverviewCardName, string>,
     answerDue: "Antwort heute fällig",
+    /** The day the hourly pass first asks a party not yet asked about the match as it stands, by the mail's name. */
+    requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {

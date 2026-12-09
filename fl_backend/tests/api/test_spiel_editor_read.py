@@ -180,6 +180,26 @@ async def test_a_departed_side_is_marked_from_the_fixtures_own_day_on(mongo_repl
     assert answer.spiel.team2.exited == exited
 
 
+SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
+
+
+async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo_replica_set_url: str):
+    """Read on 27 April, a match on 1 June is first asked about 21 days before it, on 11 May, as nobody was asked yet."""
+
+    spiel = {**_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}), "date": "2026-06-01"}
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant("2026-04-27", "12:00:00"))
+
+    assert editor.request_on == "2026-05-11"
+
+
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
 LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
 

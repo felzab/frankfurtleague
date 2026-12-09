@@ -52,6 +52,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   },
   spieltag_start: "2026-11-13",
   spieltag_end: "2026-11-15",
+  request_on: null,
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
