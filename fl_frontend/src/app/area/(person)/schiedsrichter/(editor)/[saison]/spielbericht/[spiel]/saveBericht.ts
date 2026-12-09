@@ -150,6 +150,6 @@ export const saveBericht = action({
     if ("ok" in payload) return payload;
 
     const written = await spielberichtePutSpielberichtBericht(id, { version: read, bericht: payload });
-    return { ok: true, value: written.version };
+    return { ok: true, value: written.version, note: AREA_COPY.schiedsrichter.spielbericht.withLeague };
   },
 });

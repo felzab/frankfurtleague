@@ -117,14 +117,13 @@ export function BerichtEditor({
     { id: "abgebrochen", label: SPIEL.sonderereignis.abgebrochen },
   ];
 
-  /** A row's side: choosing another club empties its player, who plays for the club left. */
+  /** A row's side, the player's own club even on an own goal: choosing another club empties its player, who plays for it. */
   const sideCell: Cells["lead"] = {
     field: "side",
-    label: COPY.shared.facts.team,
+    label: WORDS.spielerTeam,
     control: ({ row, name, label, change }) => (
       <Segmented
         label={label}
-        labelHidden
         name={name}
         choices={choices}
         value={row.side}
@@ -138,7 +137,6 @@ export function BerichtEditor({
     control: ({ row, name, label, change }) => (
       <TextField
         label={label}
-        labelHidden
         name={name}
         holds={5}
         kind="minute"
@@ -154,7 +152,6 @@ export function BerichtEditor({
     control: ({ row, name, label, change }) => (
       <ComboBox
         label={label}
-        labelHidden
         name={name}
         options={row.side === null ? [] : [...unknown(row.spieler_id), ...kader[row.side]]}
         plural={COPY.shared.spieler}

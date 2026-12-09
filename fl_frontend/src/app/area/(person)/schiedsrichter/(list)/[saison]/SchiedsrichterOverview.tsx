@@ -32,12 +32,14 @@ export const spieleOf = cache(async (saison: string) => {
 /** A booking still to answer before its kick-off, which the „Termine“ card carries the two answers for. */
 const isOpen = (spiel: FLSchiedsrichterSpiel) => spiel.state === "valid" && !spiel.past;
 
+const BERICHT_OWED = owedChip(SERVER_COPY.overview.missing(COPY.spielplan.spielbericht));
+
 /**
  * The first chip that holds, a report owed outranking even an event; a booking a reinstated call-off ended, one the
  * league is to ask again and one never asked carry none.
  */
 function chipOf(spiel: FLSchiedsrichterSpiel, befell: ChipProps | undefined): ChipProps | undefined {
-  if (spiel.bericht_owed) return owedChip(SERVER_COPY.overview.missing(COPY.spielplan.spielbericht));
+  if (spiel.bericht_owed) return BERICHT_OWED;
   if (befell !== undefined) return befell;
   if (!spiel.officiates) return { tone: "neutral", label: SERVER_COPY.area.schiedsrichter.unbooked };
   if (spiel.state === "cancelled") return undefined;
@@ -67,35 +69,40 @@ function headedOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: boolea
   return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }), ...(href === undefined ? {} : { href }) } };
 }
 
-function openRowOf(spiel: FLSchiedsrichterSpiel & { spielbestaetigung_id: string }, saison: string, isPublic: boolean) {
+const hasRow = (spiel: FLSchiedsrichterSpiel): spiel is FLSchiedsrichterSpiel & { spielbestaetigung_id: string } =>
+  spiel.spielbestaetigung_id !== null;
+
+/** A game's row in the „Termine“ card where the referee still owes its report or a booking's answer, else none. */
+function openRowsOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: boolean): (CardActRowProps & { id: string })[] {
   const name = spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null);
   const href = hrefOf(spiel, saison, headedSpielOf(spiel, isPublic).spiel);
-  return {
-    id: spiel.spielbestaetigung_id,
+  const row = {
+    id: spiel.id,
     name,
     ...(href === undefined ? {} : { href }),
     line: COPY.shared.line([whenOf(spiel), spiel.spielort === null ? null : { record: spiel.spielort.name }]),
-    acts: (
-      <EinsatzActs
-        id={spiel.spielbestaetigung_id}
-        spiel={name}
-      />
-    ),
-  } satisfies CardActRowProps & { id: string };
+  };
+  if (spiel.bericht_owed) return [{ ...row, chip: BERICHT_OWED }];
+  if (!isOpen(spiel) || !hasRow(spiel)) return [];
+  return [
+    {
+      ...row,
+      acts: (
+        <EinsatzActs
+          id={spiel.spielbestaetigung_id}
+          spiel={name}
+        />
+      ),
+    },
+  ];
 }
-
-const hasRow = (spiel: FLSchiedsrichterSpiel): spiel is FLSchiedsrichterSpiel & { spielbestaetigung_id: string } =>
-  spiel.spielbestaetigung_id !== null;
 
 async function gamesIn(saison: string | null) {
   if (saison === null) return { open: [], spiele: [] };
   const [read, isPublic] = await Promise.all([spieleOf(saison), isPublicSaison(saison)]);
   if (read === null) notFound();
   return {
-    open: read.spiele
-      .filter(isOpen)
-      .filter(hasRow)
-      .map((spiel) => openRowOf(spiel, saison, isPublic)),
+    open: read.spiele.flatMap((spiel) => openRowsOf(spiel, saison, isPublic)),
     spiele: read.spiele.map((spiel) => headedOf(spiel, saison, isPublic)),
   };
 }
