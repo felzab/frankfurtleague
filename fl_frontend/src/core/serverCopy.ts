@@ -1147,7 +1147,7 @@ export const SERVER_COPY = catalogue({
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
@@ -1222,7 +1222,7 @@ export const SERVER_COPY = catalogue({
           { name: "Gemeldete Bilder", content: "Grund, Notiz, E-Mail-Adresse", period: "bis zur Entscheidung" },
           {
             name: "Teams und Spiele",
-            content: "Ergebnisse, Tore, Karten, Notizen",
+            content: "Ergebnisse, Tore, Karten",
             period:
               "als Chronik der Liga; bei Aufstellungen, Toren, Karten und Schiedsrichtern Namen nur, solange der Eintrag der Person besteht",
           },
