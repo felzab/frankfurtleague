@@ -761,7 +761,7 @@ export const getBewerbungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What the confirmation page renders for the seat this token opens, and nothing of the person.
+ * What the confirmation page renders for the seat this token opens, and of its person the name alone.
  *
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
@@ -1706,8 +1706,8 @@ export const getRegistrierungenAdmitUrl = (registrierungId: string) => {
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and only the administrators
- * are mailed, where its answers end a consent given before.
+ * the registration and every other pending one of its address this season are erased. The pupil is mailed the
+ * admission, and the administrators where its answers end a consent given before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmit = async (
@@ -2850,7 +2850,7 @@ export const getSpielerDeleteSaisonSpielerUrl = (spielerId: string, saisonId: st
 };
 
 /**
- * Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+ * Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.
  *
  * The row records that this player wore this number in this squad, which stays true after they leave. A finished
  * season's squad is its record and is refused.
@@ -2917,7 +2917,7 @@ export const getSpielerReactivateSaisonSpielerUrl = (spielerId: string, saisonId
 };
 
 /**
- * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.
+ * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
  *
  * A finished season's squad is its record and is refused.
  * @summary Put a Spieler back in a squad they left
@@ -2940,7 +2940,7 @@ export const getSpielerDeleteKaderRowUrl = (spielerId: string, teamId: string, s
 /**
  * Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
  *
- * The person stays in the league, and only an administrator brings the row back.
+ * The person stays in the league and is mailed the change, and only an administrator brings the row back.
  * @summary Take a Spieler out of the squad as its team's seat holder (retire)
  */
 export const spielerDeleteKaderRow = async (
@@ -3484,7 +3484,9 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
  * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
  * what the change of club means for it. A complete application of the season taking the place is accepted as its
- * acceptance would be, its school's club seated with its people and each of them owed the „Zusage“.
+ * acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
+ * each of them owed the „Zusage“. A club an open application of the season names arrives only by that application,
+ * and is refused on its own.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

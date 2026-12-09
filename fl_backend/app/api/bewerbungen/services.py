@@ -31,7 +31,7 @@ from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, Fie
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
-from app.shared.folding import normalise_phone, sign_in_identifier
+from app.shared.folding import name_of, normalise_phone, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
 from app.shared.schemas.bounds import (
@@ -241,7 +241,7 @@ KONTAKT_CHOICE_FIELDS: Final = ("einwilligung.scope", "einwilligung.media", "ein
 # rest of the document is what a base-tier read must not hold.
 EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "confirmed_on"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     # A declaration naming a seat, holding nobody's details; the view serves only the pair it resolves for this link's
     # own seat.
     "kontakte.trainer_is_also": 1,
@@ -415,7 +415,7 @@ def state_of(*, bewerbung_raw: Mapping[str, Any], seat: str, today: str) -> FLBe
 # An inclusion: the rest of the row is what a base-tier read must not hold. The club's season name is the page's `schule`.
 SAISON_EINWILLIGUNG_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     "kontakte.trainer_is_also": 1,
     "saison_id": 1,
     "name": 1,
@@ -528,11 +528,15 @@ def seat_view(
         # The answer's own resolution, so the page names exactly the seats a press will write and states the floor that
         # press will be judged by.
         seats = (seat,) if also is None else (seat, also)
+        person = person_of(kontakte, seat)
+        # The view refuses an open link on an emptied seat as an unknown token before it is composed.
+        assert person is not None
         return FLBewerbungEinwilligungViewValid(
             state=state,
             record=record,
             saison_id=saison_id,
             schule=schule,
+            name=name_of(person),
             seat=seat,
             also_seat=also,
             minimum_age=minimum_age_for(seats),
@@ -876,6 +880,7 @@ def _lapsed_seat_term(*, seat: str, today: str) -> Mapping[str, Any]:
 def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     """Every application the confirmation deadline's clock takes, in the query, so a confirmed one never fills the read ahead of a due one."""
 
+    # `lapses_on` words this rule as the day the application page shows, so a change here changes it there too.
     # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
     # otherwise keep the others' details past their own.
     passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
@@ -889,6 +894,24 @@ def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     ]
 
     return {"saison_id": saison_id, "status": "submitted", "$or": [*passed, *erased]}
+
+
+def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
+    """The last day `build_deletion_filter` leaves an undecided application standing, or `None` where it waits on no seat."""
+
+    if _is_decided(status):
+        return None
+
+    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
+    waiting = [
+        day
+        for seat in KONTAKT_SEATS
+        if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str) and not seat_is_confirmed(person_of(kontakte, seat))
+    ]
+    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
+    erased = [max(days)] if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else []
+
+    return min([*waiting, *erased], default=None)
 
 
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
@@ -999,7 +1022,7 @@ def owed_link(
     return OwedMail(
         key=key,
         to=str(kontakte[seats[0]]["email"]),
-        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, seats=list(seats), deadline=deadline),
+        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, name=name_of(kontakte[seats[0]]), seats=list(seats), deadline=deadline),
         reference=bewerbung_reference(bewerbung_id, seats),
         link=bewerbung_link(seats, replaced=kind != "bewerbung_reminder"),
     )
@@ -1097,7 +1120,7 @@ def build_entry_offer_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
 # shows none.
 BEWERBUNG_LIST_FIELDS: Mapping[str, int] = {
     **_per_seat("kontakte", "einwilligung.confirmed_at"),
-    **_per_seat("confirmations", "sent_at", "confirmed_on"),
+    **_per_seat("confirmations", "sent_at", "confirmed_on", "declined_at"),
     "version": 1,
     "saison_id": 1,
     "status": 1,
@@ -1126,6 +1149,14 @@ def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
     return row["status"] == "submitted" and any(
         _entry_of(confirmations, seat) is not None and not _was_mailed(confirmations, seat) for seat in KONTAKT_SEATS
     )
+
+
+def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
+    """Whether this open application holds a seat its person objected to (`Widerspruch`) that no later link has reopened."""
+
+    confirmations = row.get("confirmations")
+
+    return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
 
 
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
@@ -1160,6 +1191,7 @@ def bewerbung_list_row(
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
+        "objected": holds_an_objection(row=row),
     }
 
 

@@ -301,6 +301,7 @@ export interface FLAccountBewerbungSeatEinwilligung {
   scope: FLKontaktKenntnisnahmeScope;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
+  seats_confirmed: number;
 }
 
 export type FLEinwilligungScope = (typeof FLEinwilligungScope)[keyof typeof FLEinwilligungScope];
@@ -1567,6 +1568,7 @@ export const FLKontaktRow = {
  */
 export interface FLBewerbungEinwilligungViewSaisonPast {
   also_seat: FLKontaktSeat | null;
+  name: string;
   record: "saison";
   row: FLKontaktRow;
   saison_id: string;
@@ -1591,6 +1593,7 @@ export interface FLBewerbungEinwilligungViewValid {
   deadline: string;
   maximum_age: number;
   minimum_age: number;
+  name: string;
   record: FLEinwilligungRecordKind;
   saison_id: string;
   schule: string;
@@ -1760,6 +1763,7 @@ export interface FLBewerbungLinkData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: FLBewerbungLinkDataKind;
+  name: string;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
@@ -1775,6 +1779,7 @@ export interface FLBewerbungListRow {
   id: string;
   name: string;
   new_school: boolean;
+  objected: boolean;
   seats_confirmed: number;
   shorthand: string | null;
   status: FLBewerbungStatus;
@@ -1829,6 +1834,7 @@ export interface FLBewerbungSingleResponse {
   bewerbung: FLBewerbung;
   duplicate: boolean;
   entry: FLBewerbungEntry | null;
+  lapses_on: string | null;
   name: string;
   saison: FLBewerbungEntryOffer;
   seats_confirmed: number;
@@ -1843,11 +1849,15 @@ export interface FLBewerbungTrikotPayload {
 
 /**
  * The application window open today, by the one rule the submission refuses on: the season it is for and its last day.
+ *
+ * Beside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.
  */
 export interface FLBewerbungWindow {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   end: string;
+  registrierung_ends_on: string | null;
   saison_id: string;
+  starts_at: string;
 }
 
 /**
@@ -1858,6 +1868,8 @@ export interface FLBewerbungZusageData {
   kind: "bewerbung_zusage";
   note: string | null;
   saison_id: string;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  saison_starts_on: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
   shorthand: string;
@@ -2256,6 +2268,22 @@ export interface FLInvitationsMailResponse {
   mailed: number;
 }
 
+export type FLKaderNoticeDataKind = (typeof FLKaderNoticeDataKind)[keyof typeof FLKaderNoticeDataKind];
+
+export const FLKaderNoticeDataKind = {
+  kader_admitted: "kader_admitted",
+  kader_retired: "kader_retired",
+} as const;
+
+/**
+ * A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it.
+ */
+export interface FLKaderNoticeData {
+  kind: FLKaderNoticeDataKind;
+  saison_id: string;
+  team: string;
+}
+
 /**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
@@ -2336,19 +2364,10 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.
- */
-export interface FLSpielSideExited {
-  austritt_type: FLAustrittType;
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  exited_since: string;
-}
-
-/**
  * One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.
  */
 export interface FLSpielTeamFieldJoined {
-  exited: FLSpielSideExited | null;
+  exited: FLAustrittType | null;
   gruppe: FLGruppenNames;
   logo_id: string | null;
   /** @minLength 1 */
@@ -2474,6 +2493,7 @@ export interface FLKontaktLinkData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: "kontakt_confirmation";
+  name: string;
   saison_id: string;
   schule: string;
   /** @minItems 1 */
@@ -3006,6 +3026,7 @@ export interface FLOutboxHandout {
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
+    | FLKaderNoticeData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -3517,9 +3538,9 @@ export interface FLSaisonForfeitErgebnis {
   verlierer_tore: number;
 }
 
-export type FLSaisonRulesTiebreakOrder = (typeof FLSaisonRulesTiebreakOrder)[keyof typeof FLSaisonRulesTiebreakOrder];
+export type FLTiebreakOrder = (typeof FLTiebreakOrder)[keyof typeof FLTiebreakOrder];
 
-export const FLSaisonRulesTiebreakOrder = {
+export const FLTiebreakOrder = {
   tordifferenz: "tordifferenz",
   direkter_vergleich: "direkter_vergleich",
 } as const;
@@ -3550,7 +3571,7 @@ export interface FLSaisonRules {
    * @maximum 8
    */
   teams_per_gruppe: number;
-  tiebreak_order: FLSaisonRulesTiebreakOrder;
+  tiebreak_order: FLTiebreakOrder;
   /** @exclusiveMinimum 0 */
   win_points: number;
 }
@@ -4163,7 +4184,7 @@ export interface FLSaisonAdminIncomingBewerbung {
 }
 
 /**
- * A club a replacement may bring into the season: one still in the league that holds no row of it.
+ * A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.
  */
 export interface FLSaisonAdminIncomingTeam {
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -5503,13 +5524,6 @@ export interface FLTabelleRow {
 
 export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
 
-export type FLTabelleResponseTiebreakOrder = (typeof FLTabelleResponseTiebreakOrder)[keyof typeof FLTabelleResponseTiebreakOrder];
-
-export const FLTabelleResponseTiebreakOrder = {
-  tordifferenz: "tordifferenz",
-  direkter_vergleich: "direkter_vergleich",
-} as const;
-
 /**
  * One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.
  */
@@ -5520,7 +5534,7 @@ export interface FLTabelleResponse {
   loss_points: number;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
-  tiebreak_order: FLTabelleResponseTiebreakOrder;
+  tiebreak_order: FLTiebreakOrder;
   win_points: number;
 }
 

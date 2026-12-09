@@ -345,7 +345,7 @@ class TestWhatAnAdmissionWrites:
         assert remaining == 0
         assert held == {hash_token(TOKEN): []}
 
-    async def test_it_writes_nothing_beyond_the_person_the_kader_row_the_anchor_and_the_log(self, mongo_replica_set_url: str):
+    async def test_it_writes_nothing_beyond_the_person_the_kader_row_the_anchor_the_log_and_the_pupils_mail(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
@@ -354,7 +354,15 @@ class TestWhatAnAdmissionWrites:
             after = await everything_in(database)
 
         moved = {name for name in before.keys() | after.keys() if before.get(name) != after.get(name)}
-        assert moved == {Collection.SPIELER, Collection.SAISON_SPIELER, Collection.REGISTRIERUNGEN, Collection.SAISONS, Collection.ACTION_LOG}
+        assert moved == {
+            Collection.SPIELER,
+            Collection.SAISON_SPIELER,
+            Collection.REGISTRIERUNGEN,
+            Collection.SAISONS,
+            Collection.ACTION_LOG,
+            Collection.OUTBOX,
+        }
+        assert [(mail["kind"], mail["to"]) for mail in after[Collection.OUTBOX]] == [("kader_admitted", FOLDED_EMAIL)]
 
 
 class TestTheLateEntry:
@@ -680,7 +688,11 @@ class TestThePersonAnAdmissionNames:
             owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "to": 1, "data": 1}).to_list(length=None)
 
         notice = {"kind": "withdrawal_notice", "name": "Thessaly Okonkwo-Brandt", "seat": None, "withdrawn": ["name", "media"], "erased": False}
-        assert {mail["to"]: mail["data"] for mail in owed} == {grant["address"]: notice for grant in grants_for_the_suite()}
+        admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID}
+        assert {mail["to"]: mail["data"] for mail in owed} == {
+            **{grant["address"]: notice for grant in grants_for_the_suite()},
+            FOLDED_EMAIL: admitted,
+        }
         assert photos == 0
 
     async def test_a_returning_pupil_who_grants_both_again_keeps_the_photo(self, mongo_replica_set_url: str):

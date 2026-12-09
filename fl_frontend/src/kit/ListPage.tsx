@@ -1,3 +1,4 @@
+import { Callout } from "./Callout";
 import { Card } from "./Card";
 import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
@@ -17,6 +18,7 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { CalloutProps } from "./Callout";
 import type { CardActRowProps } from "./Card";
 import type { DialogAct } from "./dialogAct";
 import type { EmptyStateProps } from "./EmptyState";
@@ -224,6 +226,10 @@ async function CountOnceRead({ count }: { count: Copy | Promise<Copy> }) {
   return <p className="flex h-8 items-center font-numeric text-sm text-fg-muted pointer-coarse:h-10">{await count}</p>;
 }
 
+async function CalloutOnceRead({ callout }: { callout: CalloutProps | Promise<CalloutProps> }) {
+  return <Callout {...await callout} />;
+}
+
 async function ListBody({ list }: { list: ListContent }) {
   switch (list.kind) {
     case "table": {
@@ -300,9 +306,12 @@ export function ListPage({
   side,
   link,
   count,
+  callout,
   list,
 }: {
   head: RailPageHead;
+  /** A box under the title saying where to turn, the same on every page carrying it, stated or read with the list. */
+  callout?: CalloutProps | Promise<CalloutProps>;
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;
   /** A record created where its list shows, read with the list where what it makes, or whether it stands, is the list's to say. */
@@ -327,6 +336,7 @@ export function ListPage({
       <ListQueryScope initial={search?.address?.value}>
         {/* A row's act that removes its row leaves the focus on the list's first control, the toolbar's where it has one. */}
         <ActScope>
+          {callout !== undefined && <CalloutOnceRead callout={callout} />}
           {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
             end; on a phone the search keeps the width and the buttons share the next line. */}
           {hasToolbar && (

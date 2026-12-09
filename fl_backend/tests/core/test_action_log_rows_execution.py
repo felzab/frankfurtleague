@@ -27,6 +27,7 @@ from tests.documents import (
     saison_spieler_document,
     saison_team_document,
     schiedsrichter_document,
+    spieler_document,
     spielort_document,
     team_document,
 )
@@ -231,6 +232,7 @@ async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient)
         **wired(delete_saison_spieler, database),
         db=client,
         today=TODAY,
+        germany_now=AT,
     )
 
 
@@ -240,6 +242,7 @@ async def _bring_the_pupil_back(database: AsyncDatabase, client: AsyncMongoClien
         saison_id=SAISON_ID,
         **wired(reactivate_saison_spieler, database),
         db=client,
+        germany_now=AT,
     )
 
 
@@ -270,6 +273,8 @@ RETIRE_AND_REVIVE = {
         seeds={
             Collection.SAISONS: [saison_document(SAISON_ID, "active")],
             Collection.SAISON_TEAMS: [saison_team_document(SAISON_ID, TEAM_OID, SEEDED_NAME, "LES")],
+            # The person, whose address each press that moves the row mails.
+            Collection.SPIELER: [spieler_document(SPIELER_OID, SEEDED_NAME, None)],
             Collection.SAISON_SPIELER: [saison_spieler_document(SPIELER_OID, SAISON_ID, TEAM_OID)],
         },
         retire=_take_the_pupil_out,

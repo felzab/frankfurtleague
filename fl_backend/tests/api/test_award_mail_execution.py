@@ -119,6 +119,18 @@ class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
         }
         assert Counter(mail.data.kind for mail in mails) == {"spiel_awarded": 6, "spiel_ergebnis_voided": 6}
 
+    async def test_a_later_save_of_the_declared_loss_tells_nobody_again(self, mongo_replica_set_url: str):
+        """A note saved on the match the league declared lost keeps the event as it stood, so no club hears of the award twice."""
+
+        async with on_the_bracket(mongo_replica_set_url) as (database, client):
+            await save(database, client, sonderereignis="spielverlust_team2")
+            await drained(database, client, now=ADOPTED_AT)
+
+            await save(database, client, note="Anpfiff auf dem Nebenplatz")
+            mails = await drained(database, client, now=ADOPTED_AT)
+
+        assert mails == []
+
 
 class TestACorrectedScoreTellsOnlyTheClubsWhoseResultGoes:
     async def test_a_corrected_quarter_final_tells_the_semi_finals_clubs_alone(self, mongo_replica_set_url: str):
@@ -131,16 +143,6 @@ class TestACorrectedScoreTellsOnlyTheClubsWhoseResultGoes:
 
         assert Counter(mail.data.kind for mail in mails) == {"spiel_ergebnis_voided": 6}
         assert owed(mails, "spiel_ergebnis_voided")["to"] == sorted([*mailboxes(BETA), *mailboxes(GAMMA)])
-
-    async def test_a_save_deleting_nothing_tells_nobody(self, mongo_replica_set_url: str):
-        """A note leaves every result standing, so no club hears of the save."""
-
-        async with on_the_bracket(mongo_replica_set_url) as (database, client):
-            await save(database, client, note="Anpfiff auf dem Nebenplatz")
-
-            mails = await drained(database, client, now=ADOPTED_AT)
-
-        assert mails == []
 
 
 SECOND_VIERTELFINALE = ObjectId("6890a1b2c3d4e5f607220013")

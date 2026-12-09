@@ -18,6 +18,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
+from tests.outbox import MAIL_NOW
 from tests.team_writes import enter_the_team
 from tests.worker import worker_database
 
@@ -168,6 +169,7 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
             saison_id=SAISON,
             **wired(reactivate_saison_spieler, database, saisons_collection=saisons),
             db=client,
+            germany_now=MAIL_NOW,
         )
 
     async def test_a_return_is_refused_on_the_place_a_rival_return_took(self, mongo_replica_set_url: str):

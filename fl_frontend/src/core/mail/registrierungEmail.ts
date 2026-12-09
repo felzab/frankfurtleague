@@ -5,7 +5,7 @@ import { dayOf, formatDateLong } from "../format";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
-import type { FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
+import type { FLKaderNoticeData, FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
@@ -52,5 +52,17 @@ export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reaso
     subjectLine: WORDS.absage.subject(team),
     origin,
     paragraphs: [[WORDS.absage.lead(team, saisonId)], DECLINE_NEXT_STEPS[reason ?? "none"]],
+  };
+}
+
+/** No button: the place itself is the news, and the pupil's own pages show it to them signed in. */
+export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId }: FLKaderNoticeData, { origin }: MailOrigin): Mail {
+  const words = SERVER_COPY.mail.kader;
+
+  return {
+    audience: "notice",
+    subjectLine: words.subject[kind](team),
+    origin,
+    paragraphs: [[words.lead[kind](team, saisonId)]],
   };
 }

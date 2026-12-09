@@ -31,7 +31,7 @@ const paragraphs = (page: HTMLElement): (string | null)[] => [...page.querySelec
 // A door to the application form hidden while a window is open loses applications in silence.
 describe("the landing's ways to apply", () => {
   it("lead to the form from the hero, the steps' band, the season card and the school's door while a window is open", async () => {
-    const page = await rendered({ saison_id: "2028", end: "2028-01-31" });
+    const page = await rendered({ saison_id: "2028", end: "2028-01-31", starts_at: "2028-08-31T22:00:00Z", registrierung_ends_on: null });
     expect(hrefs(page).filter((href) => href === "/bewerbung")).toHaveLength(4);
   });
 });

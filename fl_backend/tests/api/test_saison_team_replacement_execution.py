@@ -410,7 +410,17 @@ COMPLETE_KONTAKTE = {**COMPLETE_SEATS, "trainer_is_also": None}
 class TestAnApplicationTakesThePlace:
     """A replacement seating the application's people while the application stays open lapses it with a deletion mail."""
 
-    async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(self, mongo_replica_set_url: str):
+    # Every other row of the season holds the outgoing club's colour, so a wish for it is taken and the row takes none.
+    @pytest.mark.parametrize(
+        ("wish", "trikot_farbe"),
+        [
+            pytest.param("rot", "rot", id="a wish no other row holds"),
+            pytest.param(OUTGOING_TRIKOT_FARBE, None, id="a wish another row holds"),
+        ],
+    )
+    async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(
+        self, mongo_replica_set_url: str, wish: str, trikot_farbe: str | None
+    ):
         async with on_a_seeded_saison(mongo_replica_set_url) as database:
             await database[Collection.BEWERBUNGEN].insert_one(
                 bewerbung_document(
@@ -420,6 +430,7 @@ class TestAnApplicationTakesThePlace:
                     kontakte=copy.deepcopy(COMPLETE_KONTAKTE),
                     submitted_at="2026-02-01",
                     schule=new_schule_document(NEW_SCHOOL_NAME),
+                    trikot={"existing_set": "none", "wunschfarbe": wish},
                 )
             )
             await replace_the_team(
@@ -440,7 +451,7 @@ class TestAnApplicationTakesThePlace:
             ]
 
         assert row is not None, "the place was not handed to the new school's club"
-        assert (row["name"], row["gruppe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", COMPLETE_KONTAKTE)
+        assert (row["name"], row["gruppe"], row["trikot_farbe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", trikot_farbe, COMPLETE_KONTAKTE)
         assert (stored["status"], stored["team_id"]) == ("accepted", founded["_id"]), "the application stayed open beside its seated people"
         assert sorted(zusagen) == sorted(person["email"] for person in COMPLETE_SEATS.values())
 
@@ -518,6 +529,28 @@ class TestWhoMayArrive:
             code, row, spiele = await _refused(database, incoming=RIVAL)
 
         assert code == Code.REPLACE_INCOMING_ALREADY_ENTERED
+        assert row is not None
+        assert spiele[1]["team1"] == side(WITHDRAWN)
+
+    @pytest.mark.parametrize(
+        "names_it",
+        [
+            pytest.param({"team_id": INCOMING}, id="by the club"),
+            pytest.param({"schule": new_schule_document(TEAM_NAMES[INCOMING][0].upper())}, id="by its name, capitals aside"),
+        ],
+    )
+    async def test_a_team_an_open_bewerbung_names_is_refused(self, mongo_replica_set_url: str, names_it: dict[str, Any]):
+        """Its application is the way in: entered on its own, its people confirm twice and the application lapses with a deletion mail."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].insert_one(
+                bewerbung_document(
+                    ObjectId(), SAISON_ID, "submitted", kontakte=copy.deepcopy(COMPLETE_KONTAKTE), submitted_at="2026-02-01", **names_it
+                )
+            )
+            code, row, spiele = await _refused(database)
+
+        assert code == Code.TEAM_ENTRY_BEWERBUNG_OPEN
         assert row is not None
         assert spiele[1]["team1"] == side(WITHDRAWN)
 

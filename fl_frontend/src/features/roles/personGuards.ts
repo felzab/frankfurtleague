@@ -7,6 +7,7 @@ import { logRefused } from "@/core/refused";
 import { rolesOf, seatsAt } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
+import { isPastPublicSaison } from "@/features/saisons/resolvers";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import type { Role } from "@/core/roles";
@@ -70,8 +71,12 @@ export async function teamMetadata<Segments extends { team: string; saison: stri
   return metadataFor(outcome, metadataOf);
 }
 
-/** A person holding no seat at a team page's address is sent to the landing. */
-function refuseWithoutSeat(): never {
+/**
+ * A person holding no seat at a team page's address is sent to the landing, or, for a past season, whose seats admit
+ * nobody, to the team's Übersicht there, which says the season is over.
+ */
+async function refuseWithoutSeat({ team, saison }: { team: string; saison: string }): Promise<never> {
+  if (await isPastPublicSaison(saison)) redirect(ROUTES.teamOverview.path(team, saison));
   logRefused("/area/team/[team]/[saison]", "no_seat");
   redirect(ROUTES.area.path());
 }
@@ -84,5 +89,5 @@ export async function requireTeamSeats<Segments extends { team: string; saison: 
   params: Promise<Segments>,
   address: TeamAddress<Segments>,
 ): Promise<TeamSeats> {
-  return (await teamSeatsAt(params, address)) ?? refuseWithoutSeat();
+  return (await teamSeatsAt(params, address)) ?? refuseWithoutSeat(await params);
 }

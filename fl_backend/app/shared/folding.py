@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections.abc import Mapping, Sequence
 from typing import Any, Final, LiteralString
 
 from email_validator import EmailNotValidError, ValidatedEmail, validate_email
@@ -89,6 +90,12 @@ def composed_name(value: Any) -> str:
     """NFC, each run of spaces one space, capitals kept: a decomposed umlaut is one name typed on another keyboard."""
 
     return " ".join(unicodedata.normalize("NFC", str(value or "")).split())
+
+
+def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "last_name")) -> str:
+    """A person as their record names them, its name fields joined."""
+
+    return " ".join(str(person.get(field) or "").strip() for field in fields).strip()
 
 
 def person_name_key(value: Any) -> str:

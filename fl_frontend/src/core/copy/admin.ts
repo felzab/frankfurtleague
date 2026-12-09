@@ -135,7 +135,7 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    /** Why „Stilllegen“ is locked: a match still to come books the person, which the page lists. */
+    /** Why „Stilllegen“ is locked: a match still to come books the person, or the venue, which the page lists. */
     retireLocked: "Noch für Spiele eingeteilt",
   },
 
@@ -244,7 +244,6 @@ export const ADMIN_COPY = catalogue({
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
-    notAsked: COPY.spielplan.notAsked,
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
@@ -271,6 +270,8 @@ export const ADMIN_COPY = catalogue({
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
     acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
     declinedOn: labelOnDay(COPY.shared.state.declined),
+    /** An undecided application's last day, after which the deletion pass takes it unless every seat confirmed. */
+    validUntil: VALID_UNTIL,
     /** Why „Annehmen“ is locked while seats are unconfirmed, naming them in the seats' order: „Unbestätigt: Trainer“. */
     unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, SEAT_SHORT_FORM)}`,
     /** Why „Annehmen“ is locked while every group of the season is full. */

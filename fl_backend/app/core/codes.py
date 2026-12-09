@@ -96,7 +96,7 @@ class Code(StrEnum):
     BEWERBUNG_KONTAKTE_UNCONFIRMED = auto()
     BEWERBUNG_KONTAKT_REPEATED = auto()
     TRIKOT_FARBE_TAKEN = auto()
-    # A club named as another club of the season is, on every write putting it there.
+    # A new school's name that a club of the season plays under, judged at the public submission alone.
     TEAM_NAME_TAKEN = auto()
     # A club entered by hand that an open application of the season names, by the club or by its school's name: its
     # acceptance is the entry, and a second one would leave the application to lapse with notice.

@@ -259,6 +259,8 @@ class FLBewerbungListRow(BaseReadModel):
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
     # unless an administrator sends its link.
     unmailed: bool
+    # Whether this open application holds a seat its person objected to (`Widerspruch`).
+    objected: bool
 
 
 class FLBewerbungenAdminListResponse(BaseReadModel):
@@ -287,6 +289,9 @@ class FLBewerbungSingleResponse(BaseReadModel):
     # accepted.
     shorthand: str | None
     seats_confirmed: int
+    # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
+    # is decided or waits on no seat.
+    lapses_on: CustomDateString | None
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     saison: FLBewerbungEntryOffer
@@ -456,12 +461,14 @@ type FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
 
 
 class _FLBewerbungEinwilligungSeatView(BaseReadModel):
-    """The seat a link asks about, as a page that still offers a press names it, and nothing of the person."""
+    """The seat a link asks about, as a page that still offers a press names it, and of its person the name alone."""
 
     saison_id: str
     # The school's name as submitted, or the picked club's; on a season row, the name the club
     # carries in that season.
     schule: str
+    # The person as their record names them, so whoever holds a forwarded link reads whose seat it asks about.
+    name: str
     seat: FLKontaktSeat
     # The second seat this link's answer writes, and never `trainer_is_also` itself: null on every other seat, so no link
     # says whether two other seats are one person.

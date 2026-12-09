@@ -64,6 +64,7 @@ from app.core.crud import ANCHOR_FIELD, Anchored
 from app.core.db import new_client
 from app.readback import CRASHED, RECORD_MODELS, REFUSED, UNJUDGED
 from app.shared.einwilligung_evidence import compose_initial
+from app.shared.folding import name_of
 from app.shared.schemas.addresses import FLAddress
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
 from app.shared.schemas.literals import FLAddressChangeWay
@@ -1319,6 +1320,7 @@ class MadeUpLeague:
             data=FLBewerbungLinkData(
                 kind="bewerbung_confirmation",
                 saison_id=PLANNED,
+                name=name_of(self.bounced["kontakte"]["ansprechperson"]),
                 seats=["ansprechperson"],
                 deadline=self.bounced["confirmations"]["ansprechperson"]["deadline"],
             ),

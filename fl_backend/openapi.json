@@ -362,11 +362,16 @@
             "minItems": 1,
             "title": "Seats",
             "type": "array"
+          },
+          "seats_confirmed": {
+            "title": "Seats Confirmed",
+            "type": "integer"
           }
         },
         "required": [
           "bewerbung_id",
           "saison_id",
+          "seats_confirmed",
           "seats",
           "persons",
           "scope",
@@ -3312,6 +3317,10 @@
               }
             ]
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "const": "saison",
             "title": "Record",
@@ -3340,6 +3349,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3375,6 +3385,10 @@
             "title": "Minimum Age",
             "type": "integer"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "$ref": "#/components/schemas/FLEinwilligungRecordKind"
           },
@@ -3398,6 +3412,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3728,6 +3743,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -3744,6 +3763,7 @@
         "required": [
           "kind",
           "saison_id",
+          "name",
           "seats",
           "deadline"
         ],
@@ -3772,6 +3792,10 @@
           },
           "new_school": {
             "title": "New School",
+            "type": "boolean"
+          },
+          "objected": {
+            "title": "Objected",
             "type": "boolean"
           },
           "seats_confirmed": {
@@ -3838,7 +3862,8 @@
           "wunschgegner",
           "seats_confirmed",
           "duplicate",
-          "unmailed"
+          "unmailed",
+          "objected"
         ],
         "title": "FLBewerbungListRow",
         "type": "object"
@@ -4032,6 +4057,18 @@
               }
             ]
           },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4061,6 +4098,7 @@
           "name",
           "shorthand",
           "seats_confirmed",
+          "lapses_on",
           "duplicate",
           "saison"
         ],
@@ -4113,21 +4151,40 @@
         "type": "object"
       },
       "FLBewerbungWindow": {
-        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.",
+        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.\n\nBeside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.",
         "properties": {
           "end": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "End",
             "type": "string"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "saison_id": {
             "title": "Saison Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
             "type": "string"
           }
         },
         "required": [
           "saison_id",
-          "end"
+          "end",
+          "starts_at",
+          "registrierung_ends_on"
         ],
         "title": "FLBewerbungWindow",
         "type": "object"
@@ -4167,6 +4224,11 @@
             "title": "Saison Id",
             "type": "string"
           },
+          "saison_starts_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Saison Starts On",
+            "type": "string"
+          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/FLKontaktSeat"
@@ -4199,6 +4261,7 @@
           "team",
           "shorthand",
           "saison_id",
+          "saison_starts_on",
           "seats",
           "gruppe",
           "trikot_farbe",
@@ -5156,6 +5219,34 @@
         "title": "FLInvitationsMailResponse",
         "type": "object"
       },
+      "FLKaderNoticeData": {
+        "description": "A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "kader_admitted",
+              "kader_retired"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id"
+        ],
+        "title": "FLKaderNoticeData",
+        "type": "object"
+      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5415,6 +5506,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5436,6 +5531,7 @@
           "kind",
           "saison_id",
           "schule",
+          "name",
           "seats",
           "deadline"
         ],
@@ -6200,6 +6296,8 @@
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
                 "grant": "#/components/schemas/FLGrantData",
                 "invitation": "#/components/schemas/FLInvitationData",
+                "kader_admitted": "#/components/schemas/FLKaderNoticeData",
+                "kader_retired": "#/components/schemas/FLKaderNoticeData",
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
@@ -6299,6 +6397,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungAbsageData"
+              },
+              {
+                "$ref": "#/components/schemas/FLKaderNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLInvitationData"
@@ -9230,7 +9331,7 @@
         "type": "object"
       },
       "FLSaisonAdminIncomingTeam": {
-        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it.",
+        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -9729,12 +9830,7 @@
             "type": "integer"
           },
           "tiebreak_order": {
-            "enum": [
-              "tordifferenz",
-              "direkter_vergleich"
-            ],
-            "title": "Tiebreak Order",
-            "type": "string"
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           },
           "win_points": {
             "exclusiveMinimum": 0.0,
@@ -12403,25 +12499,6 @@
         ],
         "type": "string"
       },
-      "FLSpielSideExited": {
-        "description": "How a side's club left the season and from which day, as a fixture on or after that day serves it, never the reason.",
-        "properties": {
-          "austritt_type": {
-            "$ref": "#/components/schemas/FLAustrittType"
-          },
-          "exited_since": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Exited Since",
-            "type": "string"
-          }
-        },
-        "required": [
-          "austritt_type",
-          "exited_since"
-        ],
-        "title": "FLSpielSideExited",
-        "type": "object"
-      },
       "FLSpielSideStanding": {
         "description": "Where one side of a group match stands in the Tabelle: its group, and its `platz`, null while it holds none.",
         "properties": {
@@ -12485,7 +12562,7 @@
           "exited": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielSideExited"
+                "$ref": "#/components/schemas/FLAustrittType"
               },
               {
                 "type": "null"
@@ -15794,12 +15871,7 @@
             "type": "integer"
           },
           "tiebreak_order": {
-            "enum": [
-              "tordifferenz",
-              "direkter_vergleich"
-            ],
-            "title": "Tiebreak Order",
-            "type": "string"
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           },
           "win_points": {
             "title": "Win Points",
@@ -17325,6 +17397,13 @@
         "title": "FLTeamsAdminRow",
         "type": "object"
       },
+      "FLTiebreakOrder": {
+        "enum": [
+          "tordifferenz",
+          "direkter_vergleich"
+        ],
+        "type": "string"
+      },
       "FLTokenPayload": {
         "additionalProperties": false,
         "description": "The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.",
@@ -18826,7 +18905,7 @@
     },
     "/api/bewerbungen/confirmation/view": {
       "post": {
-        "description": "What the confirmation page renders for the seat this token opens, and nothing of the person.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
+        "description": "What the confirmation page renders for the seat this token opens, and of its person the name alone.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
         "operationId": "bewerbungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -20751,7 +20830,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and only the administrators\nare mailed, where its answers end a consent given before.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased. The pupil is mailed the\nadmission, and the administrators where its answers end a consent given before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {
@@ -23041,7 +23120,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
+        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
         "operationId": "spieler_delete_saison_spieler",
         "parameters": [
           {
@@ -23196,7 +23275,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}/reactivate": {
       "post": {
-        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.\n\nA finished season's squad is its record and is refused.",
+        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.\n\nA finished season's squad is its record and is refused.",
         "operationId": "spieler_reactivate_saison_spieler",
         "parameters": [
           {
@@ -23241,7 +23320,7 @@
     },
     "/api/spieler/{spieler_id}/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league, and only an administrator brings the row back.",
+        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league and is mailed the change, and only an administrator brings the row back.",
         "operationId": "spieler_delete_kader_row",
         "parameters": [
           {
@@ -24527,7 +24606,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people and each of them owed the „Zusage“.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it. A complete application of the season taking the place is accepted as its\nacceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and\neach of them owed the „Zusage“. A club an open application of the season names arrives only by that application,\nand is refused on its own.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

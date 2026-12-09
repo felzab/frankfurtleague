@@ -4,6 +4,7 @@ import { Fragment, useMemo, useRef } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
+import { Callout } from "./Callout";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
@@ -21,6 +22,7 @@ import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement } from "react";
+import type { CalloutProps } from "./Callout";
 import type { ChipProps } from "./Chip";
 import type { ConfirmQuestion } from "./ConfirmDialog";
 import type { DialogAct } from "./dialogAct";
@@ -118,6 +120,7 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
   danger,
   locks = [],
   closed,
+  callout,
 }: {
   /** What the browser's pass holds the fields to: the save's lane's rules, read on the server. */
   rules: BoxRules;
@@ -144,6 +147,8 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
   locks?: readonly LockReason[];
   /** Why the record is closed, which opens it read-only rather than open to a save the write refuses. */
   closed?: Copy;
+  /** A box under the head lines saying where to turn, the same on every page carrying it, whatever the record's state. */
+  callout?: CalloutProps;
   editor: Editor<Values>;
   /** The page's own words on the bar's status line, before its count of unsaved changes. */
   barText?: Copy;
@@ -197,6 +202,7 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
           {lead !== undefined && <p>{lead}</p>}
           <p className={lockSlot()}>{lock}</p>
         </div>
+        {callout !== undefined && <Callout {...callout} />}
         <FormClosed value={closed !== undefined}>
           <DraftUnsaved value={editor.count > 0 ? COPY.template.draftUnsaved : undefined}>
             {/* An act that removes or swaps its own button leaves the focus on its section's first control, or on the

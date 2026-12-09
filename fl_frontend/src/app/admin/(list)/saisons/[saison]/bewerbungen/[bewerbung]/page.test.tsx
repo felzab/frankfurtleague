@@ -66,6 +66,7 @@ function readOf({ duplicate }: { duplicate: boolean }) {
     bewerbung,
     name: "Lessing",
     seats_confirmed: 0,
+    lapses_on: open.deadline,
     duplicate,
     shorthand: null,
     entry: null,
@@ -107,6 +108,7 @@ describe("an accepted application", () => {
       ...read,
       bewerbung: { ...read.bewerbung, status: "accepted", team_id: ID, decision: { made_at: "2026-11-20", reason: null }, kontakte: empty },
       seats_confirmed: 3,
+      lapses_on: null,
       entry: { gruppe: "A", trikot_farbe: null },
     };
 

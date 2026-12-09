@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
+import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate } from "@/core/format";
+import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ownKeyOf } from "@/core/ownKeyOf";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -15,6 +16,7 @@ import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { replaceTeam } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -90,10 +92,12 @@ export default async function SaisonSettingsPage({ params }: Props) {
       chip={saisonChipOf(saison)}
       record={{ id: saison.id, version: saison.version, values: valuesOf(saison) }}
       rules={boxRulesOf(saveSaison)}
+      codeRule={boxRulesOf(replaceTeam)["shorthand"] ?? {}}
       facts={{
         begun: saison.begun,
         takenPlace: saison.taken_place,
         isCurrent: saison.status === "active",
+        today: dayIn(now()),
         siteShows: saisons.find((listed) => listed.status === "active")?.id ?? null,
         spielplan:
           spielplan === null ? null : { spieltage: spielplan.spieltage, spiele: spielplan.spiele, drawnOn: dayOf(spielplan.generated_at) },

@@ -235,7 +235,7 @@ describe("the match editor's answers", () => {
     vorschlag: null,
     reason: null,
   };
-  const notAsked = { chip: { tone: "warn", label: COPY.template.open }, line: ADMIN_COPY.spiel.notAsked };
+  const notAsked = { chip: { tone: "warn", label: COPY.template.open }, line: COPY.spielplan.notAsked };
   const lapsed = { tone: "neutral", label: COPY.shared.state.expired };
   const missing = SERVER_COPY.overview.missing(COPY.spielplan.answer);
   const agreed = { tone: "success", label: COPY.shared.state.agreed };

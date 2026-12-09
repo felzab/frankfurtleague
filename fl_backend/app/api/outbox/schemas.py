@@ -355,6 +355,15 @@ class FLRegistrierungAbsageData(BaseReadModel):
     reason: FLRegistrierungDecisionReason | None
 
 
+class FLKaderNoticeData(BaseReadModel):
+    """A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it."""
+
+    kind: Literal["kader_admitted", "kader_retired"]
+    # The club's name in that season.
+    team: str
+    saison_id: str
+
+
 class FLInvitationData(BaseReadModel):
     """A team's registration link, to one confirmed contact seat, for the pupils to register through."""
 
@@ -372,6 +381,8 @@ class FLBewerbungLinkData(BaseReadModel):
 
     kind: Literal["bewerbung_confirmation", "bewerbung_reminder"]
     saison_id: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     # The day the links stop working, which the reminder repeats rather than moves.
     deadline: CustomDateString
@@ -385,6 +396,8 @@ class FLBewerbungZusageData(BaseReadModel):
     # The club's code, which a new school first holds through this acceptance.
     shorthand: str
     saison_id: str
+    # The season's first day, which the mail names as its start.
+    saison_starts_on: CustomDateString
     seats: list[FLKontaktSeat] = Field(min_length=1)
     gruppe: FLGruppenNames
     # Null while no kit colour is assigned; the mail then says so rather than guessing one.
@@ -419,6 +432,8 @@ class FLKontaktLinkData(BaseReadModel):
     saison_id: str
     # The team's name in that season, which is the school the reader is asked about.
     schule: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     deadline: CustomDateString
 
@@ -471,6 +486,7 @@ FLOutboxData = Annotated[
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
+    | FLKaderNoticeData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -513,6 +529,8 @@ type FLOutboxKind = Literal[
     "austritt_departed",
     "registrierung_confirmation",
     "registrierung_absage",
+    "kader_admitted",
+    "kader_retired",
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",

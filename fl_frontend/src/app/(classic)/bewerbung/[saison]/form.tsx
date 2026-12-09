@@ -5,6 +5,7 @@ import { frontend_config } from "@/core/config";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { orMissing } from "@/core/errors";
+import { dayOf, formatDate } from "@/core/format";
 import { bewerbungenGetForm } from "@/core/generated/client/sdk";
 import { ROUTES } from "@/core/routes";
 import { runWithIncomingTrace } from "@/core/traceScope";
@@ -14,7 +15,8 @@ import { BewerbungFields } from "./BewerbungFields";
 import { endOf } from "./ends";
 import { submitBewerbung } from "./submitBewerbung";
 
-import type { FLBewerbungFormResponse } from "@/core/generated/client/types";
+import type { FLBewerbungFormResponse, FLBewerbungWindow } from "@/core/generated/client/types";
+import type { Fact } from "@/kit/Facts";
 import type { MailedState } from "@/kit/MailedPage";
 
 const SUBMIT = COPY.shared.withObject(COPY.shared.bewerbung, "submit");
@@ -30,13 +32,24 @@ export const readForm = cache(async (saison: string): Promise<FLBewerbungFormRes
   runWithIncomingTrace(() => orMissing(bewerbungenGetForm(saison))),
 );
 
-export function formStateOf(saison: string, form: FLBewerbungFormResponse): MailedState {
+/** The dates a school plans by, worded as the season's own stage line words them. */
+function datesOf({ end, registrierung_ends_on: registrierungEndsOn, starts_at: startsAt }: FLBewerbungWindow): Fact[] {
+  return [
+    { label: COPY.shared.bewerbung, value: COPY.shared.until(dayOf(end)) },
+    ...(registrierungEndsOn === null ? [] : [{ label: COPY.page.registrierung, value: COPY.shared.until(dayOf(registrierungEndsOn)) }]),
+    { label: COPY.shared.phase.gruppenphase, value: { record: formatDate(new Date(startsAt)) } },
+  ];
+}
+
+/** `window` is the landing's, which names the dates where it is this season's. */
+export function formStateOf(saison: string, form: FLBewerbungFormResponse, window: FLBewerbungWindow | null): MailedState {
   const end = endOf(form.window);
   if (end !== null) return { state: "end", ...end };
 
   return {
     state: "question",
     title: COPY.page.bewerbung(saison),
+    ...(window?.saison_id === saison ? { facts: datesOf(window) } : {}),
     run: submitBewerbung,
     rules: boxRulesOf(submitBewerbung),
     acts: { primary: SUBMIT },

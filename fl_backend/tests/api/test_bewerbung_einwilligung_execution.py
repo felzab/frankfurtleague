@@ -141,15 +141,16 @@ async def stored(database: AsyncDatabase, bewerbung_id: ObjectId = BEWERBUNG_OID
 
 class TestWhatALinkOpens:
     async def test_a_live_link_shows_the_seat_and_no_kontakt_record(self, mongo_replica_set_url: str):
-        """A school, a season and a role, and no name, no stored record or anything a leaked link could act on."""
+        """A school, a season, a role and its holder's name, and no stored record or anything a leaked link could act on."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await read_view(database, RAW["ansprechperson"])
 
         assert (response.state, response.saison_id, response.schule, response.seat) == ("valid", SAISON_ID, SCHOOL_NAME, "ansprechperson")
         assert response.also_seat is None
+        assert response.name == "Quillhilde Quillhilde-Mustermann"
         rendered = response.model_dump_json()
-        assert "Quillhilde" not in rendered and LAST_NAME not in rendered and MAIL_DOMAIN not in rendered and PHONE not in rendered
+        assert MAIL_DOMAIN not in rendered and PHONE not in rendered
 
     @pytest.mark.parametrize(
         ("seat", "also_seat"),

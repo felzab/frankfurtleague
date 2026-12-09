@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import get_bewerbung, get_bewerbungen_admin
-from app.api.bewerbungen.services import saison_state_of, schule_name, with_delivery
+from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name, with_delivery
 from app.api.outbox.schemas import FLOutboxStatus
 from app.core.collections import Collection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -239,6 +239,39 @@ class TestEachSeatServesWhereItStands:
         }
 
         assert saison_state_of(row=row, seat="trainer", today="2026-04-10", saison_status="active") == "confirmed"
+
+
+class TestTheDayTheApplicationLapses:
+    """The day the page names as the application's last, as the deletion pass reads it: a later day would let it go unforeseen."""
+
+    CONFIRMED = documents.kontaktperson_document("Anke", confirmed_at="2026-04-02")
+    WAITING = documents.kontaktperson_document("Berta")
+
+    def day(self, kontakte: dict[str, Any], confirmations: dict[str, Any], status: str = "submitted") -> str | None:
+        return lapses_on(status=status, kontakte=kontakte, confirmations=confirmations)
+
+    def test_the_earliest_waiting_seat_ends_it_whatever_a_re_send_gave_another_or_a_confirmed_seat_held(self):
+        kontakte = {"trainer": self.CONFIRMED, "ansprechperson": self.WAITING, "stellvertretung": self.WAITING}
+        confirmations = {
+            "trainer": {"deadline": "2026-04-01"},
+            "ansprechperson": {"deadline": "2026-04-20"},
+            "stellvertretung": {"deadline": "2026-04-06"},
+        }
+
+        assert self.day(kontakte, confirmations) == "2026-04-06"
+
+    def test_an_erased_seat_ends_it_on_the_last_day_another_seat_holds(self):
+        kontakte = {"trainer": None, "ansprechperson": self.CONFIRMED, "stellvertretung": self.CONFIRMED}
+        confirmations = {"trainer": None, "ansprechperson": {"deadline": "2026-04-06"}, "stellvertretung": {"deadline": "2026-04-13"}}
+
+        assert self.day(kontakte, confirmations) == "2026-04-13"
+
+    def test_a_decided_application_or_one_waiting_on_no_seat_names_none(self):
+        kontakte = {"trainer": self.CONFIRMED, "ansprechperson": self.CONFIRMED, "stellvertretung": self.WAITING}
+        confirmations = {seat: {"deadline": "2026-04-06"} for seat in ("trainer", "ansprechperson", "stellvertretung")}
+
+        assert self.day(kontakte, confirmations, status="accepted") is None
+        assert self.day({**kontakte, "stellvertretung": self.CONFIRMED}, confirmations) is None
 
 
 class TestTheSchoolEachReadNames:

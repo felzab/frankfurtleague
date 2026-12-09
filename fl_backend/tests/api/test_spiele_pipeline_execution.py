@@ -151,7 +151,7 @@ class TestTheExitMarksTheSpieleFromItsDay:
             )
             spiele = await cursor.to_list()
 
-        exited = {"austritt_type": AUSTRITT["type"], "exited_since": exit_day}
+        exited = AUSTRITT["type"]
         assert [(spiel["team1"]["exited"], spiel["team2"]["exited"]) for spiel in spiele] == [(None, None), (None, exited), (None, exited)]
 
 

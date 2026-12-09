@@ -5,6 +5,7 @@ import { MailedPage } from "@/kit/MailedPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { readLanding } from "../../landing";
 import { formStateOf, readForm } from "./form";
 
 import type { MailedState } from "@/kit/MailedPage";
@@ -20,9 +21,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function readState(params: Props["params"]): Promise<MailedState> {
   const { saison } = await params;
-  const form = await readForm(saison);
+  const [form, { bewerbung_window: window }] = await Promise.all([readForm(saison), readLanding()]);
   if (form === null) notFound();
-  return formStateOf(saison, form);
+  return formStateOf(saison, form, window);
 }
 
 export default function BewerbungPage({ params }: Props) {

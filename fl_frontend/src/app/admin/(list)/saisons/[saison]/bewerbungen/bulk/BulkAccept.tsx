@@ -97,6 +97,8 @@ export function BulkAccept({
   const pathname = usePathname();
   const named = useSearchParams().get(CARD);
   const [rows] = useState(served);
+  // Judged as the run opened, as its applications are, so the acceptances filling the last places end on their own card.
+  const [full] = useState(() => gruppen.every(({ free }) => free === 0));
   const [run, setRun] = useState<Run>({ drafts: {}, skipped: new Set(), outcomes: {} });
 
   const addressOf = (card: string | null) => (card === null ? pathname : `${pathname}?${CARD}=${card}`);
@@ -112,6 +114,15 @@ export function BulkAccept({
         kind="none"
         plural={COPY.page.adminBewerbungen}
         glyph="bewerbungen"
+      />
+    );
+
+  // A season whose every group is full takes a school only into a departed club's place, by „Team ersetzen“.
+  if (full)
+    return (
+      <RailCardBody
+        card={{ tone: "info", title: WORDS.allGruppenFull, next: { label: WORDS.toTeams, href: ROUTES.adminTeams.path(saison) } }}
+        scope="area"
       />
     );
 
