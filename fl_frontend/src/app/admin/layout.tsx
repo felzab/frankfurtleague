@@ -3,11 +3,13 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatPeriod } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { getSubjectSession } from "@/core/subject";
 import { readAccount } from "@/features/account/account";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { selectSaison } from "@/features/saisons/resolvers";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
+import type { Copy } from "@/core/copy";
 import type { RailGroup, Saisons } from "@/kit/FrameNav";
 import type { ReactNode } from "react";
 
@@ -82,11 +84,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       saison={{ saisons: readSaisons(session), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path() }}
       foot={{
         kind: "account",
-        account: session.then((served) => (served === null ? null : readAccount(COPY.shared.administration))),
+        account: session.then(async (served) => (served === null ? null : readAccount(await tierOf()))),
       }}>
       {children}
     </GuardedRailFrame>
   );
+}
+
+/** The account row's line, naming the owner's tier, so the one person holding it reads it on every page. */
+async function tierOf(): Promise<Copy> {
+  return (await getSubjectSession())?.records.admin_tier === "owner" ? COPY.shared.owner : COPY.shared.administration;
 }
 
 type Session = Promise<{ user: { email: string } } | null>;
