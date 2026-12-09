@@ -323,7 +323,10 @@ function useEntries(groups: ReadonlyArray<RailGroup>) {
 export type Account = {
   /** The person's name; an administrator's grant stores none, so the row names the address instead. */
   name?: RecordText;
-  /** The role the area is for, the row's second line where the page's place gives none; an area of no one role gives none. */
+  /**
+   * The role the area is for, the second line of the row and of the menu's head where the page's place gives none; an
+   * area of no one role gives none.
+   */
   role?: Copy;
   /** The sign-in address: whole at the top of the menu, under the name where there is one; the row's own name where not. */
   address: RecordText;
@@ -356,7 +359,10 @@ async function signOutAndLeave() {
   appToast("danger", COPY.shared.failure.unexpected);
 }
 
-/** The account menu, the same in every area, headed by the whole address, since the row's one line cuts a long one. */
+/**
+ * The account menu, the same in every area, headed by the Funktion the page is in, which the phone's bar names nowhere
+ * else, and the whole address, since the row's one line cuts a long one.
+ */
 function AccountMenu({
   account,
   accountPage,
@@ -381,7 +387,7 @@ function AccountMenu({
       label={COPY.template.account}
       placement="above"
       beside={beside}
-      head={{ name: account.name, detail: account.address }}
+      head={{ name: account.name, line: here?.line ?? account.role, detail: account.address }}
       groups={[
         ...switchRole,
         [

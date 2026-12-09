@@ -66,10 +66,10 @@ type MenuProps = {
   /** The kit control that opens it. */
   trigger: ReactElement;
   /**
-   * Plain text above the entries, such as a person's name over their address or a notice, the detail shown whole and
-   * wrapping.
+   * Plain text above the entries, such as a person's name, the Funktion they act in and their address, or a notice, the
+   * detail shown whole and wrapping.
    */
-  head?: { name?: RecordText; detail: Words };
+  head?: { name?: RecordText; line?: Copy; detail: Words };
   /** The entries, a separator between two groups. */
   groups: ReadonlyArray<ReadonlyArray<MenuEntry>>;
   /** Where the menu opens on desktop: under its trigger, or above it for a trigger at the rail's foot. */
@@ -354,6 +354,7 @@ function Head({ head, size }: { head: NonNullable<MenuProps["head"]>; size: Size
     // Capped on desktop, where the popover is as wide as its longest line and a sentence would never wrap.
     <div className={size === "desktop" ? "grid max-w-72 px-3 py-2 text-sm" : "grid px-3 pt-3 pb-2 text-base"}>
       {head.name !== undefined && <span className="truncate font-semibold">{head.name.record}</span>}
+      {head.line !== undefined && <span className="text-xs text-fg-muted">{head.line}</span>}
       <span className="font-numeric text-xs wrap-anywhere text-fg-muted">{textOf(head.detail)}</span>
     </div>
   );
