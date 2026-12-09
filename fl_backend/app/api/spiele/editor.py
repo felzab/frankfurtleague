@@ -12,6 +12,7 @@ from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
+    FLSpielberichtCard,
     FLSpielberichtScorer,
     FLSpielberichtState,
     FLSpielberichtVorschlag,
@@ -92,7 +93,7 @@ class FLSpielEditorTeam(BaseReadModel):
 
 
 class FLSpielEditorSpieler(BaseReadModel):
-    """A pupil a goal names, by the names their record holds, both null where no record holds the pupil."""
+    """A pupil a goal or a card names, by the names their record holds, both null where no record holds the pupil."""
 
     spieler_id: CustomObjectId
     first_name: str | None
@@ -100,15 +101,17 @@ class FLSpielEditorSpieler(BaseReadModel):
 
 
 class FLSpielEditorBericht(BaseReadModel):
-    """The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.
+    """The fixture's report as the editor's Spielbericht section shows it: its goals, cards and remarks, and the result they propose.
 
-    `version` is the report document's, which a save adopting the report sends back.
+    `version` is the report document's, which a save adopting the report or setting it aside sends back.
     """
 
     state: FLSpielberichtState
     version: int
     ergebnis_vorschlag: FLSpielberichtVorschlag
     scorers: list[FLSpielberichtScorer]
+    cards: list[FLSpielberichtCard]
+    remarks: CustomNonEmptyString | None
     named: list[FLSpielEditorSpieler]
 
 
@@ -274,21 +277,21 @@ async def _spielbericht_of(
     spieler_collection: ReadCollection,
     spielberichte_collection: ReadCollection,
 ) -> FLSpielEditorBericht | None:
-    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's."""
+    """The report as the administrator's panel composes it: its goals, its cards and its remarks."""
 
     document = await spielberichte_collection.find_one({"spiel_id": spiel_raw["_id"]}, {"bericht": 1, VERSION_FIELD: 1})
     if document is None:
         return None
 
     bericht = FLSpielberichtBericht.model_validate(document["bericht"])
-    scorers = sorted({tor.spieler_id for tor in bericht.scorers if tor.spieler_id is not None})
-    # The scorers alone, off their own records: the page names nobody else the report names.
+    named = sorted({entry.spieler_id for entry in [*bericht.scorers, *bericht.cards] if entry.spieler_id is not None})
+    # The pupils the goals and cards name, off their own records: the page names nobody else the report names.
     people = (
         []
-        if not scorers
+        if not named
         else await pull_whole_from_db(
             collection=spieler_collection,
-            db_filter={"_id": {"$in": scorers}},
+            db_filter={"_id": {"$in": named}},
             projection=["first_name", "last_name"],
         )
     )
@@ -300,14 +303,16 @@ async def _spielbericht_of(
         version=document[VERSION_FIELD],
         ergebnis_vorschlag=bericht.ergebnis_vorschlag,
         scorers=bericht.scorers,
-        # A pupil erased since keeps the goal and names nobody, as the report's own read serves them.
+        cards=bericht.cards,
+        remarks=bericht.remarks,
+        # A pupil erased since keeps the goal or the card and names nobody, as the report's own read serves them.
         named=[
             FLSpielEditorSpieler(
                 spieler_id=spieler_id,
                 first_name=found.get(spieler_id, {}).get("first_name"),
                 last_name=found.get(spieler_id, {}).get("last_name"),
             )
-            for spieler_id in scorers
+            for spieler_id in named
         ],
     )
 
