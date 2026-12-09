@@ -282,7 +282,7 @@ class TestTheLinks:
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
-            await stop_by_link(database, client, minted.stop_token)
+            stop = await stop_by_link(database, client, minted.stop_token)
 
             new, previous, pressed, stopped = (
                 await view(database, client, minted.token),
@@ -295,6 +295,8 @@ class TestTheLinks:
         assert (new.side, new.state, new.kind, new.ended_on) == ("new", "ended", "stopped", TODAY)
         assert (previous.side, previous.state, previous.kind, previous.ended_on) == ("previous", "ended", "stopped", TODAY)
         assert (pressed, stopped) == (Code.ADDRESS_CHANGE_ENDED, Code.ADDRESS_CHANGE_ENDED)
+        # The frontend ends every session of the account at the address on file, which a classmate's may be among.
+        assert stop.address == EMAIL
 
     async def test_a_confirmed_link_answers_its_state_and_takes_no_second_press(self, mongo_replica_set_url: str):
         async with on_a_person(mongo_replica_set_url) as (database, client):
@@ -1350,10 +1352,12 @@ class TestTheWaitingTime:
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
             seen = await view(database, client, started.stop_token, germany_now=NOW + timedelta(days=3))
-            await stop_by_link(database, client, started.stop_token)
+            stop = await stop_by_link(database, client, started.stop_token)
             swept, after = await sweep(database, client, germany_now=AFTER_THE_WAIT), await everything(database)
 
         assert (seen.side, seen.state) == ("previous", "waiting_period")
+        # An administrator's change came from no session at the address on file, so the holder's own stays.
+        assert stop.address is None
         assert swept.effective == 0
         assert after["pupil"]["email"] == EMAIL
 

@@ -173,6 +173,14 @@ class FLAddressChangeAnswerResponse(BaseReadModel):
     address: str | None
 
 
+class FLAddressChangeStopResponse(BaseReadModel):
+    """The stop recorded, and no new address."""
+
+    # The address on file where it stopped the person's own change, whose sessions the frontend ends as on a decline; null
+    # for every other way, which no session at that address started.
+    address: str | None
+
+
 class FLAddressChangeAdminOpen(BaseModel):
     """One live change, with both its addresses."""
 
