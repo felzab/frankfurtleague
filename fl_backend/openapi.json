@@ -5219,6 +5219,34 @@
         "title": "FLInvitationsMailResponse",
         "type": "object"
       },
+      "FLKaderNoticeData": {
+        "description": "A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "kader_admitted",
+              "kader_retired"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id"
+        ],
+        "title": "FLKaderNoticeData",
+        "type": "object"
+      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -6268,6 +6296,8 @@
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
                 "grant": "#/components/schemas/FLGrantData",
                 "invitation": "#/components/schemas/FLInvitationData",
+                "kader_admitted": "#/components/schemas/FLKaderNoticeData",
+                "kader_retired": "#/components/schemas/FLKaderNoticeData",
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
@@ -6367,6 +6397,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungAbsageData"
+              },
+              {
+                "$ref": "#/components/schemas/FLKaderNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLInvitationData"
@@ -20797,7 +20830,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and only the administrators\nare mailed, where its answers end a consent given before.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased. The pupil is mailed the\nadmission, and the administrators where its answers end a consent given before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {
@@ -23087,7 +23120,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
+        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
         "operationId": "spieler_delete_saison_spieler",
         "parameters": [
           {
@@ -23242,7 +23275,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}/reactivate": {
       "post": {
-        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.\n\nA finished season's squad is its record and is refused.",
+        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.\n\nA finished season's squad is its record and is refused.",
         "operationId": "spieler_reactivate_saison_spieler",
         "parameters": [
           {
@@ -23287,7 +23320,7 @@
     },
     "/api/spieler/{spieler_id}/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league, and only an administrator brings the row back.",
+        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league and is mailed the change, and only an administrator brings the row back.",
         "operationId": "spieler_delete_kader_row",
         "parameters": [
           {

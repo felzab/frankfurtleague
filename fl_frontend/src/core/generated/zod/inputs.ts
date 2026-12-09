@@ -1377,8 +1377,8 @@ export const RegistrierungenGetOpenRegistrierungenParams = zod.object({
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and only the administrators
- * are mailed, where its answers end a consent given before.
+ * the registration and every other pending one of its address this season are erased. The pupil is mailed the
+ * admission, and the administrators where its answers end a consent given before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmitPathRegistrierungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2468,7 +2468,7 @@ export const SpielerGetKaderParams = zod.object({
 });
 
 /**
- * Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+ * Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.
  *
  * The row records that this player wore this number in this squad, which stays true after they leave. A finished
  * season's squad is its record and is refused.
@@ -2551,7 +2551,7 @@ export const SpielerPatchSpielerSaisonBody = zod
   );
 
 /**
- * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.
+ * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
  *
  * A finished season's squad is its record and is refused.
  * @summary Put a Spieler back in a squad they left
@@ -2566,7 +2566,7 @@ export const SpielerReactivateSaisonSpielerParams = zod.object({
 /**
  * Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
  *
- * The person stays in the league, and only an administrator brings the row back.
+ * The person stays in the league and is mailed the change, and only an administrator brings the row back.
  * @summary Take a Spieler out of the squad as its team's seat holder (retire)
  */
 export const spielerDeleteKaderRowPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

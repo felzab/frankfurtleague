@@ -2268,6 +2268,22 @@ export interface FLInvitationsMailResponse {
   mailed: number;
 }
 
+export type FLKaderNoticeDataKind = (typeof FLKaderNoticeDataKind)[keyof typeof FLKaderNoticeDataKind];
+
+export const FLKaderNoticeDataKind = {
+  kader_admitted: "kader_admitted",
+  kader_retired: "kader_retired",
+} as const;
+
+/**
+ * A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it.
+ */
+export interface FLKaderNoticeData {
+  kind: FLKaderNoticeDataKind;
+  saison_id: string;
+  team: string;
+}
+
 /**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
@@ -3010,6 +3026,7 @@ export interface FLOutboxHandout {
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
+    | FLKaderNoticeData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData

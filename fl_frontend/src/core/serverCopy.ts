@@ -203,8 +203,9 @@ export const SERVER_COPY = catalogue({
     team_retired: "Das Team ist stillgelegt.",
     /** A reactivated squad row past the season's cap, and an admission into a squad that filled meanwhile. */
     kader_full: "Der Kader ist voll.",
-    /** An admission of a pupil a squad of the season holds already. */
-    registrierung_already_in_kader: "Die Person steht schon in einem Kader.",
+    /** An admission of a pupil a squad of the season holds already, naming the club whose squad it is. */
+    registrierung_already_in_kader: ({ team }: FLRefusedField["ctx"]) =>
+      typeof team === "string" ? `Die Person steht schon im Kader von ${team}.` : undefined,
     /** An admission whose registered Stufe the season stopped offering after the pupil registered. */
     registrierung_stufe_not_allowed: "Diese Stufe ist in dieser Saison nicht zugelassen.",
     /** A proposed day that has gone by: on the club's decline, and on „Übernehmen“, which would move the fixture into it. */
@@ -461,8 +462,8 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
-        /** The facts row of the season's first day. */
-        kickOff: ANPFIFF,
+        /** The facts row of the season's first day, in the season editor's word: „Anpfiff“ is its opening match's. */
+        start: ADMIN_COPY.dates.start,
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -687,6 +688,23 @@ export const SERVER_COPY = catalogue({
         registerAgain: "Registriere dich mit deiner eigenen Adresse neu.",
       },
     },
+
+    /**
+     * A pupil's own place in a team's squad, as an admission, a return or a removal leaves it: a fact with no actor, since
+     * the league brings a pupil back and takes one out as well as the team. The team's name is set semibold.
+     */
+    kader: {
+      subject: {
+        kader_admitted: (team: string) => `${COPY.shared.toast.done.admit}: ${team}`,
+        kader_retired: (team: string) => `${COPY.kader.deregistered}: ${team}`,
+      },
+      lead: {
+        kader_admitted: (team: string, saison: string) =>
+          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+        kader_retired: (team: string, saison: string) =>
+          ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+      },
+    },
   },
 
   adminMails: {
@@ -719,6 +737,8 @@ export const SERVER_COPY = catalogue({
       austritt_departed: { name: "Austritt des eigenen Teams" },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
+      kader_admitted: { name: ADMIN_COPY.actionLog.action["registrierung.admitted"] },
+      kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },
@@ -1419,6 +1439,8 @@ export const SERVER_COPY = catalogue({
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
+    /** Beside the act, to a pupil the league holds already: the admission carries this answer onto their one record. */
+    replacesEarlier: "Nimmt dein Team dich auf, ersetzt deine Auswahl die von vorher in allen Saisons.",
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",
   },

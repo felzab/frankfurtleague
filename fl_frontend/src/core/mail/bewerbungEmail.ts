@@ -46,7 +46,7 @@ export function buildBewerbungZusageEmail(
     block: {
       title: COPY.shared.saisonName(saison_id),
       facts: [
-        { label: WORDS.zusage.kickOff, value: formatDateLong(dayOf(saison_starts_on)) },
+        { label: WORDS.zusage.start, value: formatDateLong(dayOf(saison_starts_on)) },
         { label: COPY.team.shorthand, value: shorthand },
         { label: COPY.team.gruppe, value: gruppe },
         // A row either way, an absent colour being a fact too, and the hex beside the name, which alone leaves neighbours

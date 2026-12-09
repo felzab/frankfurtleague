@@ -9,17 +9,13 @@ from app.api.account.services import find_own_entry_refusal, may_always_give, pr
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
+from app.api.outbox.schemas import FLKaderNoticeData
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
 from app.api.saisons.services import spieltag_of
 from app.api.saisons.torschuetzen import count_tore
 from app.api.spielberichte.services import build_state_pipeline
-from app.api.spieler.crud import find_a_taken_rolle, pull_kader_room
-from app.api.spieler.schemas import (
-    FLKaderResponse,
-    FLKaderRoom,
-    FLKaderRow,
-    FLPatchKaderRowPayload,
-)
+from app.api.spieler.crud import find_a_taken_rolle, kader_row_notice_key, owe_the_kader_notice, pull_kader_room
+from app.api.spieler.schemas import FLKaderResponse, FLKaderRow, FLPatchKaderRowPayload
 from app.api.spieler.services import (
     build_kader_pipeline,
     build_self_pupil_filter,
@@ -44,6 +40,7 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
+    OutboxCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonSpielerReadCollection,
@@ -136,7 +133,7 @@ async def get_kader(
 
     return FLKaderResponse(
         allowed_stufen=rules.allowed_stufen,
-        kader_room=FLKaderRoom(size=room.size, cap=room.cap),
+        kader_room=room,
         kader=await _read_the_kader(saison_spieler_collection=saison_spieler_collection, team_id=team_id, saison_id=saison_id, session=session),
     )
 
@@ -227,13 +224,16 @@ async def delete_kader_row(
     spieler_id: CustomObjectId,
     identifier: PersonIdentifier,
     saison_spieler_collection: SaisonSpielerCollection,
+    spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     records: SubjectLookup,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
     """Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
 
-    The person stays in the league, and only an administrator brings the row back.
+    The person stays in the league and is mailed the change, and only an administrator brings the row back.
     """
 
     async def take_the_row_out(session: AsyncClientSession) -> None:
@@ -241,19 +241,32 @@ async def delete_kader_row(
 
         await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
-        await set_inactive_since(
+        retired = await set_inactive_since(
             collection=saison_spieler_collection,
             db_filter=_live_row(team_id=team_id, saison_id=saison_id, spieler_id=spieler_id),
             when=today,
             session=session,
         )
+        # The live-row filter answers a row it did not move with a 404, so the write moved this one.
+        assert retired is not None
+        team = await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
             collection=saison_spieler_collection,
             action="spieler.deregistered",
             by=ACT_BY_KONTAKT,
-            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            team=team,
             record_id=spieler_id,
             saison_id=saison_id,
+            session=session,
+        )
+        notice = FLKaderNoticeData(kind="kader_retired", team=team, saison_id=saison_id)
+        await owe_the_kader_notice(
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            spieler_id=spieler_id,
+            data=notice,
+            key=kader_row_notice_key(row=retired, data=notice),
+            now=germany_now,
             session=session,
         )
 

@@ -16,6 +16,7 @@ from tests.database import a_clean_database
 from tests.documents import EINWILLIGUNG, rules_document, saison_document, saison_spieler_document, saison_team_document, spieler_document
 from tests.handles import wired
 from tests.isolation import refused_code
+from tests.outbox import MAIL_NOW
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -126,7 +127,7 @@ async def revive(database: AsyncDatabase, spieler_id: ObjectId) -> FLSaisonSpiel
     """The return, answering the row as stored."""
 
     await reactivate_saison_spieler(
-        spieler_id=spieler_id, saison_id=SAISON_ID, **wired(reactivate_saison_spieler, database), db=database.client
+        spieler_id=spieler_id, saison_id=SAISON_ID, **wired(reactivate_saison_spieler, database), db=database.client, germany_now=MAIL_NOW
     )
 
     return FLSaisonSpielerRow.model_validate(await database.saison_spieler.find_one({"spieler_id": spieler_id, "saison_id": SAISON_ID}))
@@ -350,6 +351,7 @@ class TestAFinishedSaisonsKaderRow:
                 **wired(delete_saison_spieler, database),
                 db=database.client,
                 today="2026-12-01",
+                germany_now=MAIL_NOW,
             )
             code = await refused_code(removal)
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id})
