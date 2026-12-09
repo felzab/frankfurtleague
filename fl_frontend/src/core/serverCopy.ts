@@ -841,6 +841,11 @@ export const SERVER_COPY = catalogue({
             "“.",
           ] as const,
       },
+      /** The way on for someone whose old mailbox is gone, which an address change's own lines may not give, around Kontakt's link. */
+      lostAddress: {
+        question: "Ich komme nicht mehr an meine alte E-Mail-Adresse. Was jetzt?",
+        answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
+      },
       costs: {
         question: "Was kostet die Teilnahme für eine Schule?",
         answer:
