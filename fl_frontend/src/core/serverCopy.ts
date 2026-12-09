@@ -201,8 +201,9 @@ export const SERVER_COPY = catalogue({
     team_retired: "Das Team ist stillgelegt.",
     /** A reactivated squad row past the season's cap, and an admission into a squad that filled meanwhile. */
     kader_full: "Der Kader ist voll.",
-    /** An admission of a pupil a squad of the season holds already. */
-    registrierung_already_in_kader: "Die Person steht schon in einem Kader.",
+    /** An admission of a pupil a squad of the season holds already, naming the club whose squad it is. */
+    registrierung_already_in_kader: ({ team }: FLRefusedField["ctx"]) =>
+      typeof team === "string" ? `Die Person steht schon im Kader von ${team}.` : undefined,
     /** An admission whose registered Stufe the season stopped offering after the pupil registered. */
     registrierung_stufe_not_allowed: "Diese Stufe ist in dieser Saison nicht zugelassen.",
     /** A proposed day that has gone by: on the club's decline, and on „Übernehmen“, which would move the fixture into it. */
