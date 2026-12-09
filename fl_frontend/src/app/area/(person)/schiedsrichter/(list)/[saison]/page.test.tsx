@@ -61,7 +61,7 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
   ...overrides,
 });
 
-type OpenRow = { acts?: ReactElement<{ id: string }> };
+type OpenRow = { href?: string; chip?: ChipProps; acts?: ReactElement<{ id: string }> };
 type ListedRow = { id: string; href?: string; chip?: ChipProps };
 
 async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ open: readonly OpenRow[]; listed: readonly ListedRow[] }> {
@@ -152,6 +152,25 @@ describe("a game owing its report", () => {
 
     const missing = { tone: "warn", label: SERVER_COPY.overview.missing(COPY.spielplan.spielbericht) };
     expect(listed.map(({ chip }) => chip)).toStrictEqual([missing, missing]);
+  });
+
+  // The card said „Nichts offen“ while the report was owed, which only the game's row further down showed.
+  it("stands in the „Termine“ card too, leading to the report, beside the bookings to answer", async () => {
+    const { open } = await drawnOf(
+      spiel({ id: "5f0000000000000000000001", state: "agreed", past: true, reportable: true, bericht_owed: true }),
+      // Sent, so owed no more.
+      spiel({ id: "5f0000000000000000000002", state: "agreed", past: true, reportable: true, submitted_at: "2026-11-17T19:00:00Z" }),
+      spiel({ id: "5f0000000000000000000003", spielbestaetigung_id: "5f0000000000000000000b03" }),
+    );
+
+    expect(open.map(({ href, chip, acts }) => [href, chip, acts?.props.id])).toStrictEqual([
+      [
+        ROUTES.schiedsrichterSpielbericht.path("2027", "5f0000000000000000000001"),
+        { tone: "warn", label: SERVER_COPY.overview.missing(COPY.spielplan.spielbericht) },
+        undefined,
+      ],
+      [ROUTES.spiel.path("2027", "5f0000000000000000000003"), undefined, "5f0000000000000000000b03"],
+    ]);
   });
 });
 
