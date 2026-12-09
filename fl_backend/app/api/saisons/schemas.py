@@ -574,10 +574,15 @@ FLLandingSaison = Annotated[FLLandingBeforeStart | FLLandingRunning | FLLandingD
 
 
 class FLBewerbungWindow(BaseReadModel):
-    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day."""
+    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day.
+
+    Beside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.
+    """
 
     saison_id: str
     end: CustomDateString
+    starts_at: datetime
+    registrierung_ends_on: CustomDateString | None
 
 
 class FLLandingResponse(BaseReadModel):
