@@ -87,7 +87,7 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
                     {"$or": [{"$eq": [{"$ifNull": ["$date", None]}, None]}, {"$gte": ["$date", "$$row.austritt.date"]}]},
                 ]
             },
-            {"austritt_type": "$$row.austritt.type", "exited_since": "$$row.austritt.date"},
+            "$$row.austritt.type",
             None,
         ]
     }

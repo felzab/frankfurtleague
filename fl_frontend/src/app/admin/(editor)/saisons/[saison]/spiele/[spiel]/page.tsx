@@ -292,7 +292,7 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
     // league, which still enters the line-up, and a missing one past it is overdue here.
     const chip =
       team.exited !== null
-        ? austrittChip(team.exited.austritt_type)
+        ? austrittChip(team.exited)
         : mark === null || mark.stored
           ? undefined
           : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
