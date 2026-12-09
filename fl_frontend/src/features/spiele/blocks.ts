@@ -156,11 +156,15 @@ function sonderereignisChip(sonderereignis: FLSonderereignis, names: Names): Chi
 export const sonderereignisChipOf = (sonderereignis: FLSonderereignis, team1: string | null, team2: string | null): ChipProps =>
   sonderereignisChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
 
-/** What befell a match, as every list shows it: the event's chip over a muted row, the side that did not turn up struck. */
+/**
+ * What befell a match, as every list shows it: the event's chip over a muted row, the side that did not turn up struck; a
+ * match the league declared lost was played, so its row stands unmuted with no side struck.
+ */
 function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<SpielRowProps, "chip" | "muted" | "absent"> {
   const { sonderereignis } = spiel;
   if (sonderereignis === null) return {};
   const chip = sonderereignisChip(sonderereignis, namesOf(spiel));
+  if (sonderereignis === "spielverlust_team1" || sonderereignis === "spielverlust_team2") return { chip };
   if (!isNoShow(sonderereignis)) return { chip, muted: true };
   return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
 }
@@ -298,6 +302,9 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
       return words.nichtantreten(names.team1);
     case "nichtantreten_team2":
       return words.nichtantreten(names.team2);
+    case "spielverlust_team1":
+    case "spielverlust_team2":
+      return words.spielverlust;
     default:
       return words[sonderereignis];
   }
@@ -305,7 +312,8 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 
 /**
  * What befell the match and what that means for its result, for the callout under its head, `null` where it is simply
- * played, a no-show naming no consequence since its awarded score stands above it.
+ * played, a no-show naming no consequence since its awarded score stands above it. A match the league declared lost
+ * names the side it counts for, since nothing else on the page says that its score was not played.
  */
 export function sonderereignisCalloutOf(
   spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">,
@@ -318,6 +326,10 @@ export function sonderereignisCalloutOf(
     case "nichtantreten_team1":
     case "nichtantreten_team2":
       return { title };
+    case "spielverlust_team1":
+      return { title, text: consequence.nichtantreten(namesOf(spiel).team2) };
+    case "spielverlust_team2":
+      return { title, text: consequence.nichtantreten(namesOf(spiel).team1) };
     case "abgebrochen":
       return { title, text: spiel.ergebnis === null ? consequence.abgebrochenOpen : consequence.abgebrochenScored };
     case "ausgefallen":

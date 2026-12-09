@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { removePicture } from "@/features/reports/removalActs";
-import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
+import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { createSpielort } from "@/features/spielorte/createSpielort";
@@ -149,9 +149,9 @@ export function SpielEditor({
   const sideNames: readonly [Words, Words] = [scoreSides[0].name, scoreSides[1].name];
   const bothSides = draft.team1 !== null && draft.team2 !== null;
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
-  // A result is entered on a match that was played, an abandoned one included; a no-show's is composed, and a match
+  // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
   // called off or struck out carries none.
-  const ergebnisShown = !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const ergebnisShown = !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const scored = ergebnisShown && draft.hasErgebnis;
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
   const ergebnisLocked = !begun;

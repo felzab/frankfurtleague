@@ -96,6 +96,25 @@ describe("what befell a match", () => {
     expect(headOf(spiel([3, 0], "nichtantreten_team2"), spieltag, standings).absent).toBe("team2");
     expect(headOf(spiel([3, 1]), spieltag, standings).absent).toBeUndefined();
   });
+
+  // Read backwards, the match page would publish that the league counts the match for the school it declared it lost for.
+  it("names the side a match the league declared lost counts for", () => {
+    const { sonderereignis } = COPY.spielplan;
+    expect(sonderereignisCalloutOf(spiel([0, 3], "spielverlust_team1"))).toStrictEqual({
+      title: sonderereignis.spielverlust,
+      text: sonderereignis.consequence.nichtantreten({ record: "Helmholtz" }),
+    });
+    expect(sonderereignisCalloutOf(spiel([3, 0], "spielverlust_team2"))).toStrictEqual({
+      title: sonderereignis.spielverlust,
+      text: sonderereignis.consequence.nichtantreten({ record: "Goethe" }),
+    });
+  });
+
+  // Muted or struck, every public list would say a match both schools played was not played, or not turned up to.
+  it("keeps a match the league declared lost unmuted and unstruck, its chip beside it", () => {
+    const row = spielRowOf(spiel([3, 0], "spielverlust_team2"));
+    expect([row.muted, row.absent, row.chip?.label]).toStrictEqual([undefined, undefined, COPY.spielplan.sonderereignis.spielverlust]);
+  });
 });
 
 describe("who referees a match", () => {

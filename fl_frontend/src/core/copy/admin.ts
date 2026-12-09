@@ -217,6 +217,8 @@ export const ADMIN_COPY = catalogue({
     ansetzung: "Ansetzung",
     nichtantretenTeam1: "Nichtantreten Team 1",
     nichtantretenTeam2: "Nichtantreten Team 2",
+    spielverlustTeam1: "Spielverlust Team 1",
+    spielverlustTeam2: "Spielverlust Team 2",
     /** Where the write moved other matches too, by their numbers. */
     alsoChanged: (spiele: readonly number[]) => `Auch ${spieleNamed(spiele)} geändert`,
 
