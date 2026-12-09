@@ -73,7 +73,7 @@ function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; b
       <TextField
         {...path("first_name")}
         label={shared.firstName}
-        description={bewerbung.seatFloor(floor)}
+        description={shared.ageFloor(floor)}
         kind="text"
       />
       <TextField
