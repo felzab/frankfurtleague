@@ -63,9 +63,8 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
           text={name}
           className={style.name()}
         />
-        {/* Heard on the narrow card, which has no room for it beside the plaque and the figure. */}
         {side.chip !== undefined && (
-          <span className="@max-2xl:sr-only">
+          <span className="@max-2xl:hidden">
             <Chip {...side.chip} />
           </span>
         )}
