@@ -26,8 +26,10 @@ const key = (count: Width) => String(count) as `${Width}`;
 const tree = tv({
   slots: {
     // The block's box chooses the tree's form: the narrow form below 42 rem, as a list stacks there, and the wide one
-    // from it.
-    root: "overflow-x-auto [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-gap:3rem]",
+    // from it. A column is never narrower than the narrow card, or than a wide card of four rounds at 42 rem, so a
+    // wider first round scrolls rather than squeezing its cards over each other.
+    root: "overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-column:calc(var(--container-2xl)/4)] @2xl:[--bracket-gap:3rem]",
+    round: "",
     // The round's name on a line of its own over its cards, centred, where no line feeding a round of two or more
     // cards runs, and in the path of the one line into a lone card, which ends on it.
     head: smallCaps({ class: "flex h-(--bracket-head) items-center justify-center" }),
@@ -58,10 +60,10 @@ const tree = tv({
   variants: {
     // Static class names, one per width, since Tailwind reads the source for whole names.
     columns: {
-      "1": { row: "grid-cols-1" },
-      "2": { row: "grid-cols-2" },
-      "4": { row: "grid-cols-4" },
-      "8": { row: "grid-cols-8" },
+      "1": { row: "grid-cols-1", round: "min-w-(--bracket-column)" },
+      "2": { row: "grid-cols-2", round: "min-w-[calc(2*var(--bracket-column))]" },
+      "4": { row: "grid-cols-4", round: "min-w-[calc(4*var(--bracket-column))]" },
+      "8": { row: "grid-cols-8", round: "min-w-[calc(8*var(--bracket-column))]" },
     },
     // How many of the first round's columns a match takes, its card one column of them.
     span: {
@@ -170,7 +172,7 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
   const anchored = [...rounds.flatMap((round) => round.spiele), ...(third === undefined ? [] : [third])].some(
     (spiel) => spiel.anchor !== undefined,
   );
-  const style = tree();
+  const style = tree({ columns: key(width) });
   return (
     <BlockBox>
       <section
@@ -178,7 +180,9 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
         className={style.root()}>
         {anchored && <TargetMark />}
         {rounds.map((round, index) => (
-          <div key={round.id}>
+          <div
+            key={round.id}
+            className={style.round()}>
             {index > 0 &&
               (third !== undefined && index === finale ? (
                 <Platz3>

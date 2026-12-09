@@ -1,5 +1,6 @@
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
+import { formatNumber } from "@/core/format";
 
 import { cardSurface } from "./cardStyles";
 import { Chip } from "./Chip";
@@ -29,13 +30,15 @@ const card = tv({
     // One column the card's width and no wider, so a long name, or a date beside a chip, is cut rather than pushing the
     // figures out of the card.
     body: "grid grid-cols-[minmax(0,1fr)] gap-1 p-2 @2xl:px-3 @2xl:py-3",
+    // On every card, the narrow one's too: the match's number, by which a later round's plaque names it, and „n. E.“
+    // last, over the figures it qualifies, as on a match row's card.
+    head: "flex h-4 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted",
     // The narrow card has no room for the line, which a screen reader still hears there: the date and what befell the
     // match.
     when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted @max-2xl:sr-only",
     // A chip's height whether a chip stands on it or not, so every card of the tree stays one size.
     whenLine: "flex h-5 items-center justify-between gap-2",
     date: "min-w-0 truncate",
-    end: "flex shrink-0 items-center gap-2 whitespace-nowrap",
   },
 });
 
@@ -60,9 +63,8 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
           text={name}
           className={style.name()}
         />
-        {/* Heard on the narrow card, which has no room for it beside the plaque and the figure. */}
         {side.chip !== undefined && (
-          <span className="@max-2xl:sr-only">
+          <span className="@max-2xl:hidden">
             <Chip {...side.chip} />
           </span>
         )}
@@ -78,6 +80,7 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
  */
 export function BracketCard({
   href,
+  nummer,
   when,
   team1,
   team2,
@@ -90,6 +93,7 @@ export function BracketCard({
   /** The card's fragment, so a link elsewhere, such as a club's line in a match head, opens the tree at it. */
   anchor?: string;
   href?: Route;
+  nummer: number;
   when: Copy;
   team1: SpielSide;
   team2: SpielSide;
@@ -100,6 +104,12 @@ export function BracketCard({
   const sonderereignisMarks = { muted, absent };
   const body = (
     <span className={style.body()}>
+      <span className={style.head()}>
+        {/* „Spiel 62“ would not fit beside „n. E.“ on the narrow card, which shows the figure alone. */}
+        <span className="@max-2xl:hidden">{COPY.spielplan.nummerName(nummer)}</span>
+        <span className="@2xl:hidden">{formatNumber(nummer)}</span>
+        {elfmeterschiessen}
+      </span>
       <Line
         side={team1}
         score={score}
@@ -115,13 +125,7 @@ export function BracketCard({
       <span className={style.when()}>
         <span className={style.whenLine()}>
           <span className={style.date()}>{when}</span>
-          {/* „n. E.“ last, as on a match row's card, nearest the figures it qualifies. */}
-          {(chip !== undefined || elfmeterschiessen !== null) && (
-            <span className={style.end()}>
-              {chip !== undefined && <Chip {...chip} />}
-              {elfmeterschiessen}
-            </span>
-          )}
+          {chip !== undefined && <Chip {...chip} />}
         </span>
       </span>
     </span>

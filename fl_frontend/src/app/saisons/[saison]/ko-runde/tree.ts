@@ -10,7 +10,7 @@ import type { BracketRound, BracketSpiel } from "@/kit/BracketTree";
 function cardOf(spiel: FLSpielJoined): BracketSpiel {
   // A list's date line names the third place, which the tree's own row names instead.
   const { when: _listed, ...card } = spielRowOf(spiel);
-  return { ...card, when: whenOf(spiel), anchor: spiel.id };
+  return { ...card, nummer: spiel.spiel_nr, when: whenOf(spiel), anchor: spiel.id };
 }
 
 const feederOf = (quelle: FLSpielQuelle | null): number | null =>

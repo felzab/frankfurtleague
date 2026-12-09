@@ -82,4 +82,29 @@ describe("the match page's server render", () => {
     expect(timeline?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
     expect(timeline?.kind === "timeline" ? timeline.items.map(({ point }) => point) : []).toStrictEqual([{ record: "12" }]);
   });
+
+  // The harm: a loss the league declared, whose report is never adopted, reading „Noch keine offiziellen Tore und
+  // Karten.“ for the rest of the season, as if goals were still to come.
+  it("draws no goals and cards for a declared loss that holds none, its line-ups still drawn", async () => {
+    const awarded: FLSpielPageResponse = {
+      ...FORFEIT,
+      spiel: { ...FORFEIT.spiel, sonderereignis: "spielverlust_team2" },
+      bericht: { scorers: null, cards: null },
+    };
+    backend.answerWith(({ method, path }) => {
+      if (method !== "GET") return undefined;
+      if (path === "/saisons/frame") return FRAME;
+      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? awarded : undefined;
+    });
+
+    const page = SpielPage({
+      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
+      searchParams: Promise.resolve({}),
+    }) as ReactElement<{
+      record: Promise<ReadRecord>;
+    }>;
+    const { groups } = await page.props.record;
+
+    expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
+  });
 });
