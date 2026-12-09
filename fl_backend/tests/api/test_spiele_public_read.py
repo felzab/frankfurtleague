@@ -270,6 +270,26 @@ class TestEachGroupMatchdayNamesItsByes:
             [],
         ]
 
+    def test_a_club_gone_by_the_matchdays_first_match_sits_none_of_it_out(self):
+        """Eiche leaves on the third matchday's day: it sits the first out, plays the second, and is no bye on the third."""
+
+        first, second, third = ObjectId(), ObjectId(), ObjectId()
+        spieltage = [spieltag_document(spieltag_id, SAISON_ID, position) for position, spieltag_id in enumerate((first, second, third), 1)]
+        pairings = [
+            {**a_pairing(1, first, "Ahorn", "Birke"), "date": "2026-03-01"},
+            {**a_pairing(2, second, "Birke", "Eiche"), "date": "2026-03-08"},
+            {**a_pairing(3, third, "Ahorn", "Birke"), "date": "2026-03-15"},
+        ]
+        # The join folds the club's season row into each of its sides, so every one of Eiche's carries its exit.
+        left = {**AUSTRITT, "date": "2026-03-15"}
+        spiele = [
+            {**spiel, **{slot: {**spiel[slot], "austritt": left} for slot in SIDES if spiel[slot]["name"] == "Eiche"}} for spiel in pairings
+        ]
+
+        served = build_spielplan(spieltage, spiele)
+
+        assert [[bye.name for bye in spieltag.byes] for spieltag in served] == [["Eiche"], ["Ahorn"], []]
+
 
 class TestTheSpielShapes:
     """What each fixture model declares, and what survives validation of one raw document through it."""
