@@ -1048,6 +1048,7 @@ async def replace_saison_team(
                 outbox_collection=outbox_collection,
                 bewerbung_raw=bewerbung_raw,
                 row=updated_raw,
+                saison_starts_on=str(saison_raw["start_date"]),
                 version=bewerbung.version,
                 note=None,
                 today=today,
