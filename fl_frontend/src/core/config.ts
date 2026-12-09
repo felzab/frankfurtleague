@@ -164,6 +164,10 @@ const environment = {
 
   // Public: the bot check's widget prints it into the page.
   TURNSTILE_SITE_KEY: z.string().min(1),
+
+  // The league's account the request mails name for the Kostenbeitrag, set on the host and kept out of the public
+  // repository; unset, the mails leave the transfer out.
+  KOSTENBEITRAG_IBAN: z.string().min(1).optional(),
 };
 
 const fromFiles = {

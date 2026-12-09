@@ -329,6 +329,7 @@ anywhere but Windows, and `deploy.sh` anywhere but Linux.
 | `frontend` | `AUTH_URL`           | the site's own origin                 | `http://localhost:3000`                  | yes      |
 | `frontend` | `TURNSTILE_SITE_KEY` | the widget's site key                 | Cloudflare's published test key          | yes      |
 | `frontend` | `RESTORE_HOLD`       | the root `.env`'s, else `off`         | production's                             | no       |
+| `frontend` | `KOSTENBEITRAG_IBAN` | the root `.env`'s, else unset         | production's                             | no       |
 | `backend`  | `DB_BASE_NAME`       | the league's database                 | production's; the end-to-end stack's own | yes      |
 | both       | `APP_VERSION`        | the image's build argument            | none                                     | no       |
 | both       | `SECRETS_DIR`        | unset, so `/run/secrets`              | unset                                    | no       |
@@ -338,7 +339,8 @@ The schemas judging them at the boot are `fl_frontend/src/core/config.ts :: envi
 stack writes the frontend's `APP_ENV` of its own**
 (`scripts/checks/check_compose_model.py :: deployment_name`), since the name decides whether the
 frontend mails anyone and which files its boot demands. **On the server, the `.env` beside the
-compose file holds the deploy's pin and, during a hold, `RESTORE_HOLD`**
+compose file holds the deploy's pin, the league's account as `KOSTENBEITRAG_IBAN` and, during a
+hold, `RESTORE_HOLD`**
 ([`runbooks.md`](runbooks.md#1-deploying-a-build-and-going-back-to-an-earlier-one) §1). Compose
 reads it for every command, and refuses to parse `docker-compose.yml` without a `TAG`.
 

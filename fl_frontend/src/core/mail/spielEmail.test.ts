@@ -1,11 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { configDouble } from "@/test-support/authDoubles";
 
 import { COPY } from "../copy/shared";
 import { dayOf, formatDayAndTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
-import { renderMail } from "./emailShell";
-import { mailFor } from "./mailKinds";
+
+/** The host's settings, naming no account of the league's unless a case sets one. */
+const CONFIG = configDouble();
+const settings = CONFIG.frontend_config as { KOSTENBEITRAG_IBAN?: string };
+
+vi.doMock("@/core/config", () => CONFIG);
+
+const { renderMail } = await import("./emailShell");
+const { mailFor } = await import("./mailKinds");
+
+beforeEach(() => {
+  delete settings.KOSTENBEITRAG_IBAN;
+});
 
 const WORDS = SERVER_COPY.mail.spiel;
 
@@ -55,6 +68,21 @@ describe("the fixture request", () => {
       { label: WORDS.kostenbeitrag.payment, value: reads },
       { label: WORDS.kostenbeitrag.dueOn, value: "13. November 2026" },
     ]);
+  });
+
+  /* Left out, a team reads what it owes and not whom to pay; shown with no account set, it names none. */
+  it.each(["spiel_request", "spiel_reminder"] as const)("names the league's account in a %s exactly while the host sets one", (kind) => {
+    const facts = () => {
+      const block = mailFor(kind, { ...data, kind }, { token: null, secret: null, origin: ORIGIN, to: TO }).block;
+      return block !== undefined && "facts" in block ? block.facts : [];
+    };
+
+    expect(facts().map(({ label }) => label)).not.toContain(WORDS.kostenbeitrag.transferTo);
+    settings.KOSTENBEITRAG_IBAN = "XX00 MADE UP FOR THIS TEST";
+    expect(facts().at(-1)).toStrictEqual({
+      label: WORDS.kostenbeitrag.transferTo,
+      value: WORDS.kostenbeitrag.account("XX00 MADE UP FOR THIS TEST"),
+    });
   });
 
   /* Left out, a team that has paid reads the costs of a fixture called off and dated again as a second demand. */
