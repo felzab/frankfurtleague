@@ -902,7 +902,7 @@ export const SERVER_COPY = catalogue({
       kontaktpersonen: {
         question: "Wer kann Kontaktperson sein?",
         answer: (minAge: number) =>
-          `Jedes Team hat drei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung beider Eltern. Wer das Team trainiert, kann zusätzlich Ansprechperson oder Stellvertretung sein.`,
+          `Jedes Team hat drei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann zusätzlich Ansprechperson oder Stellvertretung sein.`,
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",
