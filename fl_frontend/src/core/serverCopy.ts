@@ -191,8 +191,6 @@ export const SERVER_COPY = catalogue({
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Die Person ist noch für ${spieleNamed(spiel_nrs)} eingeteilt.` : undefined,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
-    /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
-    team_name_taken: "Der Teamname ist schon vergeben.",
     /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",
     /**
