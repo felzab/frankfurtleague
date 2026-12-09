@@ -318,7 +318,7 @@ async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: Spi
 
 @router.get(
     "/self/saisons/{saison_id}",
-    summary="A signed-in pupil's own season: their squad row, their goals and their team's fixtures",
+    summary="A signed-in pupil's own season: their squad row, their goals and their matches",
 )
 async def get_self_saison(
     saison_id: str,
@@ -326,10 +326,11 @@ async def get_self_saison(
     spieler_collection: SpielerReadCollection,
     spielberichte_collection: SpielberichteReadCollection,
 ) -> FLSpielerSaisonSelfResponse:
-    """The signed-in pupil's squad row of one season with their goals, null where they hold none, and their club's fixtures in order.
+    """The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
 
-    Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
-    where it does not name them or none is stored.
+    The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
+    one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
+    them or none is stored.
     """
 
     row = _own_pupil_row(

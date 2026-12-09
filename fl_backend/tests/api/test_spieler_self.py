@@ -303,6 +303,17 @@ async def _seed_a_move(database: AsyncDatabase) -> None:
 
 @pytest.mark.db
 class TestAPupilWhoChangedClub:
+    async def test_the_first_clubs_played_match_naming_them_stays_and_the_new_clubs_earlier_one_is_not_theirs(self, mongo_replica_set_url: str):
+        """Read by club alone, the overview drops the match the pupil played and lists one played before they joined."""
+
+        async with served(mongo_replica_set_url) as (http, database):
+            await _seed_a_move(database)
+            response = await http.get(_saison_path(ACTIVE_SAISON), headers=_person(IDENTIFIER))
+
+        assert response.status_code == 200, response.text
+        # The seeded first fixture and the eighth are A's to come; the sixth is B's, which they started for.
+        assert [(spiel["spiel_nr"], spiel["starts"]) for spiel in response.json()["spiele"]] == [(1, None), (6, True), (8, None)]
+
     async def test_their_goals_of_the_saison_count_the_first_clubs_adopted_report(self, mongo_replica_set_url: str):
         """Counted as the Torschützen count, over every club they played for: their own goal and another pupil's count nothing."""
 
