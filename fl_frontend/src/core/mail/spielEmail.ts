@@ -322,7 +322,7 @@ export function buildSpielErgebnisVoidedEmail(
   { spiel_nr: spielNr, spiel, voided, caused_by: causedBy }: FLSpielErgebnisVoidedData,
   { origin }: MailOrigin,
 ): Mail {
-  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy), WORDS.enteredAgain], {
+  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {
     title: paarung(spiel),
     facts: [...resultFacts(spielNr, spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
   });

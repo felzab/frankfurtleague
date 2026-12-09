@@ -387,14 +387,10 @@ export const SERVER_COPY = catalogue({
        */
       awardedSubject: (spielNr: number, team: string) => `${spieleNamed([spielNr])} wird für ${team} gewertet`,
       awarded: (spiel: Words, team: string) => [`Die Liga hat ${textOf(spiel)} für `, { strong: team }, " gewertet."] as const,
-      /**
-       * A result a save deleted, to both clubs that played it, naming the match whose change caused it; the administration
-       * enters the result again once the match is played anew.
-       */
+      /** A result a save deleted, to both clubs that played it, naming the match whose change caused it. */
       voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
       voided: (spiel: Words, cause: number) =>
         `Wegen einer Änderung an ${spieleNamed([cause])} ist das Ergebnis von ${textOf(spiel)} gelöscht.`,
-      enteredAgain: "Es wird neu eingetragen.",
     },
 
     /**

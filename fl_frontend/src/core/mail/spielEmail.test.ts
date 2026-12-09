@@ -260,7 +260,7 @@ describe("the notice of a deleted result", () => {
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
     expect(mail.subjectLine).toBe(WORDS.voidedSubject(62));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35), WORDS.enteredAgain]]);
+    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35)]]);
     expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.facts.before, value: COPY.spielplan.score({ team1: 2, team2: 1 }, null) });
   });
 });
