@@ -2,9 +2,11 @@
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { CardActRow } from "@/kit/Card";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
+import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
@@ -14,6 +16,8 @@ import { saveSchiedsrichter } from "./saveSchiedsrichter";
 import { reactivateSchiedsrichter, retireSchiedsrichter, sendSchiedsrichterLink } from "./schiedsrichterActs";
 
 import type { BoxRules } from "@/core/boxRules";
+import type { Copy } from "@/core/copy";
+import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
@@ -42,6 +46,7 @@ export function SchiedsrichterEditor({
   address,
   confirmation,
   asking,
+  bookings,
   danger,
   holder,
 }: {
@@ -55,8 +60,10 @@ export function SchiedsrichterEditor({
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
-  /** The danger box's one act: the retirement, or the return of a retired referee. */
-  danger: { kind: "retire" } | { kind: "reactivate" };
+  /** The matches still to come that book the person, each leading to its editor. */
+  bookings: ReadonlyArray<CardActRowProps & { id: string }>;
+  /** The danger box's one act: the retirement, locked while a booking stands, or the return of a retired referee. */
+  danger: { kind: "retire"; locked?: Copy } | { kind: "reactivate" };
   /** The address the page was drawn for, the one account the save's passkey touch may answer for. */
   holder: string;
 }) {
@@ -93,6 +100,7 @@ export function SchiedsrichterEditor({
       : {
           name: COPY.shared.withObject(OBJECT, "retire"),
           consequence: RETIRE_CONSEQUENCE,
+          ...(danger.locked === undefined ? {} : { locked: danger.locked }),
           confirm: {
             verb: "retire",
             subject: OBJECT,
@@ -197,6 +205,25 @@ export function SchiedsrichterEditor({
                       />
                     )}
                   </>
+                ),
+              },
+            ]),
+        // Edge to edge in a box of its own, as a list of records is.
+        ...(bookings.length === 0
+          ? []
+          : [
+              {
+                id: "bookings",
+                block: (
+                  <Section
+                    title={COPY.page.spiele}
+                    list={bookings.map(({ id, ...row }) => (
+                      <CardActRow
+                        key={id}
+                        {...row}
+                      />
+                    ))}
+                  />
                 ),
               },
             ]),

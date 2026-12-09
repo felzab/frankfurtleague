@@ -1337,7 +1337,7 @@ class TestAForfeitNeedsBothSides:
         refusal = state_refusal_for(saison, 1, sonderereignis=sonderereignis, **{emptied: None})
 
         assert refusal is not None
-        assert (refusal.code, refusal.path) == (Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES, ("sonderereignis",))
+        assert (refusal.code, refusal.path) == (Code.STATE_FORFEIT_WITHOUT_TWO_SIDES, ("sonderereignis",))
 
 
 # A list of fixtures as an administrator's read validates each of them.

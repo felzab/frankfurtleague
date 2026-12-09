@@ -41,7 +41,7 @@ export const saveSpielort = action({
     "changes.house_number": COPY.shared.address.houseNumberExample,
   },
   run: async ({ id, version, changes }): Promise<LaneAnswer<number>> => {
-    const stored = await getSpielort(id);
+    const stored = (await getSpielort(id))?.spielort ?? null;
     if (stored === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const { default_mietpreis, ...text } = changes;

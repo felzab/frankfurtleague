@@ -15,7 +15,13 @@ from app.api.schiedsrichter.admin_router import get_schiedsrichter, get_schiedsr
 from app.api.schiedsrichter.services import owes_reactivation_mint, state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
-from tests.documents import confirmed_schiedsrichter_document, schiedsrichter_document
+from tests.documents import (
+    confirmed_schiedsrichter_document,
+    saison_document,
+    saison_team_document,
+    schiedsrichter_document,
+    spiel_document,
+)
 from tests.handles import wired
 from tests.worker import worker_database
 
@@ -58,6 +64,8 @@ def test_bringing_back_a_schiedsrichter_whose_stored_address_the_rule_refuses_mi
 ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
 BEN_OID = ObjectId("6890a1b2c3d4e5f608510002")
 CARL_OID = ObjectId("6890a1b2c3d4e5f608510003")
+HOME_OID, AWAY_OID = ObjectId("6890a1b2c3d4e5f608510011"), ObjectId("6890a1b2c3d4e5f608510012")
+SAISON_ID = "2026"
 
 
 @asynccontextmanager
@@ -118,3 +126,25 @@ class TestTheAdministrationsReads:
         assert keys_anywhere(listed) & {"birth_date", "evidence", "einwilligung"} == set()
         assert keys_anywhere(editor) & {"birth_date", "evidence"} == set()
         assert (editor["schiedsrichter"]["state"], editor["schiedsrichter"]["einwilligung"]["confirmed_at"]) == ("confirmed", "2026-11-03")
+
+    async def test_the_editor_serves_the_fixtures_still_to_come_that_book_the_schiedsrichter(self, mongo_replica_set_url: str):
+        """The page names what holds up „Stilllegen“ before the press: Anna referees match 2 still to come, and refereed match 1."""
+
+        sides = {"team1": {"team_id": HOME_OID, "tore": None}, "team2": {"team_id": AWAY_OID, "tore": None}}
+        booking = {"schiedsrichter": {"schiedsrichter_id": ANNA_OID, "payment": 20}, "spieltag_id": ObjectId()}
+        played = {"ergebnis": "1:0", "team1": {"team_id": HOME_OID, "tore": 1}, "team2": {"team_id": AWAY_OID, "tore": 0}}
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
+            await database[Collection.SAISON_TEAMS].insert_many(
+                [saison_team_document(SAISON_ID, HOME_OID, "Alpha", "ALP"), saison_team_document(SAISON_ID, AWAY_OID, "Beta", "BET")]
+            )
+            await database[Collection.SPIELE].insert_many(
+                [
+                    spiel_document(spiel_id=ObjectId(), saison_id=SAISON_ID, spiel_nr=1, **{**booking, **played}),
+                    spiel_document(spiel_id=ObjectId(), saison_id=SAISON_ID, spiel_nr=2, **{**booking, **sides}),
+                ]
+            )
+            editor = await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
+
+        assert [spiel.spiel_nr for spiel in editor.bookings] == [2]

@@ -1681,7 +1681,7 @@ export const SaisonsGetStagesParams = zod.object({
 });
 
 /**
- * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
+ * Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
  * neither does a club that has played no match, listed after every club that has; 404 for a season this tier may not
@@ -1859,9 +1859,9 @@ export const SchiedsrichterDeleteSchiedsrichterParams = zod.object({
 });
 
 /**
- * One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.
+ * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterByIdPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2663,7 +2663,7 @@ export const SpielorteDeleteSpielortParams = zod.object({
 });
 
 /**
- * One venue, a retired one included, with the `version` its save sends back.
+ * One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there.
  * @summary One Spielort
  */
 export const spielorteGetSpielortPathSpielortIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

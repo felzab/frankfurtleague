@@ -866,7 +866,7 @@ def compose_ergebnis(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> 
     team2_tore = payload.team2.tore if both_sides_known and payload.team2 is not None else None
 
     # `both_sides_known` again, so this function keeps the invariant its first lines state rather
-    # than resting on `state_nichtantreten_without_two_sides` refusing the same shape one layer up.
+    # than resting on `state_forfeit_without_two_sides` refusing the same shape one layer up.
     forfeited_by = SONDEREREIGNIS_FORFEITED_BY.get(payload.sonderereignis or "") if both_sides_known else None
     if forfeited_by is not None:
         # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away, or
@@ -938,7 +938,7 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
     # An unresolved slot has nobody who could have failed to appear or lost the match, and the award below would have
     # no side to land on.
     if payload.sonderereignis in SONDEREREIGNIS_FORFEITED_BY and (payload.team1 is None or payload.team2 is None):
-        return FieldFault(path=("sonderereignis",), code=Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES, status=HTTPStatus.UNPROCESSABLE_CONTENT)
+        return FieldFault(path=("sonderereignis",), code=Code.STATE_FORFEIT_WITHOUT_TWO_SIDES, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
     return None
 
@@ -1746,7 +1746,7 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
 
     after = _mail_ergebnis_of(patched)
     if after is None:
-        raise ValueError("a declared loss composes its result, which `state_nichtantreten_without_two_sides` guarantees")
+        raise ValueError("a declared loss composes its result, which `state_forfeit_without_two_sides` guarantees")
 
     data = FLSpielAwardedData(
         kind="spiel_awarded",

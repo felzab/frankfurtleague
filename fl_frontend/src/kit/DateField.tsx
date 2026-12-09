@@ -95,6 +95,7 @@ function BoundMark({ minValue, maxValue }: { minValue: CalendarDay | undefined; 
 /** A date in German order, its value the stored `YYYY-MM-DD` day, so that no page handles a date library's objects. */
 export function DateField({
   label,
+  description,
   consequence,
   isLocked = false,
   name,
@@ -105,6 +106,8 @@ export function DateField({
   maxValue,
 }: {
   label: Words;
+  /** The line under the field when nothing is wrong: what to type, where the label alone does not say it. */
+  description?: Copy;
   consequence?: Copy;
   /** Held fixed by its record: read-only, its label marked with the lock. */
   isLocked?: boolean;
@@ -152,6 +155,7 @@ export function DateField({
         </AriaButton>
       </Group>
       <MessageLine
+        description={description}
         consequence={consequence}
         constraints={{ earliest: minValue, latest: maxValue }}
       />

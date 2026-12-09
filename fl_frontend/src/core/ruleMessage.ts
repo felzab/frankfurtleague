@@ -91,7 +91,7 @@ const PATTERNED = {
   spieler_not_in_kader: () => COPY.kader.deregistered,
   // The administration's own phrases for a club out of the season and a no-show picked before both sides are known.
   eligibility_disqualified: () => ADMIN_COPY.departed,
-  state_nichtantreten_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
+  state_forfeit_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
   aufstellung_nominee_without_shortage: atMost,

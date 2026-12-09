@@ -2,6 +2,7 @@ from typing import Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.shared.schemas.addresses import FLAddress, FLAddressPayload
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
 from app.shared.schemas.custom import CustomNonEmptyString, CustomObjectId, CustomOptionalDateString, CustomVersion
@@ -54,3 +55,5 @@ class FLSpielorteListResponse(BaseReadModel):
 
 class FLSpielorteSingleResponse(BaseReadModel):
     spielort: FLSpielort
+    # The fixtures still to be played at the venue, by season and number.
+    spiele: list[FLSpielJoinedAdmin]

@@ -138,7 +138,7 @@ export const Code = {
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
-  state_nichtantreten_without_two_sides: "state_nichtantreten_without_two_sides",
+  state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
   swap_saison_started: "swap_saison_started",
   austritt_before_saison_start: "austritt_before_saison_start",
@@ -1018,11 +1018,12 @@ export const FLAufstellungPhase = {
 /**
  * What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.
  *
- * Two facts and the instant it is due, never one combined state: a page calls a line-up due where it is `open` with
- * none stored, and overdue where the due mark has passed with none stored.
+ * Two facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is
+ * `open` with none stored, and overdue where the due mark has passed with none stored.
  */
 export interface FLAufstellungMarks {
   due_at: string;
+  locks_at: string;
   phase: FLAufstellungPhase;
   stored: boolean;
 }
@@ -3100,7 +3101,7 @@ export const FLOverviewBewerbungRowKind = {
 } as const;
 
 /**
- * One undecided application to play the season, by its school's name and how many of its seats have confirmed.
+ * One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed.
  */
 export interface FLOverviewBewerbungRow {
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -3359,6 +3360,7 @@ export interface FLSpielbestaetigungAppointment {
  */
 export interface FLOverviewVorschlagRow {
   kind: FLOverviewVorschlagRowKind;
+  reason: string | null;
   spiel: FLSpielJoinedAdmin;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
@@ -3390,12 +3392,41 @@ export interface FLOverviewSpielberichtRow {
   state: FLSpielberichtOpenState;
 }
 
+export type FLOverviewSpielplanRowKind = (typeof FLOverviewSpielplanRowKind)[keyof typeof FLOverviewSpielplanRowKind];
+
+export const FLOverviewSpielplanRowKind = {
+  spielplan_missing: "spielplan_missing",
+} as const;
+
+/**
+ * A season holding no fixture, its Spielplan not yet drawn.
+ */
+export interface FLOverviewSpielplanRow {
+  kind: FLOverviewSpielplanRowKind;
+}
+
+export type FLOverviewGruppeRowKind = (typeof FLOverviewGruppeRowKind)[keyof typeof FLOverviewGruppeRowKind];
+
+export const FLOverviewGruppeRowKind = {
+  gruppe_short: "gruppe_short",
+} as const;
+
+/**
+ * A group of a season not yet drawn holding fewer clubs than its rules seat, which holds up the draw.
+ */
+export interface FLOverviewGruppeRow {
+  gruppe: FLGruppenNames;
+  kind: FLOverviewGruppeRowKind;
+}
+
 export type FLOverviewRow =
   | FLOverviewSpielRow
   | FLOverviewSpielbestaetigungRow
   | FLOverviewVorschlagRow
   | FLOverviewSpielberichtRow
   | FLOverviewBracketFaultRow
+  | FLOverviewSpielplanRow
+  | FLOverviewGruppeRow
   | FLOverviewBewerbungRow;
 
 /**
@@ -4236,6 +4267,7 @@ export interface FLSaisonFrameResponse {
 }
 
 export interface FLSaisonOverviewResponse {
+  bewerbungen_saison_id: string;
   cards: FLOverviewCard[];
 }
 
@@ -4476,6 +4508,7 @@ export interface FLSchiedsrichterReactivateResponse {
 }
 
 export interface FLSchiedsrichterSingleResponse {
+  bookings: FLSpielJoinedAdmin[];
   delivery: FLOutboxStatus | null;
   schiedsrichter: FLSchiedsrichterAdmin;
 }
@@ -4997,9 +5030,10 @@ export const FLSpielbestaetigungState = {
 } as const;
 
 /**
- * A club's decline proposing another date and hour, neither adopted nor discarded.
+ * A club's decline proposing another date and hour, neither adopted nor discarded, with the reason it gave.
  */
 export interface FLSpielbestaetigungEditorVorschlag {
+  reason: string | null;
   vorschlag: FLSpielbestaetigungAppointment;
 }
 
@@ -5104,6 +5138,7 @@ export interface FLSpieleAdminSingleResponse {
   elfmeterschiessen_in_gruppenphase: boolean;
   /** @items.pattern ^[0-9a-fA-F]{24}$ */
   photo_ids: string[];
+  request_on: string | null;
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
@@ -5111,6 +5146,8 @@ export interface FLSpieleAdminSingleResponse {
   spielbericht: FLSpielEditorBericht | null;
   spielbestaetigungen: FLSpielbestaetigungEditorRow[];
   spielorte: FLSpielEditorSpielort[];
+  spieltag_end: string | null;
+  spieltag_start: string | null;
   teams: FLSpielEditorTeam[] | null;
   without_einwilligung: string[];
 }
@@ -5322,6 +5359,7 @@ export interface FLSpielorteListResponse {
 }
 
 export interface FLSpielorteSingleResponse {
+  spiele: FLSpielJoinedAdmin[];
   spielort: FLSpielort;
 }
 
@@ -5465,14 +5503,25 @@ export interface FLTabelleRow {
 
 export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
 
+export type FLTabelleResponseTiebreakOrder = (typeof FLTabelleResponseTiebreakOrder)[keyof typeof FLTabelleResponseTiebreakOrder];
+
+export const FLTabelleResponseTiebreakOrder = {
+  tordifferenz: "tordifferenz",
+  direkter_vergleich: "direkter_vergleich",
+} as const;
+
 /**
- * One season's Tabelle: each group's standing over the group phase, and how many of each group advance.
+ * One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.
  */
 export interface FLTabelleResponse {
-  elfmeterschiessen_in_gruppenphase: boolean;
+  draw_points: number;
+  elfmeterschiessen_win_points: number | null;
   gruppen: FLTabelle;
+  loss_points: number;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
+  tiebreak_order: FLTabelleResponseTiebreakOrder;
+  win_points: number;
 }
 
 /**
@@ -5893,7 +5942,7 @@ export const FieldCode = {
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",
   eligibility_disqualified: "eligibility_disqualified",
-  state_nichtantreten_without_two_sides: "state_nichtantreten_without_two_sides",
+  state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",

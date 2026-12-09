@@ -21,6 +21,7 @@ import type {
   FLReportData,
   FLReportReason,
   FLSpielberichtOpenState,
+  FLTabelleResponse,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
   Rule,
@@ -36,6 +37,18 @@ const ownerTier = COPY.shared.owner;
 const PLATZ = "Platz";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
+const SIEGE_SHORT = "S";
+const UNENTSCHIEDEN_SHORT = "U";
+const NIEDERLAGEN_SHORT = "N";
+const PUNKTE_SHORT = "Pkt.";
+// The figure parting clubs level on points, in the words the season editor offers it by.
+const TIEBREAK = {
+  tordifferenz: ADMIN_COPY.saison.tordifferenz,
+  direkter_vergleich: ADMIN_COPY.saison.direkterVergleich,
+} satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
+// Each result's mark with the points it scores, „S 3, U 1, N 0“.
+const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
+  scored.map(([mark, points]) => `${mark} ${formatNumber(points)}`).join(", ");
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
@@ -141,7 +154,7 @@ export const SERVER_COPY = catalogue({
   refusalLine: {
     saison_past: "Diese Saison ist abgeschlossen.",
     spiel_outside_spieltag: "Dieses Datum liegt außerhalb des Spieltags.",
-    state_nichtantreten_without_two_sides: "Beide Teams stehen noch nicht fest.",
+    state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**
@@ -258,6 +271,8 @@ export const SERVER_COPY = catalogue({
       bewerbungen: COPY.page.adminBewerbungen,
     } satisfies Record<FLOverviewCardName, string>,
     answerDue: "Antwort heute fällig",
+    /** The day the hourly pass first asks a party not yet asked about the match as it stands, by the mail's name. */
+    requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {
@@ -329,6 +344,9 @@ export const SERVER_COPY = catalogue({
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again says that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
+        /** The league's account, from the host's settings: the request mails name whom to pay. */
+        transferTo: "Überweisung an",
+        account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
@@ -971,32 +989,55 @@ export const SERVER_COPY = catalogue({
       platz: PLATZ,
       team: COPY.shared.facts.team,
       spiele: SPIELE_SHORT,
-      siege: "S",
+      siege: SIEGE_SHORT,
       siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
       niederlagenElfmeterschiessen: NIEDERLAGEN_ELFMETERSCHIESSEN,
-      unentschieden: "U",
-      niederlagen: "N",
+      unentschieden: UNENTSCHIEDEN_SHORT,
+      niederlagen: NIEDERLAGEN_SHORT,
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
       differenz: DIFFERENZ,
-      punkte: "Pkt.",
+      punkte: PUNKTE_SHORT,
       nummer: "Nr.",
     },
 
     /**
-     * The ⓘ after each group's title on the Tabelle. The green edge marks a place a club holds alone within the qualifier
-     * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
+     * The ⓘ after each group's title on the Tabelle: the points each result scores, the figure that parts clubs level on
+     * them, and the marks. The green edge marks a place a club holds alone within the qualifier count as the table stands,
+     * in a running season too, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
-      help: (elfmeterschiessenInGruppenphase: boolean) =>
+      help: ({
+        win_points: win,
+        draw_points: draw,
+        loss_points: loss,
+        elfmeterschiessen_win_points: elfmeterschiessenWin,
+        tiebreak_order: tiebreak,
+      }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
         [
+          // A shoot-out decides every level group match, so no draw is scored, and its loser takes the draw's points.
+          `${PUNKTE_SHORT}: ${pointsOf(
+            elfmeterschiessenWin === null
+              ? [
+                  [SIEGE_SHORT, win],
+                  [UNENTSCHIEDEN_SHORT, draw],
+                  [NIEDERLAGEN_SHORT, loss],
+                ]
+              : [
+                  [SIEGE_SHORT, win],
+                  [SIEGE_ELFMETERSCHIESSEN, elfmeterschiessenWin],
+                  [NIEDERLAGEN_ELFMETERSCHIESSEN, draw],
+                  [NIEDERLAGEN_SHORT, loss],
+                ],
+          )}`,
+          `${ADMIN_COPY.saison.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenInGruppenphase
-            ? [
+          ...(elfmeterschiessenWin === null
+            ? []
+            : [
                 `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
                 `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
-              ]
-            : []),
+              ]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,

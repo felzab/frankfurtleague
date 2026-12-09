@@ -58,14 +58,19 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party owing first, worded as the match editor words its row, so that both pages say the same of one fixture. */
+/** The party owing first, by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
 function dueLine(parties: readonly FLOverviewParty[]): Copy {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
-  return owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by));
+  return SERVER_COPY.saison.labelled(
+    { record: owing.name },
+    owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
+  );
 }
 
-function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" }>;
+
+function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
   switch (row.kind) {
     case "spielbestaetigung_due":
@@ -119,14 +124,31 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
   }
 }
 
-function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
-  if (row.kind === "bewerbung") {
-    return {
-      id: row.bewerbung_id,
-      href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
-      name: { record: row.name },
-      line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
-    };
+/** `bewerbungen` is the season whose applications the card counts, the planned one wherever one stands. */
+function rowOf(row: FLOverviewRow, saison: string, bewerbungen: string): CardActRowProps & { id: string } {
+  switch (row.kind) {
+    case "bewerbung":
+      return {
+        id: row.bewerbung_id,
+        href: ROUTES.adminBewerbung.path(bewerbungen, row.bewerbung_id),
+        name: { record: row.name },
+        line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
+      };
+    // Both repaired in the season's settings, where the groups are filled and the draw is made.
+    case "gruppe_short":
+      return {
+        id: row.gruppe,
+        href: ROUTES.adminSaison.path(saison),
+        name: SERVER_COPY.saison.gruppe(row.gruppe),
+        line: WORDS.missing(COPY.shared.facts.team),
+      };
+    case "spielplan_missing":
+      return {
+        id: row.kind,
+        href: ROUTES.adminSaison.path(saison),
+        name: COPY.shared.saisonName(saison),
+        line: WORDS.missing(COPY.page.spielplan),
+      };
   }
   const { chip, line, acts } = openOf(row);
   return {
@@ -146,11 +168,14 @@ async function readOverview(of: Promise<string | null>) {
   if (saison === null) redirect(ROUTES.adminSaisons.path());
   const read = await getSaisonOverview(saison);
   if (read === null) notFound();
+  const bewerbungen = read.bewerbungen_saison_id;
   return {
     cards: read.cards.map(({ card, rows }) => ({
       id: card,
       title: WORDS.card[card],
-      rows: rows.map((row) => rowOf(row, saison)),
+      // The applications' list, which the title leads to whichever season's they are.
+      ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungen) } : {}),
+      rows: rows.map((row) => rowOf(row, saison, bewerbungen)),
     })),
   };
 }
