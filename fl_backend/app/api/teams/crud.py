@@ -277,14 +277,11 @@ async def find_taken_name_refusal(
     saison_id: str,
     name: str,
     path: FieldPath,
-    # The club whose own row the write renames, which is no other's; `None` for a club the season does not hold.
-    own_team_id: Any,
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included."""
+    """`team_name_taken` on the box naming the club: a club of the season plays under the name, one that left included."""
 
-    others = {} if own_team_id is None else {"team_id": {"$ne": own_team_id}}
-    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name, **others}, projection={"_id": 1}, session=session)
+    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name}, projection={"_id": 1}, session=session)
     if held is None:
         return None
 
