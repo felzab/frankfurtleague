@@ -11,7 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
-from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
+from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter, FLSpielSideExited
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
@@ -144,6 +144,22 @@ async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replic
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
 
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("date", "exited"),
+    [
+        pytest.param("2026-04-30", None, id="the day before the exit, which the club played"),
+        pytest.param("2026-05-01", FLSpielSideExited(austritt_type="rueckzug", exited_since="2026-05-01"), id="the exit's own day"),
+    ],
+)
+async def test_a_departed_side_is_marked_from_the_fixtures_own_day_on(mongo_replica_set_url: str, date: str, exited: Any):
+    """The away club left on 1 May: read on 27 April, its fixture of 1 May is already marked and the one before never is."""
+
+    answer = await _read(mongo_replica_set_url, {**_spiel(), "date": date})
+
+    assert answer.spiel.team2 is not None
+    assert answer.spiel.team2.exited == exited
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")

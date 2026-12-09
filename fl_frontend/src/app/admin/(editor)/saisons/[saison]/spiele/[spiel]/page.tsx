@@ -16,6 +16,7 @@ import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
+import { austrittChip } from "@/features/teams/team";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, KEPT_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -274,8 +275,14 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
     const stored = aufstellungen[side];
     // The served marks never read the season, so the page judges a finished one itself.
     const mark = closed ? null : marks[side];
-    // The club's lock locks nothing for the league, which still enters the line-up: a missing one past it is overdue here.
-    const chip = mark === null || mark.stored ? undefined : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
+    // A club gone by the match's day owes no line-up, so its row says why; else the club's lock locks nothing for the
+    // league, which still enters the line-up, and a missing one past it is overdue here.
+    const chip =
+      team.exited !== null
+        ? austrittChip(team.exited.austritt_type)
+        : mark === null || mark.stored
+          ? undefined
+          : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
     const line = stored !== null ? words.counts(stored.count, stored.starters, STARTERS_MAX) : mark !== null ? words.missing : undefined;
     return [
       {
