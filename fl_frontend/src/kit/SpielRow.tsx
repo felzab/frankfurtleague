@@ -49,8 +49,8 @@ export type SpielRowProps = {
 };
 
 /**
- * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date and chip,
- * the sides taking what is left.
+ * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date, a row's
+ * chip standing under its date so that it widens no other row, the sides taking what is left.
  */
 export const spielTracks = tv({
   base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
@@ -238,7 +238,8 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
   const body = (
     <>
       <span className={form.line()}>
-        <span className="col-start-1 row-span-2 row-start-1 flex items-center gap-2 whitespace-nowrap">
+        {/* The chip under the date, the pair centred together, as „n. E.“ stands under the score. */}
+        <span className="col-start-1 row-span-2 row-start-1 flex flex-col items-start justify-center gap-0.5 whitespace-nowrap">
           <span className={whenWords()}>{when}</span>
           {chip !== undefined && <Chip {...chip} />}
         </span>
