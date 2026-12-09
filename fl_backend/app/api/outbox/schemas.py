@@ -9,7 +9,7 @@ from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # A mail's data carries the facts its builder renders and never a sentence.
@@ -259,6 +259,46 @@ class FLSpielMailEntry(BaseReadModel):
     time: CustomTimeString | None
 
 
+class FLSpielMailPair(BaseReadModel):
+    """One count per side, in the fixture's order."""
+
+    team1: int
+    team2: int
+
+
+class FLSpielMailErgebnis(BaseReadModel):
+    """A result as a mail states it: the goals, and the shoot-out where one decided a level match."""
+
+    tore: FLSpielMailPair
+    elfmeterschiessen: FLSpielMailPair | None
+
+
+class FLSpielAwardedData(BaseReadModel):
+    """A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives."""
+
+    kind: Literal["spiel_awarded"]
+    spiel_nr: int
+    spiel: FLSpielMailEntry
+    # The side the match is declared lost for, so the other is the side it counts for.
+    lost_by: FLSpielSide
+    # The result the award replaced, null where the match held none.
+    before: FLSpielMailErgebnis | None
+    after: FLSpielMailErgebnis
+
+
+class FLSpielErgebnisVoidedData(BaseReadModel):
+    """A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it."""
+
+    kind: Literal["spiel_ergebnis_voided"]
+    spiel_nr: int
+    # The pairing that played the result deleted.
+    spiel: FLSpielMailEntry
+    # Null where the match held an event alone and no goals.
+    voided: FLSpielMailErgebnis | None
+    # The match whose save deleted it.
+    caused_by: int
+
+
 class FLAustrittNoticeData(BaseReadModel):
     """An opponent's word that a club left the season, owed at the exit's own write: the fixtures left open between them."""
 
@@ -399,6 +439,8 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLSpielAwardedData
+    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
@@ -438,6 +480,8 @@ type FLOutboxKind = Literal[
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",
+    "spiel_awarded",
+    "spiel_ergebnis_voided",
     "austritt_notice",
     "registrierung_confirmation",
     "registrierung_absage",

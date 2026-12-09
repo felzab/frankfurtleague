@@ -10,6 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import drop_nameless_entries
+from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
@@ -45,6 +46,8 @@ from app.api.spiele.services import (
     SlotClaim,
     SpieltagRelease,
     apply_payload_to_spiel,
+    award_notices_of,
+    brings_a_declared_loss,
     build_slot_holder_filter,
     find_advancement_occupancy_refusal,
     find_booking_refusal,
@@ -71,6 +74,7 @@ from app.api.spiele.services import (
     slots_booked_against,
     stored_in_slice,
     voided_ergebnisse_of,
+    voided_notices_of,
 )
 from app.api.teams.schemas import FLTeamListAdapter
 from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, build_team_pipeline, offered_gruppen
@@ -790,6 +794,40 @@ async def _bracket_moves(judged: _JudgedSave, *, collections: SpielSaveCollectio
     return bool(resolution.advancements)
 
 
+async def _owe_the_result_notices(
+    *,
+    judged: _JudgedSave,
+    stored: FLSpiel,
+    voided: Sequence[FLSpielVoidedErgebnis],
+    collections: SpielSaveCollections,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Owe both clubs a declared loss this save brings, and both clubs of each result it deletes, in the save's transaction."""
+
+    # Ahead of the read, so a save owing no mail reads no season row.
+    if not voided and not brings_a_declared_loss(stored=stored, patched=judged.patched):
+        return
+
+    by_id = {spiel.id: spiel for spiel in judged.saison}
+    told = [judged.patched, *(by_id[each.spiel_id] for each in voided)]
+    clubs = {side.team_id for spiel in told for side in (spiel.team1, spiel.team2) if side is not None}
+    junctions = await pull_whole_from_db(
+        collection=collections.saison_teams_collection,
+        db_filter={"saison_id": judged.saison_id, "team_id": {"$in": sorted(clubs, key=str)}},
+        projection=["team_id", "name", "kontakte"],
+        session=session,
+    )
+    named = {row["team_id"]: row for row in junctions}
+    # Keyed by the `version` the save was made on, so a retried transaction owes nothing twice and every later save afresh.
+    write = str(stored.version)
+    mails = [
+        *award_notices_of(stored=stored, patched=judged.patched, junctions=named, write=write),
+        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named, write=write),
+    ]
+    await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
+
+
 async def save_spiel_in_session(
     *,
     spiel_id: CustomObjectId,
@@ -878,6 +916,8 @@ async def save_spiel_in_session(
     # dry run asked is refused rather than deleted unasked, and the whole save goes back with the refusal.
     voided_ergebnisse = voided_ergebnisse_of([*advanced_to, *released_sides])
     refuse(find_voided_ergebnisse_refusal(confirmed=payload.voided_ergebnisse, voided=voided_ergebnisse))
+
+    await _owe_the_result_notices(judged=judged, stored=stored, voided=voided_ergebnisse, collections=collections, now=now, session=session)
 
     # A write to the referee's row, since their erasure, retirement or a rival booking writes none of this save's fixtures;
     # a venue takes none, a fault landing beside the save being one the Übersicht names.
