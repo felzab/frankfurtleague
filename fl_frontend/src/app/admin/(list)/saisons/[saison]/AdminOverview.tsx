@@ -58,14 +58,19 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party owing first, worded as the match editor words its row, so that both pages say the same of one fixture. */
+/** The party owing first, by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
 function dueLine(parties: readonly FLOverviewParty[]): Copy {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
-  return owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by));
+  return SERVER_COPY.saison.labelled(
+    { record: owing.name },
+    owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
+  );
 }
 
-function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" }>;
+
+function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
   switch (row.kind) {
     case "spielbestaetigung_due":
