@@ -57,7 +57,7 @@ function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): 
     title: WORDS.ownEntry,
     facts: standsFor(view),
     sentence: SERVER_COPY.paragraph(
-      WORDS.opening.saisonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
+      WORDS.opening.saisonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view)), { record: view.name }),
       view.row === "exited" ? WORDS.teamDeparted(team) : SERVER_COPY.refusalLine.saison_past,
     ),
     more: WORDS.more,
@@ -72,13 +72,14 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
   const team = { record: view.schule };
   const onSaisonRow = view.record === "saison";
   const seats = COPY.team.seatsHeld(seatsOf(view));
+  const holder = { record: view.name };
   // Berlin's day, which the backend judges the age on.
   const today = dayIn(now());
   return {
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats) : WORDS.opening.named(view.saison_id, seats),
+    sentence: onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats, holder) : WORDS.opening.named(view.saison_id, seats, holder),
     more: WORDS.more,
     // Last, as on every confirmation: the day the answer waits for.
     sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
@@ -95,6 +96,7 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
         einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
         // The range the write judges, as the link's view serves it.
+        minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
       />

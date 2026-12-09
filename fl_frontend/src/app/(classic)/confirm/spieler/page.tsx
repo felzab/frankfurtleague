@@ -59,6 +59,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
         einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
         media={SPIELER_WORDINGS.media}
         // The range the write judges, as the link's view serves it.
+        minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
       />

@@ -203,6 +203,7 @@ class TestWhatASubmissionStores:
                 "data": {
                     "kind": "bewerbung_confirmation",
                     "saison_id": SAISON_ID,
+                    "name": "Quillhilde Quillhilde-Mustermann",
                     "seats": ["ansprechperson"],
                     "deadline": deadline,
                 },
@@ -213,6 +214,7 @@ class TestWhatASubmissionStores:
                 "data": {
                     "kind": "bewerbung_confirmation",
                     "saison_id": SAISON_ID,
+                    "name": "Bramblewick Bramblewick-Mustermann",
                     "seats": ["stellvertretung"],
                     "deadline": deadline,
                 },
@@ -223,6 +225,7 @@ class TestWhatASubmissionStores:
                 "data": {
                     "kind": "bewerbung_confirmation",
                     "saison_id": SAISON_ID,
+                    "name": "Wraxlington Wraxlington-Mustermann",
                     "seats": ["trainer"],
                     "deadline": deadline,
                 },

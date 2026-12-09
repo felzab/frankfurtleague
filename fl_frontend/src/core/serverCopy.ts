@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -51,8 +51,10 @@ const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
   scored.map(([mark, points]) => `${mark} ${formatNumber(points)}`).join(", ");
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
-const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
+// The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
+const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
+const ANPFIFF = "Anpfiff";
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
@@ -190,8 +192,6 @@ export const SERVER_COPY = catalogue({
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Die Person ist noch für ${spieleNamed(spiel_nrs)} eingeteilt.` : undefined,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
-    /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
-    team_name_taken: "Der Teamname ist schon vergeben.",
     /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",
     /**
@@ -459,6 +459,8 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
+        /** The facts row of the season's first day. */
+        kickOff: ANPFIFF,
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -932,7 +934,7 @@ export const SERVER_COPY = catalogue({
     schools: { eyebrow: "Wer dabei ist", title: (saison: string) => `Schulen der ${COPY.shared.saisonName(saison)}` },
 
     saison: {
-      opening: (when: Copy) => `Anpfiff ${when}`,
+      opening: (when: Copy) => `${ANPFIFF} ${when}`,
       windowUntil: (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
@@ -1031,13 +1033,8 @@ export const SERVER_COPY = catalogue({
                 ],
           )}`,
           `${ADMIN_COPY.saison.tiebreak}: ${TIEBREAK[tiebreak]}`,
-          `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenWin === null
-            ? []
-            : [
-                `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
-                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
-              ]),
+          `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
+          ...(elfmeterschiessenWin === null ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
@@ -1356,14 +1353,14 @@ export const SERVER_COPY = catalogue({
     ownEntry: "Dein Eintrag",
     opening: {
       /**
-       * A seat in an application, one text for all: it names no submitter, the form recording none, and no school, which
-       * anyone sending the form types, as the application's mails name none.
+       * A seat in an application, naming its holder so a forwarded link says whose seat it is: it names no submitter, the
+       * form recording none, and no school, which anyone sending the form types, as the application's mails name none.
        */
-      named: (saison: string, seats: Words) =>
-        `Du bist in der Bewerbung für die ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} genannt.`,
-      /** Seated by the league on a team's season, with no application. */
-      saisonRow: (team: Words, saison: string, seats: Words) =>
-        `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
+      named: (saison: string, seats: Words, holder: Words) =>
+        `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} nennt dich, ${textOf(holder)}, als ${textOf(seats)}.`,
+      /** Seated by the league on a team's season, with no application, naming the holder as `named` does. */
+      saisonRow: (team: Words, saison: string, seats: Words, holder: Words) =>
+        `Die Liga hat dich, ${textOf(holder)}, für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),

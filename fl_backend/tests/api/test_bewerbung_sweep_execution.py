@@ -263,13 +263,13 @@ async def decline(database: AsyncDatabase, client: AsyncMongoClient, token: str,
     return await answered(database, client, {"token": token, "answer": "declined"}, today=TODAY, germany_now=now)
 
 
-def reminder_mail(to: str, seats: list[str]) -> dict[str, Any]:
+def reminder_mail(to: str, name: str, seats: list[str]) -> dict[str, Any]:
     """The reminder the corpus's application owes one person, as the Postausgang holds it."""
 
     return {
         "key": f"{Collection.BEWERBUNGEN}/{REMIND_OID}/reminder/{seats[0]}/{TODAY}",
         "to": to,
-        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "seats": seats, "deadline": "2026-04-12"},
+        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2026-04-12"},
     }
 
 
@@ -300,8 +300,8 @@ class TestTheReminderClock:
         ]
         assert chased == {REMIND_OID}
         assert mails == [
-            reminder_mail("wraxlington@example.com", ["ansprechperson", "trainer"]),
-            reminder_mail("bramblewick@example.com", ["stellvertretung"]),
+            reminder_mail("wraxlington@example.com", "Wraxlington Wraxlington-Mustermann", ["ansprechperson", "trainer"]),
+            reminder_mail("bramblewick@example.com", "Bramblewick Bramblewick-Mustermann", ["stellvertretung"]),
         ]
         assert document is not None
         first = first_hashes(str(REMIND_OID))

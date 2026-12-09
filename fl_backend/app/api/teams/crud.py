@@ -201,6 +201,8 @@ async def close_the_accepted_bewerbung(
     bewerbung_raw: Mapping[str, Any],
     # The season row the acceptance seated the application's people on.
     row: Mapping[str, Any],
+    # The season's stored `start_date`, which the „Zusage“ names.
+    saison_starts_on: str,
     version: int,
     note: str | None,
     today: str,
@@ -242,6 +244,7 @@ async def close_the_accepted_bewerbung(
                     team=name,
                     shorthand=str(row["shorthand"]),
                     saison_id=saison_id,
+                    saison_starts_on=saison_starts_on,
                     seats=seats,
                     gruppe=row["gruppe"],
                     trikot_farbe=row["trikot_farbe"],

@@ -761,7 +761,7 @@ export const getBewerbungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What the confirmation page renders for the seat this token opens, and nothing of the person.
+ * What the confirmation page renders for the seat this token opens, and of its person the name alone.
  *
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
