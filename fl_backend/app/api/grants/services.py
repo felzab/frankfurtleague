@@ -100,10 +100,12 @@ def find_handover_refusal(*, grant: Mapping[str, Any], grants: Sequence[Mapping[
 
 @dataclass(frozen=True)
 class Notice:
-    """One notice a grants write owes: the record it is keyed by, and its facts."""
+    """One notice a grants write owes: the record it is keyed by, its facts as a holder's copy, and whom it is about."""
 
     grant_id: ObjectId
     data: FLGrantData
+    # The address the person the notice is about reads it at, null once erased.
+    concerned: str | None
 
 
 def compose_notice(
@@ -114,11 +116,20 @@ def compose_notice(
     address: str | None,
     new_address: str | None = None,
     effective_from: datetime | None = None,
+    # The named address, but where the person reads it elsewhere, as a completed address change's new one.
+    concerned: str | None = None,
 ) -> Notice:
-    return Notice(
-        grant_id=grant_id,
-        data=FLGrantData(kind="grant", change=change, stage=stage, address=address, new_address=new_address, effective_from=effective_from),
+    data = FLGrantData(
+        kind="grant",
+        change=change,
+        stage=stage,
+        address=address,
+        new_address=new_address,
+        effective_from=effective_from,
+        concerned=False,
+        owner=False,
     )
+    return Notice(grant_id=grant_id, data=data, concerned=address if concerned is None else concerned)
 
 
 def compose_handover_end(grant: Mapping[str, Any], *, address: str | None) -> list[Notice]:

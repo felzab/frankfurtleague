@@ -70,6 +70,10 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the holder of the
+    # Leitung, who has nobody above to report a wrong change to.
+    concerned: bool
+    owner: bool
 
 
 # What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the

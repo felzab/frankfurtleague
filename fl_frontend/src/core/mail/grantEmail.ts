@@ -19,6 +19,26 @@ function subjectOf({ change, stage }: FLGrantData): Copy {
   return WORDS.subject.completed[change];
 }
 
+/** The lead to the person the notice is about, who reads of their own access or address. */
+function concernedLeadOf({ change, stage, new_address }: FLGrantData): Copy {
+  const own = WORDS.lead.concerned;
+  const next = new_address ?? WORDS.unnamedNewAddress;
+
+  switch (change) {
+    case "revoked":
+      return own.revoked;
+    case "granted":
+      return stage === "withdrawn" ? own.withdrawn.granted : own.granted;
+    case "handover":
+      if (stage === "completed") return own.completed.handover;
+      return stage === "withdrawn" ? own.withdrawn.handover : own.handover;
+    case "address":
+      if (stage === "completed") return own.completed.address(next);
+      if (stage !== "withdrawn") return own.address(next);
+      return new_address === null ? own.withdrawn.addressKept : own.withdrawn.address(new_address);
+  }
+}
+
 function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
   const named = address ?? WORDS.unnamedAddress;
   // The lead's object, after „an“: an erased address reads lower-case there.
@@ -43,18 +63,20 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 
 /**
  * An addition's start is the named address's first contact, and the owner may have mistyped it, so that copy alone
- * carries the Art. 21 line and, in place of the holders' warning, the instruction.
+ * carries the Art. 21 line and, in place of the holders' warning, the instruction. The owner's own copy carries no
+ * warning, since the Leitung it sends a reader to is the owner.
  */
-export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient): Mail {
-  const { effective_from: effectiveFrom } = data;
+export function buildGrantEmail(data: FLGrantData, { origin }: MailRecipient): Mail {
+  const { effective_from: effectiveFrom, concerned, owner } = data;
   const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
-  const firstContact = data.change === "granted" && data.stage === "started" && to === data.address;
+  const firstContact = data.change === "granted" && data.stage === "started" && concerned;
+  const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[WORDS.warn]];
 
   return {
     audience: firstContact ? "firstContact" : "notice",
     subjectLine: subjectOf(data),
     origin,
-    paragraphs: [[leadOf(data)], ...takesEffect, [firstContact ? WORDS.instruction : WORDS.warn]],
+    paragraphs: [[concerned ? concernedLeadOf(data) : leadOf(data)], ...takesEffect, ...closing],
     ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
 }

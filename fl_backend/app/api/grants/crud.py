@@ -104,7 +104,9 @@ async def owe_in_session(
         return
     # Each recipient is keyed by its own grant row, one per address (`uniq_grant_address`), and the one address a notice
     # names beyond them by `named`: never by the address, which a key keeps past an address move and an erasure.
-    holders = await read_holders_in_effect(grants_collection=grants_collection, now=now, session=session)
+    in_force = [row for row in await read_grants(grants_collection=grants_collection, session=session) if in_effect(row, now)]
+    holders = {str(row["address"]): str(row["_id"]) for row in in_force}
+    owners = {str(row["address"]) for row in in_force if row["admin_tier"] == OWNER}
 
     mails: list[OwedMail] = []
     for notice in notices:
@@ -115,7 +117,7 @@ async def owe_in_session(
                 # The write's own instant keeps two notices about one record apart.
                 key=f"grant/{notice.grant_id}/{data.change}/{data.stage}/{now.isoformat()}/{recipient}",
                 to=address,
-                data=data,
+                data=data.model_copy(update={"concerned": address == notice.concerned, "owner": address in owners}),
                 reference=None,
             )
             for address, recipient in sorted(recipients.items())

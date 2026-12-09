@@ -84,8 +84,12 @@ const GRANTED: FLGrantData = {
   address: ADDRESS,
   new_address: null,
   effective_from: INSTANT,
+  concerned: true,
+  owner: false,
 };
-const GRANT_ENDED: FLGrantData = { ...GRANTED, stage: "withdrawn", effective_from: null };
+/** A holder's copy of the same start, the person concerned being someone else. */
+const HELD: FLGrantData = { ...GRANTED, concerned: false };
+const GRANT_ENDED: FLGrantData = { ...HELD, stage: "withdrawn", effective_from: null };
 /** A holder other than the address the notice names, whose own copy of an addition reads differently. */
 const TO_HOLDER: SampleHandout = { ...MAILED, to: "holder@example.com" };
 
@@ -395,14 +399,22 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       { ...MAILED, key: "granted", data: GRANTED },
       { ...TO_HOLDER, key: "granted_withdrawn", data: GRANT_ENDED },
       { ...TO_HOLDER, key: "revoked", data: { ...GRANT_ENDED, change: "revoked", stage: "completed" } },
-      { ...TO_HOLDER, key: "handover", data: { ...GRANTED, change: "handover" } },
+      { ...TO_HOLDER, key: "revoked_own", data: { ...GRANT_ENDED, change: "revoked", stage: "completed", concerned: true } },
+      { ...TO_HOLDER, key: "handover", data: { ...HELD, change: "handover" } },
+      { ...TO_HOLDER, key: "handover_own", data: { ...HELD, change: "handover", concerned: true } },
+      { ...TO_HOLDER, key: "handover_owner", data: { ...HELD, change: "handover", owner: true } },
       { ...TO_HOLDER, key: "handover_withdrawn", data: { ...GRANT_ENDED, change: "handover" } },
       { ...TO_HOLDER, key: "handover_completed", data: { ...GRANT_ENDED, change: "handover", stage: "completed" } },
-      { ...TO_HOLDER, key: "address", data: { ...GRANTED, change: "address", new_address: MASKED_ADDRESS } },
+      { ...TO_HOLDER, key: "address", data: { ...HELD, change: "address", new_address: MASKED_ADDRESS } },
       { ...TO_HOLDER, key: "address_withdrawn", data: { ...GRANT_ENDED, change: "address", new_address: MASKED_ADDRESS } },
       // The new address is erased, so the notice names the standing one alone.
       { ...TO_HOLDER, key: "address_kept", data: { ...GRANT_ENDED, change: "address" } },
       { ...TO_HOLDER, key: "address_completed", data: { ...GRANT_ENDED, change: "address", stage: "completed", new_address: MASKED_ADDRESS } },
+      {
+        ...TO_HOLDER,
+        key: "address_completed_own",
+        data: { ...GRANT_ENDED, change: "address", stage: "completed", new_address: MASKED_ADDRESS, concerned: true },
+      },
     ],
   },
   ban: {

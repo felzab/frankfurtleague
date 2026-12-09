@@ -853,8 +853,11 @@ class TestAHoldersOwnChange:
             await database[Collection.OUTBOX].delete_many({"kind": "grant"})
             await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             completed = await told(database)
+            told_as_theirs = [row["to"] async for row in database[Collection.OUTBOX].find({"kind": "grant", "data.concerned": True})]
 
         assert (unconfirmed, first) == ([], [])
+        # The person reads of their own change at the new address, which the notice names masked alone.
+        assert told_as_theirs == [NEW_EMAIL]
         # The date is the mail's one sentence on when it lands.
         ends = "2126-04-02T10:30:00Z"
         assert started == [("started", address, EMAIL, MASKED_NEW_EMAIL, ends) for address in sorted((*ADMINISTRATORS, EMAIL))]

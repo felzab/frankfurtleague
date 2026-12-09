@@ -579,6 +579,23 @@ export const SERVER_COPY = catalogue({
           handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
           address: (previous: string, next: string) => `${previous} ist jetzt zu ${next} gewechselt.`,
         },
+        /** The same, to the person the notice is about. */
+        concerned: {
+          granted: "Du bekommst Zugang zur Verwaltung.",
+          handover: `Die ${ownerTier} der Verwaltung geht an dich.`,
+          address: (next: string) => `Deine Adresse wechselt zu ${next}.`,
+          revoked: "Du hast keinen Zugang zur Verwaltung mehr.",
+          withdrawn: {
+            granted: "Du bekommst keinen Zugang zur Verwaltung.",
+            handover: `Die ${ownerTier} geht nicht an dich.`,
+            address: (next: string) => `Deine Adresse wechselt nicht zu ${next}.`,
+            addressKept: "Deine Adresse bleibt unverändert.",
+          },
+          completed: {
+            handover: "Du leitest jetzt die Verwaltung.",
+            address: (next: string) => `Deine Adresse ist jetzt zu ${next} gewechselt.`,
+          },
+        },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
       /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
