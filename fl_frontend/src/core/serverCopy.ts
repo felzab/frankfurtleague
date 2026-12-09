@@ -344,6 +344,9 @@ export const SERVER_COPY = catalogue({
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again says that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
+        /** The league's account, from the host's settings: the request mails name whom to pay. */
+        transferTo: "Überweisung an",
+        account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
