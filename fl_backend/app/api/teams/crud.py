@@ -53,7 +53,6 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
-    set_inactive_since,
 )
 from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
@@ -120,7 +119,9 @@ async def pull_team_named(
 ) -> Mapping[str, Any] | None:
     """The club bearing this name, its capitals aside and a retired one included, as the name's unique index matches it; `None` for none."""
 
-    return await teams_collection.find_one({"name": name}, projection=["shorthand"], collation=GERMAN_CASELESS_COLLATION, session=session)
+    return await teams_collection.find_one(
+        {"name": name}, projection=["shorthand", "inactive_since"], collation=GERMAN_CASELESS_COLLATION, session=session
+    )
 
 
 async def pull_held_clubs(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, Mapping[str, Any]]:
@@ -140,18 +141,38 @@ async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection
     }
 
 
-async def revive_the_club_named(*, teams_collection: AsyncCollection, name: str, session: AsyncClientSession) -> Any | None:
-    """The id of the club a new school's name names, brought back with its history where retired; `None` where no club bears it."""
+# What a returning school's acceptance leaves as its club holds them: the name and the code, which the school returns
+# under, and the blurb, which is the club's own.
+_CLUB_OWN_FIELDS = frozenset({"name", "shorthand", "description"})
 
-    held = await pull_team_named(teams_collection=teams_collection, name=name, session=session)
+
+async def revive_the_club_named(*, teams_collection: AsyncCollection, schule: Mapping[str, Any], session: AsyncClientSession) -> Any | None:
+    """The id of the club a new school's name names, brought back where retired with its history and the school's details; else `None`."""
+
+    held = await pull_team_named(teams_collection=teams_collection, name=str(schule["team_name"]), session=session)
     if held is None:
         return None
+    # A live club is one the league holds today, whose details its own editor keeps.
+    if held["inactive_since"] is None:
+        return held["_id"]
 
-    revived = await set_inactive_since(collection=teams_collection, db_filter={"_id": held["_id"]}, when=None, session=session)
-    if revived is not None:
-        await record_act(
-            collection=teams_collection, action="team.reactivated", record_id=held["_id"], label=str(revived["name"]), session=session
-        )
+    # Judged as a new school's club is, so details that make no club are refused rather than stored on this one.
+    school = parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=str(held["shorthand"])))
+    details = {field: value for field, value in school.items() if field not in _CLUB_OWN_FIELDS}
+    # The box is optional, and one left empty says nothing of a site the club already has.
+    if details["website_url"] is None:
+        del details["website_url"]
+
+    # One write, so the club comes back and takes the school's details under one raise of its version.
+    revived = await patch_one_in_db(
+        collection=teams_collection,
+        db_filter={"_id": held["_id"]},
+        update={"$set": {"inactive_since": None, **details}},
+        expected_version=None,
+        session=session,
+        return_document=ReturnDocument.AFTER,
+    )
+    await record_act(collection=teams_collection, action="team.reactivated", record_id=held["_id"], label=str(revived["name"]), session=session)
 
     return held["_id"]
 
@@ -179,7 +200,7 @@ async def pull_the_bewerbung_to_accept(
     team_id = (
         bewerbung_raw.get("team_id")
         if schule is None
-        else await revive_the_club_named(teams_collection=teams_collection, name=str(schule["team_name"]), session=session)
+        else await revive_the_club_named(teams_collection=teams_collection, schule=schule, session=session)
     )
     # Ahead of the entry's own faults rather than in their answer: only a drifted client sends the wrong side of it, and a
     # new school's missing code leaves the entry no club to judge.
