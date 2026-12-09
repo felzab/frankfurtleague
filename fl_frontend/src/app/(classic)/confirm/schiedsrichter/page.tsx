@@ -68,6 +68,7 @@ const readState = cache(async (): Promise<MailedState> => {
             einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
             media={SCHIEDSRICHTER_WORDINGS.media}
             // The range the write judges, as the link's view serves it.
+            minimumAge={view.minimum_age}
             earliestBirth={bornAfter(today, view.maximum_age)}
             latestBirth={bornBy(today, view.minimum_age)}
           />

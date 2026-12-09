@@ -95,6 +95,7 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
         einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
         // The range the write judges, as the link's view serves it.
+        minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
       />
