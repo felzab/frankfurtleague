@@ -1,5 +1,6 @@
 import "server-only";
 
+import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
@@ -79,16 +80,20 @@ function ansetzungBlock(
   };
 }
 
-/** One cost to a row, so a reader sees which is still open. */
-const kostenbeitragFacts = ({
+/** One cost to a row, so a reader sees which is still open, then the account to pay both to where the host names one. */
+function kostenbeitragFacts({
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,
   kostenbeitrag_due_on: dueOn,
-}: FLSpielRequestData): Fact[] => [
-  { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
-  { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
-  { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
-];
+}: FLSpielRequestData): Fact[] {
+  const iban = frontend_config.KOSTENBEITRAG_IBAN;
+  return [
+    { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
+    { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
+    { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
+    ...(iban === undefined ? [] : [{ label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) }]),
+  ];
+}
 
 /** A notice whose lead opens on a pairing or a club's name, which the shell keeps capitalised under the greeting. */
 const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });

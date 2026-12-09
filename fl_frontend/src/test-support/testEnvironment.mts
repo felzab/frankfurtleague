@@ -33,6 +33,8 @@ export const TEST_ENVIRONMENT = {
   // Empty reads as unset, as a build handed no version does.
   APP_VERSION: "",
   RESTORE_HOLD: "off",
+  // Unset, as a host naming no account: the request mails leave the transfer out.
+  KOSTENBEITRAG_IBAN: "",
   // Cloudflare's published site key that passes every visitor (https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
   TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
 } as const;

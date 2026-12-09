@@ -104,9 +104,16 @@ dialled.
 
 **The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
 `TAG` line and any `RESTORE_HOLD` line the file held
-([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)), and drops every other
-line. Compose reads `.env` for every command, so `docker compose ps`, `logs` and `exec` typed in the
-checkout reach the build that runs. A later run that fails names the way back: the build it pins, or
+([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)) or `KOSTENBEITRAG_IBAN`
+line, and drops every other line. Compose reads `.env` for every command, so `docker compose ps`,
+`logs` and `exec` typed in the checkout reach the build that runs.
+
+**The league's account is a line of that `.env`.** The match requests and their reminders name the
+transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the mails should print it, such
+as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the transfer out
+where the line is missing. The value never enters the repository. A line added or changed reaches
+the frontend at its next start, so after the edit run `docker compose up -d frontend` in the
+checkout. A later run that fails names the way back: the build it pins, or
 [Going back by hand](#going-back-by-hand).
 
 | Ending                             | Exit      | What stands afterwards                                                                                                            |

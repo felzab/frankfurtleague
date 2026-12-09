@@ -32,6 +32,7 @@ import type {
   FLAddressChangeAnswerResponse,
   FLAddressChangeMovesDonePayload,
   FLAddressChangeMovesResponse,
+  FLAddressChangeStopResponse,
   FLAddressChangeSweepResponse,
   FLAddressChangeViewEnded,
   FLAddressChangeViewNew,
@@ -410,8 +411,8 @@ export const getAddressChangePostAddressChangeStopUrl = () => {
 export const addressChangePostAddressChangeStop = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<void> => {
-  return baseKeyTransport<void>(getAddressChangePostAddressChangeStopUrl(), {
+): Promise<FLAddressChangeStopResponse> => {
+  return baseKeyTransport<FLAddressChangeStopResponse>(getAddressChangePostAddressChangeStopUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),

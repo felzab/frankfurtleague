@@ -1600,8 +1600,19 @@
         "type": "object"
       },
       "FLAddressChangeAnswerResponse": {
-        "description": "The answer recorded, and no address of the change: the notices an effect owes are queued, never answered.",
+        "description": "The answer recorded, and no new address: the notices an effect owes are queued, never answered.",
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "answer": {
             "$ref": "#/components/schemas/FLAddressChangeAnswer"
           },
@@ -1625,7 +1636,8 @@
         "required": [
           "answer",
           "effective_from",
-          "effective"
+          "effective",
+          "address"
         ],
         "title": "FLAddressChangeAnswerResponse",
         "type": "object"
@@ -1815,6 +1827,27 @@
           "waiting_period"
         ],
         "type": "string"
+      },
+      "FLAddressChangeStopResponse": {
+        "description": "The stop recorded, and no new address.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "FLAddressChangeStopResponse",
+        "type": "object"
       },
       "FLAddressChangeSweepResponse": {
         "description": "One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.",
@@ -4818,6 +4851,10 @@
           "change": {
             "$ref": "#/components/schemas/FLGrantChange"
           },
+          "concerned": {
+            "title": "Concerned",
+            "type": "boolean"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -4846,6 +4883,10 @@
             ],
             "title": "New Address"
           },
+          "owner": {
+            "title": "Owner",
+            "type": "boolean"
+          },
           "stage": {
             "$ref": "#/components/schemas/FLGrantNoticeStage"
           }
@@ -4856,7 +4897,9 @@
           "stage",
           "address",
           "new_address",
-          "effective_from"
+          "effective_from",
+          "concerned",
+          "owner"
         ],
         "title": "FLGrantData",
         "type": "object"
@@ -5018,6 +5061,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "replaces_mailed_link": {
+            "title": "Replaces Mailed Link",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5030,7 +5077,8 @@
         "required": [
           "kind",
           "team",
-          "saison_id"
+          "saison_id",
+          "replaces_mailed_link"
         ],
         "title": "FLInvitationData",
         "type": "object"
@@ -18079,7 +18127,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLAddressChangeStopResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {

@@ -777,9 +777,10 @@ export interface FLAddressChangeAnswerPayload {
 }
 
 /**
- * The answer recorded, and no address of the change: the notices an effect owes are queued, never answered.
+ * The answer recorded, and no new address: the notices an effect owes are queued, never answered.
  */
 export interface FLAddressChangeAnswerResponse {
+  address: string | null;
   answer: FLAddressChangeAnswer;
   effective: boolean;
   effective_from: string | null;
@@ -875,6 +876,13 @@ export const FLAddressChangePreviousState = {
   open: "open",
   waiting_period: "waiting_period",
 } as const;
+
+/**
+ * The stop recorded, and no new address.
+ */
+export interface FLAddressChangeStopResponse {
+  address: string | null;
+}
 
 /**
  * One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.
@@ -2127,9 +2135,11 @@ export const FLGrantNoticeStage = {
 export interface FLGrantData {
   address: string | null;
   change: FLGrantChange;
+  concerned: boolean;
   effective_from: string | null;
   kind: "grant";
   new_address: string | null;
+  owner: boolean;
   stage: FLGrantNoticeStage;
 }
 
@@ -2180,6 +2190,7 @@ export interface FLInvitation {
  */
 export interface FLInvitationData {
   kind: "invitation";
+  replaces_mailed_link: boolean;
   saison_id: string;
   team: string;
 }

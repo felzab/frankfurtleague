@@ -61,7 +61,7 @@ names it `kader` wherever it means it, its cap included. The word also names an 
 `kader`, the school's estimate in two counts, a pupil's own squad row of one season, and the consent
 scope `kader_public`.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLKaderResponse` over `:: FLKaderRow`, its
-cap `fl_backend/app/api/spieler/services.py :: KaderRoom`; the other senses
+cap `fl_backend/app/api/spieler/schemas.py :: FLKaderRoom`; the other senses
 `fl_backend/app/api/bewerbungen/schemas.py :: FLBewerbungKader` and
 `fl_backend/app/api/spieler/schemas.py :: FLSpielerSelfKaderRow`.
 
@@ -450,9 +450,12 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it.\
+stores it. Both name the league's account to pay it to where the host sets one, read from the
+frontend's environment and never stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
-`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`.
+`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the account is
+`fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
+**See:** [`ops/spec.md`](ops/spec.md#15-the-environments).
 
 ### `saison_teams` · `saison_spieler`
 

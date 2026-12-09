@@ -347,6 +347,15 @@ def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_l
     assert pinned == f"TAG={NEW}\n{kept}", pinned
 
 
+def test_the_pin_keeps_the_league_s_account_the_running_env_holds(tmp_path: Path):
+    """The owner sets the account in `.env` by hand, and a deploy dropping it leaves the transfer out of every request mail in silence."""
+    account = "KOSTENBEITRAG_IBAN=XX00 MADE UP FOR THIS TEST\n"
+    code, out, err, calls, pinned = deploy(tmp_path, env_lines=f"{account}STRAY=1\nRESTORE_HOLD=on\n")
+
+    assert code == 0, out + err
+    assert pinned == f"TAG={NEW}\n{account}RESTORE_HOLD=on\n", pinned
+
+
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):
     """Docker answers 1 for a plugin it does not hold, which the wait's row would read as a build that never came up."""
     code, out, err, calls, pinned = deploy(tmp_path, compose_version=1)

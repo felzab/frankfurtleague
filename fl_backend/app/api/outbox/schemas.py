@@ -70,6 +70,10 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the holder of the
+    # Leitung, who has nobody above to report a wrong change to.
+    concerned: bool
+    owner: bool
 
 
 # What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
@@ -371,6 +375,8 @@ class FLInvitationData(BaseReadModel):
     # The junction row's name: a seat holding two teams tells them apart by it.
     team: str
     saison_id: str
+    # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
+    replaces_mailed_link: bool
 
 
 class FLBewerbungLinkData(BaseReadModel):

@@ -22,6 +22,7 @@ from app.api.invitations.services import (
     WITHOUT_TOKEN_HASH,
     InvitationMailPlan,
     build_live_team_filter,
+    build_replaced_mailed_filter,
     compose_invitation,
     compose_revocation_update,
     owed_invitation_mails,
@@ -1100,6 +1101,14 @@ async def _mail_one_team(
         if plan.skipped is not None:
             return "skipped"
 
+        # A team whose mailed link an administrator replaced is mailed here, and told the earlier one no longer opens.
+        replaced = (
+            await invitations_collection.find_one(
+                build_replaced_mailed_filter(saison_id=saison_id, team_id=team["team_id"]), projection={"_id": 1}, session=session
+            )
+            is not None
+        )
+
         # Only where the read above found one: a team holding no link is spared the command.
         if live:
             await patch_many_in_db(
@@ -1125,6 +1134,7 @@ async def _mail_one_team(
                 saison_id=saison_id,
                 recipients=plan.recipients,
                 occasion="dispatch",
+                replaces_mailed_link=replaced,
             ),
             now=now,
         )
