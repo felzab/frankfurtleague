@@ -223,8 +223,6 @@ async def get_saisons_admin(
     )
 
 
-# Mounted after the public router, whose `/frame` and `/landing` it would otherwise take as season ids: routes match in
-# the order they are mounted, and a season id is a plain four-character string no convertor tells apart.
 async def _pull_incoming_bewerbungen(
     *, saison_id: str, entered: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
 ) -> list[FLSaisonAdminIncomingBewerbung]:
@@ -255,6 +253,8 @@ async def _pull_incoming_bewerbungen(
     ]
 
 
+# Mounted after the public router, whose `/frame` and `/landing` it would otherwise take as season ids: routes match in
+# the order they are mounted, and a season id is a plain four-character string no convertor tells apart.
 @router.get("/{saison_id}", summary="One Saison for the admin editor")
 async def get_saison_admin(
     saison_id: str,
