@@ -238,8 +238,7 @@ class FLTeamStatistik(BaseReadModel):
     count_cancelled_spiele: int = Field(default=0, ge=0)
 
 
-# The least any result is worth; a win is worth more. Named, since the season editor's order check states it as the
-# lowest box's floor.
+# The least any result is worth; a win is worth more.
 POINTS_MIN: Final = 0
 
 # No default on any worth: one would make the number a constant chosen here, as a hardcoded 3/1/0 would.

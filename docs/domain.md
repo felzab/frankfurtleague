@@ -219,16 +219,18 @@ closed.
 ## The competition's own rules
 
 - **Nothing about scoring is a constant.** What each result is worth is the season's `points`, and
-  the only bound on the worths is their order, from the win down to the loss, each at most the one
-  before it and a win worth more than nothing (`rules_points_out_of_order`).
+  the only bounds on the worths are their order, from the win down to the loss, each at most the one
+  before it (`rules_points_out_of_order`), and the model's: no worth below nothing, and a win worth
+  more.
 - **A season decides whether a level group match stands as a draw or goes to a shoot-out**, by the
   kind of its `points` (`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`). A season of draws
   holds the worths of a win, a draw and a loss; a season of shoot-outs holds those of a win, a win
-  and a loss in the shoot-out, and a loss, and no draw's worth, since no draw stands in it. There a
-  level group result without its shoot-out is refused whatever befell the match, an abandoned one
-  included, since a forgotten one would cost the winner points in silence. Where no winner can be
-  named, the committee leaves an abandoned match without a result while it decides, then has it
-  replayed, awards a score that is not level, or annuls it.
+  and a loss in the shoot-out, and a loss, and no draw's worth, since no draw stands in it. There
+  the match editor refuses a level group result without its shoot-out whatever befell the match, an
+  abandoned one included, since a forgotten one would cost the winner points in silence. Where no
+  winner can be named, the committee leaves an abandoned match without a result while it decides,
+  then has it replayed, awards a score that is not level, or annuls it; the `Spielbericht` of such a
+  match may propose its level score without a shoot-out, since a proposal counts for nothing.
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
   (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
@@ -403,10 +405,10 @@ and never stored, so no later feature can come to depend on a flag.
 - **A `future` season holding recorded results.** Binding a result to the status would make the
   one-way activation a precondition for recording a match already played, so both windows that
   destroy a draw judge the recorded count and the status apart.
-- **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
-  score awarded or the match replayed, and the disciplinary committee decides between them by its
-  „Spielwertung“, which no write can judge. A level group result needs its shoot-out in a season of
-  shoot-outs all the same.
+- **An abandoned fixture carrying any result, or none.** An abandonment has three lawful outcomes,
+  the score awarded, the match replayed or the match annulled, and the disciplinary committee
+  decides among them by its „Spielwertung“, which no write can judge. A level group result needs its
+  shoot-out in a season of shoot-outs all the same.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists
