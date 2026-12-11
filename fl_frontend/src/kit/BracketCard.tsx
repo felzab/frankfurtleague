@@ -16,20 +16,23 @@ import type { Figures, SpielRowProps, SpielSide } from "./SpielRow";
 
 /*
  * The card takes its form from the box of the tree it stands in, never from its own, since its own width is the
- * form's result: a tree narrower than 42 rem draws the narrow card, of plaques alone.
+ * form's result: a tree narrower than 42 rem draws the narrow card, of plaques alone, and so does a tree eight matches
+ * wide under 64 rem, whose column is an eighth of the box.
  */
 const card = tv({
   extend: sideMarks,
   slots: {
     // Narrower between the plaque and the figure on the narrow card, so a two-digit figure fits inside its padding.
-    line: "flex min-h-6 min-w-0 items-center justify-between gap-1.5 @2xl:gap-2",
+    line: "flex min-h-6 min-w-0 items-center justify-between gap-1.5",
     side: "flex min-w-0 items-center gap-2",
     // The narrow card draws the plaque alone, the name still the link's words for a screen reader.
-    name: "min-w-0 truncate @max-2xl:sr-only",
+    name: "min-w-0 truncate",
+    // What befell the club, which the narrow card has no room to draw and a screen reader still hears there.
+    chip: "",
     tore: "whitespace-nowrap",
     // One column the card's width and no wider, so a long name, or a date beside a chip, is cut rather than pushing the
     // figures out of the card.
-    body: "grid grid-cols-[minmax(0,1fr)] gap-1 p-2 @2xl:px-3 @2xl:py-3",
+    body: "grid grid-cols-[minmax(0,1fr)] gap-1 p-2",
     // On every card, the narrow one's too: the match's number, by which a later round's plaque names it, and „n. E.“
     // last, over the figures it qualifies, as on a match row's card.
     head: "flex h-4 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted",
@@ -37,30 +40,46 @@ const card = tv({
     figure: "",
     // The narrow card has no room for the line, which a screen reader still hears there: the date and what befell the
     // match.
-    when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted @max-2xl:sr-only",
+    when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted",
     // A chip's height whether a chip stands on it or not, so every card of the tree stays one size.
     whenLine: "flex h-5 items-center justify-between gap-2",
     date: "min-w-0 truncate",
   },
   variants: {
-    // „Spiel 62“ would not fit beside „n. E.“ on the narrow card, nor on an eight-wide tree's card under a 64-rem box,
-    // whose column is an eighth of it: each shows the figure alone, „Spiel 62“ still what a screen reader hears.
+    // Where the narrow card ends: at a 42-rem box, or at 64 rem in an eight-wide tree. „Spiel 62“ would not fit beside
+    // „n. E.“ on the narrow card, which shows the figure alone, „Spiel 62“ still what a screen reader hears.
     eighth: {
-      false: { number: "@max-2xl:sr-only", figure: "@2xl:hidden" },
-      true: { number: "@max-5xl:sr-only", figure: "@5xl:hidden" },
+      false: {
+        line: "@2xl:gap-2",
+        name: "@max-2xl:sr-only",
+        chip: "@max-2xl:sr-only",
+        body: "@2xl:px-3 @2xl:py-3",
+        number: "@max-2xl:sr-only",
+        figure: "@2xl:hidden",
+        when: "@max-2xl:sr-only",
+      },
+      true: {
+        line: "@5xl:gap-2",
+        name: "@max-5xl:sr-only",
+        chip: "@max-5xl:sr-only",
+        body: "@5xl:px-3 @5xl:py-3",
+        number: "@max-5xl:sr-only",
+        figure: "@5xl:hidden",
+        when: "@max-5xl:sr-only",
+      },
     },
   },
   defaultVariants: { eighth: false },
 });
 
-type LineProps = { side: SpielSide; score: Figures; part: "team1" | "team2" } & Pick<SpielRowProps, "muted" | "absent">;
+type LineProps = { side: SpielSide; score: Figures; part: "team1" | "team2"; eighth: boolean } & Pick<SpielRowProps, "muted" | "absent">;
 
-function Line({ side, score, part, muted = false, absent }: LineProps) {
+function Line({ side, score, part, eighth, muted = false, absent }: LineProps) {
   const marks = look(score, part);
   const struck = absent === part;
   // A card sets both figures bold whatever the outcome, a shoot-out loser's included, where a match row sets
   // that loser's goals regular: with the shoot-out's goals added, the higher figure is the winner's.
-  const style = card({ ...marks, tore: marks.tore === "lost" ? "counted" : marks.tore, muted, struck });
+  const style = card({ ...marks, tore: marks.tore === "lost" ? "counted" : marks.tore, muted, struck, eighth });
   const name = textOf(side.name);
   return (
     <span className={style.line()}>
@@ -69,13 +88,14 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
           plaque={side.plaque}
           muted={muted}
           struck={struck}
+          eighth={eighth}
         />
         <CutText
           text={name}
           className={style.name()}
         />
         {side.chip !== undefined && (
-          <span className="@max-2xl:hidden">
+          <span className={style.chip()}>
             <Chip {...side.chip} />
           </span>
         )}
@@ -131,12 +151,14 @@ export function BracketCard({
         side={team1}
         score={score}
         part="team1"
+        eighth={eighth}
         {...sonderereignisMarks}
       />
       <Line
         side={team2}
         score={score}
         part="team2"
+        eighth={eighth}
         {...sonderereignisMarks}
       />
       <span className={style.when()}>
