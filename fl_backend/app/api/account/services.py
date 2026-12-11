@@ -14,7 +14,8 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name, seats_confirmed_of
-from app.api.grants.crud import read_holders_in_effect
+from app.api.grants.crud import read_grants
+from app.api.grants.services import in_effect
 from app.api.identity.schemas import FLEinwilligungWithdrawalReport, FLSubjectSeat
 from app.api.identity.services import holds_a_seat, is_own_registrierung, own_seats
 from app.api.kontakte.services import rows_seating
@@ -154,7 +155,8 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     if not withdrawn:
         return
     # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
-    holders = await read_holders_in_effect(grants_collection=collection.database[DbCollection.GRANTS], now=now, session=session)
+    grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
+    holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
     data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased)
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],

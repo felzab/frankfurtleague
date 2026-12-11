@@ -67,14 +67,6 @@ async def read_admin_tier_of(
     return found["admin_tier"], found["effective_from"]
 
 
-async def read_holders_in_effect(*, grants_collection: ReadCollection, now: datetime, session: AsyncClientSession) -> dict[str, str]:
-    """Each holder in effect at `now`, read on the caller's session, its address keyed to its grant's id."""
-
-    grants = await read_grants(grants_collection=grants_collection, session=session)
-
-    return {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
-
-
 def _named_recipients(data: FLGrantData) -> set[str]:
     """Who a notice names, beyond the holders: a completed address change's old address alone has its short-lived mail."""
 
