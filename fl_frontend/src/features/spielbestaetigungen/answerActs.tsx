@@ -14,7 +14,6 @@ import type { OpenParty } from "./ZusageDialog";
 
 const WORDS = SERVER_COPY.overview;
 
-/** A club's standing proposal as the backend serves it beside its row: its slot, and the reason the club gave. */
 type OpenVorschlag = { vorschlag: FLSpielbestaetigungAppointment; reason: string | null };
 
 /** „Zusage eintragen“ for the parties still to answer, built once so the Übersicht and the match editor ask the same. */
