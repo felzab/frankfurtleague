@@ -128,7 +128,7 @@ describe("a past season's address", () => {
     const held = (await pastAt(TEAM)) as { props: { card: { title: string } } };
     const refused = await thrownRedirect(pastAt("6af32ed4205642a3fd5ee7e2"));
 
-    expect([held.props.card.title, refused.address]).toStrictEqual([AREA_COPY.team.pastSaison, ROUTES.area.path()]);
+    expect([held.props.card.title, refused.address]).toStrictEqual([COPY.shared.pastSaison, ROUTES.area.path()]);
   });
 });
 
