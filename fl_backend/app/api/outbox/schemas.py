@@ -70,8 +70,8 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
-    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the holder of the
-    # Leitung, who has nobody above to report a wrong change to.
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner, who has
+    # nobody above to report a wrong change to.
     concerned: bool
     owner: bool
 
@@ -211,8 +211,8 @@ class FLSpielMovedData(BaseReadModel):
     stays: bool
 
 
-# The events a fixture's call-off notice is sent for: an abandonment, and a no-show entered on or after its day, decide
-# the fixture, which owes its parties no notice.
+# The events a fixture's call-off notice is sent for: an abandonment, a declared loss, and a no-show entered on or after
+# its day decide the fixture, which owes its parties no notice.
 type FLSpielNoticeEvent = Literal["ausgefallen", "annulliert", "nichtantreten_team1", "nichtantreten_team2"]
 
 
