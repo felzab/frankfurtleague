@@ -670,10 +670,13 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
     )
 
 
+REQUEST_DAYS_AHEAD: Final = SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS
+
+
 def last_request_day(*, today: str) -> str:
     """The latest fixture day a pass run today asks about: the request goes out once its deadline is the answer window away."""
 
-    return days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS)
+    return days_after(day=today, days=REQUEST_DAYS_AHEAD)
 
 
 def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]) -> dict[str, Any]:

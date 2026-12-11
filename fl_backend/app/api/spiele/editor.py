@@ -21,6 +21,7 @@ from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
     REASONS_ANSWERING_THE_ANSETZUNG,
+    REQUEST_DAYS_AHEAD,
     AnsetzungState,
     austritte_of,
     due_by_of,
@@ -56,7 +57,7 @@ from app.core.readonly import ReadCollection
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
-from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT, SPIEL_REQUEST_LEAD_TIME_DAYS, SPIELBESTAETIGUNG_DEADLINE_DAYS
+from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLSaisonStatus, FLSpielSide
 from app.shared.schemas.responses import BaseReadModel
@@ -408,9 +409,6 @@ async def _without_einwilligung(
 
 
 SPIELTAG_SPAN_AS: Final = "spieltag_span"
-
-# How far ahead of a fixture's day the pass first asks about it: its deadline's notice and the lead before that deadline.
-REQUEST_DAYS_AHEAD: Final = SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS
 
 
 def _request_day(
