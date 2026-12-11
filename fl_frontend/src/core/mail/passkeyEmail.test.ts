@@ -9,7 +9,7 @@ describe("a passkey notice", () => {
     const mail = mailFor(
       "passkey_erased",
       { kind: "passkey_erased", instant: "2026-10-17T10:00:00Z" },
-      { token: null, secret: null, origin: "http://localhost:3000", to: "kontakt@schule.example.org" },
+      { token: null, secret: null, origin: "http://localhost:3000" },
     );
 
     expect(mail.subjectLine).toBe(SERVER_COPY.mail.passkeyRemoved.subject);

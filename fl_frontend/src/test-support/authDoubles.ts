@@ -144,7 +144,7 @@ function doubleOutbox(): {
       import("@/core/mail/emailShell"),
     ]);
     const secret = payload.secret === null ? null : await symmetricDecrypt({ key: authSecret(), data: payload.secret });
-    const message = mailFor(payload.data.kind, payload.data, { token: null, secret, origin: frontend_config.AUTH_URL, to: payload.to });
+    const message = mailFor(payload.data.kind, payload.data, { token: null, secret, origin: frontend_config.AUTH_URL });
     const mail = { to: payload.to, ...renderMail(message) };
 
     if ((await answering(mail)) === "lost") return networkFailure();
