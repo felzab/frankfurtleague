@@ -17,9 +17,8 @@ export const metadata = pageMetadata(ROUTES.account);
 const { noRole } = SERVER_COPY.area;
 
 /**
- * A confirmation waiting is the person's own to give, so it is said first; a confirmed registration waiting on its team,
- * or a confirmed seat on an application waiting on the league, is no record of the session's, so the entries' own read
- * is asked.
+ * A confirmation waiting is the person's own to give, so it is said first; a confirmed registration or application waiting
+ * on its decision is no record of the session's, so the entries' own read is asked.
  */
 async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   const { roles, unconfirmed } = rolesOf(subject);

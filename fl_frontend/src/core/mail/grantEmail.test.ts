@@ -22,11 +22,8 @@ const facts = (fields: Partial<FLGrantData>): FLGrantData => ({
   ...fields,
 });
 
-const HOLDER = "henrik.halter@beispielschule.example.org";
-
-/** A holder's copy unless `fields` says whom it reaches: the facts tell the copies apart, never the recipient's address. */
-const built = (fields: Partial<FLGrantData>) =>
-  mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to: HOLDER });
+/** A holder's copy unless `fields` says whom it reaches. */
+const built = (fields: Partial<FLGrantData>) => mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000" });
 
 const rendered = (fields: Partial<FLGrantData>) => renderMail(built(fields)).text;
 

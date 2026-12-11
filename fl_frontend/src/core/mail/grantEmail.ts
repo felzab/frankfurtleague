@@ -6,7 +6,7 @@ import { SERVER_COPY } from "../serverCopy";
 import type { Copy } from "../copy";
 import type { FLGrantData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
-import type { MailRecipient } from "./mailKinds";
+import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.grant;
 
@@ -62,11 +62,10 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 }
 
 /**
- * An addition's start is the named address's first contact, and the owner may have mistyped it, so that copy alone
- * carries the Art. 21 line and, in place of the holders' warning, the instruction. The owner's own copy carries no
- * warning, since the Leitung it sends a reader to is the owner.
+ * The named address's copy of an addition's start, perhaps mistyped, carries the Art. 21 line and the instruction in place
+ * of the warning, and the owner's own copy no warning, since the „Leitung“ it points to is the owner.
  */
-export function buildGrantEmail(data: FLGrantData, { origin }: MailRecipient): Mail {
+export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
   const { effective_from: effectiveFrom, concerned, owner } = data;
   const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
   const firstContact = data.change === "granted" && data.stage === "started" && concerned;

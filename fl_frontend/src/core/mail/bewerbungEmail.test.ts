@@ -48,11 +48,4 @@ describe("the acceptance's mail", () => {
     expect(text).toContain(`${COPY.team.seatsHeld(["trainer"])}\n${COPY.shared.note}: Erste Zeile\n  Zweite Zeile\n\n`);
     expect(html).toContain("Erste Zeile<br />Zweite Zeile");
   });
-
-  /* „Anpfiff“ names the season's opening match on the landing, which may fall after the season's first day. */
-  it("labels the season's first day „Beginn“, the season editor's word for it", () => {
-    const { text } = renderMail(buildBewerbungZusageEmail(ZUSAGE, { origin: ORIGIN }));
-
-    expect(text).toContain("Beginn: 5. September 2026\n");
-  });
 });

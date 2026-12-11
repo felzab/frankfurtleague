@@ -687,7 +687,14 @@ class TestThePersonAnAdmissionNames:
             photos = await database[Collection.PICTURES].count_documents({})
             owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "to": 1, "data": 1}).to_list(length=None)
 
-        notice = {"kind": "withdrawal_notice", "name": "Thessaly Okonkwo-Brandt", "seat": None, "withdrawn": ["name", "media"], "erased": False}
+        notice = {
+            "kind": "withdrawal_notice",
+            "name": "Thessaly Okonkwo-Brandt",
+            "seat": None,
+            "withdrawn": ["name", "media"],
+            "erased": False,
+            "withdrawn_on": "2026-04-01",
+        }
         admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID}
         assert {mail["to"]: mail["data"] for mail in owed} == {
             **{grant["address"]: notice for grant in grants_for_the_suite()},

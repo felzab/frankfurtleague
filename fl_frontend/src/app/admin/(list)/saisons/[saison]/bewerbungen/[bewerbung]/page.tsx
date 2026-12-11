@@ -107,9 +107,8 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
 }
 
 /**
- * Why „Annehmen“ cannot run, by the order a repair could reach it: a season no longer planned repairs nothing, since an
- * acceptance enters its club, which the write does in a planned season alone; the seats still waiting come next, and a
- * season whose every group is full takes the school only into a departed club's place, by „Team ersetzen“.
+ * Why „Annehmen“ cannot run, by the order a repair could reach it: a season no longer planned repairs nothing, and one
+ * whose every group is full takes the school only into a departed club's place, by „Team ersetzen“.
  */
 function lockedReason({ bewerbung, saison }: FLBewerbungSingleResponse, standing: Standing): Copy | undefined {
   if (saison.status !== "future") return ADMIN_COPY.onlyPlanned;
