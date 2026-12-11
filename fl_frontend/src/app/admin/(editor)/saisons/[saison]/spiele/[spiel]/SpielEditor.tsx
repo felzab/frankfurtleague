@@ -484,7 +484,7 @@ export function SpielEditor({
                 if (id !== null) set("sonderereignis", id);
               }}
               {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
-              // Whether an abandoned match's score counts, as its public page says.
+              // Whether an abandoned match's score counts.
               {...(sonderereignis === "abgebrochen"
                 ? {
                     description: scored
