@@ -204,7 +204,7 @@ export const ADMIN_COPY = catalogue({
     /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
     elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
     /** The registration end's warn-hue consequence while it is today or past. */
-    registrierungEndsToday: "Registrieren geht dann höchstens noch heute.",
+    registrierungEndsToday: "Danach gilt jede Registrierung als Nachnominierung.",
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */

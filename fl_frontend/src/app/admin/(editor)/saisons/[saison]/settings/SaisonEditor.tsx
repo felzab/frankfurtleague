@@ -60,7 +60,7 @@ export type SaisonFacts = {
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
   isCurrent: boolean;
-  /** The German day the page was drawn on, which a registration end on or before it leaves open today at most. */
+  /** The German day the page was drawn on, a registration end on or before it reading in the warn hue. */
   today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
