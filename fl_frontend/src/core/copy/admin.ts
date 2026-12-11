@@ -111,7 +111,7 @@ export const ADMIN_COPY = catalogue({
   /** Why a referee's or a venue's „Stilllegen“ is locked: a match still to come names the record, which its page lists. */
   spieleToComeLocked: "Noch in kommenden Spielen",
   /** A new school's replacement while its code is empty. */
-  shorthandLocked: "Erst mit Kürzel",
+  shorthandLocked: `Erst mit ${COPY.team.shorthand}`,
 
   kind: "Art",
   dates: {
@@ -239,7 +239,7 @@ export const ADMIN_COPY = catalogue({
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
     /** Under a match's date: the matchday's span, the bound its save refuses a day outside of. */
-    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Spieltag ${formatPeriod(start, end)}`,
+    inSpieltag: (start: CalendarDay, end: CalendarDay) => `${COPY.spielplan.fact.spieltag} ${formatPeriod(start, end)}`,
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
