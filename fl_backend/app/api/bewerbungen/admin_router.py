@@ -239,12 +239,6 @@ async def get_bewerbung(
     )
 
 
-def _decision(*, today: str, reason: str | None) -> dict[str, Any]:
-    """The stored decision block."""
-
-    return {"made_at": today, "reason": reason}
-
-
 # One application a call, so a refusal lands on its own card: one request over a season's applications would outrun the
 # request deadline.
 @router.post(
@@ -346,7 +340,7 @@ async def decline_bewerbung(
         await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter={"_id": bewerbung_id},
-            update={"$set": {"status": "declined", "decision": _decision(today=today, reason=decline_data.reason)}},
+            update={"$set": {"status": "declined", "decision": {"made_at": today, "reason": decline_data.reason}}},
             session=session,
             expected_version=decline_data.version,
             return_document=ReturnDocument.BEFORE,
