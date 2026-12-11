@@ -111,7 +111,7 @@ export function searchParams(typed: string | null | undefined): Pick<FLActionLog
     const last = part.trim().split(/\s+/u).at(-1) ?? "";
     const number = Number(last);
     if (saison_id === null && last !== "" && folded(part) === folded(COPY.shared.saisonName(last))) saison_id = last;
-    else if (spiel_nr === null && Number.isSafeInteger(number) && number > 0 && folded(part) === folded(ADMIN_COPY.spiel.number(number)))
+    else if (spiel_nr === null && Number.isSafeInteger(number) && number > 0 && folded(part) === folded(COPY.spielplan.number(number)))
       spiel_nr = number;
     else if (part.trim() !== "") free.push(part.trim());
   }

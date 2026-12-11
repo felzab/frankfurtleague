@@ -45,7 +45,7 @@ describe("a row", () => {
     const saison = COPY.shared.saisonName("2627");
     expect(rowOf(entry({ action: "saison.activated", saison_id: "2627" })).name).toBe(labelled(WORDS.action["saison.activated"], saison));
     expect(rowOf(entry({ action: "spiel.ergebnis_changed", saison_id: "2627", spiel_nr: 12 })).name).toBe(
-      labelled(WORDS.action["spiel.ergebnis_changed"], labelled(saison, ADMIN_COPY.spiel.number(12))),
+      labelled(WORDS.action["spiel.ergebnis_changed"], labelled(saison, COPY.spielplan.number(12))),
     );
   });
 

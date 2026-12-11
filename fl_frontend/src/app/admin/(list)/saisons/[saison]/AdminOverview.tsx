@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
@@ -24,7 +23,6 @@ import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
 const WORDS = SERVER_COPY.overview;
-const SPIEL = ADMIN_COPY.spiel;
 
 /** A club of the fixture by its id, `null` where the fixture no longer fields it. */
 function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
@@ -154,7 +152,7 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
-    name: adminSpielName(row.spiel, SPIEL.number),
+    name: adminSpielName(row.spiel),
     ...(chip === undefined ? {} : { chip }),
     line,
     ...(acts === undefined ? {} : { acts }),

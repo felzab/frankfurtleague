@@ -100,14 +100,9 @@ const sideName = (name: string | null): Words => (name === null ? COPY.spielplan
 /** A match by its two sides, as every page about one match is titled, its tab and a row leading to it alike. */
 export const spielName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
 
-/**
- * A match as the administration names it: by its two clubs, else by its number while a side is open, in the words the
- * administration's catalogue hands in, since a module a visitor's page reads may not import it.
- */
-export const adminSpielName = (
-  { team1, team2, spiel_nr }: Pick<FLSpielJoined, "team1" | "team2" | "spiel_nr">,
-  numbered: (nr: number) => Copy,
-): Copy => (team1 === null || team2 === null ? numbered(spiel_nr) : spielName(team1.name, team2.name));
+/** A match as the administration names it: by its two clubs, else by its number while a side is open. */
+export const adminSpielName = ({ team1, team2, spiel_nr }: Pick<FLSpielJoined, "team1" | "team2" | "spiel_nr">): Copy =>
+  team1 === null || team2 === null ? COPY.spielplan.number(spiel_nr) : spielName(team1.name, team2.name);
 
 /** The strip's title of a page about one match, named as `spielName` names it. */
 export const spielTitle = (team1: string | null, team2: string | null): PageTitle => ({
@@ -261,7 +256,7 @@ export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSp
     ...(team === null ? {} : { standing: standingOf(spiel, team, standing, round) }),
   });
   return {
-    eyebrow: COPY.shared.line([round, SERVER_COPY.saison.spielNrName(spiel.spiel_nr)]),
+    eyebrow: COPY.shared.line([round, COPY.spielplan.number(spiel.spiel_nr)]),
     team1: side(team1, spiel.team1, standings.team1),
     team2: side(team2, spiel.team2, standings.team2),
     ...ergebnisOf(spiel),

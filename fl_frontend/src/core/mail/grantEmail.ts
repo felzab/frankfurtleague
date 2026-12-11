@@ -34,8 +34,7 @@ function concernedLeadOf({ change, stage, new_address }: FLGrantData): Copy {
       return stage === "withdrawn" ? own.withdrawn.handover : own.handover;
     case "address":
       if (stage === "completed") return own.completed.address(next);
-      if (stage !== "withdrawn") return own.address(next);
-      return new_address === null ? own.withdrawn.addressKept : own.withdrawn.address(new_address);
+      return stage === "withdrawn" ? own.withdrawn.address : own.address(next);
   }
 }
 

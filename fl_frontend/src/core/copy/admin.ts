@@ -27,7 +27,7 @@ import {
   textOf,
   waitWords,
 } from "../copy";
-import { formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatDate, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -53,6 +53,7 @@ const WHATSAPP = "WhatsApp";
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 const PERIOD = "Zeitraum";
+const NOMINEE_FROM = "Nachnominierung ab";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
@@ -76,8 +77,6 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
-    /** Why „Stilllegen“ is locked: a match still to come is set at the venue, which the page lists. */
-    retireLocked: "Noch für Spiele belegt",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */
@@ -109,8 +108,10 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
+  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still to come names the record, which its page lists. */
+  spieleToComeLocked: "Noch in kommenden Spielen",
   /** A new school's replacement while its code is empty. */
-  shorthandLocked: "Erst mit Kürzel",
+  shorthandLocked: `Erst mit ${COPY.team.shorthand}`,
 
   kind: "Art",
   dates: {
@@ -139,8 +140,6 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    /** Why „Stilllegen“ is locked: a match still to come books the person, which the page lists. */
-    retireLocked: "Noch für Spiele eingeteilt",
   },
 
   saison: {
@@ -205,8 +204,8 @@ export const ADMIN_COPY = catalogue({
     swapInto: (gruppe: string) => `${AFTER} in ${GRUPPE(gruppe)}`,
     /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
     elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
-    /** The registration end's warn-hue consequence while it is today or past. */
-    registrierungEndsToday: "Danach gilt jede Registrierung als Nachnominierung.",
+    /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
+    registrierungEndsToday: (from: CalendarDay) => `${NOMINEE_FROM} ${formatDate(from)}`,
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
@@ -227,7 +226,8 @@ export const ADMIN_COPY = catalogue({
   },
 
   spiel: {
-    number: (nr: number) => spieleNamed([nr]),
+    /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
+    spielNr: "Spielnummer",
     ansetzung: "Ansetzung",
     nichtantretenTeam1: "Nichtantreten Team 1",
     nichtantretenTeam2: "Nichtantreten Team 2",
@@ -239,7 +239,7 @@ export const ADMIN_COPY = catalogue({
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
     /** Under a match's date: the matchday's span, the bound its save refuses a day outside of. */
-    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Spieltag ${formatPeriod(start, end)}`,
+    inSpieltag: (start: CalendarDay, end: CalendarDay) => `${COPY.spielplan.fact.spieltag} ${formatPeriod(start, end)}`,
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
@@ -301,7 +301,7 @@ export const ADMIN_COPY = catalogue({
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
-    nomineeFrom: "Nachnominierung ab",
+    nomineeFrom: NOMINEE_FROM,
     linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>

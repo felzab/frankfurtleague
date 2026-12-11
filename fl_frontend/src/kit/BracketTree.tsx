@@ -12,7 +12,7 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { ComponentProps, ReactNode } from "react";
 
-export type BracketSpiel = ComponentProps<typeof BracketCard> & { id: string };
+export type BracketSpiel = Omit<ComponentProps<typeof BracketCard>, "eighth"> & { id: string };
 
 /** One round, its matches in the bracket's order, so a match stands under the two that feed it. */
 export type BracketRound = { id: string; label: Copy; spiele: ReadonlyArray<BracketSpiel> };
@@ -27,7 +27,7 @@ const tree = tv({
   slots: {
     // The least column is the narrow card's width, so eight first-round cards scroll in a box under 40 rem and fit a
     // wide one; positioned, so the cards' screen-reader text stays inside the scroller rather than widening the page.
-    root: "relative isolate overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-gap:3rem]",
+    root: "relative overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-gap:3rem]",
     round: "",
     // The round's name on a line of its own over its cards, centred, where no line feeding a round of two or more
     // cards runs, and in the path of the one line into a lone card, which ends on it.
@@ -62,8 +62,7 @@ const tree = tv({
       "1": { row: "grid-cols-1", round: "min-w-(--bracket-column)" },
       "2": { row: "grid-cols-2", round: "min-w-[calc(2*var(--bracket-column))]" },
       "4": { row: "grid-cols-4", round: "min-w-[calc(4*var(--bracket-column))]" },
-      // Scrolling under 40 rem, so each name holds the box's left edge on the page's ground over the lines it crosses,
-      // the root isolated so that this order never lifts a name over the page's bars.
+      // Scrolling under 40 rem, so each name holds the box's left edge on the page's ground over the lines it crosses.
       "8": {
         row: "grid-cols-8",
         round: "min-w-[calc(8*var(--bracket-column))]",
@@ -107,7 +106,10 @@ function Row({ label, spiele, width, fed }: { label: Copy; spiele: ReadonlyArray
             key={id}
             className={cell()}>
             <div className={card()}>
-              <BracketCard {...spiel} />
+              <BracketCard
+                {...spiel}
+                eighth={width === 8}
+              />
             </div>
           </li>
         ))}

@@ -1,7 +1,6 @@
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
-import { SERVER_COPY } from "@/core/serverCopy";
 
 import { cardSurface } from "./cardStyles";
 import { Chip } from "./Chip";
@@ -34,6 +33,8 @@ const card = tv({
     // On every card, the narrow one's too: the match's number, by which a later round's plaque names it, and „n. E.“
     // last, over the figures it qualifies, as on a match row's card.
     head: "flex h-4 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted",
+    number: "",
+    figure: "",
     // The narrow card has no room for the line, which a screen reader still hears there: the date and what befell the
     // match.
     when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted @max-2xl:sr-only",
@@ -41,6 +42,15 @@ const card = tv({
     whenLine: "flex h-5 items-center justify-between gap-2",
     date: "min-w-0 truncate",
   },
+  variants: {
+    // „Spiel 62“ would not fit beside „n. E.“ on the narrow card, nor on an eight-wide tree's card under a 64-rem box,
+    // whose column is an eighth of it: each shows the figure alone.
+    eighth: {
+      false: { number: "@max-2xl:hidden", figure: "@2xl:hidden" },
+      true: { number: "@max-5xl:hidden", figure: "@5xl:hidden" },
+    },
+  },
+  defaultVariants: { eighth: false },
 });
 
 type LineProps = { side: SpielSide; score: Figures; part: "team1" | "team2" } & Pick<SpielRowProps, "muted" | "absent">;
@@ -90,9 +100,12 @@ export function BracketCard({
   muted,
   absent,
   anchor,
+  eighth = false,
 }: {
   /** The card's fragment, so a link elsewhere, such as a club's line in a match head, opens the tree at it. */
   anchor?: string;
+  /** The card stands in a tree eight matches wide, its column an eighth of the box. */
+  eighth?: boolean;
   href?: Route;
   spielNr: number;
   when: Copy;
@@ -101,14 +114,13 @@ export function BracketCard({
 } & Pick<SpielRowProps, "result" | "chip" | "muted" | "absent">) {
   const score = figures(result);
   const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
-  const style = card();
+  const style = card({ eighth });
   const sonderereignisMarks = { muted, absent };
   const body = (
     <span className={style.body()}>
       <span className={style.head()}>
-        {/* „Spiel 62“ would not fit beside „n. E.“ on the narrow card, which shows the figure alone. */}
-        <span className="@max-2xl:hidden">{SERVER_COPY.saison.spielNrName(spielNr)}</span>
-        <span className="@2xl:hidden">{formatNumber(spielNr)}</span>
+        <span className={style.number()}>{COPY.spielplan.number(spielNr)}</span>
+        <span className={style.figure()}>{formatNumber(spielNr)}</span>
         {elfmeterschiessen}
       </span>
       <Line

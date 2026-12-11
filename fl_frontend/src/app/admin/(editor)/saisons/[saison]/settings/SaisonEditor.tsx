@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayBefore } from "@/core/dayArithmetic";
+import { dayAfter, dayBefore } from "@/core/dayArithmetic";
 import { formatDate, formatNumber } from "@/core/format";
 import { FLSpielerStufe } from "@/core/generated/client/types";
 import { TRIKOT_FARBEN } from "@/core/trikotFarben";
@@ -539,7 +539,9 @@ export function SaisonEditor({
             {...(draft.start_date === null ? {} : { maxValue: dayBefore(draft.start_date) })}
             // Days compare as their ISO text, so an end on or before today reads in the warn hue.
             consequence={
-              draft["registrierung.end"] !== null && draft["registrierung.end"] <= facts.today ? WORDS.registrierungEndsToday : undefined
+              draft["registrierung.end"] !== null && draft["registrierung.end"] <= facts.today
+                ? WORDS.registrierungEndsToday(dayAfter(draft["registrierung.end"]))
+                : undefined
             }
           />
           <Checkbox

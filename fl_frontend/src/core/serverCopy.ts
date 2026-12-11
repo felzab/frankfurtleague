@@ -403,10 +403,11 @@ export const SERVER_COPY = catalogue({
       /** The referee's Einteilung, which they answer on their own Übersicht, signed in. */
       bookedSubject: (day: CalendarDay) => `${MAIL_NAME.booked}: Spiel am ${formatDateLong(day)}`,
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
-      /** The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“. */
-      sayYesOrNo: "Sag zu oder lehne ab.",
-      /** A referee's answer has no deadline day: the backend takes it until kick-off. */
-      untilKickOff: "Das geht bis zum Anpfiff.",
+      /**
+       * The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“; no deadline day, since the
+       * backend takes an answer until the match starts.
+       */
+      sayYesOrNo: "Sag bis zum Spielbeginn zu oder lehne ab.",
       /** A referee taken off a fixture, around the moment they were booked for. */
       unbookedSubject: (day: CalendarDay) => `${MAIL_NAME.unbooked}: Spiel am ${formatDateLong(day)}`,
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
@@ -594,12 +595,11 @@ export const SERVER_COPY = catalogue({
           granted: "Du bekommst Zugang zur Verwaltung.",
           handover: `Die ${ownerTier} der Verwaltung geht an dich.`,
           address: (next: string) => `Deine Adresse wechselt zu ${next}.`,
-          revoked: "Du hast keinen Zugang zur Verwaltung mehr.",
+          revoked: COPY.shared.failure.accessGone,
           withdrawn: {
             granted: "Du bekommst keinen Zugang zur Verwaltung.",
             handover: `Die ${ownerTier} geht nicht an dich.`,
-            address: (next: string) => `Deine Adresse wechselt nicht zu ${next}.`,
-            addressKept: "Deine Adresse bleibt unverändert.",
+            address: COPY.shared.addressChange.previousStays,
           },
           completed: {
             handover: "Du leitest jetzt die Verwaltung.",
@@ -764,7 +764,7 @@ export const SERVER_COPY = catalogue({
       kontakt_confirmation: { name: "Eintrag im Team" },
       invitation: { name: ADMIN_COPY.team.registrierungLink, cases: { replaced: COPY.team.linkVoidConsequence } },
       austritt_notice: { name: MAIL_NAME.departed },
-      austritt_departed: { name: "Austritt des eigenen Teams", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
+      austritt_departed: { name: "Eigenes Team ausgeschieden", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       kader_admitted: {
@@ -1047,8 +1047,6 @@ export const SERVER_COPY = catalogue({
     standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
     /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
     byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
-    /** A match by its `spiel_nr`, as a bracket side names it. */
-    spielNrName: (nr: number) => spieleNamed([nr]),
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {

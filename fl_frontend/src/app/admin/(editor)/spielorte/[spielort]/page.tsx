@@ -36,7 +36,7 @@ function spielRow(spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } {
   return {
     id: spiel.id,
     href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
-    name: adminSpielName(spiel, ADMIN_COPY.spiel.number),
+    name: adminSpielName(spiel),
     line: whenOf(spiel),
   };
 }
@@ -52,7 +52,7 @@ export default async function SpielortEditorPage({ params }: Props) {
       rules={boxRulesOf(saveSpielort)}
       retired={spielort.inactive_since !== null}
       // The retirement's own refusal, its matches listed above it.
-      {...(found.spiele.length === 0 ? {} : { locked: ADMIN_COPY.spielort.retireLocked })}
+      {...(found.spiele.length === 0 ? {} : { locked: ADMIN_COPY.spieleToComeLocked })}
       spiele={found.spiele.map(spielRow)}
     />
   );
