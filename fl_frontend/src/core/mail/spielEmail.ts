@@ -2,7 +2,7 @@ import "server-only";
 
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
+import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatNumber, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -295,7 +295,7 @@ const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
 
 /** The match's number and its moment, the rows naming a match a result mail is about. */
 const resultFacts = (spielNr: number, spiel: FLSpielMailEntry): Fact[] => [
-  { label: FACT.nummer, value: String(spielNr) },
+  { label: FACT.nummer, value: formatNumber(spielNr) },
   { label: FACT.date, value: SERVER_COPY.mail.austrittNotice.when(dayOf(spiel.date), timeOf(spiel.time)) },
 ];
 
