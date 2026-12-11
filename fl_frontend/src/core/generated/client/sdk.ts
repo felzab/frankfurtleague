@@ -3482,8 +3482,8 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  *
  * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
  * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
- * seats, those pupils and each party still on a fixture that a lifted call-off told it is on are told what the change
- * of club means for them.
+ * seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
+ * for them.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

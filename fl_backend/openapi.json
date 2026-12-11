@@ -24561,7 +24561,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed\nseats, those pupils and each party still on a fixture that a lifted call-off told it is on are told what the change\nof club means for them.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed\nseats, those pupils and each party a lifted call-off told its match is on are told what the change of club means\nfor them.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

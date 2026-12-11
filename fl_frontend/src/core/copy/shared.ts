@@ -387,8 +387,6 @@ export const COPY = catalogue({
     saisonName,
     /** Joined by a no-break space, so a line binding a label to it („Gültig bis Saison 2027“) never ends on „Saison“. */
     saisonNameBound,
-    /** A finished season, which admits no seat and takes no write. */
-    pastSaison: "Diese Saison ist abgeschlossen",
 
     /** The bot check's one failure a person can act on; one that did not load or reach Cloudflare is `failure.unexpected`. */
     botCheck: "Die Prüfung, dass du ein Mensch bist, fehlt.",
