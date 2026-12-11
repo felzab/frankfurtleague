@@ -73,12 +73,25 @@ describe("the season editor's save", () => {
     ]);
   });
 
-  /* A blank sent as 0, or kept as stored, would go on sending the season's level group matches to a shoot-out. */
-  it("sends the shoot-out's points as typed, and a cleared box as none", async () => {
+  /* Points kept for a season switched to draws would go on sending its level group matches to a shoot-out. */
+  it("sends the shoot-out's points as typed, and none once draws are allowed, whatever the hidden box holds", async () => {
     await saveSaison({ id: "2027", version: 3, changes: { "rules.elfmeterschiessen_win_points": "3" } });
-    await saveSaison({ id: "2027", version: 3, changes: { "rules.elfmeterschiessen_win_points": "" } });
+    await saveSaison({ id: "2027", version: 3, changes: { unentschiedenAllowed: true, "rules.elfmeterschiessen_win_points": "3" } });
 
     expect(state.sent).toMatchObject([{ rules: { elfmeterschiessen_win_points: 3 } }, { rules: { elfmeterschiessen_win_points: null } }]);
+  });
+
+  /* An empty box saved as none would turn a season without draws back to one with draws, in silence. */
+  it.each([
+    ["cleared on a season without draws", STORED.rules, { "rules.elfmeterschiessen_win_points": "" }],
+    ["left empty on a season switched from draws", { ...STORED.rules, elfmeterschiessen_win_points: null }, { unentschiedenAllowed: false }],
+  ])("refuses the shoot-out's box %s, before the write", async (_case, rules, changes) => {
+    state.saison = { ...STORED, rules };
+    const answer = await saveSaison({ id: "2027", version: 3, changes });
+
+    const box = "changes.rules.elfmeterschiessen_win_points";
+    expect(answer).toStrictEqual({ ok: false, fieldErrors: { [box]: COPY.shared.field.required }, kinds: { [box]: "required" } });
+    expect(state.sent).toEqual([]);
   });
 
   /* The write replaces the window whole: a pause dropped from it would open a form the league closed, in silence. */

@@ -10,6 +10,8 @@ export type SaisonValues = {
   "rules.draw_points": string;
   "rules.loss_points": string;
   "rules.elfmeterschiessen_win_points": string;
+  /** The switch's own, since the write holds a season with draws as one without shoot-out points. */
+  unentschiedenAllowed: boolean;
   "rules.tiebreak_order": string;
   "rules.number_of_gruppen": string;
   "rules.teams_per_gruppe": string;
@@ -34,6 +36,7 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
     "rules.draw_points": String(rules.draw_points),
     "rules.loss_points": String(rules.loss_points),
     "rules.elfmeterschiessen_win_points": rules.elfmeterschiessen_win_points === null ? "" : String(rules.elfmeterschiessen_win_points),
+    unentschiedenAllowed: rules.elfmeterschiessen_win_points === null,
     "rules.tiebreak_order": rules.tiebreak_order,
     "rules.number_of_gruppen": String(rules.number_of_gruppen),
     "rules.teams_per_gruppe": String(rules.teams_per_gruppe),
@@ -52,14 +55,23 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
   };
 }
 
-type WindowDays = Readonly<Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end">>;
+type Judged = Readonly<
+  Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end" | "unentschiedenAllowed" | "rules.elfmeterschiessen_win_points">
+>;
 
-const isEmpty = (day: unknown) => day === null || day === "";
+const isEmpty = (value: unknown) => value === null || value === "";
 
-/** A window with neither day is none; the editor's draft holds the values the save judges, so the browser asks the same. */
-export function requiredOf(days: WindowDays): readonly (keyof WindowDays)[] {
-  const start = days["bewerbung.start"];
-  const end = days["bewerbung.end"];
-  if (isEmpty(start) === isEmpty(end)) return [];
-  return isEmpty(start) ? ["bewerbung.start"] : ["bewerbung.end"];
+/**
+ * A window with neither day is none, and a season without draws needs its shoot-out's points; the editor's draft holds
+ * the values the save judges, so the browser asks the same.
+ */
+export function requiredOf(values: Judged): readonly (keyof Judged)[] {
+  const start = values["bewerbung.start"];
+  const end = values["bewerbung.end"];
+  const window = isEmpty(start) === isEmpty(end) ? [] : isEmpty(start) ? (["bewerbung.start"] as const) : (["bewerbung.end"] as const);
+  const elfmeterschiessen =
+    values.unentschiedenAllowed === false && isEmpty(values["rules.elfmeterschiessen_win_points"])
+      ? (["rules.elfmeterschiessen_win_points"] as const)
+      : [];
+  return [...window, ...elfmeterschiessen];
 }
