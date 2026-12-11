@@ -109,7 +109,7 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
-  /** A new school's replacement while its code is empty or not of the code's shape, which the box's description states. */
+  /** A new school's replacement while its code is empty. */
   shorthandLocked: "Erst mit Kürzel",
 
   kind: "Art",
