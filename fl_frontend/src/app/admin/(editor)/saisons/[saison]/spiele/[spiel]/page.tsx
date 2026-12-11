@@ -118,7 +118,7 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
 function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Spielbericht {
   const shown = { head: SPIELBERICHT_HEAD, plural: SERVER_COPY.saison.spiel.toreAndCards };
   if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null };
-  if (bericht.state === "sides_changed") {
+  if (bericht.sides_changed.length > 0) {
     return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed };
   }
   return {
@@ -235,7 +235,7 @@ function answerRow(
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
 function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
   if (row === undefined) return undefined;
-  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, row.vorschlag_open);
+  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { ...row.vorschlag_open, reason: row.answer?.reason ?? null });
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 

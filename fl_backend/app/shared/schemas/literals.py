@@ -8,7 +8,6 @@ type FLSaisonStatus = Literal["past", "active", "future"]
 
 type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "halbfinale", "finale"]
 
-# One set for the season's rules and the Tabelle serving them, so an order the rules gain is one the Tabelle serves.
 type FLTiebreakOrder = Literal["tordifferenz", "direkter_vergleich"]
 
 # Spelled rather than derived: a `Literal`'s members must be literal expressions for a type checker to read

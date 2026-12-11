@@ -36,10 +36,7 @@ type FLCardColour = Literal["gelb", "gelb_rot", "rot"]
 # out has no report.
 type FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]
 
-# Derived on every read from the report and the fixture, and stored nowhere. `cancelled` is a report on a fixture called
-# off or struck out since it was sent: the match took no place, so nothing awaits the administrator. `awarded` is one on
-# a match the league declared lost for a side: its result is the season's forfeit, so the report's counts for nothing.
-# `set_aside` is one whose proposal an administrator's save turned down for another result, so it awaits nothing.
+# Derived on every read from the report and the fixture, and stored nowhere.
 type FLSpielberichtState = Literal["proposed", "adopted", "differing", "set_aside", "cancelled", "awarded", "sides_changed"]
 
 

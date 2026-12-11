@@ -28,7 +28,7 @@ def order_spieltage[Spieltag: FLSpieltag](spieltage: list[Spieltag]) -> list[Spi
 
 def _byes_of(
     spieltag_raw: Mapping[str, Any], spiele_raw: Sequence[Mapping[str, Any]], gruppen: Mapping[str, Mapping[Any, Mapping[str, Any]]]
-) -> list[dict[str, Any]]:
+) -> list[str]:
     """Each club of a group still in it and on none of a group matchday's joined fixtures, by group, then name; none on a knockout matchday."""
 
     if spieltag_raw["saison_phase"] != "gruppenphase":
@@ -39,7 +39,7 @@ def _byes_of(
     first = min((spiel_raw["date"] for spiel_raw in spiele_raw if spiel_raw.get("date") is not None), default=None)
 
     return [
-        {"team_id": team_id, "name": side["name"], "gruppe": gruppe}
+        side["name"]
         for gruppe in sorted(gruppen)
         for team_id, side in sorted(gruppen[gruppe].items(), key=lambda club: club[1]["name"])
         if team_id not in fielded and ((austritt := side["austritt"]) is None or (first is not None and first < austritt["date"]))

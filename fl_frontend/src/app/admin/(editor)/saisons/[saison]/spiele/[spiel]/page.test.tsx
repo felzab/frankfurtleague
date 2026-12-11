@@ -133,8 +133,10 @@ describe("the match editor's report", () => {
     { spieler_id: LINA, first_name: "Lina", last_name: "Lang" },
     { spieler_id: MIA, first_name: "Mia", last_name: "Mit" },
   ];
-  const bericht = (state: FLSpielEditorBericht["state"]): FLSpielEditorBericht => ({
+  type Moved = FLSpielEditorBericht["sides_changed"];
+  const bericht = (state: FLSpielEditorBericht["state"], moved: Moved): FLSpielEditorBericht => ({
     state,
+    sides_changed: moved,
     version: 2,
     ergebnis_vorschlag: { team1_tore: 1, team2_tore: 0, elfmeterschiessen: null, sonderereignis: null },
     scorers: [{ side: "team1", spieler_id: LINA, minute: "23", eigentor: false }],
@@ -145,7 +147,8 @@ describe("the match editor's report", () => {
     remarks: "Rot nach Tätlichkeit.",
     named,
   });
-  const reportOver = async (state: FLSpielEditorBericht["state"]) => (await editorOver({ ...VIEW, spielbericht: bericht(state) })).props;
+  const reportOver = async (state: FLSpielEditorBericht["state"], moved: Moved = state === "sides_changed" ? ["team2"] : []) =>
+    (await editorOver({ ...VIEW, spielbericht: bericht(state, moved) })).props;
 
   // The harm: an administrator answering a school about a red card finds neither the card, nor whom it was shown to,
   // nor what the referee wrote.
@@ -171,6 +174,18 @@ describe("the match editor's report", () => {
       null,
       SERVER_COPY.overview.spielbericht.sides_changed,
       null,
+    ]);
+  });
+
+  // The harm: once the league declares such a match lost, or calls it off, its state names that decision, and the old
+  // club's pupils come back under the new sides' plaques.
+  it.each(["awarded", "cancelled"] as const)("draws none of the entries of a report naming other clubs whose state reads %s", async (state) => {
+    const { spielbericht } = await reportOver(state, ["team2"]);
+
+    expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged]).toStrictEqual([
+      [],
+      null,
+      SERVER_COPY.overview.spielbericht.sides_changed,
     ]);
   });
 
@@ -358,10 +373,7 @@ describe("the match editor's answers", () => {
     row("declined", {
       id: "64b000000000000000000011",
       answer: { ...agreement, kind: "declined", vorschlag },
-      vorschlag_open: {
-        vorschlag,
-        reason: null,
-      },
+      vorschlag_open: { vorschlag },
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
   ];

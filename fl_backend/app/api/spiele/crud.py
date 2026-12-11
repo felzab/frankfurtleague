@@ -13,7 +13,7 @@ from app.api.aufstellungen.crud import drop_nameless_entries
 from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
-from app.api.spielberichte.crud import stamp_the_adoption
+from app.api.spielberichte.crud import stamp_the_decision
 from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
@@ -648,7 +648,7 @@ async def _judge_spiel_save(
     refuse(find_wiring_refusal(spiel_id, payload, saison, number_of_gruppen=rules.number_of_gruppen))
 
     # Through the session, as every read here is, a club's exit conflicting with this save by anchoring the season's
-    # fixtures, since neither a save nor an adoption writes a club's season row.
+    # fixtures, since a save writes a club's season row only as the anchor of the mails it owes.
     membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
     refuse(find_team_not_in_saison_refusal(spiel_id, payload, saison, membership))
 
@@ -770,7 +770,7 @@ async def _save_moving_nothing(
     refuse(find_voided_ergebnisse_refusal(confirmed=payload.voided_ergebnisse, voided=[]))
 
     if adopts_bericht is not None:
-        stamped = await stamp_the_adoption(
+        stamped = await stamp_the_decision(
             spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,
@@ -819,11 +819,10 @@ async def _owe_the_result_notices(
         session=session,
     )
     named = {row["team_id"]: row for row in junctions}
-    # Keyed by the `version` the save was made on, so a retried transaction owes nothing twice and every later save afresh.
-    write = str(stored.version)
     mails = [
-        *award_notices_of(stored=stored, patched=judged.patched, junctions=named, write=write),
-        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named, write=write),
+        # Keyed by the `version` the save was made on, so a retried transaction owes nothing twice and every later save afresh.
+        *award_notices_of(stored=stored, patched=judged.patched, junctions=named, version=stored.version),
+        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named),
     ]
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
@@ -960,7 +959,7 @@ async def save_spiel_in_session(
     # Here and with the session, never after the commit or off it: a save refused or rolled back stamps nothing, and a
     # miss refuses nothing where the fixture moved.
     if adopts_bericht is not None:
-        await stamp_the_adoption(
+        await stamp_the_decision(
             spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,

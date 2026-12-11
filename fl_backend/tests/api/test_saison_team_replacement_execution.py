@@ -396,6 +396,25 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
         expected = FLAustrittDepartedData(kind="austritt_departed", team=PLAYED_AS[WITHDRAWN][0], saison_id=SAISON_ID, austritt=None)
         assert [mail.data for mail in told] == [expected] * len(told)
 
+    async def test_a_club_brought_back_and_replaced_again_is_told_again(self, mongo_replica_set_url: str):
+        """Its place handed back to it by a second replacement, whose seats it then filled again, before a third hands it over once more."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            await call_replace(database)
+            await replace_the_team(database, team_id=INCOMING, saison_id=SAISON_ID, incoming_team_id=WITHDRAWN, today=REPLACED_ON)
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"saison_id": SAISON_ID, "team_id": WITHDRAWN}, {"$set": {"kontakte": copy.deepcopy(OUTGOING_KONTAKTE)}}
+            )
+            await call_replace(database)
+
+            told = [
+                mail.to
+                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                if isinstance(mail.data, FLAustrittDepartedData)
+            ]
+
+        assert told == [OUTGOING_KONTAKTPERSON["email"]] * 2
+
 
 NEW_SCHOOL_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607260010")
 NEW_SCHOOL_NAME, NEW_SCHOOL_SHORTHAND = "Newcomer", "NWX"

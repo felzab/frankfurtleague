@@ -226,7 +226,7 @@ async def strip_the_saisons_spielberichte(
     return stripped.modified_count
 
 
-async def stamp_the_adoption(
+async def stamp_the_decision(
     *,
     spielberichte_collection: AsyncCollection,
     spiel_id: CustomObjectId,
@@ -273,7 +273,7 @@ async def set_aside_a_differing_bericht(
     if bericht_state_of(FLSpielberichtBericht.model_validate(document["bericht"]), spiel_raw) != "differing":
         return
 
-    await stamp_the_adoption(
+    await stamp_the_decision(
         spielberichte_collection=spielberichte_collection,
         spiel_id=spiel_id,
         version=version,

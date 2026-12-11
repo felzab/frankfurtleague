@@ -2333,17 +2333,6 @@ export interface FLKaderResponse {
 }
 
 /**
- * A club sitting a group matchday out, by its name and group in the season.
- */
-export interface FLSpielplanBye {
-  gruppe: FLGruppenNames;
-  /** @minLength 1 */
-  name: string;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  team_id: string;
-}
-
-/**
  * The penalty shoot-out that settled a level fixture: the side with more goals in it won.
  */
 export interface FLSpielElfmeterschiessen {
@@ -2468,7 +2457,7 @@ export interface FLSpielJoined {
  * One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes.
  */
 export interface FLSpielplanSpieltag {
-  byes: FLSpielplanBye[];
+  byes: string[];
   end: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
@@ -4738,6 +4727,7 @@ export interface FLSpielEditorBericht {
   named: FLSpielEditorSpieler[];
   remarks: string | null;
   scorers: FLSpielberichtScorer[];
+  sides_changed: FLSpielSide[];
   state: FLSpielberichtState;
   version: number;
 }
@@ -5058,10 +5048,9 @@ export const FLSpielbestaetigungState = {
 } as const;
 
 /**
- * A club's decline proposing another date and hour, neither adopted nor discarded, with the reason it gave.
+ * A club's decline proposing another date and hour, neither adopted nor discarded.
  */
 export interface FLSpielbestaetigungEditorVorschlag {
-  reason: string | null;
   vorschlag: FLSpielbestaetigungAppointment;
 }
 
@@ -5184,7 +5173,7 @@ export interface FLSpieleAdminSingleResponse {
  * One matchday as the administrator's Spiele list shows it, its matches in the admin shape.
  */
 export interface FLSpielplanSpieltagAdmin {
-  byes: FLSpielplanBye[];
+  byes: string[];
   end: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
@@ -6080,7 +6069,7 @@ export type SpieleGetSpieleSpielplanParams = {
 export type SpielePatchSpielParams = {
   /** The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted */
   adopts_bericht?: number | null;
-  /** The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs */
+  /** The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open */
   shows_bericht?: number | null;
   /** Report what this payload would move and destroy, and write nothing */
   dry_run?: boolean;

@@ -486,7 +486,7 @@ class TestASpielSaveRefusedAtItsCommit:
             pytest.param(None, spiel_saves.SEEDED_VERSION, id="set aside"),
         ],
     )
-    async def test_takes_the_adoption_stamp_back_with_the_spiel(
+    async def test_takes_the_decision_stamp_back_with_the_spiel(
         self, mongo_replica_set_url: str, adopts_bericht: int | None, shows_bericht: int | None
     ):
         """Catches a stamp written off the save's session: every rule passes, so only the commit can refuse this save."""
