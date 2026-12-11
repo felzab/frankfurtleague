@@ -150,7 +150,9 @@ const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string, trikotFarbe: 
 
 /** Why a new school's code cannot be sent yet, since the section holds no form to show a refusal on its box. */
 function codeLock(code: string, rule: BoxRule): Copy | undefined {
-  return code.trim() === "" || judgeOf("text", true, rule)(code) !== null ? ADMIN_COPY.shorthandLocked : undefined;
+  if (code.trim() === "") return ADMIN_COPY.shorthandLocked;
+  const fault = judgeOf("text", true, rule)(code);
+  return fault === null ? undefined : COPY.shared.line([COPY.team.shorthand, fault]);
 }
 
 function Replacement({
@@ -213,7 +215,10 @@ function Replacement({
         plural={COPY.page.teams}
         isLocked={begun}
         value={out}
-        onChange={setOut}
+        onChange={(id) => {
+          setOut(id);
+          setPicked(undefined);
+        }}
       />
       <ComboBox
         label={WORDS.incoming}

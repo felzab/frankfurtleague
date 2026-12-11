@@ -129,7 +129,7 @@ async function readSpiele(of: Promise<string | null>) {
   );
 }
 
-/** Where to turn on a match's day, shown only for a season not yet finished, as on its Spielbericht pages. */
+/** Where to turn on a match's day, shown only for a season not yet finished, which alone has match days to come. */
 async function troubleWhileOpen(of: Promise<string | null>) {
   const saison = await of;
   return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();

@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
+import { saisonChipOf } from "@/features/saisons/saisonChipOf";
+import { renderUnderNext } from "@/test-support/nextContexts";
+
+import { replaceTeam } from "./saisonActs";
+import { SaisonEditor } from "./SaisonEditor";
+
+import type { NextContexts } from "@/test-support/nextContexts";
+import type { SaisonTeam } from "./SaisonEditor";
+import type { SaisonValues } from "./saisonValues";
+
+// The editor's server actions, as the client calls them.
+vi.mock("./saisonActs", () => ({
+  activateSaison: vi.fn(),
+  deleteSpielplan: vi.fn(),
+  drawSpielplan: vi.fn(),
+  replaceTeam: vi.fn(),
+  sendInvitations: vi.fn(),
+  swapGruppen: vi.fn(),
+}));
+vi.mock("./saveSaison", () => ({ saveSaison: vi.fn() }));
+
+const WORDS = ADMIN_COPY.saison;
+const SAISON = "2027";
+const AT_ADDRESS: NextContexts = { pathname: `/admin/saisons/${SAISON}/settings`, params: { saison: SAISON } };
+
+const AHORN: SaisonTeam = { id: "64b000000000000000000001", name: "Ahorn", gruppe: "A", trikotFarbe: "rot" };
+const EICHE: SaisonTeam = { id: "64b000000000000000000002", name: "Eiche", gruppe: "B", trikotFarbe: "blau" };
+const BEWERBUNG = "64b000000000000000000003";
+
+const VALUES: SaisonValues = {
+  start_date: "2027-09-01",
+  end_date: "2028-06-30",
+  "rules.win_points": "3",
+  "rules.draw_points": "1",
+  "rules.loss_points": "0",
+  "rules.elfmeterschiessen_win_points": "",
+  "rules.tiebreak_order": "tordifferenz",
+  "rules.number_of_gruppen": "2",
+  "rules.teams_per_gruppe": "4",
+  "rules.qualifiers_per_gruppe": "2",
+  "rules.max_kader_size": "20",
+  "rules.allowed_stufen": [],
+  "rules.forfeit_ergebnis.sieger_tore": "3",
+  "rules.forfeit_ergebnis.verlierer_tore": "0",
+  "bewerbung.start": null,
+  "bewerbung.end": null,
+  bewerbungPaused: false,
+  "registrierung.end": null,
+  registrierungPaused: false,
+};
+
+/** A season not yet begun, two clubs in it and a known school's application wishing for green. */
+const editor = (
+  <SaisonEditor
+    saison={SAISON}
+    title={COPY.shared.saisonName(SAISON)}
+    chip={saisonChipOf({ begun: false, decided: false })}
+    record={{ id: SAISON, version: 1, values: VALUES }}
+    rules={{}}
+    facts={{ begun: false, takenPlace: false, isCurrent: true, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
+    shapes={[]}
+    teams={[AHORN, EICHE]}
+    incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
+    codeRule={{}}
+    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed: 0 }}
+    holder={`/admin/saisons/${SAISON}/settings`}
+  />
+);
+
+async function choose(label: string, name: string) {
+  const box = screen.getByRole("combobox", { name: new RegExp(label) });
+  await userEvent.clear(box);
+  await userEvent.type(box, name);
+  await userEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
+}
+
+// The harm: a colour picked because it leaves with one outgoing club stays picked once another is chosen, though a club
+// still in the season holds it, and the save is refused with the false „Die Seite ist nicht mehr aktuell.“
+describe("the replacement's colour", () => {
+  it("returns to the free wish once the outgoing club changes", async () => {
+    vi.mocked(replaceTeam).mockResolvedValue({ ok: true, value: undefined });
+    renderUnderNext(editor, AT_ADDRESS);
+
+    await choose(WORDS.outgoing, AHORN.name);
+    await choose(WORDS.incoming, "Linde");
+    // Ahorn's red leaves with it, so it is offered and picked.
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.team.trikotFarbe) }));
+    await userEvent.click(screen.getByRole("option", { name: COPY.team.trikotFarbeName.rot }));
+    await choose(WORDS.outgoing, EICHE.name);
+
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(COPY.shared.facts.team, "replace") }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.replace }));
+    await waitFor(() =>
+      expect(replaceTeam).toHaveBeenCalledWith({
+        saison_id: SAISON,
+        team_id: EICHE.id,
+        bewerbung_id: BEWERBUNG,
+        version: 2,
+        trikot_farbe: "gruen",
+      }),
+    );
+  });
+});
