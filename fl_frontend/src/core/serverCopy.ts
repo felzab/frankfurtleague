@@ -1461,7 +1461,7 @@ export const SERVER_COPY = catalogue({
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
     /** Beside the act, to a pupil the league holds already: the admission carries this answer onto their one record. */
-    replacesEarlier: "Nimmt dein Team dich auf, ersetzt deine Auswahl die von vorher in allen Saisons.",
+    replacesEarlier: "Nimmt dein Team dich auf, gilt deine Auswahl für alle Saisons, auch die früheren.",
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",
   },
