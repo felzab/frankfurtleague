@@ -439,7 +439,7 @@ class TestTheReads:
             await put(database, client, bericht())
             played = await form_read(database, client)
             await move_to_tomorrow(database)
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.elfmeterschiessen_win_points": 2}})
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.points": documents.elfmeterschiessen_points()}})
             form = await form_read(database, client)
 
         assert (played.reportable, form.reportable) == (True, False)

@@ -24,7 +24,7 @@ SAISON_ID = "2026"
 PRIOR_SAISON_ID = "2025"
 
 # Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
-RULES = FLSaisonRules.model_validate(documents.rules_document(win_points=4, draw_points=2, loss_points=1))
+RULES = FLSaisonRules.model_validate(documents.rules_document(points=documents.unentschieden_points(win=4, draw=2, loss=1)))
 
 ANNA = ObjectId("6890a1b2c3d4e5f607230001")
 BODO = ObjectId("6890a1b2c3d4e5f607230002")
@@ -177,7 +177,9 @@ class TestEachBranchOfTheCountingRule:
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
 
-ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 3})
+ELFMETERSCHIESSEN_RULES = FLSaisonRules.model_validate(
+    documents.rules_document(points=documents.elfmeterschiessen_points(win=4, elfmeterschiessen_win=3, elfmeterschiessen_loss=2, loss=1))
+)
 
 
 class TestALevelGruppeSpielFollowsItsSaison:
@@ -201,7 +203,7 @@ class TestALevelGruppeSpielFollowsItsSaison:
                 ("niederlagen_elfmeterschiessen", 2),
                 id="won by the first side",
             ),
-            pytest.param(ELFMETERSCHIESSEN_RULES, None, ("unentschieden", 2), ("unentschieden", 2), id="abandoned before its shoot-out"),
+            pytest.param(ELFMETERSCHIESSEN_RULES, None, ("unentschieden", 0), ("unentschieden", 0), id="still awaiting its shoot-out"),
         ],
     )
     def test_each_side_counts_it_once_for_its_punkte(

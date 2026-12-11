@@ -263,22 +263,24 @@ describe("the match editor's save", () => {
     expect(state.sent).toEqual([]);
   });
 
-  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses; or an
-  // abandoned match, which never reached its shoot-out, held back for one.
-  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's excepted", async () => {
+  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses, an
+  // abandoned one's included; or an abandoned match left without a result while the league decides, held back for one.
+  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's too", async () => {
     state.read = { ...STORED, saison_phase: "gruppenphase", elfmeterschiessen: null } satisfies FLSpielJoinedAdmin;
     state.elfmeterschiessenInGruppenphase = true;
 
     const required = COPY.shared.field.required;
-    expect(await saveSpiel(saving({ time: "18:00:00" }))).toStrictEqual({
-      ok: false,
-      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
-      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
-    });
+    for (const changes of [{ time: "18:00:00" }, { sonderereignis: "abgebrochen" }] as const) {
+      expect(await saveSpiel(saving(changes))).toStrictEqual({
+        ok: false,
+        fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+        kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+      });
+    }
     expect(state.sent).toEqual([]);
 
-    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen" }))).toEqual({ ok: true, value: 4 });
-    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
+    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen", hasErgebnis: false }))).toEqual({ ok: true, value: 4 });
+    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null, team1: { tore: null } }]);
 
     await saveSpiel(saving({ elfmeterschiessen1: "4", elfmeterschiessen2: "3" }));
     expect(state.sent[1]).toMatchObject({ elfmeterschiessen: { team1: 4, team2: 3 } });

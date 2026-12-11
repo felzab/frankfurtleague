@@ -392,7 +392,7 @@ function rulesOfLane<Schema extends z.ZodType>(declared: Declared<Schema>): BoxR
 
 /**
  * The box a refused path stands for: the one `paths` renames it to, else its own where `boxes` declares it, else the
- * editor's box of that name under `changes`, whose name may hold dots of its own (`rules.win_points`).
+ * editor's box of that name under `changes`, whose name may hold dots of its own (`rules.points.win_points`).
  */
 function boxFor<Schema extends z.ZodType>(declared: Declared<Schema>, path: string): string | undefined {
   const renamed: string | undefined = declared.paths?.[path];

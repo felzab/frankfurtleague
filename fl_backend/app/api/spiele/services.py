@@ -890,12 +890,9 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
     if schiedsrichter is not None and schiedsrichter.schiedsrichter_id is None and not is_played(date=payload.date, time=payload.time, now=now):
         schiedsrichter = None
 
-    plays_elfmeterschiessen = stored.saison_phase != "gruppenphase" or rules.elfmeterschiessen_win_points is not None
-    # `forfeited_by` too: a composed forfeit stands in for any shoot-out, and a season regulating 0:0 composes a level
-    # one, which would keep a submitted shoot-out and credit the club the forfeit goes against.
-    keeps_elfmeterschiessen = (
-        plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.forfeited_by is None
-    )
+    plays_elfmeterschiessen = stored.saison_phase != "gruppenphase" or rules.points.kind == "elfmeterschiessen"
+    # A forfeit's composed result is never level, since its award names a winner, so it keeps no shoot-out.
+    keeps_elfmeterschiessen = plays_elfmeterschiessen and result.ergebnis is not None and result.team1_tore == result.team2_tore
 
     return stored.model_copy(
         update={
@@ -943,13 +940,16 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
 
 
 def find_missing_elfmeterschiessen_refusal(patched: FLSpiel, rules: FLSaisonRules) -> tuple[FieldFault, ...]:
-    """A fault on each shoot-out box where a level group result lacks the shoot-out its season decides it by, or none."""
+    """A fault on each shoot-out box where a level group result lacks the shoot-out its season decides it by, or none.
 
-    if rules.elfmeterschiessen_win_points is None or patched.saison_phase != "gruppenphase" or patched.elfmeterschiessen is not None:
+    Whatever befell the match: an abandoned one left level names no winner, so the committee leaves it without a result
+    while it decides, then has it replayed, awards a score that is not level, or annuls it.
+    """
+
+    if rules.points.kind != "elfmeterschiessen" or patched.saison_phase != "gruppenphase" or patched.elfmeterschiessen is not None:
         return ()
 
-    # Any event passes: an abandoned match never reached its shoot-out, and a forfeit's result is the season's own.
-    if patched.sonderereignis is not None or patched.ergebnis is None or patched.team1 is None or patched.team2 is None:
+    if patched.ergebnis is None or patched.team1 is None or patched.team2 is None:
         return ()
 
     if patched.team1.tore != patched.team2.tore:

@@ -106,7 +106,7 @@ async function readGruppen(params: Props["params"]) {
   const saison = await resolveListedSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) return <EmptyBox {...EMPTY} />;
-  const elfmeterschiessenInGruppenphase = tabelle.elfmeterschiessen_win_points !== null;
+  const elfmeterschiessenInGruppenphase = tabelle.points.kind === "elfmeterschiessen";
   const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
   if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
   return (

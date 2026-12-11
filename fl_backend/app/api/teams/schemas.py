@@ -238,6 +238,42 @@ class FLTeamStatistik(BaseReadModel):
     count_cancelled_spiele: int = Field(default=0, ge=0)
 
 
+# The least any result is worth; a win is worth more. Named, since the season editor's order check states it as the
+# lowest box's floor.
+POINTS_MIN: Final = 0
+
+# No default on any worth: one would make the number a constant chosen here, as a hardcoded 3/1/0 would.
+Points = Annotated[int, Field(ge=POINTS_MIN)]
+WinPoints = Annotated[int, Field(gt=POINTS_MIN)]
+
+
+class FLSaisonPointsUnentschieden(BaseModel):
+    """A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth."""
+
+    kind: Literal["unentschieden"]
+    win_points: WinPoints
+    draw_points: Points
+    loss_points: Points
+
+
+class FLSaisonPointsElfmeterschiessen(BaseModel):
+    """A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.
+
+    No draw stands in such a season, so it holds no draw's worth.
+    """
+
+    kind: Literal["elfmeterschiessen"]
+    win_points: WinPoints
+    elfmeterschiessen_win_points: Points
+    elfmeterschiessen_loss_points: Points
+    loss_points: Points
+
+
+# A season's scoring, by how its level group match ends: a knockout's goes to a shoot-out in every season. Here rather
+# than beside the season's other rules, since the Tabelle serves it and the season's schemas import this module.
+type FLSaisonPoints = Annotated[FLSaisonPointsUnentschieden | FLSaisonPointsElfmeterschiessen, Field(discriminator="kind")]
+
+
 # Private, so the payloads, the stored record and the read model state these fields once, and the
 # base itself publishes no OpenAPI component.
 class _TeamWritable(BaseModel):
@@ -310,12 +346,7 @@ class FLTabelleResponse(BaseReadModel):
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)
-    # What each result scores, as the season's rules hold them: a shoot-out's loser scores `draw_points`, and a null
-    # `elfmeterschiessen_win_points` leaves a level group match drawn.
-    win_points: int
-    draw_points: int
-    loss_points: int
-    elfmeterschiessen_win_points: int | None
+    points: FLSaisonPoints
     tiebreak_order: FLTiebreakOrder
 
 

@@ -1068,32 +1068,26 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and whose grey edge marks a shared place, no qualifier.
      */
     tabelle: {
-      help: ({
-        win_points: win,
-        draw_points: draw,
-        loss_points: loss,
-        elfmeterschiessen_win_points: elfmeterschiessenWin,
-        tiebreak_order: tiebreak,
-      }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
+      help: ({ points, tiebreak_order: tiebreak }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
         [
-          // A shoot-out decides every level group match, so no draw is scored, and its loser takes the draw's points.
+          // A shoot-out decides every level group match of a season without draws, so no draw is scored there.
           `${PUNKTE_SHORT}: ${pointsOf(
-            elfmeterschiessenWin === null
+            points.kind === "unentschieden"
               ? [
-                  [SIEGE_SHORT, win],
-                  [UNENTSCHIEDEN_SHORT, draw],
-                  [NIEDERLAGEN_SHORT, loss],
+                  [SIEGE_SHORT, points.win_points],
+                  [UNENTSCHIEDEN_SHORT, points.draw_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
                 ]
               : [
-                  [SIEGE_SHORT, win],
-                  [SIEGE_ELFMETERSCHIESSEN, elfmeterschiessenWin],
-                  [NIEDERLAGEN_ELFMETERSCHIESSEN, draw],
-                  [NIEDERLAGEN_SHORT, loss],
+                  [SIEGE_SHORT, points.win_points],
+                  [SIEGE_ELFMETERSCHIESSEN, points.elfmeterschiessen_win_points],
+                  [NIEDERLAGEN_ELFMETERSCHIESSEN, points.elfmeterschiessen_loss_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
                 ],
           )}`,
           `${COPY.shared.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenWin === null ? [] : [ELFMETERSCHIESSEN_MARKS]),
+          ...(points.kind === "unentschieden" ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,

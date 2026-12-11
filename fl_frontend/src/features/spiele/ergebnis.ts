@@ -46,8 +46,7 @@ export function admitsElfmeterschiessen(
 ): boolean {
   if (saisonPhase === "gruppenphase" && !elfmeterschiessenInGruppenphase) return false;
 
-  // A forfeit's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
-  // kept shoot-out would credit the club the forfeit goes against.
+  // A forfeit's goals are the season's award, which names a winner, whatever goals a box or a report's entries still hold.
   if (isForfeit(sonderereignis)) return false;
 
   const tore1 = team1?.tore ?? null;
@@ -56,11 +55,10 @@ export function admitsElfmeterschiessen(
 }
 
 /**
- * Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment
- * ended it.
+ * Whether a match that takes a shoot-out is saved only with one: a group match is, whatever befell it, since an abandoned
+ * one left level names no winner either.
  */
-export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase, sonderereignis: FLSonderereignis | null): boolean =>
-  saisonPhase === "gruppenphase" && sonderereignis === null;
+export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase): boolean => saisonPhase === "gruppenphase";
 
 export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
   const words = COPY.spielplan;

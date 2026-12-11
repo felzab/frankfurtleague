@@ -65,7 +65,7 @@ export function requiredOf(
   );
   const elfmeterschiessenNeeded =
     takesElfmeterschiessen &&
-    (needsElfmeterschiessen(saisonPhase, sonderereignis) || !isBlank(values.elfmeterschiessen1) || !isBlank(values.elfmeterschiessen2));
+    (needsElfmeterschiessen(saisonPhase) || !isBlank(values.elfmeterschiessen1) || !isBlank(values.elfmeterschiessen2));
   const needed: readonly [keyof RequiredValues, boolean][] = [
     ["mietpreis", values.spielort !== null && isBlank(values.mietpreis)],
     ["payment", values.schiedsrichter !== null && isBlank(values.payment)],

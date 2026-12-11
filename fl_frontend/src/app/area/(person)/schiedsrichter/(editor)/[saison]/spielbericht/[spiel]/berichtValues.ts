@@ -105,5 +105,5 @@ export function requiredOf(
   if (!admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis))
     return [];
   const empty = (["elfmeterschiessen1", "elfmeterschiessen2"] as const).filter((box) => isBlank(values[box]));
-  return empty.length === 1 || needsElfmeterschiessen(saisonPhase, sonderereignis) ? empty : [];
+  return empty.length === 1 || needsElfmeterschiessen(saisonPhase) ? empty : [];
 }

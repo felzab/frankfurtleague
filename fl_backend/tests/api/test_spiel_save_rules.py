@@ -81,7 +81,7 @@ TEAMS = {ADLER: "Adler", BIEBER: "Bieber", CRONBERG: "Cronberg", DORNBUSCH: "Dor
 
 RULES = FLSaisonRules.model_validate(documents.rules_document())
 
-ELFMETERSCHIESSEN_RULES = RULES.model_copy(update={"elfmeterschiessen_win_points": 2})
+ELFMETERSCHIESSEN_RULES = FLSaisonRules.model_validate(documents.rules_document(points=documents.elfmeterschiessen_points()))
 
 # A forfeit is composed from the season's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
 # 3:0 would satisfy the one and fail the other.
@@ -363,23 +363,6 @@ class TestComposingAForfeit:
         )
 
         assert patched.ergebnis == "1:0"
-
-    def test_a_composed_forfeit_discards_an_elfmeterschiessen_it_lands_level_with(self, saison):
-        """`FLSaisonForfeitErgebnis` permits 0:0, and a shoot-out surviving one would advance the club that never turned up."""
-
-        goalless = RULES.model_copy(update={"forfeit_ergebnis": FLSaisonForfeitErgebnis(sieger_tore=0, verlierer_tore=0)})
-        patched = patched_spiel(
-            saison,
-            29,
-            rules=goalless,
-            sonderereignis="nichtantreten_team2",
-            team1=team(ADLER, "Adler"),
-            team2=team(BIEBER, "Bieber"),
-            elfmeterschiessen={"team1": 4, "team2": 3},
-        )
-
-        assert patched.ergebnis == "0:0"
-        assert patched.elfmeterschiessen is None
 
     def test_the_sonderereignis_itself_reaches_the_spiel(self, saison):
         """A composition that awarded the goals and dropped the event would leave a scoreline nothing explains."""
@@ -1296,14 +1279,25 @@ class TestALevelGruppeErgebnisNeedsItsElfmeterschiessen:
 
         return [fault.path for fault in find_missing_elfmeterschiessen_refusal(patched, rules)]
 
-    def test_a_missing_one_is_refused_on_both_boxes(self, saison):
-        assert self.refused_on(saison, 1, ELFMETERSCHIESSEN_RULES) == [("elfmeterschiessen", "team1"), ("elfmeterschiessen", "team2")]
+    @pytest.mark.parametrize("overrides", [{}, {"sonderereignis": "abgebrochen"}], ids=["played to its end", "abandoned level"])
+    def test_a_missing_one_is_refused_on_both_boxes(self, saison, overrides: dict[str, Any]):
+        """Whatever befell the match: an abandoned one left level names no winner either."""
+
+        assert self.refused_on(saison, 1, ELFMETERSCHIESSEN_RULES, **overrides) == [
+            ("elfmeterschiessen", "team1"),
+            ("elfmeterschiessen", "team2"),
+        ]
 
     @pytest.mark.parametrize(
         ("nr", "rules", "overrides"),
         [
             pytest.param(1, RULES, {}, id="a season whose group draw stands"),
-            pytest.param(1, ELFMETERSCHIESSEN_RULES, {"sonderereignis": "abgebrochen"}, id="abandoned before any shoot-out"),
+            pytest.param(
+                1,
+                ELFMETERSCHIESSEN_RULES,
+                {"sonderereignis": "abgebrochen", "team1": team(ADLER, "Adler"), "team2": team(BIEBER, "Bieber")},
+                id="abandoned and left without a result",
+            ),
             pytest.param(1, ELFMETERSCHIESSEN_RULES, {"elfmeterschiessen": {"team1": 4, "team2": 3}}, id="holding its shoot-out"),
             pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler", tore=2)}, id="decided by its goals"),
             pytest.param(1, ELFMETERSCHIESSEN_RULES, {"team1": team(ADLER, "Adler"), "team2": team(BIEBER, "Bieber")}, id="not yet played"),

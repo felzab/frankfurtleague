@@ -37,11 +37,12 @@ const BEWERBUNG = "64b000000000000000000003";
 const VALUES: SaisonValues = {
   start_date: "2027-09-01",
   end_date: "2028-06-30",
-  "rules.win_points": "3",
-  "rules.draw_points": "1",
-  "rules.loss_points": "0",
-  "rules.elfmeterschiessen_win_points": "",
-  unentschiedenAllowed: true,
+  "rules.points.kind": "unentschieden",
+  "rules.points.win_points": "3",
+  "rules.points.draw_points": "1",
+  "rules.points.elfmeterschiessen_win_points": "",
+  "rules.points.elfmeterschiessen_loss_points": "",
+  "rules.points.loss_points": "0",
   "rules.tiebreak_order": "tordifferenz",
   "rules.number_of_gruppen": "2",
   "rules.teams_per_gruppe": "4",
@@ -82,14 +83,17 @@ async function choose(label: string, name: string) {
   await userEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
 }
 
-// The harm: the shoot-out's loser box bound to another field than the draw's, whose points the table gives that loser,
-// or a typed value lost on a flip, would store points the administrator never saw.
+// The harm: a box bound to another worth than its label names, or a typed value lost on a flip, would store points the
+// administrator never saw; a value typed into a box the switch then hid, counted as a change, would make a save of
+// nothing raise the season's version and turn another open editor's save stale.
 describe("the points' switch", () => {
-  it("swaps the draw's box for the shoot-out's two, the loser's holding the draw's points, and keeps what was typed", async () => {
+  it("swaps the draw's box for the shoot-out's two, counts no hidden box, and keeps what was typed", async () => {
     renderUnderNext(editor, AT_ADDRESS);
     const allowed = screen.getByRole("switch", { name: WORDS.unentschiedenAllowed });
     const box = (label: string) => screen.getByRole("textbox", { name: label });
     const absent = (label: string) => expect(screen.queryByRole("textbox", { name: label })).toBeNull();
+    const pending = (count: number) =>
+      screen.queryByText(COPY.template.changesPending(count), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) });
 
     expect(allowed).toHaveProperty("checked", true);
     expect(box(WORDS.drawPoints)).toHaveProperty("value", "1");
@@ -97,15 +101,19 @@ describe("the points' switch", () => {
 
     await userEvent.click(allowed);
     absent(WORDS.drawPoints);
-    expect(box(COPY.spielplan.niederlageElfmeterschiessen)).toHaveProperty("value", "1");
+    // A season with draws holds no shoot-out's worths, so both boxes start empty.
+    expect(box(COPY.spielplan.niederlageElfmeterschiessen)).toHaveProperty("value", "");
     await userEvent.type(box(COPY.spielplan.siegElfmeterschiessen), "2");
 
     await userEvent.click(allowed);
     absent(COPY.spielplan.siegElfmeterschiessen);
+    expect(box(WORDS.drawPoints)).toHaveProperty("value", "1");
+    // Back as stored, the hidden box's typing is no change.
+    expect(pending(1)).toBeNull();
     await userEvent.click(allowed);
     expect(box(COPY.spielplan.siegElfmeterschiessen)).toHaveProperty("value", "2");
     // The switch and the shoot-out's box, each differing from the stored season.
-    expect(screen.getByText(COPY.template.changesPending(2), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
+    expect(pending(2)).toBeTruthy();
   });
 });
 
