@@ -30,7 +30,6 @@ from app.core.crud import (
 from app.core.dependencies import (
     DBClient,
     GermanDay,
-    SaisonsReadCollection,
     SpieleCollection,
     SpieleReadCollection,
     SpielorteCollection,
@@ -68,22 +67,17 @@ async def get_spielorte(spielorte_collection: SpielorteReadCollection) -> FLSpie
 async def get_spielort(
     spielort_id: CustomObjectId,
     spielorte_collection: SpielorteReadCollection,
-    saisons_collection: SaisonsReadCollection,
     spiele_collection: SpieleReadCollection,
 ) -> FLSpielorteSingleResponse:
     """One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there."""
 
-    spielort_raw, saisons_raw = await concurrently(
+    spielort_raw, spiele_raw = await concurrently(
         pull_one_from_db(collection=spielorte_collection, db_filter={"_id": spielort_id}),
-        pull_whole_from_db(collection=saisons_collection, db_filter={"status": {"$ne": "past"}}, projection={"_id": 1}),
-    )
-    # A past season holds no fixture still to be played, the rollover refusing while one stands, so bounding the read
-    # by the seasons not yet past lets `uniq_saison_id_spiel_nr` serve it rather than a scan of every season's fixtures.
-    spiele_raw = await aggregate_many_from_db(
-        collection=spiele_collection,
-        pipeline=build_spiele_pipeline(
-            {"saison_id": {"$in": [row["_id"] for row in saisons_raw]}, "spielort.spielort_id": spielort_id, **unplayed_filter()},
-            sort_by=[("saison_id", 1), ("spiel_nr", 1)],
+        aggregate_many_from_db(
+            collection=spiele_collection,
+            pipeline=build_spiele_pipeline(
+                {"spielort.spielort_id": spielort_id, **unplayed_filter()}, sort_by=[("saison_id", 1), ("spiel_nr", 1)]
+            ),
         ),
     )
 
