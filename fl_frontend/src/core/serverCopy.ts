@@ -410,6 +410,9 @@ export const SERVER_COPY = catalogue({
       voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
       voided: (spiel: Words, cause: number) =>
         `Wegen einer Änderung an ${spieleNamed([cause])} ist das Ergebnis von ${textOf(spiel)} gelöscht.`,
+      /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
+      when: (day: CalendarDay | null, time: TimeOfDay | null) =>
+        day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
     },
 
     /**
@@ -432,9 +435,6 @@ export const SERVER_COPY = catalogue({
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
       probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
-      /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
-      when: (day: CalendarDay | null, time: TimeOfDay | null) =>
-        day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
     },
 
     /**
