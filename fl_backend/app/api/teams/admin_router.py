@@ -889,7 +889,7 @@ async def replace_saison_team(
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def hand_the_row_over(session: AsyncClientSession) -> None:
-        # For the 404 and the name, seats and version the outgoing club's notice names; the club's own document is never read.
+        # For the 404, the name and seats the outgoing club's notice names, and the version keying it; the club's own document is never read.
         outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},

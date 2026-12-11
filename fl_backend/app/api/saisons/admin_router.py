@@ -228,7 +228,7 @@ async def _pull_incoming_bewerbungen(
     *,
     saison_id: str,
     entered: set[Any],
-    # The league's clubs not retired: a picked retired club is refused, a retired one a new school's name names is revived.
+    # The league's clubs not retired: a retired club picked is refused, and one a new school's name matches is revived.
     active: set[Any],
     bewerbungen_collection: ReadCollection,
     teams_collection: ReadCollection,
