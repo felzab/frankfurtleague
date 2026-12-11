@@ -241,7 +241,8 @@ class FLTeamStatistik(BaseReadModel):
 # The least any result is worth; a win is worth more.
 POINTS_MIN: Final = 0
 
-# No default on any worth: one would make the number a constant chosen here, as a hardcoded 3/1/0 would.
+# No default on any stored worth, which would make the number a constant chosen here, as a hardcoded 3/1/0 would; the
+# season editor's are only what its boxes suggest, which the organiser sees and saves or changes.
 Points = Annotated[int, Field(ge=POINTS_MIN)]
 WinPoints = Annotated[int, Field(gt=POINTS_MIN)]
 

@@ -34,7 +34,19 @@ export const POINTS_OF_KIND = {
   elfmeterschiessen: ["rules.points.elfmeterschiessen_win_points", "rules.points.elfmeterschiessen_loss_points"],
 } as const satisfies Record<FLSaisonPoints["kind"], readonly (keyof SaisonValues)[]>;
 
-/** A worth as its box holds it, empty where the season's kind holds none. */
+type KindBox = (typeof POINTS_OF_KIND)[FLSaisonPoints["kind"]][number];
+
+/**
+ * What a box the switch reveals shows where the stored season holds no worth for it and nothing was typed into it, a
+ * suggestion the organiser sees and may change before the save, which stores only what the boxes hold.
+ */
+export const POINTS_DEFAULTS = {
+  "rules.points.draw_points": "1",
+  "rules.points.elfmeterschiessen_win_points": "2",
+  "rules.points.elfmeterschiessen_loss_points": "1",
+} as const satisfies Record<KindBox, string>;
+
+/** A worth as the stored season holds it, empty where its kind holds none, leaving its box to the switch's default. */
 const worth = (value: number | undefined) => (value === undefined ? "" : String(value));
 
 export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
@@ -67,15 +79,13 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
   };
 }
 
-type KindBox = (typeof POINTS_OF_KIND)[FLSaisonPoints["kind"]][number];
-
 type Judged = Readonly<Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end" | "rules.points.kind" | KindBox>>;
 
 const isEmpty = (value: unknown) => value === null || value === "";
 
 /**
- * A window with neither day is none, and the kind of season the switch shows needs its own points, which a season of
- * the other kind holds none of; the editor's draft holds the values the save judges, so the browser asks the same.
+ * A window with neither day is none, and the kind the switch shows needs its own points, which the organiser may clear
+ * and a season of the other kind holds none of; the draft holds what the save judges, so the browser asks alike.
  */
 export function requiredOf(values: Judged): readonly (keyof Judged)[] {
   const start = values["bewerbung.start"];
