@@ -13,7 +13,7 @@ from app.api.aufstellungen.crud import drop_nameless_entries
 from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
-from app.api.spielberichte.crud import stamp_the_adoption
+from app.api.spielberichte.crud import stamp_the_decision
 from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
@@ -770,7 +770,7 @@ async def _save_moving_nothing(
     refuse(find_voided_ergebnisse_refusal(confirmed=payload.voided_ergebnisse, voided=[]))
 
     if adopts_bericht is not None:
-        stamped = await stamp_the_adoption(
+        stamped = await stamp_the_decision(
             spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,
@@ -959,7 +959,7 @@ async def save_spiel_in_session(
     # Here and with the session, never after the commit or off it: a save refused or rolled back stamps nothing, and a
     # miss refuses nothing where the fixture moved.
     if adopts_bericht is not None:
-        await stamp_the_adoption(
+        await stamp_the_decision(
             spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,
