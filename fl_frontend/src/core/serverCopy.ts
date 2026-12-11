@@ -43,8 +43,8 @@ const NIEDERLAGEN_SHORT = "N";
 const PUNKTE_SHORT = "Pkt.";
 // The figure parting clubs level on points, in the words the season editor offers it by.
 const TIEBREAK = {
-  tordifferenz: ADMIN_COPY.saison.tordifferenz,
-  direkter_vergleich: ADMIN_COPY.saison.direkterVergleich,
+  tordifferenz: COPY.shared.tordifferenz,
+  direkter_vergleich: COPY.shared.direkterVergleich,
 } satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
 // Each result's mark with the points it scores, „S 3, U 1, N 0“.
 const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
@@ -461,7 +461,7 @@ export const SERVER_COPY = catalogue({
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
         /** The facts row of the season's first day, in the season editor's word: „Anpfiff“ is its opening match's. */
-        start: ADMIN_COPY.dates.start,
+        start: COPY.shared.start,
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -681,7 +681,7 @@ export const SERVER_COPY = catalogue({
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
       /** A link replacing one the seat was mailed, which opens nothing since. */
-      replaced: ADMIN_COPY.team.linkVoidConsequence,
+      replaced: COPY.team.linkVoidConsequence,
     },
 
     /**
@@ -1079,7 +1079,7 @@ export const SERVER_COPY = catalogue({
                   [NIEDERLAGEN_SHORT, loss],
                 ],
           )}`,
-          `${ADMIN_COPY.saison.tiebreak}: ${TIEBREAK[tiebreak]}`,
+          `${COPY.shared.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
           ...(elfmeterschiessenWin === null ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.

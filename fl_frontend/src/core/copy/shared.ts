@@ -297,6 +297,7 @@ export const COPY = catalogue({
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
     until: (day: CalendarDay) => `bis ${formatDate(day)}`,
+    start: "Beginn",
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
     /** A list's entry naming nobody, the same word opening the entry. */
@@ -339,6 +340,9 @@ export const COPY = catalogue({
     rolleMark: { kapitaen: "C", co_kapitaen: "Co" } satisfies Record<FLSpielerRolle, string>,
     tore: "Tore",
     punkte: "Punkte",
+    tiebreak: "Bei Punktgleichheit",
+    tordifferenz: "Tordifferenz",
+    direkterVergleich: "Direkter Vergleich",
     name: "Name",
     firstName: "Vorname",
     lastName: "Nachname",
@@ -500,6 +504,8 @@ export const COPY = catalogue({
       label: "Übernimmt zugleich",
       none: "Kein weiterer Sitz",
     },
+    /** Of the team's registration link, once replaced or taken back. */
+    linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
   },
 
   spielplan: {
