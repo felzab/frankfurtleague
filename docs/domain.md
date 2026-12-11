@@ -404,10 +404,10 @@ and never stored, so no later feature can come to depend on a flag.
 - **A `future` season holding recorded results.** Binding a result to the status would make the
   one-way activation a precondition for recording a match already played, so both windows that
   destroy a draw judge the recorded count and the status apart.
-- **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
-  score awarded or the match replayed, and the disciplinary committee decides between them by its
-  „Spielwertung“, which no write can judge. A level group result needs its shoot-out in a season of
-  shoot-outs all the same.
+- **An abandoned fixture carrying any result, or none.** An abandonment has three lawful outcomes,
+  the score awarded, the match replayed or the match annulled, and the disciplinary committee
+  decides among them by its „Spielwertung“, which no write can judge. A level group result needs its
+  shoot-out in a season of shoot-outs all the same.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists
