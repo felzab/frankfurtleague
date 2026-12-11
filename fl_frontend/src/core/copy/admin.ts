@@ -227,7 +227,8 @@ export const ADMIN_COPY = catalogue({
   },
 
   spiel: {
-    number: (nr: number) => spieleNamed([nr]),
+    /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
+    spielNr: "Spielnummer",
     ansetzung: "Ansetzung",
     nichtantretenTeam1: "Nichtantreten Team 1",
     nichtantretenTeam2: "Nichtantreten Team 2",

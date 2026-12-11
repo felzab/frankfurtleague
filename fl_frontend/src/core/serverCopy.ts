@@ -1047,8 +1047,6 @@ export const SERVER_COPY = catalogue({
     standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
     /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
     byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
-    /** A match by its `spiel_nr`, as a bracket side names it. */
-    spielNrName: (nr: number) => spieleNamed([nr]),
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {

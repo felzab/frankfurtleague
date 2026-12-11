@@ -121,7 +121,7 @@ function bookingRow(spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string }
   return {
     id: spiel.id,
     href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
-    name: adminSpielName(spiel, ADMIN_COPY.spiel.number),
+    name: adminSpielName(spiel),
     line: whenOf(spiel),
   };
 }

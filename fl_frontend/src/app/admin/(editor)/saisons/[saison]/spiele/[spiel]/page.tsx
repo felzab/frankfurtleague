@@ -75,7 +75,7 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel, WORDS.number);
+const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>

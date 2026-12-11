@@ -552,9 +552,9 @@ export const COPY = catalogue({
       time: "Uhrzeit",
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
-      /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
-      spielNr: "Spielnummer",
     },
+    /** A match by its `spiel_nr`, „Spiel 35“. */
+    number: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
     spielbericht: "Spielbericht",

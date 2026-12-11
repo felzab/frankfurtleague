@@ -2,7 +2,7 @@ import "server-only";
 
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatNumber, formatTime, timeOf } from "../format";
+import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -293,13 +293,9 @@ export function buildAufstellungReminderEmail(
 const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
   ergebnis === null ? COPY.spielplan.noErgebnis : COPY.spielplan.score(ergebnis.tore, ergebnis.elfmeterschiessen);
 
-/** The match's number and its moment, the rows naming a match a result mail is about. */
-const resultFacts = (spielNr: number, { date, time, ...spiel }: FLSpielMailEntry): Fact[] => [
-  { label: FACT.spielNr, value: formatNumber(spielNr) },
-  ...(date !== null && time !== null
-    ? whenFacts({ ...spiel, date, time })
-    : [{ label: FACT.date, value: WORDS.when(dayOf(date), timeOf(time)) }]),
-];
+/** The match's moment, the rows naming a match a result mail is about, whose subject names its number. */
+const resultFacts = ({ date, time, ...spiel }: FLSpielMailEntry): Fact[] =>
+  date !== null && time !== null ? whenFacts({ ...spiel, date, time }) : [{ label: FACT.date, value: WORDS.when(dayOf(date), timeOf(time)) }];
 
 /**
  * The word to both clubs of a played match that the league declared it lost for one side: the club it counts for, and
@@ -314,7 +310,7 @@ export function buildSpielAwardedEmail(
   return noticeEmail(WORDS.awardedSubject(spielNr, winner), origin, [WORDS.awarded(paarung(spiel), winner)], {
     title: paarung(spiel),
     facts: [
-      ...resultFacts(spielNr, spiel),
+      ...resultFacts(spiel),
       { label: COPY.shared.facts.before, value: ergebnisOf(before) },
       { label: COPY.shared.facts.after, value: ergebnisOf(after) },
     ],
@@ -328,7 +324,7 @@ export function buildSpielErgebnisVoidedEmail(
 ): Mail {
   return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {
     title: paarung(spiel),
-    facts: [...resultFacts(spielNr, spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
+    facts: [...resultFacts(spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
   });
 }
 

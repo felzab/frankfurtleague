@@ -316,7 +316,7 @@ export function SpielEditor({
           title: WORDS.ansetzung,
           fields: (
             <>
-              <Facts facts={[{ label: COPY.spielplan.fact.spielNr, value: { record: formatNumber(spielNr) }, figures: true }]} />
+              <Facts facts={[{ label: WORDS.spielNr, value: { record: formatNumber(spielNr) }, figures: true }]} />
               {/* A day and its time are one value, sharing their row at every width. */}
               <FieldPair>
                 <DateField
