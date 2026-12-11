@@ -69,8 +69,8 @@ export const swapGruppen = action({
   },
 });
 
-const INCOMING = TeamsReplaceSaisonTeamBody.shape;
-const APPLIED = INCOMING.bewerbung.unwrap().options[0].shape;
+const BODY = TeamsReplaceSaisonTeamBody.shape;
+const BEWERBUNG_ARRIVAL = BODY.bewerbung.unwrap().options[0].shape;
 
 /** Hands a club's place to a club of the league, or to a complete application's school, which the write accepts. */
 export const replaceTeam = action({
@@ -79,16 +79,20 @@ export const replaceTeam = action({
   input: z.object({
     ...SAISON,
     team_id: TeamsReplaceSaisonTeamParams.shape.team_id,
-    incoming_team_id: INCOMING.incoming_team_id,
-    bewerbung_id: APPLIED.id.optional(),
-    version: APPLIED.version.optional(),
+    incoming_team_id: BODY.incoming_team_id,
+    bewerbung_id: BEWERBUNG_ARRIVAL.id.optional(),
+    version: BEWERBUNG_ARRIVAL.version.optional(),
     // A new school's code, which only its application's arrival shows a box for.
-    shorthand: APPLIED.shorthand,
+    shorthand: BEWERBUNG_ARRIVAL.shorthand,
+    trikot_farbe: BEWERBUNG_ARRIVAL.trikot_farbe.optional(),
   }),
   boxes: ["shorthand"],
   examples: { shorthand: COPY.team.shorthandExample },
-  run: async ({ saison_id, team_id, incoming_team_id, bewerbung_id, version, shorthand }) => {
-    const bewerbung = bewerbung_id === undefined || version === undefined ? null : { id: bewerbung_id, version, shorthand: shorthand ?? null };
+  run: async ({ saison_id, team_id, incoming_team_id, bewerbung_id, version, shorthand, trikot_farbe }) => {
+    const bewerbung =
+      bewerbung_id === undefined || version === undefined
+        ? null
+        : { id: bewerbung_id, version, shorthand: shorthand ?? null, trikot_farbe: trikot_farbe ?? null };
     await teamsReplaceSaisonTeam(team_id, saison_id, { incoming_team_id: incoming_team_id ?? null, bewerbung });
     return { ok: true, value: undefined };
   },

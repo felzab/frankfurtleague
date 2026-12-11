@@ -3204,10 +3204,7 @@ export const TeamsGetTeamOverviewParams = zod.object({
  *
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
  * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
- * what the change of club means for it. A complete application of the season taking the place is accepted as its
- * acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
- * each of them owed the „Zusage“. A club an open application of the season names arrives only by that application,
- * and is refused on its own.
+ * what the change of club means for it.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3231,6 +3228,35 @@ export const TeamsReplaceSaisonTeamBody = zod
           .object({
             id: zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneIdRegExp),
             shorthand: zod.union([zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneShorthandOneRegExp), zod.null()]).optional(),
+            trikot_farbe: zod.union([
+              zod.enum([
+                "schwarz",
+                "weiss",
+                "grau",
+                "braun",
+                "bordeaux",
+                "rot",
+                "koralle",
+                "orange",
+                "gold",
+                "gelb",
+                "limette",
+                "hellgruen",
+                "gruen",
+                "smaragd",
+                "tuerkis",
+                "cyan",
+                "hellblau",
+                "meerblau",
+                "blau",
+                "dunkelblau",
+                "flieder",
+                "violett",
+                "magenta",
+                "rosa",
+              ]),
+              zod.null(),
+            ]),
             version: zod.int().min(teamsReplaceSaisonTeamBodyBewerbungOneVersionMin),
           })
           .describe("A complete application of the season whose school takes the place, accepted by the replacement."),

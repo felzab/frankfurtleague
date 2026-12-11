@@ -107,6 +107,8 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
+  /** A new school's replacement while its code is empty or not of the code's shape, which the box's description states. */
+  shorthandLocked: "Erst mit Kürzel",
 
   kind: "Art",
   dates: {
@@ -202,7 +204,7 @@ export const ADMIN_COPY = catalogue({
     /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
     elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
     /** The registration end's warn-hue consequence while it is today or past. */
-    registrierungEndsToday: "Registrieren geht dann höchstens noch heute.",
+    registrierungEndsToday: "Danach gilt jede Registrierung als Nachnominierung.",
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */

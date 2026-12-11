@@ -4068,6 +4068,7 @@ export interface FLReplacementBewerbung {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   shorthand?: string | null;
+  trikot_farbe: FLTrikotFarbe | null;
   /** @minimum 0 */
   version: number;
 }
@@ -4180,6 +4181,7 @@ export interface FLSaisonAdminIncomingBewerbung {
   name: string;
   shorthand: string | null;
   version: number;
+  wunschfarbe: FLTrikotFarbe;
 }
 
 /**
@@ -4255,6 +4257,7 @@ export interface FLSaisonAdminTeam {
   shorthand: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
+  trikot_farbe: FLTrikotFarbe | null;
 }
 
 /**

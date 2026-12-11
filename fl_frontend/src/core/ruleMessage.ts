@@ -68,7 +68,6 @@ const PATTERNED = {
   bewerbung_kontakt_repeated: taken,
   trikot_farbe_taken: taken,
   team_name_taken: taken,
-  team_entry_bewerbung_open: () => ADMIN_COPY.team.bewerbungOpen,
   kader_rolle_taken: taken,
   // The phrase leaves out the reserve keeper's 99, which the write accepts too.
   kader_nummer_outside_range: between,
@@ -89,9 +88,11 @@ const PATTERNED = {
   bewerbung_submission_subject_unresolved: required,
   // A pupil a report or a line-up names who left the squad since, as the line-up's row marks one.
   spieler_not_in_kader: () => COPY.kader.deregistered,
-  // The administration's own phrases for a club out of the season and a no-show picked before both sides are known.
+  // The administration's own phrases for a club out of the season, a forfeit picked before both sides are known, and a
+  // club an open application names, a state no entry of the catalogue words.
   eligibility_disqualified: () => ADMIN_COPY.departed,
   state_forfeit_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
+  team_entry_bewerbung_open: () => ADMIN_COPY.team.bewerbungOpen,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
   aufstellung_nominee_without_shortage: atMost,

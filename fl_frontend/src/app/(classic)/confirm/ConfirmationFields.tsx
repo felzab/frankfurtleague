@@ -23,7 +23,6 @@ export function ConfirmationFields({
 }: {
   einwilligung: Einwilligung;
   media: SwitchWording;
-  /** The youngest age the answer takes, which the birth date's description states. */
   minimumAge: number;
   earliestBirth: CalendarDay;
   latestBirth: CalendarDay;

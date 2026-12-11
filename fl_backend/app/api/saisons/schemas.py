@@ -16,7 +16,15 @@ from app.core.codes import Code
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe, FLTiebreakOrder
+from app.shared.schemas.literals import (
+    FLGruppenNames,
+    FLSaisonPhase,
+    FLSaisonStatus,
+    FLSonderereignis,
+    FLSpielerStufe,
+    FLTiebreakOrder,
+    FLTrikotFarbe,
+)
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -252,6 +260,7 @@ class FLSaisonAdminTeam(BaseReadModel):
     shorthand: str
     gruppe: FLGruppenNames
     austritt: FLAustritt | None
+    trikot_farbe: FLTrikotFarbe | None
 
 
 class FLSaisonAdminIncomingTeam(BaseReadModel):
@@ -272,6 +281,8 @@ class FLSaisonAdminIncomingBewerbung(BaseReadModel):
     name: str
     # The code of the club it names, or that a new school's name names; null for a new school, which the replacement gives one.
     shorthand: str | None
+    # What the replacement's colour proposes, as the acceptance's does.
+    wunschfarbe: FLTrikotFarbe
 
 
 class FLSaisonsAdminRefusals(BaseReadModel):

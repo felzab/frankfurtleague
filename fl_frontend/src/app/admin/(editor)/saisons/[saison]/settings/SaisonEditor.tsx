@@ -7,7 +7,9 @@ import { COPY } from "@/core/copy/shared";
 import { dayBefore } from "@/core/dayArithmetic";
 import { formatDate, formatNumber } from "@/core/format";
 import { FLSpielerStufe } from "@/core/generated/client/types";
-import { SHORTHAND_LENGTH } from "@/features/teams/team";
+import { TRIKOT_FARBEN } from "@/core/trikotFarben";
+import { trikotOptions } from "@/features/teams/options";
+import { SHORTHAND_LENGTH, trikotFarbeLabel } from "@/features/teams/team";
 import { Callout } from "@/kit/Callout";
 import { Checkbox } from "@/kit/Checkbox";
 import { ToggleBoxes } from "@/kit/ChoiceButtons";
@@ -22,7 +24,7 @@ import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { Table } from "@/kit/Table";
-import { TextField } from "@/kit/TextField";
+import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
@@ -32,7 +34,7 @@ import { saveSaison } from "./saveSaison";
 import type { BoxRule, BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
-import type { FLSpielplanShape } from "@/core/generated/client/types";
+import type { FLSpielplanShape, FLTrikotFarbe } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct, EditorPart } from "@/kit/EditorPage";
 import type { Option } from "@/kit/OptionList";
@@ -52,7 +54,7 @@ const TIEBREAK: readonly Option[] = [
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
 
-export type SaisonTeam = { id: string; name: string; gruppe: string };
+export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
 
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
@@ -60,7 +62,7 @@ export type SaisonFacts = {
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
   isCurrent: boolean;
-  /** The German day the page was drawn on, which a registration end on or before it leaves open today at most. */
+  /** The German day the page was drawn on, a registration end on or before it reading in the warn hue. */
   today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
@@ -131,24 +133,24 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   );
 }
 
-/** Where an arrival is a complete application's school, the application's version, and whether its school is new to the league. */
-export type Incoming = { id: string; name: string; bewerbung: { version: number; newSchool: boolean } | null };
+/**
+ * Where an arrival is a complete application's school, the application's version, whether its school is new to the
+ * league, and the colour it wished for.
+ */
+export type Incoming = {
+  id: string;
+  name: string;
+  bewerbung: { version: number; newSchool: boolean; wish: FLTrikotFarbe } | null;
+};
 
-/** What the replacement sends for its arrival: a club by its id, or an application, a new school's with the code typed for it. */
-const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
+const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string, trikotFarbe: FLTrikotFarbe | null) =>
   bewerbung === null
     ? { incoming_team_id: id }
-    : { bewerbung_id: id, version: bewerbung.version, ...(bewerbung.newSchool ? { shorthand } : {}) };
+    : { bewerbung_id: id, version: bewerbung.version, trikot_farbe: trikotFarbe, ...(bewerbung.newSchool ? { shorthand } : {}) };
 
-/**
- * Why a new school's code cannot be sent yet, in the phrase its box's rule words, since the section holds no form to show
- * a refusal on the box: none typed, or not of the code's shape.
- */
-function codeLock(code: string, { patterns = [], example }: BoxRule): Copy | undefined {
-  const typed = code.trim();
-  if (typed === "") return COPY.shared.field.required;
-  const shaped = patterns.length === 0 || patterns.some((source) => new RegExp(source, "u").test(typed));
-  return shaped || example === undefined ? undefined : COPY.shared.field.format(example);
+/** Why a new school's code cannot be sent yet, since the section holds no form to show a refusal on its box. */
+function codeLock(code: string, rule: BoxRule): Copy | undefined {
+  return code.trim() === "" || judgeOf("text", true, rule)(code) !== null ? ADMIN_COPY.shorthandLocked : undefined;
 }
 
 function Replacement({
@@ -167,15 +169,22 @@ function Replacement({
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
   const [shorthand, setShorthand] = useState("");
+  // Unset until the administrator picks, null being the pick of none.
+  const [picked, setPicked] = useState<FLTrikotFarbe | null>();
   const leaving = teams.find((team) => team.id === out);
   const arriving = incoming.find((team) => team.id === into);
+  const wish = arriving?.bewerbung?.wish;
+  // The outgoing row's colour leaves with it, free for the arrival.
+  const taken = teams.flatMap(({ id, trikotFarbe }) => (id === out || trikotFarbe === null ? [] : [trikotFarbe]));
+  // The wish until a pick, as the acceptance proposes it, where no other row holds it.
+  const trikotFarbe = picked !== undefined ? picked : wish === undefined || taken.includes(wish) ? null : wish;
   const consequence =
     leaving === undefined || arriving === undefined
       ? undefined
       : WORDS.replaceConsequence({ record: arriving.name }, { record: leaving.name }, leaving.gruppe);
   return (
     <SectionAct
-      inputs={[out, into, shorthand]}
+      inputs={[out, into, shorthand, trikotFarbe]}
       acts={[
         {
           act: { verb: "replace", object: TEAM },
@@ -190,8 +199,8 @@ function Replacement({
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
           run: async () => {
             if (out === null || arriving === undefined) return { ok: false };
-            const answer = await replaceTeam({ saison_id: saison, team_id: out, ...arrivalOf(arriving, shorthand) });
-            // The code's box stands outside the question, so its question names the taken code, as the bulk card's chip does.
+            const answer = await replaceTeam({ saison_id: saison, team_id: out, ...arrivalOf(arriving, shorthand, trikotFarbe) });
+            // The code's box stands outside the question, so its question names the taken code.
             return !answer.ok && answer.kinds?.shorthand === "duplicate_key"
               ? { ...answer, reason: ADMIN_COPY.bewerbung.shorthandTaken }
               : answer;
@@ -215,9 +224,22 @@ function Replacement({
         plural={COPY.page.teams}
         isLocked={begun}
         value={into}
-        onChange={setInto}
+        onChange={(id) => {
+          setInto(id);
+          setPicked(undefined);
+        }}
         consequence={consequence}
       />
+      {wish !== undefined && (
+        <Select
+          label={COPY.team.trikotFarbe}
+          options={trikotOptions(taken)}
+          isLocked={begun}
+          value={trikotFarbe ?? ""}
+          onChange={(id) => setPicked(TRIKOT_FARBEN.find(({ value }) => value === id)?.value ?? null)}
+          description={ADMIN_COPY.bewerbung.wish(trikotFarbeLabel(wish))}
+        />
+      )}
       {arriving?.bewerbung?.newSchool === true && (
         <FieldGroup name={ADMIN_COPY.newSchool}>
           <TextField
@@ -265,7 +287,6 @@ export function SaisonEditor({
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
-  /** Read on the server, where the replacement's lane is. */
   codeRule: BoxRule;
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
@@ -335,7 +356,7 @@ export function SaisonEditor({
     {
       id: "scoring",
       title: WORDS.scoring,
-      // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
+      // The start fixes the points and the tiebreak; a forfeit's goals stay open all season.
       fields: (
         <>
           <FieldRows label={COPY.shared.punkte}>
@@ -387,7 +408,7 @@ export function SaisonEditor({
               if (id !== null) set("rules.tiebreak_order", id);
             }}
           />
-          {/* The goals a no-show is scored with, named as one value: their own labels say no more than a score's. */}
+          {/* The goals a forfeit is scored with, named as one value: their own labels say no more than a score's. */}
           <FieldRows label={WORDS.forfeit}>
             <TextField
               label={WORDS.forfeitWinner}

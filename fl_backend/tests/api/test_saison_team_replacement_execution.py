@@ -426,37 +426,40 @@ COMPLETE_SEATS = {
 COMPLETE_KONTAKTE = {**COMPLETE_SEATS, "trainer_is_also": None}
 
 
+async def seed_the_new_school(database: AsyncDatabase) -> None:
+    """A complete application of a new school, wishing for a colour no case picks."""
+
+    await database[Collection.BEWERBUNGEN].insert_one(
+        bewerbung_document(
+            NEW_SCHOOL_BEWERBUNG,
+            SAISON_ID,
+            "submitted",
+            kontakte=copy.deepcopy(COMPLETE_KONTAKTE),
+            submitted_at="2026-02-01",
+            schule=new_schule_document(NEW_SCHOOL_NAME),
+            trikot={"existing_set": "none", "wunschfarbe": "blau"},
+        )
+    )
+
+
 class TestAnApplicationTakesThePlace:
     """A replacement seating the application's people while the application stays open lapses it with a deletion mail."""
 
-    # Every other row of the season holds the outgoing club's colour, so a wish for it is taken and the row takes none.
+    # The colour the administrator picked, never the wish, which the dialog only proposes.
     @pytest.mark.parametrize(
-        ("wish", "trikot_farbe"),
-        [
-            pytest.param("rot", "rot", id="a wish no other row holds"),
-            pytest.param(OUTGOING_TRIKOT_FARBE, None, id="a wish another row holds"),
-        ],
+        "trikot_farbe",
+        [pytest.param("rot", id="a colour picked over the wish"), pytest.param(None, id="no colour picked")],
     )
     async def test_the_new_school_is_founded_seated_and_its_application_closed_with_its_zusage_owed(
-        self, mongo_replica_set_url: str, wish: str, trikot_farbe: str | None
+        self, mongo_replica_set_url: str, trikot_farbe: str | None
     ):
         async with on_a_seeded_saison(mongo_replica_set_url) as database:
-            await database[Collection.BEWERBUNGEN].insert_one(
-                bewerbung_document(
-                    NEW_SCHOOL_BEWERBUNG,
-                    SAISON_ID,
-                    "submitted",
-                    kontakte=copy.deepcopy(COMPLETE_KONTAKTE),
-                    submitted_at="2026-02-01",
-                    schule=new_schule_document(NEW_SCHOOL_NAME),
-                    trikot={"existing_set": "none", "wunschfarbe": wish},
-                )
-            )
+            await seed_the_new_school(database)
             await replace_the_team(
                 database,
                 team_id=WITHDRAWN,
                 saison_id=SAISON_ID,
-                bewerbung={"id": NEW_SCHOOL_BEWERBUNG, "version": 0, "shorthand": NEW_SCHOOL_SHORTHAND},
+                bewerbung={"id": NEW_SCHOOL_BEWERBUNG, "version": 0, "shorthand": NEW_SCHOOL_SHORTHAND, "trikot_farbe": trikot_farbe},
                 today=REPLACED_ON,
             )
             founded = await database[Collection.TEAMS].find_one({"shorthand": NEW_SCHOOL_SHORTHAND})
@@ -473,6 +476,32 @@ class TestAnApplicationTakesThePlace:
         assert (row["name"], row["gruppe"], row["trikot_farbe"], row["kontakte"]) == (NEW_SCHOOL_NAME, "A", trikot_farbe, COMPLETE_KONTAKTE)
         assert (stored["status"], stored["team_id"]) == ("accepted", founded["_id"]), "the application stayed open beside its seated people"
         assert sorted(zusagen) == sorted(person["email"] for person in COMPLETE_SEATS.values())
+
+    async def test_a_colour_another_row_holds_is_refused_and_nothing_written(self, mongo_replica_set_url: str):
+        """Every other row of the season holds the outgoing club's colour too, so it stays taken though the outgoing row gives it up."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            await seed_the_new_school(database)
+            code = await refused_code(
+                replace_the_team(
+                    database,
+                    team_id=WITHDRAWN,
+                    saison_id=SAISON_ID,
+                    bewerbung={
+                        "id": NEW_SCHOOL_BEWERBUNG,
+                        "version": 0,
+                        "shorthand": NEW_SCHOOL_SHORTHAND,
+                        "trikot_farbe": OUTGOING_TRIKOT_FARBE,
+                    },
+                    today=REPLACED_ON,
+                )
+            )
+            row = await row_of(database, WITHDRAWN)
+            founded = await database[Collection.TEAMS].find_one({"shorthand": NEW_SCHOOL_SHORTHAND})
+
+        assert code == Code.TRIKOT_FARBE_TAKEN
+        assert row is not None, "the place was handed over under a colour another row holds"
+        assert founded is None, "the new school's club was founded before the refusal"
 
 
 class TestAnAbortTakesTheRetirementBack:
