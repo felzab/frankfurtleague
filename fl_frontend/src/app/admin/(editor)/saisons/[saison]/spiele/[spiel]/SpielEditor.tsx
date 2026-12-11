@@ -64,6 +64,8 @@ export type Spielbericht = {
   plural: Copy;
   remarks: Words | null;
   sidesChanged: Copy | null;
+  /** The proposal of a report a save set aside, which no press adopts any more. */
+  setAside: Copy | null;
 };
 
 type Booking = { option: Option; price: number };
@@ -465,6 +467,8 @@ export function SpielEditor({
                   {...(adoption.differing ? { onDiscard: () => editor.set("settingAside", true) } : {})}
                 />
               )}
+              {/* What the result was saved against: a statement, not an act, so it stands before the start too. */}
+              {spielbericht.setAside !== null && <AdoptLine text={spielbericht.setAside} />}
             </>
           ),
         },

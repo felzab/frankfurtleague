@@ -10,6 +10,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { SpielEditor } from "./SpielEditor";
 
+import type { Copy } from "@/core/copy";
 import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
@@ -67,10 +68,12 @@ const SONDEREREIGNISSE = [
 function Editor({
   values = STORED,
   adoption = ADOPTION,
+  setAside = null,
   closed,
 }: {
   values?: SpielValues;
-  adoption?: Adoption;
+  adoption?: Adoption | null;
+  setAside?: Copy | null;
   closed?: Parameters<typeof SpielEditor>[0]["closed"];
 }) {
   return (
@@ -98,9 +101,10 @@ function Editor({
         plural: COPY.shared.tore,
         remarks: null,
         sidesChanged: null,
+        setAside,
       }}
       adoption={adoption}
-      showsBericht={adoption.version}
+      showsBericht={ADOPTION.version}
       answers={[]}
       aufstellungen={[]}
       photos={[]}
@@ -147,6 +151,24 @@ describe("a report whose proposal the stored result is not", () => {
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // Nothing adopted: the save sets the report aside against the result it leaves.
     await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
+  });
+});
+
+// The harm: a result saved unlike the referee's report stands over the report's goals as if they agreed, nothing saying
+// the save set the report aside; or the report is offered for „Übernehmen“ again against the result decided.
+describe("a report a save set aside", () => {
+  it("says what it proposed and that it was set aside, with no act on it", () => {
+    const line = COPY.shared.line([ADOPTION.text, COPY.shared.toast.done.discard]);
+    renderUnderNext(
+      <Editor
+        adoption={null}
+        setAside={line}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.adopt })).toBeNull();
   });
 });
 
