@@ -35,7 +35,7 @@ const address = ({ team, saison, spiel }: { team: string; saison: string; spiel:
 /** The refusal of a line-up's read to a person holding no seat on the club in the fixture's own season. */
 const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
 
-const TROUBLE = AREA_COPY.spieltagTrouble;
+const TROUBLE = AREA_COPY.spielTrouble;
 
 /**
  * The line-up the address names for a seat at its team and season; `null`, said as not found, for a malformed match id,

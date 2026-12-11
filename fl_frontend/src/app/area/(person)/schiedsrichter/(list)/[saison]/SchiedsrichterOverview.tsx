@@ -133,8 +133,8 @@ async function readSpiele(of: Promise<string | null>) {
 /** A referee gives the league no WhatsApp choice, so their match-day trouble goes to its mailbox. */
 const TROUBLE: CalloutProps = {
   tone: "info",
-  title: AREA_COPY.spieltagTrouble.title,
-  text: AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK),
+  title: AREA_COPY.spielTrouble.title,
+  text: AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
 };
 
 export function SchiedsrichterOverview({ saison }: { saison: Promise<string | null> }) {

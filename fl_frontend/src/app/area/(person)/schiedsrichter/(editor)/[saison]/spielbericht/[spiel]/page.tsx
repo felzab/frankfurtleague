@@ -41,7 +41,7 @@ const address = ({ saison, spiel }: Segments) => ROUTES.schiedsrichterSpielberic
 const UNBOOKED: ReadonlySet<Code> = new Set<Code>(["bericht_not_officiated"]);
 
 /** A referee gives the league no WhatsApp choice, so their match-day trouble goes to its mailbox; a past season's has none. */
-const TROUBLE: CalloutProps = { tone: "info", title: AREA_COPY.spieltagTrouble.title, text: AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK) };
+const TROUBLE: CalloutProps = { tone: "info", title: AREA_COPY.spielTrouble.title, text: AREA_COPY.spielTrouble.byMail(KONTAKT_LINK) };
 
 /**
  * `unbooked` for a fixture booked to another referee, or one a club's exit took them off; `null` for a malformed id, a

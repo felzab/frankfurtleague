@@ -45,7 +45,7 @@ type Row = CardActRowProps & { id: string };
 
 const WORDS = SERVER_COPY.overview;
 const TEAM = AREA_COPY.team;
-const TROUBLE = AREA_COPY.spieltagTrouble;
+const TROUBLE = AREA_COPY.spielTrouble;
 const line = COPY.shared.line;
 
 const TITLES = {

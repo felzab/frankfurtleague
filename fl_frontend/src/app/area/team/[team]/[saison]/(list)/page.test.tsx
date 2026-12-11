@@ -101,7 +101,7 @@ async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise
 
 // The harm: a contact pointed to a group they never joined, or past the group they are in, finds nobody there on the
 // day; a choice given on another club or season is not theirs here.
-describe("the match-day pointer", () => {
+describe("the pointer for trouble at a match", () => {
   const OTHER_TEAM = "6af32ed4205642a3fd5ee7e2";
   const pointerOf = async (seats: typeof account.seats) => {
     account.seats = seats;
@@ -116,7 +116,7 @@ describe("the match-day pointer", () => {
       { team_id: TEAM, saison_id: "2026", scope: "kontakt_data_whatsapp" },
     ]);
 
-    expect([allowed, elsewhere]).toStrictEqual([AREA_COPY.spieltagTrouble.inGroup, AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK)]);
+    expect([allowed, elsewhere]).toStrictEqual([AREA_COPY.spielTrouble.inGroup, AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
   });
 });
 

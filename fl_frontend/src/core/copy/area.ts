@@ -12,7 +12,7 @@ export const AREA_COPY = catalogue({
   },
 
   /** Where a club's contact or a referee turns when a match goes wrong on its day: by their own WhatsApp choice. */
-  spieltagTrouble: {
+  spielTrouble: {
     title: "Probleme am Spieltag?",
     /** For a contact who allowed WhatsApp, whom the league adds to its groups by hand, so the code holds no link to one. */
     inGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
