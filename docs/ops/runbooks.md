@@ -36,6 +36,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
 | [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
 | [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)                                 | Whom a match picture may show, and how a reported or illegal picture goes |
+| [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)                 | When an administrator adds a contact to their Gruppe's group              |
 
 ---
 
@@ -1843,3 +1844,14 @@ say, takes the same steps. Steps 1 and 3 follow
    about 8 days, but not one uploaded since the last snapshot.
 4. **Remove it during or right after that call**, unless the police say to wait, and from Instagram
    too.
+
+## 30. Adding a contact to their Gruppe's WhatsApp group
+
+**Nothing in the site reaches WhatsApp, so an administrator adds each contact who allowed it by
+hand**, after a club's acceptance and after each change of its seats. On the club's page,
+`/admin/saisons/{saison}/teams/{team_id}`, every seat whose row reads „WhatsApp“ „Ja“ goes into the
+group of the club's Gruppe in the league's WhatsApp community. The club area tells such a contact to
+write in that group when a match day goes wrong, so a contact left out has nowhere to write. A row
+shows the answer only once its person has confirmed, so a seat still „Unbestätigt“ is read again
+once it reads „Bestätigt“. Taking a person out of the groups is
+[section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
