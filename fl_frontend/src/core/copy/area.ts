@@ -5,6 +5,8 @@ import { COPY } from "./shared";
 import type { Copy, TextLink, Words } from "../copy";
 import type { FLCardColour, FLKontaktSeat, FLSonderereignis } from "../generated/client/types";
 
+const LEAGUE_DECIDES = "Termin gilt, bis die Liga entscheidet";
+
 /** The words a client component under `/area` reads, for a team's contact seats, a pupil and a referee. */
 export const AREA_COPY = catalogue({
   spieler: {
@@ -25,9 +27,9 @@ export const AREA_COPY = catalogue({
     /** The status card's title at a past season's address, whose seats admit nobody. */
     pastSaison: "Diese Saison ist abgeschlossen",
     /** A team's proposal moves nothing until the league saves a date. */
-    declineConsequence: "Über den Termin entscheidet die Liga.",
+    declineConsequence: `${LEAGUE_DECIDES}.`,
     /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
-    leagueDecides: "Termin gilt, bis die Liga entscheidet",
+    leagueDecides: LEAGUE_DECIDES,
     /** The squad's rows the cap counts, against the cap. */
     kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
 
