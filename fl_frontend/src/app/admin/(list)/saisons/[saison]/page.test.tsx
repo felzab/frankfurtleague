@@ -82,7 +82,7 @@ describe("the overview's row of a fixture owing answers", () => {
       reads: "due, a club never asked",
       kind: "spielbestaetigung_due" as const,
       parties: [party("team", null, false), party("schiedsrichter", null)],
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.spielplan.notAsked),
+      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, SERVER_COPY.overview.notAsked),
     },
     {
       reads: "overdue",

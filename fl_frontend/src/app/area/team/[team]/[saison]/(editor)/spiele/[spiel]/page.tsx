@@ -67,7 +67,7 @@ function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const open = marks !== null && marks.phase !== "locked" && spiel.sonderereignis === null ? marks : null;
   const due = open === null || open.stored ? null : dayIn(new Date(open.due_at));
   const owed = due === null ? null : open?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  const until = open === null ? null : words.changeableUntil(open.locks_at);
+  const until = open === null ? null : SERVER_COPY.aufstellung.changeableUntil(open.locks_at);
   return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed, until]);
 }
 

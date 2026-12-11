@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set(["valid", "vorschlag"]);
 
 /** Grey, since the league's own pass asks the club, which has nothing to do until it does. */
-const NOT_ASKED_CHIP: ChipProps = { tone: "neutral", label: COPY.spielplan.notAsked };
+const NOT_ASKED_CHIP: ChipProps = { tone: "neutral", label: SERVER_COPY.overview.notAsked };
 
 /**
  * No club asked about the match as it stands, on one still to come: dated and before its line-up's lock, or with no day
