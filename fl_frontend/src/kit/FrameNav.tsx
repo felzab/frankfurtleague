@@ -151,7 +151,7 @@ function SaisonMemory({
   return null;
 }
 
-/** The Navigation API, which TypeScript declares on every window though a browser before 2026 lacks it. */
+/** The Navigation API, which TypeScript declares on every window though Safari before 26.2 and Firefox before 147 lack it. */
 const navigationApi = (): Navigation | undefined => ("navigation" in window ? window.navigation : undefined);
 
 function onEntryChange(change: () => void) {
