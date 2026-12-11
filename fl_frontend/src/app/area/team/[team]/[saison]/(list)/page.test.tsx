@@ -7,6 +7,7 @@ import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
@@ -128,7 +129,7 @@ describe("a past season's address", () => {
     const held = (await pastAt(TEAM)) as { props: { card: { title: string } } };
     const refused = await thrownRedirect(pastAt("6af32ed4205642a3fd5ee7e2"));
 
-    expect([held.props.card.title, refused.address]).toStrictEqual([COPY.shared.pastSaison, ROUTES.area.path()]);
+    expect([held.props.card.title, refused.address]).toStrictEqual([SERVER_COPY.area.pastSaison, ROUTES.area.path()]);
   });
 });
 

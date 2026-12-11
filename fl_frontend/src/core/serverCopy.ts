@@ -78,6 +78,7 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
+const PAST_SAISON = "Diese Saison ist abgeschlossen";
 const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
@@ -165,7 +166,7 @@ export const SERVER_COPY = catalogue({
    * `undefined` where one it names is missing.
    */
   refusalLine: {
-    saison_past: `${COPY.shared.pastSaison}.`,
+    saison_past: `${PAST_SAISON}.`,
     spiel_outside_spieltag: "Dieses Datum liegt außerhalb des Spieltags.",
     state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
@@ -1008,7 +1009,7 @@ export const SERVER_COPY = catalogue({
 
   /**
    * The areas under `/area` as a server page alone words them, beside `AREA_COPY`: the landing of a person no entry
-   * admits to a page, a row's line, and the match report's pages where no form stands.
+   * admits to a page, a row's line, the match report's pages where no form stands, and a finished season's club page.
    */
   area: {
     /** Konto's callout for a signed-in person no entry admits to a page, by what stands in the way. */
@@ -1029,6 +1030,7 @@ export const SERVER_COPY = catalogue({
       /** A finished season's fixture whose report was never written, which its form takes no more of. */
       unreported: "Kein Spielbericht eingetragen",
     },
+    pastSaison: PAST_SAISON,
   },
 
   /** One word for where a season stands: before its start, running, or over once its places are decided. */
