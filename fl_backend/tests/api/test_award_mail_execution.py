@@ -138,7 +138,7 @@ class TestTheAwardIsToldOnce:
         later = declared.model_copy(update={"time": "19:00:00"})
         clubs = {team_id: {"name": NAMES[team_id][0], "kontakte": kontakte(team_id)} for team_id in (ALPHA, BETA)}
 
-        assert award_notices_of(stored=declared, patched=later, junctions=clubs, version=declared.version) == []
+        assert award_notices_of(stored=declared, patched=later, junctions=clubs) == []
 
 
 @pytest.mark.db

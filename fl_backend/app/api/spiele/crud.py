@@ -820,8 +820,7 @@ async def _owe_the_result_notices(
     )
     named = {row["team_id"]: row for row in junctions}
     mails = [
-        # Keyed by the `version` the save was made on, so a retried transaction owes nothing twice and every later save afresh.
-        *award_notices_of(stored=stored, patched=judged.patched, junctions=named, version=stored.version),
+        *award_notices_of(stored=stored, patched=judged.patched, junctions=named),
         *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named),
     ]
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
