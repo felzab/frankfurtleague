@@ -12,7 +12,7 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { ComponentProps, ReactNode } from "react";
 
-export type BracketSpiel = ComponentProps<typeof BracketCard> & { id: string };
+export type BracketSpiel = Omit<ComponentProps<typeof BracketCard>, "eighth"> & { id: string };
 
 /** One round, its matches in the bracket's order, so a match stands under the two that feed it. */
 export type BracketRound = { id: string; label: Copy; spiele: ReadonlyArray<BracketSpiel> };
@@ -106,7 +106,10 @@ function Row({ label, spiele, width, fed }: { label: Copy; spiele: ReadonlyArray
             key={id}
             className={cell()}>
             <div className={card()}>
-              <BracketCard {...spiel} />
+              <BracketCard
+                {...spiel}
+                eighth={width === 8}
+              />
             </div>
           </li>
         ))}
