@@ -29,7 +29,7 @@ import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
-import { POINTS_OF_KIND, requiredOf } from "./saisonValues";
+import { POINTS_DEFAULTS, POINTS_OF_KIND, requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
 
 import type { BoxRule, BoxRules } from "@/core/boxRules";
@@ -336,10 +336,8 @@ export function SaisonEditor({
     const hidden = POINTS_OF_KIND[kind === "unentschieden" ? "elfmeterschiessen" : "unentschieden"];
     setAside({ ...aside, ...Object.fromEntries(hidden.map((box) => [box, draft[box]])) });
     for (const box of hidden) set(box, record.values[box]);
-    for (const box of POINTS_OF_KIND[kind]) {
-      const held = aside[box];
-      if (held !== undefined) set(box, held);
-    }
+    // A box never hidden this visit was never shown either, so the stored season holds no worth for it: its default.
+    for (const box of POINTS_OF_KIND[kind]) set(box, aside[box] ?? POINTS_DEFAULTS[box]);
     set("rules.points.kind", kind);
   };
 
