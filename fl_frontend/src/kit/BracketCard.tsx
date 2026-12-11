@@ -44,10 +44,10 @@ const card = tv({
   },
   variants: {
     // „Spiel 62“ would not fit beside „n. E.“ on the narrow card, nor on an eight-wide tree's card under a 64-rem box,
-    // whose column is an eighth of it: each shows the figure alone.
+    // whose column is an eighth of it: each shows the figure alone, „Spiel 62“ still what a screen reader hears.
     eighth: {
-      false: { number: "@max-2xl:hidden", figure: "@2xl:hidden" },
-      true: { number: "@max-5xl:hidden", figure: "@5xl:hidden" },
+      false: { number: "@max-2xl:sr-only", figure: "@2xl:hidden" },
+      true: { number: "@max-5xl:sr-only", figure: "@5xl:hidden" },
     },
   },
   defaultVariants: { eighth: false },
@@ -120,7 +120,11 @@ export function BracketCard({
     <span className={style.body()}>
       <span className={style.head()}>
         <span className={style.number()}>{COPY.spielplan.number(spielNr)}</span>
-        <span className={style.figure()}>{formatNumber(spielNr)}</span>
+        <span
+          aria-hidden
+          className={style.figure()}>
+          {formatNumber(spielNr)}
+        </span>
         {elfmeterschiessen}
       </span>
       <Line
