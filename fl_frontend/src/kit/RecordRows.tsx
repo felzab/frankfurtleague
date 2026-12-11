@@ -60,10 +60,8 @@ const recordRows = tv({
     // A row brings the box's insets itself, so the hairline over it reaches the box's edges, and its cells hang from
     // their tops, so its controls stay on one line while one of them says something.
     row: `col-span-full grid grid-cols-subgrid items-start gap-y-2 p-4 ${stacked()}`,
-    // Where the first line cannot hold the lead, the figure and the cross, about 285 px of the row's width with a mouse
-    // and 300 px on a touch screen's larger controls, the cross stands on the label's line, and the figure reaches into
-    // the cross's column, so the cross is never drawn over the figure. The query reads the list's box, the row's width
-    // with its 16-px insets: under 20 rem, a row under 288 px; on a touch screen under 24 rem, a row under 352 px.
+    // Where the first line cannot hold the lead, the figure and the cross, the cross stands on the label's line and the
+    // figure takes its column.
     label: smallCaps({
       class:
         "col-span-full row-start-1 @max-xs:col-span-2 @max-xs:self-center pointer-coarse:@max-sm:col-span-2 pointer-coarse:@max-sm:self-center",
