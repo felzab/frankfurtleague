@@ -213,7 +213,10 @@ function Replacement({
         plural={COPY.page.teams}
         isLocked={begun}
         value={out}
-        onChange={setOut}
+        onChange={(id) => {
+          setOut(id);
+          setPicked(undefined);
+        }}
       />
       <ComboBox
         label={WORDS.incoming}
