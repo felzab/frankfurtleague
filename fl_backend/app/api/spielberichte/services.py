@@ -326,8 +326,6 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
 
 
-# The states awaiting the administrator: an adopted or set-aside report awaits nothing, and one on a match that took no place awaits
-# nothing anyone can do.
 type FLSpielberichtOpenState = Literal["proposed", "differing", "sides_changed"]
 
 BERICHT_OPEN_STATES: Final[frozenset[FLSpielberichtOpenState]] = frozenset(get_args(FLSpielberichtOpenState.__value__))
