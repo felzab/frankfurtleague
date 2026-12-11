@@ -140,12 +140,6 @@ class FLSpielEditorAufstellungMarks(BaseReadModel):
     team2: FLAufstellungMarks | None
 
 
-class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
-    """A club's decline proposing another date and hour, neither adopted nor discarded."""
-
-    vorschlag: FLSpielbestaetigungAppointment
-
-
 class FLSpielbestaetigungEditorRow(BaseReadModel):
     """A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
 
@@ -170,7 +164,7 @@ class FLSpielbestaetigungEditorRow(BaseReadModel):
     # kick-off or a move ended may not, which `state` alone does not tell apart.
     enterable: bool
     # The club's standing proposal, which „Übernehmen“ and „Verwerfen“ act on; null on every other row.
-    vorschlag_open: FLSpielbestaetigungEditorVorschlag | None
+    vorschlag_open: FLSpielbestaetigungAppointment | None
 
 
 class FLSpieleAdminSingleResponse(BaseReadModel):
@@ -548,7 +542,7 @@ async def read_spiel_editor(
                 "due_by": due_by_of(row),
                 "lapsed_on": lapsed_on(spielbestaetigung_raw=row, reason=reason, spiel=ansetzung_state.spiel, austritte=austritte, now=now),
                 "enterable": find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now) is None,
-                "vorschlag_open": {"vorschlag": row["answer"]["vorschlag"]} if proposing else None,
+                "vorschlag_open": row["answer"]["vorschlag"] if proposing else None,
             }
         )
 
