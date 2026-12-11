@@ -3480,8 +3480,9 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
- * confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
+ * The row's links are cleared, and its colour and contacts too unless an application arrives, which brings its people
+ * and the colour the payload picks; the outgoing club's live squad rows are retired, its confirmed seats and those
+ * pupils told. Each party still on a fixture that a lifted call-off told it is on is told
  * what the change of club means for it.
  * @summary Replace a club in a season, keeping its schedule
  */

@@ -11567,8 +11567,8 @@
       "FLSpielErgebnisVoidedData": {
         "description": "A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.",
         "properties": {
-          "caused_by": {
-            "title": "Caused By",
+          "caused_by_spiel_nr": {
+            "title": "Caused By Spiel Nr",
             "type": "integer"
           },
           "kind": {
@@ -11599,7 +11599,7 @@
           "spiel_nr",
           "spiel",
           "voided",
-          "caused_by"
+          "caused_by_spiel_nr"
         ],
         "title": "FLSpielErgebnisVoidedData",
         "type": "object"
@@ -13800,7 +13800,7 @@
           "vorschlag_open": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielbestaetigungEditorVorschlag"
+                "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
               },
               {
                 "type": "null"
@@ -13821,19 +13821,6 @@
           "vorschlag_open"
         ],
         "title": "FLSpielbestaetigungEditorRow",
-        "type": "object"
-      },
-      "FLSpielbestaetigungEditorVorschlag": {
-        "description": "A club's decline proposing another date and hour, neither adopted nor discarded.",
-        "properties": {
-          "vorschlag": {
-            "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
-          }
-        },
-        "required": [
-          "vorschlag"
-        ],
-        "title": "FLSpielbestaetigungEditorVorschlag",
         "type": "object"
       },
       "FLSpielbestaetigungEnterPayload": {
@@ -24574,7 +24561,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its\nconfirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too unless an application arrives, which brings its people\nand the colour the payload picks; the outgoing club's live squad rows are retired, its confirmed seats and those\npupils told. Each party still on a fixture that a lifted call-off told it is on is told\nwhat the change of club means for it.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

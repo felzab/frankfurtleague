@@ -2916,7 +2916,7 @@ export interface FLSpielAwardedData {
  * A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.
  */
 export interface FLSpielErgebnisVoidedData {
-  caused_by: number;
+  caused_by_spiel_nr: number;
   kind: "spiel_ergebnis_voided";
   spiel: FLSpielMailEntry;
   spiel_nr: number;
@@ -5051,13 +5051,6 @@ export const FLSpielbestaetigungState = {
 } as const;
 
 /**
- * A club's decline proposing another date and hour, neither adopted nor discarded.
- */
-export interface FLSpielbestaetigungEditorVorschlag {
-  vorschlag: FLSpielbestaetigungAppointment;
-}
-
-/**
  * A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
  *
  * Never `vorschlag`: an open row reads `valid` while its party may still answer.
@@ -5074,7 +5067,7 @@ export interface FLSpielbestaetigungEditorRow {
   lapsed_on: string | null;
   party: FLSpielbestaetigungPartyTeam | FLSpielbestaetigungPartySchiedsrichter;
   state: FLSpielbestaetigungState;
-  vorschlag_open: FLSpielbestaetigungEditorVorschlag | null;
+  vorschlag_open: FLSpielbestaetigungAppointment | null;
 }
 
 /**

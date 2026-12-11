@@ -874,8 +874,9 @@ async def replace_saison_team(
 ) -> None:
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
-    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
-    confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
+    The row's links are cleared, and its colour and contacts too unless an application arrives, which brings its people
+    and the colour the payload picks; the outgoing club's live squad rows are retired, its confirmed seats and those
+    pupils told. Each party still on a fixture that a lifted call-off told it is on is told
     what the change of club means for it.
     """
 
@@ -888,7 +889,7 @@ async def replace_saison_team(
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def hand_the_row_over(session: AsyncClientSession) -> None:
-        # For the 404 and the name, seats and version the outgoing club's notice names; the club's own document is never read.
+        # For the 404, the name and seats the outgoing club's notice names, and the version keying it; the club's own document is never read.
         outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
@@ -1009,8 +1010,8 @@ async def replace_saison_team(
         updated_raw = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            # The colour, the contacts and their links leave with the outgoing school, an application's people taking the
-            # seats. The row holds no exit to clear: one is recorded only from the season's start, which refuses a replacement.
+            # The colour, the contacts and their links leave with the outgoing school, an application bringing its people and
+            # the colour picked. The row holds no exit to clear: one is recorded only from the season's start, which refuses a replacement.
             update={
                 "$set": {
                     **incoming_side,

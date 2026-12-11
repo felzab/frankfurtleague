@@ -442,7 +442,7 @@ class FLReplacementBewerbung(BasePayload):
     version: CustomVersion
     # A new school's code, null for a club picked or bearing the school's name, which keeps its own.
     shorthand: CustomShorthand | None = None
-    # Assigned as at the acceptance, which says why a wish is not one.
+    # Assigned, never read off the wish: two schools may wish for one colour.
     trikot_farbe: FLTrikotFarbe | None
 
 

@@ -310,7 +310,7 @@ class FLSpielErgebnisVoidedData(BaseReadModel):
     # Null where the match held an event alone and no goals.
     voided: FLSpielMailErgebnis | None
     # The match whose save deleted it.
-    caused_by: int
+    caused_by_spiel_nr: int
 
 
 class FLAustrittNoticeData(BaseReadModel):

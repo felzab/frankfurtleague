@@ -1731,8 +1731,8 @@ def brings_a_declared_loss(*, stored: FLSpiel, patched: FLSpiel) -> bool:
     return patched.sonderereignis in SONDEREREIGNIS_SPIELVERLUST and patched.sonderereignis != stored.sonderereignis
 
 
-def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[Any, Mapping[str, Any]], version: int) -> list[OwedMail]:
-    """Both clubs' word where this save brings a declared loss, keyed by the `version` the save was made on."""
+def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[Any, Mapping[str, Any]]) -> list[OwedMail]:
+    """Both clubs' word where this save brings a declared loss, keyed by `stored.version` so a retried transaction owes nothing twice."""
 
     lost_by = SONDEREREIGNIS_SPIELVERLUST.get(patched.sonderereignis or "")
     if lost_by is None or not brings_a_declared_loss(stored=stored, patched=patched):
@@ -1751,14 +1751,14 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
         after=after,
     )
 
-    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{version}")
+    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{stored.version}")
 
 
 def voided_notices_of(
     *,
     saison: Sequence[FLSpiel],
     voided: Sequence[FLSpielVoidedErgebnis],
-    caused_by: int,
+    caused_by_spiel_nr: int,
     junctions: Mapping[Any, Mapping[str, Any]],
 ) -> list[OwedMail]:
     """Both clubs' word of each result a save deletes, as `saison` held it, keyed by that `version`, which each deletion raises."""
@@ -1772,7 +1772,7 @@ def voided_notices_of(
             spiel_nr=held.spiel_nr,
             spiel=_mail_entry_of(held, junctions),
             voided=_mail_ergebnis_of(held),
-            caused_by=caused_by,
+            caused_by_spiel_nr=caused_by_spiel_nr,
         )
         mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{held.version}")
 

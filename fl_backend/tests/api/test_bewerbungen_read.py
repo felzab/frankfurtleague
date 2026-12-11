@@ -275,7 +275,7 @@ class TestTheDayTheApplicationLapses:
 
 
 class TestTheSeatsConfirmed:
-    """How far a pending application stands from the league's decision, as the account page and the list count it."""
+    """How far a pending application stands from the league's decision."""
 
     def test_a_seat_counts_once_its_person_confirmed_it(self):
         confirmed, waiting = documents.kontaktperson_document("Anke", confirmed_at="2026-04-02"), documents.kontaktperson_document("Berta")

@@ -304,10 +304,8 @@ async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_
 
     (uebersicht,) = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewVorschlagRow)]
     served = {_party_id(row): row for row in editor.spielbestaetigungen}
-    vorschlag_open = served[AWAY].vorschlag_open
 
-    assert vorschlag_open is not None
-    assert (served[AWAY].id, vorschlag_open.vorschlag) == (uebersicht.spielbestaetigung_id, uebersicht.vorschlag)
+    assert (served[AWAY].id, served[AWAY].vorschlag_open) == (uebersicht.spielbestaetigung_id, uebersicht.vorschlag)
     assert served[AWAY].id == proposing["_id"]
     # Both clubs have answered, so the referee's row alone takes an answer.
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {

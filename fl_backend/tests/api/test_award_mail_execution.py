@@ -121,7 +121,7 @@ class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
                 "spiel_nr": HALBFINALE_NR,
                 "spiel": SEMI_FINAL,
                 "voided": SEMI_FINAL_RESULT,
-                "caused_by": VIERTELFINALE_NR,
+                "caused_by_spiel_nr": VIERTELFINALE_NR,
             },
         }
         assert Counter(mail.data.kind for mail in mails) == {"spiel_awarded": 6, "spiel_ergebnis_voided": 6}
@@ -138,7 +138,7 @@ class TestTheAwardIsToldOnce:
         later = declared.model_copy(update={"time": "19:00:00"})
         clubs = {team_id: {"name": NAMES[team_id][0], "kontakte": kontakte(team_id)} for team_id in (ALPHA, BETA)}
 
-        assert award_notices_of(stored=declared, patched=later, junctions=clubs, version=declared.version) == []
+        assert award_notices_of(stored=declared, patched=later, junctions=clubs) == []
 
 
 @pytest.mark.db
