@@ -279,7 +279,7 @@ class FLSaisonAdminIncomingBewerbung(BaseReadModel):
     version: int
     # The school as submitted, or the picked club's own name.
     name: str
-    # The code of the club it names, or that a new school's name names; null for a new school, which the replacement gives one.
+    # The code of the club it picked or its new school's name matches; null where no club matches, and the replacement gives one.
     shorthand: str | None
     wunschfarbe: FLTrikotFarbe
 

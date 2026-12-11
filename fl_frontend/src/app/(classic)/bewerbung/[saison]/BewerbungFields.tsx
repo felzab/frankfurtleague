@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
@@ -19,6 +19,7 @@ import { useUnsavedChangesWarning } from "@/kit/useUnsavedChangesWarning";
 
 import type { FLBewerbungSchuleOption, FLKontaktSeat, FLSchulform, FLTrikotFarbe } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
+import type { Ref } from "react";
 
 const { team, shared } = COPY;
 const { bewerbung } = PUBLIC_COPY;
@@ -28,11 +29,12 @@ const SCHULFORMEN = Object.keys(team.schulformOption) as FLSchulform[];
 /** What a typed box takes, so its text outlasts its box's going, as a seat a press covers or a switch folds away. */
 type Box = (name: string) => { name: string; defaultValue?: string; onChange: (value: string) => void };
 
-function NewSchool({ box }: { box: Box }) {
+function NewSchool({ box, teamName }: { box: Box; teamName: Ref<HTMLInputElement> }) {
   const schulform = box("schule.schulform");
   return (
     <>
       <TextField
+        ref={teamName}
         {...box("schule.team_name")}
         label={team.teamName}
         description={bewerbung.teamNameDescription}
@@ -105,6 +107,16 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
   // Written as it is typed and read when a box comes back, so no render follows a keystroke.
   const [typed] = useState(() => new Map<string, string>());
   const coveredLine = useId();
+  const teamName = useRef<HTMLInputElement>(null);
+  const isEntryPressed = useRef(false);
+
+  // The school box's last entry turns the switch on, which disables the box holding the focus, so the new school's team
+  // name takes it rather than the document.
+  useEffect(() => {
+    if (!switchedOn || !isEntryPressed.current) return;
+    isEntryPressed.current = false;
+    teamName.current?.focus();
+  }, [switchedOn]);
 
   // A long form, entered once by somebody who has it saved nowhere else; the answer replaces the form, ending the warning.
   useUnsavedChangesWarning(hasTyped);
@@ -139,6 +151,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
                 label: bewerbung.schoolNotListed,
                 onCreate: (name) => {
                   if (name !== "") box("schule.team_name").onChange(name);
+                  isEntryPressed.current = true;
                   setSwitchedOn(true);
                 },
               }}
@@ -152,7 +165,12 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
             />
           </>
         )}
-        {isNewSchool && <NewSchool box={box} />}
+        {isNewSchool && (
+          <NewSchool
+            box={box}
+            teamName={teamName}
+          />
+        )}
         <TextField
           {...box("stufengroesse")}
           label={team.stufengroesse}
