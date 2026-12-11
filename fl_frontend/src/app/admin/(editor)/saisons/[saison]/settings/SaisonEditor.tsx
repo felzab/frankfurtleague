@@ -23,6 +23,7 @@ import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
+import { Switch } from "@/kit/Switch";
 import { Table } from "@/kit/Table";
 import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
@@ -53,6 +54,8 @@ const TIEBREAK: readonly Option[] = [
 ];
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
+
+type PointsBox = "rules.win_points" | "rules.draw_points" | "rules.loss_points" | "rules.elfmeterschiessen_win_points";
 
 export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
 
@@ -321,6 +324,20 @@ export function SaisonEditor({
 
   const of = { saison_id: saison, holder };
 
+  // Keyed by its field, since the draw switch changes which boxes stand in the points' rows.
+  const points = (box: PointsBox, label: Copy) => (
+    <TextField
+      key={box}
+      label={label}
+      name={box}
+      holds={2}
+      kind="digits"
+      isLocked={facts.begun}
+      value={draft[box]}
+      onChange={(value) => set(box, value)}
+    />
+  );
+
   // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
   // replacement; a draw the three counts it was drawn from; a stored result the start date, which no match holds before
   // the start, so the start's reason covers it.
@@ -364,45 +381,28 @@ export function SaisonEditor({
       // The start fixes the points and the tiebreak; a forfeit's goals stay open all season.
       fields: (
         <>
-          <FieldRows label={COPY.shared.punkte}>
-            <TextField
-              label={WORDS.winPoints}
-              name="rules.win_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.win_points"]}
-              onChange={(value) => set("rules.win_points", value)}
-            />
-            <TextField
-              label={WORDS.drawPoints}
-              name="rules.draw_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.draw_points"]}
-              onChange={(value) => set("rules.draw_points", value)}
-            />
-            <TextField
-              label={WORDS.lossPoints}
-              name="rules.loss_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.loss_points"]}
-              onChange={(value) => set("rules.loss_points", value)}
-            />
-            <TextField
-              label={COPY.spielplan.siegElfmeterschiessen}
-              name="rules.elfmeterschiessen_win_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              description={WORDS.elfmeterschiessenEmpty}
-              value={draft["rules.elfmeterschiessen_win_points"]}
-              onChange={(value) => set("rules.elfmeterschiessen_win_points", value)}
-            />
-          </FieldRows>
+          <Switch
+            label={WORDS.unentschiedenAllowed}
+            name="unentschiedenAllowed"
+            isLocked={facts.begun}
+            isSelected={draft.unentschiedenAllowed}
+            onChange={(allowed) => set("unentschiedenAllowed", allowed)}
+          />
+          {draft.unentschiedenAllowed ? (
+            <FieldRows label={COPY.shared.punkte}>
+              {points("rules.win_points", WORDS.winPoints)}
+              {points("rules.draw_points", WORDS.drawPoints)}
+              {points("rules.loss_points", WORDS.lossPoints)}
+            </FieldRows>
+          ) : (
+            <FieldRows label={COPY.shared.punkte}>
+              {points("rules.win_points", WORDS.winPoints)}
+              {points("rules.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
+              {/* A shoot-out's loser scores the draw's points, so the draw's box stands under the loser's label. */}
+              {points("rules.draw_points", COPY.spielplan.niederlageElfmeterschiessen)}
+              {points("rules.loss_points", WORDS.lossPoints)}
+            </FieldRows>
+          )}
           <Select
             label={WORDS.tiebreak}
             name="rules.tiebreak_order"

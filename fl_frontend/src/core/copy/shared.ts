@@ -13,6 +13,7 @@ import {
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
+  NIEDERLAGE,
   OWNER_TIER,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
@@ -563,6 +564,7 @@ export const COPY = catalogue({
     minute: "Minute",
     elfmeterschiessen: ELFMETERSCHIESSEN,
     siegElfmeterschiessen: `${SIEG} im ${ELFMETERSCHIESSEN}`,
+    niederlageElfmeterschiessen: `${NIEDERLAGE} im ${ELFMETERSCHIESSEN}`,
     /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */

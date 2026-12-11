@@ -27,7 +27,8 @@ const SaveSaison = z.object({
   id: SaisonsPatchSaisonParams.shape.saison_id,
   version: shape.version,
   // Each box under the path the write names its field by, one key holding its dots, so a refusal of that path lands on
-  // its box by the builder's own rule; the two pauses are the screen's, the write holding each window's `open`.
+  // its box by the builder's own rule; the two pauses and the draw switch are the screen's, the write holding each
+  // window's `open` and a season with draws as one without shoot-out points.
   changes: z
     .object({
       start_date: fromBox<string | null, typeof shape.start_date>(shape.start_date),
@@ -36,6 +37,7 @@ const SaveSaison = z.object({
       "rules.draw_points": numberBox(rules.draw_points),
       "rules.loss_points": numberBox(rules.loss_points),
       "rules.elfmeterschiessen_win_points": numberBox(rules.elfmeterschiessen_win_points),
+      unentschiedenAllowed: z.boolean(),
       "rules.tiebreak_order": fromBox<string, typeof rules.tiebreak_order>(rules.tiebreak_order),
       "rules.number_of_gruppen": numberBox(rules.number_of_gruppen),
       "rules.teams_per_gruppe": numberBox(rules.teams_per_gruppe),
@@ -63,7 +65,14 @@ function payloadOf(saison: FLSaisonAdmin, changes: Changes): Omit<FLPatchSaisonP
   const stored = saison.rules;
   const bewerbungStart = either(changes["bewerbung.start"], saison.bewerbung?.start ?? null);
   const bewerbungEnd = either(changes["bewerbung.end"], saison.bewerbung?.end ?? null);
-  const required = requiredOf({ "bewerbung.start": bewerbungStart, "bewerbung.end": bewerbungEnd });
+  const unentschiedenAllowed = either(changes.unentschiedenAllowed, stored.elfmeterschiessen_win_points === null);
+  const elfmeterschiessenWin = either(changes["rules.elfmeterschiessen_win_points"], stored.elfmeterschiessen_win_points);
+  const required = requiredOf({
+    "bewerbung.start": bewerbungStart,
+    "bewerbung.end": bewerbungEnd,
+    unentschiedenAllowed,
+    "rules.elfmeterschiessen_win_points": elfmeterschiessenWin,
+  });
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
   // `open` is the form's own flag and the link's, which each box sets as its pause.
   const bewerbungPaused = either(changes.bewerbungPaused, saison.bewerbung?.open === false);
@@ -77,7 +86,8 @@ function payloadOf(saison: FLSaisonAdmin, changes: Changes): Omit<FLPatchSaisonP
       win_points: either(changes["rules.win_points"], stored.win_points),
       draw_points: either(changes["rules.draw_points"], stored.draw_points),
       loss_points: either(changes["rules.loss_points"], stored.loss_points),
-      elfmeterschiessen_win_points: either(changes["rules.elfmeterschiessen_win_points"], stored.elfmeterschiessen_win_points),
+      // A season with draws stores no shoot-out points, whatever its hidden box still holds.
+      elfmeterschiessen_win_points: unentschiedenAllowed ? null : elfmeterschiessenWin,
       tiebreak_order: either(changes["rules.tiebreak_order"], stored.tiebreak_order),
       number_of_gruppen: either(changes["rules.number_of_gruppen"], stored.number_of_gruppen),
       teams_per_gruppe: either(changes["rules.teams_per_gruppe"], stored.teams_per_gruppe),

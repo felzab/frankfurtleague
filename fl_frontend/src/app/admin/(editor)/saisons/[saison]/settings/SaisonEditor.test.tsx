@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,6 +41,7 @@ const VALUES: SaisonValues = {
   "rules.draw_points": "1",
   "rules.loss_points": "0",
   "rules.elfmeterschiessen_win_points": "",
+  unentschiedenAllowed: true,
   "rules.tiebreak_order": "tordifferenz",
   "rules.number_of_gruppen": "2",
   "rules.teams_per_gruppe": "4",
@@ -80,6 +81,33 @@ async function choose(label: string, name: string) {
   await userEvent.type(box, name);
   await userEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
 }
+
+// The harm: the shoot-out's loser box bound to another field than the draw's, whose points the table gives that loser,
+// or a typed value lost on a flip, would store points the administrator never saw.
+describe("the points' switch", () => {
+  it("swaps the draw's box for the shoot-out's two, the loser's holding the draw's points, and keeps what was typed", async () => {
+    renderUnderNext(editor, AT_ADDRESS);
+    const allowed = screen.getByRole("switch", { name: WORDS.unentschiedenAllowed });
+    const box = (label: string) => screen.getByRole("textbox", { name: label });
+    const absent = (label: string) => expect(screen.queryByRole("textbox", { name: label })).toBeNull();
+
+    expect(allowed).toHaveProperty("checked", true);
+    expect(box(WORDS.drawPoints)).toHaveProperty("value", "1");
+    absent(COPY.spielplan.siegElfmeterschiessen);
+
+    await userEvent.click(allowed);
+    absent(WORDS.drawPoints);
+    expect(box(COPY.spielplan.niederlageElfmeterschiessen)).toHaveProperty("value", "1");
+    await userEvent.type(box(COPY.spielplan.siegElfmeterschiessen), "2");
+
+    await userEvent.click(allowed);
+    absent(COPY.spielplan.siegElfmeterschiessen);
+    await userEvent.click(allowed);
+    expect(box(COPY.spielplan.siegElfmeterschiessen)).toHaveProperty("value", "2");
+    // The switch and the shoot-out's box, each differing from the stored season.
+    expect(screen.getByText(COPY.template.changesPending(2), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
+  });
+});
 
 // The harm: a colour picked because it leaves with one outgoing club stays picked once another is chosen, though a club
 // still in the season holds it, and the save is refused with the false „Die Seite ist nicht mehr aktuell.“

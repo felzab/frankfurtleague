@@ -54,6 +54,7 @@ const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 const PERIOD = "Zeitraum";
 const NOMINEE_FROM = "Nachnominierung ab";
+const UNENTSCHIEDEN = "Unentschieden";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
@@ -162,7 +163,9 @@ export const ADMIN_COPY = catalogue({
       spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
 
     winPoints: SIEG,
-    drawPoints: "Unentschieden",
+    drawPoints: UNENTSCHIEDEN,
+    /** Off, a level group match goes to a shoot-out, whose winner and loser each score their own box. */
+    unentschiedenAllowed: `${UNENTSCHIEDEN} erlauben`,
     lossPoints: NIEDERLAGE,
     tiebreak: COPY.shared.tiebreak,
     tordifferenz: COPY.shared.tordifferenz,
@@ -202,8 +205,6 @@ export const ADMIN_COPY = catalogue({
 
     /** A swap's facts row, one per club, its value the club moving into that group. */
     swapInto: (gruppe: string) => `${AFTER} in ${GRUPPE(gruppe)}`,
-    /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
-    elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
     /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
     registrierungEndsToday: (from: CalendarDay) => `${NOMINEE_FROM} ${formatDate(from)}`,
 
