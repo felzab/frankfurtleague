@@ -219,8 +219,9 @@ closed.
 ## The competition's own rules
 
 - **Nothing about scoring is a constant.** What each result is worth is the season's `points`, and
-  the only bound on the worths is their order, from the win down to the loss, each at most the one
-  before it and a win worth more than nothing (`rules_points_out_of_order`).
+  the only bounds on the worths are their order, from the win down to the loss, each at most the one
+  before it (`rules_points_out_of_order`), and the model's: no worth below nothing, and a win worth
+  more.
 - **A season decides whether a level group match stands as a draw or goes to a shoot-out**, by the
   kind of its `points` (`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`). A season of draws
   holds the worths of a win, a draw and a loss; a season of shoot-outs holds those of a win, a win
