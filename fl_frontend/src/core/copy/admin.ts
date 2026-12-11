@@ -76,6 +76,8 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
+    /** Why „Stilllegen“ is locked: a match still to come is set at the venue, which the page lists. */
+    retireLocked: "Noch für Spiele belegt",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */
@@ -113,7 +115,7 @@ export const ADMIN_COPY = catalogue({
   kind: "Art",
   dates: {
     period: PERIOD,
-    start: "Beginn",
+    start: COPY.shared.start,
     end: "Ende",
     /** Under a matchday's dates: its fixtures' days bound them, which a match moved first frees. */
     startBound: "Spätestens am Tag des ersten Spiels",
@@ -137,7 +139,7 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    /** Why „Stilllegen“ is locked: a match still to come books the person, or the venue, which the page lists. */
+    /** Why „Stilllegen“ is locked: a match still to come books the person, which the page lists. */
     retireLocked: "Noch für Spiele eingeteilt",
   },
 
@@ -163,9 +165,9 @@ export const ADMIN_COPY = catalogue({
     winPoints: SIEG,
     drawPoints: "Unentschieden",
     lossPoints: NIEDERLAGE,
-    tiebreak: "Bei Punktgleichheit",
-    tordifferenz: "Tordifferenz",
-    direkterVergleich: "Direkter Vergleich",
+    tiebreak: COPY.shared.tiebreak,
+    tordifferenz: COPY.shared.tordifferenz,
+    direkterVergleich: COPY.shared.direkterVergleich,
     gruppen: "Gruppen",
     teamsPerGruppe: "Teams pro Gruppe",
     qualifiers: "Qualifikanten pro Gruppe",
@@ -237,7 +239,7 @@ export const ADMIN_COPY = catalogue({
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
     /** Under a match's date: the matchday's span, the bound its save refuses a day outside of. */
-    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Im ${PERIOD} des Spieltags, ${formatPeriod(start, end)}`,
+    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Spieltag ${formatPeriod(start, end)}`,
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
@@ -301,7 +303,7 @@ export const ADMIN_COPY = catalogue({
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: "Nachnominierung ab",
     linkOnce: "Der Link ist nur jetzt zu sehen.",
-    linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
+    linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",

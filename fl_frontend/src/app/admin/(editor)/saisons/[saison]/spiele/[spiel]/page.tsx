@@ -117,21 +117,22 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
 /** The report's section: none of its entries where it names other clubs than the sides, whose plaques they would take. */
 function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Spielbericht {
   const shown = { head: SPIELBERICHT_HEAD, plural: SERVER_COPY.saison.spiel.toreAndCards };
-  if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null };
+  if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null, setAside: null };
   if (bericht.sides_changed.length > 0) {
-    return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed };
+    return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed, setAside: null };
   }
+  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, bericht) : null;
   return {
     ...shown,
     rows: berichtRows(spiel, bericht),
     remarks: bericht.remarks === null ? null : { record: bericht.remarks },
     sidesChanged: null,
+    setAside: proposal === null ? null : COPY.shared.line([proposal.text, COPY.shared.toast.done.discard]),
   };
 }
 
-function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
-  if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
-  const differing = bericht.state === "differing";
+/** The report's proposed result, as its line says it and as the fields hold it: `null` where it proposes none. */
+function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): Pick<Adoption, "text" | "values"> | null {
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
@@ -140,10 +141,8 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     return words === null
       ? null
       : {
-          version: bericht.version,
           text: WORDS.fromSpielbericht(words.title),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
-          differing,
         };
   }
   if (tore1 === null || tore2 === null) return null;
@@ -155,12 +154,13 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
-  return {
-    version: bericht.version,
-    text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)),
-    values,
-    differing,
-  };
+  return { text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
+}
+
+function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
+  if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
+  const proposal = proposalOf(spiel, bericht);
+  return proposal === null ? null : { ...proposal, version: bericht.version, differing: bericht.state === "differing" };
 }
 
 type Slot = { date: string | null; time: string | null };
