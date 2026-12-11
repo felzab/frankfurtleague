@@ -294,9 +294,11 @@ const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
   ergebnis === null ? COPY.spielplan.noErgebnis : COPY.spielplan.score(ergebnis.tore, ergebnis.elfmeterschiessen);
 
 /** The match's number and its moment, the rows naming a match a result mail is about. */
-const resultFacts = (spielNr: number, spiel: FLSpielMailEntry): Fact[] => [
+const resultFacts = (spielNr: number, { date, time, ...spiel }: FLSpielMailEntry): Fact[] => [
   { label: FACT.nummer, value: formatNumber(spielNr) },
-  { label: FACT.date, value: WORDS.when(dayOf(spiel.date), timeOf(spiel.time)) },
+  ...(date !== null && time !== null
+    ? whenFacts({ ...spiel, date, time })
+    : [{ label: FACT.date, value: WORDS.when(dayOf(date), timeOf(time)) }]),
 ];
 
 /**
