@@ -119,8 +119,9 @@ restore both from your worktree's root with
 `git restore --source=HEAD --staged --worktree -- fl_backend/openapi.json fl_frontend/src/core/generated/`
 before each commit and before you stop, since the landing regenerates and commits them. This takes
 the place of the writer definition's own rule to commit them with the change. Your committed tip
-then type-checks only after `pnpm run contract`, so run it again before any check you make after
-that commit; what it writes is the one uncommitted change a plant may start from.
+holds the generated files as they were, so run it again before any check you make after that commit,
+and a plant in `fl_backend/app` that a frontend check is to catch runs it again after planting and
+after the restore; what it writes is the one uncommitted change a plant may start from.
 
 ## Traps
 
