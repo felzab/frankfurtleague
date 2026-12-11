@@ -134,7 +134,6 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
 /** Where an arrival is a complete application's school, the application's version, and whether its school is new to the league. */
 export type Incoming = { id: string; name: string; bewerbung: { version: number; newSchool: boolean } | null };
 
-/** What the replacement sends for its arrival: a club by its id, or an application, a new school's with the code typed for it. */
 const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
   bewerbung === null
     ? { incoming_team_id: id }
@@ -185,7 +184,7 @@ function Replacement({
           run: async () => {
             if (out === null || arriving === undefined) return { ok: false };
             const answer = await replaceTeam({ saison_id: saison, team_id: out, ...arrivalOf(arriving, shorthand) });
-            // The code's box stands outside the question, so its question names the taken code, as the bulk card's chip does.
+            // The code's box stands outside the question, so its question names the taken code.
             return !answer.ok && answer.kinds?.shorthand === "duplicate_key"
               ? { ...answer, reason: ADMIN_COPY.bewerbung.shorthandTaken }
               : answer;
@@ -259,7 +258,6 @@ export function SaisonEditor({
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly Incoming[];
-  /** Read on the server, where the replacement's lane is. */
   codeRule: BoxRule;
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
