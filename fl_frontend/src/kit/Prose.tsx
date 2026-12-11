@@ -33,7 +33,7 @@ const prose = tv({
   },
 });
 
-function Run({ text }: { text: ProseText }) {
+export function Run({ text }: { text: ProseText }) {
   return text.map((part, index) =>
     typeof part === "string" ? (
       part

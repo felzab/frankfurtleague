@@ -162,7 +162,7 @@ function seatRow(seat: FLTeamSeat) {
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await overviewOf(seat);
+  const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {
@@ -185,7 +185,7 @@ async function readOverview(params: Props["params"]) {
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
-    seats: { title: TITLES.seats, rows: read.seats.map(seatRow) },
+    seats: { title: TITLES.seats, rows: read.seats.map(seatRow), foot: { title: trouble.title, text: trouble.text } },
   };
 }
 
@@ -215,7 +215,6 @@ export default async function TeamOverviewPage({ params }: Props) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}
-      callout={requireTeamSeats(params, address).then(([seat]) => spielTroubleOf(seat))}
       list={{ kind: "cards", content: readOverview(params) }}
     />
   );

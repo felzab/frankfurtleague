@@ -22,8 +22,8 @@ import type {
   FLTeamPanelRegistrierung,
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
-import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
+import type { ProseText } from "@/kit/Prose";
 import type { ReactElement } from "react";
 
 const TEAM = "6af32ed4205642a3fd5ee7e1";
@@ -87,11 +87,9 @@ async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetig
   const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
     typeof TeamOverviewPage
   >[0])) as {
-    props: { callout: Promise<CalloutProps>; list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }> }> } };
+    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> } };
   };
-  // Both reads, so neither is left running past its case.
-  const [callout, { cards }] = await Promise.all([page.props.callout, page.props.list.content]);
-  return { callout, cards };
+  return page.props.list.content;
 }
 
 async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise<Rows> {
@@ -105,7 +103,7 @@ describe("the pointer for trouble at a match", () => {
   const OTHER_TEAM = "6af32ed4205642a3fd5ee7e2";
   const pointerOf = async (seats: typeof account.seats) => {
     account.seats = seats;
-    return (await pageOf({})).callout.text;
+    return (await pageOf({})).seats.foot.text;
   };
 
   it("names the WhatsApp group to a contact who allowed it on this club's season, else the league's mailbox", async () => {
