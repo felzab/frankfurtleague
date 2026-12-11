@@ -99,6 +99,8 @@ class FLWithdrawalNoticeData(BaseReadModel):
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
+    # The act's German day, which the deadline the notice names counts from, however late the outbox hands it out.
+    withdrawn_on: CustomDateString
 
 
 class FLAddressChangeLinkData(BaseReadModel):

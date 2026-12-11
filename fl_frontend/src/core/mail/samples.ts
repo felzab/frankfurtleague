@@ -75,6 +75,7 @@ const WITHDRAWAL: FLWithdrawalNoticeData = {
   seat: { team: TEAM, saison_id: SAISON },
   withdrawn: ["whatsapp", "media"],
   erased: false,
+  withdrawn_on: "2030-03-01",
 };
 
 const GRANTED: FLGrantData = {

@@ -26,7 +26,7 @@ from app.api.registrierungen.services import build_erasure_registrierung_filter,
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
 from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
-from app.core.clock import utc_stamp
+from app.core.clock import german_day, utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
@@ -157,7 +157,9 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
     grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
     holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
-    data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased)
+    data = FLWithdrawalNoticeData(
+        kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
+    )
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],
         session=session,

@@ -378,6 +378,7 @@ class TestTheHoldersNotice:
                     "seat": None,
                     "withdrawn": ["name", "whatsapp", "media"],
                     "erased": True,
+                    "withdrawn_on": "2126-04-01",
                 },
             )
         ]
