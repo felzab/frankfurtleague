@@ -173,7 +173,7 @@ describe("a goal naming nobody", () => {
 });
 
 // The harm: a shoot-out sent with one figure, or a level group match's left out where its season needs it, which the
-// write refuses, the boxes left unmarked.
+// write refuses, the boxes left unmarked; or one asked of an abandoned match, which leaves its report unfiled.
 describe("a shoot-out the save sends", () => {
   it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
     // A final with no report yet, so level: no goal on either side.
@@ -188,20 +188,25 @@ describe("a shoot-out the save sends", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it("is asked for whole on a level group match where its season plays one, an abandoned match's too", async () => {
+  it("is asked for whole on a level group match where its season plays one", async () => {
     state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
 
     const required = COPY.shared.field.required;
-    for (const changes of [{}, { sonderereignis: "abgebrochen" }] as const) {
-      expect(await saveBericht({ id: SPIEL_ID, version: 3, changes })).toStrictEqual({
-        ok: false,
-        fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
-        kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
-      });
-    }
+    expect(await saveBericht({ id: SPIEL_ID, version: 3, changes: {} })).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+    });
     expect(writes()).toHaveLength(0);
 
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "3" } });
     expect(writes()[0]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
+  });
+
+  it("is not asked for on an abandoned level group match, whose result the committee decides", async () => {
+    state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
+    expect(writes()[0]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: null, sonderereignis: "abgebrochen" } } });
   });
 });

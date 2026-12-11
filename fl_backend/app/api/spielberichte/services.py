@@ -229,16 +229,16 @@ def find_elfmeter_in_gruppe_refusal(*, context: BerichtContext, payload: FLSpiel
 
 
 def find_missing_elfmeterschiessen_refusal(*, context: BerichtContext, payload: FLSpielberichtBerichtPayload) -> tuple[FieldFault, ...]:
-    """A fault on each shoot-out box where the proposal is a level group result the save would refuse without one, or none.
+    """A fault on each shoot-out box where a level group result stating no event proposes no shoot-out, or none.
 
-    An abandonment included, as the save refuses it; a no-show proposes no goals, the league composing them.
+    An abandonment's result is the committee's to decide, and a no-show's goals are the league's to compose.
     """
 
     if context.spiel["saison_phase"] != "gruppenphase" or not context.elfmeterschiessen_in_gruppenphase:
         return ()
 
     proposed = payload.proposed()
-    if proposed.elfmeterschiessen is not None or proposed.team1_tore is None or proposed.team1_tore != proposed.team2_tore:
+    if proposed.sonderereignis is not None or proposed.elfmeterschiessen is not None or proposed.team1_tore != proposed.team2_tore:
         return ()
 
     return tuple(

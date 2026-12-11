@@ -224,11 +224,12 @@ closed.
 - **A season decides whether a level group match stands as a draw or goes to a shoot-out**, by the
   kind of its `points` (`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`). A season of draws
   holds the worths of a win, a draw and a loss; a season of shoot-outs holds those of a win, a win
-  and a loss in the shoot-out, and a loss, and no draw's worth, since no draw stands in it. There a
-  level group result without its shoot-out is refused whatever befell the match, an abandoned one
-  included, since a forgotten one would cost the winner points in silence. Where no winner can be
-  named, the committee leaves an abandoned match without a result while it decides, then has it
-  replayed, awards a score that is not level, or annuls it.
+  and a loss in the shoot-out, and a loss, and no draw's worth, since no draw stands in it. There
+  the match editor refuses a level group result without its shoot-out whatever befell the match, an
+  abandoned one included, since a forgotten one would cost the winner points in silence. Where no
+  winner can be named, the committee leaves an abandoned match without a result while it decides,
+  then has it replayed, awards a score that is not level, or annuls it; the `Spielbericht` of such a
+  match may propose its level score without a shoot-out, since a proposal counts for nothing.
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
   (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
