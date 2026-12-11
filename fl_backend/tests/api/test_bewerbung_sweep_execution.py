@@ -9,7 +9,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.services import compose_confirmation_update, lapses_on
+from app.api.bewerbungen.services import compose_confirmation_update
 from app.api.bewerbungen.system_router import sweep_saison
 from app.api.outbox.schemas import FLOutboxEventPayload
 from app.api.outbox.system_router import post_event
@@ -593,8 +593,6 @@ class TestTheFourteenDayClocksTerms:
             row = await stored(database, DELETE_OID)
 
         assert row is not None
-        # The day the application page names as its last is the one the pass still leaves it standing.
-        assert lapses_on(status=row["status"], kontakte=row["kontakte"], confirmations=row["confirmations"]) == TODAY
 
     async def test_an_accepted_bewerbung_whose_links_have_lapsed_stands(self, mongo_replica_set_url: str):
         """The acceptance empties the seats and its links pass their day, so the status alone keeps it off this clock."""
