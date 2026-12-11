@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-import { KONTAKT_LINK } from "@/core/brand";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -9,7 +8,7 @@ import { logRefused } from "@/core/refused";
 import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { getAccountEinwilligungen } from "@/features/account/queries";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
@@ -35,7 +34,6 @@ import type {
   FLTeamSeat,
 } from "@/core/generated/client/types";
 import type { TeamSeat } from "@/features/roles/personGuards";
-import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
@@ -45,7 +43,6 @@ type Row = CardActRowProps & { id: string };
 
 const WORDS = SERVER_COPY.overview;
 const TEAM = AREA_COPY.team;
-const TROUBLE = AREA_COPY.spielTrouble;
 const line = COPY.shared.line;
 
 const TITLES = {
@@ -162,14 +159,6 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-/** A contact who allowed WhatsApp is in the league's group of their Gruppe, so trouble goes there, else to the mailbox. */
-async function troubleOf(params: Props["params"]): Promise<CalloutProps> {
-  const [{ team_id, saison_id }] = await requireTeamSeats(params, address);
-  const { seats } = await getAccountEinwilligungen();
-  const inGroup = seats.some((held) => held.team_id === team_id && held.saison_id === saison_id && held.scope === "kontakt_data_whatsapp");
-  return { tone: "info", title: TROUBLE.title, text: inGroup ? TROUBLE.inGroup : TROUBLE.byMail(KONTAKT_LINK) };
-}
-
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
@@ -226,7 +215,7 @@ export default async function TeamOverviewPage({ params }: Props) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}
-      callout={troubleOf(params)}
+      callout={requireTeamSeats(params, address).then(([seat]) => spielTroubleOf(seat))}
       list={{ kind: "cards", content: readOverview(params) }}
     />
   );

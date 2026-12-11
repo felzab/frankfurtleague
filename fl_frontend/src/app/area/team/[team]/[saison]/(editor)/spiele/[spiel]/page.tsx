@@ -1,14 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
-import { KONTAKT_LINK } from "@/core/brand";
-import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { getAccountEinwilligungen } from "@/features/account/queries";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
@@ -23,8 +21,6 @@ import { TeamAufstellung } from "./TeamAufstellung";
 
 import type { Copy } from "@/core/copy";
 import type { Code, FLAufstellungResponse } from "@/core/generated/client/types";
-import type { TeamSeat } from "@/features/roles/personGuards";
-import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { Metadata } from "next";
 
@@ -34,8 +30,6 @@ const address = ({ team, saison, spiel }: { team: string; saison: string; spiel:
 
 /** The refusal of a line-up's read to a person holding no seat on the club in the fixture's own season. */
 const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
-
-const TROUBLE = AREA_COPY.spielTrouble;
 
 /**
  * The line-up the address names for a seat at its team and season; `null`, said as not found, for a malformed match id,
@@ -83,17 +77,10 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
   return AUFSTELLUNG_CHIP[marks.phase];
 }
 
-/** A contact who allowed WhatsApp is in the league's group of their Gruppe, so trouble goes there, else to the mailbox. */
-async function troubleOf({ team_id, saison_id }: TeamSeat): Promise<CalloutProps> {
-  const { seats } = await getAccountEinwilligungen();
-  const inGroup = seats.some((held) => held.team_id === team_id && held.saison_id === saison_id && held.scope === "kontakt_data_whatsapp");
-  return { tone: "info", title: TROUBLE.title, text: inGroup ? TROUBLE.inGroup : TROUBLE.byMail(KONTAKT_LINK) };
-}
-
 /** A match with no day or hour takes no line-up, so the page says what of its slot is still open. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), troubleOf(seat)]);
+  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);
