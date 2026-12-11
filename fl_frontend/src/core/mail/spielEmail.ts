@@ -148,7 +148,7 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
     paragraphs: [[lead]],
     ...(moved ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom),
-    afterBlock: [[WORDS.sayYesOrNo, WORDS.untilKickOff]],
+    afterBlock: [[WORDS.sayYesOrNo]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }
