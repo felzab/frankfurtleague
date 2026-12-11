@@ -164,8 +164,8 @@ export const ADMIN_COPY = catalogue({
 
     winPoints: SIEG,
     drawPoints: UNENTSCHIEDEN,
-    /** Off, a level group match goes to a shoot-out, whose winner and loser each score their own box. */
-    unentschiedenAllowed: `${UNENTSCHIEDEN} erlauben`,
+    /** On, a level group match goes to a shoot-out, whose winner and loser each score their own box. */
+    ohneUnentschieden: `Ohne ${UNENTSCHIEDEN}`,
     lossPoints: NIEDERLAGE,
     tiebreak: COPY.shared.tiebreak,
     tordifferenz: COPY.shared.tordifferenz,
