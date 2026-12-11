@@ -239,7 +239,7 @@ export const ADMIN_COPY = catalogue({
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
     /** Under a match's date: the matchday's span, the bound its save refuses a day outside of. */
-    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Im ${PERIOD} des Spieltags, ${formatPeriod(start, end)}`,
+    inSpieltag: (start: CalendarDay, end: CalendarDay) => `Spieltag ${formatPeriod(start, end)}`,
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
