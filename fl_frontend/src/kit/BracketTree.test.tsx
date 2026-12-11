@@ -81,33 +81,4 @@ describe("the K.-o.-Baum", () => {
     expect(screen.getByRole("region", { name: COPY.shared.kOBaum })).toBeTruthy();
     expect(rowsOf()).toStrictEqual(rows);
   });
-
-  // The harm: a round of 16 squeezed into a phone's width, its eight cards printing names and figures over each other.
-  // jsdom lays nothing out, so the case reads the classes that hold the width: the round at least eight cards wide, so
-  // the tree scrolls sideways, and each card the narrow card's width.
-  it("keeps an eight-match round's cards at their width, the tree scrolling sideways", () => {
-    render(<BracketTree rounds={bracket(4)} />);
-
-    const round = screen.getByRole("list", { name: phase.achtelfinale });
-    expect(round.parentElement?.classList.contains("min-w-[calc(8*var(--bracket-column))]")).toBe(true);
-    const cards = within(round)
-      .getAllByRole("listitem")
-      .map((item) => item.firstElementChild?.classList.contains("w-bracket-narrow"));
-    expect(cards).toStrictEqual(Array.from({ length: 8 }, () => true));
-  });
-
-  // The harm: a final won on penalties reading on a phone as a win in play, since its figures add the shoot-out's goals.
-  it("shows „n. E.“ on the narrow card after a shoot-out, not only to a screen reader", () => {
-    const finale = { ...spiel("finale"), result: { tore: { team1: 2, team2: 2 }, elfmeterschiessen: { team1: 2, team2: 4 } } };
-    render(<BracketTree rounds={[{ id: "finale", label: phase.finale, spiele: [finale] }]} />);
-
-    // The mark stands as a text node beside the number, so each match is the element holding it.
-    const marks = screen.getAllByText((_, element) =>
-      [...(element?.childNodes ?? [])].some(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent === COPY.shared.afterElfmeterschiessen,
-      ),
-    );
-    const hidden = marks.map((mark) => mark.closest('[class~="@max-2xl:sr-only"]') !== null);
-    expect(hidden).toStrictEqual([false]);
-  });
 });

@@ -10,6 +10,12 @@ export const cardSurface = tv({ base: "rounded-lg border border-border bg-bg-car
  */
 export const cardHover = tv({ base: hoverLook({ host: "link" }) });
 
+/**
+ * A table's row its link covers, clipped to itself, since Safari before 27 stretches every row's link over the whole
+ * table (WebKit bug 240961).
+ */
+export const linkedRow = tv({ base: `${cardHover()} [clip-path:inset(0)]` });
+
 export const headGround = tv({ base: "bg-bg-card-head" });
 
 export const stacked = tv({ base: "border-t border-border first:border-t-0" });

@@ -91,11 +91,7 @@ type Slots = ReturnType<typeof recordRows>;
 function UnderLabelRoom({ children }: { children: ReactNode }) {
   return (
     <div className={fieldRoot()}>
-      <span
-        aria-hidden
-        className={fieldLabel({ class: "invisible" })}>
-        &nbsp;
-      </span>
+      <span className={fieldLabel({ class: "invisible" })}>&nbsp;</span>
       {children}
     </div>
   );

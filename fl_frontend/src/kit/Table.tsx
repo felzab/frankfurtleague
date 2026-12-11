@@ -4,7 +4,7 @@ import { boundBy, LINE_SEPARATOR, lineOf, textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
 import { AddressWords, addressWords, isAddress } from "./AddressWords";
-import { cardHover, cardSurface, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
+import { cardSurface, linkedRow, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
@@ -292,9 +292,8 @@ const table = tv({
     lone: {
       true: {},
     },
-    // Clipped to itself, since Safari before 27 stretches every row's link over the whole table (WebKit bug 240961).
     linked: {
-      true: { row: `${cardHover()} [clip-path:inset(0)]` },
+      true: { row: linkedRow() },
     },
     muted: {
       true: { row: "text-fg-muted" },

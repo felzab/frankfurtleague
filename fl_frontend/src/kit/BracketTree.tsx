@@ -25,9 +25,8 @@ const key = (count: Width) => String(count) as `${Width}`;
 
 const tree = tv({
   slots: {
-    // The block's box chooses the tree's form: the narrow form below 42 rem, as a list stacks there, and the wide one
-    // from it. A column is never narrower than the narrow card, or than a wide card of four rounds at 42 rem, so a
-    // wider first round scrolls rather than squeezing its cards over each other.
+    // The block's box chooses the tree's form, narrow below 42 rem, and a column never narrows past a card, so a wide
+    // first round scrolls.
     root: "overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-column:calc(var(--container-2xl)/4)] @2xl:[--bracket-gap:3rem]",
     round: "",
     // The round's name on a line of its own over its cards, centred, where no line feeding a round of two or more
