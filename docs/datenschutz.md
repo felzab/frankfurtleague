@@ -98,9 +98,15 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     school's details, its address among them. The persons are named by whoever submits the
     application or by an administrator, so their data is taken from a third party (Art. 14).
   - Recipients: administrators; an application's Ansprechperson, who is told which seats objected,
-    naming no holder, at an address that may be unconfirmed; every seat holder of a season row, who
-    sees on the team's overview each other seat's holder by name, the seats they hold and whether
-    they confirmed, never their address, telephone number or birthdate.
+    naming no holder, at an address that may be unconfirmed; each holder of a confirmed seat of a
+    pending application, who reads on Konto how many of its seats confirmed, never which; every seat
+    holder of a season row, who sees on the team's overview each other seat's holder by name, the
+    seats they hold and whether they confirmed, never their address, telephone number or birthdate.
+- **The signed contract** (on paper only, kept by the league's management).
+  - People and data: the names and signatures of a team's Ansprechperson and Stellvertretung, who
+    sign the league's contract, and for a signer under 18 those of the parents or the guardian, who
+    consent. How long it may be kept is put to a Datenschutzexperte
+    ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the
     name's publication and media on consent.

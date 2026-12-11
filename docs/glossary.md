@@ -150,9 +150,9 @@ server from the two `tore` values. A shoot-out is never part of it.\
 ### `Elfmeterschießen`
 
 **Is:** `elfmeterschiessen` on a match, the penalty shoot-out's own scoreline, null on every match
-that did not finish level and on every no-show. In the knockout it decides who advances. A group
-match holds one only in a season whose rules set `elfmeterschiessen_win_points`, and the table then
-counts the match by it.\
+that did not finish level, on every no-show and on every match the league declares lost. In the
+knockout it decides who advances. A group match holds one only in a season whose rules set
+`elfmeterschiessen_win_points`, and the table then counts the match by it.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielElfmeterschiessen`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
@@ -189,7 +189,8 @@ than globally, by which a `Quelle` names a match.\
 is nothing to say. It is not a delete: the match keeps its row, its `spiel_nr` and its bracket slot,
 and a no-show still counts in the table through its awarded result. `spielverlust_team1` and
 `spielverlust_team2` name the side a played match is declared lost for, the rules' „Spielverlust“,
-on screen „Von der Liga gewertet“: its goals are the season's award, as a no-show's are.\
+on the public pages „Von der Liga gewertet“ and in the match editor „Spielverlust Team 1“ or
+„Spielverlust Team 2“.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`; the groupings each
 reader asks, `fl_backend/app/api/spiele/schemas.py :: SONDEREREIGNIS_FORFEITED_BY` among them.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
@@ -317,9 +318,12 @@ ordinary state, and it is never a contact [`seat`](#seat).\
 **Is:** `owner` or `administration`, the tier of access to the league's administration a grant row
 holds; `owner` stands on exactly one row and alone adds, removes and hands over administrators. In
 code `admin` names the administration area, so the tier is always `admin_tier`, and it is neither
-`rolle` nor the session's `isAdmin`.\
+`rolle` nor the session's `isAdmin`. On screen the `owner` tier is „Leitung“ and the
+`administration` tier „Verwaltung“.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLAdminTier`, held to one owner by
-`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`.
+`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`; the screen words
+`fl_frontend/src/core/copy.ts :: OWNER_TIER` and
+`fl_frontend/src/core/copy/shared.ts :: COPY.shared.administration`.
 
 ### `stufe`
 

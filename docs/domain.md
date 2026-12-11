@@ -100,11 +100,12 @@ removed outright, with no row here brought up to date.
 - **Created** — always `future`. Nothing an admin submits sets `status`, and the activation below is
   the only code path in the system that writes it.
 - **Applications** — a school applies while the day falls between the two dates of the season's own
-  window, both included, and the season is still `future` (`bewerbung_window_closed`). Closing the
-  window early is moving its end to today or pausing it (`open`), its dates untouched. Accepting an
-  application creates the club where no club bears the school's name, capitals aside, and otherwise
-  enters the club that does, which keeps its code, and writes its junction row, held to the same
-  entry rules a direct entry meets. It waits until each contact person has confirmed their own seat
+  window, both included, and the season is still `future` (`bewerbung_window_closed`), since an
+  `active` season takes a new club only into a departed club's place. Closing the window early is
+  moving its end to today or pausing it (`open`), its dates untouched. Accepting an application
+  creates the club where no club bears the school's name, capitals aside, and otherwise enters the
+  club that does, which keeps its code, and writes its junction row, held to the same entry rules a
+  direct entry meets. It waits until each contact person has confirmed their own seat
   (`bewerbung_kontakte_unconfirmed`), since the confirmation is where that person agrees to hold the
   seat and gives the birth date their age floor is judged on, and the acceptance seats them as they
   confirmed. While every group is full, a complete application enters only through a replacement,
@@ -253,8 +254,9 @@ closed.
   protest it records `spielverlust_team1` or `spielverlust_team2`, and the save composes the goals
   from the season's award exactly as for a no-show, so the table and the bracket count them like any
   result and never read the event. The referee's report of such a match reads `awarded`, never
-  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match, and
-  both clubs of every later result it deletes.
+  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match. Every
+  save that deletes a later result, a corrected score as much as a declared loss, mails both clubs
+  of each match whose result it deleted.
 - **A club leaves one season, never the league.** An `austritt` record says which of the two routes
   out it took, and the club's own document is untouched by it. It takes effect on the season's start
   or later (`austritt_before_saison_start`): before the start a club out of the season is replaced,
