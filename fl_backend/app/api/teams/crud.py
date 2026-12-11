@@ -308,16 +308,17 @@ async def find_taken_name_refusal(
     saison_teams_collection: AsyncCollection,
     saison_id: str,
     name: str,
-    path: FieldPath,
     session: AsyncClientSession,
 ) -> FieldFault | None:
     """`team_name_taken` on the box naming the club: a club of the season plays under the name, one that left included."""
 
-    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name}, projection={"_id": 1}, session=session)
+    held = await saison_teams_collection.find_one(
+        {"saison_id": saison_id, "name": name}, projection={"_id": 1}, collation=GERMAN_CASELESS_COLLATION, session=session
+    )
     if held is None:
         return None
 
-    return FieldFault(path=path, code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=("schule", "team_name"), code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(
