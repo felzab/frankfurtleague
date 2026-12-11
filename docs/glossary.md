@@ -189,7 +189,8 @@ than globally, by which a `Quelle` names a match.\
 is nothing to say. It is not a delete: the match keeps its row, its `spiel_nr` and its bracket slot,
 and a no-show still counts in the table through its awarded result. `spielverlust_team1` and
 `spielverlust_team2` name the side a played match is declared lost for, the rules' „Spielverlust“,
-on screen „Von der Liga gewertet“: its goals are the season's award, as a no-show's are.\
+on the public pages „Von der Liga gewertet“ and in the match editor „Spielverlust Team 1“ or
+„Spielverlust Team 2“.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`; the groupings each
 reader asks, `fl_backend/app/api/spiele/schemas.py :: SONDEREREIGNIS_FORFEITED_BY` among them.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
