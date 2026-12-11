@@ -100,11 +100,12 @@ removed outright, with no row here brought up to date.
 - **Created** — always `future`. Nothing an admin submits sets `status`, and the activation below is
   the only code path in the system that writes it.
 - **Applications** — a school applies while the day falls between the two dates of the season's own
-  window, both included, and the season is still `future` (`bewerbung_window_closed`). Closing the
-  window early is moving its end to today or pausing it (`open`), its dates untouched. Accepting an
-  application creates the club where no club bears the school's name, capitals aside, and otherwise
-  enters the club that does, which keeps its code, and writes its junction row, held to the same
-  entry rules a direct entry meets. It waits until each contact person has confirmed their own seat
+  window, both included, and the season is still `future` (`bewerbung_window_closed`), since an
+  `active` season takes a new club only into a departed club's place. Closing the window early is
+  moving its end to today or pausing it (`open`), its dates untouched. Accepting an application
+  creates the club where no club bears the school's name, capitals aside, and otherwise enters the
+  club that does, which keeps its code, and writes its junction row, held to the same entry rules a
+  direct entry meets. It waits until each contact person has confirmed their own seat
   (`bewerbung_kontakte_unconfirmed`), since the confirmation is where that person agrees to hold the
   seat and gives the birth date their age floor is judged on, and the acceptance seats them as they
   confirmed. While every group is full, a complete application enters only through a replacement,
