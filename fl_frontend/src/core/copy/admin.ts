@@ -77,8 +77,6 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
-    /** Why „Stilllegen“ is locked: a match still to come is set at the venue, which the page lists. */
-    retireLocked: "Noch für Spiele belegt",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */
@@ -110,6 +108,8 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
+  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still to come names the record, which its page lists. */
+  spieleToComeLocked: "Noch in kommenden Spielen",
   /** A new school's replacement while its code is empty. */
   shorthandLocked: "Erst mit Kürzel",
 
@@ -140,8 +140,6 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
-    /** Why „Stilllegen“ is locked: a match still to come books the person, which the page lists. */
-    retireLocked: "Noch für Spiele eingeteilt",
   },
 
   saison: {

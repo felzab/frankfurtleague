@@ -111,7 +111,9 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       asking={asking}
       bookings={found.bookings.map(bookingRow)}
       // The retirement's own refusal, its matches listed above it.
-      danger={retired ? { kind: "reactivate" } : { kind: "retire", ...(found.bookings.length === 0 ? {} : { locked: WORDS.retireLocked }) }}
+      danger={
+        retired ? { kind: "reactivate" } : { kind: "retire", ...(found.bookings.length === 0 ? {} : { locked: ADMIN_COPY.spieleToComeLocked }) }
+      }
     />
   );
 }
