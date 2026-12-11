@@ -413,6 +413,53 @@ describe("a served fault at the next press", () => {
   });
 });
 
+// The harm: a box another choice no longer needs filled keeps „Pflichtfeld“ from a refused press past the next one, a
+// referee's shoot-out included beside the save's confirmation, and the person types figures for nothing.
+describe("a box's mark at the next press", () => {
+  it("follows each box's judgement at that press, a box no longer required losing its mark", async () => {
+    const send = vi.fn();
+    const form = (needed: readonly string[]) => (
+      <HeldForm
+        fieldErrors={undefined}
+        rules={{}}
+        required={needed}
+        isBusy={false}
+        onSend={send}>
+        <TextField
+          label={WORD}
+          name="dropped"
+          kind="text"
+        />
+        <TextField
+          label={COPY.shared.name}
+          name="kept"
+          kind="text"
+        />
+        <button type="submit">{COPY.shared.verb.save}</button>
+      </HeldForm>
+    );
+    const { rerender } = render(form(["dropped", "kept"]));
+    const dropped = screen.getByRole("textbox", { name: WORD });
+    const kept = screen.getByRole("textbox", { name: COPY.shared.name });
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    expect(dropped.getAttribute("aria-invalid")).toBe("true");
+
+    rerender(form(["kept"]));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+
+    expect(dropped.getAttribute("aria-invalid")).toBeNull();
+    expect(kept.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(kept);
+    expect(send).not.toHaveBeenCalled();
+
+    rerender(form([]));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(kept.getAttribute("aria-invalid")).toBeNull();
+  });
+});
+
 /** The press of a submit button, or of Enter, before any of the page's code runs. */
 const press = (root: HTMLElement) => root.querySelector("form")?.requestSubmit();
 
