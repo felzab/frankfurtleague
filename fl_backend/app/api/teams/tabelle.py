@@ -6,8 +6,17 @@ from itertools import combinations, product
 
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielCommon
-from app.api.teams.schemas import FLAustritt, FLGruppenTeam, FLTabelle, FLTabelleRow, FLTeam
-from app.api.teams.services import counted_tore, decided_elfmeterschiessen, offered_gruppen
+from app.api.teams.schemas import (
+    FLAustritt,
+    FLGruppenTeam,
+    FLSaisonPoints,
+    FLSaisonPointsElfmeterschiessen,
+    FLSaisonPointsUnentschieden,
+    FLTabelle,
+    FLTabelleRow,
+    FLTeam,
+)
+from app.api.teams.services import counted_tore, offered_gruppen, outcome_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
@@ -61,14 +70,8 @@ def _head_to_head_table(
         scored[team2_id] += tore2
         conceded[team2_id] += tore1
 
-        if tore1 == tore2:
-            side, worth = decided_elfmeterschiessen(spiel, rules) or (None, rules.draw_points)
-            punkte[team1_id] += worth if side == "team1" else rules.draw_points
-            punkte[team2_id] += worth if side == "team2" else rules.draw_points
-        else:
-            winner, loser = (team1_id, team2_id) if tore1 > tore2 else (team2_id, team1_id)
-            punkte[winner] += rules.win_points
-            punkte[loser] += rules.loss_points
+        punkte[team1_id] += outcome_of(rules.points, spiel, "team1", (tore1, tore2))[1]
+        punkte[team2_id] += outcome_of(rules.points, spiel, "team2", (tore2, tore1))[1]
 
     return _MiniTable(
         keys={team_id: (punkte[team_id], scored[team_id] - conceded[team_id], scored[team_id]) for team_id in ids},
@@ -257,20 +260,21 @@ class DecidedTabelle:
     by_platz: Mapping[int, FLTeam]
 
 
-def _endings(rules: FLSaisonRules) -> tuple[tuple[int, int, bool], ...]:
-    """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play."""
+def _endings(points: FLSaisonPoints) -> tuple[tuple[int, int, bool], ...]:
+    """Every way an open fixture can end, the last the call-off.
 
-    endings = (
-        (rules.win_points, rules.loss_points, True),
-        (rules.draw_points, rules.draw_points, True),
-        (rules.loss_points, rules.win_points, True),
-        (0, 0, False),
-    )
-    by_elfmeterschiessen = rules.elfmeterschiessen_win_points
-    if by_elfmeterschiessen is None:
-        return endings
+    The call-off alone awards nothing to both sides and alone leaves neither club the fixture to play.
+    """
 
-    return (*endings, (by_elfmeterschiessen, rules.draw_points, True), (rules.draw_points, by_elfmeterschiessen, True))
+    match points:
+        case FLSaisonPointsUnentschieden():
+            level = ((points.draw_points, points.draw_points, True),)
+        case FLSaisonPointsElfmeterschiessen():
+            # Never a draw: such a season saves no level group result without its shoot-out.
+            won, lost = points.elfmeterschiessen_win_points, points.elfmeterschiessen_loss_points
+            level = ((won, lost, True), (lost, won, True))
+
+    return ((points.win_points, points.loss_points, True), *level, (points.loss_points, points.win_points, True), (0, 0, False))
 
 
 def _decide_one_gruppe(
@@ -297,7 +301,7 @@ def _decide_one_gruppe(
     placeable = frozenset(team.id for team in teams if _may_hold_a_platz(team, still_to_play.get(team.id, 0), decided_on))
     is_complete = not open_pairs
 
-    each_ending = _endings(rules)
+    each_ending = _endings(rules.points)
     if len(each_ending) ** len(open_pairs) > CERTAINTY_WALK_LIMIT:
         return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz={})
 

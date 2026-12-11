@@ -72,7 +72,11 @@ class TestTheCreateMakesTheNextSaison:
         ("stored", "carried"),
         [
             pytest.param([], FIRST_SAISON_RULES.model_dump(mode="json"), id="the-league's-first-starting-rules"),
-            pytest.param([("2026", "past"), ("2027", "active")], {**documents.rules_document(), "win_points": 4}, id="the-newest's-rules"),
+            pytest.param(
+                [("2026", "past"), ("2027", "active")],
+                documents.rules_document(points=documents.unentschieden_points(win=4)),
+                id="the-newest's-rules",
+            ),
         ],
     )
     async def test_the_new_saison_carries_on_the_newest_saisons_rules(
@@ -82,7 +86,7 @@ class TestTheCreateMakesTheNextSaison:
 
         async with _on(mongo_replica_set_url, stored) as database:
             # The older season's rules apart from the newest's, so a create reading the wrong one is caught.
-            await database[Collection.SAISONS].update_one({"_id": "2027"}, {"$set": {"rules.win_points": 4}})
+            await database[Collection.SAISONS].update_one({"_id": "2027"}, {"$set": {"rules.points.win_points": 4}})
             await _create(database)
 
             # The one planned season a league holds, which the create stores.

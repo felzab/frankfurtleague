@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateLong,
   formatDayAndTime,
+  formatErgebnis,
   formatInstant,
   formatInstantShort,
   formatList,
@@ -30,6 +31,8 @@ import type {
   FLRefusedField,
   FLReportData,
   FLReportReason,
+  FLSaisonForfeitErgebnis,
+  FLSaisonPoints,
   FLSpielberichtOpenState,
   FLTabelleResponse,
   FLWithdrawalNoticeChoice,
@@ -64,6 +67,8 @@ const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 // The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
 const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
+// The points a forfeit leaves the side that stayed away, „null Punkten“ for none as the league's rules have always read.
+const punkteWith = (points: number) => (points === 0 ? "null Punkten" : boundBy(formatNumber(points), points === 1 ? "Punkt" : "Punkten"));
 // The open window's last day.
 const windowUntil = (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`;
 const gruppeName = COPY.shared.saisonPages.gruppe;
@@ -840,7 +845,12 @@ export const SERVER_COPY = catalogue({
       },
       rules: {
         title: "Die Regeln",
-        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen.",
+        /**
+         * The match's length, and the shoot-out after a level group match where the season the site is on plays one; with
+         * no season, the length alone, as a season with draws reads.
+         */
+        text: (kind: FLSaisonPoints["kind"] | null) =>
+          `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}.`,
       },
       purpose: {
         title: "Wofür",
@@ -917,8 +927,16 @@ export const SERVER_COPY = catalogue({
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",
-        answer:
-          "Fehlt ein Team ohne anerkannten Grund, kann das Spiel mit 0:3 und null Punkten gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.",
+        /**
+         * The award and the loss's points of the season the site is on, from the side that stayed away; with no season,
+         * the scoring alone.
+         */
+        answer: (forfeit: { awarded: FLSaisonForfeitErgebnis; lossPoints: number } | null) =>
+          `Fehlt ein Team ohne anerkannten Grund, kann das Spiel ${
+            forfeit === null
+              ? ""
+              : `mit ${formatErgebnis({ team1: forfeit.awarded.verlierer_tore, team2: forfeit.awarded.sieger_tore })} und ${punkteWith(forfeit.lossPoints)} `
+          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.`,
       },
       schiedsrichter: {
         question: "Kann ich Spiele pfeifen?",
@@ -1068,32 +1086,26 @@ export const SERVER_COPY = catalogue({
      * count as the table stands, in a running season too, and whose grey edge marks a shared place, no qualifier.
      */
     tabelle: {
-      help: ({
-        win_points: win,
-        draw_points: draw,
-        loss_points: loss,
-        elfmeterschiessen_win_points: elfmeterschiessenWin,
-        tiebreak_order: tiebreak,
-      }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
+      help: ({ points, tiebreak_order: tiebreak }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
         [
-          // A shoot-out decides every level group match, so no draw is scored, and its loser takes the draw's points.
+          // A shoot-out decides every level group match of a season without draws, so no draw is scored there.
           `${PUNKTE_SHORT}: ${pointsOf(
-            elfmeterschiessenWin === null
+            points.kind === "unentschieden"
               ? [
-                  [SIEGE_SHORT, win],
-                  [UNENTSCHIEDEN_SHORT, draw],
-                  [NIEDERLAGEN_SHORT, loss],
+                  [SIEGE_SHORT, points.win_points],
+                  [UNENTSCHIEDEN_SHORT, points.draw_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
                 ]
               : [
-                  [SIEGE_SHORT, win],
-                  [SIEGE_ELFMETERSCHIESSEN, elfmeterschiessenWin],
-                  [NIEDERLAGEN_ELFMETERSCHIESSEN, draw],
-                  [NIEDERLAGEN_SHORT, loss],
+                  [SIEGE_SHORT, points.win_points],
+                  [SIEGE_ELFMETERSCHIESSEN, points.elfmeterschiessen_win_points],
+                  [NIEDERLAGEN_ELFMETERSCHIESSEN, points.elfmeterschiessen_loss_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
                 ],
           )}`,
           `${COPY.shared.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenWin === null ? [] : [ELFMETERSCHIESSEN_MARKS]),
+          ...(points.kind === "unentschieden" ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,

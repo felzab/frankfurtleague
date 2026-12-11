@@ -397,10 +397,13 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
         assert self.refusal_of(proposing, saison_phase="achtelfinale") is None
         assert self.refusal_of(proposing, elfmeterschiessen_in_gruppenphase=True) is None
 
-    def test_where_an_elfmeterschiessen_decides_one_a_missing_one_is_refused_on_both_boxes(self):
+    @pytest.mark.parametrize("body", [payload([]), payload([], sonderereignis="abgebrochen")], ids=["played to its end", "abandoned level"])
+    def test_where_an_elfmeterschiessen_decides_one_a_missing_one_is_refused_on_both_boxes(self, body: dict[str, Any]):
+        """Whatever befell the match, as the save refuses it: an abandoned one left level names no winner either."""
+
         vorschlag = ("bericht", "ergebnis_vorschlag", "elfmeterschiessen")
 
-        assert self.refusal_of(payload([]), elfmeterschiessen_in_gruppenphase=True) == (
+        assert self.refusal_of(body, elfmeterschiessen_in_gruppenphase=True) == (
             Code.PAYLOAD_REFUSED,
             [(*vorschlag, "team1"), (*vorschlag, "team2")],
         )
@@ -409,7 +412,7 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
         ("body", "judged"),
         [
             pytest.param(payload([]), {"elfmeterschiessen_in_gruppenphase": False}, id="a season whose group draw stands"),
-            pytest.param(payload([], sonderereignis="abgebrochen"), {}, id="abandoned before any shoot-out"),
+            pytest.param(payload([], sonderereignis="nichtantreten_team1"), {}, id="a no-show, whose goals the league composes"),
             pytest.param(payload([tor("team1", LIVE1)]), {}, id="decided by its goals"),
             pytest.param(payload([]), {"saison_phase": "achtelfinale"}, id="a knockout fixture"),
         ],

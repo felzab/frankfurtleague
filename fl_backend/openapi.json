@@ -147,11 +147,9 @@
           "rules_capacity_below_use",
           "rules_saison_started",
           "rules_qualifiers_above_gruppe",
-          "rules_unentschieden_outvalues_win",
-          "rules_niederlage_outvalues_unentschieden",
-          "rules_elfmeterschiessen_out_of_order",
+          "rules_points_out_of_order",
           "rules_kader_below_use",
-          "rules_forfeit_unentschieden_in_a_knockout",
+          "rules_forfeit_sieger_not_ahead",
           "rules_shape_after_spielplan",
           "schiedsrichter_retired",
           "schiedsrichter_no_address",
@@ -5749,6 +5747,9 @@
       "FLLandingBeforeStart": {
         "description": "Before its start date: its opening match, the earliest dated group match, null while none is.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5762,6 +5763,9 @@
                 "type": "null"
               }
             ]
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "starts_at": {
             "format": "date-time",
@@ -5785,6 +5789,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "opening_spiel"
         ],
@@ -5827,6 +5833,9 @@
       "FLLandingDecided": {
         "description": "Once all four places are in: places one to four in their order.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5879,6 +5888,9 @@
             "title": "Podium",
             "type": "array"
           },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
+          },
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
@@ -5901,6 +5913,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "podium"
         ],
@@ -6044,9 +6058,15 @@
       "FLLandingRunning": {
         "description": "From its start date: two matches where the season has two, each side nearest first.\n\nA latest result and a next match where both exist, else two of the side that has them.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "recent": {
             "items": {
@@ -6084,6 +6104,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "recent",
           "upcoming"
@@ -9688,7 +9710,7 @@
         "type": "object"
       },
       "FLSaisonForfeitErgebnis": {
-        "description": "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nA level award needs a season with no knockout round.",
+        "description": "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nAn award names a winner: the side that turned up scores more goals than the side the forfeit goes against.",
         "properties": {
           "sieger_tore": {
             "minimum": 0.0,
@@ -9798,6 +9820,95 @@
         ],
         "type": "string"
       },
+      "FLSaisonPoints": {
+        "discriminator": {
+          "mapping": {
+            "elfmeterschiessen": "#/components/schemas/FLSaisonPointsElfmeterschiessen",
+            "unentschieden": "#/components/schemas/FLSaisonPointsUnentschieden"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FLSaisonPointsUnentschieden"
+          },
+          {
+            "$ref": "#/components/schemas/FLSaisonPointsElfmeterschiessen"
+          }
+        ]
+      },
+      "FLSaisonPointsElfmeterschiessen": {
+        "description": "A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.\n\nNo draw stands in such a season, so it holds no draw's worth.",
+        "properties": {
+          "elfmeterschiessen_loss_points": {
+            "minimum": 0.0,
+            "title": "Elfmeterschiessen Loss Points",
+            "type": "integer"
+          },
+          "elfmeterschiessen_win_points": {
+            "minimum": 0.0,
+            "title": "Elfmeterschiessen Win Points",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "elfmeterschiessen",
+            "title": "Kind",
+            "type": "string"
+          },
+          "loss_points": {
+            "minimum": 0.0,
+            "title": "Loss Points",
+            "type": "integer"
+          },
+          "win_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Win Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "win_points",
+          "elfmeterschiessen_win_points",
+          "elfmeterschiessen_loss_points",
+          "loss_points"
+        ],
+        "title": "FLSaisonPointsElfmeterschiessen",
+        "type": "object"
+      },
+      "FLSaisonPointsUnentschieden": {
+        "description": "A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth.",
+        "properties": {
+          "draw_points": {
+            "minimum": 0.0,
+            "title": "Draw Points",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "unentschieden",
+            "title": "Kind",
+            "type": "string"
+          },
+          "loss_points": {
+            "minimum": 0.0,
+            "title": "Loss Points",
+            "type": "integer"
+          },
+          "win_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Win Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "win_points",
+          "draw_points",
+          "loss_points"
+        ],
+        "title": "FLSaisonPointsUnentschieden",
+        "type": "object"
+      },
       "FLSaisonRegistrierung": {
         "description": "When a pupil's entry is an ordinary one: from the season's activation to `end`, which falls before the season's start.\n\nPast `end` the link runs on until the season ends and an entry is a Nachnominierung; `open` pauses the link alone.",
         "properties": {
@@ -9842,30 +9953,8 @@
             "title": "Allowed Stufen",
             "type": "array"
           },
-          "draw_points": {
-            "minimum": 0.0,
-            "title": "Draw Points",
-            "type": "integer"
-          },
-          "elfmeterschiessen_win_points": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Elfmeterschiessen Win Points"
-          },
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
-          },
-          "loss_points": {
-            "minimum": 0.0,
-            "title": "Loss Points",
-            "type": "integer"
           },
           "max_kader_size": {
             "exclusiveMinimum": 0.0,
@@ -9878,6 +9967,9 @@
             "maximum": 16.0,
             "title": "Number Of Gruppen",
             "type": "integer"
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "qualifiers_per_gruppe": {
             "exclusiveMinimum": 0.0,
@@ -9892,18 +9984,10 @@
           },
           "tiebreak_order": {
             "$ref": "#/components/schemas/FLTiebreakOrder"
-          },
-          "win_points": {
-            "exclusiveMinimum": 0.0,
-            "title": "Win Points",
-            "type": "integer"
           }
         },
         "required": [
-          "win_points",
-          "draw_points",
-          "loss_points",
-          "elfmeterschiessen_win_points",
+          "points",
           "qualifiers_per_gruppe",
           "number_of_gruppen",
           "teams_per_gruppe",
@@ -15809,27 +15893,11 @@
       "FLTabelleResponse": {
         "description": "One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.",
         "properties": {
-          "draw_points": {
-            "title": "Draw Points",
-            "type": "integer"
-          },
-          "elfmeterschiessen_win_points": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Elfmeterschiessen Win Points"
-          },
           "gruppen": {
             "$ref": "#/components/schemas/FLTabelle"
           },
-          "loss_points": {
-            "title": "Loss Points",
-            "type": "integer"
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "qualifiers_per_gruppe": {
             "exclusiveMinimum": 0.0,
@@ -15838,19 +15906,12 @@
           },
           "tiebreak_order": {
             "$ref": "#/components/schemas/FLTiebreakOrder"
-          },
-          "win_points": {
-            "title": "Win Points",
-            "type": "integer"
           }
         },
         "required": [
           "gruppen",
           "qualifiers_per_gruppe",
-          "win_points",
-          "draw_points",
-          "loss_points",
-          "elfmeterschiessen_win_points",
+          "points",
           "tiebreak_order"
         ],
         "title": "FLTabelleResponse",
@@ -17650,10 +17711,8 @@
           "state_ergebnis_on_a_non_event",
           "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
-          "rules_unentschieden_outvalues_win",
-          "rules_niederlage_outvalues_unentschieden",
-          "rules_elfmeterschiessen_out_of_order",
-          "rules_forfeit_unentschieden_in_a_knockout",
+          "rules_points_out_of_order",
+          "rules_forfeit_sieger_not_ahead",
           "rules_gruppen_in_use",
           "rules_capacity_below_use",
           "rules_kader_below_use",

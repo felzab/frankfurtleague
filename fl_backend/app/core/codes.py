@@ -191,14 +191,13 @@ class Code(StrEnum):
     RULES_BRACKET_IMPOSSIBLE = auto()
     RULES_GRUPPEN_IN_USE = auto()
     RULES_CAPACITY_BELOW_USE = auto()
-    # The freeze on points, tiebreak and qualifiers, once the season has started or is `past`.
+    # The freeze on points, forfeit award, tiebreak and qualifiers, once the season has started or is `past`.
     RULES_SAISON_STARTED = auto()
     RULES_QUALIFIERS_ABOVE_GRUPPE = auto()
-    RULES_UNENTSCHIEDEN_OUTVALUES_WIN = auto()
-    RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN = auto()
-    RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER = auto()
+    # One code for every worth, since one order runs from the win down to the loss in either kind of season.
+    RULES_POINTS_OUT_OF_ORDER = auto()
     RULES_KADER_BELOW_USE = auto()
-    RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT = auto()
+    RULES_FORFEIT_SIEGER_NOT_AHEAD = auto()
     RULES_SHAPE_AFTER_SPIELPLAN = auto()
     SCHIEDSRICHTER_RETIRED = auto()
     SCHIEDSRICHTER_NO_ADDRESS = auto()
@@ -313,10 +312,8 @@ type FieldCode = Literal[
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
     Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
-    Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
-    Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
-    Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
-    Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
+    Code.RULES_POINTS_OUT_OF_ORDER,
+    Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,
     Code.RULES_GRUPPEN_IN_USE,
     Code.RULES_CAPACITY_BELOW_USE,
     Code.RULES_KADER_BELOW_USE,

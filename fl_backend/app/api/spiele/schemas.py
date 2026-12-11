@@ -98,7 +98,7 @@ def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, sa
     awards_nothing = sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
     # Only `awards_nothing` takes the phase gate: a cancelled knockout advances nobody, where a no-show's result advances
-    # the other side, which rests on `rules_forfeit_unentschieden_in_a_knockout` barring a level forfeit here.
+    # the other side, which rests on `rules_forfeit_sieger_not_ahead` barring a level forfeit award.
     return stayed_away or (awards_nothing and saison_phase == "gruppenphase")
 
 

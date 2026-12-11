@@ -10,7 +10,15 @@ from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
 from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
-from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
+from app.api.teams.schemas import (
+    MAX_NUMBER_OF_GRUPPEN,
+    FLAustritt,
+    FLSaisonPoints,
+    FLSaisonPointsElfmeterschiessen,
+    FLSaisonTeamEntry,
+    FLTabelleRow,
+    FLTeamPageTeam,
+)
 from app.core import clock
 from app.core.codes import Code
 from app.core.crud import Anchored
@@ -31,7 +39,7 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 class FLSaisonForfeitErgebnis(BaseModel):
     """What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
 
-    A level award needs a season with no knockout round.
+    An award names a winner: the side that turned up scores more goals than the side the forfeit goes against.
     """
 
     sieger_tore: int = Field(ge=0)
@@ -52,13 +60,8 @@ TeamsPerGruppe = Annotated[int, Field(ge=MIN_TEAMS_PER_GRUPPE, le=MAX_TEAMS_PER_
 
 
 class FLSaisonRules(BaseModel):
-    # No default on any of the points or the qualifiers: one would make the number a constant chosen
-    # here, as a hardcoded 3/1/0 would.
-    win_points: int = Field(gt=0)
-    draw_points: int = Field(ge=0)
-    loss_points: int = Field(ge=0)
-    # Null where a group draw stands, else what a shoot-out's winner gets, its loser getting `draw_points`.
-    elfmeterschiessen_win_points: Annotated[int, Field(ge=0)] | None
+    points: FLSaisonPoints
+    # No default on the qualifiers: one would make the number a constant chosen here.
     qualifiers_per_gruppe: QualifiersPerGruppe
 
     number_of_gruppen: NumberOfGruppen
@@ -211,10 +214,9 @@ FIRST_SAISON_YEAR: Final = 2026
 # The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
 # and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    elfmeterschiessen_win_points=2,
+    points=FLSaisonPointsElfmeterschiessen(
+        kind="elfmeterschiessen", win_points=3, elfmeterschiessen_win_points=2, elfmeterschiessen_loss_points=1, loss_points=0
+    ),
     qualifiers_per_gruppe=2,
     number_of_gruppen=2,
     teams_per_gruppe=5,
@@ -546,11 +548,16 @@ class FLSaisonStagesResponse(BaseReadModel):
 
 
 class _FLLandingSaisonFacts(BaseReadModel):
-    """What the landing shows of the season the site is on in every state: `starts_at` is 00:00 in Berlin on its `start_date`."""
+    """What the landing shows of the season the site is on in every state: `starts_at` is 00:00 in Berlin on its `start_date`.
+
+    Its scoring and its forfeit award are the rules the landing states as the league's.
+    """
 
     id: str
     starts_at: datetime
     teams: list[FLSaisonTeamEntry]
+    points: FLSaisonPoints
+    forfeit_ergebnis: FLSaisonForfeitErgebnis
 
 
 class FLLandingBeforeStart(_FLLandingSaisonFacts):

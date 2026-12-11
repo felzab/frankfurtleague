@@ -29,7 +29,7 @@ import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
-import { requiredOf } from "./saisonValues";
+import { POINTS_OF_KIND, requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
 
 import type { BoxRule, BoxRules } from "@/core/boxRules";
@@ -55,7 +55,12 @@ const TIEBREAK: readonly Option[] = [
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
 
-type PointsBox = "rules.win_points" | "rules.draw_points" | "rules.loss_points" | "rules.elfmeterschiessen_win_points";
+type PointsBox =
+  | "rules.points.win_points"
+  | "rules.points.draw_points"
+  | "rules.points.elfmeterschiessen_win_points"
+  | "rules.points.elfmeterschiessen_loss_points"
+  | "rules.points.loss_points";
 
 export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
 
@@ -324,6 +329,20 @@ export function SaisonEditor({
 
   const of = { saison_id: saison, holder };
 
+  // What the boxes of the kind the switch hides held when it hid them, back once it shows them again. Meanwhile the
+  // draft holds them as stored, so a value typed into a box now hidden is no change and a save of nothing sends nothing.
+  const [aside, setAside] = useState<Partial<Record<PointsBox, string>>>({});
+  const showKind = (kind: SaisonValues["rules.points.kind"]) => {
+    const hidden = POINTS_OF_KIND[kind === "unentschieden" ? "elfmeterschiessen" : "unentschieden"];
+    setAside({ ...aside, ...Object.fromEntries(hidden.map((box) => [box, draft[box]])) });
+    for (const box of hidden) set(box, record.values[box]);
+    for (const box of POINTS_OF_KIND[kind]) {
+      const held = aside[box];
+      if (held !== undefined) set(box, held);
+    }
+    set("rules.points.kind", kind);
+  };
+
   // Keyed by its field, since the draw switch changes which boxes stand in the points' rows.
   const points = (box: PointsBox, label: Copy) => (
     <TextField
@@ -338,9 +357,9 @@ export function SaisonEditor({
     />
   );
 
-  // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
-  // replacement; a draw the three counts it was drawn from; a stored result the start date, which no match holds before
-  // the start, so the start's reason covers it.
+  // Each field locks off the write's own refusal: the start fixes the scoring, the forfeit's goals, the qualifiers, the
+  // swap and the replacement; a draw the three counts it was drawn from; a stored result the start date, which no match
+  // holds before the start, so the start's reason covers it.
   const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["bySpielplan"] as const) : [])];
 
   const spielplanCounts =
@@ -378,29 +397,28 @@ export function SaisonEditor({
     {
       id: "scoring",
       title: WORDS.scoring,
-      // The start fixes the points and the tiebreak; a forfeit's goals stay open all season.
+      // The start fixes the points, the forfeit's goals and the tiebreak.
       fields: (
         <>
           <Switch
             label={WORDS.unentschiedenAllowed}
-            name="unentschiedenAllowed"
+            name="rules.points.kind"
             isLocked={facts.begun}
-            isSelected={draft.unentschiedenAllowed}
-            onChange={(allowed) => set("unentschiedenAllowed", allowed)}
+            isSelected={draft["rules.points.kind"] === "unentschieden"}
+            onChange={(allowed) => showKind(allowed ? "unentschieden" : "elfmeterschiessen")}
           />
-          {draft.unentschiedenAllowed ? (
+          {draft["rules.points.kind"] === "unentschieden" ? (
             <FieldRows label={COPY.shared.punkte}>
-              {points("rules.win_points", WORDS.winPoints)}
-              {points("rules.draw_points", WORDS.drawPoints)}
-              {points("rules.loss_points", WORDS.lossPoints)}
+              {points("rules.points.win_points", WORDS.winPoints)}
+              {points("rules.points.draw_points", WORDS.drawPoints)}
+              {points("rules.points.loss_points", WORDS.lossPoints)}
             </FieldRows>
           ) : (
             <FieldRows label={COPY.shared.punkte}>
-              {points("rules.win_points", WORDS.winPoints)}
-              {points("rules.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
-              {/* A shoot-out's loser scores the draw's points, so the draw's box stands under the loser's label. */}
-              {points("rules.draw_points", COPY.spielplan.niederlageElfmeterschiessen)}
-              {points("rules.loss_points", WORDS.lossPoints)}
+              {points("rules.points.win_points", WORDS.winPoints)}
+              {points("rules.points.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
+              {points("rules.points.elfmeterschiessen_loss_points", COPY.spielplan.niederlageElfmeterschiessen)}
+              {points("rules.points.loss_points", WORDS.lossPoints)}
             </FieldRows>
           )}
           <Select
@@ -420,6 +438,7 @@ export function SaisonEditor({
               name="rules.forfeit_ergebnis.sieger_tore"
               holds={2}
               kind="digits"
+              isLocked={facts.begun}
               value={draft["rules.forfeit_ergebnis.sieger_tore"]}
               onChange={(value) => set("rules.forfeit_ergebnis.sieger_tore", value)}
             />
@@ -428,6 +447,7 @@ export function SaisonEditor({
               name="rules.forfeit_ergebnis.verlierer_tore"
               holds={2}
               kind="digits"
+              isLocked={facts.begun}
               value={draft["rules.forfeit_ergebnis.verlierer_tore"]}
               onChange={(value) => set("rules.forfeit_ergebnis.verlierer_tore", value)}
             />

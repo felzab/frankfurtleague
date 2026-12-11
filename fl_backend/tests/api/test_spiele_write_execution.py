@@ -466,7 +466,7 @@ class TestTheStateRefusalIsReachedThroughTheRoute:
 
     async def test_a_level_gruppe_ergebnis_without_its_elfmeterschiessen_is_refused(self, mongo_replica_set_url: str):
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, client):
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.elfmeterschiessen_win_points": 2}})
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.points": documents.elfmeterschiessen_points()}})
             before = await spiele_now(database)
             spiel_data = await payload_for(database, HELD, team1=side(ALPHA, 1), team2=side(GAMMA, 1))
 

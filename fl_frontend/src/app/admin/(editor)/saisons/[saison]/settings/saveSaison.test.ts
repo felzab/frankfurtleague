@@ -12,10 +12,7 @@ const STORED: FLSaisonAdmin = {
   start_date: "2027-03-06",
   end_date: "2027-07-03",
   rules: {
-    win_points: 3,
-    draw_points: 1,
-    loss_points: 0,
-    elfmeterschiessen_win_points: 2,
+    points: { kind: "elfmeterschiessen", win_points: 3, elfmeterschiessen_win_points: 2, elfmeterschiessen_loss_points: 1, loss_points: 0 },
     tiebreak_order: "tordifferenz",
     number_of_gruppen: 4,
     teams_per_gruppe: 4,
@@ -73,24 +70,39 @@ describe("the season editor's save", () => {
     ]);
   });
 
-  /* Points kept for a season switched to draws would go on sending its level group matches to a shoot-out. */
-  it("sends the shoot-out's points as typed, and none once draws are allowed, whatever the hidden box holds", async () => {
-    await saveSaison({ id: "2027", version: 3, changes: { "rules.elfmeterschiessen_win_points": "3" } });
-    await saveSaison({ id: "2027", version: 3, changes: { unentschiedenAllowed: true, "rules.elfmeterschiessen_win_points": "3" } });
+  /* Points of the kind the switch hides, sent beside the shown kind's, would score the season by worths nobody saw. */
+  it("sends the kind the switch shows with its own worths alone, whatever a hidden box holds", async () => {
+    await saveSaison({ id: "2027", version: 3, changes: { "rules.points.elfmeterschiessen_win_points": "3" } });
+    await saveSaison({
+      id: "2027",
+      version: 3,
+      changes: { "rules.points.kind": "unentschieden", "rules.points.draw_points": "1", "rules.points.elfmeterschiessen_win_points": "3" },
+    });
 
-    expect(state.sent).toMatchObject([{ rules: { elfmeterschiessen_win_points: 3 } }, { rules: { elfmeterschiessen_win_points: null } }]);
+    expect(state.sent.map((sent) => (sent as FLPatchSaisonPayload).rules.points)).toEqual([
+      { kind: "elfmeterschiessen", win_points: 3, elfmeterschiessen_win_points: 3, elfmeterschiessen_loss_points: 1, loss_points: 0 },
+      { kind: "unentschieden", win_points: 3, draw_points: 1, loss_points: 0 },
+    ]);
   });
 
-  /* An empty box saved as none would turn a season without draws back to one with draws, in silence. */
+  /* A season switched to the other kind holds none of its worths, and a guessed one would score it unseen. */
   it.each([
-    ["cleared on a season without draws", STORED.rules, { "rules.elfmeterschiessen_win_points": "" }],
-    ["left empty on a season switched from draws", { ...STORED.rules, elfmeterschiessen_win_points: null }, { unentschiedenAllowed: false }],
-  ])("refuses the shoot-out's box %s, before the write", async (_case, rules, changes) => {
-    state.saison = { ...STORED, rules };
+    [
+      "draws switched to shoot-outs",
+      { kind: "unentschieden", win_points: 3, draw_points: 1, loss_points: 0 },
+      { "rules.points.kind": "elfmeterschiessen" },
+      ["changes.rules.points.elfmeterschiessen_win_points", "changes.rules.points.elfmeterschiessen_loss_points"],
+    ],
+    ["shoot-outs switched to draws", STORED.rules.points, { "rules.points.kind": "unentschieden" }, ["changes.rules.points.draw_points"]],
+  ] as const)("refuses the empty boxes of a season's %s, before the write", async (_case, points, changes, boxes) => {
+    state.saison = { ...STORED, rules: { ...STORED.rules, points } };
     const answer = await saveSaison({ id: "2027", version: 3, changes });
 
-    const box = "changes.rules.elfmeterschiessen_win_points";
-    expect(answer).toStrictEqual({ ok: false, fieldErrors: { [box]: COPY.shared.field.required }, kinds: { [box]: "required" } });
+    expect(answer).toStrictEqual({
+      ok: false,
+      fieldErrors: Object.fromEntries(boxes.map((box) => [box, COPY.shared.field.required])),
+      kinds: Object.fromEntries(boxes.map((box) => [box, "required"])),
+    });
     expect(state.sent).toEqual([]);
   });
 

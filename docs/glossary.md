@@ -151,8 +151,8 @@ server from the two `tore` values. A shoot-out is never part of it.\
 
 **Is:** `elfmeterschiessen` on a match, the penalty shoot-out's own scoreline, null on every match
 that did not finish level, on every no-show and on every match the league declares lost. In the
-knockout it decides who advances. A group match holds one only in a season whose rules set
-`elfmeterschiessen_win_points`, and the table then counts the match by it.\
+knockout it decides who advances. A group match holds one only in a season whose `points` are of the
+kind `elfmeterschiessen`, and the table then counts the match by it.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielElfmeterschiessen`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
@@ -421,16 +421,18 @@ every read and stored nowhere.\
 
 **Is:** a win, a draw and a loss, what a played match gives a club, each worth the points the
 season's rules set. A group match decided by an `Elfmeterschießen` is a win or a loss in the
-shoot-out, counted apart from the three.\
+shoot-out, counted apart from the three, and a season deciding level group matches so has no draw.\
 **In code:** counted as `siege`, `unentschieden`, `niederlagen`, `siege_elfmeterschiessen` and
 `niederlagen_elfmeterschiessen` on `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`, worth
-`win_points`, `draw_points`, `loss_points`, `elfmeterschiessen_win_points` and `draw_points` on
-`fl_backend/app/api/saisons/schemas.py :: FLSaisonRules`.
+`win_points`, `draw_points`, `loss_points`, `elfmeterschiessen_win_points` and
+`elfmeterschiessen_loss_points` on the two kinds of
+`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`.
 
 ### `punkte`
 
 **Is:** what a club holds in one season's table, its points: the sum of what its wins, draws and
-losses are worth, those in a shoot-out included. The worths are spelled `points`.\
+losses are worth, those in a shoot-out included. The worths are spelled `points`, a season's
+`rules.points`.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`'s `punkte`.
 
 ### `mietpreis` · `default_mietpreis`

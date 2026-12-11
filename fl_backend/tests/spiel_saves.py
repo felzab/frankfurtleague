@@ -79,7 +79,7 @@ def junction(team_id: ObjectId) -> dict[str, Any]:
 def saison_document() -> dict[str, Any]:
     """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_saison` resolves."""
 
-    rules = documents.rules_document(win_points=3, draw_points=1, qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
+    rules = documents.rules_document(points=documents.unentschieden_points(), qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
     return documents.saison_document(SAISON_ID, "active", rules=rules)
 

@@ -201,8 +201,10 @@ One freeze sits outside that one:
   `start_date` (`fl_backend/app/api/saisons/services.py :: has_started`, the start every start lock
   reads). The landing's countdown counts to that start, never to the season's opening match. The
   points, the qualifiers per group and the tie-break order hold: the table is derived from them on
-  every read, and the bracket was seeded from the placings the order decides. A `past` season stays
-  frozen whatever its start date.
+  every read, and the bracket was seeded from the placings the order decides. The forfeit award
+  holds too: a save composes a forfeit's goals into its fixture, so an award changed mid-season
+  would score two forfeits of one season apart. A `past` season stays frozen whatever its start
+  date.
 
 **Every one of these judges the step and not the state it arrives in**, which is what keeps a season
 repairable: a date-only edit resubmits the whole `rules` object and passes whatever the stored
@@ -216,15 +218,17 @@ closed.
 
 ## The competition's own rules
 
-- **Nothing about scoring is a constant.** What a win, a draw and a loss are worth is the season's,
-  and the only bound on the three is their order. A season may make neither a draw the better result
-  than a win (`rules_unentschieden_outvalues_win`) nor a loss the better result than a draw
-  (`rules_niederlage_outvalues_unentschieden`).
-- **A season decides whether a group draw stands or goes to a shoot-out.** It stands while
-  `elfmeterschiessen_win_points` is null. A number, between a draw's points and a win's
-  (`rules_elfmeterschiessen_out_of_order`), is what the shoot-out's winner gets, its loser the
-  draw's points. A level group result without its shoot-out is then refused, since a forgotten one
-  would cost the winner points in silence. An abandoned match needs none and counts as entered.
+- **Nothing about scoring is a constant.** What each result is worth is the season's `points`, and
+  the only bound on the worths is their order, from the win down to the loss, each at most the one
+  before it and a win worth more than nothing (`rules_points_out_of_order`).
+- **A season decides whether a level group match stands as a draw or goes to a shoot-out**, by the
+  kind of its `points` (`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`). A season of draws
+  holds the worths of a win, a draw and a loss; a season of shoot-outs holds those of a win, a win
+  and a loss in the shoot-out, and a loss, and no draw's worth, since no draw stands in it. There a
+  level group result without its shoot-out is refused whatever befell the match, an abandoned one
+  included, since a forgotten one would cost the winner points in silence. Where no winner can be
+  named, the committee leaves an abandoned match without a result while it decides, then has it
+  replayed, awards a score that is not level, or annuls it.
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
   (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
@@ -246,10 +250,10 @@ closed.
   downstream. A group's placings are decided on its last fixture's day, never while any of its
   fixtures is undated, and a podium place on its own match's day.
 - **A level knockout fixture is settled by a shoot-out**, whose own scoreline is stored beside the
-  result and never inside it. A no-show is awarded a scoreline the season configures. A season that
-  plays a knockout round may not configure that award level
-  (`rules_forfeit_unentschieden_in_a_knockout`), since a drawn forfeit would leave the round with
-  nobody to advance.
+  result and never inside it. A no-show is awarded a scoreline the season configures, which names a
+  winner: the side that turned up scores more (`rules_forfeit_sieger_not_ahead`), since a drawn
+  forfeit would score the club that stayed away alike and leave a knockout round with nobody to
+  advance.
 - **A match the league declares lost counts the forfeit's scoreline.** When the league upholds a
   protest it records `spielverlust_team1` or `spielverlust_team2`, and the save composes the goals
   from the season's award exactly as for a no-show, so the table and the bracket count them like any
@@ -401,7 +405,8 @@ and never stored, so no later feature can come to depend on a flag.
   destroy a draw judge the recorded count and the status apart.
 - **An abandoned fixture carrying any result, or none.** An abandonment has two lawful outcomes, the
   score awarded or the match replayed, and the disciplinary committee decides between them by its
-  „Spielwertung“, which no write can judge.
+  „Spielwertung“, which no write can judge. A level group result needs its shoot-out in a season of
+  shoot-outs all the same.
 - **A pupil whose age no squad rule judges.** The age is judged once, at the registration's
   confirmation (`confirmation_age`); entering or bringing back a squad row judges none.
 - **A person holding no squad row.** Reachable only by a database edit: the administration's lists

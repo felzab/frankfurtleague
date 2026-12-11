@@ -8,7 +8,7 @@ from app.core.codes import Code
 from app.core.crud import refuse, refuse_faults
 from app.core.exceptions import APIError
 from app.shared.schemas.literals import FLGruppenNames
-from tests.documents import rules_document
+from tests.documents import elfmeterschiessen_points, rules_document, unentschieden_points
 
 
 def rules(**overrides: Any) -> FLSaisonRules:
@@ -41,10 +41,9 @@ def judge(
 
 # Each frozen field, with the step that changes it.
 FROZEN_CASES: tuple[tuple[str, dict[str, Any]], ...] = (
-    ("win_points", {"win_points": 2}),
-    ("draw_points", {"draw_points": 0}),
-    ("loss_points", {"loss_points": 1}),
-    ("elfmeterschiessen_win_points", {"elfmeterschiessen_win_points": 2}),
+    ("points", {"points": unentschieden_points(draw=0)}),
+    ("points' kind", {"points": elfmeterschiessen_points()}),
+    ("forfeit_ergebnis", {"forfeit_ergebnis": {"sieger_tore": 2, "verlierer_tore": 0}}),
     ("qualifiers_per_gruppe", {"qualifiers_per_gruppe": 1}),
     ("tiebreak_order", {"tiebreak_order": "direkter_vergleich"}),
 )
@@ -88,25 +87,26 @@ class TestAnUnentschiedenIsNeverWorthMoreThanASieg:
     def test_refuses_an_excess_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(win_points=1, draw_points=2), proposed=rules(win_points=1, draw_points=2))
+        excess = rules(points=unentschieden_points(win=1, draw=2))
+        refusal = judge(stored=excess, proposed=excess)
 
         assert refusal is not None
-        assert refusal.error_code == Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN
+        assert refusal.error_code == Code.RULES_POINTS_OUT_OF_ORDER
 
 
-class TestADrawnForfeitCannotDecideAKnockout:
-    """A knockout needs a winner, and a level award composes a draw no shoot-out breaks, since a composed forfeit discards one."""
+class TestAForfeitAwardNamesAWinner:
+    """A level award scores the club that stayed away like the one that turned up and advances nobody, and a reversed one hands it the win."""
 
-    def test_refuses_a_level_award_the_stored_rules_already_hold(self):
+    @pytest.mark.parametrize(
+        "awarded", [{"sieger_tore": 0, "verlierer_tore": 0}, {"sieger_tore": 0, "verlierer_tore": 3}], ids=["level", "reversed"]
+    )
+    def test_refuses_an_award_the_stored_rules_already_hold(self, awarded: dict[str, int]):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(
-            stored=rules(forfeit_ergebnis={"sieger_tore": 0, "verlierer_tore": 0}),
-            proposed=rules(forfeit_ergebnis={"sieger_tore": 0, "verlierer_tore": 0}),
-        )
+        refusal = judge(stored=rules(forfeit_ergebnis=awarded), proposed=rules(forfeit_ergebnis=awarded))
 
         assert refusal is not None
-        assert refusal.error_code == Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT
+        assert refusal.error_code == Code.RULES_FORFEIT_SIEGER_NOT_AHEAD
 
 
 class TestEachRefusalNamesItsBound:
@@ -141,32 +141,46 @@ class TestEachRefusalNamesItsBound:
                 id="the qualifiers stay within a group",
             ),
             pytest.param(
-                {"proposed": rules(win_points=3, draw_points=4)},
-                Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
-                ("rules", "draw_points"),
-                {"max": 3},
+                {"proposed": rules(points=unentschieden_points(win=3, draw=4))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "draw_points"),
+                {"min": 0, "max": 3},
                 id="a draw is worth at most a win",
             ),
             pytest.param(
-                {"proposed": rules(win_points=3, draw_points=1, loss_points=2)},
-                Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
-                ("rules", "loss_points"),
-                {"max": 1},
+                {"proposed": rules(points=unentschieden_points(win=3, draw=1, loss=2))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "loss_points"),
+                {"min": 0, "max": 1},
                 id="a loss is worth at most a draw",
             ),
             pytest.param(
-                {"proposed": rules(win_points=3, draw_points=1, elfmeterschiessen_win_points=4)},
-                Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
-                ("rules", "elfmeterschiessen_win_points"),
+                {"proposed": rules(points=elfmeterschiessen_points(win=3, elfmeterschiessen_win=4, elfmeterschiessen_loss=1))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "elfmeterschiessen_win_points"),
                 {"min": 1, "max": 3},
                 id="a shoot-out won is worth at most a win",
             ),
             pytest.param(
-                {"proposed": rules(win_points=3, draw_points=1, elfmeterschiessen_win_points=0)},
-                Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
-                ("rules", "elfmeterschiessen_win_points"),
-                {"min": 1, "max": 3},
-                id="a shoot-out won is worth at least a draw",
+                {"proposed": rules(points=elfmeterschiessen_points(win=3, elfmeterschiessen_win=1, elfmeterschiessen_loss=2, loss=0))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "elfmeterschiessen_loss_points"),
+                {"min": 0, "max": 1},
+                id="a shoot-out lost is worth at most one won",
+            ),
+            pytest.param(
+                {"proposed": rules(points=elfmeterschiessen_points(win=3, elfmeterschiessen_win=1, elfmeterschiessen_loss=1, loss=2))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "loss_points"),
+                {"min": 0, "max": 1},
+                id="a loss is worth at most a shoot-out lost",
+            ),
+            pytest.param(
+                {"proposed": rules(points=elfmeterschiessen_points(win=3, elfmeterschiessen_win=4, elfmeterschiessen_loss=5))},
+                Code.RULES_POINTS_OUT_OF_ORDER,
+                ("rules", "points", "elfmeterschiessen_win_points"),
+                {"min": 0, "max": 3},
+                id="a worth under it out of order too reads as the floor",
             ),
             pytest.param(
                 {"stored": rules(max_kader_size=18), "proposed": rules(max_kader_size=10), "largest_kader": 12},
@@ -177,7 +191,7 @@ class TestEachRefusalNamesItsBound:
             ),
             pytest.param(
                 {"proposed": rules(forfeit_ergebnis={"sieger_tore": 2, "verlierer_tore": 2})},
-                Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
+                Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,
                 ("rules", "forfeit_ergebnis", "sieger_tore"),
                 {"min": 3},
                 id="a forfeit's winner scores one more than its loser",
@@ -205,19 +219,18 @@ class TestEveryBoxAtFaultIsNamedOnce:
                     "proposed": rules(
                         number_of_gruppen=2,
                         teams_per_gruppe=6,
-                        win_points=3,
-                        draw_points=4,
+                        points=unentschieden_points(win=3, draw=4),
                         forfeit_ergebnis={"sieger_tore": 2, "verlierer_tore": 2},
                     ),
                     "occupancy": {"C": 1},
                 },
-                [("rules", "draw_points"), ("rules", "forfeit_ergebnis", "sieger_tore"), ("rules", "number_of_gruppen")],
+                [("rules", "points", "draw_points"), ("rules", "forfeit_ergebnis", "sieger_tore"), ("rules", "number_of_gruppen")],
                 id="independent boxes, each named",
             ),
             pytest.param(
-                {"proposed": rules(win_points=1, draw_points=3, loss_points=5, elfmeterschiessen_win_points=2)},
-                [("rules", "draw_points")],
-                id="the loss and the shoot-out wait on the draw their bounds read",
+                {"proposed": rules(points=elfmeterschiessen_points(win=1, elfmeterschiessen_win=3, elfmeterschiessen_loss=5, loss=7))},
+                [("rules", "points", "elfmeterschiessen_win_points")],
+                id="the worths under one out of order wait on it",
             ),
             pytest.param(
                 {

@@ -74,9 +74,7 @@ async def pull_bericht_context(
         session=session,
     )
 
-    saison = await saisons_collection.find_one(
-        {"_id": saison_id}, projection={"_id": 0, "status": 1, "rules.elfmeterschiessen_win_points": 1}, session=session
-    )
+    saison = await saisons_collection.find_one({"_id": saison_id}, projection={"_id": 0, "status": 1, "rules.points.kind": 1}, session=session)
     # A fixture's season row stands for as long as the fixture does.
     assert saison is not None
 
@@ -84,7 +82,7 @@ async def pull_bericht_context(
         spiel=spiel,
         kader=kader,
         saison_status=saison["status"],
-        elfmeterschiessen_in_gruppenphase=saison["rules"]["elfmeterschiessen_win_points"] is not None,
+        elfmeterschiessen_in_gruppenphase=saison["rules"]["points"]["kind"] == "elfmeterschiessen",
     )
 
 

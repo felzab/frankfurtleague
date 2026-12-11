@@ -10,7 +10,7 @@ import { LandingSection } from "@/kit/LandingSection";
 import { QuestionFolds } from "@/kit/QuestionFolds";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { OrganisersSection, PillarsSection, SaisonSection } from "../LeagueSections";
+import { OrganisersSection, PillarsSection, saisonOnRequest, SaisonSection } from "../LeagueSections";
 
 export const metadata = pageMetadata(ROUTES.about, { description: SERVER_COPY.description.about });
 
@@ -18,8 +18,10 @@ const PRIVACY_NOTICE = { href: ROUTES.privacyNotice.path(), label: COPY.page.pri
 const CONTACT = { href: ROUTES.contact.path(), label: COPY.page.contact };
 
 // Here rather than beside the sections the start page shares, whose module would hand that page the fold's client code.
-function QuestionsSection() {
+async function QuestionsSection() {
   const { eyebrow, title, ...asked } = SERVER_COPY.landing.questions;
+  const saison = await saisonOnRequest();
+  const forfeit = saison === null ? null : { awarded: saison.forfeit_ergebnis, lossPoints: saison.points.loss_points };
   return (
     <LandingSection
       eyebrow={eyebrow}
@@ -30,7 +32,7 @@ function QuestionsSection() {
           { question: asked.playerAge.question, answer: [asked.playerAge.answer(REGISTRIERUNG_MIN_AGE)] },
           { question: asked.joinKader.question, answer: [asked.joinKader.answer] },
           { question: asked.kontaktpersonen.question, answer: [asked.kontaktpersonen.answer(BEWERBUNG_MIN_AGE)] },
-          { question: asked.noShow.question, answer: [asked.noShow.answer] },
+          { question: asked.noShow.question, answer: [asked.noShow.answer(forfeit)] },
           { question: asked.schiedsrichter.question, answer: [asked.schiedsrichter.answer(SCHIEDSRICHTER_MIN_AGE)] },
           { question: asked.publishedName.question, answer: [asked.publishedName.answer] },
           { question: asked.media.question, answer: [asked.media.answer] },

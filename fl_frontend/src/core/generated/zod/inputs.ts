@@ -1486,15 +1486,9 @@ export const saisonsPatchSaisonBodyEndDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]
 export const saisonsPatchSaisonBodyRegistrierungOneEndRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyRulesAllowedStufenMin = 1;
 
-export const saisonsPatchSaisonBodyRulesDrawPointsMin = 0;
-
-export const saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin = 0;
-
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin = 0;
 
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisVerliererToreMin = 0;
-
-export const saisonsPatchSaisonBodyRulesLossPointsMin = 0;
 
 export const saisonsPatchSaisonBodyRulesMaxKaderSizeExclusiveMin = 0;
 export const saisonsPatchSaisonBodyRulesMaxKaderSizeMax = 50;
@@ -1502,12 +1496,24 @@ export const saisonsPatchSaisonBodyRulesMaxKaderSizeMax = 50;
 export const saisonsPatchSaisonBodyRulesNumberOfGruppenExclusiveMin = 0;
 export const saisonsPatchSaisonBodyRulesNumberOfGruppenMax = 16;
 
+export const saisonsPatchSaisonBodyRulesPointsOneDrawPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsOneLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsOneWinPointsExclusiveMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenWinPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoWinPointsExclusiveMin = 0;
+
 export const saisonsPatchSaisonBodyRulesQualifiersPerGruppeExclusiveMin = 0;
 
 export const saisonsPatchSaisonBodyRulesTeamsPerGruppeMin = 2;
 export const saisonsPatchSaisonBodyRulesTeamsPerGruppeMax = 8;
-
-export const saisonsPatchSaisonBodyRulesWinPointsExclusiveMin = 0;
 
 export const saisonsPatchSaisonBodyStartDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyVersionMin = 0;
@@ -1539,23 +1545,40 @@ export const SaisonsPatchSaisonBody = zod.object({
   ]),
   rules: zod.object({
     allowed_stufen: zod.array(zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"])).min(saisonsPatchSaisonBodyRulesAllowedStufenMin),
-    draw_points: zod.int().min(saisonsPatchSaisonBodyRulesDrawPointsMin),
-    elfmeterschiessen_win_points: zod.union([zod.int().min(saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin), zod.null()]),
     forfeit_ergebnis: zod
       .object({
         sieger_tore: zod.int().min(saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin),
         verlierer_tore: zod.int().min(saisonsPatchSaisonBodyRulesForfeitErgebnisVerliererToreMin),
       })
       .describe(
-        "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nA level award needs a season with no knockout round.",
+        "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nAn award names a winner: the side that turned up scores more goals than the side the forfeit goes against.",
       ),
-    loss_points: zod.int().min(saisonsPatchSaisonBodyRulesLossPointsMin),
     max_kader_size: zod.int().gt(saisonsPatchSaisonBodyRulesMaxKaderSizeExclusiveMin).max(saisonsPatchSaisonBodyRulesMaxKaderSizeMax),
     number_of_gruppen: zod.int().gt(saisonsPatchSaisonBodyRulesNumberOfGruppenExclusiveMin).max(saisonsPatchSaisonBodyRulesNumberOfGruppenMax),
+    points: zod.union([
+      zod
+        .object({
+          draw_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsOneDrawPointsMin),
+          kind: zod.enum(["unentschieden"]),
+          loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsOneLossPointsMin),
+          win_points: zod.int().gt(saisonsPatchSaisonBodyRulesPointsOneWinPointsExclusiveMin),
+        })
+        .describe("A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth."),
+      zod
+        .object({
+          elfmeterschiessen_loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenLossPointsMin),
+          elfmeterschiessen_win_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenWinPointsMin),
+          kind: zod.enum(["elfmeterschiessen"]),
+          loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoLossPointsMin),
+          win_points: zod.int().gt(saisonsPatchSaisonBodyRulesPointsTwoWinPointsExclusiveMin),
+        })
+        .describe(
+          "A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.\n\nNo draw stands in such a season, so it holds no draw's worth.",
+        ),
+    ]),
     qualifiers_per_gruppe: zod.int().gt(saisonsPatchSaisonBodyRulesQualifiersPerGruppeExclusiveMin),
     teams_per_gruppe: zod.int().min(saisonsPatchSaisonBodyRulesTeamsPerGruppeMin).max(saisonsPatchSaisonBodyRulesTeamsPerGruppeMax),
     tiebreak_order: zod.enum(["tordifferenz", "direkter_vergleich"]),
-    win_points: zod.int().gt(saisonsPatchSaisonBodyRulesWinPointsExclusiveMin),
   }),
   start_date: zod.string().regex(saisonsPatchSaisonBodyStartDateRegExp),
   version: zod.int().min(saisonsPatchSaisonBodyVersionMin),

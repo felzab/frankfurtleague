@@ -113,11 +113,9 @@ export const Code = {
   rules_capacity_below_use: "rules_capacity_below_use",
   rules_saison_started: "rules_saison_started",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
-  rules_unentschieden_outvalues_win: "rules_unentschieden_outvalues_win",
-  rules_niederlage_outvalues_unentschieden: "rules_niederlage_outvalues_unentschieden",
-  rules_elfmeterschiessen_out_of_order: "rules_elfmeterschiessen_out_of_order",
+  rules_points_out_of_order: "rules_points_out_of_order",
   rules_kader_below_use: "rules_kader_below_use",
-  rules_forfeit_unentschieden_in_a_knockout: "rules_forfeit_unentschieden_in_a_knockout",
+  rules_forfeit_sieger_not_ahead: "rules_forfeit_sieger_not_ahead",
   rules_shape_after_spielplan: "rules_shape_after_spielplan",
   schiedsrichter_retired: "schiedsrichter_retired",
   schiedsrichter_no_address: "schiedsrichter_no_address",
@@ -2544,6 +2542,18 @@ export interface FLKontaktSeatResponse {
 }
 
 /**
+ * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
+ *
+ * An award names a winner: the side that turned up scores more goals than the side the forfeit goes against.
+ */
+export interface FLSaisonForfeitErgebnis {
+  /** @minimum 0 */
+  sieger_tore: number;
+  /** @minimum 0 */
+  verlierer_tore: number;
+}
+
+/**
  * A club on the landing's opening match or on a season's podium, under the name and shorthand it plays the season under.
  */
 export interface FLLandingSide {
@@ -2567,6 +2577,51 @@ export interface FLLandingOpeningSpiel {
   time: string | null;
 }
 
+export type FLSaisonPointsUnentschiedenKind = (typeof FLSaisonPointsUnentschiedenKind)[keyof typeof FLSaisonPointsUnentschiedenKind];
+
+export const FLSaisonPointsUnentschiedenKind = {
+  unentschieden: "unentschieden",
+} as const;
+
+/**
+ * A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth.
+ */
+export interface FLSaisonPointsUnentschieden {
+  /** @minimum 0 */
+  draw_points: number;
+  kind: FLSaisonPointsUnentschiedenKind;
+  /** @minimum 0 */
+  loss_points: number;
+  /** @exclusiveMinimum 0 */
+  win_points: number;
+}
+
+export type FLSaisonPointsElfmeterschiessenKind =
+  (typeof FLSaisonPointsElfmeterschiessenKind)[keyof typeof FLSaisonPointsElfmeterschiessenKind];
+
+export const FLSaisonPointsElfmeterschiessenKind = {
+  elfmeterschiessen: "elfmeterschiessen",
+} as const;
+
+/**
+ * A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.
+ *
+ * No draw stands in such a season, so it holds no draw's worth.
+ */
+export interface FLSaisonPointsElfmeterschiessen {
+  /** @minimum 0 */
+  elfmeterschiessen_loss_points: number;
+  /** @minimum 0 */
+  elfmeterschiessen_win_points: number;
+  kind: FLSaisonPointsElfmeterschiessenKind;
+  /** @minimum 0 */
+  loss_points: number;
+  /** @exclusiveMinimum 0 */
+  win_points: number;
+}
+
+export type FLSaisonPoints = FLSaisonPointsUnentschieden | FLSaisonPointsElfmeterschiessen;
+
 /**
  * One club of a season as the Teams page lists it: the name and shorthand it plays this season under.
  */
@@ -2586,8 +2641,10 @@ export interface FLSaisonTeamEntry {
  * Before its start date: its opening match, the earliest dated group match, null while none is.
  */
 export interface FLLandingBeforeStart {
+  forfeit_ergebnis: FLSaisonForfeitErgebnis;
   id: string;
   opening_spiel: FLLandingOpeningSpiel | null;
+  points: FLSaisonPoints;
   starts_at: string;
   state: "before_start";
   teams: FLSaisonTeamEntry[];
@@ -2615,12 +2672,14 @@ export interface FLLandingCounts {
  * Once all four places are in: places one to four in their order.
  */
 export interface FLLandingDecided {
+  forfeit_ergebnis: FLSaisonForfeitErgebnis;
   id: string;
   /**
    * @minItems 4
    * @maxItems 4
    */
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null];
+  points: FLSaisonPoints;
   starts_at: string;
   state: "decided";
   teams: FLSaisonTeamEntry[];
@@ -2632,7 +2691,9 @@ export interface FLLandingDecided {
  * A latest result and a next match where both exist, else two of the side that has them.
  */
 export interface FLLandingRunning {
+  forfeit_ergebnis: FLSaisonForfeitErgebnis;
   id: string;
+  points: FLSaisonPoints;
   recent: FLSpielJoined[];
   starts_at: string;
   state: "running";
@@ -3526,18 +3587,6 @@ export interface FLSaisonRegistrierung {
   open: boolean;
 }
 
-/**
- * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
- *
- * A level award needs a season with no knockout round.
- */
-export interface FLSaisonForfeitErgebnis {
-  /** @minimum 0 */
-  sieger_tore: number;
-  /** @minimum 0 */
-  verlierer_tore: number;
-}
-
 export type FLTiebreakOrder = (typeof FLTiebreakOrder)[keyof typeof FLTiebreakOrder];
 
 export const FLTiebreakOrder = {
@@ -3548,12 +3597,7 @@ export const FLTiebreakOrder = {
 export interface FLSaisonRules {
   /** @minItems 1 */
   allowed_stufen: FLSpielerStufe[];
-  /** @minimum 0 */
-  draw_points: number;
-  elfmeterschiessen_win_points: number | null;
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
-  /** @minimum 0 */
-  loss_points: number;
   /**
    * @maximum 50
    * @exclusiveMinimum 0
@@ -3564,6 +3608,7 @@ export interface FLSaisonRules {
    * @exclusiveMinimum 0
    */
   number_of_gruppen: number;
+  points: FLSaisonPoints;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
   /**
@@ -3572,8 +3617,6 @@ export interface FLSaisonRules {
    */
   teams_per_gruppe: number;
   tiebreak_order: FLTiebreakOrder;
-  /** @exclusiveMinimum 0 */
-  win_points: number;
 }
 
 export interface FLPatchSaisonPayload {
@@ -5519,14 +5562,11 @@ export type FLTabelle = Partial<Record<FLGruppenNames, FLTabelleRow[]>>;
  * One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.
  */
 export interface FLTabelleResponse {
-  draw_points: number;
-  elfmeterschiessen_win_points: number | null;
   gruppen: FLTabelle;
-  loss_points: number;
+  points: FLSaisonPoints;
   /** @exclusiveMinimum 0 */
   qualifiers_per_gruppe: number;
   tiebreak_order: FLTiebreakOrder;
-  win_points: number;
 }
 
 /**
@@ -5949,10 +5989,8 @@ export const FieldCode = {
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
-  rules_unentschieden_outvalues_win: "rules_unentschieden_outvalues_win",
-  rules_niederlage_outvalues_unentschieden: "rules_niederlage_outvalues_unentschieden",
-  rules_elfmeterschiessen_out_of_order: "rules_elfmeterschiessen_out_of_order",
-  rules_forfeit_unentschieden_in_a_knockout: "rules_forfeit_unentschieden_in_a_knockout",
+  rules_points_out_of_order: "rules_points_out_of_order",
+  rules_forfeit_sieger_not_ahead: "rules_forfeit_sieger_not_ahead",
   rules_gruppen_in_use: "rules_gruppen_in_use",
   rules_capacity_below_use: "rules_capacity_below_use",
   rules_kader_below_use: "rules_kader_below_use",

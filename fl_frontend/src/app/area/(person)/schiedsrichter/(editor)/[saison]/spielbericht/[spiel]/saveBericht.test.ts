@@ -188,21 +188,20 @@ describe("a shoot-out the save sends", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it("is asked for whole on a level group match where its season plays one, an abandoned match's excepted", async () => {
+  it("is asked for whole on a level group match where its season plays one, an abandoned match's too", async () => {
     state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
 
     const required = COPY.shared.field.required;
-    expect(await saveBericht({ id: SPIEL_ID, version: 3, changes: {} })).toStrictEqual({
-      ok: false,
-      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
-      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
-    });
+    for (const changes of [{}, { sonderereignis: "abgebrochen" }] as const) {
+      expect(await saveBericht({ id: SPIEL_ID, version: 3, changes })).toStrictEqual({
+        ok: false,
+        fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+        kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+      });
+    }
     expect(writes()).toHaveLength(0);
 
-    await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
-    expect(sentPayload()?.bericht.ergebnis_vorschlag).toStrictEqual({ sonderereignis: "abgebrochen", elfmeterschiessen: null });
-
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "3" } });
-    expect(writes()[1]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
+    expect(writes()[0]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
   });
 });

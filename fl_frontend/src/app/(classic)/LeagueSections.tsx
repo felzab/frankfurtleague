@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { COPY } from "@/core/copy/shared";
 import { ORGANISERS } from "@/core/league";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -7,11 +9,24 @@ import { Organisers } from "@/kit/Organisers";
 import { Pillars } from "@/kit/Pillars";
 import { StepsLine } from "@/kit/StepsLine";
 
+import { readLanding } from "./landing";
+
 import type { ComponentProps } from "react";
+import type { LandingSaison } from "./landing";
 
 const words = SERVER_COPY.landing;
 
-export function PillarsSection() {
+/**
+ * The season the site is on, whose rules the league's sentences follow, `null` before the league's first: read on a
+ * request, as the landing's own read is, so the build reaches no backend.
+ */
+export async function saisonOnRequest(): Promise<LandingSaison | null> {
+  await connection();
+  return (await readLanding()).saison;
+}
+
+export async function PillarsSection() {
+  const saison = await saisonOnRequest();
   return (
     <LandingSection
       eyebrow={words.pillars.eyebrow}
@@ -19,7 +34,7 @@ export function PillarsSection() {
       <Pillars
         items={[
           { glyph: "pupils", ...words.about.who },
-          { glyph: "play", ...words.about.rules },
+          { glyph: "play", title: words.about.rules.title, text: words.about.rules.text(saison?.points.kind ?? null) },
           { glyph: "proceeds", ...words.about.purpose },
         ]}
       />
