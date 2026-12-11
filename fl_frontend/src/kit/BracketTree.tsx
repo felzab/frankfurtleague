@@ -25,9 +25,9 @@ const key = (count: Width) => String(count) as `${Width}`;
 
 const tree = tv({
   slots: {
-    // The block's box chooses the tree's form, narrow below 42 rem, and a column never narrows past a card, so a wide
-    // first round scrolls.
-    root: "overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-column:calc(var(--container-2xl)/4)] @2xl:[--bracket-gap:3rem]",
+    // The least column is the narrow card's width, so eight first-round cards scroll in a box under 40 rem and fit a
+    // wide one; positioned, so the cards' screen-reader text stays inside the scroller rather than widening the page.
+    root: "relative overflow-x-auto [--bracket-column:var(--container-bracket-narrow)] [--bracket-gap:2rem] [--bracket-head:2rem] [--bracket-third-bus:0.875rem] [--bracket-third-inset:1.5rem] @2xl:[--bracket-gap:3rem]",
     round: "",
     // The round's name on a line of its own over its cards, centred, where no line feeding a round of two or more
     // cards runs, and in the path of the one line into a lone card, which ends on it.
