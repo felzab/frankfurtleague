@@ -1848,10 +1848,11 @@ say, takes the same steps. Steps 1 and 3 follow
 ## 30. Adding a contact to their Gruppe's WhatsApp group
 
 **Nothing in the site reaches WhatsApp, so an administrator adds each contact who allowed it by
-hand**, after a club's acceptance and after each change of its seats. On the club's page,
-`/admin/saisons/{saison}/teams/{team_id}`, every seat whose row reads „WhatsApp“ „Ja“ goes into the
-group of the club's Gruppe in the league's WhatsApp community. The club area tells such a contact to
-write in that group when a match day goes wrong, so a contact left out has nowhere to write. A row
-shows the answer only once its person has confirmed, so a seat still „Unbestätigt“ is read again
-once it reads „Bestätigt“. Taking a person out of the groups is
-[section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
+hand**, after a club's acceptance, after each change of its seats, and after a change of its Gruppe
+(the group swap, or the Gruppe on the club's page), moving each such contact from the old Gruppe's
+group to the new one. On the club's page, `/admin/saisons/{saison}/teams/{team_id}`, every seat
+whose row reads „WhatsApp“ „Ja“ goes into the group of the club's Gruppe in the league's WhatsApp
+community. The club area tells such a contact to write in that group when a match day goes wrong, so
+a contact left out has nowhere to write. A row shows the answer only once its person has confirmed,
+so a seat still „Unbestätigt“ is read again once it reads „Bestätigt“. Taking a person out of the
+groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.

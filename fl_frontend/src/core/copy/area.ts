@@ -28,7 +28,7 @@ export const AREA_COPY = catalogue({
     declineConsequence: "Über den Termin entscheidet die Liga.",
     /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
     leagueDecides: "Termin gilt, bis die Liga entscheidet",
-    /** The squad's rows the cap counts against the cap, on the Kader list and the registrations list alike. */
+    /** The squad's rows the cap counts, against the cap. */
     kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
 
     registrierung: {

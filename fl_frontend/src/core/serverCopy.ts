@@ -729,6 +729,7 @@ export const SERVER_COPY = catalogue({
     case: "Fall",
     /** In every Funktion's place, so a ban's mail never reads as sent to everyone. */
     person: PERSON_ONLY,
+    /** A case's own label, under `cases`, stands only where its subject and its lead both match another case's. */
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
@@ -748,9 +749,9 @@ export const SERVER_COPY = catalogue({
       bewerbung_zusage: { name: MAIL_NAME.zusage },
       bewerbung_absage: { name: MAIL_NAME.absage },
       kontakt_confirmation: { name: "Eintrag im Team" },
-      invitation: { name: ADMIN_COPY.team.registrierungLink },
+      invitation: { name: ADMIN_COPY.team.registrierungLink, cases: { replaced: COPY.team.linkVoidConsequence } },
       austritt_notice: { name: MAIL_NAME.departed },
-      austritt_departed: { name: "Austritt des eigenen Teams" },
+      austritt_departed: { name: "Austritt des eigenen Teams", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       kader_admitted: {
@@ -768,13 +769,13 @@ export const SERVER_COPY = catalogue({
       address_change_notice: { name: "E-Mail-Adresse soll sich ändern" },
       address_change_effective: { name: MAIL_NAME.addressChanged },
       address_change_discarded: { name: MAIL_NAME.addressUnchanged },
-      grant: { name: ADMINISTRATION_ACCESS },
+      grant: { name: ADMINISTRATION_ACCESS, cases: { handover_owner: `An die ${ownerTier}` } },
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
       report: { name: ADMIN_COPY.report.object },
       report_notice: { name: MAIL_NAME.reported },
       picture_removed: { name: "Bild entfernt" },
-    } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string }>,
+    } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string; cases?: Partial<Record<string, string>> }>,
   },
 
   /**

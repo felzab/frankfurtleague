@@ -6,7 +6,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { spielTroubleOf } from "@/features/account/spielTrouble";
-import { isPublicSaison } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
 import { headedSpielOf, spielName, whenOf } from "@/features/spiele/blocks";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -129,11 +129,17 @@ async function readSpiele(of: Promise<string | null>) {
   );
 }
 
+/** Where to turn on a match's day, shown only for a season not yet finished, as on its Spielbericht pages. */
+async function troubleWhileOpen(of: Promise<string | null>) {
+  const saison = await of;
+  return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();
+}
+
 export function SchiedsrichterOverview({ saison }: { saison: Promise<string | null> }) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "schiedsrichterOverview" } }}
-      callout={spielTroubleOf()}
+      callout={troubleWhileOpen(saison)}
       list={{ kind: "drawn", content: readSpiele(saison) }}
     />
   );

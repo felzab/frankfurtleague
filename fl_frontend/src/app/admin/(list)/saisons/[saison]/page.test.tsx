@@ -62,9 +62,8 @@ const party = (kind: "team" | "schiedsrichter", lapsed_on: string | null, asked 
   lapsed_on,
 });
 
-// The harm: a referee, who answers until the kick-off, read as due on the clubs' day, a club nobody asked read as owing,
-// a lapse dated by a deadline that never bound its party, or a line naming no party, so the league chases the wrong party
-// on the wrong day.
+// The harm: a row naming the wrong party, or dating its answer by a deadline that never bound it, has the league chase
+// the wrong party on the wrong day.
 describe("the overview's row of a fixture owing answers", () => {
   it.each([
     {

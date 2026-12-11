@@ -233,8 +233,9 @@ async function CountOnceRead({ count }: { count: Copy | Promise<Copy> }) {
   return <p className="flex h-8 items-center font-numeric text-sm text-fg-muted pointer-coarse:h-10">{await count}</p>;
 }
 
-async function CalloutOnceRead({ callout }: { callout: CalloutProps | Promise<CalloutProps> }) {
-  return <Callout {...await callout} />;
+async function CalloutOnceRead({ callout }: { callout: CalloutProps | Promise<CalloutProps | null> }) {
+  const read = await callout;
+  return read !== null && <Callout {...read} />;
 }
 
 async function ListBody({ list }: { list: ListContent }) {
@@ -322,8 +323,8 @@ export function ListPage({
   list,
 }: {
   head: RailPageHead;
-  /** A box under the title saying where to turn, the same on every page carrying it, stated or read with the list. */
-  callout?: CalloutProps | Promise<CalloutProps>;
+  /** A box under the title saying where to turn, the same on every page carrying it, stated or read with the list, a read `null` drawing none. */
+  callout?: CalloutProps | Promise<CalloutProps | null>;
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;
   /** A record created where its list shows, read with the list where what it makes, or whether it stands, is the list's to say. */
