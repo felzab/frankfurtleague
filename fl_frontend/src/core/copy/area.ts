@@ -24,8 +24,6 @@ export const AREA_COPY = catalogue({
 
   team: {
     accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
-    /** The status card's title at a past season's address, whose seats admit nobody. */
-    pastSaison: "Diese Saison ist abgeschlossen",
     /** A team's proposal moves nothing until the league saves a date. */
     declineConsequence: `${LEAGUE_DECIDES}.`,
     /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */

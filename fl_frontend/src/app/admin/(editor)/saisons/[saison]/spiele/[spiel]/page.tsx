@@ -75,11 +75,9 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel);
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>
-    pageMetadata(ROUTES.adminSpiel, ROUTES.adminSpiel.path(spiel.saison_id, spiel.id), { title: nameOf(spiel) }),
+    pageMetadata(ROUTES.adminSpiel, ROUTES.adminSpiel.path(spiel.saison_id, spiel.id), { title: adminSpielName(spiel) }),
   );
 }
 
@@ -343,7 +341,7 @@ export default async function SpielEditorPage({ params }: Props) {
 
   return (
     <SpielEditor
-      title={nameOf(saved)}
+      title={adminSpielName(saved)}
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}

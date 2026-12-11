@@ -3,7 +3,6 @@ import "server-only";
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
 import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
-import { AREA_COPY } from "./copy/area";
 import { COPY } from "./copy/shared";
 import {
   formatDate,
@@ -166,7 +165,7 @@ export const SERVER_COPY = catalogue({
    * `undefined` where one it names is missing.
    */
   refusalLine: {
-    saison_past: `${AREA_COPY.team.pastSaison}.`,
+    saison_past: `${COPY.shared.pastSaison}.`,
     spiel_outside_spieltag: "Dieses Datum liegt außerhalb des Spieltags.",
     state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
