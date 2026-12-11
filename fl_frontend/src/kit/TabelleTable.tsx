@@ -2,7 +2,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { formatOrdinal } from "@/core/format";
 
-import { cardHover, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
+import { linkedRow, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
@@ -76,8 +76,7 @@ const tabelle = tv({
   slots: {
     head: "@max-2xl:px-1.5 @max-2xl:text-2xs @max-2xl:tracking-normal",
     // A row a link may point to by its fragment, marked while the address names it.
-    // Clipped to itself, since Safari before 27 stretches every row's link over the whole table (WebKit bug 240961).
-    row: `kit-target relative ${rowHeight({ form: "fixed" })} ${stacked()} ${cardHover()} [clip-path:inset(0)]`,
+    row: `kit-target relative ${rowHeight({ form: "fixed" })} ${stacked()} ${linkedRow()}`,
     cell: "@max-2xl:px-1.5 @max-2xl:text-xs",
     name: "@max-2xl:px-1.5",
     // The club's name beside its plaque, read but not drawn on a phone, where the logo and the plaque stand for it.

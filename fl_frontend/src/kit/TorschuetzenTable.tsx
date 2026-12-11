@@ -3,7 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import { formatNumber, formatOrdinal } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
 
-import { cardHover, cardSurface, rowHeight, stacked, tableBase } from "./cardStyles";
+import { cardSurface, linkedRow, rowHeight, stacked, tableBase } from "./cardStyles";
 import { CutRow, CutText } from "./CutText";
 import { Link } from "./Link";
 import { RowEnd } from "./RowEnd";
@@ -53,9 +53,8 @@ const torschuetzen = tv({
       tore: { head: "min-w-16 text-center @max-2xl:min-w-11", cell: "text-center font-numeric font-semibold" },
       end: { head: "@max-2xl:hidden" },
     },
-    // Clipped to itself, since Safari before 27 stretches every row's link over the whole table (WebKit bug 240961).
     linked: {
-      true: { row: `${cardHover()} [clip-path:inset(0)]` },
+      true: { row: linkedRow() },
     },
   },
 });
