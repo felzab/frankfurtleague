@@ -171,6 +171,29 @@ describe("a report whose proposal the stored result is not", () => {
   });
 });
 
+// The harm: nothing saying what the referee reported while the league decides, so the report's goals are typed as the
+// result; or the report drawn muted, as if already set aside, or offered for a press its save refuses.
+describe("a report whose proposal the save would refuse, no result standing", () => {
+  it("says what it proposed at full weight, with no act on it", () => {
+    const text = WORDS.fromSpielbericht(
+      COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]),
+    );
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, hasErgebnis: false, tore1: "", tore2: "" }}
+        adoption={{ ...ADOPTION, text, differing: false, adoptable: false }}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByText(text).classList.contains("text-fg-muted")).toBe(false);
+    expect([COPY.shared.verb.adopt, COPY.shared.verb.discard].map((name) => screen.queryByRole("button", { name }))).toStrictEqual([
+      null,
+      null,
+    ]);
+  });
+});
+
 // The harm: a result saved unlike the referee's report stands over the report's goals as if they agreed, nothing saying
 // the save set the report aside; or the report is offered for „Übernehmen“ again against the result decided.
 describe("a report a save set aside", () => {

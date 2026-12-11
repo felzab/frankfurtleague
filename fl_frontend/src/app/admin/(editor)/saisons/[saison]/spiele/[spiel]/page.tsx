@@ -133,13 +133,13 @@ function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht
 function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): Pick<Adoption, "text" | "values"> | null {
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
+  const event = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null })?.title ?? null;
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
   if (isNoShow(sonderereignis)) {
-    const words = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null });
-    return words === null
+    return event === null
       ? null
       : {
-          text: WORDS.fromSpielbericht(words.title),
+          text: WORDS.fromSpielbericht(event),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
@@ -152,7 +152,8 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
-  return { text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
+  const score = COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen);
+  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event])), values };
 }
 
 /**
@@ -166,10 +167,7 @@ function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
   if (proposal === null) return null;
   const adopted = { ...valuesOf(spiel), ...proposal.values, sonderereignis: bericht.ergebnis_vorschlag.sonderereignis };
   const refused = requiredOf(adopted, spiel.saison_phase, view.elfmeterschiessen_in_gruppenphase).some((box) => box in proposal.values);
-  const shown = { ...proposal, version: bericht.version };
-  if (!refused) return { ...shown, differing: bericht.state === "differing", adoptable: true };
-  // The committee decides such a match, so its report waits on no press until a result stands, then is turned down.
-  return bericht.state === "differing" ? { ...shown, differing: true, adoptable: false } : null;
+  return { ...proposal, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
 }
 
 type Slot = { date: string | null; time: string | null };
