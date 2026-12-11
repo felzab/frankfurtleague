@@ -57,6 +57,7 @@ const ADOPTION: Adoption = {
   text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
   values: { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" },
   differing: false,
+  adoptable: true,
 };
 
 const SONDEREREIGNISSE = [
@@ -150,6 +151,22 @@ describe("a report whose proposal the stored result is not", () => {
     expect(screen.getByText(COPY.template.changesPending(1), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // Nothing adopted: the save sets the report aside against the result it leaves.
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
+  });
+
+  // The harm: a proposal the save would refuse adopted only by typing a shoot-out that never took place.
+  it("is offered for „Verwerfen“ alone where the save would refuse its result", async () => {
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, tore1: "2" }}
+        adoption={{ ...ADOPTION, differing: true, adoptable: false }}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.adopt })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.discard }));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
   });
 });

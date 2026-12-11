@@ -27,7 +27,7 @@ export function FieldRows({
   const slots = fieldRows();
   const rows = [children].flat().map((child, index) => (
     <div
-      // The fields are fixed in number and order, so their place is their identity.
+      // A row's place is its identity only because each field it holds carries its own key: revealed rows change in number.
       key={index}
       className={slots.row()}>
       {child}
