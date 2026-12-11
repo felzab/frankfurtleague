@@ -297,6 +297,7 @@ export const COPY = catalogue({
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
     until: (day: CalendarDay) => `bis ${formatDate(day)}`,
+    start: "Beginn",
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
     /** A list's entry naming nobody, the same word opening the entry. */
@@ -339,6 +340,9 @@ export const COPY = catalogue({
     rolleMark: { kapitaen: "C", co_kapitaen: "Co" } satisfies Record<FLSpielerRolle, string>,
     tore: "Tore",
     punkte: "Punkte",
+    tiebreak: "Bei Punktgleichheit",
+    tordifferenz: "Tordifferenz",
+    direkterVergleich: "Direkter Vergleich",
     name: "Name",
     firstName: "Vorname",
     lastName: "Nachname",
@@ -500,11 +504,13 @@ export const COPY = catalogue({
       label: "Übernimmt zugleich",
       none: "Kein weiterer Sitz",
     },
+    /** Of the team's registration link, once replaced or taken back. */
+    linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
   },
 
   spielplan: {
     spieltage: "Spieltage",
-    /** The referee's remarks in a match's report, in the referee's form and on the administrator's match page alike. */
+    /** The referee's remarks in a match's report. */
     remarks: "Bemerkungen",
     /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
     byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
@@ -552,7 +558,7 @@ export const COPY = catalogue({
       /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
       nummer: "Spielnummer",
     },
-    /** A match by its `spiel_nr`, as a bracket side names it: on its card in the tree and over its head. */
+    /** A match by its `spiel_nr`, as a bracket side names it. */
     nummerName: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
@@ -574,7 +580,7 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noErgebnis: "Noch kein Ergebnis",
-    /** A party of a fixture the league has not yet asked about its date, the administration's line and a club's chip alike. */
+    /** A party of a fixture the league has not yet asked about its date. */
     notAsked: "Noch nicht angefragt",
     preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 

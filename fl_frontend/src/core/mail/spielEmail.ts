@@ -296,7 +296,7 @@ const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
 /** The match's number and its moment, the rows naming a match a result mail is about. */
 const resultFacts = (spielNr: number, spiel: FLSpielMailEntry): Fact[] => [
   { label: FACT.nummer, value: formatNumber(spielNr) },
-  { label: FACT.date, value: SERVER_COPY.mail.austrittNotice.when(dayOf(spiel.date), timeOf(spiel.time)) },
+  { label: FACT.date, value: WORDS.when(dayOf(spiel.date), timeOf(spiel.time)) },
 ];
 
 /**
@@ -341,7 +341,7 @@ export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FL
     ...noticeEmail(words.subject(team), origin, [words.lead(team, saison)], {
       title: COPY.page.spiele,
       facts: spiele.map((spiel) => ({
-        label: words.when(dayOf(spiel.date), timeOf(spiel.time)),
+        label: WORDS.when(dayOf(spiel.date), timeOf(spiel.time)),
         value: paarung(spiel),
       })),
       labelsWrap: true,
