@@ -427,12 +427,9 @@ export const SERVER_COPY = catalogue({
       dueUntil: (moment: string) => ["Trag sie bis zum ", { strong: moment }, " ein."] as const,
     },
 
-    /**
-     * A club's leaving the season, as its opponents and its own seats and pupils are told it, the lead opening on the
-     * club's name, set semibold. A subject naming a team names it last, as every mail's does: a name runs to 60
-     * characters, and a cut subject keeps what it is about.
-     */
+    /** A club's leaving the season, as its opponents and its own seats and pupils are told it. */
     austrittNotice: {
+      /** The team named last, as a name runs to 60 characters and a cut subject keeps what it is about. */
       subject: (team: string) => `${MAIL_NAME.departed}: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
@@ -710,7 +707,7 @@ export const SERVER_COPY = catalogue({
 
     /**
      * A pupil's own place in a team's squad, as an admission, a return or a removal leaves it: a fact with no actor, since
-     * the league brings a pupil back and takes one out as well as the team. The team's name is set semibold.
+     * the league brings a pupil back and takes one out as well as the team.
      */
     kader: {
       subject: {
@@ -1053,9 +1050,8 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The ⓘ after each group's title on the Tabelle: the points each result scores, the figure that parts clubs level on
-     * them, and the marks. The green edge marks a place a club holds alone within the qualifier count as the table stands,
-     * in a running season too, and the grey edge of a shared place is no qualifier.
+     * The ⓘ after each group's title on the Tabelle, whose green edge marks a place a club holds alone within the qualifier
+     * count as the table stands, in a running season too, and whose grey edge marks a shared place, no qualifier.
      */
     tabelle: {
       help: ({
