@@ -11,11 +11,7 @@ describe("a report's mails", () => {
   it("carry the Art. 21 line and its „Nicht du?“ on the receipt", () => {
     const [objection] = SERVER_COPY.mail.objection(KONTAKT_EMAIL);
     const receipt = renderMail(
-      mailFor(
-        "report",
-        { kind: "report", stage: "received" },
-        { token: null, secret: null, origin: "http://localhost:3000", to: "melder@example.org" },
-      ),
+      mailFor("report", { kind: "report", stage: "received" }, { token: null, secret: null, origin: "http://localhost:3000" }),
     ).text;
 
     expect(receipt).toContain(objection);

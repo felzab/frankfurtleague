@@ -85,13 +85,29 @@ EINWILLIGUNG: Final[Mapping[str, Any]] = compose_initial(
     text_versions=SPIELER_TEXT_VERSIONS,
 )
 
+
+def unentschieden_points(*, win: int = 3, draw: int = 1, loss: int = 0) -> dict[str, Any]:
+    """A season's `points` where a level group match stands as a draw."""
+
+    return {"kind": "unentschieden", "win_points": win, "draw_points": draw, "loss_points": loss}
+
+
+def elfmeterschiessen_points(*, win: int = 3, elfmeterschiessen_win: int = 2, elfmeterschiessen_loss: int = 1, loss: int = 0) -> dict[str, Any]:
+    """A season's `points` where a level group match goes to a shoot-out."""
+
+    return {
+        "kind": "elfmeterschiessen",
+        "win_points": win,
+        "elfmeterschiessen_win_points": elfmeterschiessen_win,
+        "elfmeterschiessen_loss_points": elfmeterschiessen_loss,
+        "loss_points": loss,
+    }
+
+
 # The ordinary competition, so no rule a suite is not about refuses first. Every key spelled out, so a
 # key added to `FLSaisonRules` fails a seed rather than taking a default nobody picked.
 _RULES: Final[Mapping[str, Any]] = {
-    "win_points": 3,
-    "draw_points": 1,
-    "loss_points": 0,
-    "elfmeterschiessen_win_points": None,
+    "points": unentschieden_points(),
     "qualifiers_per_gruppe": 2,
     "number_of_gruppen": 4,
     "teams_per_gruppe": 4,
@@ -204,7 +220,6 @@ def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id:
             "ergebnis": None,
             "elfmeterschiessen": None,
             "sonderereignis": None,
-            "note": None,
             "version": 0,
             **fields,
         },
@@ -215,7 +230,11 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
     """`spiel` as `build_spiele_pipeline` serves it, each joined name a stand-in unless `spiel` states the one a case reads."""
 
     def side(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, "logo_id": None, **stored}
+        return (
+            None
+            if stored is None
+            else {"name": "Carl-Schurz", "shorthand": "CSX", "gruppe": "A", "austritt": None, "exited": None, "logo_id": None, **stored}
+        )
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}

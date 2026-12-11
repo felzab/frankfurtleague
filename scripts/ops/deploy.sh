@@ -113,13 +113,13 @@ quietly docker compose pull --policy missing \
 host's network. The stack has not changed."
 ok "every image is on this host"
 
-# It keeps the running .env's `RESTORE_HOLD` lines, where a restore holds the frontend's background
-# passes (docs/ops/runbooks.md section 2), so a deploy during a restore never lifts the hold.
+# It keeps the running .env's `RESTORE_HOLD` and `KOSTENBEITRAG_IBAN` lines, set there by hand, so no
+# deploy lifts a hold or drops the league's account.
 pin() {
-  local hold=""
-  if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
-  # Renamed over .env whole, so a failed write leaves the last pin and its hold.
-  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next && mv -f .env.next .env
+  local kept=""
+  if [[ -f .env ]]; then kept="$(sed -n -E '/^(RESTORE_HOLD|KOSTENBEITRAG_IBAN)[[:space:]]*[=:]/p' .env)" || return 1; fi
+  # Renamed over .env whole, so a failed write leaves the last pin and the lines it kept.
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$kept" ]]; then printf '%s\n' "$kept"; fi; } > .env.next && mv -f .env.next .env
 }
 
 # Every defined service not running and healthy, into FAILING, since `up --wait` judges each service

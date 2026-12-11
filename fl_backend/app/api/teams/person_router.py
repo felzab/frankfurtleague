@@ -10,7 +10,6 @@ from app.api.account.services import (
     compose_seat_move,
     find_own_entry_refusal,
     judge_press,
-    name_of,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
     withdrawn_by_hand,
@@ -70,6 +69,7 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice
+from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide

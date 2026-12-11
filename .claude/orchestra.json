@@ -32,7 +32,7 @@
       },
       {
         "kind": "check",
-        "when": ["fl_frontend/"],
+        "when": ["fl_frontend/", "fl_backend/"],
         "cwd": "fl_frontend",
         "run": ["pnpm", "run", "typecheck"]
       },

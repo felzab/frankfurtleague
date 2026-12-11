@@ -9,14 +9,13 @@ from app.api.account.services import find_own_entry_refusal, may_always_give, pr
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
+from app.api.outbox.schemas import FLKaderNoticeData
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
 from app.api.saisons.services import spieltag_of
-from app.api.spieler.crud import find_a_taken_rolle
-from app.api.spieler.schemas import (
-    FLKaderResponse,
-    FLKaderRow,
-    FLPatchKaderRowPayload,
-)
+from app.api.saisons.torschuetzen import count_tore
+from app.api.spielberichte.services import build_state_pipeline
+from app.api.spieler.crud import find_a_taken_rolle, kader_row_notice_key, owe_the_kader_notice, pull_kader_room
+from app.api.spieler.schemas import FLKaderResponse, FLKaderRow, FLPatchKaderRowPayload
 from app.api.spieler.services import (
     build_kader_pipeline,
     build_self_pupil_filter,
@@ -41,11 +40,13 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
+    OutboxCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SnapshotSession,
+    SpielberichteReadCollection,
     SpielerCollection,
     SpielerReadCollection,
 )
@@ -56,7 +57,6 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
-from app.shared.schemas.literals import FLSpielerStufe
 
 # The person lane's identifier in place of `bind_actor` and the grants check, which a seat holder holding
 # no grant would fail.
@@ -91,14 +91,14 @@ async def _read_the_kader(
     return [FLKaderRow.model_validate(row) for row in mark_shared_nummern(rows)]
 
 
-async def _allowed_stufen(*, saisons_collection: ReadCollection, saison_id: str, session: AsyncClientSession) -> list[FLSpielerStufe]:
+async def _rules(*, saisons_collection: ReadCollection, saison_id: str, session: AsyncClientSession) -> FLSaisonRules:
     # `find_one`, never a 404: every caller's seat check read this season on this session, and no season is ever deleted,
     # so a miss is a broken invariant.
     saison_raw = await saisons_collection.find_one({"_id": saison_id}, projection={"rules": 1}, session=session)
     assert saison_raw is not None
 
     # Through the model the rules are written under, so a list it refuses fails here rather than reaching the page.
-    return FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen
+    return FLSaisonRules.model_validate(saison_raw["rules"])
 
 
 @router.get(KADER_PATH, summary="Read a team's squad as its seat holder")
@@ -113,15 +113,27 @@ async def get_kader(
 ) -> FLKaderResponse:
     """The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
 
-    Each surname is whole, and no address or telephone number of anybody is served.
+    Each surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the
+    season's cap judges as the admission counts them.
     """
 
     # A snapshot, so the squad served is the one the seat was judged against; never a transaction,
     # which a read writing nothing has no conflict to retry and no anchor to take.
     await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
+    rules = await _rules(saisons_collection=saisons_collection, saison_id=saison_id, session=session)
+    room = await pull_kader_room(
+        saison_spieler_collection=saison_spieler_collection,
+        saison_id=saison_id,
+        team_id=team_id,
+        rules=rules,
+        excluding_spieler_id=None,
+        session=session,
+    )
+
     return FLKaderResponse(
-        allowed_stufen=await _allowed_stufen(saisons_collection=saisons_collection, saison_id=saison_id, session=session),
+        allowed_stufen=rules.allowed_stufen,
+        kader_room=room,
         kader=await _read_the_kader(saison_spieler_collection=saison_spieler_collection, team_id=team_id, saison_id=saison_id, session=session),
     )
 
@@ -162,7 +174,7 @@ async def patch_kader_row(
             find_kader_stufe_refusal(
                 stufe=row_data.stufe,
                 stored_stufe=stored_raw.get("stufe"),
-                allowed_stufen=await _allowed_stufen(saisons_collection=saisons_collection, saison_id=saison_id, session=session),
+                allowed_stufen=(await _rules(saisons_collection=saisons_collection, saison_id=saison_id, session=session)).allowed_stufen,
             )
         )
         refuse_faults(
@@ -212,13 +224,16 @@ async def delete_kader_row(
     spieler_id: CustomObjectId,
     identifier: PersonIdentifier,
     saison_spieler_collection: SaisonSpielerCollection,
+    spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     records: SubjectLookup,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
     """Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
 
-    The person stays in the league, and only an administrator brings the row back.
+    The person stays in the league and is mailed the change, and only an administrator brings the row back.
     """
 
     async def take_the_row_out(session: AsyncClientSession) -> None:
@@ -226,19 +241,32 @@ async def delete_kader_row(
 
         await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
-        await set_inactive_since(
+        retired = await set_inactive_since(
             collection=saison_spieler_collection,
             db_filter=_live_row(team_id=team_id, saison_id=saison_id, spieler_id=spieler_id),
             when=today,
             session=session,
         )
+        # The live-row filter answers a row it did not move with a 404, so the write moved this one.
+        assert retired is not None
+        team = await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
             collection=saison_spieler_collection,
             action="spieler.deregistered",
             by=ACT_BY_KONTAKT,
-            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            team=team,
             record_id=spieler_id,
             saison_id=saison_id,
+            session=session,
+        )
+        notice = FLKaderNoticeData(kind="kader_retired", team=team, saison_id=saison_id)
+        await owe_the_kader_notice(
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            spieler_id=spieler_id,
+            data=notice,
+            key=kader_row_notice_key(row=retired, data=notice),
+            now=germany_now,
             session=session,
         )
 
@@ -303,15 +331,19 @@ async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: Spi
 
 @router.get(
     "/self/saisons/{saison_id}",
-    summary="A signed-in pupil's own season: their squad row and their team's fixtures",
+    summary="A signed-in pupil's own season: their squad row, their goals and their matches",
 )
 async def get_self_saison(
-    saison_id: str, identifier: PersonIdentifier, spieler_collection: SpielerReadCollection
+    saison_id: str,
+    identifier: PersonIdentifier,
+    spieler_collection: SpielerReadCollection,
+    spielberichte_collection: SpielberichteReadCollection,
 ) -> FLSpielerSaisonSelfResponse:
-    """The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+    """The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
 
-    Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
-    where it does not name them or none is stored.
+    The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
+    one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
+    them or none is stored.
     """
 
     row = _own_pupil_row(
@@ -319,7 +351,17 @@ async def get_self_saison(
             collection=spieler_collection, pipeline=build_self_saison_pipeline(identifier=identifier, saison_id=saison_id)
         )
     )
-    kader = row["kader"][0] if row["kader"] else None
-    spiele = [] if kader is None else [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in kader["spiele"]]
+    if not row["kader"]:
+        return FLSpielerSaisonSelfResponse(saison_id=saison_id, kader=None, spiele=[])
 
-    return FLSpielerSaisonSelfResponse.model_validate({"saison_id": saison_id, "kader": kader, "spiele": spiele})
+    kader = row["kader"][0]
+    berichte = await aggregate_many_from_db(
+        collection=spielberichte_collection,
+        # Only the reports naming them as a scorer, ahead of the season's whole join.
+        pipeline=[{"$match": {"bericht.scorers.spieler_id": row["_id"]}}, *build_state_pipeline(saison_id=saison_id)],
+    )
+    spiele = [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in kader["spiele"]]
+
+    return FLSpielerSaisonSelfResponse.model_validate(
+        {"saison_id": saison_id, "kader": {**kader, "tore": count_tore(berichte)[row["_id"]]}, "spiele": spiele}
+    )

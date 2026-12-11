@@ -15,13 +15,19 @@ const fieldRows = tv({
 
 /**
  * Values of one kind, or a span's two ends, as rows, each label at the far left and its field at the far right, so
- * that no label wraps in a phone's narrow box.
+ * that no label wraps in a phone's narrow box. A lone field keeps its label above, save the rows a switch reveals
+ * within such a group, `revealed`, which may be a single one.
  */
-export function FieldRows({ label, children }: { label?: Copy; children: readonly [ReactNode, ReactNode, ...ReactNode[]] }) {
+export function FieldRows({
+  label,
+  children,
+}:
+  | { label?: Copy; revealed?: never; children: readonly [ReactNode, ReactNode, ...ReactNode[]] }
+  | { label?: never; revealed: true; children: ReactNode }) {
   const slots = fieldRows();
-  const rows = children.map((child, index) => (
+  const rows = [children].flat().map((child, index) => (
     <div
-      // The fields are fixed in number and order, so their place is their identity.
+      // A row's place is its identity only because each field it holds carries its own key: revealed rows change in number.
       key={index}
       className={slots.row()}>
       {child}

@@ -13,8 +13,9 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name
-from app.api.grants.crud import read_holders_in_effect
+from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name, seats_confirmed_of
+from app.api.grants.crud import read_grants
+from app.api.grants.services import in_effect
 from app.api.identity.schemas import FLEinwilligungWithdrawalReport, FLSubjectSeat
 from app.api.identity.services import holds_a_seat, is_own_registrierung, own_seats
 from app.api.kontakte.services import rows_seating
@@ -25,7 +26,7 @@ from app.api.registrierungen.services import build_erasure_registrierung_filter,
 from app.api.saisons.services import SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
 from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
-from app.core.clock import utc_stamp
+from app.core.clock import german_day, utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
@@ -51,6 +52,7 @@ from app.shared.einwilligung_evidence import (
     evidence_state_of,
     is_given,
 )
+from app.shared.folding import name_of
 from app.shared.schemas.einwilligung import (
     WITHHELD_BY_A_PERSON,
     WITHHELD_ON_A_SEAT,
@@ -136,12 +138,6 @@ def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["
     return [scope if choice == "scope" else choice for choice in moved]
 
 
-def name_of(person: Mapping[str, Any], fields: Sequence[str] = ("first_name", "last_name")) -> str:
-    """A person as their record names them, its name fields joined."""
-
-    return " ".join(str(person.get(field) or "").strip() for field in fields).strip()
-
-
 async def tell_the_holders_of_the_withdrawal_in_session(
     *,
     collection: AsyncCollection,
@@ -159,8 +155,11 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     if not withdrawn:
         return
     # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
-    holders = await read_holders_in_effect(grants_collection=collection.database[DbCollection.GRANTS], now=now, session=session)
-    data = FLWithdrawalNoticeData(kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased)
+    grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
+    holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
+    data = FLWithdrawalNoticeData(
+        kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
+    )
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],
         session=session,
@@ -759,6 +758,8 @@ def compose_bewerbung_seats_self(rows: Sequence[Mapping[str, Any]], identifier: 
             {
                 "bewerbung_id": row["_id"],
                 "saison_id": row["saison_id"],
+                # A pending application's stamps are its seats' own, so no kept confirmation is read.
+                "seats_confirmed": seats_confirmed_of(kontakte=row["kontakte"], confirmations=None),
                 "seats": seats,
                 "persons": _seat_persons(row, seats),
                 **_seat_choices_held(held),

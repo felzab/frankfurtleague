@@ -5,11 +5,15 @@ import type { Pair } from "@/core/format";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielSide } from "@/core/generated/client/types";
 import type { ScoreOutcome } from "@/kit/ScoreRows";
 
-/**
- * Whether a Sonderereignis, or a select's choice of one, is one of the two no-shows, whose goals the league composes from
- * the season's rules and which take no goal of their own.
- */
+/** Whether a Sonderereignis, or a select's choice of one, is one of the two no-shows, whose side did not turn up. */
 export const isNoShow = (sonderereignis: string | null) => sonderereignis === "nichtantreten_team1" || sonderereignis === "nichtantreten_team2";
+
+/**
+ * Whether a Sonderereignis, or a select's choice of one, is a forfeit, a no-show or a match the league declared lost:
+ * the league composes its goals from the season's rules, so it takes no goal of its own.
+ */
+export const isForfeit = (sonderereignis: string | null) =>
+  isNoShow(sonderereignis) || sonderereignis === "spielverlust_team1" || sonderereignis === "spielverlust_team2";
 
 export const creditedSide = ({ side, eigentor }: { side: FLSpielSide; eigentor: boolean }): FLSpielSide =>
   eigentor ? (side === "team1" ? "team2" : "team1") : side;
@@ -30,7 +34,7 @@ export const byMinute = (one: string, other: string): number => {
 type Side = { readonly tore: number | null } | null;
 
 /**
- * Whether the write keeps a shoot-out on the match: level goals no no-show decided, in the group only where the season
+ * Whether the write keeps a shoot-out on the match: level goals no forfeit decided, in the group only where the season
  * plays one there.
  */
 export function admitsElfmeterschiessen(
@@ -42,9 +46,8 @@ export function admitsElfmeterschiessen(
 ): boolean {
   if (saisonPhase === "gruppenphase" && !elfmeterschiessenInGruppenphase) return false;
 
-  // A no-show's award is composed from the season's `forfeit_ergebnis`, which a grandfathered season may hold level, so a
-  // kept shoot-out would credit the club that never appeared.
-  if (isNoShow(sonderereignis)) return false;
+  // A forfeit's goals are the season's award, which names a winner, whatever goals a box or a report's entries still hold.
+  if (isForfeit(sonderereignis)) return false;
 
   const tore1 = team1?.tore ?? null;
   const tore2 = team2?.tore ?? null;
@@ -52,11 +55,10 @@ export function admitsElfmeterschiessen(
 }
 
 /**
- * Whether a match that takes a shoot-out is saved only with one: a group match is, unless an event such as an abandonment
- * ended it.
+ * Whether a match that takes a shoot-out is saved only with one: a group match is, whatever befell it, since an abandoned
+ * one left level names no winner either.
  */
-export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase, sonderereignis: FLSonderereignis | null): boolean =>
-  saisonPhase === "gruppenphase" && sonderereignis === null;
+export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase): boolean => saisonPhase === "gruppenphase";
 
 export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
   const words = COPY.spielplan;

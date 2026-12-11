@@ -34,6 +34,12 @@ def build_live_team_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]
     return {"saison_id": saison_id, "team_id": team_id, **LIVE_INVITATION}
 
 
+def build_replaced_mailed_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]:
+    """One team's revoked links of a season that were mailed, whose seats a later link's mail tells they no longer open."""
+
+    return {"saison_id": saison_id, "team_id": team_id, "revoked_at": {"$type": "string"}, "sent_at": {"$type": "string"}}
+
+
 def find_live_invitation_filter(*, token_hash: str) -> Mapping[str, Any]:
     """The live invite a presented link opens, or nothing: a hash alone also finds the row a reissue replaced, whose link is spent."""
 
@@ -142,7 +148,15 @@ def invitation_reference(invitation_id: Any) -> FLOutboxReference:
 
 
 def owed_invitation_mails(
-    *, invitation_id: Any, team_id: Any, team_name: str, saison_id: str, recipients: Sequence[InvitationRecipient], occasion: str
+    *,
+    invitation_id: Any,
+    team_id: Any,
+    team_name: str,
+    saison_id: str,
+    recipients: Sequence[InvitationRecipient],
+    occasion: str,
+    # Required, so no caller mails a replacing link without saying whether a mailed one died.
+    replaces_mailed_link: bool,
 ) -> list[OwedMail]:
     """One mail per confirmed seat, each keyed by the invite, the occasion and the seat, so a replayed write owes nothing twice."""
 
@@ -150,7 +164,7 @@ def owed_invitation_mails(
         OwedMail(
             key=f"{Collection.INVITATIONS}/{invitation_id}/{occasion}/{person.seat}",
             to=person.email,
-            data=FLInvitationData(kind="invitation", team=team_name, saison_id=saison_id),
+            data=FLInvitationData(kind="invitation", team=team_name, saison_id=saison_id, replaces_mailed_link=replaces_mailed_link),
             reference=invitation_reference(invitation_id),
             link=INVITATION_LINK,
             # Its club, so a seat its holder left before the hand-out is sent no team's link.

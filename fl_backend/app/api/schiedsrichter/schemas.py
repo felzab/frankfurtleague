@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.api.outbox.schemas import FLOutboxStatus
 from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichterState
+from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.api.spieler.schemas import FLEinwilligung
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
@@ -32,7 +33,7 @@ class _SchiedsrichterWritable(BaseModel):
     default_payment: int = Field(ge=0)
 
 
-# The school a referee teaches at, named as a school's full name is.
+# The school the referee comes from, which the league asks to provide a referee for its games, bounded as a school's full name is.
 SCHIEDSRICHTER_SCHULE_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 
 
@@ -228,6 +229,8 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
     schiedsrichter: FLSchiedsrichterAdmin
     # What became of the last confirmation mail the referee was owed; null where none was.
     delivery: FLOutboxStatus | None
+    # The fixtures still to be played that book the referee, by season and number, the ones the retirement refuses for.
+    bookings: list[FLSpielJoinedAdmin]
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):

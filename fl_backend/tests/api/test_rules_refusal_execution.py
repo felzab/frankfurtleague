@@ -151,11 +151,13 @@ class TestTheStartIsWhatFreezesTheScoring:
         """The freeze reads the stored start: a payload carrying a later start and new points in one is still refused."""
 
         async with on_a_database(mongo_replica_set_url, spiele=drawn_spiele()) as database:
-            code = await refused_code(patch_the_rules(database, today=FIRST_SPIEL_DAY, start_date=A_WEEK_LATER, win_points=2))
+            code = await refused_code(
+                patch_the_rules(database, today=FIRST_SPIEL_DAY, start_date=A_WEEK_LATER, points=documents.unentschieden_points(win=2))
+            )
             stored = await stored_saison(database)
 
         assert code == Code.RULES_SAISON_STARTED
-        assert (stored["start_date"], stored["rules"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
+        assert (stored["start_date"], stored["rules"]["points"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
 
 
 class TestTheStartMovesNoLaterPastAStoredAustritt:

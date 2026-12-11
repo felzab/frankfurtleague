@@ -5,7 +5,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
-from app.core.crud import GERMAN_COLLATION
+from app.core.crud import GERMAN_CASELESS_COLLATION, GERMAN_COLLATION
 from app.shared.schemas.bounds import ACTION_LOG_ENTRY_RETENTION_SECONDS, ADDRESS_CHANGE_RETENTION_DAYS, MAILBOX_ANCHOR_RETENTION_SECONDS
 from app.shared.schemas.literals import KONTAKT_SEATS
 
@@ -18,6 +18,9 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     (Collection.SAISON_SPIELER, IndexModel(["spieler_id", "saison_id"], name="uniq_spieler_id_saison_id", unique=True)),
     (Collection.SPIELE, IndexModel(["saison_id", "spiel_nr"], name="uniq_saison_id_spiel_nr", unique=True)),
     (Collection.TEAMS, IndexModel(["shorthand"], name="uniq_shorthand", unique=True)),
+    # Retired clubs included, and case set aside, so a returning school finds its own club; every read judging a name
+    # states this collation, or it walks none of these keys.
+    (Collection.TEAMS, IndexModel(["name"], name="uniq_team_name_de", unique=True, collation=GERMAN_CASELESS_COLLATION)),
     # Retired rows included, and refused at the create, since nothing merges two venues of one name.
     (Collection.SPIELORTE, IndexModel(["name"], name="uniq_spielort_name", unique=True)),
     # Every row: an erasure deletes the referee rather than nulling the name, so the index meets no null.
@@ -164,6 +167,14 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
         IndexModel(
             [("schiedsrichter.schiedsrichter_id", ASCENDING), ("saison_id", ASCENDING)],
             name="spiele_schiedsrichter_schiedsrichter_id_saison_id",
+        ),
+    ),
+    # A venue's fixtures still to come, which its editor lists in this order and its retirement refusal names, neither by season.
+    (
+        Collection.SPIELE,
+        IndexModel(
+            [("spielort.spielort_id", ASCENDING), ("saison_id", ASCENDING), ("spiel_nr", ASCENDING)],
+            name="spiele_spielort_spielort_id_saison_id_spiel_nr",
         ),
     ),
     # The double-booking check, which states no season, as a booking crosses competitions: its days are the narrow term.

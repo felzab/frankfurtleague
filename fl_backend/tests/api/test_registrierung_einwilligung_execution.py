@@ -152,6 +152,19 @@ class TestWhatALinkOpens:
         assert FOLDED_EMAIL not in rendered
         assert registrierung["position"] not in rendered and registrierung["stufe"] not in rendered
 
+    @pytest.mark.parametrize("held", [True, False], ids=("an address holding a pupil", "an address holding nobody"))
+    async def test_it_says_whether_the_address_already_holds_a_pupil(self, mongo_replica_set_url: str, held: bool):
+        """The page tells a returning pupil that the answer replaces their choices for every season, which nothing else shows them."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            if held:
+                await database[Collection.SPIELER].insert_one(
+                    documents.spieler_document(ObjectId(), "Quillhilde", "Brackenmoor", email=FOLDED_EMAIL)
+                )
+            view = await read_view(database, RAW)
+
+        assert view.state == "valid" and view.returning is held
+
 
 class TestWhatAConfirmationWrites:
     """One `$set`: the pairing lands whole, and the hash stays where it is."""

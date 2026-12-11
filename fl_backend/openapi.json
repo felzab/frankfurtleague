@@ -90,6 +90,7 @@
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
           "team_name_taken",
+          "team_entry_bewerbung_open",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
           "spiel_double_booked",
@@ -146,11 +147,9 @@
           "rules_capacity_below_use",
           "rules_saison_started",
           "rules_qualifiers_above_gruppe",
-          "rules_unentschieden_outvalues_win",
-          "rules_niederlage_outvalues_unentschieden",
-          "rules_elfmeterschiessen_out_of_order",
+          "rules_points_out_of_order",
           "rules_kader_below_use",
-          "rules_forfeit_unentschieden_in_a_knockout",
+          "rules_forfeit_sieger_not_ahead",
           "rules_shape_after_spielplan",
           "schiedsrichter_retired",
           "schiedsrichter_no_address",
@@ -171,7 +170,7 @@
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
           "state_ergebnis_on_a_non_event",
-          "state_nichtantreten_without_two_sides",
+          "state_forfeit_without_two_sides",
           "swap_not_a_swap",
           "swap_saison_started",
           "austritt_before_saison_start",
@@ -361,11 +360,16 @@
             "minItems": 1,
             "title": "Seats",
             "type": "array"
+          },
+          "seats_confirmed": {
+            "title": "Seats Confirmed",
+            "type": "integer"
           }
         },
         "required": [
           "bewerbung_id",
           "saison_id",
+          "seats_confirmed",
           "seats",
           "persons",
           "scope",
@@ -645,6 +649,10 @@
             "title": "Bewerbungen",
             "type": "array"
           },
+          "in_kader": {
+            "title": "In Kader",
+            "type": "boolean"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLAccountErasureRegistrierung"
@@ -679,6 +687,7 @@
         },
         "required": [
           "spieler",
+          "in_kader",
           "schiedsrichter",
           "seats",
           "bewerbungen",
@@ -1589,8 +1598,19 @@
         "type": "object"
       },
       "FLAddressChangeAnswerResponse": {
-        "description": "The answer recorded, and no address of the change: the notices an effect owes are queued, never answered.",
+        "description": "The answer recorded, and no new address: the notices an effect owes are queued, never answered.",
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "answer": {
             "$ref": "#/components/schemas/FLAddressChangeAnswer"
           },
@@ -1614,7 +1634,8 @@
         "required": [
           "answer",
           "effective_from",
-          "effective"
+          "effective",
+          "address"
         ],
         "title": "FLAddressChangeAnswerResponse",
         "type": "object"
@@ -1804,6 +1825,27 @@
           "waiting_period"
         ],
         "type": "string"
+      },
+      "FLAddressChangeStopResponse": {
+        "description": "The stop recorded, and no new address.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "FLAddressChangeStopResponse",
+        "type": "object"
       },
       "FLAddressChangeSweepResponse": {
         "description": "One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.",
@@ -2215,11 +2257,16 @@
         "type": "object"
       },
       "FLAufstellungMarks": {
-        "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instant it is due, never one combined state: a page calls a line-up due where it is `open` with\nnone stored, and overdue where the due mark has passed with none stored.",
+        "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is\n`open` with none stored, and overdue where the due mark has passed with none stored.",
         "properties": {
           "due_at": {
             "format": "date-time",
             "title": "Due At",
+            "type": "string"
+          },
+          "locks_at": {
+            "format": "date-time",
+            "title": "Locks At",
             "type": "string"
           },
           "phase": {
@@ -2233,7 +2280,8 @@
         "required": [
           "stored",
           "phase",
-          "due_at"
+          "due_at",
+          "locks_at"
         ],
         "title": "FLAufstellungMarks",
         "type": "object"
@@ -2663,6 +2711,61 @@
           "date"
         ],
         "title": "FLAustritt",
+        "type": "object"
+      },
+      "FLAustrittDepartedData": {
+        "description": "The departed club's own word that it is out of the season, to its confirmed seats and its pupils, owed at the write.",
+        "properties": {
+          "austritt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAustrittDepartedWay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "austritt_departed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id",
+          "austritt"
+        ],
+        "title": "FLAustrittDepartedData",
+        "type": "object"
+      },
+      "FLAustrittDepartedWay": {
+        "description": "How a club left a season and from which day, never why.",
+        "properties": {
+          "date": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FLAustrittType"
+          }
+        },
+        "required": [
+          "type",
+          "date"
+        ],
+        "title": "FLAustrittDepartedWay",
         "type": "object"
       },
       "FLAustrittNoticeData": {
@@ -3245,6 +3348,10 @@
               }
             ]
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "const": "saison",
             "title": "Record",
@@ -3273,6 +3380,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3283,7 +3391,7 @@
         "type": "object"
       },
       "FLBewerbungEinwilligungViewValid": {
-        "description": "A standing link: the question, until its day, judged by the age bounds of the seats it answers for.",
+        "description": "A standing link: the question, until its day, and the age bounds its answer is judged by.",
         "properties": {
           "also_seat": {
             "anyOf": [
@@ -3308,6 +3416,10 @@
             "title": "Minimum Age",
             "type": "integer"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "record": {
             "$ref": "#/components/schemas/FLEinwilligungRecordKind"
           },
@@ -3331,6 +3443,7 @@
         "required": [
           "saison_id",
           "schule",
+          "name",
           "seat",
           "also_seat",
           "state",
@@ -3661,6 +3774,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -3677,6 +3794,7 @@
         "required": [
           "kind",
           "saison_id",
+          "name",
           "seats",
           "deadline"
         ],
@@ -3705,6 +3823,10 @@
           },
           "new_school": {
             "title": "New School",
+            "type": "boolean"
+          },
+          "objected": {
+            "title": "Objected",
             "type": "boolean"
           },
           "seats_confirmed": {
@@ -3771,7 +3893,8 @@
           "wunschgegner",
           "seats_confirmed",
           "duplicate",
-          "unmailed"
+          "unmailed",
+          "objected"
         ],
         "title": "FLBewerbungListRow",
         "type": "object"
@@ -3965,6 +4088,18 @@
               }
             ]
           },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3994,6 +4129,7 @@
           "name",
           "shorthand",
           "seats_confirmed",
+          "lapses_on",
           "duplicate",
           "saison"
         ],
@@ -4046,21 +4182,40 @@
         "type": "object"
       },
       "FLBewerbungWindow": {
-        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.",
+        "description": "The application window open today, by the one rule the submission refuses on: the season it is for and its last day.\n\nBeside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.",
         "properties": {
           "end": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "End",
             "type": "string"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "saison_id": {
             "title": "Saison Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
             "type": "string"
           }
         },
         "required": [
           "saison_id",
-          "end"
+          "end",
+          "starts_at",
+          "registrierung_ends_on"
         ],
         "title": "FLBewerbungWindow",
         "type": "object"
@@ -4100,6 +4255,11 @@
             "title": "Saison Id",
             "type": "string"
           },
+          "saison_starts_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Saison Starts On",
+            "type": "string"
+          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/FLKontaktSeat"
@@ -4132,6 +4292,7 @@
           "team",
           "shorthand",
           "saison_id",
+          "saison_starts_on",
           "seats",
           "gruppe",
           "trikot_farbe",
@@ -4688,6 +4849,10 @@
           "change": {
             "$ref": "#/components/schemas/FLGrantChange"
           },
+          "concerned": {
+            "title": "Concerned",
+            "type": "boolean"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -4716,6 +4881,10 @@
             ],
             "title": "New Address"
           },
+          "owner": {
+            "title": "Owner",
+            "type": "boolean"
+          },
           "stage": {
             "$ref": "#/components/schemas/FLGrantNoticeStage"
           }
@@ -4726,7 +4895,9 @@
           "stage",
           "address",
           "new_address",
-          "effective_from"
+          "effective_from",
+          "concerned",
+          "owner"
         ],
         "title": "FLGrantData",
         "type": "object"
@@ -4888,6 +5059,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "replaces_mailed_link": {
+            "title": "Replaces Mailed Link",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -4900,7 +5075,8 @@
         "required": [
           "kind",
           "team",
-          "saison_id"
+          "saison_id",
+          "replaces_mailed_link"
         ],
         "title": "FLInvitationData",
         "type": "object"
@@ -5089,6 +5265,34 @@
         "title": "FLInvitationsMailResponse",
         "type": "object"
       },
+      "FLKaderNoticeData": {
+        "description": "A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "kader_admitted",
+              "kader_retired"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id"
+        ],
+        "title": "FLKaderNoticeData",
+        "type": "object"
+      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5106,13 +5310,36 @@
             },
             "title": "Kader",
             "type": "array"
+          },
+          "kader_room": {
+            "$ref": "#/components/schemas/FLKaderRoom"
           }
         },
         "required": [
           "allowed_stufen",
+          "kader_room",
           "kader"
         ],
         "title": "FLKaderResponse",
+        "type": "object"
+      },
+      "FLKaderRoom": {
+        "description": "A squad's rows counted against `max_kader_size`, as the admission counts them, and that cap.",
+        "properties": {
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "cap"
+        ],
+        "title": "FLKaderRoom",
         "type": "object"
       },
       "FLKaderRow": {
@@ -5325,6 +5552,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5346,6 +5577,7 @@
           "kind",
           "saison_id",
           "schule",
+          "name",
           "seats",
           "deadline"
         ],
@@ -5515,6 +5747,9 @@
       "FLLandingBeforeStart": {
         "description": "Before its start date: its opening match, the earliest dated group match, null while none is.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5528,6 +5763,9 @@
                 "type": "null"
               }
             ]
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "starts_at": {
             "format": "date-time",
@@ -5551,6 +5789,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "opening_spiel"
         ],
@@ -5593,6 +5833,9 @@
       "FLLandingDecided": {
         "description": "Once all four places are in: places one to four in their order.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5645,6 +5888,9 @@
             "title": "Podium",
             "type": "array"
           },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
+          },
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
@@ -5667,6 +5913,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "podium"
         ],
@@ -5810,9 +6058,15 @@
       "FLLandingRunning": {
         "description": "From its start date: two matches where the season has two, each side nearest first.\n\nA latest result and a next match where both exist, else two of the side that has them.",
         "properties": {
+          "forfeit_ergebnis": {
+            "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "recent": {
             "items": {
@@ -5850,6 +6104,8 @@
           "id",
           "starts_at",
           "teams",
+          "points",
+          "forfeit_ergebnis",
           "state",
           "recent",
           "upcoming"
@@ -5907,6 +6163,10 @@
             "minLength": 1,
             "title": "First Name",
             "type": "string"
+          },
+          "in_kader": {
+            "title": "In Kader",
+            "type": "boolean"
           },
           "kader_full": {
             "title": "Kader Full",
@@ -5984,6 +6244,7 @@
           "admissible",
           "kader_full",
           "nummer_double",
+          "in_kader",
           "person"
         ],
         "title": "FLOpenRegistrierung",
@@ -5992,6 +6253,9 @@
       "FLOpenRegistrierungenResponse": {
         "description": "One team's pending registrations for one season, newest first.",
         "properties": {
+          "kader_room": {
+            "$ref": "#/components/schemas/FLKaderRoom"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLOpenRegistrierung"
@@ -6012,6 +6276,7 @@
         "required": [
           "team_id",
           "saison_id",
+          "kader_room",
           "registrierungen"
         ],
         "title": "FLOpenRegistrierungenResponse",
@@ -6090,6 +6355,7 @@
                 "address_change_link": "#/components/schemas/FLAddressChangeLinkData",
                 "address_change_notice": "#/components/schemas/FLAddressChangeNoticeData",
                 "aufstellung_reminder": "#/components/schemas/FLAufstellungReminderData",
+                "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
                 "ban": "#/components/schemas/FLBanData",
                 "bewerbung_absage": "#/components/schemas/FLBewerbungAbsageData",
@@ -6100,6 +6366,8 @@
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
                 "grant": "#/components/schemas/FLGrantData",
                 "invitation": "#/components/schemas/FLInvitationData",
+                "kader_admitted": "#/components/schemas/FLKaderNoticeData",
+                "kader_retired": "#/components/schemas/FLKaderNoticeData",
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
@@ -6110,9 +6378,11 @@
                 "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
                 "sign_in_code": "#/components/schemas/FLSignInCodeData",
+                "spiel_awarded": "#/components/schemas/FLSpielAwardedData",
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
+                "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6181,13 +6451,25 @@
                 "$ref": "#/components/schemas/FLAufstellungReminderData"
               },
               {
+                "$ref": "#/components/schemas/FLSpielAwardedData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielErgebnisVoidedData"
+              },
+              {
                 "$ref": "#/components/schemas/FLAustrittNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAustrittDepartedData"
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungLinkData"
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungAbsageData"
+              },
+              {
+                "$ref": "#/components/schemas/FLKaderNoticeData"
               },
               {
                 "$ref": "#/components/schemas/FLInvitationData"
@@ -6498,7 +6780,7 @@
         "type": "string"
       },
       "FLOverviewBewerbungRow": {
-        "description": "One undecided application to play the season, by its school's name and how many of its seats have confirmed.",
+        "description": "One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed.",
         "properties": {
           "bewerbung_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -6740,6 +7022,25 @@
         ],
         "type": "string"
       },
+      "FLOverviewGruppeRow": {
+        "description": "A group of a season not yet drawn holding fewer clubs than its rules seat, which holds up the draw.",
+        "properties": {
+          "gruppe": {
+            "$ref": "#/components/schemas/FLGruppenNames"
+          },
+          "kind": {
+            "const": "gruppe_short",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "gruppe"
+        ],
+        "title": "FLOverviewGruppeRow",
+        "type": "object"
+      },
       "FLOverviewParty": {
         "description": "One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.\n\n`name` is the one its own record holds.",
         "properties": {
@@ -6820,11 +7121,13 @@
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
+            "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
             "spielbestaetigung_due": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielbestaetigung_overdue": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielort_missing": "#/components/schemas/FLOverviewSpielRow",
+            "spielplan_missing": "#/components/schemas/FLOverviewSpielplanRow",
             "team_missing": "#/components/schemas/FLOverviewSpielRow",
             "vorschlag_open": "#/components/schemas/FLOverviewVorschlagRow"
           },
@@ -6845,6 +7148,12 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewBracketFaultRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewSpielplanRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewGruppeRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
@@ -6869,7 +7178,7 @@
         "type": "object"
       },
       "FLOverviewSpielberichtRow": {
-        "description": "A report awaiting the administrator: not adopted, changed since its adoption, or written for other clubs.",
+        "description": "A report awaiting the administrator: not yet adopted or set aside, changed since, or written for other clubs.",
         "properties": {
           "kind": {
             "const": "spielbericht_open",
@@ -6916,6 +7225,21 @@
         "title": "FLOverviewSpielbestaetigungRow",
         "type": "object"
       },
+      "FLOverviewSpielplanRow": {
+        "description": "A season holding no fixture, its Spielplan not yet drawn.",
+        "properties": {
+          "kind": {
+            "const": "spielplan_missing",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FLOverviewSpielplanRow",
+        "type": "object"
+      },
       "FLOverviewVorschlagRow": {
         "description": "A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.",
         "properties": {
@@ -6923,6 +7247,18 @@
             "const": "vorschlag_open",
             "title": "Kind",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoinedAdmin"
@@ -6946,7 +7282,8 @@
           "spiel",
           "spielbestaetigung_id",
           "team_id",
-          "vorschlag"
+          "vorschlag",
+          "reason"
         ],
         "title": "FLOverviewVorschlagRow",
         "type": "object"
@@ -7215,18 +7552,6 @@
               }
             ]
           },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "schiedsrichter": {
             "anyOf": [
               {
@@ -7337,7 +7662,6 @@
           "time",
           "spielort",
           "schiedsrichter",
-          "note",
           "version"
         ],
         "title": "FLPatchSpielDataPayload",
@@ -8459,6 +8783,10 @@
             "title": "Minimum Age",
             "type": "integer"
           },
+          "returning": {
+            "title": "Returning",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -8486,7 +8814,8 @@
           "saison_id",
           "minimum_age",
           "maximum_age",
-          "deadline"
+          "deadline",
+          "returning"
         ],
         "title": "FLRegistrierungConfirmationViewValid",
         "type": "object"
@@ -8605,18 +8934,77 @@
       },
       "FLReplaceSaisonTeamPayload": {
         "additionalProperties": false,
-        "description": "Which club takes this season's row over. The path names the club going out.",
+        "description": "Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out.",
         "properties": {
+          "bewerbung": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLReplacementBewerbung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "incoming_team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoming Team Id"
+          }
+        },
+        "title": "FLReplaceSaisonTeamPayload",
+        "type": "object"
+      },
+      "FLReplacementBewerbung": {
+        "additionalProperties": false,
+        "description": "A complete application of the season whose school takes the place, accepted by the replacement.",
+        "properties": {
+          "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Incoming Team Id",
+            "title": "Id",
             "type": "string"
+          },
+          "shorthand": {
+            "anyOf": [
+              {
+                "pattern": "^\\s*[A-Za-z]{3}\\s*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shorthand"
+          },
+          "trikot_farbe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTrikotFarbe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
-          "incoming_team_id"
+          "id",
+          "version",
+          "trikot_farbe"
         ],
-        "title": "FLReplaceSaisonTeamPayload",
+        "title": "FLReplacementBewerbung",
         "type": "object"
       },
       "FLReportData": {
@@ -8973,8 +9361,49 @@
         "title": "FLSaisonAdmin",
         "type": "object"
       },
+      "FLSaisonAdminIncomingBewerbung": {
+        "description": "A complete application of the season a replacement may accept into the place it hands over.",
+        "properties": {
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shorthand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shorthand"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "wunschfarbe": {
+            "$ref": "#/components/schemas/FLTrikotFarbe"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "shorthand",
+          "wunschfarbe"
+        ],
+        "title": "FLSaisonAdminIncomingBewerbung",
+        "type": "object"
+      },
       "FLSaisonAdminIncomingTeam": {
-        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it.",
+        "description": "A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -9085,6 +9514,13 @@
       "FLSaisonAdminResponse": {
         "description": "What the season editor shows, in one read: its season, clubs, shapes and matchdays, its acts' states and its registration links.\n\n`shapes` is every shape the season's other rules admit, which its rules form offers;\n`spielplan` is the Spielplan the season holds, `null` while it holds no fixture; `invitations`\nholds one row per club, in `teams`' order.",
         "properties": {
+          "incoming_bewerbungen": {
+            "items": {
+              "$ref": "#/components/schemas/FLSaisonAdminIncomingBewerbung"
+            },
+            "title": "Incoming Bewerbungen",
+            "type": "array"
+          },
           "incoming_teams": {
             "items": {
               "$ref": "#/components/schemas/FLSaisonAdminIncomingTeam"
@@ -9134,6 +9570,7 @@
           "saison",
           "teams",
           "incoming_teams",
+          "incoming_bewerbungen",
           "shapes",
           "spielplan",
           "refusals",
@@ -9170,6 +9607,16 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Team Id",
             "type": "string"
+          },
+          "trikot_farbe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTrikotFarbe"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9177,7 +9624,8 @@
           "name",
           "shorthand",
           "gruppe",
-          "austritt"
+          "austritt",
+          "trikot_farbe"
         ],
         "title": "FLSaisonAdminTeam",
         "type": "object"
@@ -9262,7 +9710,7 @@
         "type": "object"
       },
       "FLSaisonForfeitErgebnis": {
-        "description": "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nA level award needs a season with no knockout round.",
+        "description": "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nAn award names a winner: the side that turned up scores more goals than the side the forfeit goes against.",
         "properties": {
           "sieger_tore": {
             "minimum": 0.0,
@@ -9343,6 +9791,10 @@
       },
       "FLSaisonOverviewResponse": {
         "properties": {
+          "bewerbungen_saison_id": {
+            "title": "Bewerbungen Saison Id",
+            "type": "string"
+          },
           "cards": {
             "items": {
               "$ref": "#/components/schemas/FLOverviewCard"
@@ -9352,7 +9804,8 @@
           }
         },
         "required": [
-          "cards"
+          "cards",
+          "bewerbungen_saison_id"
         ],
         "title": "FLSaisonOverviewResponse",
         "type": "object"
@@ -9366,6 +9819,95 @@
           "finale"
         ],
         "type": "string"
+      },
+      "FLSaisonPoints": {
+        "discriminator": {
+          "mapping": {
+            "elfmeterschiessen": "#/components/schemas/FLSaisonPointsElfmeterschiessen",
+            "unentschieden": "#/components/schemas/FLSaisonPointsUnentschieden"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FLSaisonPointsUnentschieden"
+          },
+          {
+            "$ref": "#/components/schemas/FLSaisonPointsElfmeterschiessen"
+          }
+        ]
+      },
+      "FLSaisonPointsElfmeterschiessen": {
+        "description": "A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.\n\nNo draw stands in such a season, so it holds no draw's worth.",
+        "properties": {
+          "elfmeterschiessen_loss_points": {
+            "minimum": 0.0,
+            "title": "Elfmeterschiessen Loss Points",
+            "type": "integer"
+          },
+          "elfmeterschiessen_win_points": {
+            "minimum": 0.0,
+            "title": "Elfmeterschiessen Win Points",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "elfmeterschiessen",
+            "title": "Kind",
+            "type": "string"
+          },
+          "loss_points": {
+            "minimum": 0.0,
+            "title": "Loss Points",
+            "type": "integer"
+          },
+          "win_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Win Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "win_points",
+          "elfmeterschiessen_win_points",
+          "elfmeterschiessen_loss_points",
+          "loss_points"
+        ],
+        "title": "FLSaisonPointsElfmeterschiessen",
+        "type": "object"
+      },
+      "FLSaisonPointsUnentschieden": {
+        "description": "A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth.",
+        "properties": {
+          "draw_points": {
+            "minimum": 0.0,
+            "title": "Draw Points",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "unentschieden",
+            "title": "Kind",
+            "type": "string"
+          },
+          "loss_points": {
+            "minimum": 0.0,
+            "title": "Loss Points",
+            "type": "integer"
+          },
+          "win_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Win Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "win_points",
+          "draw_points",
+          "loss_points"
+        ],
+        "title": "FLSaisonPointsUnentschieden",
+        "type": "object"
       },
       "FLSaisonRegistrierung": {
         "description": "When a pupil's entry is an ordinary one: from the season's activation to `end`, which falls before the season's start.\n\nPast `end` the link runs on until the season ends and an entry is a Nachnominierung; `open` pauses the link alone.",
@@ -9411,30 +9953,8 @@
             "title": "Allowed Stufen",
             "type": "array"
           },
-          "draw_points": {
-            "minimum": 0.0,
-            "title": "Draw Points",
-            "type": "integer"
-          },
-          "elfmeterschiessen_win_points": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Elfmeterschiessen Win Points"
-          },
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
-          },
-          "loss_points": {
-            "minimum": 0.0,
-            "title": "Loss Points",
-            "type": "integer"
           },
           "max_kader_size": {
             "exclusiveMinimum": 0.0,
@@ -9448,6 +9968,9 @@
             "title": "Number Of Gruppen",
             "type": "integer"
           },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
+          },
           "qualifiers_per_gruppe": {
             "exclusiveMinimum": 0.0,
             "title": "Qualifiers Per Gruppe",
@@ -9460,24 +9983,11 @@
             "type": "integer"
           },
           "tiebreak_order": {
-            "enum": [
-              "tordifferenz",
-              "direkter_vergleich"
-            ],
-            "title": "Tiebreak Order",
-            "type": "string"
-          },
-          "win_points": {
-            "exclusiveMinimum": 0.0,
-            "title": "Win Points",
-            "type": "integer"
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           }
         },
         "required": [
-          "win_points",
-          "draw_points",
-          "loss_points",
-          "elfmeterschiessen_win_points",
+          "points",
           "qualifiers_per_gruppe",
           "number_of_gruppen",
           "teams_per_gruppe",
@@ -10252,6 +10762,13 @@
       },
       "FLSchiedsrichterSingleResponse": {
         "properties": {
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielJoinedAdmin"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
           "delivery": {
             "anyOf": [
               {
@@ -10268,7 +10785,8 @@
         },
         "required": [
           "schiedsrichter",
-          "delivery"
+          "delivery",
+          "bookings"
         ],
         "title": "FLSchiedsrichterSingleResponse",
         "type": "object"
@@ -10338,17 +10856,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "officiates": {
             "title": "Officiates",
@@ -10524,7 +11031,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -10705,19 +11211,60 @@
         "title": "FLSignInResponse",
         "type": "object"
       },
-      "FLSignatoryMinAgeYears": {
-        "const": 18,
-        "type": "integer"
-      },
       "FLSonderereignis": {
         "enum": [
           "ausgefallen",
           "nichtantreten_team1",
           "nichtantreten_team2",
           "abgebrochen",
-          "annulliert"
+          "annulliert",
+          "spielverlust_team1",
+          "spielverlust_team2"
         ],
         "type": "string"
+      },
+      "FLSpielAwardedData": {
+        "description": "A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/FLSpielMailErgebnis"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailErgebnis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "spiel_awarded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lost_by": {
+            "$ref": "#/components/schemas/FLSpielSide"
+          },
+          "spiel": {
+            "$ref": "#/components/schemas/FLSpielMailEntry"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_nr",
+          "spiel",
+          "lost_by",
+          "before",
+          "after"
+        ],
+        "title": "FLSpielAwardedData",
+        "type": "object"
       },
       "FLSpielEditorAufstellungMarks": {
         "description": "Each side's line-up marks, whatever the season's status.\n\nNull for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or\ncalled off, or one fielding a club out by its day.",
@@ -10782,8 +11329,15 @@
         "type": "object"
       },
       "FLSpielEditorBericht": {
-        "description": "The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.\n\n`version` is the report document's, which a save adopting the report sends back.",
+        "description": "The fixture's report as the editor's Spielbericht section shows it: its goals, cards and remarks, and the result they propose.\n\n`version` is the report document's, which a save adopting the report or setting it aside sends back.",
         "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielberichtCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
           "ergebnis_vorschlag": {
             "$ref": "#/components/schemas/FLSpielberichtVorschlag"
           },
@@ -10794,11 +11348,30 @@
             "title": "Named",
             "type": "array"
           },
+          "remarks": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
           "scorers": {
             "items": {
               "$ref": "#/components/schemas/FLSpielberichtScorer"
             },
             "title": "Scorers",
+            "type": "array"
+          },
+          "sides_changed": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielSide"
+            },
+            "title": "Sides Changed",
             "type": "array"
           },
           "state": {
@@ -10811,9 +11384,12 @@
         },
         "required": [
           "state",
+          "sides_changed",
           "version",
           "ergebnis_vorschlag",
           "scorers",
+          "cards",
+          "remarks",
           "named"
         ],
         "title": "FLSpielEditorBericht",
@@ -10865,7 +11441,7 @@
         "type": "object"
       },
       "FLSpielEditorSpieler": {
-        "description": "A pupil a goal names, by the names their record holds, both null where no record holds the pupil.",
+        "description": "A pupil a goal or a card names, by the names their record holds, both null where no record holds the pupil.",
         "properties": {
           "first_name": {
             "anyOf": [
@@ -11072,6 +11648,46 @@
         "title": "FLSpielElfmeterschiessenPayload",
         "type": "object"
       },
+      "FLSpielErgebnisVoidedData": {
+        "description": "A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.",
+        "properties": {
+          "caused_by_spiel_nr": {
+            "title": "Caused By Spiel Nr",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "spiel_ergebnis_voided",
+            "title": "Kind",
+            "type": "string"
+          },
+          "spiel": {
+            "$ref": "#/components/schemas/FLSpielMailEntry"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "voided": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailErgebnis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_nr",
+          "spiel",
+          "voided",
+          "caused_by_spiel_nr"
+        ],
+        "title": "FLSpielErgebnisVoidedData",
+        "type": "object"
+      },
       "FLSpielJoined": {
         "description": "One fixture as the public reads serve it, each side with its club's standing in the season.\n\nThe referee is served only once they accepted the fixture as it stands, or where the booking names nobody.",
         "properties": {
@@ -11128,17 +11744,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "saison_id": {
             "maxLength": 4,
@@ -11259,7 +11864,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place"
         ],
@@ -11322,17 +11926,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "saison_id": {
             "maxLength": 4,
@@ -11457,7 +12050,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "version"
@@ -11582,6 +12174,49 @@
           "time"
         ],
         "title": "FLSpielMailEntry",
+        "type": "object"
+      },
+      "FLSpielMailErgebnis": {
+        "description": "A result as a mail states it: the goals, and the shoot-out where one decided a level match.",
+        "properties": {
+          "elfmeterschiessen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielMailPair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tore": {
+            "$ref": "#/components/schemas/FLSpielMailPair"
+          }
+        },
+        "required": [
+          "tore",
+          "elfmeterschiessen"
+        ],
+        "title": "FLSpielMailErgebnis",
+        "type": "object"
+      },
+      "FLSpielMailPair": {
+        "description": "One count per side, in the fixture's order.",
+        "properties": {
+          "team1": {
+            "title": "Team1",
+            "type": "integer"
+          },
+          "team2": {
+            "title": "Team2",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team1",
+          "team2"
+        ],
+        "title": "FLSpielMailPair",
         "type": "object"
       },
       "FLSpielMovedData": {
@@ -12035,8 +12670,21 @@
         "type": "object"
       },
       "FLSpielTeamFieldJoined": {
-        "description": "One side as a read serves it: its club's name and shorthand in the season, and its logo.",
+        "description": "One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.",
         "properties": {
+          "exited": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAustrittType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gruppe": {
+            "$ref": "#/components/schemas/FLGruppenNames"
+          },
           "logo_id": {
             "anyOf": [
               {
@@ -12082,7 +12730,9 @@
           "tore",
           "name",
           "shorthand",
-          "logo_id"
+          "gruppe",
+          "logo_id",
+          "exited"
         ],
         "title": "FLSpielTeamFieldJoined",
         "type": "object"
@@ -12117,7 +12767,7 @@
       },
       "FLSpielVoidedErgebnis": {
         "additionalProperties": false,
-        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none.",
+        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
         "properties": {
           "spiel_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -12892,7 +13542,9 @@
           "proposed",
           "adopted",
           "differing",
+          "set_aside",
           "cancelled",
+          "awarded",
           "sides_changed"
         ],
         "type": "string"
@@ -13232,7 +13884,7 @@
           "vorschlag_open": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FLSpielbestaetigungEditorVorschlag"
+                "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
               },
               {
                 "type": "null"
@@ -13253,19 +13905,6 @@
           "vorschlag_open"
         ],
         "title": "FLSpielbestaetigungEditorRow",
-        "type": "object"
-      },
-      "FLSpielbestaetigungEditorVorschlag": {
-        "description": "A club's decline proposing another date and hour, neither adopted nor discarded.",
-        "properties": {
-          "vorschlag": {
-            "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
-          }
-        },
-        "required": [
-          "vorschlag"
-        ],
-        "title": "FLSpielbestaetigungEditorVorschlag",
         "type": "object"
       },
       "FLSpielbestaetigungEnterPayload": {
@@ -13546,6 +14185,18 @@
             "title": "Photo Ids",
             "type": "array"
           },
+          "request_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request On"
+          },
           "saison_begun": {
             "title": "Saison Begun",
             "type": "boolean"
@@ -13587,6 +14238,30 @@
             "title": "Spielorte",
             "type": "array"
           },
+          "spieltag_end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag End"
+          },
+          "spieltag_start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Start"
+          },
           "teams": {
             "anyOf": [
               {
@@ -13611,6 +14286,9 @@
         },
         "required": [
           "spiel",
+          "spieltag_start",
+          "spieltag_end",
+          "request_on",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -14081,7 +14759,7 @@
         "type": "object"
       },
       "FLSpielerSaisonSelfResponse": {
-        "description": "A pupil's own season: where they play, and their club's fixtures.",
+        "description": "A pupil's own season: where they play, their goals, and their matches.",
         "properties": {
           "kader": {
             "anyOf": [
@@ -14114,7 +14792,7 @@
         "type": "object"
       },
       "FLSpielerSaisonSelfSpiel": {
-        "description": "One fixture of the pupil's club, with their own place in the club's line-up for it.",
+        "description": "One of the pupil's matches, with their own place in the line-up that names them or their club's.",
         "properties": {
           "ansetzung_confirmed": {
             "anyOf": [
@@ -14174,17 +14852,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "saison_id": {
             "maxLength": 4,
@@ -14325,7 +14992,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -14408,6 +15074,11 @@
           "team_name": {
             "title": "Team Name",
             "type": "string"
+          },
+          "tore": {
+            "minimum": 0.0,
+            "title": "Tore",
+            "type": "integer"
           }
         },
         "required": [
@@ -14419,7 +15090,8 @@
           "stufe",
           "rolle",
           "is_nachnominiert",
-          "inactive_since"
+          "inactive_since",
+          "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
         "type": "object"
@@ -14607,12 +15279,20 @@
       },
       "FLSpielorteSingleResponse": {
         "properties": {
+          "spiele": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielJoinedAdmin"
+            },
+            "title": "Spiele",
+            "type": "array"
+          },
           "spielort": {
             "$ref": "#/components/schemas/FLSpielort"
           }
         },
         "required": [
-          "spielort"
+          "spielort",
+          "spiele"
         ],
         "title": "FLSpielorteSingleResponse",
         "type": "object"
@@ -14677,8 +15357,15 @@
         "type": "object"
       },
       "FLSpielplanSpieltag": {
-        "description": "One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them.",
+        "description": "One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes.",
         "properties": {
+          "byes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Byes",
+            "type": "array"
+          },
           "end": {
             "anyOf": [
               {
@@ -14742,7 +15429,8 @@
           "saison_phase",
           "saison_id",
           "version",
-          "spiele"
+          "spiele",
+          "byes"
         ],
         "title": "FLSpielplanSpieltag",
         "type": "object"
@@ -14750,6 +15438,13 @@
       "FLSpielplanSpieltagAdmin": {
         "description": "One matchday as the administrator's Spiele list shows it, its matches in the admin shape.",
         "properties": {
+          "byes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Byes",
+            "type": "array"
+          },
           "end": {
             "anyOf": [
               {
@@ -14813,7 +15508,8 @@
           "saison_phase",
           "saison_id",
           "version",
-          "spiele"
+          "spiele",
+          "byes"
         ],
         "title": "FLSpielplanSpieltagAdmin",
         "type": "object"
@@ -15195,25 +15891,28 @@
         "type": "object"
       },
       "FLTabelleResponse": {
-        "description": "One season's Tabelle: each group's standing over the group phase, and how many of each group advance.",
+        "description": "One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored.",
         "properties": {
-          "elfmeterschiessen_in_gruppenphase": {
-            "title": "Elfmeterschiessen In Gruppenphase",
-            "type": "boolean"
-          },
           "gruppen": {
             "$ref": "#/components/schemas/FLTabelle"
+          },
+          "points": {
+            "$ref": "#/components/schemas/FLSaisonPoints"
           },
           "qualifiers_per_gruppe": {
             "exclusiveMinimum": 0.0,
             "title": "Qualifiers Per Gruppe",
             "type": "integer"
+          },
+          "tiebreak_order": {
+            "$ref": "#/components/schemas/FLTiebreakOrder"
           }
         },
         "required": [
           "gruppen",
           "qualifiers_per_gruppe",
-          "elfmeterschiessen_in_gruppenphase"
+          "points",
+          "tiebreak_order"
         ],
         "title": "FLTabelleResponse",
         "type": "object"
@@ -15647,17 +16346,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -15786,7 +16474,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -16039,17 +16726,6 @@
             "title": "Id",
             "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
           "saison_id": {
             "maxLength": 4,
             "minLength": 4,
@@ -16188,7 +16864,6 @@
           "sonderereignis",
           "saison_phase",
           "saison_id",
-          "note",
           "ansetzung_confirmed",
           "for_third_place",
           "spieltag_position",
@@ -16725,6 +17400,13 @@
         "title": "FLTeamsAdminRow",
         "type": "object"
       },
+      "FLTiebreakOrder": {
+        "enum": [
+          "tordifferenz",
+          "direkter_vergleich"
+        ],
+        "type": "string"
+      },
       "FLTokenPayload": {
         "additionalProperties": false,
         "description": "The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.",
@@ -16961,6 +17643,11 @@
             "minItems": 1,
             "title": "Withdrawn",
             "type": "array"
+          },
+          "withdrawn_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Withdrawn On",
+            "type": "string"
           }
         },
         "required": [
@@ -16968,7 +17655,8 @@
           "name",
           "seat",
           "withdrawn",
-          "erased"
+          "erased",
+          "withdrawn_on"
         ],
         "title": "FLWithdrawalNoticeData",
         "type": "object"
@@ -17000,6 +17688,7 @@
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
           "team_name_taken",
+          "team_entry_bewerbung_open",
           "kader_rolle_taken",
           "kader_nummer_outside_range",
           "spiel_double_booked",
@@ -17018,14 +17707,12 @@
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
           "eligibility_disqualified",
-          "state_nichtantreten_without_two_sides",
+          "state_forfeit_without_two_sides",
           "state_ergebnis_on_a_non_event",
           "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
-          "rules_unentschieden_outvalues_win",
-          "rules_niederlage_outvalues_unentschieden",
-          "rules_elfmeterschiessen_out_of_order",
-          "rules_forfeit_unentschieden_in_a_knockout",
+          "rules_points_out_of_order",
+          "rules_forfeit_sieger_not_ahead",
           "rules_gruppen_in_use",
           "rules_capacity_below_use",
           "rules_kader_below_use",
@@ -17484,7 +18171,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLAddressChangeStopResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -18225,7 +18919,7 @@
     },
     "/api/bewerbungen/confirmation/view": {
       "post": {
-        "description": "What the confirmation page renders for the seat this token opens, and nothing of the person.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
+        "description": "What the confirmation page renders for the seat this token opens, and of its person the name alone.\n\nA confirmed, declined or expired link is served in that state; only a token no seat holds is refused.",
         "operationId": "bewerbungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -19963,7 +20657,7 @@
     },
     "/api/registrierungen/confirmation/view": {
       "post": {
-        "description": "What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
+        "description": "What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
         "operationId": "registrierungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -20098,7 +20792,7 @@
     },
     "/api/registrierungen/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or\nconsent record is served for anybody.",
+        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,\nand no address, telephone number, birthdate or consent record is served for anybody.",
         "operationId": "registrierungen_get_open_registrierungen",
         "parameters": [
           {
@@ -20150,7 +20844,7 @@
     },
     "/api/registrierungen/{registrierung_id}/admit": {
       "post": {
-        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased, and only the administrators\nare mailed, where its answers end a consent given before.",
+        "description": "Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.\n\n`spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;\nthe registration and every other pending one of its address this season are erased. The pupil is mailed the\nadmission, and the administrators where its answers end a consent given before.",
         "operationId": "registrierungen_admit",
         "parameters": [
           {
@@ -20945,7 +21639,7 @@
     },
     "/api/saisons/{saison_id}/tabelle": {
       "get": {
-        "description": "Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.\n\nA club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and\nneither does a club that has played no match, listed after every club that has; 404 for a season this tier may not\nread.",
+        "description": "Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.\n\nA club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and\nneither does a club that has played no match, listed after every club that has; 404 for a season this tier may not\nread.",
         "operationId": "saisons_get_tabelle",
         "parameters": [
           {
@@ -21479,7 +22173,7 @@
         ]
       },
       "get": {
-        "description": "One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.\n\nAn erased referee's id answers 404.",
+        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail. An erased referee's id answers 404.",
         "operationId": "schiedsrichter_get_schiedsrichter_by_id",
         "parameters": [
           {
@@ -22135,7 +22829,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties\nafresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them\nwhat the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off\nagain, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same\nreport, with the later results it would delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,\neach later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the\npass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to\na referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the\nlater results it would delete, which the save's `voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
@@ -22165,6 +22859,25 @@
               ],
               "description": "The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted",
               "title": "Adopts Bericht"
+            }
+          },
+          {
+            "description": "The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open",
+            "in": "query",
+            "name": "shows_bericht",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open",
+              "title": "Shows Bericht"
             }
           },
           {
@@ -22327,7 +23040,7 @@
     },
     "/api/spieler/self/saisons/{saison_id}": {
       "get": {
-        "description": "The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.\n\nEach fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null\nwhere it does not name them or none is stored.",
+        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each\none's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name\nthem or none is stored.",
         "operationId": "spieler_get_self_saison",
         "parameters": [
           {
@@ -22361,7 +23074,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "A signed-in pupil's own season: their squad row and their team's fixtures",
+        "summary": "A signed-in pupil's own season: their squad row, their goals and their matches",
         "tags": [
           "spieler"
         ]
@@ -22369,7 +23082,7 @@
     },
     "/api/spieler/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.\n\nEach surname is whole, and no address or telephone number of anybody is served.",
+        "description": "The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.\n\nEach surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the\nseason's cap judges as the admission counts them.",
         "operationId": "spieler_get_kader",
         "parameters": [
           {
@@ -22421,7 +23134,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
+        "description": "Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.\n\nThe row records that this player wore this number in this squad, which stays true after they leave. A finished\nseason's squad is its record and is refused.",
         "operationId": "spieler_delete_saison_spieler",
         "parameters": [
           {
@@ -22576,7 +23289,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}/reactivate": {
       "post": {
-        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.\n\nA finished season's squad is its record and is refused.",
+        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.\n\nA finished season's squad is its record and is refused.",
         "operationId": "spieler_reactivate_saison_spieler",
         "parameters": [
           {
@@ -22621,7 +23334,7 @@
     },
     "/api/spieler/{spieler_id}/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
-        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league, and only an administrator brings the row back.",
+        "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league and is mailed the change, and only an administrator brings the row back.",
         "operationId": "spieler_delete_kader_row",
         "parameters": [
           {
@@ -22836,7 +23549,7 @@
         ]
       },
       "get": {
-        "description": "One venue, a retired one included, with the `version` its save sends back.",
+        "description": "One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there.",
         "operationId": "spielorte_get_spielort",
         "parameters": [
           {
@@ -23184,7 +23897,7 @@
         ]
       },
       "post": {
-        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, a retired one included, is refused.",
+        "description": "Create a club of the league, entered into no season.\n\nA `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.",
         "operationId": "teams_post_team",
         "requestBody": {
           "content": {
@@ -23218,7 +23931,7 @@
     },
     "/api/teams/saisons/{saison_id}/entry": {
       "post": {
-        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.",
+        "description": "Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.\n\nA club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its\nacceptance is the way in.",
         "operationId": "teams_post_team_entry",
         "parameters": [
           {
@@ -23447,7 +24160,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is\non is told the booking is lifted.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -23907,7 +24620,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party\nstill on a fixture that a lifted call-off told it is on is told what the change of club means for it.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed\nseats, those pupils and each party a lifted call-off told its match is on are told what the change of club means\nfor them.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

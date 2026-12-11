@@ -4,32 +4,38 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayBefore } from "@/core/dayArithmetic";
+import { dayAfter, dayBefore } from "@/core/dayArithmetic";
 import { formatDate, formatNumber } from "@/core/format";
 import { FLSpielerStufe } from "@/core/generated/client/types";
+import { TRIKOT_FARBEN } from "@/core/trikotFarben";
+import { trikotOptions } from "@/features/teams/options";
+import { SHORTHAND_LENGTH, trikotFarbeLabel } from "@/features/teams/team";
+import { Callout } from "@/kit/Callout";
 import { Checkbox } from "@/kit/Checkbox";
 import { ToggleBoxes } from "@/kit/ChoiceButtons";
 import { ComboBox } from "@/kit/ComboBox";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
+import { FieldGroup } from "@/kit/FieldGroup";
 import { FieldRows } from "@/kit/FieldRows";
 import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
+import { Switch } from "@/kit/Switch";
 import { Table } from "@/kit/Table";
-import { TextField } from "@/kit/TextField";
+import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
-import { requiredOf } from "./saisonValues";
+import { POINTS_DEFAULTS, POINTS_OF_KIND, requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
 
-import type { BoxRules } from "@/core/boxRules";
+import type { BoxRule, BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
-import type { FLSpielplanShape } from "@/core/generated/client/types";
+import type { FLSpielplanShape, FLTrikotFarbe } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct, EditorPart } from "@/kit/EditorPage";
 import type { Option } from "@/kit/OptionList";
@@ -49,7 +55,14 @@ const TIEBREAK: readonly Option[] = [
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
 
-export type SaisonTeam = { id: string; name: string; gruppe: string };
+type PointsBox =
+  | "rules.points.win_points"
+  | "rules.points.draw_points"
+  | "rules.points.elfmeterschiessen_win_points"
+  | "rules.points.elfmeterschiessen_loss_points"
+  | "rules.points.loss_points";
+
+export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
 
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
@@ -57,6 +70,8 @@ export type SaisonFacts = {
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
   isCurrent: boolean;
+  /** The German day the page was drawn on, a registration end on or before it reading in the warn hue. */
+  today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
   /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
@@ -81,6 +96,15 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   const chosen = teams.find((team) => team.id === first);
   // A swap within one group exchanges nothing: the second club is one of another group.
   const partners = chosen === undefined ? teams : teams.filter((team) => team.gruppe !== chosen.gruppe);
+  const partner = partners.find((team) => team.id === second);
+  // Each club under the group it moves into, which the question shows only once both are chosen.
+  const moves =
+    chosen === undefined || partner === undefined
+      ? []
+      : [
+          { label: WORDS.swapInto(partner.gruppe), value: { record: chosen.name } },
+          { label: WORDS.swapInto(chosen.gruppe), value: { record: partner.name } },
+        ];
   return (
     <SectionAct
       inputs={[first, second]}
@@ -89,6 +113,7 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
+          confirm: { verb: "swap", subject: WORDS.gruppen, facts: moves, tone: "primary" },
           run: async () =>
             first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
         },
@@ -116,35 +141,80 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   );
 }
 
+/**
+ * Where an arrival is a complete application's school, the application's version, whether its school is new to the
+ * league, and the colour it wished for.
+ */
+export type Incoming = {
+  id: string;
+  name: string;
+  bewerbung: { version: number; newSchool: boolean; wish: FLTrikotFarbe } | null;
+};
+
+const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string, trikotFarbe: FLTrikotFarbe | null) =>
+  bewerbung === null
+    ? { incoming_team_id: id }
+    : { bewerbung_id: id, version: bewerbung.version, trikot_farbe: trikotFarbe, ...(bewerbung.newSchool ? { shorthand } : {}) };
+
+/** Why a new school's code cannot be sent yet, since the section holds no form to show a refusal on its box. */
+function codeLock(code: string, rule: BoxRule): Copy | undefined {
+  if (code.trim() === "") return ADMIN_COPY.shorthandLocked;
+  const fault = judgeOf("text", true, rule)(code);
+  return fault === null ? undefined : COPY.shared.line([COPY.team.shorthand, fault]);
+}
+
 function Replacement({
   saison,
   teams,
   incoming,
+  codeRule,
   begun,
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
-  incoming: readonly { id: string; name: string }[];
+  incoming: readonly Incoming[];
+  /** The new school's code box's rule, read on the server off the write's lane. */
+  codeRule: BoxRule;
 } & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
+  const [shorthand, setShorthand] = useState("");
+  // Unset until the administrator picks, null being the pick of none.
+  const [picked, setPicked] = useState<FLTrikotFarbe | null>();
   const leaving = teams.find((team) => team.id === out);
   const arriving = incoming.find((team) => team.id === into);
+  const wish = arriving?.bewerbung?.wish;
+  // The outgoing row's colour leaves with it, free for the arrival.
+  const taken = teams.flatMap(({ id, trikotFarbe }) => (id === out || trikotFarbe === null ? [] : [trikotFarbe]));
+  // The wish until a pick, as the acceptance proposes it, where no other row holds it.
+  const trikotFarbe = picked !== undefined ? picked : wish === undefined || taken.includes(wish) ? null : wish;
   const consequence =
     leaving === undefined || arriving === undefined
       ? undefined
       : WORDS.replaceConsequence({ record: arriving.name }, { record: leaving.name }, leaving.gruppe);
   return (
     <SectionAct
-      inputs={[out, into]}
+      inputs={[out, into, shorthand, trikotFarbe]}
       acts={[
         {
           act: { verb: "replace", object: TEAM },
-          locked: begun || (consequence === undefined ? ADMIN_COPY.bothTeamsLocked : undefined),
-          // Asked only once both clubs are chosen, the button locked with its reason until then.
+          locked:
+            begun ||
+            (consequence === undefined
+              ? ADMIN_COPY.bothTeamsLocked
+              : arriving?.bewerbung?.newSchool === true
+                ? codeLock(shorthand, codeRule)
+                : undefined),
+          // Asked only once both clubs are chosen and a new school's code is typed, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
-          run: async () =>
-            out === null || into === null ? { ok: false } : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into }),
+          run: async () => {
+            if (out === null || arriving === undefined) return { ok: false };
+            const answer = await replaceTeam({ saison_id: saison, team_id: out, ...arrivalOf(arriving, shorthand, trikotFarbe) });
+            // The code's box stands outside the question, so its question names the taken code.
+            return !answer.ok && answer.kinds?.shorthand === "duplicate_key"
+              ? { ...answer, reason: ADMIN_COPY.bewerbung.shorthandTaken }
+              : answer;
+          },
         },
       ]}>
       <ComboBox
@@ -153,17 +223,53 @@ function Replacement({
         plural={COPY.page.teams}
         isLocked={begun}
         value={out}
-        onChange={setOut}
+        onChange={(id) => {
+          setOut(id);
+          setPicked(undefined);
+        }}
       />
       <ComboBox
         label={WORDS.incoming}
-        options={incoming.map((team) => ({ id: team.id, label: { record: team.name } }))}
+        options={incoming.map((team) => ({
+          id: team.id,
+          label: team.bewerbung === null ? { record: team.name } : COPY.shared.line([{ record: team.name }, COPY.shared.bewerbung]),
+        }))}
         plural={COPY.page.teams}
         isLocked={begun}
         value={into}
-        onChange={setInto}
+        onChange={(id) => {
+          setInto(id);
+          setPicked(undefined);
+        }}
         consequence={consequence}
       />
+      {wish !== undefined && (
+        <Select
+          label={COPY.team.trikotFarbe}
+          options={trikotOptions(taken)}
+          isLocked={begun}
+          value={trikotFarbe ?? ""}
+          onChange={(id) => setPicked(TRIKOT_FARBEN.find(({ value }) => value === id)?.value ?? null)}
+          description={ADMIN_COPY.bewerbung.wish(trikotFarbeLabel(wish))}
+        />
+      )}
+      {arriving?.bewerbung?.newSchool === true && (
+        <FieldGroup name={ADMIN_COPY.newSchool}>
+          <TextField
+            label={COPY.team.shorthand}
+            holds={5}
+            kind="text"
+            isLocked={begun}
+            description={COPY.team.shorthandDescription(SHORTHAND_LENGTH)}
+            value={shorthand}
+            onChange={setShorthand}
+          />
+          <Callout
+            tone="info"
+            text={ADMIN_COPY.addressPublicOnZusage}
+          />
+        </FieldGroup>
+      )}
     </SectionAct>
   );
 }
@@ -178,6 +284,7 @@ export function SaisonEditor({
   shapes,
   teams,
   incoming,
+  codeRule,
   links,
   holder,
   closed,
@@ -192,7 +299,8 @@ export function SaisonEditor({
   /** Every shape the draw admits, which the qualifiers are offered from. */
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
-  incoming: readonly { id: string; name: string }[];
+  incoming: readonly Incoming[];
+  codeRule: BoxRule;
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
@@ -203,6 +311,7 @@ export function SaisonEditor({
   const { draft, set } = editor;
   const isClosed = closed !== undefined;
   const drawn = facts.spielplan !== null;
+  const registrierungEnd = record.values["registrierung.end"];
 
   // The qualifiers per group the typed counts admit, as the draw judges them; the stored count stays listed, so the
   // box never empties under its value.
@@ -220,9 +329,35 @@ export function SaisonEditor({
 
   const of = { saison_id: saison, holder };
 
-  // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
-  // replacement; a draw the three counts it was drawn from; a stored result the start date, which no match holds before
-  // the start, so the start's reason covers it.
+  // What the boxes of the kind the switch hides held when it hid them, back once it shows them again. Meanwhile the
+  // draft holds them as stored, so a value typed into a box now hidden is no change and a save of nothing sends nothing.
+  const [aside, setAside] = useState<Partial<Record<PointsBox, string>>>({});
+  const showKind = (kind: SaisonValues["rules.points.kind"]) => {
+    const hidden = POINTS_OF_KIND[kind === "unentschieden" ? "elfmeterschiessen" : "unentschieden"];
+    setAside({ ...aside, ...Object.fromEntries(hidden.map((box) => [box, draft[box]])) });
+    for (const box of hidden) set(box, record.values[box]);
+    // A box never hidden this visit was never shown either, so the stored season holds no worth for it: its default.
+    for (const box of POINTS_OF_KIND[kind]) set(box, aside[box] ?? POINTS_DEFAULTS[box]);
+    set("rules.points.kind", kind);
+  };
+
+  // Keyed by its field, since the switch changes which boxes stand in the rows it reveals.
+  const points = (box: PointsBox, label: Copy) => (
+    <TextField
+      key={box}
+      label={label}
+      name={box}
+      holds={2}
+      kind="digits"
+      isLocked={facts.begun}
+      value={draft[box]}
+      onChange={(value) => set(box, value)}
+    />
+  );
+
+  // Each field locks off the write's own refusal: the start fixes the scoring, the forfeit's goals, the qualifiers, the
+  // swap and the replacement; a draw the three counts it was drawn from; a stored result the start date, which no match
+  // holds before the start, so the start's reason covers it.
   const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["bySpielplan"] as const) : [])];
 
   const spielplanCounts =
@@ -260,48 +395,31 @@ export function SaisonEditor({
     {
       id: "scoring",
       title: WORDS.scoring,
-      // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
+      // The start fixes the points, the forfeit's goals and the tiebreak.
       fields: (
         <>
-          <FieldRows label={COPY.shared.punkte}>
-            <TextField
-              label={WORDS.winPoints}
-              name="rules.win_points"
-              holds={2}
-              kind="digits"
+          {/* The switch stands inside the group, above the boxes it reveals, so the group's name is read before them too. */}
+          <FieldGroup name={COPY.shared.punkte}>
+            <FieldRows>
+              {points("rules.points.win_points", WORDS.winPoints)}
+              {points("rules.points.loss_points", WORDS.lossPoints)}
+            </FieldRows>
+            <Switch
+              label={WORDS.ohneUnentschieden}
+              name="rules.points.kind"
               isLocked={facts.begun}
-              value={draft["rules.win_points"]}
-              onChange={(value) => set("rules.win_points", value)}
+              isSelected={draft["rules.points.kind"] === "elfmeterschiessen"}
+              onChange={(without) => showKind(without ? "elfmeterschiessen" : "unentschieden")}
             />
-            <TextField
-              label={WORDS.drawPoints}
-              name="rules.draw_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.draw_points"]}
-              onChange={(value) => set("rules.draw_points", value)}
-            />
-            <TextField
-              label={WORDS.lossPoints}
-              name="rules.loss_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.loss_points"]}
-              onChange={(value) => set("rules.loss_points", value)}
-            />
-            {/* Left empty, the season's group draws stand. */}
-            <TextField
-              label={COPY.spielplan.siegElfmeterschiessen}
-              name="rules.elfmeterschiessen_win_points"
-              holds={2}
-              kind="digits"
-              isLocked={facts.begun}
-              value={draft["rules.elfmeterschiessen_win_points"]}
-              onChange={(value) => set("rules.elfmeterschiessen_win_points", value)}
-            />
-          </FieldRows>
+            {draft["rules.points.kind"] === "elfmeterschiessen" ? (
+              <FieldRows revealed>
+                {points("rules.points.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
+                {points("rules.points.elfmeterschiessen_loss_points", COPY.spielplan.niederlageElfmeterschiessen)}
+              </FieldRows>
+            ) : (
+              <FieldRows revealed>{points("rules.points.draw_points", WORDS.drawPoints)}</FieldRows>
+            )}
+          </FieldGroup>
           <Select
             label={WORDS.tiebreak}
             name="rules.tiebreak_order"
@@ -312,13 +430,14 @@ export function SaisonEditor({
               if (id !== null) set("rules.tiebreak_order", id);
             }}
           />
-          {/* The goals a no-show is scored with, named as one value: their own labels say no more than a score's. */}
+          {/* The goals a forfeit is scored with, named as one value: their own labels say no more than a score's. */}
           <FieldRows label={WORDS.forfeit}>
             <TextField
               label={WORDS.forfeitWinner}
               name="rules.forfeit_ergebnis.sieger_tore"
               holds={2}
               kind="digits"
+              isLocked={facts.begun}
               value={draft["rules.forfeit_ergebnis.sieger_tore"]}
               onChange={(value) => set("rules.forfeit_ergebnis.sieger_tore", value)}
             />
@@ -327,6 +446,7 @@ export function SaisonEditor({
               name="rules.forfeit_ergebnis.verlierer_tore"
               holds={2}
               kind="digits"
+              isLocked={facts.begun}
               value={draft["rules.forfeit_ergebnis.verlierer_tore"]}
               onChange={(value) => set("rules.forfeit_ergebnis.verlierer_tore", value)}
             />
@@ -436,6 +556,12 @@ export function SaisonEditor({
             value={draft["registrierung.end"]}
             onChange={(day) => set("registrierung.end", day)}
             {...(draft.start_date === null ? {} : { maxValue: dayBefore(draft.start_date) })}
+            // Days compare as their ISO text, so an end on or before today reads in the warn hue.
+            consequence={
+              draft["registrierung.end"] !== null && draft["registrierung.end"] <= facts.today
+                ? WORDS.registrierungEndsToday(dayAfter(draft["registrierung.end"]))
+                : undefined
+            }
           />
           <Checkbox
             label={WORDS.registrierungPaused}
@@ -502,6 +628,7 @@ export function SaisonEditor({
                 saison={saison}
                 teams={teams}
                 incoming={incoming}
+                codeRule={codeRule}
                 begun={facts.begun}
               />
             ),
@@ -533,6 +660,13 @@ export function SaisonEditor({
                     verb: "send",
                     subject: WORDS.invitations,
                     consequence: WORDS.dispatchConsequence(links.mailed),
+                    // The stored window, which a link opens within: the press is locked while a change stands unsaved.
+                    facts: [
+                      {
+                        label: WORDS.registrierungsfenster,
+                        value: registrierungEnd === null ? COPY.shared.noValue : COPY.shared.until(registrierungEnd),
+                      },
+                    ],
                     mail: (
                       <MailRow
                         kind="invitation"
@@ -550,6 +684,9 @@ export function SaisonEditor({
       ),
     },
   ];
+
+  // Before the league's first season the switch closes nothing and starts no erasure, so it says nothing.
+  const activated = facts.siteShows === null ? {} : { consequence: WORDS.activateConsequence(facts.siteShows) };
 
   const danger: DangerAct[] = [
     ...(drawn
@@ -576,11 +713,12 @@ export function SaisonEditor({
           {
             // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
             name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
-            consequence: WORDS.activateConsequence(saison),
+            ...activated,
             locked: facts.locked.activate,
             confirm: {
               verb: "activate",
               subject: WORDS.onto(saison),
+              ...activated,
               facts: [
                 {
                   label: COPY.shared.facts.before,

@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from http import HTTPStatus
 from typing import Any
 
@@ -6,7 +7,19 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.bewerbungen.services import find_already_entered_refusal
+from app.api.bewerbungen.services import (
+    compose_acceptance_seats,
+    compose_new_team,
+    find_acceptance_code_refusal,
+    find_already_entered_refusal,
+    find_triage_refusal,
+    find_unconfirmed_kontakte_refusal,
+    outbox_key,
+    parse_new_team,
+    people_with_address,
+)
+from app.api.outbox.schemas import FLBewerbungZusageData, FLOutboxTeam
+from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpielListAdapter
 from app.api.teams.schemas import FLTabelle, FLTeamListAdapter
@@ -25,6 +38,7 @@ from app.api.teams.tabelle import build_tabelle
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
+    GERMAN_CASELESS_COLLATION,
     GERMAN_COLLATION,
     aggregate_many_from_db,
     anchor_in_db,
@@ -42,6 +56,7 @@ from app.core.crud import (
 )
 from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
+from app.core.recording import record_act
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLGruppenNames, FLTrikotFarbe
@@ -86,24 +101,224 @@ async def find_taken_shorthand_refusal(
     return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
+async def find_taken_team_name_refusal(
+    *, teams_collection: AsyncCollection, name: str, own_id: Any, session: AsyncClientSession
+) -> FieldFault | None:
+    """`duplicate_key` on the name another club bears, its capitals aside and a retired one included, ahead of the index."""
+
+    if not await is_held_elsewhere(
+        collection=teams_collection, key="name", value=name, own_id=own_id, session=session, collation=GERMAN_CASELESS_COLLATION
+    ):
+        return None
+
+    return FieldFault(path=("name",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
+
+
+async def pull_team_named(
+    *, teams_collection: ReadCollection, name: str, session: AsyncClientSession | None = None
+) -> Mapping[str, Any] | None:
+    """The club bearing this name, its capitals aside and a retired one included, as the name's unique index matches it; `None` for none."""
+
+    return await teams_collection.find_one(
+        {"name": name}, projection=["shorthand", "inactive_since"], collation=GERMAN_CASELESS_COLLATION, session=session
+    )
+
+
+async def pull_held_clubs(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, Mapping[str, Any]]:
+    """By application, the club an open new school's name names, its `_id` and its code, which its acceptance takes rather than founds."""
+
+    schools = [row for row in rows if row.get("team_id") is None and row.get("schule") is not None]
+    held = await concurrently(*(pull_team_named(teams_collection=teams_collection, name=str(row["schule"]["team_name"])) for row in schools))
+
+    return {row["_id"]: team for row, team in zip(schools, held, strict=True) if team is not None}
+
+
+async def pull_held_codes(rows: Iterable[Mapping[str, Any]], *, teams_collection: ReadCollection) -> dict[Any, str]:
+    """By application, the code of the club an open new school's name names, which its acceptance keeps rather than sets."""
+
+    return {
+        bewerbung_id: str(team["shorthand"]) for bewerbung_id, team in (await pull_held_clubs(rows, teams_collection=teams_collection)).items()
+    }
+
+
+# What a returning school's acceptance leaves as its club holds them: the name and the code, which the school returns
+# under, and the blurb, which is the club's own.
+_CLUB_OWN_FIELDS = frozenset({"name", "shorthand", "description"})
+
+
+async def revive_the_club_named(*, teams_collection: AsyncCollection, schule: Mapping[str, Any], session: AsyncClientSession) -> Any | None:
+    """The id of the club a new school's name names, brought back where retired with its history and the school's details; else `None`."""
+
+    held = await pull_team_named(teams_collection=teams_collection, name=str(schule["team_name"]), session=session)
+    if held is None:
+        return None
+    # A live club is one the league holds today, whose details its own editor keeps.
+    if held["inactive_since"] is None:
+        return held["_id"]
+
+    # Judged as a new school's club is, so details that make no club are refused rather than stored on this one.
+    school = parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=str(held["shorthand"])))
+    details = {field: value for field, value in school.items() if field not in _CLUB_OWN_FIELDS}
+    # The box is optional, and one left empty says nothing of a site the club already has.
+    if details["website_url"] is None:
+        del details["website_url"]
+
+    # One write, so the club comes back and takes the school's details under one raise of its version.
+    revived = await patch_one_in_db(
+        collection=teams_collection,
+        db_filter={"_id": held["_id"]},
+        update={"$set": {"inactive_since": None, **details}},
+        expected_version=None,
+        session=session,
+        return_document=ReturnDocument.AFTER,
+    )
+    await record_act(collection=teams_collection, action="team.reactivated", record_id=held["_id"], label=str(revived["name"]), session=session)
+
+    return held["_id"]
+
+
+async def pull_the_bewerbung_to_accept(
+    *,
+    bewerbungen_collection: AsyncCollection,
+    teams_collection: AsyncCollection,
+    db_filter: Mapping[str, Any],
+    # The code the administrator set, which only a new school takes.
+    shorthand: str | None,
+    session: AsyncClientSession,
+) -> tuple[Mapping[str, Any], Any, dict[str, Any] | None]:
+    """The undecided, complete application an acceptance takes, and its club's id, or `None` and the new school's club to found."""
+
+    bewerbung_raw = await pull_one_from_db(collection=bewerbungen_collection, db_filter=db_filter, session=session)
+    refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
+    # In-session, so the block copied into `saison_teams` carries every person's own date and stamp, a confirmation
+    # landing mid-request among them.
+    refuse(find_unconfirmed_kontakte_refusal(kontakte=bewerbung_raw.get("kontakte")))
+
+    schule = bewerbung_raw.get("schule")
+    # A picked club is accepted as picked; a new school's name finds the club bearing it, which keeps its code, whatever
+    # `team_id` holds.
+    team_id = (
+        bewerbung_raw.get("team_id")
+        if schule is None
+        else await revive_the_club_named(teams_collection=teams_collection, schule=schule, session=session)
+    )
+    # Ahead of the entry's own faults rather than in their answer: only a drifted client sends the wrong side of it, and a
+    # new school's missing code leaves the entry no club to judge.
+    refuse_faults(find_acceptance_code_refusal(new_school=schule is not None and team_id is None, shorthand=shorthand))
+
+    # Parsed before the entry judges the season, as a picked club's standing is: a school whose own details make no club
+    # is not repaired by picking another group.
+    new_team = (
+        parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=shorthand)) if schule is not None and team_id is None else None
+    )
+
+    return bewerbung_raw, team_id, new_team
+
+
+async def close_the_accepted_bewerbung(
+    *,
+    bewerbungen_collection: AsyncCollection,
+    outbox_collection: AsyncCollection,
+    bewerbung_raw: Mapping[str, Any],
+    # The season row the acceptance seated the application's people on.
+    row: Mapping[str, Any],
+    # The season's stored `start_date`, which the „Zusage“ names.
+    saison_starts_on: str,
+    version: int,
+    note: str | None,
+    today: str,
+    germany_now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Stamp the application accepted into `row`'s club, its people left to the row, and owe each of them the „Zusage“."""
+
+    bewerbung_id, saison_id, team_id, name = bewerbung_raw["_id"], str(row["saison_id"]), row["team_id"], str(row["name"])
+    await patch_one_in_db(
+        collection=bewerbungen_collection,
+        # By `_id` alone: a decision landing after the read conflicts with this write, and the retry's read refuses it, so
+        # no status term is reached.
+        db_filter={"_id": bewerbung_id},
+        # `team_id` too, the one join of a new school's accepted application to the club it produced, and the people leave
+        # with the season row's copy, so one copy of each stands.
+        update={
+            "$set": {
+                "status": "accepted",
+                "team_id": team_id,
+                "decision": {"made_at": today, "reason": None},
+                **compose_acceptance_seats(kontakte=bewerbung_raw["kontakte"], confirmations=bewerbung_raw.get("confirmations")),
+            }
+        },
+        session=session,
+        expected_version=version,
+        return_document=ReturnDocument.BEFORE,
+    )
+    await record_act(collection=bewerbungen_collection, action="bewerbung.accepted", record_id=bewerbung_id, label=name, session=session)
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=[
+            OwedMail(
+                key=outbox_key(bewerbung_id, "zusage", seats[0]),
+                to=email,
+                data=FLBewerbungZusageData(
+                    kind="bewerbung_zusage",
+                    team=name,
+                    shorthand=str(row["shorthand"]),
+                    saison_id=saison_id,
+                    saison_starts_on=saison_starts_on,
+                    seats=seats,
+                    gruppe=row["gruppe"],
+                    trikot_farbe=row["trikot_farbe"],
+                    note=note,
+                ),
+                # To the season row's seats, so the hand-out drops it once its person left the seat.
+                team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
+            )
+            for email, seats in people_with_address(kontakte=bewerbung_raw.get("kontakte"))
+        ],
+        now=germany_now,
+    )
+
+
+async def find_open_bewerbung_refusal(
+    *, bewerbungen_collection: ReadCollection, saison_id: str, team_id: Any, name: str, path: FieldPath, session: AsyncClientSession
+) -> FieldFault | None:
+    """`team_entry_bewerbung_open` on `path`, the picked club's: an open application of the season names it, or a new school as it is named."""
+
+    # Through the season's queue index, which carries no collation, so the names are compared on the ids it finds alone.
+    open_rows = await pull_whole_from_db(
+        collection=bewerbungen_collection, db_filter={"saison_id": saison_id, "status": "submitted"}, projection=["team_id"], session=session
+    )
+    schools = [row["_id"] for row in open_rows if row.get("team_id") is None]
+    named = any(row.get("team_id") == team_id for row in open_rows) or (
+        bool(schools)
+        and await bewerbungen_collection.find_one(
+            {"_id": {"$in": schools}, "schule.team_name": name}, projection={"_id": 1}, collation=GERMAN_CASELESS_COLLATION, session=session
+        )
+        is not None
+    )
+    if not named:
+        return None
+
+    return FieldFault(path=path, code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
+
+
 async def find_taken_name_refusal(
     *,
     saison_teams_collection: AsyncCollection,
     saison_id: str,
     name: str,
-    path: FieldPath,
-    # The club whose own row the write renames, which is no other's; `None` for a club the season does not hold.
-    own_team_id: Any,
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included."""
+    """`team_name_taken` on the box naming the club: a club of the season plays under the name, one that left included."""
 
-    others = {} if own_team_id is None else {"team_id": {"$ne": own_team_id}}
-    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name, **others}, projection={"_id": 1}, session=session)
+    held = await saison_teams_collection.find_one(
+        {"saison_id": saison_id, "name": name}, projection={"_id": 1}, collation=GERMAN_CASELESS_COLLATION, session=session
+    )
     if held is None:
         return None
 
-    return FieldFault(path=path, code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=("schule", "team_name"), code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(
@@ -208,15 +423,6 @@ async def enter_a_team(
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
-        # On the entry dialog's picker; an acceptance shows no box for the name.
-        await find_taken_name_refusal(
-            saison_teams_collection=saison_teams_collection,
-            saison_id=saison_id,
-            name=name,
-            path=("team_id",) if new_team is None else ("name",),
-            own_team_id=None,
-            session=session,
-        ),
     )
 
     if new_team is not None:
@@ -267,7 +473,7 @@ async def write_the_team(
     team: Mapping[str, Any],
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """Write a club and rename its unfinished seasons' rows, judging the name there, the caller judging version and shorthand."""
+    """Write a club and rename its unfinished seasons' rows, the caller judging version, shorthand and name."""
 
     stored = await patch_one_in_db(
         collection=teams_collection,
@@ -286,27 +492,8 @@ async def write_the_team(
     open_saison_ids = [row["_id"] for row in open_saisons]
     # A read alone joins no write set, and the rollover writes no club row, so without this a season closed under the
     # rename would have its rows renamed after it closed; anchored, the rollover's demotion conflicts with the rename and
-    # the retry reads the season `past`. The same anchor puts a rival entry or rename of that season in conflict.
+    # the retry reads the season `past`.
     await anchor_in_db(collection=saisons_collection, db_filter={"_id": {"$in": open_saison_ids}}, session=session)
-
-    # The rows this save renames alone: a pair of names already stored locks none of the club's other fields.
-    renamed = await pull_whole_from_db(
-        collection=saison_teams_collection,
-        db_filter={"team_id": team_id, "saison_id": {"$in": open_saison_ids}, "name": {"$ne": team["name"]}},
-        projection=["saison_id"],
-        session=session,
-    )
-    for row in renamed:
-        refuse_faults(
-            await find_taken_name_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=row["saison_id"],
-                name=team["name"],
-                path=("name",),
-                own_team_id=team_id,
-                session=session,
-            )
-        )
 
     await patch_many_in_db(
         collection=saison_teams_collection,

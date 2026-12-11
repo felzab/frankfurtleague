@@ -31,13 +31,12 @@ from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, Fie
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
-from app.shared.folding import normalise_phone, sign_in_identifier
+from app.shared.folding import name_of, normalise_phone, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
-    SIGNATORY_MIN_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
@@ -63,7 +62,7 @@ _TEAM_FIELDS_FROM_SCHULE = {
 
 
 def find_acceptance_code_refusal(*, new_school: bool, shorthand: str | None) -> FieldFault | None:
-    """Why this acceptance's code is refused, or `None`: a new school takes one, a picked club keeps its own."""
+    """Why this acceptance's code is refused, or `None`: a new school takes one, a club picked or bearing its name keeps its own."""
 
     if new_school == (shorthand is None):
         return FieldFault(path=("shorthand",), code=Code.PAYLOAD_REFUSED, status=HTTPStatus.UNPROCESSABLE_CONTENT)
@@ -99,9 +98,10 @@ def parse_new_team(*, composed_team: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) -> bool:
-    """Whether this season takes an application on `today`: not ended whatever its dates, its window open and spanning `today`."""
+    """Whether this season takes an application on `today`: not begun whatever its dates, its window open and spanning `today`."""
 
-    if bewerbung is None or not bewerbung["open"] or saison_status == "past":
+    # An active season takes a new club only into a departed club's place, so an application taken then would wait on a departure.
+    if bewerbung is None or not bewerbung["open"] or saison_status != "future":
         return False
 
     return str(bewerbung["start"]) <= today <= str(bewerbung["end"])
@@ -116,7 +116,7 @@ def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):
         return "running"
 
-    return "upcoming" if bewerbung["open"] and today < str(bewerbung["start"]) else "closed"
+    return "upcoming" if saison_status == "future" and bewerbung["open"] and today < str(bewerbung["start"]) else "closed"
 
 
 def find_window_refusal(*, saison_status: Any, bewerbung: Any, today: str) -> APIError | None:
@@ -169,20 +169,6 @@ def compose_einwilligung(*, today: str) -> dict[str, Any]:
         "confirmed_at": None,
         "media": False,
     }
-
-
-# Every seat, so a fourth one is a `KeyError` at the confirmation rather than a silent sixteen.
-SEAT_MIN_AGE_YEARS: Mapping[str, int] = {
-    "trainer": BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
-    "ansprechperson": SIGNATORY_MIN_AGE_YEARS,
-    "stellvertretung": SIGNATORY_MIN_AGE_YEARS,
-}
-
-
-def minimum_age_for(seats: Sequence[str]) -> int:
-    """The floor the person clears, the highest any seat they hold asks for, so a Trainer in a second seat never passes at sixteen."""
-
-    return max(SEAT_MIN_AGE_YEARS[seat] for seat in seats)
 
 
 def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, Any]:
@@ -240,7 +226,7 @@ KONTAKT_CHOICE_FIELDS: Final = ("einwilligung.scope", "einwilligung.media", "ein
 # rest of the document is what a base-tier read must not hold.
 EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "confirmed_on"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     # A declaration naming a seat, holding nobody's details; the view serves only the pair it resolves for this link's
     # own seat.
     "kontakte.trainer_is_also": 1,
@@ -414,7 +400,7 @@ def state_of(*, bewerbung_raw: Mapping[str, Any], seat: str, today: str) -> FLBe
 # An inclusion: the rest of the row is what a base-tier read must not hold. The club's season name is the page's `schule`.
 SAISON_EINWILLIGUNG_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline"),
-    **_per_seat("kontakte", "einwilligung.confirmed_at"),
+    **_per_seat("kontakte", "einwilligung.confirmed_at", "first_name", "last_name"),
     "kontakte.trainer_is_also": 1,
     "saison_id": 1,
     "name": 1,
@@ -524,17 +510,18 @@ def seat_view(
     """What a link shows in a state both records serve, with the fields its page reads in that state and no others."""
 
     if state == "valid":
-        # The answer's own resolution, so the page names exactly the seats a press will write and states the floor that
-        # press will be judged by.
-        seats = (seat,) if also is None else (seat, also)
+        person = person_of(kontakte, seat)
+        # The view refuses an open link on an emptied seat as an unknown token before it is composed.
+        assert person is not None
         return FLBewerbungEinwilligungViewValid(
             state=state,
             record=record,
             saison_id=saison_id,
             schule=schule,
+            name=name_of(person),
             seat=seat,
             also_seat=also,
-            minimum_age=minimum_age_for(seats),
+            minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
             maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
             deadline=seat_deadline_of(confirmations=confirmations, seat=seat),
         )
@@ -875,6 +862,7 @@ def _lapsed_seat_term(*, seat: str, today: str) -> Mapping[str, Any]:
 def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     """Every application the confirmation deadline's clock takes, in the query, so a confirmed one never fills the read ahead of a due one."""
 
+    # `lapses_on` words this rule as the day the application page shows, so a change here changes it there too.
     # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
     # otherwise keep the others' details past their own.
     passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
@@ -888,6 +876,24 @@ def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     ]
 
     return {"saison_id": saison_id, "status": "submitted", "$or": [*passed, *erased]}
+
+
+def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
+    """The last day `build_deletion_filter` leaves an undecided application standing, or `None` where it waits on no seat."""
+
+    if _is_decided(status):
+        return None
+
+    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
+    waiting = [
+        day
+        for seat in KONTAKT_SEATS
+        if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str) and not seat_is_confirmed(person_of(kontakte, seat))
+    ]
+    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
+    erased = [max(days)] if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else []
+
+    return min([*waiting, *erased], default=None)
 
 
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
@@ -998,7 +1004,7 @@ def owed_link(
     return OwedMail(
         key=key,
         to=str(kontakte[seats[0]]["email"]),
-        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, seats=list(seats), deadline=deadline),
+        data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, name=name_of(kontakte[seats[0]]), seats=list(seats), deadline=deadline),
         reference=bewerbung_reference(bewerbung_id, seats),
         link=bewerbung_link(seats, replaced=kind != "bewerbung_reminder"),
     )
@@ -1096,7 +1102,7 @@ def build_entry_offer_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
 # shows none.
 BEWERBUNG_LIST_FIELDS: Mapping[str, int] = {
     **_per_seat("kontakte", "einwilligung.confirmed_at"),
-    **_per_seat("confirmations", "sent_at", "confirmed_on"),
+    **_per_seat("confirmations", "sent_at", "confirmed_on", "declined_at"),
     "version": 1,
     "saison_id": 1,
     "status": 1,
@@ -1127,6 +1133,14 @@ def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
     )
 
 
+def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
+    """Whether this open application holds a seat its person objected to (`Widerspruch`) that no later link has reopened."""
+
+    confirmations = row.get("confirmations")
+
+    return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
+
+
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
     """Whether this stored application is a `Dublette`, `doubled` being the clubs open applications collide on."""
 
@@ -1134,7 +1148,13 @@ def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
 
 
 def bewerbung_list_row(
-    *, row: Mapping[str, Any], team_names: Mapping[Any, str], team_codes: Mapping[Any, str], doubled: Container[Any]
+    *,
+    row: Mapping[str, Any],
+    team_names: Mapping[Any, str],
+    team_codes: Mapping[Any, str],
+    # By application: the code of the club an open new school's name names, which its acceptance keeps.
+    held_codes: Mapping[Any, str],
+    doubled: Container[Any],
 ) -> dict[str, Any]:
     """One stored application as `FLBewerbungListRow` serves it."""
 
@@ -1145,7 +1165,7 @@ def bewerbung_list_row(
         "submitted_at": row["submitted_at"],
         "name": schule_name(bewerbung_raw=row, team_names=team_names),
         "new_school": row.get("schule") is not None,
-        "shorthand": team_codes.get(row.get("team_id")),
+        "shorthand": team_codes.get(row.get("team_id"), held_codes.get(row["_id"])),
         "wunschfarbe": row["trikot"]["wunschfarbe"],
         "stufengroesse": row["stufengroesse"],
         "expected_kader": row["kader"]["expected_size"],
@@ -1153,6 +1173,7 @@ def bewerbung_list_row(
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
+        "objected": holds_an_objection(row=row),
     }
 
 

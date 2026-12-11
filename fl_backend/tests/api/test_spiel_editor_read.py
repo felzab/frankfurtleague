@@ -1,4 +1,4 @@
-"""The match editor's confirmation rows, read by the state the party's pages judge, its line-ups, its pictures and whom they may not show."""
+"""The match editor's confirmation rows, judged as the party's pages judge them, its line-ups, report, pictures and whom they may not show."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -146,6 +146,44 @@ async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replic
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
 
 
+async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set_url: str):
+    """The date box names the matchday's span, the bound its save refuses a day outside of."""
+
+    spiel = _spiel()
+    spieltag = documents.spieltag_document(spiel["spieltag_id"], SAISON_ID, 1, start="2026-05-01", end="2026-05-03")
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELTAGE].insert_one(spieltag)
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert (editor.spieltag_start, editor.spieltag_end) == ("2026-05-01", "2026-05-03")
+
+
+SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
+
+
+async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo_replica_set_url: str):
+    """Read on 27 April, a match on 1 June is first asked about 21 days before it, on 11 May, as nobody was asked yet."""
+
+    spiel = {**_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}), "date": "2026-06-01"}
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant("2026-04-27", "12:00:00"))
+
+    assert editor.request_on == "2026-05-11"
+
+
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
 LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
 
@@ -266,10 +304,8 @@ async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_
 
     (uebersicht,) = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewVorschlagRow)]
     served = {_party_id(row): row for row in editor.spielbestaetigungen}
-    vorschlag_open = served[AWAY].vorschlag_open
 
-    assert vorschlag_open is not None
-    assert (served[AWAY].id, vorschlag_open.vorschlag) == (uebersicht.spielbestaetigung_id, uebersicht.vorschlag)
+    assert (served[AWAY].id, served[AWAY].vorschlag_open) == (uebersicht.spielbestaetigung_id, uebersicht.vorschlag)
     assert served[AWAY].id == proposing["_id"]
     # Both clubs have answered, so the referee's row alone takes an answer.
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {
@@ -317,3 +353,60 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_re
         editor = await _editor_read(database, spiel["_id"], now=clock.now())
 
     assert editor.without_einwilligung == ["Ole Ohne", "Tarek Trainer", "Anna Körner"]
+
+
+async def test_the_spielbericht_serves_its_cards_by_pupil_and_its_remarks(mongo_replica_set_url: str):
+    """An administrator answering a school about a red card needs the card, its pupil and the referee's remarks."""
+
+    spiel = _spiel()
+    remarks = "Rot nach Tätlichkeit, die Partie lief danach ruhig."
+    bericht = documents.bericht_document(
+        scorers=[{"side": "team1", "spieler_id": LINA, "minute": "23", "eigentor": False}],
+        cards=[{"side": "team2", "spieler_id": MIA, "minute": "61", "colour": "rot"}],
+        remarks=remarks,
+        sides=documents.spielbericht_sides(spiel),
+    )
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SPIELER].insert_many(
+            [documents.spieler_document(LINA, "Lina", "Lang"), documents.spieler_document(MIA, "Mia", "Mit")]
+        )
+        await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel, bericht=bericht))
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert editor.spielbericht is not None
+    served = editor.spielbericht
+    # The card's pupil is named though no goal names her: a card naming nobody reads as an unknown player.
+    assert (
+        [(card.side, card.spieler_id, card.minute, card.colour) for card in served.cards],
+        served.remarks,
+        {person.spieler_id: (person.first_name, person.last_name) for person in served.named},
+    ) == ([("team2", MIA, "61", "rot")], remarks, {LINA: ("Lina", "Lang"), MIA: ("Mia", "Mit")})
+
+
+async def test_a_report_naming_a_replaced_club_serves_its_moved_side_on_a_match_the_league_declared_lost(mongo_replica_set_url: str):
+    """The award reads ahead of the moved side, so only the side served keeps the page from listing the replaced club's entries."""
+
+    spiel = {
+        **_spiel(ergebnis="0:3", sonderereignis="spielverlust_team1"),
+        "team1": {"team_id": HOME, "tore": 0},
+        "team2": {"team_id": AWAY, "tore": 3},
+    }
+    bericht = documents.bericht_document(sides={"team1": HOME, "team2": REPLACED})
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel, bericht=bericht))
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert editor.spielbericht is not None
+    assert (editor.spielbericht.state, editor.spielbericht.sides_changed) == ("awarded", ["team2"])

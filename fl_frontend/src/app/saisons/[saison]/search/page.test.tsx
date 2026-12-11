@@ -16,7 +16,9 @@ const team = (id: string, name: string) => ({
   team_id: id.repeat(24),
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
+  gruppe: "A" as const,
   logo_id: null,
+  exited: null,
   tore: null,
 });
 const GOETHE = team("a", "Goethe");
@@ -43,7 +45,6 @@ const spiel = (
   sonderereignis: null,
   ansetzung_confirmed: null,
   for_third_place: false,
-  note: null,
   spielort: null,
   schiedsrichter: null,
   team1,

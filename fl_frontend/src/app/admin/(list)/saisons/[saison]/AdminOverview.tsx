@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
@@ -24,7 +23,6 @@ import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
 const WORDS = SERVER_COPY.overview;
-const SPIEL = ADMIN_COPY.spiel;
 
 /** A club of the fixture by its id, `null` where the fixture no longer fields it. */
 function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
@@ -58,14 +56,19 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party owing first, worded as the match editor words its row, so that both pages say the same of one fixture. */
+/** The party owing first, by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
 function dueLine(parties: readonly FLOverviewParty[]): Copy {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
-  return owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by));
+  return SERVER_COPY.saison.labelled(
+    { record: owing.name },
+    owing.asked_at === null ? SERVER_COPY.overview.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
+  );
 }
 
-function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" }>;
+
+function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
   switch (row.kind) {
     case "spielbestaetigung_due":
@@ -119,21 +122,37 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
   }
 }
 
-function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
-  if (row.kind === "bewerbung") {
-    return {
-      id: row.bewerbung_id,
-      href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
-      name: { record: row.name },
-      line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
-    };
+function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
+  switch (row.kind) {
+    case "bewerbung":
+      return {
+        id: row.bewerbung_id,
+        href: ROUTES.adminBewerbung.path(bewerbungenSaison, row.bewerbung_id),
+        name: { record: row.name },
+        line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
+      };
+    // Both repaired in the season's settings, where the groups are filled and the draw is made.
+    case "gruppe_short":
+      return {
+        id: row.gruppe,
+        href: ROUTES.adminSaison.path(saison),
+        name: SERVER_COPY.saison.gruppe(row.gruppe),
+        line: WORDS.missing(COPY.shared.facts.team),
+      };
+    case "spielplan_missing":
+      return {
+        id: row.kind,
+        href: ROUTES.adminSaison.path(saison),
+        name: COPY.shared.saisonName(saison),
+        line: WORDS.missing(COPY.page.spielplan),
+      };
   }
   const { chip, line, acts } = openOf(row);
   return {
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
-    name: adminSpielName(row.spiel, SPIEL.number),
+    name: adminSpielName(row.spiel),
     ...(chip === undefined ? {} : { chip }),
     line,
     ...(acts === undefined ? {} : { acts }),
@@ -146,11 +165,14 @@ async function readOverview(of: Promise<string | null>) {
   if (saison === null) redirect(ROUTES.adminSaisons.path());
   const read = await getSaisonOverview(saison);
   if (read === null) notFound();
+  const bewerbungenSaison = read.bewerbungen_saison_id;
   return {
     cards: read.cards.map(({ card, rows }) => ({
       id: card,
       title: WORDS.card[card],
-      rows: rows.map((row) => rowOf(row, saison)),
+      // The applications' list, which the title leads to whichever season's they are.
+      ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungenSaison) } : {}),
+      rows: rows.map((row) => rowOf(row, saison, bewerbungenSaison)),
     })),
   };
 }

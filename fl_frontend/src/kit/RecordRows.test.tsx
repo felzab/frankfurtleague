@@ -62,7 +62,6 @@ function Tore({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
             control: ({ row, name, label, change }) => (
               <Segmented
                 label={label}
-                labelHidden
                 name={name}
                 choices={SIDES}
                 value={row.side}
@@ -76,7 +75,6 @@ function Tore({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
             control: ({ row, name, label, change }) => (
               <TextField
                 label={label}
-                labelHidden
                 name={name}
                 holds={5}
                 kind="text"
@@ -91,7 +89,6 @@ function Tore({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
             control: ({ row, name, label, change }) => (
               <ComboBox
                 label={label}
-                labelHidden
                 name={name}
                 options={KADER}
                 plural={COPY.shared.spieler}

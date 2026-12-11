@@ -2,24 +2,26 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from pydantic import Field
 
-from app.api.account.services import name_of
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
+    FLSpielberichtCard,
     FLSpielberichtScorer,
     FLSpielberichtState,
     FLSpielberichtVorschlag,
 )
-from app.api.spielberichte.services import bericht_state_of
+from app.api.spielberichte.services import bericht_state_of, sides_changed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_rows
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
+    REASONS_ANSWERING_THE_ANSETZUNG,
+    REQUEST_DAYS_AHEAD,
     AnsetzungState,
     austritte_of,
     due_by_of,
@@ -28,6 +30,7 @@ from app.api.spielbestaetigungen.services import (
     joined_decision_of,
     lapsed_on,
     reason_of,
+    request_is_due,
     state_of,
 )
 from app.api.spiele.crud import MEMBERSHIP_FIELDS, membership_of
@@ -46,12 +49,14 @@ from app.api.spiele.services import (
     stored_in_slice,
 )
 from app.core import clock
+from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, VERSION_FIELD, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import is_given
+from app.shared.folding import name_of
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLSaisonStatus, FLSpielSide
@@ -92,7 +97,7 @@ class FLSpielEditorTeam(BaseReadModel):
 
 
 class FLSpielEditorSpieler(BaseReadModel):
-    """A pupil a goal names, by the names their record holds, both null where no record holds the pupil."""
+    """A pupil a goal or a card names, by the names their record holds, both null where no record holds the pupil."""
 
     spieler_id: CustomObjectId
     first_name: str | None
@@ -100,15 +105,20 @@ class FLSpielEditorSpieler(BaseReadModel):
 
 
 class FLSpielEditorBericht(BaseReadModel):
-    """The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.
+    """The fixture's report as the editor's Spielbericht section shows it: its goals, cards and remarks, and the result they propose.
 
-    `version` is the report document's, which a save adopting the report sends back.
+    `version` is the report document's, which a save adopting the report or setting it aside sends back.
     """
 
     state: FLSpielberichtState
+    # The sides fielding another club than the report's last write found there, served too where a call-off or a declared
+    # loss gives the state.
+    sides_changed: list[FLSpielSide]
     version: int
     ergebnis_vorschlag: FLSpielberichtVorschlag
     scorers: list[FLSpielberichtScorer]
+    cards: list[FLSpielberichtCard]
+    remarks: CustomNonEmptyString | None
     named: list[FLSpielEditorSpieler]
 
 
@@ -128,12 +138,6 @@ class FLSpielEditorAufstellungMarks(BaseReadModel):
 
     team1: FLAufstellungMarks | None
     team2: FLAufstellungMarks | None
-
-
-class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
-    """A club's decline proposing another date and hour, neither adopted nor discarded."""
-
-    vorschlag: FLSpielbestaetigungAppointment
 
 
 class FLSpielbestaetigungEditorRow(BaseReadModel):
@@ -160,13 +164,19 @@ class FLSpielbestaetigungEditorRow(BaseReadModel):
     # kick-off or a move ended may not, which `state` alone does not tell apart.
     enterable: bool
     # The club's standing proposal, which „Übernehmen“ and „Verwerfen“ act on; null on every other row.
-    vorschlag_open: FLSpielbestaetigungEditorVorschlag | None
+    vorschlag_open: FLSpielbestaetigungAppointment | None
 
 
 class FLSpieleAdminSingleResponse(BaseReadModel):
     """One fixture for the match editor, money and `version` included, and all its sections offer and show beside it."""
 
     spiel: FLSpielJoinedAdmin
+    # The span of the fixture's matchday, which bounds the day a save takes; null while the matchday holds none.
+    spieltag_start: CustomOptionalDateString
+    spieltag_end: CustomOptionalDateString
+    # The day the hourly pass first asks the fixture's parties it has not asked about it as it stands; null where it asks
+    # none, the fixture lacking what a request names, decided, past, or of a season the pass does not run for.
+    request_on: CustomOptionalDateString
     # On the response rather than on the fixture: the editor alone asks it, to open a finished season's match read-only,
     # which the save refuses, and a fixture carries no season-scoped state.
     saison_status: FLSaisonStatus
@@ -274,21 +284,21 @@ async def _spielbericht_of(
     spieler_collection: ReadCollection,
     spielberichte_collection: ReadCollection,
 ) -> FLSpielEditorBericht | None:
-    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's."""
+    """The report as the administrator's panel composes it: its goals, its cards and its remarks."""
 
     document = await spielberichte_collection.find_one({"spiel_id": spiel_raw["_id"]}, {"bericht": 1, VERSION_FIELD: 1})
     if document is None:
         return None
 
     bericht = FLSpielberichtBericht.model_validate(document["bericht"])
-    scorers = sorted({tor.spieler_id for tor in bericht.scorers if tor.spieler_id is not None})
-    # The scorers alone, off their own records: the page names nobody else the report names.
+    named = sorted({entry.spieler_id for entry in [*bericht.scorers, *bericht.cards] if entry.spieler_id is not None})
+    # The pupils the goals and cards name, off their own records: the page names nobody else the report names.
     people = (
         []
-        if not scorers
+        if not named
         else await pull_whole_from_db(
             collection=spieler_collection,
-            db_filter={"_id": {"$in": scorers}},
+            db_filter={"_id": {"$in": named}},
             projection=["first_name", "last_name"],
         )
     )
@@ -297,17 +307,20 @@ async def _spielbericht_of(
     return FLSpielEditorBericht(
         # Against the editor's own read of the fixture, which holds every stored field the report's state reads.
         state=bericht_state_of(bericht, spiel_raw),
+        sides_changed=sorted(sides_changed(dict(bericht.sides), spiel_raw)),
         version=document[VERSION_FIELD],
         ergebnis_vorschlag=bericht.ergebnis_vorschlag,
         scorers=bericht.scorers,
-        # A pupil erased since keeps the goal and names nobody, as the report's own read serves them.
+        cards=bericht.cards,
+        remarks=bericht.remarks,
+        # A pupil erased since keeps the goal or the card and names nobody, as the report's own read serves them.
         named=[
             FLSpielEditorSpieler(
                 spieler_id=spieler_id,
                 first_name=found.get(spieler_id, {}).get("first_name"),
                 last_name=found.get(spieler_id, {}).get("last_name"),
             )
-            for spieler_id in scorers
+            for spieler_id in named
         ],
     )
 
@@ -392,6 +405,31 @@ async def _without_einwilligung(
     return list(dict.fromkeys([*map(name_of, [*spieler, *kontakte]), *(row["name"] for row in schiedsrichter)]))
 
 
+SPIELTAG_SPAN_AS: Final = "spieltag_span"
+
+
+def _request_day(
+    *, spiel_raw: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], saison_status: FLSaisonStatus, now: datetime
+) -> str | None:
+    """The first day `request_is_due` holds for the fixture as it stands, read as the pass reads it, or `None`."""
+
+    date = spiel_raw.get("date")
+    if saison_status != "active" or date is None:
+        return None
+
+    today = clock.german_day(now)
+    # A fixture holding a party's question is asked about a move at once, as the pass's `asked_ids` reads it.
+    asked_before = any(row["closed"] is None or row["closed"]["reason"] in REASONS_ANSWERING_THE_ANSETZUNG for row in rows)
+    day = today if asked_before else max(today, clock.days_after(day=date, days=-REQUEST_DAYS_AHEAD))
+    austritte = {
+        side["team_id"]: side["austritt"]["date"] for side in (spiel_raw.get("team1"), spiel_raw.get("team2")) if side and side["austritt"]
+    }
+    at = now if day == today else clock.german_instant(day, "00:00:00")
+
+    # The window already judged by the day picked, so the rest of the pass's judgement decides.
+    return day if request_is_due(spiel=spiel_raw, austritte=austritte, now=at, asked_before=True) else None
+
+
 async def read_spiel_editor(
     *,
     spiel_id: CustomObjectId,
@@ -411,11 +449,26 @@ async def read_spiel_editor(
     """Everything the match editor shows, the fixture first: `document_not_found` for an id no fixture holds."""
 
     spiele_raw = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), limit=1
+        collection=spiele_collection,
+        pipeline=[
+            *build_spiele_pipeline(db_filter={"_id": spiel_id}),
+            {
+                "$lookup": {
+                    "from": Collection.SPIELTAGE,
+                    "localField": "spieltag_id",
+                    "foreignField": "_id",
+                    "pipeline": [{"$project": {"_id": 0, "start": 1, "end": 1}}],
+                    "as": SPIELTAG_SPAN_AS,
+                }
+            },
+        ],
+        limit=1,
     )
     if not spiele_raw:
         raise DocumentNotFoundError()
     spiel = FLSpielJoinedAdmin.model_validate(spiele_raw[0])
+    # A fixture whose matchday the read finds none of is bounded by no span, as the save judges it.
+    span = next(iter(spiele_raw[0][SPIELTAG_SPAN_AS]), {"start": None, "end": None})
 
     booked_spielort = None if spiel.spielort is None else spiel.spielort.spielort_id
     booked_schiedsrichter = None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id
@@ -435,7 +488,7 @@ async def read_spiel_editor(
         pull_one_from_db(
             collection=saisons_collection,
             db_filter={"_id": spiel.saison_id},
-            projection=["status", "start_date", "rules.elfmeterschiessen_win_points"],
+            projection=["status", "start_date", "rules.points.kind"],
         ),
         pull_many_from_db(
             collection=spielorte_collection,
@@ -489,15 +542,18 @@ async def read_spiel_editor(
                 "due_by": due_by_of(row),
                 "lapsed_on": lapsed_on(spielbestaetigung_raw=row, reason=reason, spiel=ansetzung_state.spiel, austritte=austritte, now=now),
                 "enterable": find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now) is None,
-                "vorschlag_open": {"vorschlag": row["answer"]["vorschlag"]} if proposing else None,
+                "vorschlag_open": row["answer"]["vorschlag"] if proposing else None,
             }
         )
 
     return FLSpieleAdminSingleResponse(
         spiel=spiel,
+        spieltag_start=span["start"],
+        spieltag_end=span["end"],
+        request_on=_request_day(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now),
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
-        elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["elfmeterschiessen_win_points"] is not None,
+        elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["points"]["kind"] == "elfmeterschiessen",
         spielorte=[FLSpielEditorSpielort.model_validate(row) for row in spielorte_raw],
         schiedsrichter=[
             FLSpielEditorSchiedsrichter.model_validate({**row, "confirmed": is_confirmed(row.get("einwilligung"))})

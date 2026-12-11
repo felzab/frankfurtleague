@@ -21,7 +21,6 @@ def spiel(**overrides: Any) -> dict[str, Any]:
         "team1": {"team_id": TEAM1, "tore": None},
         "team2": {"team_id": TEAM2, "tore": None},
         "ergebnis": None,
-        "note": None,
         **overrides,
     }
 
@@ -46,8 +45,8 @@ class TestTheValuesNameOneAnsetzung:
         assert ansetzung(**moved) != ansetzung()
 
     def test_what_is_no_input_leaves_it(self):
-        """A result, a note or a renamed side is no new Ansetzung, and must not void a confirmation."""
+        """A result or a renamed side is no new Ansetzung, and must not void a confirmation."""
 
         renamed = {"team_id": TEAM1, "tore": 2}
 
-        assert ansetzung(ergebnis="2:1", note="x", team1=renamed) == ansetzung()
+        assert ansetzung(ergebnis="2:1", team1=renamed) == ansetzung()

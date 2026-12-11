@@ -1,15 +1,18 @@
 import { dayOf } from "@/core/format";
 
 import type { CalendarDay } from "@/core/format";
-import type { FLSaisonAdmin } from "@/core/generated/client/types";
+import type { FLSaisonAdmin, FLSaisonPoints } from "@/core/generated/client/types";
 
 export type SaisonValues = {
   start_date: CalendarDay | null;
   end_date: CalendarDay | null;
-  "rules.win_points": string;
-  "rules.draw_points": string;
-  "rules.loss_points": string;
-  "rules.elfmeterschiessen_win_points": string;
+  /** The switch's: how a level group match ends, which decides the points' boxes. */
+  "rules.points.kind": FLSaisonPoints["kind"];
+  "rules.points.win_points": string;
+  "rules.points.draw_points": string;
+  "rules.points.elfmeterschiessen_win_points": string;
+  "rules.points.elfmeterschiessen_loss_points": string;
+  "rules.points.loss_points": string;
   "rules.tiebreak_order": string;
   "rules.number_of_gruppen": string;
   "rules.teams_per_gruppe": string;
@@ -25,15 +28,39 @@ export type SaisonValues = {
   registrierungPaused: boolean;
 };
 
+/** The points' boxes only one kind of season holds, which the switch shows with it. */
+export const POINTS_OF_KIND = {
+  unentschieden: ["rules.points.draw_points"],
+  elfmeterschiessen: ["rules.points.elfmeterschiessen_win_points", "rules.points.elfmeterschiessen_loss_points"],
+} as const satisfies Record<FLSaisonPoints["kind"], readonly (keyof SaisonValues)[]>;
+
+type KindBox = (typeof POINTS_OF_KIND)[FLSaisonPoints["kind"]][number];
+
+/**
+ * What a box the switch reveals shows where the stored season holds no worth for it and nothing was typed into it, a
+ * suggestion the organiser sees and may change before the save, which stores only what the boxes hold.
+ */
+export const POINTS_DEFAULTS = {
+  "rules.points.draw_points": "1",
+  "rules.points.elfmeterschiessen_win_points": "2",
+  "rules.points.elfmeterschiessen_loss_points": "1",
+} as const satisfies Record<KindBox, string>;
+
+/** A worth as the stored season holds it, empty where its kind holds none, leaving its box to the switch's default. */
+const worth = (value: number | undefined) => (value === undefined ? "" : String(value));
+
 export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
   const { rules } = saison;
+  const { points } = rules;
   return {
     start_date: dayOf(saison.start_date),
     end_date: dayOf(saison.end_date),
-    "rules.win_points": String(rules.win_points),
-    "rules.draw_points": String(rules.draw_points),
-    "rules.loss_points": String(rules.loss_points),
-    "rules.elfmeterschiessen_win_points": rules.elfmeterschiessen_win_points === null ? "" : String(rules.elfmeterschiessen_win_points),
+    "rules.points.kind": points.kind,
+    "rules.points.win_points": String(points.win_points),
+    "rules.points.draw_points": worth(points.kind === "unentschieden" ? points.draw_points : undefined),
+    "rules.points.elfmeterschiessen_win_points": worth(points.kind === "elfmeterschiessen" ? points.elfmeterschiessen_win_points : undefined),
+    "rules.points.elfmeterschiessen_loss_points": worth(points.kind === "elfmeterschiessen" ? points.elfmeterschiessen_loss_points : undefined),
+    "rules.points.loss_points": String(points.loss_points),
     "rules.tiebreak_order": rules.tiebreak_order,
     "rules.number_of_gruppen": String(rules.number_of_gruppen),
     "rules.teams_per_gruppe": String(rules.teams_per_gruppe),
@@ -52,14 +79,18 @@ export function valuesOf(saison: FLSaisonAdmin): SaisonValues {
   };
 }
 
-type WindowDays = Readonly<Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end">>;
+type Judged = Readonly<Pick<Record<keyof SaisonValues, unknown>, "bewerbung.start" | "bewerbung.end" | "rules.points.kind" | KindBox>>;
 
-const isEmpty = (day: unknown) => day === null || day === "";
+const isEmpty = (value: unknown) => value === null || value === "";
 
-/** A window with neither day is none; the editor's draft holds the values the save judges, so the browser asks the same. */
-export function requiredOf(days: WindowDays): readonly (keyof WindowDays)[] {
-  const start = days["bewerbung.start"];
-  const end = days["bewerbung.end"];
-  if (isEmpty(start) === isEmpty(end)) return [];
-  return isEmpty(start) ? ["bewerbung.start"] : ["bewerbung.end"];
+/**
+ * A window with neither day is none, and the kind the switch shows needs its own points, which the organiser may clear
+ * and a season of the other kind holds none of; the draft holds what the save judges, so the browser asks alike.
+ */
+export function requiredOf(values: Judged): readonly (keyof Judged)[] {
+  const start = values["bewerbung.start"];
+  const end = values["bewerbung.end"];
+  const window = isEmpty(start) === isEmpty(end) ? [] : isEmpty(start) ? (["bewerbung.start"] as const) : (["bewerbung.end"] as const);
+  const kind = values["rules.points.kind"] === "unentschieden" ? "unentschieden" : "elfmeterschiessen";
+  return [...window, ...POINTS_OF_KIND[kind].filter((box) => isEmpty(values[box]))];
 }

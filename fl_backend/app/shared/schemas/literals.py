@@ -8,6 +8,8 @@ type FLSaisonStatus = Literal["past", "active", "future"]
 
 type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "halbfinale", "finale"]
 
+type FLTiebreakOrder = Literal["tordifferenz", "direkter_vergleich"]
+
 # Spelled rather than derived: a `Literal`'s members must be literal expressions for a type checker to read
 # them, so widening the set is arithmetic rather than a choice.
 type FLGruppenNames = Literal["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
@@ -23,7 +25,15 @@ SIDES: Final[tuple[FLSpielSide, ...]] = get_args(FLSpielSide.__value__)
 
 # What happened to a fixture beyond being played. Nullable rather than total where a fixture carries it:
 # `null` is "nothing to say", so no read site spells an ordinary fixture out.
-type FLSonderereignis = Literal["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]
+type FLSonderereignis = Literal[
+    "ausgefallen",
+    "nichtantreten_team1",
+    "nichtantreten_team2",
+    "abgebrochen",
+    "annulliert",
+    "spielverlust_team1",
+    "spielverlust_team2",
+]
 
 # A withdrawal is not a sanction, so the two routes out of a season are told apart rather than both filed
 # as one.

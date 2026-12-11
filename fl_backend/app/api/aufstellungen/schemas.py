@@ -100,14 +100,15 @@ class FLAufstellungSpieler(BaseModel):
 class FLAufstellungMarks(BaseReadModel):
     """What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.
 
-    Two facts and the instant it is due, never one combined state: a page calls a line-up due where it is `open` with
-    none stored, and overdue where the due mark has passed with none stored.
+    Two facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is
+    `open` with none stored, and overdue where the due mark has passed with none stored.
     """
 
     # A line-up holding no entry counts as none stored.
     stored: bool
     phase: FLAufstellungPhase
     due_at: datetime
+    locks_at: datetime
 
 
 class FLAufstellungResponse(BaseReadModel):

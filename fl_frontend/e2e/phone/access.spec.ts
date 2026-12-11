@@ -13,8 +13,14 @@ test("Administratoren opens what waits, and shows an administrator the owner's a
   await page.goto("/admin/administrators");
   const main = page.getByRole("main");
 
-  await main.getByRole("button", { name: /^Angekündigt/ }).click();
-  await expect(main.getByRole("row").filter({ hasText: PEOPLE.administrators.waiting })).toBeVisible();
+  // „Angekündigt“ opens while a change waits, so the fold is pressed shut before it is pressed open.
+  const waiting = main.getByRole("row").filter({ hasText: PEOPLE.administrators.waiting });
+  const fold = main.getByRole("button", { name: /^Angekündigt/ });
+  await expect(waiting).toBeVisible();
+  await fold.click();
+  await expect(waiting).toBeHidden();
+  await fold.click();
+  await expect(waiting).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Administrator eintragen" })).toHaveAttribute("aria-disabled", "true");
 });

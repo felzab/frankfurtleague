@@ -32,6 +32,7 @@ import type {
   FLAddressChangeAnswerResponse,
   FLAddressChangeMovesDonePayload,
   FLAddressChangeMovesResponse,
+  FLAddressChangeStopResponse,
   FLAddressChangeSweepResponse,
   FLAddressChangeViewEnded,
   FLAddressChangeViewNew,
@@ -410,8 +411,8 @@ export const getAddressChangePostAddressChangeStopUrl = () => {
 export const addressChangePostAddressChangeStop = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<void> => {
-  return baseKeyTransport<void>(getAddressChangePostAddressChangeStopUrl(), {
+): Promise<FLAddressChangeStopResponse> => {
+  return baseKeyTransport<FLAddressChangeStopResponse>(getAddressChangePostAddressChangeStopUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -761,7 +762,7 @@ export const getBewerbungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What the confirmation page renders for the seat this token opens, and nothing of the person.
+ * What the confirmation page renders for the seat this token opens, and of its person the name alone.
  *
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
@@ -1613,7 +1614,7 @@ export const getRegistrierungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.
+ * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -1683,8 +1684,8 @@ export const getRegistrierungenGetOpenRegistrierungenUrl = (teamId: string, sais
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
- * `kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or
- * consent record is served for anybody.
+ * `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
+ * and no address, telephone number, birthdate or consent record is served for anybody.
  * @summary A team's pending registrations for one season
  */
 export const registrierungenGetOpenRegistrierungen = async (
@@ -1706,8 +1707,8 @@ export const getRegistrierungenAdmitUrl = (registrierungId: string) => {
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and only the administrators
- * are mailed, where its answers end a consent given before.
+ * the registration and every other pending one of its address this season are erased. The pupil is mailed the
+ * admission, and the administrators where its answers end a consent given before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmit = async (
@@ -2104,7 +2105,7 @@ export const getSaisonsGetTabelleUrl = (saisonId: string) => {
 };
 
 /**
- * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
+ * Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
  * neither does a club that has played no match, listed after every club that has; 404 for a season this tier may not
@@ -2372,9 +2373,9 @@ export const getSchiedsrichterGetSchiedsrichterByIdUrl = (schiedsrichterId: stri
 };
 
 /**
- * One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.
+ * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterById = async (
@@ -2716,11 +2717,11 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
  *
  * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
  * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
- * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
- * afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
- * what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
- * again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
- * report, with the later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
+ * each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
+ * pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
+ * a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
+ * later results it would delete, which the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (
@@ -2804,11 +2805,12 @@ export const getSpielerGetSelfSaisonUrl = (saisonId: string) => {
 };
 
 /**
- * The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+ * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
- * where it does not name them or none is stored.
- * @summary A signed-in pupil's own season: their squad row and their team's fixtures
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
+ * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
+ * them or none is stored.
+ * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const spielerGetSelfSaison = async (
   saisonId: string,
@@ -2827,7 +2829,8 @@ export const getSpielerGetKaderUrl = (teamId: string, saisonId: string) => {
 /**
  * The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
  *
- * Each surname is whole, and no address or telephone number of anybody is served.
+ * Each surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the
+ * season's cap judges as the admission counts them.
  * @summary Read a team's squad as its seat holder
  */
 export const spielerGetKader = async (
@@ -2846,7 +2849,7 @@ export const getSpielerDeleteSaisonSpielerUrl = (spielerId: string, saisonId: st
 };
 
 /**
- * Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+ * Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.
  *
  * The row records that this player wore this number in this squad, which stays true after they leave. A finished
  * season's squad is its record and is refused.
@@ -2913,7 +2916,7 @@ export const getSpielerReactivateSaisonSpielerUrl = (spielerId: string, saisonId
 };
 
 /**
- * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.
+ * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
  *
  * A finished season's squad is its record and is refused.
  * @summary Put a Spieler back in a squad they left
@@ -2936,7 +2939,7 @@ export const getSpielerDeleteKaderRowUrl = (spielerId: string, teamId: string, s
 /**
  * Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
  *
- * The person stays in the league, and only an administrator brings the row back.
+ * The person stays in the league and is mailed the change, and only an administrator brings the row back.
  * @summary Take a Spieler out of the squad as its team's seat holder (retire)
  */
 export const spielerDeleteKaderRow = async (
@@ -3035,7 +3038,7 @@ export const getSpielorteGetSpielortUrl = (spielortId: string) => {
 };
 
 /**
- * One venue, a retired one included, with the `version` its save sends back.
+ * One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there.
  * @summary One Spielort
  */
 export const spielorteGetSpielort = async (
@@ -3161,7 +3164,7 @@ export const getTeamsPostTeamUrl = () => {
 /**
  * Create a club of the league, entered into no season.
  *
- * A `shorthand` another club holds, a retired one included, is refused.
+ * A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
  * @summary Create a team
  */
 export const teamsPostTeam = async (fLPostTeamPayload: FLPostTeamPayload, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -3179,6 +3182,9 @@ export const getTeamsPostTeamEntryUrl = (saisonId: string) => {
 
 /**
  * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ *
+ * A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+ * acceptance is the way in.
  * @summary Enter a club of the league into a season
  */
 export const teamsPostTeamEntry = async (
@@ -3281,8 +3287,8 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
  * Record how a team left the season, once: an exit is never lifted and never replaced.
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
- * on is told the booking is lifted.
+ * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
+ * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustritt = async (
@@ -3474,8 +3480,10 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
- * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+ * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
+ * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
+ * seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
+ * for them.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

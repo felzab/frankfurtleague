@@ -3,6 +3,7 @@ import { COPY } from "@/core/copy/shared";
 
 import { Callout } from "./Callout";
 import { headGround } from "./cardStyles";
+import { Chip } from "./Chip";
 import { classicTitle } from "./ClassicPage";
 import { CutText } from "./CutText";
 import { DialogTitle, RouteDialog, RouteDialogBody } from "./Dialog";
@@ -90,19 +91,23 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
           />
         )}
       </span>
-      <CutText
-        text={textOf(side.name)}
-        className={style.name()}>
-        {side.href === undefined ? (
-          textOf(side.name)
-        ) : (
-          <Link
-            href={side.href}
-            placement={struck ? "struck" : "standalone"}
-            label={side.name}
-          />
-        )}
-      </CutText>
+      {/* The chip after the name on its line, the name alone cut where the line is too narrow for both. */}
+      <span className="flex max-w-full min-w-0 items-center gap-2">
+        <CutText
+          text={textOf(side.name)}
+          className={style.name()}>
+          {side.href === undefined ? (
+            textOf(side.name)
+          ) : (
+            <Link
+              href={side.href}
+              placement={struck ? "struck" : "standalone"}
+              label={side.name}
+            />
+          )}
+        </CutText>
+        {side.chip !== undefined && <Chip {...side.chip} />}
+      </span>
       {side.standing !== undefined && (
         <span className={style.standing()}>
           <Link

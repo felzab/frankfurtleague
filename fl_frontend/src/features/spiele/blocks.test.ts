@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { austrittChip } from "@/features/teams/team";
 
 import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
 
@@ -24,11 +25,10 @@ const spiel = (tore: readonly [number, number] | null, sonderereignis: FLSondere
   sonderereignis,
   ansetzung_confirmed: null,
   for_third_place: false,
-  note: null,
   spielort: null,
   schiedsrichter: null,
-  team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", logo_id: null, tore: tore?.[0] ?? null },
-  team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", logo_id: null, tore: tore?.[1] ?? null },
+  team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", gruppe: "A", logo_id: null, exited: null, tore: tore?.[0] ?? null },
+  team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", gruppe: "A", logo_id: null, exited: null, tore: tore?.[1] ?? null },
   team1_quelle: null,
   team2_quelle: null,
 });
@@ -58,6 +58,25 @@ describe("a match as a row", () => {
     expect(row.team1).toStrictEqual({ name: quelle.gruppe("A", 1), plaque: { quelle: quelle.gruppeShort("A", 1) } });
     expect(row.team2).toStrictEqual({ name: quelle.verlierer(25), plaque: { quelle: quelle.verliererShort(25) } });
     expect(winners.team1).toStrictEqual({ name: quelle.sieger(26), plaque: { quelle: quelle.siegerShort(26) } });
+  });
+
+  // The read serves the exit only on a match from its day on; a mark read from the wrong type would publish a
+  // disqualified school as having withdrawn, and a lost one would list its cancelled matches as due, nothing failing.
+  it("marks a side whose club has left by how it left, in a list's row and in the match's head", () => {
+    const exited = "disqualifikation" as const;
+    const left = {
+      ...spiel(null),
+      team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", gruppe: "A" as const, logo_id: null, exited, tore: null },
+    };
+    const spieltag = { spieltag_position: 1, count_spieltage_in_phase: 3 };
+    const head = headOf(left, spieltag, { team1: null, team2: null });
+    const row = spielRowOf(left);
+    expect([row.team1.chip, row.team2.chip, head.team1.chip, head.team2.chip]).toStrictEqual([
+      undefined,
+      austrittChip("disqualifikation"),
+      undefined,
+      austrittChip("disqualifikation"),
+    ]);
   });
 
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
@@ -95,6 +114,25 @@ describe("what befell a match", () => {
     const spieltag = { spieltag_position: 1, count_spieltage_in_phase: 3 };
     expect(headOf(spiel([3, 0], "nichtantreten_team2"), spieltag, standings).absent).toBe("team2");
     expect(headOf(spiel([3, 1]), spieltag, standings).absent).toBeUndefined();
+  });
+
+  // Read backwards, the match page would publish that the league counts the match for the school it declared it lost for.
+  it("names the side a match the league declared lost counts for", () => {
+    const { sonderereignis } = COPY.spielplan;
+    expect(sonderereignisCalloutOf(spiel([0, 3], "spielverlust_team1"))).toStrictEqual({
+      title: sonderereignis.spielverlust,
+      text: sonderereignis.consequence.nichtantreten({ record: "Helmholtz" }),
+    });
+    expect(sonderereignisCalloutOf(spiel([3, 0], "spielverlust_team2"))).toStrictEqual({
+      title: sonderereignis.spielverlust,
+      text: sonderereignis.consequence.nichtantreten({ record: "Goethe" }),
+    });
+  });
+
+  // Muted or struck, every public list would say a match both schools played was not played, or not turned up to.
+  it("keeps a match the league declared lost unmuted and unstruck, its chip beside it", () => {
+    const row = spielRowOf(spiel([3, 0], "spielverlust_team2"));
+    expect([row.muted, row.absent, row.chip?.label]).toStrictEqual([undefined, undefined, COPY.spielplan.sonderereignis.spielverlust]);
   });
 });
 

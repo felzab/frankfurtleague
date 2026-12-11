@@ -17,12 +17,19 @@ const plaqueLook = tv({
     muted: {
       true: "text-fg-muted",
     },
-    // The side that did not turn up, struck where its plaque stands for its club alone: in a bracket narrower than
-    // 42 rem, whose card draws the plaque without its name, which bears the strike in a wider one.
     struck: {
-      true: "@max-2xl:line-through",
+      true: "",
+    },
+    eighth: {
+      true: "",
     },
   },
+  // The side that did not turn up, struck where its plaque stands for its club alone: on a bracket's narrow card, which
+  // draws the plaque without its name, which bears the strike on a wider one.
+  compoundVariants: [
+    { struck: true, eighth: false, class: "@max-2xl:line-through" },
+    { struck: true, eighth: true, class: "line-through" },
+  ],
 });
 
 /**
@@ -31,9 +38,19 @@ const plaqueLook = tv({
  */
 export type Plaque = RecordText | { quelle: Copy | null };
 
-export function TeamPlaque({ plaque: held, muted = false, struck = false }: { plaque: Plaque; muted?: boolean; struck?: boolean }) {
+export function TeamPlaque({
+  plaque: held,
+  muted = false,
+  struck = false,
+  eighth = false,
+}: {
+  plaque: Plaque;
+  muted?: boolean;
+  struck?: boolean;
+  eighth?: boolean;
+}) {
   return "record" in held ? (
-    <span className={plaqueLook({ known: true, muted, struck })}>{held.record}</span>
+    <span className={plaqueLook({ known: true, muted, struck, eighth })}>{held.record}</span>
   ) : (
     <span className={plaqueLook({ known: false })}>{held.quelle}</span>
   );

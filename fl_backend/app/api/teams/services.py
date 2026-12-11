@@ -1,7 +1,7 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 
 from app.api.bewerbungen.services import (
     claimed_pair_seat,
@@ -16,12 +16,22 @@ from app.api.spiele.schemas import (
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLSpielCommon,
 )
-from app.api.teams.schemas import FLKontaktMint, FLTeamGruppeOffer, FLTeamListState, FLTeamMembership, FLTeamsAdminRow, FLTeamStatistik
+from app.api.teams.schemas import (
+    FLKontaktMint,
+    FLSaisonPoints,
+    FLSaisonPointsElfmeterschiessen,
+    FLSaisonPointsUnentschieden,
+    FLTeamGruppeOffer,
+    FLTeamListState,
+    FLTeamMembership,
+    FLTeamsAdminRow,
+    FLTeamStatistik,
+)
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.folding import person_name_key, sign_in_identifier
+from app.shared.folding import name_of, person_name_key, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
@@ -158,15 +168,32 @@ def counted_tore(spiel: FLSpielCommon) -> tuple[CustomObjectId, int, CustomObjec
     return spiel.team1.team_id, spiel.team1.tore, spiel.team2.team_id, spiel.team2.tore
 
 
-def decided_elfmeterschiessen(spiel: FLSpielCommon, rules: FLSaisonRules) -> tuple[FLSpielSide, int] | None:
-    """The side that won a level group match's shoot-out and what that is worth, or `None` where its draw stands."""
+# The count of `FLTeamStatistik` one side's result adds to.
+type StatistikCount = Literal["siege", "unentschieden", "niederlagen", "siege_elfmeterschiessen", "niederlagen_elfmeterschiessen"]
 
-    if rules.elfmeterschiessen_win_points is None or spiel.elfmeterschiessen is None:
-        return None
 
-    side = "team1" if spiel.elfmeterschiessen.team1 > spiel.elfmeterschiessen.team2 else "team2"
+def outcome_of(points: FLSaisonPoints, spiel: FLSpielCommon, side: FLSpielSide, tore: tuple[int, int]) -> tuple[StatistikCount, int]:
+    """What one side's counted group result adds to and is worth, `tore` its own goals first: the Tabelle's and the bracket's one scoring."""
 
-    return side, rules.elfmeterschiessen_win_points
+    own, other = tore
+    if own > other:
+        return "siege", points.win_points
+    if own < other:
+        return "niederlagen", points.loss_points
+
+    match points:
+        case FLSaisonPointsUnentschieden():
+            # A shoot-out stored beside a level result is none of such a season's: the save drops it.
+            return "unentschieden", points.draw_points
+        case FLSaisonPointsElfmeterschiessen():
+            elfmeterschiessen = spiel.elfmeterschiessen
+            # No save stores a level group result without its shoot-out here, whatever befell the match, so such a
+            # fixture still awaits one: it counts level, and no worth stands for that in such a season.
+            if elfmeterschiessen is None:
+                return "unentschieden", 0
+            if (elfmeterschiessen.team1 > elfmeterschiessen.team2) == (side == "team1"):
+                return "siege_elfmeterschiessen", points.elfmeterschiessen_win_points
+            return "niederlagen_elfmeterschiessen", points.elfmeterschiessen_loss_points
 
 
 def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> Mapping[CustomObjectId, FLTeamStatistik]:
@@ -192,30 +219,19 @@ def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRule
             continue
 
         team1_id, tore1, _, tore2 = counted
-        elfmeterschiessen = decided_elfmeterschiessen(spiel, rules)
         for team_id in sides:
             # Slot one first, so the fixture holding one club twice is oriented one way.
-            tore_self, tore_opponent = (tore1, tore2) if team_id == team1_id else (tore2, tore1)
+            side: FLSpielSide = "team1" if team_id == team1_id else "team2"
+            tore_self, tore_opponent = (tore1, tore2) if side == "team1" else (tore2, tore1)
 
             row = figures[team_id]
             row["count_played_spiele"] += 1
             row["tore_scored"] += tore_self
             row["tore_conceded"] += tore_opponent
 
-            if tore_self > tore_opponent:
-                row["siege"] += 1
-                row["punkte"] += rules.win_points
-            elif tore_self < tore_opponent:
-                row["niederlagen"] += 1
-                row["punkte"] += rules.loss_points
-            elif elfmeterschiessen is None:
-                row["unentschieden"] += 1
-                row["punkte"] += rules.draw_points
-            else:
-                winner, worth = elfmeterschiessen
-                won = winner == ("team1" if team_id == team1_id else "team2")
-                row["siege_elfmeterschiessen" if won else "niederlagen_elfmeterschiessen"] += 1
-                row["punkte"] += worth if won else rules.draw_points
+            count, worth = outcome_of(rules.points, spiel, side, (tore_self, tore_opponent))
+            row[count] += 1
+            row["punkte"] += worth
 
     return {team_id: FLTeamStatistik.model_validate(row) for team_id, row in figures.items()}
 
@@ -456,6 +472,7 @@ def owed_kontakt_link(
                 kind="kontakt_confirmation",
                 saison_id=saison_id,
                 schule=str(row.get("name") or ""),
+                name=name_of(kontakte[seats[0]]),
                 seats=list(seats),
                 deadline=deadline,
             ),
@@ -685,8 +702,11 @@ def find_entry_refusal(gruppe: FLGruppenNames, rules: FLSaisonRules, occupied: i
     return None
 
 
-def find_replacement_pair_refusal(*, team_id: Any, incoming_team_id: Any) -> APIError | None:
-    """Why this replacement names one club on both ends, or `None`, judged before any read."""
+def find_replacement_pair_refusal(*, team_id: Any, incoming_team_id: Any, bewerbung: Any) -> APIError | None:
+    """Why this replacement names not one incoming club or application, or one club on both ends, or `None`, judged before any read."""
+
+    if (incoming_team_id is None) == (bewerbung is None):
+        return APIError(HTTPStatus.UNPROCESSABLE_CONTENT, Code.PAYLOAD_REFUSED)
 
     if team_id != incoming_team_id:
         return None

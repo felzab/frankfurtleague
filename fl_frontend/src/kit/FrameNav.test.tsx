@@ -229,6 +229,68 @@ describe("the season a page whose address names none works in", () => {
     ]);
     expect(lit()).toEqual([ROUTES.adminOverview.title]);
   });
+
+  // Back to such a page showing the season chosen since names one the page never showed, and its rail leads there, which
+  // looks right on the page alone.
+  it("is the one its history entry showed on Back, and the standard in a scope opened afresh", async () => {
+    const saisons = Promise.resolve<Saisons>({
+      entries: [
+        { id: "2027", span: "" },
+        { id: "2026", span: "" },
+      ],
+      standard: "2026",
+    });
+    const menus = () => (
+      <Suspense fallback={null}>
+        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+          <RailEntries groups={GROUPS} />
+        </SaisonScope>
+      </Suspense>
+    );
+    // The browser's entries, which jsdom has no Navigation API for: Next renders a pushed page before it writes the
+    // entry, and a traversal moves the entry before Next renders the page.
+    const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "", url: "" } });
+    vi.stubGlobal("navigation", navigation);
+    const enter = (key: string, path: string) =>
+      act(() => {
+        navigation.currentEntry = { key, url: new URL(path, location.href).href };
+        navigation.dispatchEvent(new Event("currententrychange"));
+      });
+
+    address.path = ROUTES.adminOverview.path("2027");
+    address.saison = "2027";
+    enter("overview", address.path);
+    const { rerender, unmount } = await act(async () => renderUnderNext(menus(), atAddress));
+    const show = async (path: string, saison?: string) => {
+      address.path = path;
+      address.saison = saison;
+      await act(async () => rerender(menus()));
+    };
+    await show(ROUTES.adminSaisons.path());
+    enter("saisons", ROUTES.adminSaisons.path());
+    await show(ROUTES.adminSaison.path("2026"), "2026");
+    enter("saison", ROUTES.adminSaison.path("2026"));
+
+    enter("saisons", ROUTES.adminSaisons.path());
+    await show(ROUTES.adminSaisons.path());
+
+    expect(hrefs()).toEqual([
+      ROUTES.adminOverview.path("2027"),
+      ROUTES.adminSaisons.path(),
+      ROUTES.adminSpiele.path("2027"),
+      ROUTES.adminTeams.path("2027"),
+    ]);
+
+    unmount();
+    await act(async () => renderUnderNext(menus(), atAddress));
+
+    expect(hrefs()).toEqual([
+      ROUTES.adminOverview.path("2026"),
+      ROUTES.adminSaisons.path(),
+      ROUTES.adminSpiele.path("2026"),
+      ROUTES.adminTeams.path("2026"),
+    ]);
+  });
 });
 
 const TEAM_GROUPS: RailGroup[] = [

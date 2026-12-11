@@ -73,6 +73,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
             saison_id=SAISON_ID,
             recipients=confirmed_recipients(kontakte=SEATED),
             occasion="dispatch",
+            replaces_mailed_link=False,
         ),
     ]
     (notice,) = austritt_notices_of(saison_id=SAISON_ID, team_id=OWN, spiele=[spiel], junctions=junctions, now=AUSTRITT_READ)[

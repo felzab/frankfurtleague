@@ -22,6 +22,7 @@ import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielSide } from "@/core/generated/client/types";
+import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
@@ -66,6 +67,7 @@ export function BerichtEditor({
   rules,
   eigentor,
   closed,
+  callout,
   spielPage,
 }: {
   title: PageTitle;
@@ -85,6 +87,8 @@ export function BerichtEditor({
   eigentor: Copy;
   /** Why the report is read-only: its season has finished, and the write refuses it. */
   closed?: Copy;
+  /** Where the referee turns when the match goes wrong on its day. */
+  callout?: CalloutProps;
   /** The match's public page, where the public may read its season: the strip's way there. */
   spielPage?: Route;
 }) {
@@ -117,14 +121,13 @@ export function BerichtEditor({
     { id: "abgebrochen", label: SPIEL.sonderereignis.abgebrochen },
   ];
 
-  /** A row's side: choosing another club empties its player, who plays for the club left. */
+  /** A row's side, the player's own club even on an own goal: choosing another club empties its player, who plays for it. */
   const sideCell: Cells["lead"] = {
     field: "side",
-    label: COPY.shared.facts.team,
+    label: WORDS.spielerTeam,
     control: ({ row, name, label, change }) => (
       <Segmented
         label={label}
-        labelHidden
         name={name}
         choices={choices}
         value={row.side}
@@ -138,7 +141,6 @@ export function BerichtEditor({
     control: ({ row, name, label, change }) => (
       <TextField
         label={label}
-        labelHidden
         name={name}
         holds={5}
         kind="minute"
@@ -154,7 +156,6 @@ export function BerichtEditor({
     control: ({ row, name, label, change }) => (
       <ComboBox
         label={label}
-        labelHidden
         name={name}
         options={row.side === null ? [] : [...unknown(row.spieler_id), ...kader[row.side]]}
         plural={COPY.shared.spieler}
@@ -176,6 +177,7 @@ export function BerichtEditor({
       rules={rules}
       requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
+      callout={callout}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
       sections={[
         {
@@ -303,10 +305,10 @@ export function BerichtEditor({
         },
         {
           id: "remarks",
-          title: WORDS.remarks,
+          title: COPY.spielplan.remarks,
           fields: (
             <TextField
-              label={WORDS.remarks}
+              label={COPY.spielplan.remarks}
               labelHidden
               name="remarks"
               kind="paragraph"

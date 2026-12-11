@@ -59,9 +59,9 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
   only consents on its block are the optional WhatsApp scope and the media answer
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
-- **The minimum age is 16 for every seat, squad place and referee, and 18 for the Ansprechperson and
-  the Stellvertretung**, the two seats that commit the school. That 18 is contractual capacity
-  rather than a consent. A grant to the administration judges no age and stores no birthdate.
+- **The minimum age is 16 for every seat, squad place and referee.** Whether a person may sign a
+  team's contract is contractual capacity, which the league checks at the signing and this site does
+  not judge. A grant to the administration judges no age and stores no birthdate.
 - **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
   name's, the media and the WhatsApp consent are each given alone from 16.
 - **Two consents cover what the league publishes of a person, the name's and the media one**, each
@@ -98,9 +98,15 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     school's details, its address among them. The persons are named by whoever submits the
     application or by an administrator, so their data is taken from a third party (Art. 14).
   - Recipients: administrators; an application's Ansprechperson, who is told which seats objected,
-    naming no holder, at an address that may be unconfirmed; every seat holder of a season row, who
-    sees on the team's overview each other seat's holder by name, the seats they hold and whether
-    they confirmed, never their address, telephone number or birthdate.
+    naming no holder, at an address that may be unconfirmed; each holder of a confirmed seat of a
+    pending application, who reads on Konto how many of its seats confirmed, never which; every seat
+    holder of a season row, who sees on the team's overview each other seat's holder by name, the
+    seats they hold and whether they confirmed, never their address, telephone number or birthdate.
+- **The signed contract** (on paper only, kept by the league's management).
+  - People and data: the names and signatures of a team's Ansprechperson and Stellvertretung, who
+    sign the league's contract, and for a signer under 18 those of the parents or the guardian, who
+    consent. How long it may be kept is put to a Datenschutzexperte
+    ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the
     name's publication and media on consent.
@@ -124,7 +130,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
   - People and data:
-    - a fixture's note (free text), its booked referee and their `payment`;
+    - a fixture's booked referee and their `payment`;
     - each party's answer with its reason (free text) and, for a club, the seat that gave it and
       never its holder;
     - each club's line-up by pupil (`aufstellungen`);
@@ -258,8 +264,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
   site and out of the current code, and earlier versions stay in the repository's public history and
   in the frontend builds already published (section 7).
-- **The free texts on public pages stay public**: a fixture's note, a team's reason for leaving a
-  season and a club's description.
+- **The free texts on public pages stay public**: a team's reason for leaving a season and a club's
+  description.
 
 ## 5. Erasure reaches everyone who asks
 
@@ -313,10 +319,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - a mailbox's hash in `mailbox_anchors` (section 6);
     - a ban's row, holding the address and a reason possibly naming the person (section 6);
     - free text keyed on no address, which only a name search could find, taking a namesake's text
-      with it: a fixture's note, an application's wished opponent and decision reason, a team's
-      leaving reason, a registration's decision reason, a club's description, a reason typed in a
-      fixture answer by another person or from a seat they have since left, a match report's
-      remarks, the note on a picture's report and an erasure's typed reference.
+      with it: an application's wished opponent and decision reason, a team's leaving reason, a
+      registration's decision reason, a club's description, a reason typed in a fixture answer by
+      another person or from a seat they have since left, a match report's remarks, the note on a
+      picture's report and an erasure's typed reference.
   - Naming nobody:
     - a played fixture's booking and `payment`, goals, cards and line-up entries;
     - the link of each seat they answered from, with the day of their confirmation or Widerspruch,

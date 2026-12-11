@@ -9,7 +9,15 @@ from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import (
+    FLAddressChangeWay,
+    FLAdminTier,
+    FLAustrittType,
+    FLGruppenNames,
+    FLKontaktSeat,
+    FLSpielSide,
+    FLTrikotFarbe,
+)
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # A mail's data carries the facts its builder renders and never a sentence.
@@ -62,6 +70,10 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner, who has
+    # nobody above to report a wrong change to.
+    concerned: bool
+    owner: bool
 
 
 # What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
@@ -87,6 +99,8 @@ class FLWithdrawalNoticeData(BaseReadModel):
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
+    # The act's German day, which the deadline the notice names counts from, however late the outbox hands it out.
+    withdrawn_on: CustomDateString
 
 
 class FLAddressChangeLinkData(BaseReadModel):
@@ -199,8 +213,8 @@ class FLSpielMovedData(BaseReadModel):
     stays: bool
 
 
-# The events a fixture's call-off notice is sent for: an abandonment, and a no-show entered on or after its day, decide
-# the fixture, which owes its parties no notice.
+# The events a fixture's call-off notice is sent for: an abandonment, a declared loss, and a no-show entered on or after
+# its day decide the fixture, which owes its parties no notice.
 type FLSpielNoticeEvent = Literal["ausgefallen", "annulliert", "nichtantreten_team1", "nichtantreten_team2"]
 
 
@@ -259,6 +273,46 @@ class FLSpielMailEntry(BaseReadModel):
     time: CustomTimeString | None
 
 
+class FLSpielMailPair(BaseReadModel):
+    """One count per side, in the fixture's order."""
+
+    team1: int
+    team2: int
+
+
+class FLSpielMailErgebnis(BaseReadModel):
+    """A result as a mail states it: the goals, and the shoot-out where one decided a level match."""
+
+    tore: FLSpielMailPair
+    elfmeterschiessen: FLSpielMailPair | None
+
+
+class FLSpielAwardedData(BaseReadModel):
+    """A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives."""
+
+    kind: Literal["spiel_awarded"]
+    spiel_nr: int
+    spiel: FLSpielMailEntry
+    # The side the match is declared lost for, so the other is the side it counts for.
+    lost_by: FLSpielSide
+    # The result the award replaced, null where the match held none.
+    before: FLSpielMailErgebnis | None
+    after: FLSpielMailErgebnis
+
+
+class FLSpielErgebnisVoidedData(BaseReadModel):
+    """A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it."""
+
+    kind: Literal["spiel_ergebnis_voided"]
+    spiel_nr: int
+    # The pairing that played the result deleted.
+    spiel: FLSpielMailEntry
+    # Null where the match held an event alone and no goals.
+    voided: FLSpielMailErgebnis | None
+    # The match whose save deleted it.
+    caused_by_spiel_nr: int
+
+
 class FLAustrittNoticeData(BaseReadModel):
     """An opponent's word that a club left the season, owed at the exit's own write: the fixtures left open between them."""
 
@@ -267,6 +321,24 @@ class FLAustrittNoticeData(BaseReadModel):
     team: str
     saison_id: str
     spiele: list[FLSpielMailEntry] = Field(min_length=1)
+
+
+class FLAustrittDepartedWay(BaseReadModel):
+    """How a club left a season and from which day, never why."""
+
+    type: FLAustrittType
+    date: CustomDateString
+
+
+class FLAustrittDepartedData(BaseReadModel):
+    """The departed club's own word that it is out of the season, to its confirmed seats and its pupils, owed at the write."""
+
+    kind: Literal["austritt_departed"]
+    # The club's name in that season, as it stood before the write.
+    team: str
+    saison_id: str
+    # Null where a replacement took the club out before the season's start, which records no exit.
+    austritt: FLAustrittDepartedWay | None
 
 
 class FLRegistrierungLinkData(BaseReadModel):
@@ -289,6 +361,15 @@ class FLRegistrierungAbsageData(BaseReadModel):
     reason: FLRegistrierungDecisionReason | None
 
 
+class FLKaderNoticeData(BaseReadModel):
+    """A pupil's word that a club's squad holds them, admitted or brought back, or that they were ausgetragen from it."""
+
+    kind: Literal["kader_admitted", "kader_retired"]
+    # The club's name in that season.
+    team: str
+    saison_id: str
+
+
 class FLInvitationData(BaseReadModel):
     """A team's registration link, to one confirmed contact seat, for the pupils to register through."""
 
@@ -296,6 +377,8 @@ class FLInvitationData(BaseReadModel):
     # The junction row's name: a seat holding two teams tells them apart by it.
     team: str
     saison_id: str
+    # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
+    replaces_mailed_link: bool
 
 
 class FLBewerbungLinkData(BaseReadModel):
@@ -306,6 +389,8 @@ class FLBewerbungLinkData(BaseReadModel):
 
     kind: Literal["bewerbung_confirmation", "bewerbung_reminder"]
     saison_id: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     # The day the links stop working, which the reminder repeats rather than moves.
     deadline: CustomDateString
@@ -319,6 +404,8 @@ class FLBewerbungZusageData(BaseReadModel):
     # The club's code, which a new school first holds through this acceptance.
     shorthand: str
     saison_id: str
+    # The season's first day, which the mail names as its start.
+    saison_starts_on: CustomDateString
     seats: list[FLKontaktSeat] = Field(min_length=1)
     gruppe: FLGruppenNames
     # Null while no kit colour is assigned; the mail then says so rather than guessing one.
@@ -353,6 +440,8 @@ class FLKontaktLinkData(BaseReadModel):
     saison_id: str
     # The team's name in that season, which is the school the reader is asked about.
     schule: str
+    # The person as their record names them, so whoever a forwarded mail reaches reads whose seat it asks about.
+    name: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     deadline: CustomDateString
 
@@ -399,9 +488,13 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLSpielAwardedData
+    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
+    | FLAustrittDepartedData
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
+    | FLKaderNoticeData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -438,9 +531,14 @@ type FLOutboxKind = Literal[
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",
+    "spiel_awarded",
+    "spiel_ergebnis_voided",
     "austritt_notice",
+    "austritt_departed",
     "registrierung_confirmation",
     "registrierung_absage",
+    "kader_admitted",
+    "kader_retired",
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",

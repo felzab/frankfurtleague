@@ -202,8 +202,8 @@ class FLAcceptBewerbungPayload(BasePayload):
     # Assigned rather than read off `trikot.wunschfarbe`: a wish is not an assignment, and two
     # schools may wish for one colour.
     trikot_farbe: FLTrikotFarbe | None
-    # The club's code for a new school, null for a picked club, which holds its own. The administrator sets it here and
-    # the applicant never does, so a taken one is refused on this box.
+    # The club's code for a new school, null for a club picked or bearing the school's name, which holds its own. The
+    # administrator sets it here and the applicant never does, so a taken one is refused on this box.
     shorthand: CustomShorthand | None
     # Mailed and never stored on the application.
     note: CustomBewerbungDecisionText | None
@@ -246,7 +246,8 @@ class FLBewerbungListRow(BaseReadModel):
     name: str
     # Stated by `schule`, which an acceptance leaves in place.
     new_school: bool
-    # The code of the club it names; a new school takes one from the acceptance.
+    # The code of the club it names, or that an open new school's name names; any other new school takes one from the
+    # acceptance.
     shorthand: str | None
     wunschfarbe: FLTrikotFarbe
     stufengroesse: int
@@ -258,6 +259,8 @@ class FLBewerbungListRow(BaseReadModel):
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
     # unless an administrator sends its link.
     unmailed: bool
+    # Whether this open application holds a seat its person objected to (`Widerspruch`).
+    objected: bool
 
 
 class FLBewerbungenAdminListResponse(BaseReadModel):
@@ -282,9 +285,13 @@ class FLBewerbungSingleResponse(BaseReadModel):
     entry: FLBewerbungEntry | None
     # The school as submitted, or the picked club's own name.
     name: str
-    # The code of the club it names; null for a new school until it is accepted.
+    # The code of the club it names, or that an open new school's name names; null for any other new school until it is
+    # accepted.
     shorthand: str | None
     seats_confirmed: int
+    # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
+    # is decided or waits on no seat.
+    lapses_on: CustomDateString | None
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     saison: FLBewerbungEntryOffer
@@ -454,12 +461,14 @@ type FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
 
 
 class _FLBewerbungEinwilligungSeatView(BaseReadModel):
-    """The seat a link asks about, as a page that still offers a press names it, and nothing of the person."""
+    """The seat a link asks about, as a page that still offers a press names it, and of its person the name alone."""
 
     saison_id: str
     # The school's name as submitted, or the picked club's; on a season row, the name the club
     # carries in that season.
     schule: str
+    # The person as their record names them, so whoever holds a forwarded link reads whose seat it asks about.
+    name: str
     seat: FLKontaktSeat
     # The second seat this link's answer writes, and never `trainer_is_also` itself: null on every other seat, so no link
     # says whether two other seats are one person.
@@ -467,12 +476,12 @@ class _FLBewerbungEinwilligungSeatView(BaseReadModel):
 
 
 class FLBewerbungEinwilligungViewValid(_FLBewerbungEinwilligungSeatView):
-    """A standing link: the question, until its day, judged by the age bounds of the seats it answers for."""
+    """A standing link: the question, until its day, and the age bounds its answer is judged by."""
 
     state: Literal["valid"]
     record: FLEinwilligungRecordKind
-    # The person's floor over the seats this link answers for, so the page bounds its date control
-    # and fills its own sentences from what the answer will judge rather than from a constant.
+    # Served, so the page bounds its date control and fills its own sentences from what the answer will judge rather
+    # than from a constant of its own.
     minimum_age: int
     maximum_age: int
     # The day this seat's link stops working, which the page's text names.

@@ -16,7 +16,6 @@ from app.shared.schemas.custom import (
     CustomNonEmptyString,
     CustomObjectId,
     CustomOptionalDateString,
-    CustomOptionalString,
     CustomOptionalTimeString,
     CustomShorthand,
     CustomSpielNr,
@@ -35,19 +34,22 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # Each tuple below answers one question, whoever asks it, so two holding the same members agree by accident only.
 
-# The fixtures that used up their slot: an abandoned match used the ground and the referee, and every other event
-# records a non-event.
-SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "abgebrochen")
+# The fixtures that used up their slot: an abandoned match and one the league declared lost were played on the ground
+# before the referee, and every other event records a non-event.
+SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "abgebrochen", "spielverlust_team1", "spielverlust_team2")
 
 # The events barred from carrying a result, so they never award a point, where a no-show's awarded result stands among
 # the games played.
 SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS: tuple[FLSonderereignis, ...] = ("ausgefallen", "annulliert")
 
-# A no-show and an abandonment both leave a record of the match, where a fixture called off or struck out leaves none.
+# A no-show, an abandonment and a match declared lost each leave a record of the match, where a fixture called off or
+# struck out leaves none.
 SONDEREREIGNIS_PRODUCING_A_RECORD: tuple[FLSonderereignis, ...] = (
     "abgebrochen",
     "nichtantreten_team1",
     "nichtantreten_team2",
+    "spielverlust_team1",
+    "spielverlust_team2",
 )
 
 # What a fixture's confirmations read as a call-off once entered before the fixture's day: nobody is
@@ -72,6 +74,17 @@ SONDEREREIGNIS_NO_SHOW: Mapping[str, FLSpielSide] = {
     "nichtantreten_team2": "team2",
 }
 
+# The side the league declared a played match lost for, so the award goes the other way and the result played counts
+# for nothing.
+SONDEREREIGNIS_SPIELVERLUST: Mapping[str, FLSpielSide] = {
+    "spielverlust_team1": "team1",
+    "spielverlust_team2": "team2",
+}
+
+# The side the season's forfeit result goes against, a no-show's or a declared loss's: each names a side, so its result
+# is composed and goes with that side's occupant.
+SONDEREREIGNIS_FORFEITED_BY: Mapping[str, FLSpielSide] = {**SONDEREREIGNIS_NO_SHOW, **SONDEREREIGNIS_SPIELVERLUST}
+
 
 def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, saison_phase: FLSaisonPhase) -> bool:
     """Whether this state accounts for the named side's absence, which exempts the side from `eligibility_disqualified`."""
@@ -85,7 +98,7 @@ def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, sa
     awards_nothing = sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
     # Only `awards_nothing` takes the phase gate: a cancelled knockout advances nobody, where a no-show's result advances
-    # the other side, which rests on `rules_forfeit_unentschieden_in_a_knockout` barring a level forfeit here.
+    # the other side, which rests on `rules_forfeit_sieger_not_ahead` barring a level forfeit award.
     return stayed_away or (awards_nothing and saison_phase == "gruppenphase")
 
 
@@ -111,7 +124,6 @@ TAKEN_PLACE_FIELDS: tuple[str, ...] = ("ergebnis", "sonderereignis", "team1.tore
 def has_taken_place(spiel: Mapping[str, Any]) -> bool:
     """Whether this fixture happened, which is not `is_unplayed` negated, since a half-entered score reads unfinished there."""
 
-    # An abandonment and a no-show each left a record of the match, where a fixture called off or struck out left none.
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") in SONDEREREIGNIS_PRODUCING_A_RECORD:
         return True
 
@@ -176,13 +188,17 @@ class FLSpielTeamField(FLSpielTeamFieldPayload):
 # Narrower than the season row: every public surface listing a fixture carries this side, and only a club's own page
 # renders the free text a withdrawal names.
 class FLSpielTeamFieldJoined(FLSpielTeamField):
-    """One side as a read serves it: its club's name and shorthand in the season, and its logo."""
+    """One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit."""
 
     # The season's own row, never the club's record: a past season keeps the name a club played it under.
     name: str = Field(min_length=1)
     shorthand: CustomShorthand
+    gruppe: FLGruppenNames
     # The club's own, whatever the season; null where none stands.
     logo_id: CustomObjectId | None
+    # Judged against the fixture's own day, never today's, since a cached read is cleared by writes alone; null on a
+    # fixture dated before the exit, which the club played.
+    exited: FLAustrittType | None
 
 
 class FLSpielTeamFieldJoinedInternal(FLSpielTeamFieldJoined):
@@ -464,20 +480,16 @@ FLSpielSlotHolderListAdapter = TypeAdapter(list[FLSpielSlotHolder])
 
 
 class FLSpielVoidedErgebnis(BasePayload):
-    """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none."""
+    """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none."""
 
     # Beside the number: a caller matching a number against a list it read before the save can match the wrong one.
     spiel_id: CustomObjectId
     spiel_nr: CustomSpielNr
     voided_ergebnis: CustomErgebnisString | None
     voided_elfmeterschiessen: FLSpielElfmeterschiessen | None
-    # Only ever a no-show: `ausgefallen`, `annulliert` and `abgebrochen` name no side, so a replaced
-    # occupant leaves each of them true and none of them is cleared.
+    # Only ever a forfeit, a no-show or a match declared lost: `ausgefallen`, `annulliert` and `abgebrochen` name no
+    # side, so a replaced occupant leaves each of them true and none of them is cleared.
     voided_sonderereignis: FLSonderereignis | None
-
-
-# A fixture's admin note, bounded on the payload alone.
-SPIEL_NOTE_MAX_LENGTH: Final = 4096
 
 
 class FLPatchSpielDataPayload(BasePayload):
@@ -501,10 +513,6 @@ class FLPatchSpielDataPayload(BasePayload):
     time: CustomOptionalTimeString
     spielort: FLSpielortFieldPayload | None
     schiedsrichter: FLSpielSchiedsrichterFieldPayload | None
-
-    # Required too, since the `$set` overwrites a field the request omits; a blank note is read as None, which is how a
-    # note is removed.
-    note: CustomOptionalString = Field(max_length=SPIEL_NOTE_MAX_LENGTH)
 
     # The `version` the editor was served, with no default: the save is refused once another write has raised it
     # (`version_stale`), a referee's decline emptying the slot among them.
@@ -549,9 +557,6 @@ class FLSpielCommon(BaseReadModel):
     sonderereignis: FLSonderereignis | None
     saison_phase: FLSaisonPhase
     saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
-
-    # Public by decision, and a name typed into it outlives an erasure.
-    note: str | None
 
 
 class FLSpiel(FLSpielCommon, Anchored):

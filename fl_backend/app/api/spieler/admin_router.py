@@ -1,15 +1,21 @@
+from collections.abc import Mapping
+from datetime import datetime
 from http import HTTPStatus
-from typing import Final
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.grants.guard import ADMIN_TIER
+from app.api.outbox.schemas import FLKaderNoticeData
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spieler.crud import (
     find_a_taken_rolle,
+    kader_row_notice_key,
+    owe_the_kader_notice,
     refuse_a_closed_kader,
     refuse_a_full_kader,
 )
@@ -47,6 +53,8 @@ from app.core.crud import (
 from app.core.dependencies import (
     DBClient,
     GermanDay,
+    GermanyNow,
+    OutboxCollection,
     PicturesReadCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
@@ -58,7 +66,7 @@ from app.core.dependencies import (
     SpielerReadCollection,
 )
 from app.core.exceptions import APIError
-from app.core.recording import record_act
+from app.core.recording import record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
@@ -73,6 +81,35 @@ router = APIRouter(
 # What the editor's one save replaces on each of its two documents.
 PERSON_SAVE_FIELDS: Final = ("first_name", "last_name", "birth_date")
 ROW_SAVE_FIELDS: Final = ("nummer", "position", "stufe", "rolle")
+
+
+async def _owe_the_pupil(
+    *,
+    row: Mapping[str, Any],
+    kind: Literal["kader_admitted", "kader_retired"],
+    saison_teams_collection: AsyncCollection,
+    spieler_collection: AsyncCollection,
+    outbox_collection: AsyncCollection,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """The pupil's mail of a squad row's retirement or return, `row` as the write left it, naming its club's season row."""
+
+    # A live row's club holds its season row: a replacement retires the squad before it takes that row.
+    notice = FLKaderNoticeData(
+        kind=kind,
+        team=await seat_team_name(saison_teams_collection, team_id=row["team_id"], saison_id=row["saison_id"], session=session),
+        saison_id=row["saison_id"],
+    )
+    await owe_the_kader_notice(
+        spieler_collection=spieler_collection,
+        outbox_collection=outbox_collection,
+        spieler_id=row["spieler_id"],
+        data=notice,
+        key=kader_row_notice_key(row=row, data=notice),
+        now=now,
+        session=session,
+    )
 
 
 @router.get("", summary="One Saison's squad rows for its list")
@@ -250,11 +287,15 @@ async def delete_saison_spieler(
     spieler_id: CustomObjectId,
     saison_id: str,
     saison_spieler_collection: SaisonSpielerCollection,
+    saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
+    spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
-    """Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+    """Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.
 
     The row records that this player wore this number in this squad, which stays true after they leave. A finished
     season's squad is its record and is refused.
@@ -279,6 +320,15 @@ async def delete_saison_spieler(
             await record_act(
                 collection=saison_spieler_collection, action="spieler.deregistered", record_id=spieler_id, saison_id=saison_id, session=session
             )
+            await _owe_the_pupil(
+                row=deregistered,
+                kind="kader_retired",
+                saison_teams_collection=saison_teams_collection,
+                spieler_collection=spieler_collection,
+                outbox_collection=outbox_collection,
+                now=germany_now,
+                session=session,
+            )
 
     await transact(db, take_the_spieler_out)
 
@@ -294,9 +344,12 @@ async def reactivate_saison_spieler(
     saison_spieler_collection: SaisonSpielerCollection,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
+    spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
+    germany_now: GermanyNow,
 ) -> None:
-    """Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.
+    """Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
 
     A finished season's squad is its record and is refused.
     """
@@ -360,6 +413,16 @@ async def reactivate_saison_spieler(
         if revived is not None:
             await record_act(
                 collection=saison_spieler_collection, action="spieler.reactivated", record_id=spieler_id, saison_id=saison_id, session=session
+            )
+            # The admission's mail: a pupil told they were ausgetragen learns they are back.
+            await _owe_the_pupil(
+                row=revived,
+                kind="kader_admitted",
+                saison_teams_collection=saison_teams_collection,
+                spieler_collection=spieler_collection,
+                outbox_collection=outbox_collection,
+                now=germany_now,
+                session=session,
             )
 
     await transact(db, bring_the_spieler_back)

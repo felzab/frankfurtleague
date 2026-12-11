@@ -106,7 +106,7 @@ async function readGruppen(params: Props["params"]) {
   const saison = await resolveListedSaisonParam(params);
   const tabelle = await getTabelle(saison);
   if (tabelle === null) return <EmptyBox {...EMPTY} />;
-  const elfmeterschiessenInGruppenphase = tabelle.elfmeterschiessen_in_gruppenphase;
+  const elfmeterschiessenInGruppenphase = tabelle.points.kind === "elfmeterschiessen";
   const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
   if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
   return (
@@ -115,8 +115,8 @@ async function readGruppen(params: Props["params"]) {
         <Card
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}
-          // One ⓘ for each group's card, each explaining the marks its standing draws.
-          help={SERVER_COPY.saison.tabelle.help(elfmeterschiessenInGruppenphase)}
+          // One ⓘ for each group's card, each explaining how its standing is scored and the marks it draws.
+          help={SERVER_COPY.saison.tabelle.help(tabelle)}
           count={rows.length}>
           <TabelleTable
             {...headOf(elfmeterschiessenInGruppenphase)}

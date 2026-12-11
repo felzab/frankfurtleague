@@ -17,11 +17,13 @@ type Einwilligung = { name: "scope"; wording: ScopeWording } | { name: "whatsapp
 export function ConfirmationFields({
   einwilligung,
   media,
+  minimumAge,
   earliestBirth,
   latestBirth,
 }: {
   einwilligung: Einwilligung;
   media: SwitchWording;
+  minimumAge: number;
   earliestBirth: CalendarDay;
   latestBirth: CalendarDay;
 }) {
@@ -32,6 +34,7 @@ export function ConfirmationFields({
     <>
       <DateField
         label={COPY.shared.facts.birthday}
+        description={COPY.shared.ageFloor(minimumAge)}
         name="birth_date"
         minValue={earliestBirth}
         maxValue={latestBirth}

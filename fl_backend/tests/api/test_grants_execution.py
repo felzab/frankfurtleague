@@ -461,6 +461,17 @@ class TestAHandover:
         assert notices == [("handover", "started", ANNA, EVERY_HOLDER, "2126-04-08T10:30:00Z")]
         assert acts == [("grant.handover_started", OWNER, ANNA)]
 
+    async def test_each_copy_says_whether_it_reaches_the_person_concerned_or_the_owner(self, mongo_replica_set_url: str):
+        """Every copy is built from one notice, so these two facts alone tell the person's lead and the owner's missing warning apart."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await hand_over(database, client)
+
+            rows = database[Collection.OUTBOX].find({"kind": "grant"})
+            copies = {str(row["to"]): (row["data"]["concerned"], row["data"]["owner"]) async for row in rows}
+
+        assert copies == {OWNER: (False, True), ANNA: (True, False), BERND: (False, False)}
+
     async def test_a_row_still_waiting_is_refused_so_an_addition_then_a_handover_waits_both(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, grants=[WAITING]) as (database, client):
             found = await refused_code(hand_over(database, client, NORA_ID))

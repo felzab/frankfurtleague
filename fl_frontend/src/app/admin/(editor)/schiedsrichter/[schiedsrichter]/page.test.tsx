@@ -28,6 +28,7 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
     version: 2,
   },
   delivery,
+  bookings: [],
 });
 
 /** The same entry once its person confirmed through the link. */

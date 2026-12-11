@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung
+from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung, FLKaderRoom
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
@@ -143,6 +143,9 @@ class FLRegistrierungConfirmationViewValid(BaseReadModel):
     maximum_age: int = Field(gt=0)
     # The link's last day, stored at the mint: the page states it as the mail did.
     deadline: CustomDateString
+    # Whether the link's address already holds a pupil, whose one consent per choice this answer replaces for every
+    # season; told only to the mailbox the link reached.
+    returning: bool
 
 
 class FLRegistrierungConfirmationViewConfirmed(BaseReadModel):
@@ -207,6 +210,9 @@ class FLOpenRegistrierung(BaseModel):
     # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
     nummer_double: bool
+    # Whether the registration names a pupil this squad holds live: by the person its address resolves to, or by name
+    # alone, since a pupil registering under another address would be admitted as a second person.
+    in_kader: bool
     # Empty on an unconfirmed row: its address is unproven, and resolving it would show the team
     # whoever stands behind an address anybody typed into the form.
     person: FLRegistrierungPerson | None
@@ -217,6 +223,7 @@ class FLOpenRegistrierungenResponse(BaseReadModel):
 
     team_id: CustomObjectId
     saison_id: str
+    kader_room: FLKaderRoom
     registrierungen: list[FLOpenRegistrierung]
 
 

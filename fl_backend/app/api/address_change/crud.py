@@ -391,6 +391,8 @@ async def tell_the_holders_in_session(
         address=str(record["address"]),
         new_address=masked_address(str(record["email"])) if names_the_new_address else None,
         effective_from=effective_from,
+        # Once complete, the person reads it at the new address, which the notice names masked alone.
+        concerned=str(record["email"]) if stage == "completed" else None,
     )
     await owe_in_session(
         [notice],

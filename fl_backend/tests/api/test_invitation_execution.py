@@ -136,6 +136,7 @@ async def a_sent_mail(database: AsyncDatabase, invitation_id: ObjectId, to: str)
                 saison_id=SAISON_ID,
                 recipients=[InvitationRecipient(seat="trainer", email=to)],
                 occasion="dispatch",
+                replaces_mailed_link=False,
             ),
             now=MAIL_NOW,
         )
@@ -338,16 +339,25 @@ class TestRevokingALink:
         assert live == 0
 
 
-async def mail(database: AsyncDatabase, team_id: ObjectId, invitation_id: Any) -> Any:
+async def mail(database: AsyncDatabase, team_id: ObjectId, invitation_id: Any, *, today: str = TODAY) -> Any:
     return await post_invitation_mail(
         team_id=team_id,
         saison_id=SAISON_ID,
         mail_data=FLInvitationMailPayload(invitation_id=invitation_id),
         **wired(post_invitation_mail, database),
         db=database.client,
-        today=TODAY,
+        today=today,
         germany_now=MAIL_NOW,
     )
+
+
+async def replacing(database: AsyncDatabase, team_id: ObjectId) -> list[bool]:
+    """Whether each mail owed for this team's links, oldest first, tells its seat that a mailed link no longer opens."""
+
+    ids = [row["_id"] for row in await database[Collection.INVITATIONS].find({"team_id": team_id}, {"_id": 1}).to_list(length=None)]
+    rows = await database[Collection.OUTBOX].find({"reference.id": {"$in": ids}, "state": "open"}).sort("_id", 1).to_list(length=None)
+
+    return [row["data"]["replaces_mailed_link"] for row in rows]
 
 
 class TestTheTeamsMailPress:
@@ -382,6 +392,20 @@ class TestTheTeamsMailPress:
             code, owed = await refused_code(mail(database, TWO_SEATS, live.inserted_id)), await owed_for(database, TWO_SEATS)
 
         assert (code, owed) == (Code.SAISON_PAST, [])
+
+    async def test_the_first_mail_of_a_link_replacing_a_mailed_one_says_the_earlier_one_died(self, mongo_replica_set_url: str):
+        """Untold, a seat keeps passing on the link it was mailed first, which opens nothing, and nothing fails anywhere."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            first = await mint(database, TWO_SEATS)
+            await mail(database, TWO_SEATS, first.invitation_id)
+            second = await mint(database, TWO_SEATS)
+            await mail(database, TWO_SEATS, second.invitation_id)
+            # The same link mailed again a day later replaces nothing: the links of its first mail still open.
+            await mail(database, TWO_SEATS, second.invitation_id, today="2026-04-02")
+            found = await replacing(database, TWO_SEATS)
+
+        assert found == [False, False, True, True, False, False]
 
     async def test_an_invite_replaced_since_the_panel_read_it_is_a_404_owing_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
@@ -462,6 +486,17 @@ class TestTheSaisonWidePress:
         # The withdrawn team's own seat is confirmed, so an empty list here is the withdrawal's doing.
         assert owed[str(WITHDRAWN)] == []
         assert (done.mailed, done.failed) == (1, 0)
+
+    async def test_it_tells_a_team_whose_mailed_link_was_replaced_that_the_earlier_one_died(self, mongo_replica_set_url: str):
+        """A replacement left unsent is mailed by this press, whose seats would otherwise keep passing on the dead link."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await mint(database, ALREADY_MAILED)
+            await press(database)
+            replaced, fresh = await replacing(database, ALREADY_MAILED), await replacing(database, TWO_SEATS)
+
+        assert replaced and all(replaced)
+        assert fresh == [False, False]
 
     async def test_the_press_writes_one_row_across_the_teams_it_mails(self, mongo_replica_set_url: str):
         """One press is one act in the Protokoll, though each team it mails commits in a transaction of its own."""

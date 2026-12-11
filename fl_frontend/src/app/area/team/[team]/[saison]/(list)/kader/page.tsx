@@ -1,4 +1,5 @@
 import { boxRulesOf } from "@/core/action";
+import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -36,9 +37,13 @@ const HEAD: TableHead = {
   ],
 };
 
-async function read(params: Props["params"]) {
+async function readKader(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
-  const kader = await kaderOf(seat);
+  return { seat, kader: await kaderOf(seat) };
+}
+
+async function drawn(read: ReturnType<typeof readKader>) {
+  const { seat, kader } = await read;
   return {
     drawn: (
       <KaderTable
@@ -54,10 +59,13 @@ async function read(params: Props["params"]) {
 
 /** No create, since every player enters through the team's registration link. */
 export default function KaderPage({ params }: Props) {
+  // One read for the count and the rows, so a missing seat is turned away once.
+  const read = readKader(params);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamKader" } }}
-      list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: read(params) }}
+      count={read.then(({ kader: { kader_room } }) => AREA_COPY.team.kaderCount(kader_room.size, kader_room.cap))}
+      list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: drawn(read) }}
     />
   );
 }

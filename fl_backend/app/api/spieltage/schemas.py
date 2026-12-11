@@ -60,9 +60,12 @@ class FLPatchSpieltagPayload(BasePayload):
 
 
 class FLSpielplanSpieltag(FLSpieltag):
-    """One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them."""
+    """One matchday as the Spielplan shows it, holding its matches in the order the draw numbered them, and its byes."""
 
     spiele: list[FLSpielJoined]
+    # Derived on read and stored nowhere: the name of each club of a group on none of this matchday's fixtures, by group,
+    # then name; empty on a knockout matchday.
+    byes: list[str]
 
 
 FLSpielplanSpieltagListAdapter = TypeAdapter(list[FLSpielplanSpieltag])

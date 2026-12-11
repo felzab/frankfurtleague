@@ -10,7 +10,6 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
     end_the_photo_in_session,
-    name_of,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
@@ -19,11 +18,11 @@ from app.api.account.services import (
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
-from app.api.outbox.schemas import FLRegistrierungAbsageData
+from app.api.outbox.schemas import FLKaderNoticeData, FLRegistrierungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
     kader_rows_of,
-    nummern_rows,
+    live_kader_rows,
     persons_at,
     pull_open_registrierungen,
     pull_registrierung,
@@ -46,12 +45,14 @@ from app.api.registrierungen.services import (
     find_person_refusal,
     find_stufe_refusal,
     find_unconfirmed_refusal,
+    names_in_kader,
     nummern_in_kader,
     person_deviates,
+    person_name,
     registrierung_reference,
 )
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
+from app.api.spieler.crud import owe_the_kader_notice, pull_kader_room, refuse_a_full_kader
 from app.api.spieler.services import find_full_kader_refusal
 from app.core.collections import Collection
 from app.core.crud import (
@@ -85,6 +86,7 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
+from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
 
@@ -111,8 +113,8 @@ async def get_open_registrierungen(
     """Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
 
     A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
-    `kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or
-    consent record is served for anybody.
+    `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
+    and no address, telephone number, birthdate or consent record is served for anybody.
     """
 
     # A snapshot rather than a transaction: this writes nothing, and one point in time keeps the
@@ -131,9 +133,10 @@ async def get_open_registrierungen(
     )
     by_address = {person["email"]: person for person in persons}
 
-    worn = nummern_in_kader(
-        await nummern_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
-    )
+    live = await live_kader_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
+    worn = nummern_in_kader(live)
+    members = {row["spieler_id"] for row in live}
+    namesakes = names_in_kader(live)
 
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
     # and each resolved person's row of the season for a stored Nachnominierung mark.
@@ -181,6 +184,7 @@ async def get_open_registrierungen(
                 "admissible": admissible,
                 "kader_full": find_full_kader_refusal(room=room, nominee=nominee) is not None,
                 "nummer_double": row.get("nummer") in worn,
+                "in_kader": (person is not None and person["_id"] in members) or person_name(row) in namesakes,
                 "person": None
                 if person is None
                 else {
@@ -195,6 +199,7 @@ async def get_open_registrierungen(
     return FLOpenRegistrierungenResponse(
         team_id=team_id,
         saison_id=saison_id,
+        kader_room=room,
         registrierungen=[as_served(row) for row in served],
     )
 
@@ -236,6 +241,7 @@ async def admit(
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     spieler_collection: SpielerCollection,
+    outbox_collection: OutboxCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
@@ -243,8 +249,8 @@ async def admit(
     """Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
 
     `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
-    the registration and every other pending one of its address this season are erased, and only the administrators
-    are mailed, where its answers end a consent given before.
+    the registration and every other pending one of its address this season are erased. The pupil is mailed the
+    admission, and the administrators where its answers end a consent given before.
     """
 
     async def admit_the_pupil(session: AsyncClientSession) -> None:
@@ -365,15 +371,26 @@ async def admit(
             db_filter=build_admission_erasure_filter(registrierung_id=registrierung_id, saison_id=saison_id, address=address),
             session=session,
         )
+        team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
             collection=registrierungen_collection,
             action="registrierung.admitted",
             by=ACT_BY_KONTAKT,
-            team=await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            team=team,
             record_id=registrierung_id,
             # The address's other pending rows the admission erased, another team's among them, which leave no act of
             # their own: every row deleted but the admitted one.
             count=erased.deleted_count - 1,
+            session=session,
+        )
+        await owe_the_kader_notice(
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            spieler_id=spieler_id,
+            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id),
+            # A registration is admitted once: this transaction erases the row it read.
+            key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/admitted",
+            now=germany_now,
             session=session,
         )
 

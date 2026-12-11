@@ -1,5 +1,6 @@
 import "server-only";
 
+import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
@@ -8,11 +9,16 @@ import { SERVER_COPY } from "../serverCopy";
 import type { Copy } from "../copy";
 import type {
   FLAufstellungReminderData,
+  FLAustrittDepartedData,
   FLAustrittNoticeData,
+  FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
+  FLSpielErgebnisVoidedData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
+  FLSpielMailEntry,
+  FLSpielMailErgebnis,
   FLSpielMovedData,
   FLSpielNoticeData,
   FLSpielReinstatedData,
@@ -74,16 +80,20 @@ function ansetzungBlock(
   };
 }
 
-/** One cost to a row, so a reader sees which is still open. */
-const kostenbeitragFacts = ({
+/** One cost to a row, so a reader sees which is still open, then the account to pay both to where the host names one. */
+function kostenbeitragFacts({
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,
   kostenbeitrag_due_on: dueOn,
-}: FLSpielRequestData): Fact[] => [
-  { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
-  { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
-  { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
-];
+}: FLSpielRequestData): Fact[] {
+  const iban = frontend_config.KOSTENBEITRAG_IBAN;
+  return [
+    { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
+    { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
+    { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
+    ...(iban === undefined ? [] : [{ label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) }]),
+  ];
+}
 
 /** A notice whose lead opens on a pairing or a club's name, which the shell keeps capitalised under the greeting. */
 const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });
@@ -105,7 +115,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
     ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
-      ? [WORDS.reminderSubject(day), [ask]]
+      ? [WORDS.reminderSubject(day), [WORDS.noAnswerYet, ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
 
   return {
@@ -279,19 +289,81 @@ export function buildAufstellungReminderEmail(
   };
 }
 
+/** A result's row value, its shoot-out's goals added as a match's row shows it, or in words where the match held none. */
+const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
+  ergebnis === null ? COPY.spielplan.noErgebnis : COPY.spielplan.score(ergebnis.tore, ergebnis.elfmeterschiessen);
+
+/** The match's moment, the rows naming a match a result mail is about, whose subject names its number. */
+const resultFacts = ({ date, time, ...spiel }: FLSpielMailEntry): Fact[] =>
+  date !== null && time !== null ? whenFacts({ ...spiel, date, time }) : [{ label: FACT.date, value: WORDS.when(dayOf(date), timeOf(time)) }];
+
+/**
+ * The word to both clubs of a played match that the league declared it lost for one side: the club it counts for, and
+ * the result before and after.
+ */
+export function buildSpielAwardedEmail(
+  { spiel_nr: spielNr, spiel, lost_by: lostBy, before, after }: FLSpielAwardedData,
+  { origin }: MailOrigin,
+): Mail {
+  const winner = lostBy === "team1" ? spiel.team2 : spiel.team1;
+
+  return noticeEmail(WORDS.awardedSubject(spielNr, winner), origin, [WORDS.awarded(paarung(spiel), winner)], {
+    title: paarung(spiel),
+    facts: [
+      ...resultFacts(spiel),
+      { label: COPY.shared.facts.before, value: ergebnisOf(before) },
+      { label: COPY.shared.facts.after, value: ergebnisOf(after) },
+    ],
+  });
+}
+
+/** The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it. */
+export function buildSpielErgebnisVoidedEmail(
+  { spiel_nr: spielNr, spiel, voided, caused_by_spiel_nr: causedBy }: FLSpielErgebnisVoidedData,
+  { origin }: MailOrigin,
+): Mail {
+  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {
+    title: paarung(spiel),
+    facts: [...resultFacts(spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
+  });
+}
+
 /**
  * The word to an opponent that a club left the season, listing the fixtures left open between them, an undated one by
- * what is still to settle. No button, as every notice, and no later mail promised: nothing mails a walkover.
+ * what is still to settle, and that they will probably not be played.
  */
 export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FLAustrittNoticeData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.austrittNotice;
 
-  return noticeEmail(words.subject(team), origin, [words.lead(team, saison)], {
-    title: COPY.page.spiele,
-    facts: spiele.map((spiel) => ({
-      label: words.when(dayOf(spiel.date), timeOf(spiel.time)),
-      value: paarung(spiel),
-    })),
-    labelsWrap: true,
-  });
+  return {
+    ...noticeEmail(words.subject(team), origin, [words.lead(team, saison)], {
+      title: COPY.page.spiele,
+      facts: spiele.map((spiel) => ({
+        label: WORDS.when(dayOf(spiel.date), timeOf(spiel.time)),
+        value: paarung(spiel),
+      })),
+      labelsWrap: true,
+    }),
+    afterBlock: [[words.probablyNotPlayed]],
+  };
+}
+
+/**
+ * The word to the departed club's own seats and pupils, in the opponents' subject and lead: an exit names its route and
+ * its day, and a replacement before the season's start neither.
+ */
+export function buildAustrittDepartedEmail({ team, saison_id: saison, austritt }: FLAustrittDepartedData, { origin }: MailOrigin): Mail {
+  const words = SERVER_COPY.mail.austrittNotice;
+
+  return noticeEmail(
+    words.subject(team),
+    origin,
+    [words.lead(team, saison)],
+    austritt === null
+      ? undefined
+      : {
+          title: COPY.shared.austritt[austritt.type].label,
+          facts: [{ label: COPY.shared.facts.effectiveFrom, value: formatDateLong(dayOf(austritt.date)) }],
+        },
+  );
 }

@@ -6,7 +6,7 @@ import { SERVER_COPY } from "../serverCopy";
 import type { Copy } from "../copy";
 import type { FLGrantData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
-import type { MailRecipient } from "./mailKinds";
+import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.grant;
 
@@ -17,6 +17,25 @@ function subjectOf({ change, stage }: FLGrantData): Copy {
   if (stage === "started" || change === "granted") return WORDS.subject[change];
 
   return WORDS.subject.completed[change];
+}
+
+/** The lead to the person the notice is about, who reads of their own access or address. */
+function concernedLeadOf({ change, stage, new_address }: FLGrantData): Copy {
+  const own = WORDS.lead.concerned;
+  const next = new_address ?? WORDS.unnamedNewAddress;
+
+  switch (change) {
+    case "revoked":
+      return own.revoked;
+    case "granted":
+      return stage === "withdrawn" ? own.withdrawn.granted : own.granted;
+    case "handover":
+      if (stage === "completed") return own.completed.handover;
+      return stage === "withdrawn" ? own.withdrawn.handover : own.handover;
+    case "address":
+      if (stage === "completed") return own.completed.address(next);
+      return stage === "withdrawn" ? own.withdrawn.address : own.address(next);
+  }
 }
 
 function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
@@ -42,19 +61,20 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 }
 
 /**
- * An addition's start is the named address's first contact, and the owner may have mistyped it, so that copy alone
- * carries the Art. 21 line and, in place of the holders' warning, the instruction.
+ * The named address's copy of an addition's start, perhaps mistyped, carries the Art. 21 line and the instruction in place
+ * of the warning, and the owner's own copy no warning, since the „Leitung“ it points to is the owner.
  */
-export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient): Mail {
-  const { effective_from: effectiveFrom } = data;
+export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
+  const { effective_from: effectiveFrom, concerned, owner } = data;
   const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
-  const firstContact = data.change === "granted" && data.stage === "started" && to === data.address;
+  const firstContact = data.change === "granted" && data.stage === "started" && concerned;
+  const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[WORDS.warn]];
 
   return {
     audience: firstContact ? "firstContact" : "notice",
     subjectLine: subjectOf(data),
     origin,
-    paragraphs: [[leadOf(data)], ...takesEffect, [firstContact ? WORDS.instruction : WORDS.warn]],
+    paragraphs: [[concerned ? concernedLeadOf(data) : leadOf(data)], ...takesEffect, ...closing],
     ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
 }

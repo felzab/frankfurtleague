@@ -16,8 +16,16 @@ const PICKED = "64b00000000000000000000a";
 const STORED: FLSpielJoinedAdmin = {
   id: SPIEL_ID,
   spieltag_id: "64b000000000000000000002",
-  team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", logo_id: null, tore: 2 },
-  team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", logo_id: null, tore: 2 },
+  team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", gruppe: "A", logo_id: null, exited: null, tore: 2 },
+  team2: {
+    team_id: "64b000000000000000000004",
+    name: "Ernst-Reuter-Schule",
+    shorthand: "ER",
+    gruppe: "A",
+    logo_id: null,
+    exited: null,
+    tore: 2,
+  },
   team1_quelle: { type: "spiel", spiel_nr: 25, ausgang: "sieger" },
   team2_quelle: { type: "spiel", spiel_nr: 26, ausgang: "sieger" },
   date: "2027-03-14",
@@ -30,7 +38,6 @@ const STORED: FLSpielJoinedAdmin = {
   sonderereignis: null,
   saison_phase: "halbfinale",
   saison_id: "2027",
-  note: "Flutlicht",
   ansetzung_confirmed: null,
   for_third_place: false,
   version: 3,
@@ -48,7 +55,6 @@ const SENT_AS_STORED = {
   team2_quelle: { type: "spiel", spiel_nr: 26, ausgang: "sieger" },
   elfmeterschiessen: { team1: 4, team2: 3 },
   sonderereignis: null,
-  note: "Flutlicht",
   version: 3,
   // The later results the save deletes: none here.
   voided_ergebnisse: [],
@@ -133,6 +139,7 @@ const saving = (changes: Parameters<typeof saveSpiel>[0] extends infer Sent ? (S
   id: SPIEL_ID,
   version: STORED.version,
   adoptsBericht: null,
+  showsBericht: null,
   changes,
 });
 
@@ -154,6 +161,17 @@ describe("the match editor's save", () => {
     expect(answer).toEqual({ ok: true, value: 4 });
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}?adopts_bericht=0`]);
     expect(state.sent).toEqual([SENT_AS_STORED]);
+  });
+
+  // The harm: a result saved unlike the report the editor showed leaves the report's task open on the Übersicht for good.
+  it("sends the version of the report the editor showed beside an adoption, so the write can set that report aside", async () => {
+    await saveSpiel({ ...saving({ time: "18:00:00" }), showsBericht: 3 });
+    await saveSpiel({ ...saving({}), adoptsBericht: 0, showsBericht: 0 });
+
+    expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([
+      `/spiele/${SPIEL_ID}?shows_bericht=3`,
+      `/spiele/${SPIEL_ID}?adopts_bericht=0&shows_bericht=0`,
+    ]);
   });
 
   // The harm: a played match whose referee was erased loses its booking and the fee it recorded on any save of it.
@@ -184,13 +202,14 @@ describe("the match editor's save", () => {
   });
 
   it("sends no goals and no shoot-out with an event that leaves the match without a typed result", async () => {
-    for (const sonderereignis of ["nichtantreten_team2", "ausgefallen"]) {
+    for (const sonderereignis of ["nichtantreten_team2", "spielverlust_team1", "ausgefallen"]) {
       await saveSpiel(saving({ sonderereignis }));
     }
 
     expect(state.sent).toMatchObject([
-      // A no-show's goals are the award the write composes.
+      // A forfeit's goals are the award the write composes.
       { sonderereignis: "nichtantreten_team2", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
+      { sonderereignis: "spielverlust_team1", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
       { sonderereignis: "ausgefallen", team1: { tore: null }, team2: { tore: null }, elfmeterschiessen: null },
     ]);
   });
@@ -198,8 +217,16 @@ describe("the match editor's save", () => {
   it("never turns a no-show's awarded goals into a played result once the no-show is taken back", async () => {
     state.read = {
       ...STORED,
-      team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", logo_id: null, tore: 3 },
-      team2: { team_id: "64b000000000000000000004", name: "Ernst-Reuter-Schule", shorthand: "ER", logo_id: null, tore: 0 },
+      team1: { team_id: "64b000000000000000000003", name: "Woehlerschule", shorthand: "WO", gruppe: "A", logo_id: null, exited: null, tore: 3 },
+      team2: {
+        team_id: "64b000000000000000000004",
+        name: "Ernst-Reuter-Schule",
+        shorthand: "ER",
+        gruppe: "A",
+        logo_id: null,
+        exited: null,
+        tore: 0,
+      },
       ergebnis: "3:0",
       elfmeterschiessen: null,
       sonderereignis: "nichtantreten_team2",
@@ -236,22 +263,24 @@ describe("the match editor's save", () => {
     expect(state.sent).toEqual([]);
   });
 
-  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses; or an
-  // abandoned match, which never reached its shoot-out, held back for one.
-  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's excepted", async () => {
+  // The harm: a level group result sent without the shoot-out its season decides it by, which the write refuses, an
+  // abandoned one's included; or an abandoned match left without a result while the league decides, held back for one.
+  it("asks for both figures of a level group match's shoot-out where its season plays one, an abandoned match's too", async () => {
     state.read = { ...STORED, saison_phase: "gruppenphase", elfmeterschiessen: null } satisfies FLSpielJoinedAdmin;
     state.elfmeterschiessenInGruppenphase = true;
 
     const required = COPY.shared.field.required;
-    expect(await saveSpiel(saving({ time: "18:00:00" }))).toStrictEqual({
-      ok: false,
-      fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
-      kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
-    });
+    for (const changes of [{ time: "18:00:00" }, { sonderereignis: "abgebrochen" }] as const) {
+      expect(await saveSpiel(saving(changes))).toStrictEqual({
+        ok: false,
+        fieldErrors: { "changes.elfmeterschiessen1": required, "changes.elfmeterschiessen2": required },
+        kinds: { "changes.elfmeterschiessen1": "required", "changes.elfmeterschiessen2": "required" },
+      });
+    }
     expect(state.sent).toEqual([]);
 
-    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen" }))).toEqual({ ok: true, value: 4 });
-    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null }]);
+    expect(await saveSpiel(saving({ sonderereignis: "abgebrochen", hasErgebnis: false }))).toEqual({ ok: true, value: 4 });
+    expect(state.sent).toMatchObject([{ sonderereignis: "abgebrochen", elfmeterschiessen: null, team1: { tore: null } }]);
 
     await saveSpiel(saving({ elfmeterschiessen1: "4", elfmeterschiessen2: "3" }));
     expect(state.sent[1]).toMatchObject({ elfmeterschiessen: { team1: 4, team2: 3 } });
@@ -296,8 +325,8 @@ describe("the match editor's question before it deletes a later result", () => {
     ...STORED,
     id,
     spiel_nr,
-    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", logo_id: null, tore: 1 },
-    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", logo_id: null, tore: 1 },
+    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", gruppe: "A", logo_id: null, exited: null, tore: 1 },
+    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", gruppe: "A", logo_id: null, exited: null, tore: 1 },
   });
 
   // Each match the save would delete a result of, by its two clubs, with that result as its row shows it.

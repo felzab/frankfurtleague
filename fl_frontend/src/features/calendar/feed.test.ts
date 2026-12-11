@@ -26,7 +26,6 @@ const SPIEL: FLTeamPageSpiel = {
   ergebnis: null,
   for_third_place: false,
   id: "64b000000000000000000001",
-  note: null,
   saison_id: "2027",
   saison_phase: "gruppenphase",
   schiedsrichter: null,
@@ -35,9 +34,9 @@ const SPIEL: FLTeamPageSpiel = {
   spielort: null,
   spieltag_id: "64b000000000000000000002",
   spieltag_position: 1,
-  team1: { team_id: TEAM.id, name: "Ahorn", shorthand: "AHO", logo_id: null, tore: null },
+  team1: { team_id: TEAM.id, name: "Ahorn", shorthand: "AHO", gruppe: "A", logo_id: null, exited: null, tore: null },
   team1_quelle: null,
-  team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", logo_id: null, tore: null },
+  team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", gruppe: "A", logo_id: null, exited: null, tore: null },
   team2_quelle: null,
   time: "18:00",
   version: 4,
@@ -67,5 +66,10 @@ describe("a club's calendar feed", () => {
     expect(linesOf(SPIEL, "DTSTART")).toStrictEqual(["DTSTART:20270313T170000Z"]);
     expect(linesOf(SPIEL, "STATUS")).toStrictEqual([]);
     expect(linesOf({ ...SPIEL, sonderereignis: "ausgefallen" }, "STATUS")).toStrictEqual(["STATUS:CANCELLED"]);
+  });
+
+  // The harm: a subscriber's calendar shows a match the league later declared lost as called off, though it was played.
+  it("keeps a match the league declared lost as it was played", () => {
+    expect(linesOf({ ...SPIEL, sonderereignis: "spielverlust_team2" }, "STATUS")).toStrictEqual([]);
   });
 });

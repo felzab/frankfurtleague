@@ -2,6 +2,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { textOf } from "@/core/copy";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { FLSonderereignis } from "@/core/generated/client/types";
@@ -12,7 +13,7 @@ import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse } from "@/core/generated/client/types";
+import type { FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorBericht } from "@/core/generated/client/types";
 import type { ReactElement } from "react";
 import type { SpielEditor } from "./SpielEditor";
 
@@ -25,8 +26,8 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spiel: {
     id: SPIEL_ID,
     spieltag_id: "64b000000000000000000002",
-    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", logo_id: null, tore: null },
-    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", logo_id: null, tore: null },
+    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", gruppe: "A", logo_id: null, exited: null, tore: null },
+    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", gruppe: "A", logo_id: null, exited: null, tore: null },
     team1_quelle: null,
     team2_quelle: null,
     date: "2026-11-14",
@@ -39,16 +40,18 @@ const VIEW: FLSpieleAdminSingleResponse = {
     sonderereignis: null,
     saison_phase: "gruppenphase",
     saison_id: "2027",
-    note: null,
     ansetzung_confirmed: null,
     for_third_place: false,
     version: 3,
   },
   aufstellungen: { team1: { count: 14, starters: 11 }, team2: null },
   aufstellung_marks: {
-    team1: { stored: true, phase: "overdue", due_at: "2026-11-11T15:00:00Z" },
-    team2: { stored: false, phase: "overdue", due_at: "2026-11-11T15:00:00Z" },
+    team1: { stored: true, phase: "overdue", due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
+    team2: { stored: false, phase: "overdue", due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
   },
+  spieltag_start: "2026-11-13",
+  spieltag_end: "2026-11-15",
+  request_on: null,
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
@@ -105,7 +108,7 @@ describe("the match editor's links to the line-ups", () => {
   // The harm: a line-up still missing past the club's lock drawn with the club's grey „Gesperrt“, so the league reads
   // as locked to it a line-up its own page still enters.
   it("draws a line-up missing past the club's lock as overdue", async () => {
-    const team2 = { stored: false, phase: "locked" as const, due_at: "2026-11-11T15:00:00Z" };
+    const team2 = { stored: false, phase: "locked" as const, due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" };
     const editor = await editorOver({ ...VIEW, aufstellung_marks: { ...VIEW.aufstellung_marks, team2 } });
 
     expect(editor.props.aufstellungen.map(({ chip }) => chip)).toStrictEqual([undefined, { tone: "danger", label: COPY.aufstellung.overdue }]);
@@ -123,6 +126,143 @@ describe("the match editor's links to the line-ups", () => {
   });
 });
 
+describe("the match editor's report", () => {
+  const LINA = "64b000000000000000000021";
+  const MIA = "64b000000000000000000022";
+  const named = [
+    { spieler_id: LINA, first_name: "Lina", last_name: "Lang" },
+    { spieler_id: MIA, first_name: "Mia", last_name: "Mit" },
+  ];
+  type Moved = FLSpielEditorBericht["sides_changed"];
+  const bericht = (state: FLSpielEditorBericht["state"], moved: Moved): FLSpielEditorBericht => ({
+    state,
+    sides_changed: moved,
+    version: 2,
+    ergebnis_vorschlag: { team1_tore: 1, team2_tore: 0, elfmeterschiessen: null, sonderereignis: null },
+    scorers: [{ side: "team1", spieler_id: LINA, minute: "23", eigentor: false }],
+    cards: [
+      { side: "team2", spieler_id: MIA, minute: "61", colour: "rot" },
+      { side: "team1", spieler_id: LINA, minute: "10", colour: "gelb" },
+    ],
+    remarks: "Rot nach Tätlichkeit.",
+    named,
+  });
+  const reportOver = async (state: FLSpielEditorBericht["state"], moved: Moved = state === "sides_changed" ? ["team2"] : []) =>
+    (await editorOver({ ...VIEW, spielbericht: bericht(state, moved) })).props;
+
+  // The harm: an administrator answering a school about a red card finds neither the card, nor whom it was shown to,
+  // nor what the referee wrote.
+  it("draws the goals and the cards by minute, each by its pupil and club, and the remarks", async () => {
+    const { spielbericht } = await reportOver("proposed");
+
+    const words = SERVER_COPY.saison.spiel;
+    expect(spielbericht.rows.map(({ name, plaque, cells }) => [textOf(name), plaque, cells.event, cells.minute])).toStrictEqual([
+      ["Lina Lang", { record: "AHO" }, words.card.gelb, { record: "10" }],
+      ["Lina Lang", { record: "AHO" }, COPY.spielplan.goal, { record: "23" }],
+      ["Mia Mit", { record: "EIC" }, words.card.rot, { record: "61" }],
+    ]);
+    expect(spielbericht.remarks).toStrictEqual({ record: "Rot nach Tätlichkeit." });
+  });
+
+  // The harm: a report the knockout has since put other clubs beside lists the old club's pupils under the new sides'
+  // plaques, as if they had played for them.
+  it("draws none of the entries of a report naming other clubs, only that it does", async () => {
+    const { spielbericht, adoption } = await reportOver("sides_changed");
+
+    expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged, adoption]).toStrictEqual([
+      [],
+      null,
+      SERVER_COPY.overview.spielbericht.sides_changed,
+      null,
+    ]);
+  });
+
+  // The harm: once the league declares such a match lost, or calls it off, its state names that decision, and the old
+  // club's pupils come back under the new sides' plaques.
+  it.each(["awarded", "cancelled"] as const)("draws none of the entries of a report naming other clubs whose state reads %s", async (state) => {
+    const { spielbericht } = await reportOver(state, ["team2"]);
+
+    expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged]).toStrictEqual([
+      [],
+      null,
+      SERVER_COPY.overview.spielbericht.sides_changed,
+    ]);
+  });
+
+  // The harm: a report the administrator set aside offered for „Übernehmen“, which a colleague presses and saves, so the
+  // referee's score replaces the one decided; or one differing offered no way to close it but changing the result.
+  it("offers „Übernehmen“ on an open report, „Verwerfen“ on a differing one alone, and neither once set aside", async () => {
+    // One read at a time: the backend's stand-in serves the view set last.
+    const offered = [];
+    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
+      offered.push((await reportOver(state)).adoption?.differing ?? null);
+    }
+
+    expect(offered).toStrictEqual([false, true, null, null]);
+  });
+
+  // The harm: a result saved unlike the report stands over the report's goals as if they agreed, nothing saying the save
+  // set the report aside.
+  it("says what a report set aside proposed, and of no other report", async () => {
+    const lines = [];
+    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
+      lines.push((await reportOver(state)).spielbericht.setAside);
+    }
+
+    const proposed = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null));
+    expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
+  });
+
+  describe("proposing a level abandoned group match", () => {
+    const abandoned: FLSpielEditorBericht["ergebnis_vorschlag"] = {
+      team1_tore: 1,
+      team2_tore: 1,
+      elfmeterschiessen: null,
+      sonderereignis: "abgebrochen",
+    };
+    const abandonedOver = async (
+      state: FLSpielEditorBericht["state"],
+      ergebnis_vorschlag = abandoned,
+      elfmeterschiessen_in_gruppenphase = true,
+    ) => (await editorOver({ ...VIEW, elfmeterschiessen_in_gruppenphase, spielbericht: { ...bericht(state, []), ergebnis_vorschlag } })).props;
+
+    // The harm: the committee's match offered for „Übernehmen“, whose save is refused until the administrator types a
+    // shoot-out that never took place; nothing saying the referee reported it abandoned, so the goals' 1:1 is typed as
+    // its result; or, once a result stands, no press closing the report.
+    it("says the abandonment in a season of shoot-outs, adopting it nowhere, and „Verwerfen“ once a result stands", async () => {
+      const [proposed, differing, setAside] = [
+        await abandonedOver("proposed"),
+        await abandonedOver("differing"),
+        await abandonedOver("set_aside"),
+      ];
+
+      const line = ADMIN_COPY.spiel.fromSpielbericht(
+        COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]),
+      );
+      const offered = ({ adoption }: typeof proposed) => [adoption?.text, adoption?.differing, adoption?.adoptable];
+      expect([offered(proposed), offered(differing), setAside.spielbericht.setAside]).toStrictEqual([
+        [line, false, false],
+        [line, true, false],
+        COPY.shared.line([line, COPY.shared.toast.done.discard]),
+      ]);
+    });
+
+    // The harm: a proposal the save takes withheld, so its cards never reach the public page.
+    it.each([
+      { reads: "in a season of draws", vorschlag: abandoned, elfmeterschiessen: false },
+      { reads: "with its shoot-out", vorschlag: { ...abandoned, elfmeterschiessen: { team1: 4, team2: 3 } }, elfmeterschiessen: true },
+    ])("offers „Übernehmen“ on one $reads", async ({ vorschlag, elfmeterschiessen }) => {
+      expect((await abandonedOver("proposed", vorschlag, elfmeterschiessen)).adoption?.adoptable).toBe(true);
+    });
+  });
+
+  // The harm: a save that sends no report's version sets nothing aside, so a result unlike the report leaves its task
+  // open on the Übersicht for good.
+  it("hands the save the version of the report it shows, and none where none stands", async () => {
+    expect([(await reportOver("set_aside")).showsBericht, (await editorOver(VIEW)).props.showsBericht]).toStrictEqual([2, null]);
+  });
+});
+
 describe("the match editor before its season's start", () => {
   // The harm: an event the write refuses before the start offered as a choice, so the save fails only once it is made.
   it("closes the events that record the match and leaves a call-off and a strike-out open", async () => {
@@ -133,6 +273,8 @@ describe("the match editor before its season's start", () => {
       "nichtantreten_team1",
       "nichtantreten_team2",
       "abgebrochen",
+      "spielverlust_team1",
+      "spielverlust_team2",
     ]);
   });
 });
@@ -162,7 +304,7 @@ describe("the match editor's answers", () => {
     vorschlag: null,
     reason: null,
   };
-  const notAsked = { chip: { tone: "warn", label: COPY.template.open }, line: ADMIN_COPY.spiel.notAsked };
+  const notAsked = { chip: { tone: "warn", label: COPY.template.open }, line: SERVER_COPY.overview.notAsked };
   const lapsed = { tone: "neutral", label: COPY.shared.state.expired };
   const missing = SERVER_COPY.overview.missing(COPY.spielplan.answer);
   const agreed = { tone: "success", label: COPY.shared.state.agreed };
@@ -286,9 +428,7 @@ describe("the match editor's answers", () => {
     row("declined", {
       id: "64b000000000000000000011",
       answer: { ...agreement, kind: "declined", vorschlag },
-      vorschlag_open: {
-        vorschlag,
-      },
+      vorschlag_open: vorschlag,
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
   ];

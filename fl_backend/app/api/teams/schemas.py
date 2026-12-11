@@ -40,6 +40,7 @@ from app.shared.schemas.literals import (
     FLKontaktSeat,
     FLSaisonStatus,
     FLSchulform,
+    FLTiebreakOrder,
     FLTrikotFarbe,
 )
 from app.shared.schemas.responses import BasePayload, BaseReadModel
@@ -237,6 +238,41 @@ class FLTeamStatistik(BaseReadModel):
     count_cancelled_spiele: int = Field(default=0, ge=0)
 
 
+# The least any result is worth; a win is worth more.
+POINTS_MIN: Final = 0
+
+# No default on any stored worth, which would make the number a constant chosen here, as a hardcoded 3/1/0 would.
+Points = Annotated[int, Field(ge=POINTS_MIN)]
+WinPoints = Annotated[int, Field(gt=POINTS_MIN)]
+
+
+class FLSaisonPointsUnentschieden(BaseModel):
+    """A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth."""
+
+    kind: Literal["unentschieden"]
+    win_points: WinPoints
+    draw_points: Points
+    loss_points: Points
+
+
+class FLSaisonPointsElfmeterschiessen(BaseModel):
+    """A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.
+
+    No draw stands in such a season, so it holds no draw's worth.
+    """
+
+    kind: Literal["elfmeterschiessen"]
+    win_points: WinPoints
+    elfmeterschiessen_win_points: Points
+    elfmeterschiessen_loss_points: Points
+    loss_points: Points
+
+
+# A season's scoring, by how its level group match ends: a knockout's goes to a shoot-out in every season. Here rather
+# than beside the season's other rules, since the Tabelle serves it and the season's schemas import this module.
+type FLSaisonPoints = Annotated[FLSaisonPointsUnentschieden | FLSaisonPointsElfmeterschiessen, Field(discriminator="kind")]
+
+
 # Private, so the payloads, the stored record and the read model state these fields once, and the
 # base itself publishes no OpenAPI component.
 class _TeamWritable(BaseModel):
@@ -305,11 +341,12 @@ type FLTabelle = Mapping[FLGruppenNames, list[FLTabelleRow]]
 
 
 class FLTabelleResponse(BaseReadModel):
-    """One season's Tabelle: each group's standing over the group phase, and how many of each group advance."""
+    """One season's Tabelle: each group's standing over the group phase, how many of each group advance, and how it is scored."""
 
     gruppen: FLTabelle
     qualifiers_per_gruppe: int = Field(gt=0)
-    elfmeterschiessen_in_gruppenphase: bool
+    points: FLSaisonPoints
+    tiebreak_order: FLTiebreakOrder
 
 
 class FLSaisonTeamEntry(BaseReadModel):
@@ -427,12 +464,25 @@ class FLPostTeamEntryPayload(BasePayload):
     trikot_farbe: FLTrikotFarbe | None
 
 
-class FLReplaceSaisonTeamPayload(BasePayload):
-    """Which club takes this season's row over. The path names the club going out."""
+class FLReplacementBewerbung(BasePayload):
+    """A complete application of the season whose school takes the place, accepted by the replacement."""
 
-    # The only field: the row keeps the group it stands in, and its copy of the identity is reseeded
-    # from the incoming club, so a client-supplied name could only disagree with it.
-    incoming_team_id: CustomObjectId
+    id: CustomObjectId
+    # The application's, as the editor read it.
+    version: CustomVersion
+    # A new school's code, null for a club picked or bearing the school's name, which keeps its own.
+    shorthand: CustomShorthand | None = None
+    # Assigned, never read off the wish: two schools may wish for one colour.
+    trikot_farbe: FLTrikotFarbe | None
+
+
+class FLReplaceSaisonTeamPayload(BasePayload):
+    """Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out."""
+
+    # No name: the row keeps the group it stands in, and its copy of the identity is reseeded from the incoming club, so a
+    # client-supplied name could only disagree with it.
+    incoming_team_id: CustomObjectId | None = None
+    bewerbung: FLReplacementBewerbung | None = None
 
 
 class FLKontaktSeatPayload(_KontaktpersonWritablePayload):

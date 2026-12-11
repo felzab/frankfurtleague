@@ -1,3 +1,4 @@
+import { Callout } from "./Callout";
 import { Card } from "./Card";
 import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
@@ -5,7 +6,7 @@ import { actLabel } from "./dialogAct";
 import { ActScope } from "./DialogOverlay";
 import { EmptyBox } from "./EmptyState";
 import { Filters } from "./Filters";
-import { Link } from "./Link";
+import { Link, Run } from "./Link";
 import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
 import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
@@ -17,10 +18,12 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { CalloutProps } from "./Callout";
 import type { CardActRowProps } from "./Card";
 import type { DialogAct } from "./dialogAct";
 import type { EmptyStateProps } from "./EmptyState";
 import type { Filter } from "./Filters";
+import type { ProseText } from "./Link";
 import type { ListMore, ListSearch } from "./ListTable";
 import type { RailPageHead } from "./RailFrame";
 import type { SeatRow } from "./SeatRows";
@@ -66,7 +69,12 @@ type CardsContent = {
    * Who holds the seats of the record the work belongs to, such as a team's on its own Übersicht: the last card, which
    * only shows them, so a seat carries no act.
    */
-  seats?: { title: Copy; rows: ReadonlyArray<Omit<SeatRow, "acts">> };
+  seats?: {
+    title: Copy;
+    rows: ReadonlyArray<Omit<SeatRow, "acts">>;
+    /** One plain line under the seats, its short head before its sentence, such as where the seats' people turn on a match's day. */
+    foot?: { title: Copy; text: ProseText };
+  };
 };
 
 /** Matches the filters left, each with the words the search narrows them by. */
@@ -219,6 +227,16 @@ async function LinkOnceRead({ link }: { link: ListLink }) {
   );
 }
 
+/** A count the list as read is held to, such as a squad against its cap, muted at the height of the search field beside it. */
+async function CountOnceRead({ count }: { count: Copy | Promise<Copy> }) {
+  return <p className="flex h-8 items-center font-numeric text-sm text-fg-muted pointer-coarse:h-10">{await count}</p>;
+}
+
+async function CalloutOnceRead({ callout }: { callout: CalloutProps | Promise<CalloutProps | null> }) {
+  const read = await callout;
+  return read !== null && <Callout {...read} />;
+}
+
 async function ListBody({ list }: { list: ListContent }) {
   switch (list.kind) {
     case "table": {
@@ -260,6 +278,11 @@ async function ListBody({ list }: { list: ListContent }) {
                   rows={seats.rows}
                   bare
                 />
+                {seats.foot !== undefined && (
+                  <p className="border-t border-border px-4 py-3 text-sm text-fg-muted">
+                    {seats.foot.title} <Run text={seats.foot.text} />
+                  </p>
+                )}
               </Card>
             )}
           </Cards>
@@ -294,9 +317,13 @@ export function ListPage({
   create,
   side,
   link,
+  count,
+  callout,
   list,
 }: {
   head: RailPageHead;
+  /** A box under the title saying where to turn, the same on every page carrying it, stated or read with the list, a read `null` drawing none. */
+  callout?: CalloutProps | Promise<CalloutProps | null>;
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;
   /** A record created where its list shows, read with the list where what it makes, or whether it stands, is the list's to say. */
@@ -307,10 +334,13 @@ export function ListPage({
    */
   side?: ListCreate | Promise<ListCreate>;
   link?: ListLink;
+  /** A count the list is held to, stated or read with the list, at the toolbar row's start. */
+  count?: Copy | Promise<Copy>;
   list: ListContent;
 }) {
   const search = "search" in list ? list.search : undefined;
-  const hasToolbar = search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
+  const hasToolbar =
+    count !== undefined || search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
 
   return (
     <RailPage {...head}>
@@ -318,10 +348,12 @@ export function ListPage({
       <ListQueryScope initial={search?.address?.value}>
         {/* A row's act that removes its row leaves the focus on the list's first control, the toolbar's where it has one. */}
         <ActScope>
+          {callout !== undefined && <CalloutOnceRead callout={callout} />}
           {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
             end; on a phone the search keeps the width and the buttons share the next line. */}
           {hasToolbar && (
             <div className={toolbarRow()}>
+              {count !== undefined && <CountOnceRead count={count} />}
               {search !== undefined && <ListSearchField {...search} />}
               {filters !== undefined && <FiltersOnceRead filters={filters} />}
               {(side !== undefined || create !== undefined) && (

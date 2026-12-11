@@ -716,6 +716,50 @@ class TestASideReFieldedWithADepartedTeamIsToldAtOnce:
         assert (second.requests, second.einteilungen) == ([], [])
 
 
+ACHTELFINALE = ObjectId("6890a1b2c3d4e5f6077500d7")
+ACHTELFINALE_SPIELTAG = ObjectId("6890a1b2c3d4e5f6077500a4")
+
+
+class TestASideEmptiedIsToldAtOnce:
+    """A correction upstream empties a knockout side, and no request can ask about a pairing missing a club."""
+
+    async def test_the_club_taken_off_and_the_parties_still_on_it_are_told(self, mongo_replica_set_url: str):
+        """The club whose place the correction empties would prepare for a match it no longer plays."""
+
+        played = documents.spiel_document(
+            spiel_id=ACHTELFINALE,
+            saison_id=SAISON_ID,
+            spiel_nr=1,
+            spieltag_id=ACHTELFINALE_SPIELTAG,
+            saison_phase="achtelfinale",
+            team1=side(BETA, 3),
+            team2=side(GAMMA, 1),
+            ergebnis="3:1",
+            date=YESTERDAY,
+            time="18:00:00",
+        )
+        winner = {"type": "spiel", "spiel_nr": 1, "ausgang": "sieger"}
+        quarter = a_spiel(SPIEL, 5, NEXT_WEEK, saison_phase="viertelfinale", team1=side(BETA), team2=side(ALPHA), team1_quelle=winner)
+        async with on_a_league(
+            mongo_replica_set_url, spiele=[played, quarter], junctions=[junction(ALPHA), junction(BETA), UNSEATED_GAMMA]
+        ) as (database, client):
+            await database[Collection.SPIELTAGE].insert_one(
+                documents.spieltag_document(
+                    ACHTELFINALE_SPIELTAG, SAISON_ID, 1, saison_phase="achtelfinale", start="2126-03-01", end="2126-06-30"
+                )
+            )
+            await sweep(database, client)
+            # The result withdrawn, so the quarter-final's side it fed names nobody.
+            asked = await move(database, client, ACHTELFINALE, team1=side(BETA), team2=side(GAMMA))
+
+            closed, stored = await sweep(database, client), await rows(database, spiel_id=SPIEL)
+
+        assert asked.advanced_to == [5]
+        assert Counter(row["closed"]["reason"] for row in stored) == {"ansetzung_changed": 3}
+        assert stays_of(closed) == {**seats_of(BETA, False), **seats_of(ALPHA, True), SCHIEDSRICHTER_EMAIL: True}
+        assert (closed.requests, closed.einteilungen) == ([], [])
+
+
 class TestARowClosesOnceItsDayHasPassed:
     """A fixture nobody entered a result for keeps no row open past its day."""
 

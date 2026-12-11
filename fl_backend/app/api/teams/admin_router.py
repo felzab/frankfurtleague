@@ -22,14 +22,17 @@ from app.api.invitations.schemas import (
 from app.api.invitations.services import (
     WITHOUT_TOKEN_HASH,
     build_live_team_filter,
+    build_replaced_mailed_filter,
     compose_invitation,
     compose_revocation_update,
     compose_sent_update,
     confirmed_recipients,
+    invitation_is_sent,
     owed_invitation_mails,
     plan_invitation_mail,
 )
 from app.api.outbox.crud import deliveries_of
+from app.api.outbox.schemas import FLAustrittDepartedWay
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
@@ -39,14 +42,17 @@ from app.api.spielbestaetigungen.crud import (
     owe_the_told_notices_in_session,
     pull_told_spiele,
 )
-from app.api.spielbestaetigungen.services import changes_keyed_by_version
+from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
 from app.api.teams.crud import (
+    close_the_accepted_bewerbung,
     enter_a_team,
-    find_taken_name_refusal,
+    find_open_bewerbung_refusal,
     find_taken_shorthand_refusal,
+    find_taken_team_name_refusal,
     find_taken_trikot_farbe_refusal,
     found_a_team,
     pull_a_team_to_enter,
+    pull_the_bewerbung_to_accept,
     pull_the_logo_id,
     refuse_a_gruppe_move,
     write_the_team,
@@ -114,6 +120,8 @@ from app.core.crud import (
 )
 from app.core.dependencies import (
     AufstellungenCollection,
+    BewerbungenCollection,
+    BewerbungenReadCollection,
     DBClient,
     GermanDay,
     GermanyNow,
@@ -124,6 +132,7 @@ from app.core.dependencies import (
     PicturesReadCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
+    SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
@@ -132,6 +141,7 @@ from app.core.dependencies import (
     SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpieleReadCollection,
+    SpielerReadCollection,
     TeamsCollection,
     TeamsReadCollection,
 )
@@ -385,12 +395,13 @@ async def post_team(
 ) -> None:
     """Create a club of the league, entered into no season.
 
-    A `shorthand` another club holds, a retired one included, is refused.
+    A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
     """
 
     async def create_the_team(session: AsyncClientSession) -> None:
         refuse_faults(
-            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session)
+            await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=None, session=session),
+            await find_taken_team_name_refusal(teams_collection=teams_collection, name=team_data.name, own_id=None, session=session),
         )
         team_id = await found_a_team(teams_collection=teams_collection, team=team_data.model_dump(mode="json"), session=session)
         await record_act(collection=teams_collection, action="team.created", record_id=team_id, label=team_data.name, session=session)
@@ -409,11 +420,30 @@ async def post_team_entry(
     teams_collection: TeamsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
+    bewerbungen_collection: BewerbungenReadCollection,
     db: DBClient,
 ) -> None:
-    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows."""
+    """Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+
+    A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+    acceptance is the way in.
+    """
 
     async def enter_the_team(session: AsyncClientSession) -> None:
+        # An id naming nothing 404s here, as the entry's own read would.
+        team_raw = await pull_one_from_db(
+            collection=teams_collection, db_filter={"_id": entry_data.team_id}, projection=["name"], session=session
+        )
+        refuse_faults(
+            await find_open_bewerbung_refusal(
+                bewerbungen_collection=bewerbungen_collection,
+                saison_id=saison_id,
+                team_id=entry_data.team_id,
+                name=str(team_raw["name"]),
+                path=("team_id",),
+                session=session,
+            )
+        )
         row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
@@ -571,6 +601,7 @@ async def patch_team_saison(
             await find_taken_shorthand_refusal(
                 teams_collection=teams_collection, shorthand=team_data.shorthand, own_id=team_id, session=session
             ),
+            await find_taken_team_name_refusal(teams_collection=teams_collection, name=team_data.name, own_id=team_id, session=session),
         )
 
         stored_team = await write_the_team(
@@ -603,6 +634,48 @@ async def patch_team_saison(
     return await transact(db, save_the_team_and_its_row)
 
 
+async def _owe_the_departed_notice(
+    *,
+    saison_spieler_collection: ReadCollection,
+    spieler_collection: ReadCollection,
+    outbox_collection: AsyncCollection,
+    saison_id: str,
+    team_id: CustomObjectId,
+    departed: Mapping[str, Any],
+    austritt: FLAustrittDepartedWay | None,
+    now: datetime,
+    # The write's own, so the club leaves and is told in one commit; read before the write clears its seats or squad.
+    session: AsyncClientSession,
+) -> None:
+    """Owe the departed club's confirmed seats and the pupils of its live squad the notice of its leaving."""
+
+    # Under the squad index's collation, without which the read walks every squad row of every kept season.
+    squad = await pull_whole_from_db(
+        collection=saison_spieler_collection,
+        db_filter={"saison_id": saison_id, "team_id": team_id, "inactive_since": None},
+        projection=["spieler_id"],
+        collation=GERMAN_COLLATION,
+        session=session,
+    )
+    pupils = (
+        await pull_whole_from_db(
+            collection=spieler_collection,
+            db_filter={"_id": {"$in": [row["spieler_id"] for row in squad]}},
+            projection=["email"],
+            session=session,
+        )
+        if squad
+        else []
+    )
+
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=departed_notices_of(saison_id=saison_id, team_id=team_id, departed=departed, austritt=austritt, pupils=pupils),
+        now=now,
+    )
+
+
 @router.put(
     f"{by_id('team_id')}/saisons/{{saison_id}}/austritt",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -617,6 +690,8 @@ async def put_austritt(
     spiele_collection: SpieleCollection,
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
+    spieler_collection: SpielerReadCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -625,8 +700,8 @@ async def put_austritt(
     """Record how a team left the season, once: an exit is never lifted and never replaced.
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
-    finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
-    on is told the booking is lifted.
+    finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
+    reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -634,7 +709,7 @@ async def put_austritt(
 
     async def record_the_austritt(session: AsyncClientSession) -> None:
         stored = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name"], session=session
+            collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name", "kontakte"], session=session
         )
         # Two presses racing conflict on the row this writes, and the retry reads the exit the first left.
         refuse(find_austritt_standing_refusal(stored=stored.get("austritt")))
@@ -674,6 +749,17 @@ async def put_austritt(
             saison_id=saison_id,
             team_id=team_id,
             austritt_day=austritt_data.date,
+            now=germany_now,
+            session=session,
+        )
+        await _owe_the_departed_notice(
+            saison_spieler_collection=saison_spieler_collection,
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=team_id,
+            departed=stored,
+            austritt=FLAustrittDepartedWay(type=austritt_data.type, date=austritt_data.date),
             now=germany_now,
             session=session,
         )
@@ -776,33 +862,38 @@ async def replace_saison_team(
     saisons_collection: SaisonsCollection,
     spiele_collection: SpieleCollection,
     saison_spieler_collection: SaisonSpielerCollection,
+    spieler_collection: SpielerReadCollection,
     aufstellungen_collection: AufstellungenCollection,
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
     outbox_collection: OutboxCollection,
+    bewerbungen_collection: BewerbungenCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
-    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
-    still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+    The row's links are cleared, and its colour and contacts too except where the payload names an application, which
+    brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
+    seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
+    for them.
     """
 
+    bewerbung = replacement_data.bewerbung
     # Before any read: this one is refused whatever the season holds.
-    refuse(find_replacement_pair_refusal(team_id=team_id, incoming_team_id=replacement_data.incoming_team_id))
+    refuse(find_replacement_pair_refusal(team_id=team_id, incoming_team_id=replacement_data.incoming_team_id, bewerbung=bewerbung))
 
     # Outside the transaction: an unknown season is a 404 about the season rather than about a
     # junction row nobody expected to find in it.
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def hand_the_row_over(session: AsyncClientSession) -> None:
-        # For the 404. The outgoing club's own document is never read: nothing below needs it.
-        await pull_one_from_db(
+        # For the 404, the name and seats the outgoing club's notice names, and the version keying it; the club's own document is never read.
+        outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            projection=["_id"],
+            projection=["_id", "name", "kontakte", VERSION_FIELD],
             session=session,
         )
 
@@ -813,13 +904,28 @@ async def replace_saison_team(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
         )
 
+        incoming_team_id, bewerbung_raw, new_team = replacement_data.incoming_team_id, None, None
+        if bewerbung is not None:
+            # Of this season alone; a new school's club is founded only once the replacement is judged.
+            bewerbung_raw, incoming_team_id, new_team = await pull_the_bewerbung_to_accept(
+                bewerbungen_collection=bewerbungen_collection,
+                teams_collection=teams_collection,
+                db_filter={"_id": bewerbung.id, "saison_id": saison_id},
+                shorthand=bewerbung.shorthand,
+                session=session,
+            )
+
         # The one read of the incoming club: an id naming nothing 404s here, and the row's name and
         # shorthand are reseeded from it.
-        incoming_raw = await pull_a_team_to_enter(teams_collection=teams_collection, team_id=replacement_data.incoming_team_id, session=session)
+        incoming_raw = (
+            new_team
+            if new_team is not None
+            else await pull_a_team_to_enter(teams_collection=teams_collection, team_id=incoming_team_id, session=session)
+        )
 
         incoming_rows = await pull_whole_from_db(
             collection=saison_teams_collection,
-            db_filter={"saison_id": saison_id, "team_id": replacement_data.incoming_team_id},
+            db_filter={"saison_id": saison_id, "team_id": incoming_team_id},
             projection=["_id"],
             session=session,
         )
@@ -832,16 +938,48 @@ async def replace_saison_team(
                 incoming_already_entered=bool(incoming_rows),
             )
         )
-        # The outgoing club's row takes the incoming name, so it is no other's; under the anchor above.
-        refuse_faults(
-            await find_taken_name_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=saison_id,
-                name=str(incoming_raw["name"]),
-                path=("incoming_team_id",),
-                own_team_id=team_id,
-                session=session,
+        # A club an open application names comes in by that application, which seats its people, as at the hand entry.
+        if bewerbung is None:
+            refuse_faults(
+                await find_open_bewerbung_refusal(
+                    bewerbungen_collection=bewerbungen_collection,
+                    saison_id=saison_id,
+                    team_id=incoming_team_id,
+                    name=str(incoming_raw["name"]),
+                    path=("incoming_team_id",),
+                    session=session,
+                )
             )
+        if bewerbung is not None:
+            # The outgoing row's own colour leaves with it, free for the arrival.
+            refuse_faults(
+                await find_taken_trikot_farbe_refusal(
+                    saison_teams_collection=saison_teams_collection,
+                    saison_id=saison_id,
+                    trikot_farbe=bewerbung.trikot_farbe,
+                    own_id=outgoing_row["_id"],
+                    session=session,
+                )
+            )
+        if new_team is not None:
+            refuse_faults(
+                await find_taken_shorthand_refusal(
+                    teams_collection=teams_collection, shorthand=str(new_team["shorthand"]), own_id=None, session=session
+                )
+            )
+            incoming_team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
+
+        # Ahead of the hand-over, which clears the seats and retires the squad this reads.
+        await _owe_the_departed_notice(
+            saison_spieler_collection=saison_spieler_collection,
+            spieler_collection=spieler_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=team_id,
+            departed=outgoing_row,
+            austritt=None,
+            now=germany_now,
+            session=session,
         )
 
         # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each
@@ -856,7 +994,7 @@ async def replace_saison_team(
         # here. No `tore`: a replacement runs only before the season's start, when the save refuses a
         # result.
         incoming_side = {
-            "team_id": replacement_data.incoming_team_id,
+            "team_id": incoming_team_id,
             "name": incoming_raw["name"],
             "shorthand": incoming_raw["shorthand"],
         }
@@ -864,7 +1002,7 @@ async def replace_saison_team(
         await _rewrite_the_outgoing_teams_sides(
             spiele=list(stored.values()),
             outgoing_team_id=team_id,
-            incoming_team_id=replacement_data.incoming_team_id,
+            incoming_team_id=incoming_team_id,
             spiele_collection=spiele_collection,
             session=session,
         )
@@ -872,9 +1010,16 @@ async def replace_saison_team(
         updated_raw = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            # The colour, the contacts and their links leave with the outgoing school. The row holds no exit to clear: one is
-            # recorded only from the season's start, which refuses a replacement.
-            update={"$set": {**incoming_side, "trikot_farbe": None, "kontakte": None, "confirmations": None}},
+            # The colour, the contacts and their links leave with the outgoing school, an application bringing its people and
+            # the colour picked. The row holds no exit to clear: one is recorded only from the season's start, which refuses a replacement.
+            update={
+                "$set": {
+                    **incoming_side,
+                    "trikot_farbe": None if bewerbung is None else bewerbung.trikot_farbe,
+                    "kontakte": None if bewerbung_raw is None else bewerbung_raw["kontakte"],
+                    "confirmations": None,
+                }
+            },
             session=session,
             expected_version=None,
             return_document=ReturnDocument.AFTER,
@@ -894,6 +1039,19 @@ async def replace_saison_team(
         await record_act(
             collection=saison_teams_collection, action="team.replaced", record_id=team_id, label=str(updated_raw["name"]), session=session
         )
+        if bewerbung is not None and bewerbung_raw is not None:
+            await close_the_accepted_bewerbung(
+                bewerbungen_collection=bewerbungen_collection,
+                outbox_collection=outbox_collection,
+                bewerbung_raw=bewerbung_raw,
+                row=updated_raw,
+                saison_starts_on=str(saison_raw["start_date"]),
+                version=bewerbung.version,
+                note=None,
+                today=today,
+                germany_now=germany_now,
+                session=session,
+            )
 
         # After the row is handed over, so each fixture is named as the incoming club; no club holds an exit before the
         # season's start, which a replacement runs ahead of.
@@ -1117,11 +1275,18 @@ async def post_invitation_mail(
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         # The live row the caller read, never another: the filter is the judgement, and a miss is the 404.
-        await pull_one_from_db(
+        live = await pull_one_from_db(
             collection=invitations_collection,
             db_filter={"_id": mail_data.invitation_id, **build_live_team_filter(saison_id=saison_id, team_id=team_id)},
-            projection=["_id"],
+            projection=["sent_at"],
             session=session,
+        )
+        # Its first mail alone says a mailed link died: a later day's mail of the same link replaces nothing.
+        replaced = not invitation_is_sent(live) and (
+            await invitations_collection.find_one(
+                build_replaced_mailed_filter(saison_id=saison_id, team_id=team_id), projection={"_id": 1}, session=session
+            )
+            is not None
         )
         row = await pull_one_from_db(
             collection=saison_teams_collection,
@@ -1151,6 +1316,7 @@ async def post_invitation_mail(
                 saison_id=saison_id,
                 recipients=recipients,
                 occasion=f"mail/{today}",
+                replaces_mailed_link=replaced,
             ),
             now=germany_now,
         )

@@ -5,7 +5,7 @@ import { useContext, useId, useState } from "react";
 import { Button } from "./Button";
 import { smallCaps, stacked } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
-import { messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
+import { fieldLabel, fieldRoot, messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
 import { FormClosed } from "./formClosed";
 import { useFieldFaults } from "./HeldForm";
 import { tv } from "./tv";
@@ -18,15 +18,15 @@ type RowControl<Row extends EditorRow> = {
   row: Row;
   /** The box's name, the list's, the row's index and the field, `scorers.2.minute`, by which a kit field takes its refusal. */
   name: string;
-  /** The cell's label, which names the control to a screen reader alone (`labelHidden`). */
+  /** The cell's label, which stands over its control in every row. */
   label: Copy;
   /** Sets fields of this row, several where one choice empties another, as a goal's side empties its player. */
   change: (patch: Partial<Row>) => void;
 };
 
 /**
- * One cell of every row, its control a kit field with its label hidden and no description, so the line under a field
- * is its refusal's alone.
+ * One cell of every row, its control a kit field showing its label and no description, so the line under a field is
+ * its refusal's alone; `beside` is a toggle, which names itself, and `below` may hide a label its answers say.
  */
 type RowCell<Row extends EditorRow> = {
   field: keyof Row & string;
@@ -60,9 +60,14 @@ const recordRows = tv({
     // A row brings the box's insets itself, so the hairline over it reaches the box's edges, and its cells hang from
     // their tops, so its controls stay on one line while one of them says something.
     row: `col-span-full grid grid-cols-subgrid items-start gap-y-2 p-4 ${stacked()}`,
-    label: smallCaps({ class: "col-span-full row-start-1" }),
+    // Where the first line cannot hold the lead, the figure and the cross, the cross stands on the label's line and the
+    // figure takes its column.
+    label: smallCaps({
+      class:
+        "col-span-full row-start-1 @max-xs:col-span-2 @max-xs:self-center pointer-coarse:@max-sm:col-span-2 pointer-coarse:@max-sm:self-center",
+    }),
     lead: "col-start-1 row-start-2",
-    figure: "col-start-2 row-start-2",
+    figure: "col-start-2 row-start-2 @max-xs:col-span-2 pointer-coarse:@max-sm:col-span-2",
     // A narrow list's second line, the main field and what stands beside it; from 42 rem its two cells are the row's own.
     second: "col-span-full row-start-3 grid items-start gap-x-2 @2xl:contents",
     main: "@2xl:col-start-3 @2xl:row-start-2",
@@ -72,7 +77,10 @@ const recordRows = tv({
     below: "col-span-full row-start-4 @2xl:col-span-4 @2xl:col-start-1 @2xl:row-start-3",
     // The cross ends with the fields' edge: its button, as wide as a control is tall, reaches past the edge by the
     // room it keeps around its 16-px glyph, 8 px with a mouse and 12 px on a touch screen.
-    remove: "col-start-3 row-start-2 -me-2 justify-self-end @2xl:col-start-5 pointer-coarse:-me-3",
+    remove:
+      "col-start-3 row-start-2 -me-2 justify-self-end @max-xs:row-start-1 @2xl:col-start-5 pointer-coarse:-me-3 pointer-coarse:@max-sm:row-start-1",
+    // The label's room over the cross, which the label's own line makes needless.
+    removeRoom: "@max-xs:hidden pointer-coarse:@max-sm:hidden",
     foot: `grid justify-items-start gap-1.5 p-4 ${stacked()}`,
     line: messageLine({ tone: "danger" }),
   },
@@ -86,6 +94,16 @@ const recordRows = tv({
 });
 
 type Slots = ReturnType<typeof recordRows>;
+
+/** A label's room, unseen, over a control no label stands over, so it stands level with the labelled controls beside it. */
+function UnderLabelRoom({ labelClass = "", children }: { labelClass?: string; children: ReactNode }) {
+  return (
+    <div className={fieldRoot()}>
+      <span className={fieldLabel({ class: `invisible ${labelClass}` })}>&nbsp;</span>
+      {children}
+    </div>
+  );
+}
 
 /** The keys of the rows as they stand, and the next key to give. */
 type Keys = { keys: readonly number[]; next: number };
@@ -126,7 +144,11 @@ function RecordRow<Row extends EditorRow>({
       <div className={slots.figure()}>{control(cells.figure)}</div>
       <div className={slots.second()}>
         <div className={slots.main()}>{control(cells.main)}</div>
-        {cells.beside !== undefined && <div className={slots.beside()}>{control(cells.beside)}</div>}
+        {cells.beside !== undefined && (
+          <div className={slots.beside()}>
+            <UnderLabelRoom>{control(cells.beside)}</UnderLabelRoom>
+          </div>
+        )}
         {cells.room !== undefined && (
           // The other list's box, drawn from the box's own recipes, unseen, unread and unreached: it holds the room the
           // box takes.
@@ -146,11 +168,13 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          <Button
-            icon="close"
-            label={removal.label}
-            onPress={removal.act}
-          />
+          <UnderLabelRoom labelClass={slots.removeRoom()}>
+            <Button
+              icon="close"
+              label={removal.label}
+              onPress={removal.act}
+            />
+          </UnderLabelRoom>
         </div>
       )}
     </div>

@@ -649,7 +649,7 @@ export const BewerbungenPostConfirmationBody = zod.union([
 ]);
 
 /**
- * What the confirmation page renders for the seat this token opens, and nothing of the person.
+ * What the confirmation page renders for the seat this token opens, and of its person the name alone.
  *
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
@@ -1317,7 +1317,7 @@ export const RegistrierungenPostConfirmationBody = zod
   .describe("One pupil's own answer: their date of birth and the two consents.");
 
 /**
- * What the registration this confirmation link opens shows, and nothing of the pupil but the day they answered.
+ * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -1362,8 +1362,8 @@ export const RegistrierungenPostInvitationViewBody = zod
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
- * `kader_full` marks a row whose admission would meet the squad's cap, and no address, telephone number, birthdate or
- * consent record is served for anybody.
+ * `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
+ * and no address, telephone number, birthdate or consent record is served for anybody.
  * @summary A team's pending registrations for one season
  */
 export const registrierungenGetOpenRegistrierungenPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1377,8 +1377,8 @@ export const RegistrierungenGetOpenRegistrierungenParams = zod.object({
  * Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
  *
  * `spieler_id` names that person where their name or birthdate differs and is null where nobody holds the address;
- * the registration and every other pending one of its address this season are erased, and only the administrators
- * are mailed, where its answers end a consent given before.
+ * the registration and every other pending one of its address this season are erased. The pupil is mailed the
+ * admission, and the administrators where its answers end a consent given before.
  * @summary Admit a registration into the team's squad
  */
 export const registrierungenAdmitPathRegistrierungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1486,15 +1486,9 @@ export const saisonsPatchSaisonBodyEndDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]
 export const saisonsPatchSaisonBodyRegistrierungOneEndRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyRulesAllowedStufenMin = 1;
 
-export const saisonsPatchSaisonBodyRulesDrawPointsMin = 0;
-
-export const saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin = 0;
-
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin = 0;
 
 export const saisonsPatchSaisonBodyRulesForfeitErgebnisVerliererToreMin = 0;
-
-export const saisonsPatchSaisonBodyRulesLossPointsMin = 0;
 
 export const saisonsPatchSaisonBodyRulesMaxKaderSizeExclusiveMin = 0;
 export const saisonsPatchSaisonBodyRulesMaxKaderSizeMax = 50;
@@ -1502,12 +1496,24 @@ export const saisonsPatchSaisonBodyRulesMaxKaderSizeMax = 50;
 export const saisonsPatchSaisonBodyRulesNumberOfGruppenExclusiveMin = 0;
 export const saisonsPatchSaisonBodyRulesNumberOfGruppenMax = 16;
 
+export const saisonsPatchSaisonBodyRulesPointsOneDrawPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsOneLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsOneWinPointsExclusiveMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenWinPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoLossPointsMin = 0;
+
+export const saisonsPatchSaisonBodyRulesPointsTwoWinPointsExclusiveMin = 0;
+
 export const saisonsPatchSaisonBodyRulesQualifiersPerGruppeExclusiveMin = 0;
 
 export const saisonsPatchSaisonBodyRulesTeamsPerGruppeMin = 2;
 export const saisonsPatchSaisonBodyRulesTeamsPerGruppeMax = 8;
-
-export const saisonsPatchSaisonBodyRulesWinPointsExclusiveMin = 0;
 
 export const saisonsPatchSaisonBodyStartDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyVersionMin = 0;
@@ -1539,23 +1545,40 @@ export const SaisonsPatchSaisonBody = zod.object({
   ]),
   rules: zod.object({
     allowed_stufen: zod.array(zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"])).min(saisonsPatchSaisonBodyRulesAllowedStufenMin),
-    draw_points: zod.int().min(saisonsPatchSaisonBodyRulesDrawPointsMin),
-    elfmeterschiessen_win_points: zod.union([zod.int().min(saisonsPatchSaisonBodyRulesElfmeterschiessenWinPointsOneMin), zod.null()]),
     forfeit_ergebnis: zod
       .object({
         sieger_tore: zod.int().min(saisonsPatchSaisonBodyRulesForfeitErgebnisSiegerToreMin),
         verlierer_tore: zod.int().min(saisonsPatchSaisonBodyRulesForfeitErgebnisVerliererToreMin),
       })
       .describe(
-        "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nA level award needs a season with no knockout round.",
+        "What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.\n\nAn award names a winner: the side that turned up scores more goals than the side the forfeit goes against.",
       ),
-    loss_points: zod.int().min(saisonsPatchSaisonBodyRulesLossPointsMin),
     max_kader_size: zod.int().gt(saisonsPatchSaisonBodyRulesMaxKaderSizeExclusiveMin).max(saisonsPatchSaisonBodyRulesMaxKaderSizeMax),
     number_of_gruppen: zod.int().gt(saisonsPatchSaisonBodyRulesNumberOfGruppenExclusiveMin).max(saisonsPatchSaisonBodyRulesNumberOfGruppenMax),
+    points: zod.union([
+      zod
+        .object({
+          draw_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsOneDrawPointsMin),
+          kind: zod.enum(["unentschieden"]),
+          loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsOneLossPointsMin),
+          win_points: zod.int().gt(saisonsPatchSaisonBodyRulesPointsOneWinPointsExclusiveMin),
+        })
+        .describe("A season whose level group match stands as an `Unentschieden`: what a win, a draw and a loss are worth."),
+      zod
+        .object({
+          elfmeterschiessen_loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenLossPointsMin),
+          elfmeterschiessen_win_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoElfmeterschiessenWinPointsMin),
+          kind: zod.enum(["elfmeterschiessen"]),
+          loss_points: zod.int().min(saisonsPatchSaisonBodyRulesPointsTwoLossPointsMin),
+          win_points: zod.int().gt(saisonsPatchSaisonBodyRulesPointsTwoWinPointsExclusiveMin),
+        })
+        .describe(
+          "A season whose level group match goes to an `Elfmeterschießen`: what a win, either end of the shoot-out and a loss are worth.\n\nNo draw stands in such a season, so it holds no draw's worth.",
+        ),
+    ]),
     qualifiers_per_gruppe: zod.int().gt(saisonsPatchSaisonBodyRulesQualifiersPerGruppeExclusiveMin),
     teams_per_gruppe: zod.int().min(saisonsPatchSaisonBodyRulesTeamsPerGruppeMin).max(saisonsPatchSaisonBodyRulesTeamsPerGruppeMax),
     tiebreak_order: zod.enum(["tordifferenz", "direkter_vergleich"]),
-    win_points: zod.int().gt(saisonsPatchSaisonBodyRulesWinPointsExclusiveMin),
   }),
   start_date: zod.string().regex(saisonsPatchSaisonBodyStartDateRegExp),
   version: zod.int().min(saisonsPatchSaisonBodyVersionMin),
@@ -1681,7 +1704,7 @@ export const SaisonsGetStagesParams = zod.object({
 });
 
 /**
- * Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
+ * Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
  *
  * A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
  * neither does a club that has played no match, listed after every club that has; 404 for a season this tier may not
@@ -1859,9 +1882,9 @@ export const SchiedsrichterDeleteSchiedsrichterParams = zod.object({
 });
 
 /**
- * One referee, a retired one included, with where their entry stands today and what became of their last confirmation mail.
+ * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterByIdPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2221,11 +2244,11 @@ export const SpieleGetSpielAdminParams = zod.object({
  *
  * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
  * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
- * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
- * afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
- * what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
- * again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
- * report, with the later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
+ * each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
+ * pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
+ * a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
+ * later results it would delete, which the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2239,8 +2262,6 @@ export const spielePatchSpielBodyDateThreeRegExp = new RegExp("^\\s*$");
 export const spielePatchSpielBodyElfmeterschiessenOneTeam1Min = 0;
 
 export const spielePatchSpielBodyElfmeterschiessenOneTeam2Min = 0;
-
-export const spielePatchSpielBodyNoteOneMax = 4096;
 
 export const spielePatchSpielBodySchiedsrichterOnePaymentMin = 0;
 
@@ -2286,7 +2307,6 @@ export const SpielePatchSpielBody = zod.object({
       .describe("A shoot-out as a save sends it: a key beside the two counts is refused, never dropped."),
     zod.null(),
   ]),
-  note: zod.union([zod.string().max(spielePatchSpielBodyNoteOneMax), zod.null()]),
   schiedsrichter: zod.union([
     zod
       .object({
@@ -2296,7 +2316,18 @@ export const SpielePatchSpielBody = zod.object({
       .describe("The referee as the save sends it: who, and what this fixture pays them."),
     zod.null(),
   ]),
-  sonderereignis: zod.union([zod.enum(["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]), zod.null()]),
+  sonderereignis: zod.union([
+    zod.enum([
+      "ausgefallen",
+      "nichtantreten_team1",
+      "nichtantreten_team2",
+      "abgebrochen",
+      "annulliert",
+      "spielverlust_team1",
+      "spielverlust_team2",
+    ]),
+    zod.null(),
+  ]),
   spielort: zod.union([
     zod
       .object({
@@ -2385,12 +2416,20 @@ export const SpielePatchSpielBody = zod.object({
           ]),
           voided_ergebnis: zod.union([zod.string().regex(spielePatchSpielBodyVoidedErgebnisseItemVoidedErgebnisOneRegExp), zod.null()]),
           voided_sonderereignis: zod.union([
-            zod.enum(["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]),
+            zod.enum([
+              "ausgefallen",
+              "nichtantreten_team1",
+              "nichtantreten_team2",
+              "abgebrochen",
+              "annulliert",
+              "spielverlust_team1",
+              "spielverlust_team2",
+            ]),
             zod.null(),
           ]),
         })
         .describe(
-          "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none.",
+          "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
         ),
     )
     .optional(),
@@ -2421,11 +2460,12 @@ export const SpielerPatchEinwilligungBody = zod
   .describe("A pupil's or a registration's own two choices on their record.");
 
 /**
- * The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+ * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
- * where it does not name them or none is stored.
- * @summary A signed-in pupil's own season: their squad row and their team's fixtures
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
+ * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
+ * them or none is stored.
+ * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const SpielerGetSelfSaisonParams = zod.object({
   saison_id: zod.string(),
@@ -2434,7 +2474,8 @@ export const SpielerGetSelfSaisonParams = zod.object({
 /**
  * The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
  *
- * Each surname is whole, and no address or telephone number of anybody is served.
+ * Each surname is whole, no address or telephone number of anybody is served, and `kader_room` counts the rows the
+ * season's cap judges as the admission counts them.
  * @summary Read a team's squad as its seat holder
  */
 export const spielerGetKaderPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2445,7 +2486,7 @@ export const SpielerGetKaderParams = zod.object({
 });
 
 /**
- * Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+ * Take a player out of a season's squad, the row staying, marked by `inactive_since`, and mail them the change.
  *
  * The row records that this player wore this number in this squad, which stays true after they leave. A finished
  * season's squad is its record and is refused.
@@ -2528,7 +2569,7 @@ export const SpielerPatchSpielerSaisonBody = zod
   );
 
 /**
- * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had.
+ * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
  *
  * A finished season's squad is its record and is refused.
  * @summary Put a Spieler back in a squad they left
@@ -2543,7 +2584,7 @@ export const SpielerReactivateSaisonSpielerParams = zod.object({
 /**
  * Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
  *
- * The person stays in the league, and only an administrator brings the row back.
+ * The person stays in the league and is mailed the change, and only an administrator brings the row back.
  * @summary Take a Spieler out of the squad as its team's seat holder (retire)
  */
 export const spielerDeleteKaderRowPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2640,7 +2681,7 @@ export const SpielorteDeleteSpielortParams = zod.object({
 });
 
 /**
- * One venue, a retired one included, with the `version` its save sends back.
+ * One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there.
  * @summary One Spielort
  */
 export const spielorteGetSpielortPathSpielortIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2749,7 +2790,7 @@ export const SpieltagePatchSpieltagBody = zod.object({
 /**
  * Create a club of the league, entered into no season.
  *
- * A `shorthand` another club holds, a retired one included, is refused.
+ * A `shorthand` another club holds, or a `name` another bears whatever its case, a retired one included, is refused.
  * @summary Create a team
  */
 export const teamsPostTeamBodyAddressCityMin = 1;
@@ -2805,6 +2846,9 @@ export const TeamsPostTeamBody = zod.object({
 
 /**
  * Enter a club the league holds into a `future` season in a group and a colour, the colour unique across the season's rows.
+ *
+ * A club an open application of the season names, by the club or by its school's name, capitals aside, is refused: its
+ * acceptance is the way in.
  * @summary Enter a club of the league into a season
  */
 export const TeamsPostTeamEntryParams = zod.object({
@@ -2995,8 +3039,8 @@ export const TeamsPatchTeamSaisonBody = zod
  * Record how a team left the season, once: an exit is never lifted and never replaced.
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
- * on is told the booking is lifted.
+ * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
+ * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustrittPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3181,8 +3225,10 @@ export const TeamsGetTeamOverviewParams = zod.object({
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
- * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+ * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
+ * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
+ * seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
+ * for them.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3192,13 +3238,58 @@ export const TeamsReplaceSaisonTeamParams = zod.object({
   saison_id: zod.string(),
 });
 
-export const teamsReplaceSaisonTeamBodyIncomingTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneShorthandOneRegExp = new RegExp("^\\s*[A-Za-z]{3}\\s*$");
+export const teamsReplaceSaisonTeamBodyBewerbungOneVersionMin = 0;
+
+export const teamsReplaceSaisonTeamBodyIncomingTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const TeamsReplaceSaisonTeamBody = zod
   .object({
-    incoming_team_id: zod.string().regex(teamsReplaceSaisonTeamBodyIncomingTeamIdRegExp),
+    bewerbung: zod
+      .union([
+        zod
+          .object({
+            id: zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneIdRegExp),
+            shorthand: zod.union([zod.string().regex(teamsReplaceSaisonTeamBodyBewerbungOneShorthandOneRegExp), zod.null()]).optional(),
+            trikot_farbe: zod.union([
+              zod.enum([
+                "schwarz",
+                "weiss",
+                "grau",
+                "braun",
+                "bordeaux",
+                "rot",
+                "koralle",
+                "orange",
+                "gold",
+                "gelb",
+                "limette",
+                "hellgruen",
+                "gruen",
+                "smaragd",
+                "tuerkis",
+                "cyan",
+                "hellblau",
+                "meerblau",
+                "blau",
+                "dunkelblau",
+                "flieder",
+                "violett",
+                "magenta",
+                "rosa",
+              ]),
+              zod.null(),
+            ]),
+            version: zod.int().min(teamsReplaceSaisonTeamBodyBewerbungOneVersionMin),
+          })
+          .describe("A complete application of the season whose school takes the place, accepted by the replacement."),
+        zod.null(),
+      ])
+      .optional(),
+    incoming_team_id: zod.union([zod.string().regex(teamsReplaceSaisonTeamBodyIncomingTeamIdOneRegExp), zod.null()]).optional(),
   })
-  .describe("Which club takes this season's row over. The path names the club going out.");
+  .describe("Which club takes this season's row over, or which application's school does, one of the two. The path names the club going out.");
 
 /**
  * Every fixture of the team in this season in the order the draw numbered them, for a person holding any contact seat on it.

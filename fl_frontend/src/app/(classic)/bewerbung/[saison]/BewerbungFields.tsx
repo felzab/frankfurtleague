@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { trikotFarbeOptions } from "@/core/trikotFarben";
-import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
+import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
@@ -19,6 +19,7 @@ import { useUnsavedChangesWarning } from "@/kit/useUnsavedChangesWarning";
 
 import type { FLBewerbungSchuleOption, FLKontaktSeat, FLSchulform, FLTrikotFarbe } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
+import type { Ref } from "react";
 
 const { team, shared } = COPY;
 const { bewerbung } = PUBLIC_COPY;
@@ -28,11 +29,12 @@ const SCHULFORMEN = Object.keys(team.schulformOption) as FLSchulform[];
 /** What a typed box takes, so its text outlasts its box's going, as a seat a press covers or a switch folds away. */
 type Box = (name: string) => { name: string; defaultValue?: string; onChange: (value: string) => void };
 
-function NewSchool({ box }: { box: Box }) {
+function NewSchool({ box, teamName }: { box: Box; teamName: Ref<HTMLInputElement> }) {
   const schulform = box("schule.schulform");
   return (
     <>
       <TextField
+        ref={teamName}
         {...box("schule.team_name")}
         label={team.teamName}
         description={bewerbung.teamNameDescription}
@@ -65,15 +67,15 @@ function NewSchool({ box }: { box: Box }) {
   );
 }
 
-/** The seat's age floor stands under the first box, so a reader meets it before naming anybody. */
-function SeatBoxes({ seat, floor, box }: { seat: FLKontaktSeat; floor: number; box: Box }) {
+/** The age floor stands under the first box, so a reader meets it before naming anybody. */
+function SeatBoxes({ seat, box }: { seat: FLKontaktSeat; box: Box }) {
   const path = (name: string) => box(`kontakte.${seat}.${name}`);
   return (
     <>
       <TextField
         {...path("first_name")}
         label={shared.firstName}
-        description={bewerbung.seatFloor(floor)}
+        description={shared.ageFloor(BEWERBUNG_MIN_AGE)}
         kind="text"
       />
       <TextField
@@ -105,6 +107,16 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
   // Written as it is typed and read when a box comes back, so no render follows a keystroke.
   const [typed] = useState(() => new Map<string, string>());
   const coveredLine = useId();
+  const teamName = useRef<HTMLInputElement>(null);
+  const isEntryPressed = useRef(false);
+
+  // The school box's last entry turns the switch on, which disables the box holding the focus, so the new school's team
+  // name takes it rather than the document.
+  useEffect(() => {
+    if (!switchedOn || !isEntryPressed.current) return;
+    isEntryPressed.current = false;
+    teamName.current?.focus();
+  }, [switchedOn]);
 
   // A long form, entered once by somebody who has it saved nowhere else; the answer replaces the form, ending the warning.
   useUnsavedChangesWarning(hasTyped);
@@ -134,7 +146,15 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
               name={switchedOn ? undefined : "team_id"}
               isDisabled={switchedOn}
               options={schools}
-              plural={COPY.shared.schulen}
+              // The switch's own words as the list's last entry, so a school the search misses is one press from its boxes.
+              create={{
+                label: bewerbung.schoolNotListed,
+                onCreate: (name) => {
+                  if (name !== "") box("schule.team_name").onChange(name);
+                  isEntryPressed.current = true;
+                  setSwitchedOn(true);
+                },
+              }}
               value={switchedOn ? null : picked}
               onChange={setPicked}
             />
@@ -145,7 +165,12 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
             />
           </>
         )}
-        {isNewSchool && <NewSchool box={box} />}
+        {isNewSchool && (
+          <NewSchool
+            box={box}
+            teamName={teamName}
+          />
+        )}
         <TextField
           {...box("stufengroesse")}
           label={team.stufengroesse}
@@ -167,8 +192,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           ) : (
             <SeatBoxes
               seat={seat}
-              // A person holding two seats clears the higher floor.
-              floor={seat === "trainer" && trainerAlso === "" ? BEWERBUNG_MIN_AGE : SIGNATORY_MIN_AGE}
               box={box}
             />
           )}

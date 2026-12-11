@@ -51,6 +51,8 @@ DATABASE_NAME = worker_database("fl_bewerbung_triage_test")
 
 
 SAISON_ID = "2026"
+# A season the retired club played before it left.
+EARLIER_SAISON_ID = "2025"
 
 # Injected through `get_germany_now`, so the stamp the decision carries is not the wall clock.
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
@@ -68,6 +70,8 @@ FILLER_OIDS = (ObjectId("6890a1b2c3d4e5f607910003"), ObjectId("6890a1b2c3d4e5f60
 PICKED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920001")
 NEW_SCHOOL_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920002")
 RETIRED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920003")
+# A new school whose name the retired club bears, the capitals aside.
+RETURNING_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920004")
 # Seeded by its own class: `bewerbungen` types `website_url` as a bare string, so nothing in the database refuses it.
 UNUSABLE_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920007")
 
@@ -273,6 +277,54 @@ class TestAnAcceptanceEntersTheSchool:
         # A wish is not an assignment: two schools may wish for one colour, and the row records what was given.
         assert (row["trikot_farbe"], stored["trikot"]["wunschfarbe"]) == ("gruen", "rot"), "the wish stood in for the assigned colour"
 
+    async def test_a_returning_school_named_apart_by_case_alone_is_accepted_into_its_retired_club(self, mongo_replica_set_url: str):
+        """A second club beside the retired one would split the school's history, and a club left retired enters no season."""
+
+        # Moved since it left; its full name, school type and site already differ from the seeded club's.
+        schule = {**schule_block(RETIRED_NAME.lower()), "address": {**ADDRESS, "street": "Buchenweg", "house_number": "7"}}
+        earlier = junction_document(RETIRED_OID, RETIRED_NAME, RETIRED_SHORTHAND, "B") | {"saison_id": EARLIER_SAISON_ID}
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SAISON_TEAMS].insert_one(dict(earlier))
+            await database[Collection.BEWERBUNGEN].insert_one(bewerbung_document(RETURNING_BEWERBUNG, schule=schule))
+            await accept(database, client, RETURNING_BEWERBUNG)
+            teams, club, rows, history, stored = (
+                await database[Collection.TEAMS].count_documents({}),
+                await database[Collection.TEAMS].find_one({"_id": RETIRED_OID}),
+                await junction_rows(database, saison_id=SAISON_ID),
+                await junction_rows(database, saison_id=EARLIER_SAISON_ID),
+                await stored_bewerbung(database, RETURNING_BEWERBUNG),
+            )
+
+        assert teams == SEEDED_TEAMS, "a club was founded beside the school's own"
+        assert club is not None
+        assert (club["name"], club["shorthand"], club["inactive_since"]) == (RETIRED_NAME, RETIRED_SHORTHAND, None)
+        # Typed anew, the retired club being on no list the form offers, and a detail left old stands on its public page.
+        details = ("full_name", "schulform", "address", "website_url")
+        assert {field: club[field] for field in details} == {field: schule[field] for field in details}, "the club kept its old details"
+        # Raised once, so an editor opened on the club before it came back cannot save its old details over the school's.
+        assert club["version"] == 1
+        assert [{key: value for key, value in row.items() if key != "_id"} for row in history] == [earlier]
+        [row] = rows
+        assert (row["team_id"], row["name"], row["shorthand"]) == (RETIRED_OID, RETIRED_NAME, RETIRED_SHORTHAND)
+        assert (stored["status"], stored["team_id"]) == ("accepted", RETIRED_OID)
+
+    async def test_a_returning_school_giving_no_website_keeps_its_clubs_own(self, mongo_replica_set_url: str):
+        """The box is optional, so one left empty would otherwise drop a working link from the club's public page."""
+
+        schule = {**schule_block(RETIRED_NAME), "website_url": None}
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            seeded = await database[Collection.TEAMS].find_one({"_id": RETIRED_OID})
+            await database[Collection.BEWERBUNGEN].insert_one(bewerbung_document(RETURNING_BEWERBUNG, schule=schule))
+            await accept(database, client, RETURNING_BEWERBUNG)
+            club = await database[Collection.TEAMS].find_one({"_id": RETIRED_OID})
+
+        assert seeded is not None
+        assert club is not None
+        assert seeded["website_url"] is not None, "the seed gives the club no site to keep"
+        assert (club["full_name"], club["website_url"]) == (schule["full_name"], seeded["website_url"])
+
 
 class TestTheSaisonsOwnEntryRulesReachTheAcceptance:
     """The season's own entry rules, each case asserting the writes too, since a refusal stopping none leaves a club no season holds."""
@@ -330,18 +382,19 @@ class TestTheSaisonsOwnEntryRulesReachTheAcceptance:
 
         assert (code, status) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, "submitted")
 
-    async def test_a_new_school_named_as_a_team_entered_since_is_refused_and_no_team_is_created(self, mongo_replica_set_url: str):
-        """A club may take the name between the application and its acceptance, which then founds no second club under it."""
+    async def test_a_new_school_whose_name_a_club_entered_since_took_is_refused_and_no_team_is_created(self, mongo_replica_set_url: str):
+        """A club may take the school's name and enter between the application and its acceptance, which founds no second club."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.TEAMS].update_one({"_id": EXISTING_OID}, {"$set": {"name": NEW_SCHOOL_NAME}})
             await database[Collection.SAISON_TEAMS].insert_one(junction_document(EXISTING_OID, NEW_SCHOOL_NAME, EXISTING_SHORTHAND, "B"))
             code, teams, status = (
-                await refused_code(accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND)),
+                await refused_code(accept(database, client, NEW_SCHOOL_BEWERBUNG)),
                 await database[Collection.TEAMS].count_documents({}),
                 (await stored_bewerbung(database, NEW_SCHOOL_BEWERBUNG))["status"],
             )
 
-        assert (code, teams, status) == (Code.TEAM_NAME_TAKEN, SEEDED_TEAMS, "submitted")
+        assert (code, teams, status) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, SEEDED_TEAMS, "submitted")
 
 
 UNCONFIRMED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920008")

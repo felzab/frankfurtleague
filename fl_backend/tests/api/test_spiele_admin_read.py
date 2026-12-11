@@ -177,7 +177,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         # Finished, the one status that closes the editor, so the served status is this row's and no default's; a later
         # season stored ahead of it, so a status read off whichever season comes first shows.
-        rules = documents.rules_document(elfmeterschiessen_win_points=2)
+        rules = documents.rules_document(points=documents.elfmeterschiessen_points())
         await database[Collection.SAISONS].insert_many(
             [documents.saison_document(LATER_SAISON_ID, "future"), documents.saison_document(SAISON_ID, "past", rules=rules)]
         )
@@ -241,13 +241,14 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 @pytest.mark.db
 async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stored_version_and_its_named_scorers(seeded_url: str):
-    """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
+    """The version is the one an adoption names, and each pupil a goal or a card names is named by their record."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)
 
     assert response.status_code == 200, response.text
     assert response.json()["spielbericht"] == {
         "state": "adopted",
+        "sides_changed": [],
         "version": BERICHT_VERSION,
         "ergebnis_vorschlag": {"team1_tore": 2, "team2_tore": 1, "elfmeterschiessen": None, "sonderereignis": None},
         "scorers": [
@@ -255,9 +256,12 @@ async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stor
             {"side": "team1", "spieler_id": str(OLE), "minute": "30", "eigentor": False},
             {"side": "team2", "spieler_id": None, "minute": "77", "eigentor": False},
         ],
+        "cards": [{"side": "team2", "spieler_id": str(MIA), "minute": "40", "colour": "gelb"}],
+        "remarks": None,
         "named": [
             {"spieler_id": str(LINA), "first_name": "Lina", "last_name": "Krause"},
             {"spieler_id": str(OLE), "first_name": "Ole", "last_name": "Brettschneider"},
+            {"spieler_id": str(MIA), "first_name": "Mia", "last_name": "Westphal"},
         ],
     }
 

@@ -17,16 +17,17 @@ export const metadata = pageMetadata(ROUTES.account);
 const { noRole } = SERVER_COPY.area;
 
 /**
- * A confirmation waiting is the person's own to give, so it is said first; a confirmed registration waiting on its team
- * is no record of the session's, so the entries' own read is asked.
+ * A confirmation waiting is the person's own to give, so it is said first; a confirmed registration or application waiting
+ * on its decision is no record of the session's, so the entries' own read is asked.
  */
 async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   const { roles, unconfirmed } = rolesOf(subject);
   if (roles.length > 0) return null;
   if (unconfirmed) return noRole.unconfirmed;
-  // Every registration it serves is pending and confirmed: the admission deletes the row.
-  const { registrierungen } = await getAccountEinwilligungen();
-  return registrierungen.length > 0 ? noRole.notAdmitted : noRole.none;
+  // Every registration and application it serves is pending and confirmed: a decision moves or deletes the row.
+  const { registrierungen, bewerbungen } = await getAccountEinwilligungen();
+  if (registrierungen.length > 0) return noRole.notAdmitted;
+  return bewerbungen.length > 0 ? noRole.bewerbung : noRole.none;
 }
 
 async function AccountListContent() {

@@ -1,13 +1,14 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final, NamedTuple
+from typing import Any, Final
 
 from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP
+from app.api.spiele.schemas import unplayed_filter
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLSpielerRolle
+from app.api.spieler.schemas import KADER_NUMMER_MAX, KADER_NUMMER_MIN, KADER_NUMMER_RESERVE_KEEPER, FLKaderRoom, FLSpielerRolle
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -146,14 +147,7 @@ def build_live_kader_filter(*, saison_id: str, team_id: CustomObjectId, excludin
     }
 
 
-class KaderRoom(NamedTuple):
-    """One squad's capped rows and its season's `max_kader_size`."""
-
-    size: int
-    cap: int
-
-
-def find_full_kader_refusal(*, room: KaderRoom, nominee: bool) -> APIError | None:
+def find_full_kader_refusal(*, room: FLKaderRoom, nominee: bool) -> APIError | None:
     """`kader_full` where the squad takes no further entry, or `None`, a nominee standing outside the cap."""
 
     if nominee or room.size < room.cap:
@@ -333,12 +327,12 @@ def build_self_saisons_pipeline(identifier: str) -> list[Mapping[str, Any]]:
 _AUFSTELLUNG_AS = "aufstellung"
 
 
-def _own_spiele_lookup(saison_id: str) -> Mapping[str, Any]:
-    """Run on the pupil's squad row: its club's fixtures of the season in the draw's order, each with its matchday and the pupil's `starts`."""
+_NAMED_IN_AS = "named_in"
 
-    # Both sides spelled out, never `$in` over an array of the two: a fixture's empty side leaves its path missing, and
-    # the club's id equals no missing value.
-    fields_the_team = {"$or": [{"$eq": ["$team1.team_id", "$$own_team_id"]}, {"$eq": ["$team2.team_id", "$$own_team_id"]}]}
+
+def _own_spiele_lookup(*, saison_id: str, db_filter: Mapping[str, Any], line_up: Mapping[str, Any], as_: str) -> Mapping[str, Any]:
+    """Run on the pupil's squad row: the fixtures `db_filter` picks, each with its matchday and the pupil's `starts` in `line_up`'s line-up."""
+
     own_entry = {
         "$first": {
             "$filter": {
@@ -352,16 +346,16 @@ def _own_spiele_lookup(saison_id: str) -> Mapping[str, Any]:
         "$lookup": {
             "from": Collection.SPIELE,
             # Prefixed, so none of the fixture read's own lookups shadows them.
-            "let": {"own_team_id": "$team_id", "own_spieler_id": "$spieler_id"},
+            "let": {"own_team_id": "$team_id", "own_spieler_id": "$spieler_id", "named_in": f"${_NAMED_IN_AS}.spiel_id"},
             "pipeline": [
-                *build_spiele_pipeline(db_filter={"saison_id": saison_id, "$expr": fields_the_team}, sort_by=[("spiel_nr", 1)]),
+                *build_spiele_pipeline(db_filter={"saison_id": saison_id, **db_filter}),
                 SPIELTAG_POSITION_LOOKUP,
                 {
                     "$lookup": {
                         "from": Collection.AUFSTELLUNGEN,
                         "localField": "_id",
                         "foreignField": "spiel_id",
-                        "pipeline": [{"$match": {"$expr": {"$eq": ["$team_id", "$$own_team_id"]}}}, {"$project": {"_id": 0, "spieler": 1}}],
+                        "pipeline": [{"$match": line_up}, {"$project": {"_id": 0, "spieler": 1}}],
                         "as": _AUFSTELLUNG_AS,
                     }
                 },
@@ -370,13 +364,45 @@ def _own_spiele_lookup(saison_id: str) -> Mapping[str, Any]:
                 # The club's whole line-up names its other pupils, so it never leaves the read.
                 {"$unset": _AUFSTELLUNG_AS},
             ],
-            "as": "spiele",
+            "as": as_,
         }
     }
 
 
+def _own_spiele_lookups(saison_id: str) -> list[Mapping[str, Any]]:
+    """Run on the pupil's squad row: the played fixtures any club's line-up names them in, and their own club's to come."""
+
+    # Both sides spelled out, never `$in` over an array of the two: a fixture's empty side leaves its path missing, and
+    # the club's id equals no missing value.
+    fields_the_team = {"$or": [{"$eq": ["$team1.team_id", "$$own_team_id"]}, {"$eq": ["$team2.team_id", "$$own_team_id"]}]}
+
+    return [
+        {
+            "$lookup": {
+                "from": Collection.AUFSTELLUNGEN,
+                "localField": "spieler_id",
+                "foreignField": "spieler.spieler_id",
+                "pipeline": [{"$match": {"saison_id": saison_id}}, {"$project": {"_id": 0, "spiel_id": 1}}],
+                "as": _NAMED_IN_AS,
+            }
+        },
+        _own_spiele_lookup(
+            saison_id=saison_id,
+            db_filter={"$expr": {"$in": ["$_id", "$$named_in"]}, "$nor": [unplayed_filter()]},
+            line_up={"$expr": {"$in": ["$$own_spieler_id", "$spieler.spieler_id"]}},
+            as_="played",
+        ),
+        _own_spiele_lookup(
+            saison_id=saison_id,
+            db_filter={"$expr": fields_the_team, **unplayed_filter()},
+            line_up={"$expr": {"$eq": ["$team_id", "$$own_team_id"]}},
+            as_="coming",
+        ),
+    ]
+
+
 def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mapping[str, Any]]:
-    """This address's pupil row with its squad row of one season, the name its club played the season under, and that club's fixtures."""
+    """This address's pupil row with its squad row of one season, the name its club played the season under, and the pupil's fixtures."""
 
     return [
         {"$match": build_self_pupil_filter(identifier)},
@@ -400,7 +426,7 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "as": "saison_team",
                         }
                     },
-                    _own_spiele_lookup(saison_id),
+                    *_own_spiele_lookups(saison_id),
                     {
                         "$project": {
                             "_id": 0,
@@ -414,7 +440,8 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "rolle": 1,
                             "is_nachnominiert": 1,
                             "inactive_since": 1,
-                            "spiele": 1,
+                            # One list in the draw's order: no fixture is both played and to come.
+                            "spiele": {"$sortArray": {"input": {"$concatArrays": ["$played", "$coming"]}, "sortBy": {"spiel_nr": 1}}},
                         }
                     },
                 ],

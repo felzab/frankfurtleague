@@ -9,6 +9,7 @@ import { dayOf, timeOf } from "@/core/format";
 import { CustomObjectIdStringSchema } from "@/core/objectId";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
@@ -161,7 +162,7 @@ export default async function SpielberichtPage({ params }: Props) {
       kader={kaderOf(found)}
       rules={boxRulesOf(saveBericht)}
       eigentor={SERVER_COPY.saison.spiel.eigentor}
-      {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
+      {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : { callout: await spielTroubleOf() })}
       {...((await isPublicSaison(saison)) ? { spielPage: ROUTES.spiel.path(saison, spiel.spiel_id) } : {})}
     />
   );

@@ -10,6 +10,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { SpielEditor } from "./SpielEditor";
 
+import type { Copy } from "@/core/copy";
 import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
@@ -48,7 +49,6 @@ const STORED: SpielValues = {
   elfmeterschiessen1: "",
   elfmeterschiessen2: "",
   sonderereignis: "",
-  note: "",
 };
 
 /** The referee's report at its second version, proposing the same 1:0. */
@@ -56,6 +56,8 @@ const ADOPTION: Adoption = {
   version: 2,
   text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
   values: { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" },
+  differing: false,
+  adoptable: true,
 };
 
 const SONDEREREIGNISSE = [
@@ -64,12 +66,23 @@ const SONDEREREIGNISSE = [
   { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
 ];
 
-function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Parameters<typeof SpielEditor>[0]["closed"] }) {
+function Editor({
+  values = STORED,
+  adoption = ADOPTION,
+  setAside = null,
+  closed,
+}: {
+  values?: SpielValues;
+  adoption?: Adoption | null;
+  setAside?: Copy | null;
+  closed?: Parameters<typeof SpielEditor>[0]["closed"];
+}) {
   return (
     <SpielEditor
       title={{ record: "Ahorn vs. Eiche" }}
       preview={ADOPTION.text}
       record={{ id: SPIEL_ID, version: 3, values }}
+      spielNr={7}
       phase="gruppenphase"
       elfmeterschiessenInGruppenphase={false}
       begun
@@ -83,8 +96,16 @@ function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Pa
       schiedsrichter={[]}
       sonderereignisse={SONDEREREIGNISSE}
       rules={{}}
-      spielbericht={{ head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] }, rows: [] }}
-      adoption={ADOPTION}
+      spielbericht={{
+        head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] },
+        rows: [],
+        plural: COPY.shared.tore,
+        remarks: null,
+        sidesChanged: null,
+        setAside,
+      }}
+      adoption={adoption}
+      showsBericht={ADOPTION.version}
       answers={[]}
       aufstellungen={[]}
       photos={[]}
@@ -101,13 +122,93 @@ describe("a report whose proposal the fields already hold", () => {
   it("is offered for adoption, the press counting as one change whose save stamps the report", async () => {
     renderUnderNext(<Editor />, AT_ADDRESS);
 
+    // Turning down a proposal the result already holds would adopt it.
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.discard })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.adopt }));
 
     // The count keeps its no-break space, which the default normaliser would collapse.
     expect(screen.getByText(COPY.template.changesPending(1), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // No field of the match changed: the press is the whole save.
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: 2 }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: 2, showsBericht: 2 }));
+  });
+});
+
+// The harm: a result entered before the report arrived, the report proposing another, which no save could close, since
+// a save changing no field sends nothing: the Übersicht would list it for good.
+describe("a report whose proposal the stored result is not", () => {
+  it("is turned down by „Verwerfen“, the press counting as one change whose save sends the report's version alone", async () => {
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, tore1: "2" }}
+        adoption={{ ...ADOPTION, differing: true }}
+      />,
+      AT_ADDRESS,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.discard }));
+
+    expect(screen.getByText(COPY.template.changesPending(1), { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    // Nothing adopted: the save sets the report aside against the result it leaves.
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
+  });
+
+  // The harm: a proposal the save would refuse adopted only by typing a shoot-out that never took place.
+  it("is offered for „Verwerfen“ alone where the save would refuse its result", async () => {
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, tore1: "2" }}
+        adoption={{ ...ADOPTION, differing: true, adoptable: false }}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.adopt })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.discard }));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: {}, adoptsBericht: null, showsBericht: 2 }));
+  });
+});
+
+// The harm: nothing saying what the referee reported while the league decides, so the report's goals are typed as the
+// result; or the report drawn muted, as if already set aside, or offered for a press its save refuses.
+describe("a report whose proposal the save would refuse, no result standing", () => {
+  it("says what it proposed at full weight, with no act on it", () => {
+    const text = WORDS.fromSpielbericht(
+      COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]),
+    );
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, hasErgebnis: false, tore1: "", tore2: "" }}
+        adoption={{ ...ADOPTION, text, differing: false, adoptable: false }}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByText(text).classList.contains("text-fg-muted")).toBe(false);
+    expect([COPY.shared.verb.adopt, COPY.shared.verb.discard].map((name) => screen.queryByRole("button", { name }))).toStrictEqual([
+      null,
+      null,
+    ]);
+  });
+});
+
+// The harm: a result saved unlike the referee's report stands over the report's goals as if they agreed, nothing saying
+// the save set the report aside; or the report is offered for „Übernehmen“ again against the result decided.
+describe("a report a save set aside", () => {
+  it("says what it proposed and that it was set aside, with no act on it", () => {
+    const line = COPY.shared.line([ADOPTION.text, COPY.shared.toast.done.discard]);
+    renderUnderNext(
+      <Editor
+        adoption={null}
+        setAside={line}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: COPY.shared.verb.adopt })).toBeNull();
   });
 });
 
@@ -141,6 +242,8 @@ describe("the Sonderereignis select", () => {
     expect(document.querySelector<HTMLSelectElement>('select[name="sonderereignis"]')?.value).toBe("");
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     // The save reads the empty entry as no event.
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "" }, adoptsBericht: null }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "" }, adoptsBericht: null, showsBericht: 2 }),
+    );
   });
 });

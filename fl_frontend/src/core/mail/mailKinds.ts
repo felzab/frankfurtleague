@@ -23,14 +23,17 @@ import { buildGrantEmail } from "./grantEmail";
 import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
 import { buildPasskeyEmail } from "./passkeyEmail";
-import { buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
+import { buildKaderNoticeEmail, buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
 import { buildPictureRemovedEmail, buildReportEmail, buildReportNoticeEmail } from "./reportEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
   buildAufstellungReminderEmail,
+  buildAustrittDepartedEmail,
   buildAustrittNoticeEmail,
+  buildSpielAwardedEmail,
   buildSpielEinteilungEmail,
   buildSpielEinteilungLiftedEmail,
+  buildSpielErgebnisVoidedEmail,
   buildSpielNoticeEmail,
   buildSpielReinstatedEmail,
   buildSpielRequestEmail,
@@ -65,8 +68,6 @@ interface Handout {
   readonly secret: string | null;
   /** The serving origin, never `SITE_URL`: a stack that is not production mails no production link. */
   readonly origin: string;
-  /** The row's recipient, spelled as the backend owed it. */
-  readonly to: string;
 }
 
 type MailBuilder<A extends OutboxKind> = (data: DataPerKind[A], handout: Handout) => Mail;
@@ -74,11 +75,6 @@ type MailBuilder<A extends OutboxKind> = (data: DataPerKind[A], handout: Handout
 /** What a league mail carrying no link is built with beside its facts. */
 export interface MailOrigin {
   readonly origin: string;
-}
-
-/** What a league mail is built with where one notice's copies differ by whom each reaches. */
-export interface MailRecipient extends MailOrigin {
-  readonly to: string;
 }
 
 /** What a league mail carrying a link is built with: the hand-out's raw token, a bearer credential never taken apart. */
@@ -112,9 +108,14 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   spiel_einteilung_lifted: buildSpielEinteilungLiftedEmail,
   spiel_vorschlag_discarded: buildSpielVorschlagDiscardedEmail,
   aufstellung_reminder: buildAufstellungReminderEmail,
+  spiel_awarded: buildSpielAwardedEmail,
+  spiel_ergebnis_voided: buildSpielErgebnisVoidedEmail,
   austritt_notice: buildAustrittNoticeEmail,
+  austritt_departed: buildAustrittDepartedEmail,
   registrierung_confirmation: (data, handout) => buildRegistrierungConfirmationEmail(data, minted(handout)),
   registrierung_absage: buildRegistrierungAbsageEmail,
+  kader_admitted: buildKaderNoticeEmail,
+  kader_retired: buildKaderNoticeEmail,
   invitation: (data, handout) => buildInvitationEmail(data, minted(handout)),
   kontakt_confirmation: (data, handout) => buildKontaktConfirmationEmail(data, minted(handout)),
   ban: buildBanEmail,

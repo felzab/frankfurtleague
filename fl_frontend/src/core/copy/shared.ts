@@ -13,6 +13,7 @@ import {
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
+  NIEDERLAGE,
   OWNER_TIER,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
@@ -154,14 +155,18 @@ export const COPY = catalogue({
     reason: "Grund",
     note: "Notiz",
     ofTotal,
-    /** The description of a free text a mail hands to people it may not concern. */
-    noNames: "Ohne Namen",
+    /** The description of a free text others read, by mail, in the log or on a page, so it names nobody it may not concern. */
+    noNames: "Ohne Namen, denn andere lesen den Text.",
+    /** Under a birth date or a seat's name: the youngest age the write takes for whoever it names. */
+    ageFloor: (age: number) => `Ab ${boundBy(formatNumber(age), "Jahren")}`,
 
     photo: PHOTO,
     photos: "Fotos",
     logo: "Logo",
     photoOf: (name: Words) => `${PHOTO} von ${textOf(name)}`,
     logoOf: (name: Words) => `Logo von ${textOf(name)}`,
+    /** A chosen file the browser cannot decode as a picture, on the picture box's status line. */
+    unreadablePicture: "Diese Datei ist kein lesbares Bild.",
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
     },
@@ -292,6 +297,7 @@ export const COPY = catalogue({
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
     until: (day: CalendarDay) => `bis ${formatDate(day)}`,
+    start: "Beginn",
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
     /** A list's entry naming nobody, the same word opening the entry. */
@@ -334,6 +340,9 @@ export const COPY = catalogue({
     rolleMark: { kapitaen: "C", co_kapitaen: "Co" } satisfies Record<FLSpielerRolle, string>,
     tore: "Tore",
     punkte: "Punkte",
+    tiebreak: "Bei Punktgleichheit",
+    tordifferenz: "Tordifferenz",
+    direkterVergleich: "Direkter Vergleich",
     name: "Name",
     firstName: "Vorname",
     lastName: "Nachname",
@@ -495,10 +504,14 @@ export const COPY = catalogue({
       label: "Übernimmt zugleich",
       none: "Kein weiterer Sitz",
     },
+    /** Of the team's registration link, once replaced or taken back. */
+    linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
   },
 
   spielplan: {
     spieltage: "Spieltage",
+    /** The referee's remarks in a match's report. */
+    remarks: "Bemerkungen",
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 
@@ -523,6 +536,8 @@ export const COPY = catalogue({
       nichtantretenChip: "Nicht angetreten",
       abgebrochen: "Abgebrochen",
       annulliert: "Annulliert",
+      /** A played match the league declared lost for a side, in the rules' verb, naming no body the league does not have. */
+      spielverlust: "Von der Liga gewertet",
       /** What the event means for the result; a no-show's forfeit is the mail's alone, the callout standing under its score. */
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
@@ -539,6 +554,8 @@ export const COPY = catalogue({
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
     },
+    /** A match by its `spiel_nr`, „Spiel 35“. */
+    number: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
     spielbericht: "Spielbericht",
@@ -547,11 +564,12 @@ export const COPY = catalogue({
     minute: "Minute",
     elfmeterschiessen: ELFMETERSCHIESSEN,
     siegElfmeterschiessen: `${SIEG} im ${ELFMETERSCHIESSEN}`,
+    niederlageElfmeterschiessen: `${NIEDERLAGE} im ${ELFMETERSCHIESSEN}`,
     /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
     elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     bySonderereignis: "Folgt aus dem Sonderereignis",
-    /** The chip of a knockout match whose pairing is not yet confirmed. */
+    /** The chip of a match whose date its clubs, asked about it, have not both confirmed. */
     provisional: "Vorläufig",
     /** A row's result: the goals, and after a shoot-out each side's goals and shoot-out goals added, marked „n. E.“. */
     score: (tore: Pair, elfmeterschiessen: Pair | null) =>

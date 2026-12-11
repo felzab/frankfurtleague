@@ -1,8 +1,10 @@
 import { textOf } from "@/core/copy";
 
+import { Run } from "./Link";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
+import type { ProseText } from "./Link";
 
 const box = tv({
   slots: {
@@ -31,10 +33,18 @@ export type CalloutProps = {
   tone: "info" | "warn" | "danger";
   /** A short head in the hue, where the sentence needs one, or the whole box where the head says all there is. */
   title?: Copy;
-  /** A sentence of the catalogue's, or a record's own text, shown as it was stored. */
-  text?: Words;
+  /**
+   * A sentence of the catalogue's, or a record's own text, shown as it was stored; or the catalogue's runs with links set
+   * inside them, such as a mailbox a phone opens with a tap.
+   */
+  text?: Words | ProseText;
   size?: "small" | "text";
 };
+
+function Text({ text }: { text: NonNullable<CalloutProps["text"]> }) {
+  if (typeof text === "string" || "record" in text) return textOf(text);
+  return <Run text={text} />;
+}
 
 /** A consequence or a state, said in one visible box tinted in its status hue. */
 export function Callout({ tone, title, text, size }: CalloutProps) {
@@ -42,7 +52,11 @@ export function Callout({ tone, title, text, size }: CalloutProps) {
   return (
     <div className={root()}>
       {title !== undefined && <p className={heading()}>{title}</p>}
-      {text !== undefined && <p>{textOf(text)}</p>}
+      {text !== undefined && (
+        <p>
+          <Text text={text} />
+        </p>
+      )}
     </div>
   );
 }

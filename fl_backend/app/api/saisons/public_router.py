@@ -17,6 +17,7 @@ from app.api.saisons.schemas import (
     FLLandingRunning,
     FLSaisonFrameResponse,
     FLSaisonRecord,
+    FLSaisonRules,
     FLSaisonStagesResponse,
     FLSpielPageResponse,
     FLSpielSideStanding,
@@ -202,11 +203,12 @@ async def _landing_saison(
     """The season the site is on in its state, null for a league that has none."""
 
     # The `active` season, which no tier withholds.
-    saison_raw = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date"])
+    saison_raw = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date", "rules"])
     if saison_raw is None:
         return None
 
     saison_id = str(saison_raw["_id"])
+    rules = FLSaisonRules.model_validate(saison_raw["rules"])
     in_saison = {"saison_id": saison_id}
     # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant,
     # known before any match is read so only the reads its state can serve are sent.
@@ -238,11 +240,14 @@ async def _landing_saison(
     )
 
     start = saison_start(saison_raw["start_date"])
+    points, forfeit_ergebnis = rules.points, rules.forfeit_ergebnis
 
     # Decided by the one rule every read of a season's podium uses, so no two say different words of one season.
     podium = public_podium(finale_by_saison.get(saison_id, []))
     if podium is not None:
-        return FLLandingDecided(id=saison_id, state="decided", starts_at=start, podium=podium, teams=teams)
+        return FLLandingDecided(
+            id=saison_id, state="decided", starts_at=start, podium=podium, teams=teams, points=points, forfeit_ergebnis=forfeit_ergebnis
+        )
     if started:
         if recent_raw and upcoming_raw:
             recent_raw, upcoming_raw = recent_raw[:1], upcoming_raw[:1]
@@ -253,6 +258,8 @@ async def _landing_saison(
             recent=FLSpielJoinedListAdapter.validate_python(recent_raw),
             upcoming=FLSpielJoinedListAdapter.validate_python(upcoming_raw),
             teams=teams,
+            points=points,
+            forfeit_ergebnis=forfeit_ergebnis,
         )
 
     return FLLandingBeforeStart(
@@ -261,6 +268,19 @@ async def _landing_saison(
         starts_at=start,
         opening_spiel=FLLandingOpeningSpiel.model_validate(first_raw[0]) if first_raw else None,
         teams=teams,
+        points=points,
+        forfeit_ergebnis=forfeit_ergebnis,
+    )
+
+
+def _window_of(saison_raw: Mapping[str, Any]) -> FLBewerbungWindow:
+    registrierung = saison_raw.get("registrierung")
+
+    return FLBewerbungWindow(
+        saison_id=str(saison_raw["_id"]),
+        end=saison_raw["bewerbung"]["end"],
+        starts_at=saison_start(saison_raw["start_date"]),
+        registrierung_ends_on=None if registrierung is None else registrierung["end"],
     )
 
 
@@ -290,9 +310,7 @@ async def get_landing(
 
     return FLLandingResponse(
         saison=saison,
-        bewerbung_window=None
-        if windows.open is None
-        else FLBewerbungWindow(saison_id=str(windows.open["_id"]), end=windows.open["bewerbung"]["end"]),
+        bewerbung_window=None if windows.open is None else _window_of(windows.open),
         bewerbung_opens_on=windows.opens_on,
         counts=counts,
     )
@@ -407,7 +425,7 @@ async def get_tabelle(
     teams_collection: TeamsReadCollection,
     spiele_collection: SpieleReadCollection,
 ) -> FLTabelleResponse:
-    """Each group's standing over the group phase with its goals counted on every read, and how many of each group advance.
+    """Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
 
     A club that left the season keeps its row; it holds no `platz` where it left before its group was decided, and
     neither does a club that has played no match, listed after every club that has; 404 for a season this tier may not
@@ -419,10 +437,12 @@ async def get_tabelle(
         teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
     )
 
+    rules = saison.rules
     return FLTabelleResponse(
         gruppen=tabelle,
-        qualifiers_per_gruppe=saison.rules.qualifiers_per_gruppe,
-        elfmeterschiessen_in_gruppenphase=saison.rules.elfmeterschiessen_win_points is not None,
+        qualifiers_per_gruppe=rules.qualifiers_per_gruppe,
+        points=rules.points,
+        tiebreak_order=rules.tiebreak_order,
     )
 
 

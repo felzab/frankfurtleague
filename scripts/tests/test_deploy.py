@@ -332,19 +332,14 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged(tmp_path: Path):
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-@pytest.mark.parametrize(
-    ("env_lines", "kept"),
-    [
-        pytest.param("RESTORE_HOLD=on\n", "RESTORE_HOLD=on\n", id="a-restore-holding-the-passes"),
-        pytest.param("STRAY=1\n", "", id="a-line-of-no-hold"),
-    ],
-)
-def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str, tmp_path: Path):
-    """A deploy during a restore that lifted the hold would let the hourly passes run on data the read-back has not passed."""
-    code, out, err, calls, pinned = deploy(tmp_path, env_lines=env_lines)
+@pytest.mark.parametrize("delimiter", ["=", " = ", ": "], ids=["bare", "spaced", "colon"])
+def test_the_pin_keeps_the_league_s_account_and_the_restore_hold_the_running_env_holds_and_no_other(delimiter: str, tmp_path: Path):
+    """Dropped, the account the owner set leaves the transfer out of every request mail, and a restore's hold lets the hourly passes run."""
+    account = f"KOSTENBEITRAG_IBAN{delimiter}XX00 MADE UP FOR THIS TEST\n"
+    code, out, err, calls, pinned = deploy(tmp_path, env_lines=f"{account}STRAY=1\nRESTORE_HOLD=on\n")
 
     assert code == 0, out + err
-    assert pinned == f"TAG={NEW}\n{kept}", pinned
+    assert pinned == f"TAG={NEW}\n{account}RESTORE_HOLD=on\n", pinned
 
 
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):

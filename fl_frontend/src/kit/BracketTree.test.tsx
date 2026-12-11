@@ -13,6 +13,7 @@ const ROUND_NAMES = [phase.achtelfinale, phase.viertelfinale, phase.halbfinale, 
 
 const spiel = (id: string): BracketSpiel => ({
   id,
+  spielNr: 1,
   href: `/saisons/2027/spiele/${id}`,
   when: COPY.spielplan.when(null, null),
   team1: { name: { record: `Heim ${id}` }, plaque: { quelle: COPY.spielplan.quelle.gruppeShort("A", 1) } },

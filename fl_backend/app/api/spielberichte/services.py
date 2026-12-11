@@ -14,7 +14,14 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtVorschlag,
 )
 from app.api.spielbestaetigungen.services import austritt_ends_the_booking
-from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielElfmeterschiessen, is_played, team_id_of
+from app.api.spiele.schemas import (
+    SONDEREREIGNIS_NO_SHOW,
+    SONDEREREIGNIS_SPIELVERLUST,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
+    FLSpielElfmeterschiessen,
+    is_played,
+    team_id_of,
+)
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -102,22 +109,23 @@ def build_submitted_pipeline(*, saison_id: str, spiel_fields: Mapping[str, int])
     ]
 
 
+# The fixture's fields `bericht_state_of` reads.
+STATE_SPIEL_FIELDS: Final[Mapping[str, int]] = {
+    "team1.team_id": 1,
+    "team1.tore": 1,
+    "team2.team_id": 1,
+    "team2.tore": 1,
+    "ergebnis": 1,
+    "sonderereignis": 1,
+    "elfmeterschiessen": 1,
+}
+
+
 def build_state_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
     """A season's reports, each beside its fixture's result fields."""
 
     return [
-        *build_submitted_pipeline(
-            saison_id=saison_id,
-            spiel_fields={
-                "team1.team_id": 1,
-                "team1.tore": 1,
-                "team2.team_id": 1,
-                "team2.tore": 1,
-                "ergebnis": 1,
-                "sonderereignis": 1,
-                "elfmeterschiessen": 1,
-            },
-        ),
+        *build_submitted_pipeline(saison_id=saison_id, spiel_fields=STATE_SPIEL_FIELDS),
         {"$project": {"_id": 0, "spiel_id": 1, "bericht": 1, "spiel": 1}},
     ]
 
@@ -221,13 +229,16 @@ def find_elfmeter_in_gruppe_refusal(*, context: BerichtContext, payload: FLSpiel
 
 
 def find_missing_elfmeterschiessen_refusal(*, context: BerichtContext, payload: FLSpielberichtBerichtPayload) -> tuple[FieldFault, ...]:
-    """A fault on each shoot-out box where the proposal is a level group result the save would refuse without one, or none."""
+    """A fault on each shoot-out box where a level group result stating no event proposes no shoot-out, or none.
+
+    An abandonment's result is the committee's to decide, and a no-show's goals are the league's to compose.
+    """
 
     if context.spiel["saison_phase"] != "gruppenphase" or not context.elfmeterschiessen_in_gruppenphase:
         return ()
 
     proposed = payload.proposed()
-    if proposed.elfmeterschiessen is not None or proposed.sonderereignis is not None or proposed.team1_tore != proposed.team2_tore:
+    if proposed.sonderereignis is not None or proposed.elfmeterschiessen is not None or proposed.team1_tore != proposed.team2_tore:
         return ()
 
     return tuple(
@@ -318,8 +329,6 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
 
 
-# The states awaiting the administrator: an adopted report awaits nothing, and one on a match that took no place awaits
-# nothing anyone can do.
 type FLSpielberichtOpenState = Literal["proposed", "differing", "sides_changed"]
 
 BERICHT_OPEN_STATES: Final[frozenset[FLSpielberichtOpenState]] = frozenset(get_args(FLSpielberichtOpenState.__value__))
@@ -332,10 +341,13 @@ def is_open(state: FLSpielberichtState) -> TypeIs[FLSpielberichtOpenState]:
 
 
 def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any]) -> FLSpielberichtState:
-    """The state a report reads in, from the fixture and the adoption."""
+    """The state a report reads in, from the fixture and the administrator's decision on it."""
 
     if is_cancelled(sonderereignis=spiel_raw.get("sonderereignis")):
         return "cancelled"
+
+    if spiel_raw.get("sonderereignis") in SONDEREREIGNIS_SPIELVERLUST:
+        return "awarded"
 
     # Ahead of every comparison of the result: a proposal by side is about the clubs its last write found, and read
     # against another club's result it would credit that club.
@@ -346,7 +358,7 @@ def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any
         return "proposed"
 
     if not vorschlag_matches(bericht.ergebnis_vorschlag, spiel_raw):
-        return "differing"
+        return "set_aside" if bericht.adopted else "differing"
 
     # Awaiting only its adoption, which the match editor still offers: read as differing, a proposal the fields already
     # hold could never be adopted, and its cards would never be published.

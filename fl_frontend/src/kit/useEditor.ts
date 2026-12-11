@@ -203,7 +203,9 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
   const question: SaveQuestion | null = refused !== null && refused !== declined ? (refused.ask ?? null) : null;
 
   const send = (confirm?: string) => {
-    setHeld((state) => ({ ...state, sentEditCount: state.editCount }));
+    // An edit equal to the stored value holds no change, so it goes, and the field shows what the save serves back even
+    // where the write moved it for another field's sake.
+    setHeld((state) => ({ ...state, edits: changesOf(record.values, state.edits), sentEditCount: state.editCount }));
     form.submit({ id: record.id, version: current.base, changes, ...(confirm === undefined ? {} : { confirm }) });
   };
 

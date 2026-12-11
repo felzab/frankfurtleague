@@ -11,6 +11,7 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
@@ -29,7 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.registrierungConfirmation;
 
-/** A pupil the league already holds meets the same question as a new one. */
+/** The note's own id, read with the act's name by a screen reader. */
+const REPLACES_ID = "replaces-earlier";
+
+/** A pupil the league already holds meets the same question as a new one, told beside the act that it replaces their earlier answer. */
 export default function RegistrierungConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
@@ -54,11 +58,23 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     acts: { primary: COPY.page.registrierungConfirmation },
     // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
     carry: { token, "text_versions.scope": SPIELER_TEXT_VERSIONS.scope, "text_versions.media": SPIELER_TEXT_VERSIONS.media },
+    ...(view.returning
+      ? {
+          note: (
+            <EinwilligungLine
+              id={REPLACES_ID}
+              line={[WORDS.replacesEarlier]}
+            />
+          ),
+          describedBy: REPLACES_ID,
+        }
+      : {}),
     children: (
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
         media={SPIELER_WORDINGS.media}
         // The range the write judges, as the link's view serves it.
+        minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
       />

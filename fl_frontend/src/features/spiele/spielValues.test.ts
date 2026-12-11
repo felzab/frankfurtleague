@@ -19,7 +19,6 @@ const STORED: SpielValues = {
   elfmeterschiessen1: "",
   elfmeterschiessen2: "",
   sonderereignis: "",
-  note: "",
 };
 
 /** The referee's report proposing 3:1, at its second version. */

@@ -647,7 +647,9 @@ async def _owed_notices(database: AsyncDatabase) -> list[tuple[str, Any]]:
 def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
     """One notice of a press's `data` per holder the suite's grants hold, each in effect."""
 
-    return sorted((grant["address"], {"kind": "withdrawal_notice", **data, "erased": False}) for grant in grants_for_the_suite())
+    notice = {"kind": "withdrawal_notice", **data, "erased": False, "withdrawn_on": "2026-10-03"}
+
+    return sorted((grant["address"], notice) for grant in grants_for_the_suite())
 
 
 @pytest.mark.db
@@ -763,6 +765,7 @@ class TestAPendingBewerbungsSeats:
             {
                 "bewerbung_id": str(PENDING_OID),
                 "saison_id": ACTIVE_SAISON,
+                "seats_confirmed": 3,
                 "seats": ["trainer", "ansprechperson"],
                 "persons": [
                     {

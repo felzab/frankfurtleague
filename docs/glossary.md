@@ -61,7 +61,7 @@ names it `kader` wherever it means it, its cap included. The word also names an 
 `kader`, the school's estimate in two counts, a pupil's own squad row of one season, and the consent
 scope `kader_public`.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLKaderResponse` over `:: FLKaderRow`, its
-cap `fl_backend/app/api/spieler/services.py :: KaderRoom`; the other senses
+cap `fl_backend/app/api/spieler/schemas.py :: FLKaderRoom`; the other senses
 `fl_backend/app/api/bewerbungen/schemas.py :: FLBewerbungKader` and
 `fl_backend/app/api/spieler/schemas.py :: FLSpielerSelfKaderRow`.
 
@@ -112,9 +112,13 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 **Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
-written from it, only by an administrator in the match editor. A null `spieler_id` is a pupil erased
+written from it, only by an administrator in the match editor. Its `bericht.adopted` flag holds that
+an administrator's save decided on what the referee last wrote, and the referee's next write lowers
+it: the report reads adopted where the saved result is the proposal, and set aside where the save
+kept another, so it awaits nothing and leaves the Übersicht. A null `spieler_id` is a pupil erased
 since, or a card's player nobody could name.\
-**In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`.\
+**In code:** `fl_backend/app/api/spielberichte/schemas.py :: FLSpielbericht`, its state
+`fl_backend/app/api/spielberichte/services.py :: bericht_state_of`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Aufstellung`
@@ -146,9 +150,9 @@ server from the two `tore` values. A shoot-out is never part of it.\
 ### `Elfmeterschießen`
 
 **Is:** `elfmeterschiessen` on a match, the penalty shoot-out's own scoreline, null on every match
-that did not finish level and on every no-show. In the knockout it decides who advances. A group
-match holds one only in a season whose rules set `elfmeterschiessen_win_points`, and the table then
-counts the match by it.\
+that did not finish level, on every no-show and on every match the league declares lost. In the
+knockout it decides who advances. A group match holds one only in a season whose `points` are of the
+kind `elfmeterschiessen`, and the table then counts the match by it.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielElfmeterschiessen`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
@@ -183,8 +187,12 @@ than globally, by which a `Quelle` names a match.\
 
 **Is:** what happened to a fixture beyond being played, one of a closed set, or `null` where there
 is nothing to say. It is not a delete: the match keeps its row, its `spiel_nr` and its bracket slot,
-and a no-show still counts in the table through its awarded result.\
-**In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`.\
+and a no-show still counts in the table through its awarded result. `spielverlust_team1` and
+`spielverlust_team2` name the side a played match is declared lost for, the rules' „Spielverlust“,
+on the public pages „Von der Liga gewertet“ and in the match editor „Spielverlust Team 1“ or
+„Spielverlust Team 2“.\
+**In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`; the groupings each
+reader asks, `fl_backend/app/api/spiele/schemas.py :: SONDEREREIGNIS_FORFEITED_BY` among them.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
 ### `Paarung`
@@ -310,9 +318,12 @@ ordinary state, and it is never a contact [`seat`](#seat).\
 **Is:** `owner` or `administration`, the tier of access to the league's administration a grant row
 holds; `owner` stands on exactly one row and alone adds, removes and hands over administrators. In
 code `admin` names the administration area, so the tier is always `admin_tier`, and it is neither
-`rolle` nor the session's `isAdmin`.\
+`rolle` nor the session's `isAdmin`. On screen the `owner` tier is „Leitung“ and the
+`administration` tier „Verwaltung“.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLAdminTier`, held to one owner by
-`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`.
+`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`; the screen words
+`fl_frontend/src/core/copy.ts :: OWNER_TIER` and
+`fl_frontend/src/core/copy/shared.ts :: COPY.shared.administration`.
 
 ### `stufe`
 
@@ -410,16 +421,18 @@ every read and stored nowhere.\
 
 **Is:** a win, a draw and a loss, what a played match gives a club, each worth the points the
 season's rules set. A group match decided by an `Elfmeterschießen` is a win or a loss in the
-shoot-out, counted apart from the three.\
+shoot-out, counted apart from the three, and a season deciding level group matches so has no draw.\
 **In code:** counted as `siege`, `unentschieden`, `niederlagen`, `siege_elfmeterschiessen` and
 `niederlagen_elfmeterschiessen` on `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`, worth
-`win_points`, `draw_points`, `loss_points`, `elfmeterschiessen_win_points` and `draw_points` on
-`fl_backend/app/api/saisons/schemas.py :: FLSaisonRules`.
+`win_points`, `draw_points`, `loss_points`, `elfmeterschiessen_win_points` and
+`elfmeterschiessen_loss_points` on the two kinds of
+`fl_backend/app/api/teams/schemas.py :: FLSaisonPoints`.
 
 ### `punkte`
 
 **Is:** what a club holds in one season's table, its points: the sum of what its wins, draws and
-losses are worth, those in a shoot-out included. The worths are spelled `points`.\
+losses are worth, those in a shoot-out included. The worths are spelled `points`, a season's
+`rules.points`.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLTeamStatistik`'s `punkte`.
 
 ### `mietpreis` · `default_mietpreis`
@@ -443,9 +456,12 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it.\
+stores it. Both name the league's account to pay it to where the host sets one, read from the
+frontend's environment and never stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
-`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`.
+`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the account is
+`fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
+**See:** [`ops/spec.md`](ops/spec.md#15-the-environments).
 
 ### `saison_teams` · `saison_spieler`
 

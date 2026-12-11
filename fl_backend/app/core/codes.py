@@ -96,8 +96,11 @@ class Code(StrEnum):
     BEWERBUNG_KONTAKTE_UNCONFIRMED = auto()
     BEWERBUNG_KONTAKT_REPEATED = auto()
     TRIKOT_FARBE_TAKEN = auto()
-    # A club named as another club of the season is, on every write putting it there.
+    # A new school's name that a club of the season plays under, judged at the public submission alone.
     TEAM_NAME_TAKEN = auto()
+    # A club entered by hand that an open application of the season names, by the club or by its school's name: its
+    # acceptance is the entry, and a second one would leave the application to lapse with notice.
+    TEAM_ENTRY_BEWERBUNG_OPEN = auto()
     # Judged on a reference the save moves, or keeps on a fixture it reopens: `spielort_still_booked` lets a venue
     # retire while only played or called-off fixtures hold it, so refusing an unrelated edit of one would be false.
     BOOKING_UNKNOWN_RESOURCE = auto()
@@ -188,14 +191,13 @@ class Code(StrEnum):
     RULES_BRACKET_IMPOSSIBLE = auto()
     RULES_GRUPPEN_IN_USE = auto()
     RULES_CAPACITY_BELOW_USE = auto()
-    # The freeze on points, tiebreak and qualifiers, once the season has started or is `past`.
+    # The freeze on points, forfeit award, tiebreak and qualifiers, once the season has started or is `past`.
     RULES_SAISON_STARTED = auto()
     RULES_QUALIFIERS_ABOVE_GRUPPE = auto()
-    RULES_UNENTSCHIEDEN_OUTVALUES_WIN = auto()
-    RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN = auto()
-    RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER = auto()
+    # One code for every worth, since one order runs from the win down to the loss in either kind of season.
+    RULES_POINTS_OUT_OF_ORDER = auto()
     RULES_KADER_BELOW_USE = auto()
-    RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT = auto()
+    RULES_FORFEIT_SIEGER_NOT_AHEAD = auto()
     RULES_SHAPE_AFTER_SPIELPLAN = auto()
     SCHIEDSRICHTER_RETIRED = auto()
     SCHIEDSRICHTER_NO_ADDRESS = auto()
@@ -232,7 +234,7 @@ class Code(StrEnum):
     # code for both writes, which read one rule against one squad.
     SPIELER_NOT_IN_KADER = auto()
     STATE_ERGEBNIS_ON_A_NON_EVENT = auto()
-    STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES = auto()
+    STATE_FORFEIT_WITHOUT_TWO_SIDES = auto()
     # Every pick of two clubs that is no swap, one club twice or a pair the season decides is none: the person's pick is
     # what is refused, so a 422.
     SWAP_NOT_A_SWAP = auto()
@@ -287,6 +289,7 @@ type FieldCode = Literal[
     Code.BEWERBUNG_KONTAKT_REPEATED,
     Code.TRIKOT_FARBE_TAKEN,
     Code.TEAM_NAME_TAKEN,
+    Code.TEAM_ENTRY_BEWERBUNG_OPEN,
     Code.KADER_ROLLE_TAKEN,
     Code.KADER_NUMMER_OUTSIDE_RANGE,
     Code.SPIEL_DOUBLE_BOOKED,
@@ -305,14 +308,12 @@ type FieldCode = Literal[
     Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED,
     Code.SPIELER_NOT_IN_KADER,
     Code.ELIGIBILITY_DISQUALIFIED,
-    Code.STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES,
+    Code.STATE_FORFEIT_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
     Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
-    Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
-    Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
-    Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
-    Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
+    Code.RULES_POINTS_OUT_OF_ORDER,
+    Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,
     Code.RULES_GRUPPEN_IN_USE,
     Code.RULES_CAPACITY_BELOW_USE,
     Code.RULES_KADER_BELOW_USE,

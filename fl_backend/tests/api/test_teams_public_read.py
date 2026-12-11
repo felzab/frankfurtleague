@@ -45,7 +45,7 @@ KONTAKT_BIRTH_DATE = "1984-05-09"
 def saison_document(saison_id: str = SAISON, status: str = "active") -> dict[str, Any]:
     """The Tabelle derives every figure in it from these rules, and the finale is seeded from the placings they rank."""
 
-    rules = documents.rules_document(win_points=3, draw_points=1, qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
+    rules = documents.rules_document(points=documents.unentschieden_points(), qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
     return documents.saison_document(saison_id, status, rules=rules)
 

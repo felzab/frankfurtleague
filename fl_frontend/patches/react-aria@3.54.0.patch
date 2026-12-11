@@ -1,3 +1,84 @@
+diff --git a/dist/private/form/useFormValidation.cjs b/dist/private/form/useFormValidation.cjs
+index c33001db85994656e3109be499bf722aa6dfd1e5..38f9a422d6060a905bf1b6b085a61e2ae5b7fa75 100644
+--- a/dist/private/form/useFormValidation.cjs
++++ b/dist/private/form/useFormValidation.cjs
+@@ -60,6 +60,9 @@ function $2dfbb9cb434f8768$export$b8473d3665f3a75a(props, state, ref) {
+     let onChange = (0, $d6e22460ce4d6b26$exports.useEffectEvent)(()=>{
+         state.commitValidation();
+     });
++    let onSubmit = (0, $d6e22460ce4d6b26$exports.useEffectEvent)(()=>{
++        if (state.displayValidation.isInvalid && !state.realtimeValidation.isInvalid) state.commitValidation();
++    });
+     (0, $cUcSW$react.useEffect)(()=>{
+         let input = ref?.current;
+         if (!input) return;
+@@ -84,10 +87,12 @@ function $2dfbb9cb434f8768$export$b8473d3665f3a75a(props, state, ref) {
+         input.addEventListener('change', onChange);
+         // oxlint-disable-next-line rsp-rules/no-non-composing-event-listener
+         form?.addEventListener('reset', onReset);
++        form?.addEventListener('submit', onSubmit);
+         return ()=>{
+             input.removeEventListener('invalid', onInvalid);
+             input.removeEventListener('change', onChange);
+             form?.removeEventListener('reset', onReset);
++            form?.removeEventListener('submit', onSubmit);
+             if (form) // @ts-ignore
+             form.reset = reset;
+         };
+diff --git a/dist/private/form/useFormValidation.js b/dist/private/form/useFormValidation.js
+index 9355c0e6d64a623e844cc8365d324f1c8aef7108..f154549c9e94b25a3a4dba3fa59555d905c1447a 100644
+--- a/dist/private/form/useFormValidation.js
++++ b/dist/private/form/useFormValidation.js
+@@ -56,6 +56,9 @@ function $3bea40a930a50ce5$export$b8473d3665f3a75a(props, state, ref) {
+     let onChange = (0, $85567ef950781b7d$export$7f54fc3180508a52)(()=>{
+         state.commitValidation();
+     });
++    let onSubmit = (0, $85567ef950781b7d$export$7f54fc3180508a52)(()=>{
++        if (state.displayValidation.isInvalid && !state.realtimeValidation.isInvalid) state.commitValidation();
++    });
+     (0, $auk5t$useEffect)(()=>{
+         let input = ref === null || ref === void 0 ? void 0 : ref.current;
+         if (!input) return;
+@@ -80,10 +83,12 @@ function $3bea40a930a50ce5$export$b8473d3665f3a75a(props, state, ref) {
+         input.addEventListener('change', onChange);
+         // oxlint-disable-next-line rsp-rules/no-non-composing-event-listener
+         form === null || form === void 0 ? void 0 : form.addEventListener('reset', onReset);
++        form === null || form === void 0 ? void 0 : form.addEventListener('submit', onSubmit);
+         return ()=>{
+             input.removeEventListener('invalid', onInvalid);
+             input.removeEventListener('change', onChange);
+             form === null || form === void 0 ? void 0 : form.removeEventListener('reset', onReset);
++            form === null || form === void 0 ? void 0 : form.removeEventListener('submit', onSubmit);
+             if (form) // @ts-ignore
+             form.reset = reset;
+         };
+diff --git a/dist/private/form/useFormValidation.mjs b/dist/private/form/useFormValidation.mjs
+index 9f77c8a603448eb3c2508fd92a02a9e93c0c4b9d..3bf4107928564a9ed172ab3e329260a816629bfe 100644
+--- a/dist/private/form/useFormValidation.mjs
++++ b/dist/private/form/useFormValidation.mjs
+@@ -54,6 +54,9 @@ function $860f7da480e22816$export$b8473d3665f3a75a(props, state, ref) {
+     let onChange = (0, $fe16bffc7a557bf0$export$7f54fc3180508a52)(()=>{
+         state.commitValidation();
+     });
++    let onSubmit = (0, $fe16bffc7a557bf0$export$7f54fc3180508a52)(()=>{
++        if (state.displayValidation.isInvalid && !state.realtimeValidation.isInvalid) state.commitValidation();
++    });
+     (0, $axvKP$useEffect)(()=>{
+         let input = ref?.current;
+         if (!input) return;
+@@ -78,10 +81,12 @@ function $860f7da480e22816$export$b8473d3665f3a75a(props, state, ref) {
+         input.addEventListener('change', onChange);
+         // oxlint-disable-next-line rsp-rules/no-non-composing-event-listener
+         form?.addEventListener('reset', onReset);
++        form?.addEventListener('submit', onSubmit);
+         return ()=>{
+             input.removeEventListener('invalid', onInvalid);
+             input.removeEventListener('change', onChange);
+             form?.removeEventListener('reset', onReset);
++            form?.removeEventListener('submit', onSubmit);
+             if (form) // @ts-ignore
+             form.reset = reset;
+         };
 diff --git a/dist/private/utils/scrollIntoView.cjs b/dist/private/utils/scrollIntoView.cjs
 index 2d12bf2ce3344d04d0bee2d9e6a1e064e89a4d2f..fe5bacfdb5393a2dbd4af1081ad375a14ba23ed4 100644
 --- a/dist/private/utils/scrollIntoView.cjs

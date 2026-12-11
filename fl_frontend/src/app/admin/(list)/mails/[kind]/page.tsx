@@ -16,6 +16,7 @@ import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import { wordsOf } from "../mailWords";
 
+import type { Copy } from "@/core/copy";
 import type { Mail } from "@/core/mail/emailShell";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { Metadata } from "next";
@@ -52,7 +53,9 @@ function casesOf<A extends MailKind>(kind: A): readonly [Case, ...Case[]] {
   return [built(first), ...rest.map(built)];
 }
 
-function optionOf({ id, mail }: Case, cases: readonly Case[]) {
+function optionOf({ id, mail }: Case, cases: readonly Case[], labels: Readonly<Partial<Record<string, Copy>>> = {}) {
+  const own = labels[id];
+  if (own !== undefined) return { id, label: own };
   const subject = mail.subjectLine;
   const shared = cases.some((other) => other.id !== id && other.mail.subjectLine === subject);
   return { id, label: shared ? { record: sentenceText(mail.paragraphs[0][0]) } : subject };
@@ -61,7 +64,7 @@ function optionOf({ id, mail }: Case, cases: readonly Case[]) {
 async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> {
   const kind = await findKind(params);
   if (kind === null) notFound();
-  const { name, occasion, recipients } = wordsOf(kind);
+  const { name, occasion, recipients, cases: labels } = wordsOf(kind);
   const cases = casesOf(kind);
   const named = filterValue((await searchParams)[CASE], cases);
   const chosen = cases.find(({ id }) => id === named) ?? cases[0];
@@ -83,7 +86,14 @@ async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> 
             html={html}
             {...(cases.length === 1
               ? {}
-              : { cases: { name: CASE, label: WORDS.case, options: cases.map((entry) => optionOf(entry, cases)), value: chosen.id } })}
+              : {
+                  cases: {
+                    name: CASE,
+                    label: WORDS.case,
+                    options: cases.map((entry) => optionOf(entry, cases, labels)),
+                    value: chosen.id,
+                  },
+                })}
           />
         ),
       },

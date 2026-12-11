@@ -79,7 +79,7 @@ def junction(team_id: ObjectId) -> dict[str, Any]:
 def saison_document() -> dict[str, Any]:
     """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_saison` resolves."""
 
-    rules = documents.rules_document(win_points=3, draw_points=1, qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
+    rules = documents.rules_document(points=documents.unentschieden_points(), qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
     return documents.saison_document(SAISON_ID, "active", rules=rules)
 
@@ -224,6 +224,7 @@ async def call_patch(
     *,
     dry_run: bool = False,
     adopts_bericht: int | None = None,
+    shows_bericht: int | None = None,
     confirming: list[FLSpielVoidedErgebnis] | None = None,
     now: datetime | None = None,
     aufstellungen: Any = None,
@@ -252,6 +253,7 @@ async def call_patch(
             collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
             **wired(patch_spiel, database),
             adopts_bericht=adopts_bericht,
+            shows_bericht=shows_bericht,
             germany_now=ADOPTED_AT if now is None else now,
             dry_run=dry_run,
             session=session,

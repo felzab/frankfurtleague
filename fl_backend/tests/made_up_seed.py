@@ -64,6 +64,7 @@ from app.core.crud import ANCHOR_FIELD, Anchored
 from app.core.db import new_client
 from app.readback import CRASHED, RECORD_MODELS, REFUSED, UNJUDGED
 from app.shared.einwilligung_evidence import compose_initial
+from app.shared.folding import name_of
 from app.shared.schemas.addresses import FLAddress
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
 from app.shared.schemas.literals import FLAddressChangeWay
@@ -77,6 +78,7 @@ from tests.documents import (
     ban_document,
     bericht_document,
     bewerbung_document,
+    elfmeterschiessen_points,
     grant_document,
     invitation_document,
     mailbox_anchor_document,
@@ -96,6 +98,7 @@ from tests.documents import (
     spielort_document,
     spieltag_document,
     team_document,
+    unentschieden_points,
 )
 
 # The seasons, people, clubs, fixtures and links the journeys type, read by them too.
@@ -472,11 +475,11 @@ class MadeUpLeague:
         dates: Sequence[tuple[str | None, str | None]],
         play: Callable[[int], Mapping[str, Any]],
         knockout: Mapping[int, tuple[str, str]] | None = None,
-        elfmeterschiessen_win_points: int | None = None,
+        points: Mapping[str, Any] | None = None,
     ) -> Saison:
         """One season drawn by the backend's draw over `gruppen`, then dated by `dates`, played by `play` and filled by `knockout`."""
 
-        rules = rules_document(number_of_gruppen=len(gruppen), elfmeterschiessen_win_points=elfmeterschiessen_win_points)
+        rules = rules_document(number_of_gruppen=len(gruppen), points=unentschieden_points() if points is None else points)
         entries = [(gruppe, name) for gruppe, names in gruppen.items() for name in names]
         rows = [
             saison_team_document(
@@ -638,7 +641,7 @@ class MadeUpLeague:
                 (self.day(35), self.day(35)),
             ],
             play=running_play,
-            elfmeterschiessen_win_points=2,
+            points=elfmeterschiessen_points(),
         )
         # The registration window ended the day before the season began, and its link stays open: an entry now is a
         # nominee (`entry_is_a_nominee`).
@@ -1319,6 +1322,7 @@ class MadeUpLeague:
             data=FLBewerbungLinkData(
                 kind="bewerbung_confirmation",
                 saison_id=PLANNED,
+                name=name_of(self.bounced["kontakte"]["ansprechperson"]),
                 seats=["ansprechperson"],
                 deadline=self.bounced["confirmations"]["ansprechperson"]["deadline"],
             ),

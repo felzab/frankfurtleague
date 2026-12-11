@@ -3,15 +3,20 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 import { seat } from "@/test-support/subjectFixtures";
+import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type {
+  FLAccountSeatEinwilligung,
   FLAufstellungPhase,
   FLTeamOverviewResponse,
   FLTeamPanelAufstellung,
@@ -19,11 +24,15 @@ import type {
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
+import type { ProseText } from "@/kit/Link";
 import type { ReactElement } from "react";
 
 const TEAM = "6af32ed4205642a3fd5ee7e1";
 
 const stored = { read: undefined as FLTeamOverviewResponse | undefined };
+
+// The person's seats as Konto serves them, each club season's WhatsApp choice alone.
+const account = { seats: [] as ReadonlyArray<Pick<FLAccountSeatEinwilligung, "team_id" | "saison_id" | "scope">> };
 
 // The league's calendar day the deadlines and the decline's proposal are judged by, set before the session is made so
 // its stamps share the clock.
@@ -31,7 +40,17 @@ vi.setSystemTime(new Date("2026-11-10T12:00:00+01:00"));
 
 const ANSWERED = /^\/spielbestaetigungen\/[0-9a-f]{24}\/answer\/team$/u;
 const backend = serveBackend(({ method, path }) => {
+  if (method === "GET" && path === "/saisons/frame")
+    return {
+      active_saison_id: "2027",
+      saisons: [
+        { id: "2027", status: "active" },
+        { id: "2026", status: "past" },
+      ],
+    };
   if (method === "GET" && path === `/teams/${TEAM}/saisons/2027/overview`) return stored.read;
+  if (method === "GET" && path === "/account/einwilligungen")
+    return { ...account, bewerbungen: [], registrierungen: [], schiedsrichter: [], spieler: null };
   return method === "POST" && ANSWERED.test(path) ? new Response(null, { status: 204 }) : undefined;
 });
 signedInRequest({ email: "pia@example.org", records: { seats: [seat({ team_id: TEAM, saison_id: "2027", saison_status: "active" })] } });
@@ -53,10 +72,9 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   ...overrides,
 });
 
-async function rowsOf(
-  card: string,
-  held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetigungen" | "aufstellungen" | "registrierungen">>,
-): Promise<ReadonlyArray<CardActRowProps & { id: string }>> {
+type Rows = ReadonlyArray<CardActRowProps & { id: string }>;
+
+async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetigungen" | "aufstellungen" | "registrierungen">>) {
   stored.read = {
     shorthand: "AHO",
     full_name: "Ahorn-Gymnasium",
@@ -67,12 +85,53 @@ async function rowsOf(
     seats: [],
     ...held,
   } satisfies FLTeamOverviewResponse;
-  const page = TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<typeof TeamOverviewPage>[0]) as {
-    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: ReadonlyArray<CardActRowProps & { id: string }> }> }> } };
+  const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
+    typeof TeamOverviewPage
+  >[0])) as {
+    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> } };
   };
-  const { cards } = await page.props.list.content;
+  return page.props.list.content;
+}
+
+async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise<Rows> {
+  const { cards } = await pageOf(held);
   return cards.find(({ id }) => id === card)?.rows ?? [];
 }
+
+// The harm: a contact pointed to a group they never joined, or past the group they are in, finds nobody there on the
+// day; a choice given on another club or season is not theirs here.
+describe("the pointer for trouble at a match", () => {
+  const OTHER_TEAM = "6af32ed4205642a3fd5ee7e2";
+  const pointerOf = async (seats: typeof account.seats) => {
+    account.seats = seats;
+    return (await pageOf({})).seats.foot.text;
+  };
+
+  it("names the WhatsApp group to a contact who allowed it on this club's season, else the league's mailbox", async () => {
+    const allowed = await pointerOf([{ team_id: TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" }]);
+    const elsewhere = await pointerOf([
+      { team_id: TEAM, saison_id: "2027", scope: "kontakt_data" },
+      { team_id: OTHER_TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" },
+      { team_id: TEAM, saison_id: "2026", scope: "kontakt_data_whatsapp" },
+    ]);
+
+    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
+  });
+});
+
+// The harm: anyone signed in, typing any club's id, read that club's season as closed, where a team page turns away a
+// person holding no seat on the club.
+describe("a past season's address", () => {
+  const pastAt = (team: string) =>
+    TeamOverviewPage({ params: Promise.resolve({ team, saison: "2026" }) } as Parameters<typeof TeamOverviewPage>[0]);
+
+  it("says the season is closed to a person holding the club, and turns away one who does not", async () => {
+    const held = (await pastAt(TEAM)) as { props: { card: { title: string } } };
+    const refused = await thrownRedirect(pastAt("6af32ed4205642a3fd5ee7e2"));
+
+    expect([held.props.card.title, refused.address]).toStrictEqual([SERVER_COPY.area.pastSaison, ROUTES.area.path()]);
+  });
+});
 
 const spielbestaetigungen = (...rows: readonly FLTeamPanelSpielbestaetigung[]) =>
   rowsOf("spielbestaetigungen", { spielbestaetigungen: [...rows] });
@@ -169,7 +228,7 @@ describe("a line-up's row", () => {
     const aufstellung = (phase: FLAufstellungPhase): FLTeamPanelAufstellung => ({
       spiel_id: "0000000000000000000000a1",
       ansetzung: { date: "2026-11-14", time: "16:00:00", spielort: null, team1_name: "Ahorn", team2_name: "Eiche" },
-      marks: { due_at: "2026-11-13T15:00:00Z", phase, stored: false },
+      marks: { due_at: "2026-11-13T15:00:00Z", locks_at: "2026-11-14T14:00:00Z", phase, stored: false },
     });
     const rows = await rowsOf("aufstellungen", { aufstellungen: [aufstellung("open"), aufstellung("overdue"), aufstellung("locked")] });
 

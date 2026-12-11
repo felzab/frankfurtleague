@@ -3,7 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import { formatNumber, formatOrdinal } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
 
-import { cardHover, cardSurface, rowHeight, stacked, tableBase } from "./cardStyles";
+import { cardSurface, linkedRow, rowHeight, stacked, tableBase } from "./cardStyles";
 import { CutRow, CutText } from "./CutText";
 import { Link } from "./Link";
 import { RowEnd } from "./RowEnd";
@@ -54,7 +54,7 @@ const torschuetzen = tv({
       end: { head: "@max-2xl:hidden" },
     },
     linked: {
-      true: { row: cardHover() },
+      true: { row: linkedRow() },
     },
   },
 });

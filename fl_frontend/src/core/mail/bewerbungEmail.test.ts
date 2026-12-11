@@ -12,6 +12,7 @@ const ORIGIN = "http://localhost:3000";
 const LINK: FLBewerbungLinkData = {
   kind: "bewerbung_confirmation",
   saison_id: "2627",
+  name: "Ada Ansprech",
   seats: ["trainer"],
   deadline: "2026-09-18",
 };
@@ -32,6 +33,7 @@ const ZUSAGE: FLBewerbungZusageData = {
   team: "Adler",
   shorthand: "ADX",
   saison_id: "2627",
+  saison_starts_on: "2026-09-05",
   seats: ["trainer"],
   gruppe: "A",
   trikot_farbe: "blau",

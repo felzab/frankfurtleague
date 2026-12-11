@@ -282,7 +282,7 @@ class TestTheLinks:
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
-            await stop_by_link(database, client, minted.stop_token)
+            stop = await stop_by_link(database, client, minted.stop_token)
 
             new, previous, pressed, stopped = (
                 await view(database, client, minted.token),
@@ -295,6 +295,8 @@ class TestTheLinks:
         assert (new.side, new.state, new.kind, new.ended_on) == ("new", "ended", "stopped", TODAY)
         assert (previous.side, previous.state, previous.kind, previous.ended_on) == ("previous", "ended", "stopped", TODAY)
         assert (pressed, stopped) == (Code.ADDRESS_CHANGE_ENDED, Code.ADDRESS_CHANGE_ENDED)
+        # The frontend ends every session of the account at the address on file, which a classmate's may be among.
+        assert stop.address == EMAIL
 
     async def test_a_confirmed_link_answers_its_state_and_takes_no_second_press(self, mongo_replica_set_url: str):
         async with on_a_person(mongo_replica_set_url) as (database, client):
@@ -336,7 +338,8 @@ class TestTheAddressOnFileConfirmsFirst:
             minted = await start(database, client, released=False)
             confirmed, address = await answer(database, client, minted.stop_token), (await everything(database))["pupil"]["email"]
 
-        assert (confirmed.answer, confirmed.effective, confirmed.effective_from, address) == ("confirmed", False, None, EMAIL)
+        found = confirmed.answer, confirmed.effective, confirmed.effective_from, confirmed.address, address
+        assert found == ("confirmed", False, None, None, EMAIL)
 
     async def test_its_decline_ends_the_change_and_leaves_its_address_nowhere(self, mongo_replica_set_url: str):
         async with on_a_person(mongo_replica_set_url) as (database, client):
@@ -347,6 +350,8 @@ class TestTheAddressOnFileConfirmsFirst:
         assert (declined.answer, record["email"], record["ended"]["kind"], record["token_hashes"]) == ("declined", None, "declined", [])
         # `effective` true has the frontend carry the sign-in account to a mailbox nothing moved to.
         assert declined.effective is False
+        # The frontend ends every session of the account at the address on file, which a classmate's may be among.
+        assert declined.address == EMAIL
         assert (previous.state, previous.kind, previous.ended_on) == ("ended", "declined", TODAY)
         # Declined before it confirmed anything: the link names no day of a confirmation.
         assert (previous.way, previous.released_on) == ("account", None)
@@ -570,7 +575,8 @@ class TestTheConfirmation:
 
             record, held = await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
 
-        assert (answered.answer, answered.effective) == ("declined", False)
+        # No address: a stranger's mailbox the change named by mistake signs nobody out.
+        assert (answered.answer, answered.effective, answered.address) == ("declined", False, None)
         assert record["ended"]["kind"] == "declined"
         # Only the row of the link mail the league sent, which keeps its recipient until its retention ends.
         assert held == {NEW_EMAIL: ["outbox"]}
@@ -847,8 +853,11 @@ class TestAHoldersOwnChange:
             await database[Collection.OUTBOX].delete_many({"kind": "grant"})
             await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             completed = await told(database)
+            told_as_theirs = [row["to"] async for row in database[Collection.OUTBOX].find({"kind": "grant", "data.concerned": True})]
 
         assert (unconfirmed, first) == ([], [])
+        # The person reads of their own change at the new address, which the notice names masked alone.
+        assert told_as_theirs == [NEW_EMAIL]
         # The date is the mail's one sentence on when it lands.
         ends = "2126-04-02T10:30:00Z"
         assert started == [("started", address, EMAIL, MASKED_NEW_EMAIL, ends) for address in sorted((*ADMINISTRATORS, EMAIL))]
@@ -1346,10 +1355,12 @@ class TestTheWaitingTime:
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
             seen = await view(database, client, started.stop_token, germany_now=NOW + timedelta(days=3))
-            await stop_by_link(database, client, started.stop_token)
+            stop = await stop_by_link(database, client, started.stop_token)
             swept, after = await sweep(database, client, germany_now=AFTER_THE_WAIT), await everything(database)
 
         assert (seen.side, seen.state) == ("previous", "waiting_period")
+        # An administrator's change came from no session at the address on file, so the holder's own stays.
+        assert stop.address is None
         assert swept.effective == 0
         assert after["pupil"]["email"] == EMAIL
 

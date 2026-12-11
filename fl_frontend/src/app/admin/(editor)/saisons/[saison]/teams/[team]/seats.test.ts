@@ -27,7 +27,7 @@ const link = (overrides: Partial<FLSaisonTeamConfirmationView>): FLSaisonTeamCon
 const NOBODY: FLSaisonTeamKontakteAdmin = { trainer: null, ansprechperson: null, stellvertretung: null, trainer_is_also: null };
 
 /* The chip is how the administrator knows whom to chase and whom to replace, and no other line on the page repeats it:
-   a lapsed link read as open, or an objection read as an erasure, sends them after the wrong person. */
+   a lapsed link read as open, or an empty seat read as erased, sends them after the wrong person. */
 describe("where a team's seat stands", () => {
   const chipOf = (kontakte: FLSaisonTeamKontakteAdmin, confirmations: Parameters<typeof seatsOf>[0]["confirmations"]) =>
     seatsOf({ kontakte, confirmations }).find((seat) => seat.id === "ansprechperson")?.chips[0]?.label;
@@ -43,11 +43,13 @@ describe("where a team's seat stands", () => {
     expect(chipOf(held, { trainer: null, stellvertretung: null, ansprechperson: link({ expired: true }) })).toBe(COPY.shared.state.expired);
   });
 
-  it("tells a seat its person objected to from one an erasure emptied", () => {
+  it("marks a seat its person objected to, and leaves any other empty seat a plain „Niemand“", () => {
     expect(chipOf(NOBODY, { trainer: null, stellvertretung: null, ansprechperson: link({ declined_at: "2026-10-03" }) })).toBe(
       COPY.shared.state.objected,
     );
-    expect(chipOf(NOBODY, null)).toBe(COPY.shared.state.erased);
+    // An erasure stores the same empty seat as one never held, so a chip naming either would guess.
+    const empty = seatsOf({ kontakte: NOBODY, confirmations: null }).find((seat) => seat.id === "ansprechperson");
+    expect([empty?.name, empty?.chips]).toStrictEqual([COPY.team.seatEmpty, []]);
   });
 
   it("adds the chip of a link that never reached its person, beside the seat's own", () => {

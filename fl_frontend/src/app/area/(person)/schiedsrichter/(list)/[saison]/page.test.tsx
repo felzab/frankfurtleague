@@ -25,7 +25,15 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
 const { SchiedsrichterOverview } = await import("./SchiedsrichterOverview");
 
-const side = (name: string, team_id: string) => ({ team_id, name, shorthand: name.slice(0, 3).toUpperCase(), logo_id: null, tore: null });
+const side = (name: string, team_id: string) => ({
+  team_id,
+  name,
+  shorthand: name.slice(0, 3).toUpperCase(),
+  gruppe: "A" as const,
+  logo_id: null,
+  exited: null,
+  tore: null,
+});
 
 /** A booking still to answer, a fixture to come of the group phase's first matchday; each case moves what it is about. */
 const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel => ({
@@ -47,7 +55,6 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
   ergebnis: null,
   elfmeterschiessen: null,
   sonderereignis: null,
-  note: null,
   ansetzung_confirmed: null,
   for_third_place: false,
   spielbestaetigung_id: "5f0000000000000000000b01",
@@ -61,7 +68,7 @@ const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel
   ...overrides,
 });
 
-type OpenRow = { acts?: ReactElement<{ id: string }> };
+type OpenRow = { href?: string; chip?: ChipProps; acts?: ReactElement<{ id: string }> };
 type ListedRow = { id: string; href?: string; chip?: ChipProps };
 
 async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ open: readonly OpenRow[]; listed: readonly ListedRow[] }> {
@@ -152,6 +159,25 @@ describe("a game owing its report", () => {
 
     const missing = { tone: "warn", label: SERVER_COPY.overview.missing(COPY.spielplan.spielbericht) };
     expect(listed.map(({ chip }) => chip)).toStrictEqual([missing, missing]);
+  });
+
+  // The harm: the card says „Nichts offen“ while a report is owed, which only the game's row further down shows.
+  it("stands in the „Termine“ card too, leading to the report, beside the bookings to answer", async () => {
+    const { open } = await drawnOf(
+      spiel({ id: "5f0000000000000000000001", state: "agreed", past: true, reportable: true, bericht_owed: true }),
+      // Sent, so owed no more.
+      spiel({ id: "5f0000000000000000000002", state: "agreed", past: true, reportable: true, submitted_at: "2026-11-17T19:00:00Z" }),
+      spiel({ id: "5f0000000000000000000003", spielbestaetigung_id: "5f0000000000000000000b03" }),
+    );
+
+    expect(open.map(({ href, chip, acts }) => [href, chip, acts?.props.id])).toStrictEqual([
+      [
+        ROUTES.schiedsrichterSpielbericht.path("2027", "5f0000000000000000000001"),
+        { tone: "warn", label: SERVER_COPY.overview.missing(COPY.spielplan.spielbericht) },
+        undefined,
+      ],
+      [ROUTES.spiel.path("2027", "5f0000000000000000000003"), undefined, "5f0000000000000000000b03"],
+    ]);
   });
 });
 

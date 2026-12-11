@@ -13,13 +13,13 @@ export const KONTAKT_SEAT_LONG_FORM = {
 
 /**
  * The seats one reader holds as one phrase, in the order the backend publishes, so a person holding two seats reads one
- * phrase whichever record the seats came from.
+ * phrase whichever record the seats came from; a tight place names them in its own `form`.
  */
-export function seatsText(seats: readonly FLKontaktSeat[]): string {
+export function seatsText(seats: readonly FLKontaktSeat[], form: Record<FLKontaktSeat, string> = KONTAKT_SEAT_LONG_FORM): string {
   return formatList(
     Object.values(FLKontaktSeat)
       .filter((seat) => seats.includes(seat))
-      .map((seat) => KONTAKT_SEAT_LONG_FORM[seat]),
+      .map((seat) => form[seat]),
   );
 }
 

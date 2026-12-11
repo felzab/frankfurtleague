@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
@@ -65,12 +66,13 @@ const writes = () => backend.sent.filter(({ method }) => method !== "GET");
 
 const sentPayload = () => writes()[0]?.body as FLSpielberichtPayload | undefined;
 
-// The harm: a report written onto another match than the one the form showed, which nobody would notice there.
+// The harm: a report written onto another match than the one the form showed, which nobody would notice there, or a
+// save saying only „Gespeichert“, which leaves the referee unsure the league has the report.
 describe("the report's save", () => {
-  it("reads and writes the match the form names, on the version it read", async () => {
+  it("reads and writes the match the form names, on the version it read, and says the league has it", async () => {
     const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { remarks: "Zehn Minuten zu spät" } });
 
-    expect(answer).toStrictEqual({ ok: true, value: 4 });
+    expect(answer).toStrictEqual({ ok: true, value: 4, note: AREA_COPY.schiedsrichter.spielbericht.withLeague });
     expect(backend.sent.map(({ method, path }) => [method, path])).toStrictEqual([
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
@@ -171,7 +173,7 @@ describe("a goal naming nobody", () => {
 });
 
 // The harm: a shoot-out sent with one figure, or a level group match's left out where its season needs it, which the
-// write refuses, the boxes left unmarked.
+// write refuses, the boxes left unmarked; or one asked of an abandoned match, which leaves its report unfiled.
 describe("a shoot-out the save sends", () => {
   it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
     // A final with no report yet, so level: no goal on either side.
@@ -186,7 +188,7 @@ describe("a shoot-out the save sends", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it("is asked for whole on a level group match where its season plays one, an abandoned match's excepted", async () => {
+  it("is asked for whole on a level group match where its season plays one", async () => {
     state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
 
     const required = COPY.shared.field.required;
@@ -197,10 +199,14 @@ describe("a shoot-out the save sends", () => {
     });
     expect(writes()).toHaveLength(0);
 
-    await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
-    expect(sentPayload()?.bericht.ergebnis_vorschlag).toStrictEqual({ sonderereignis: "abgebrochen", elfmeterschiessen: null });
-
     await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "3" } });
-    expect(writes()[1]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
+    expect(writes()[0]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: { team1: 4, team2: 3 } } } });
+  });
+
+  it("is not asked for on an abandoned level group match, whose result the committee decides", async () => {
+    state.read = { ...READ, bericht: null, elfmeterschiessen_in_gruppenphase: true };
+
+    await saveBericht({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "abgebrochen" } });
+    expect(writes()[0]?.body).toMatchObject({ bericht: { ergebnis_vorschlag: { elfmeterschiessen: null, sonderereignis: "abgebrochen" } } });
   });
 });

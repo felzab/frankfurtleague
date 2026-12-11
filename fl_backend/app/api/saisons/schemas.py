@@ -10,20 +10,36 @@ from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
 from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
-from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
+from app.api.teams.schemas import (
+    MAX_NUMBER_OF_GRUPPEN,
+    FLAustritt,
+    FLSaisonPoints,
+    FLSaisonPointsElfmeterschiessen,
+    FLSaisonTeamEntry,
+    FLTabelleRow,
+    FLTeamPageTeam,
+)
 from app.core import clock
 from app.core.codes import Code
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import (
+    FLGruppenNames,
+    FLSaisonPhase,
+    FLSaisonStatus,
+    FLSonderereignis,
+    FLSpielerStufe,
+    FLTiebreakOrder,
+    FLTrikotFarbe,
+)
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
 class FLSaisonForfeitErgebnis(BaseModel):
     """What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
 
-    A level award needs a season with no knockout round.
+    An award names a winner: the side that turned up scores more goals than the side the forfeit goes against.
     """
 
     sieger_tore: int = Field(ge=0)
@@ -44,20 +60,15 @@ TeamsPerGruppe = Annotated[int, Field(ge=MIN_TEAMS_PER_GRUPPE, le=MAX_TEAMS_PER_
 
 
 class FLSaisonRules(BaseModel):
-    # No default on any of the points or the qualifiers: one would make the number a constant chosen
-    # here, as a hardcoded 3/1/0 would.
-    win_points: int = Field(gt=0)
-    draw_points: int = Field(ge=0)
-    loss_points: int = Field(ge=0)
-    # Null where a group draw stands, else what a shoot-out's winner gets, its loser getting `draw_points`.
-    elfmeterschiessen_win_points: Annotated[int, Field(ge=0)] | None
+    points: FLSaisonPoints
+    # No default on the qualifiers: one would make the number a constant chosen here.
     qualifiers_per_gruppe: QualifiersPerGruppe
 
     number_of_gruppen: NumberOfGruppen
     teams_per_gruppe: TeamsPerGruppe
 
     # Which figure separates two clubs level on points. No default: one would make the order a constant chosen here.
-    tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
+    tiebreak_order: FLTiebreakOrder
 
     # A ceiling on one team's squad for one season, enforced at the squad write rather than here.
     max_kader_size: int = Field(gt=0, le=KADER_SIZE_MAX)
@@ -203,10 +214,9 @@ FIRST_SAISON_YEAR: Final = 2026
 # The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
 # and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    elfmeterschiessen_win_points=2,
+    points=FLSaisonPointsElfmeterschiessen(
+        kind="elfmeterschiessen", win_points=3, elfmeterschiessen_win_points=2, elfmeterschiessen_loss_points=1, loss_points=0
+    ),
     qualifiers_per_gruppe=2,
     number_of_gruppen=2,
     teams_per_gruppe=5,
@@ -252,14 +262,28 @@ class FLSaisonAdminTeam(BaseReadModel):
     shorthand: str
     gruppe: FLGruppenNames
     austritt: FLAustritt | None
+    trikot_farbe: FLTrikotFarbe | None
 
 
 class FLSaisonAdminIncomingTeam(BaseReadModel):
-    """A club a replacement may bring into the season: one still in the league that holds no row of it."""
+    """A club a replacement may bring into the season: one still in the league that holds no row of it and no open application of it names."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     name: str
     shorthand: str
+
+
+class FLSaisonAdminIncomingBewerbung(BaseReadModel):
+    """A complete application of the season a replacement may accept into the place it hands over."""
+
+    id: CustomObjectId
+    # What the replacement sends back, as its acceptance would.
+    version: int
+    # The school as submitted, or the picked club's own name.
+    name: str
+    # The code of the club it picked or its new school's name matches; null where no club matches, and the replacement gives one.
+    shorthand: str | None
+    wunschfarbe: FLTrikotFarbe
 
 
 class FLSaisonsAdminRefusals(BaseReadModel):
@@ -347,6 +371,7 @@ class FLSaisonAdminResponse(BaseReadModel):
     saison: FLSaisonAdmin
     teams: list[FLSaisonAdminTeam]
     incoming_teams: list[FLSaisonAdminIncomingTeam]
+    incoming_bewerbungen: list[FLSaisonAdminIncomingBewerbung]
     shapes: list[FLSpielplanShape]
     spielplan: FLSaisonDrawn | None
     refusals: FLSaisonActRefusals
@@ -376,7 +401,7 @@ class FLTeamPageResponse(BaseReadModel):
 
 
 class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
-    """One fixture of the pupil's club, with their own place in the club's line-up for it."""
+    """One of the pupil's matches, with their own place in the line-up that names them or their club's."""
 
     # True where the stored line-up starts them, false where it benches them, and null where it does not name them or
     # the club has stored none.
@@ -384,7 +409,7 @@ class FLSpielerSaisonSelfSpiel(FLTeamPageSpiel):
 
 
 class FLSpielerSaisonSelfResponse(BaseReadModel):
-    """A pupil's own season: where they play, and their club's fixtures."""
+    """A pupil's own season: where they play, their goals, and their matches."""
 
     saison_id: str
     # Their squad row of this season, a deregistered one included; null where they hold none.
@@ -523,11 +548,16 @@ class FLSaisonStagesResponse(BaseReadModel):
 
 
 class _FLLandingSaisonFacts(BaseReadModel):
-    """What the landing shows of the season the site is on in every state: `starts_at` is 00:00 in Berlin on its `start_date`."""
+    """What the landing shows of the season the site is on in every state: `starts_at` is 00:00 in Berlin on its `start_date`.
+
+    Its scoring and its forfeit award are the rules the landing states as the league's.
+    """
 
     id: str
     starts_at: datetime
     teams: list[FLSaisonTeamEntry]
+    points: FLSaisonPoints
+    forfeit_ergebnis: FLSaisonForfeitErgebnis
 
 
 class FLLandingBeforeStart(_FLLandingSaisonFacts):
@@ -561,10 +591,15 @@ FLLandingSaison = Annotated[FLLandingBeforeStart | FLLandingRunning | FLLandingD
 
 
 class FLBewerbungWindow(BaseReadModel):
-    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day."""
+    """The application window open today, by the one rule the submission refuses on: the season it is for and its last day.
+
+    Beside them the season's start and its registration's end, as its stages serve them, which an applying school plans by.
+    """
 
     saison_id: str
     end: CustomDateString
+    starts_at: datetime
+    registrierung_ends_on: CustomDateString | None
 
 
 class FLLandingResponse(BaseReadModel):

@@ -38,6 +38,9 @@ services:
       # The root `.env`'s, which the deploy's pin keeps, so a deploy during a restore keeps the hold;
       # off where it names none.
       RESTORE_HOLD: ${RESTORE_HOLD:-off}
+      # The root `.env`'s, which the deploy's pin keeps, so the league's account stays out of the
+      # public repository; empty where it names none, which the request mails read as no account.
+      KOSTENBEITRAG_IBAN: ${KOSTENBEITRAG_IBAN:-}
     # Docker's init in front of node, which as PID 1 ignores every signal it has no handler for and
     # reaps no orphan
     # (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).

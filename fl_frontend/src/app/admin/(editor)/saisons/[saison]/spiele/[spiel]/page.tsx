@@ -10,12 +10,13 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
+import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
+import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
+import { austrittChip } from "@/features/teams/team";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, KEPT_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -25,6 +26,8 @@ import { SpielEditor } from "./SpielEditor";
 
 import type { Copy, Words } from "@/core/copy";
 import type {
+  FLSpielberichtCard,
+  FLSpielberichtScorer,
   FLSpielbestaetigungEditorRow,
   FLSpieleAdminSingleResponse,
   FLSpielEditorBericht,
@@ -38,7 +41,7 @@ import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import type { Adoption, Team } from "./SpielEditor";
+import type { Adoption, Spielbericht, Team } from "./SpielEditor";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
@@ -50,6 +53,8 @@ const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
   nichtantreten_team2: WORDS.nichtantretenTeam2,
   abgebrochen: COPY.spielplan.sonderereignis.abgebrochen,
   annulliert: COPY.spielplan.sonderereignis.annulliert,
+  spielverlust_team1: WORDS.spielverlustTeam1,
+  spielverlust_team2: WORDS.spielverlustTeam2,
 };
 
 const SPIELBERICHT_HEAD: TableHead = {
@@ -70,56 +75,71 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-const nameOf = (spiel: FLSpielJoinedAdmin) => adminSpielName(spiel, WORDS.number);
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>
-    pageMetadata(ROUTES.adminSpiel, ROUTES.adminSpiel.path(spiel.saison_id, spiel.id), { title: nameOf(spiel) }),
+    pageMetadata(ROUTES.adminSpiel, ROUTES.adminSpiel.path(spiel.saison_id, spiel.id), { title: adminSpielName(spiel) }),
   );
 }
 
-function scorerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Words {
+function spielerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Words {
   const named = spielerId === null ? undefined : bericht.named.find((spieler) => spieler.spieler_id === spielerId);
   return named === undefined ? COPY.shared.anonymous : spielerName(named);
 }
 
-/** Read-only, since the report's referee writes them. */
+/** Read-only, since the report's referee writes them: its goals and cards by minute, each card's pupil named. */
 function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): TableRow[] {
   const words = SERVER_COPY.saison.spiel;
   const plaques = { team1: spiel.team1?.shorthand ?? null, team2: spiel.team2?.shorthand ?? null };
   const score = { team1: 0, team2: 0 };
-  // The sort is stable, so goals in the same minute keep the report's order.
-  return bericht.scorers
+  const rowOf = (id: string, entry: FLSpielberichtCard | FLSpielberichtScorer, cells: TableRow["cells"]) => {
+    const plaque = plaques[entry.side];
+    const row: TableRow = { id, name: spielerOf(bericht, entry.spieler_id), ...(plaque === null ? {} : { plaque: { record: plaque } }), cells };
+    return { minute: entry.minute, row };
+  };
+  // Each sort is stable, so entries in the same minute keep the report's order, its goals before its cards.
+  const goals = bericht.scorers
     .map((tor, index) => ({ tor, index }))
     .toSorted((one, other) => byMinute(one.tor.minute, other.tor.minute))
     .map(({ tor, index }) => {
       score[creditedSide(tor)] += 1;
-      const plaque = plaques[tor.side];
-      return {
-        id: String(index),
-        name: scorerOf(bericht, tor.spieler_id),
-        ...(plaque === null ? {} : { plaque: { record: plaque } }),
-        cells: {
-          event: tor.eigentor ? words.eigentor : COPY.spielplan.goal,
-          minute: { record: tor.minute },
-          score: COPY.spielplan.score(score, null),
-        },
-      };
+      const event = tor.eigentor ? words.eigentor : COPY.spielplan.goal;
+      return rowOf(`t${String(index)}`, tor, { event, minute: { record: tor.minute }, score: COPY.spielplan.score(score, null) });
     });
+  // A card moves no score, so its row leaves that cell empty.
+  const cards = bericht.cards.map((card, index) =>
+    rowOf(`k${String(index)}`, card, { event: words.card[card.colour], minute: { record: card.minute } }),
+  );
+  return [...goals, ...cards].toSorted((one, other) => byMinute(one.minute, other.minute)).map(({ row }) => row);
 }
 
-function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
-  if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
+/** The report's section: none of its entries where it names other clubs than the sides, whose plaques they would take. */
+function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Spielbericht {
+  const shown = { head: SPIELBERICHT_HEAD, plural: SERVER_COPY.saison.spiel.toreAndCards };
+  if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null, setAside: null };
+  if (bericht.sides_changed.length > 0) {
+    return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed, setAside: null };
+  }
+  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, bericht) : null;
+  return {
+    ...shown,
+    rows: berichtRows(spiel, bericht),
+    remarks: bericht.remarks === null ? null : { record: bericht.remarks },
+    sidesChanged: null,
+    setAside: proposal === null ? null : COPY.shared.line([proposal.text, COPY.shared.toast.done.discard]),
+  };
+}
+
+/** The report's proposed result, as its line says it and as the fields hold it: `null` where it proposes none. */
+function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): Pick<Adoption, "text" | "values"> | null {
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
+  const event = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null })?.title ?? null;
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
   if (isNoShow(sonderereignis)) {
-    const words = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null });
-    return words === null
+    return event === null
       ? null
       : {
-          version: bericht.version,
-          text: WORDS.fromSpielbericht(words.title),
+          text: WORDS.fromSpielbericht(event),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
@@ -132,11 +152,22 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
-  return {
-    version: bericht.version,
-    text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)),
-    values,
-  };
+  const score = COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen);
+  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event])), values };
+}
+
+/**
+ * An open report's proposal, judged as the save judges it: one leaving a box the save needs empty, a level abandoned
+ * group match in a season of shoot-outs, is never adopted.
+ */
+function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
+  const { spiel, spielbericht: bericht } = view;
+  if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
+  const proposal = proposalOf(spiel, bericht);
+  if (proposal === null) return null;
+  const adopted = { ...valuesOf(spiel), ...proposal.values, sonderereignis: bericht.ergebnis_vorschlag.sonderereignis };
+  const refused = requiredOf(adopted, spiel.saison_phase, view.elfmeterschiessen_in_gruppenphase).some((box) => box in proposal.values);
+  return { ...proposal, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
 }
 
 type Slot = { date: string | null; time: string | null };
@@ -153,12 +184,25 @@ const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
   row.state === "cancelled" ||
   (row.state === "valid" && row.asked_at === null);
 
-function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, slot: Slot): AnswerRow {
+/**
+ * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
+ * while its club held no confirmed seat is asked once one confirms, on no day the read can name.
+ */
+function answerRow(
+  id: string,
+  name: Words,
+  plaque: string | null,
+  row: FLSpielbestaetigungEditorRow | undefined,
+  slot: Slot,
+  requestOn: string | null,
+): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
   // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
   // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row)) {
-    return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line: WORDS.notAsked };
+    const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
+    const line = requestOn === null || waitsOnASeat ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+    return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
     // An exit or a decision that ended it before its answer was due ended it on no day, so the answer reads as missing.
@@ -198,7 +242,7 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
 function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
   if (row === undefined) return undefined;
-  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, row.vorschlag_open);
+  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 
@@ -211,7 +255,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
     // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
     if (closed && notAsked(row)) return [];
     const acts = closed ? undefined : actsOf(row, name, spiel);
-    return [{ ...answerRow(id, name, plaque, row, spiel), ...(acts === undefined ? {} : { acts }) }];
+    return [{ ...answerRow(id, name, plaque, row, spiel, view.request_on), ...(acts === undefined ? {} : { acts }) }];
   };
   // The rows are served newest first, so a party's first row is its newest.
   const teamRows = (side: "team1" | "team2", team: FLSpielTeamFieldJoined | null) =>
@@ -251,8 +295,14 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
     const stored = aufstellungen[side];
     // The served marks never read the season, so the page judges a finished one itself.
     const mark = closed ? null : marks[side];
-    // The club's lock locks nothing for the league, which still enters the line-up: a missing one past it is overdue here.
-    const chip = mark === null || mark.stored ? undefined : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
+    // A club gone by the match's day owes no line-up, so its row says why; else the club's lock locks nothing for the
+    // league, which still enters the line-up, and a missing one past it is overdue here.
+    const chip =
+      team.exited !== null
+        ? austrittChip(team.exited)
+        : mark === null || mark.stored
+          ? undefined
+          : AUFSTELLUNG_CHIP[mark.phase === "locked" ? "overdue" : mark.phase];
     const line = stored !== null ? words.counts(stored.count, stored.starters, STARTERS_MAX) : mark !== null ? words.missing : undefined;
     return [
       {
@@ -283,7 +333,7 @@ export default async function SpielEditorPage({ params }: Props) {
   // A finished season's matches take no write (`saison_past`), so the editor opens on one read-only.
   const closed = view.saison_status === "past";
 
-  // An event recording the match waits for the season's start, and a no-show needs both sides: the write refuses
+  // An event recording the match waits for the season's start, and a forfeit needs both sides: the write refuses
   // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
   const begun = view.saison_begun;
   const bothSides = saved.team1 !== null && saved.team2 !== null;
@@ -292,7 +342,7 @@ export default async function SpielEditorPage({ params }: Props) {
     ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
       const label = SONDEREREIGNISSE[sonderereignis];
       if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isNoShow(sonderereignis)
+      return !bothSides && isForfeit(sonderereignis)
         ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
         : { id: sonderereignis, label };
     }),
@@ -300,10 +350,14 @@ export default async function SpielEditorPage({ params }: Props) {
 
   return (
     <SpielEditor
-      title={nameOf(saved)}
+      title={adminSpielName(saved)}
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
+      spielNr={saved.spiel_nr}
+      {...(view.spieltag_start === null || view.spieltag_end === null
+        ? {}
+        : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={begun}
@@ -341,8 +395,9 @@ export default async function SpielEditorPage({ params }: Props) {
       ]}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
-      spielbericht={{ head: SPIELBERICHT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
-      adoption={adoptionOf(saved, view.spielbericht)}
+      spielbericht={spielberichtOf(saved, view.spielbericht)}
+      adoption={adoptionOf(view)}
+      showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
       photos={view.photo_ids}

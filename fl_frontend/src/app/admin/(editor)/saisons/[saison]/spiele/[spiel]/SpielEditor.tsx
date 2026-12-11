@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { formatNumber } from "@/core/format";
 import { removePicture } from "@/features/reports/removalActs";
-import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
+import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { createSpielort } from "@/features/spielorte/createSpielort";
@@ -13,12 +14,14 @@ import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
 import { BlockBox } from "@/kit/BlockBox";
+import { Callout } from "@/kit/Callout";
 import { CardActRow } from "@/kit/Card";
 import { CardFold } from "@/kit/CardFold";
 import { ComboBox } from "@/kit/ComboBox";
 import { DateField } from "@/kit/DateField";
 import { Dialog } from "@/kit/Dialog";
 import { EditorPage } from "@/kit/EditorPage";
+import { Facts } from "@/kit/Facts";
 import { FieldPair } from "@/kit/FieldPair";
 import { PictureEditor } from "@/kit/PictureGrid";
 import { ScoreRows } from "@/kit/ScoreRows";
@@ -36,6 +39,7 @@ import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
 import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
+import type { AdoptActs } from "@/kit/AdoptLine";
 import type { AnswerRow } from "@/kit/AnswerRows";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -51,11 +55,26 @@ const WORDS = ADMIN_COPY.spiel;
 
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
-export type Adoption = ErgebnisVorschlag & { text: Copy };
+/**
+ * `differing` where the stored result is not the proposal, which „Verwerfen“ then turns down; not `adoptable` where the
+ * save would refuse the result it proposes.
+ */
+export type Adoption = ErgebnisVorschlag & { text: Copy; differing: boolean; adoptable: boolean };
+
+/** The report's section: its goals and cards, its remarks, or in their place why they name other clubs. */
+export type Spielbericht = {
+  head: TableHead;
+  rows: readonly TableRow[];
+  plural: Copy;
+  remarks: Words | null;
+  sidesChanged: Copy | null;
+  /** The proposal of a report a save set aside, which no press adopts any more. */
+  setAside: Copy | null;
+};
 
 type Booking = { option: Option; price: number };
 
-type Draft = SpielValues & { adopting: boolean };
+type Draft = SpielValues & { adopting: boolean; settingAside: boolean };
 
 const toreCount = (text: string) => (text === "" ? null : Number(text));
 
@@ -64,6 +83,8 @@ export function SpielEditor({
   chip,
   preview,
   record,
+  spielNr,
+  dateBound,
   phase,
   elfmeterschiessenInGruppenphase,
   begun,
@@ -76,6 +97,7 @@ export function SpielEditor({
   rules,
   spielbericht,
   adoption,
+  showsBericht,
   answers,
   aufstellungen,
   photos,
@@ -88,6 +110,9 @@ export function SpielEditor({
   chip?: ChipProps;
   preview: Copy;
   record: EditorRecord<SpielValues>;
+  spielNr: number;
+  /** Under the date: the matchday's span, which bounds the day; none while the matchday holds no span. */
+  dateBound?: Copy;
   phase: FLSaisonPhase;
   elfmeterschiessenInGruppenphase: boolean;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
@@ -101,8 +126,10 @@ export function SpielEditor({
   sonderereignisse: readonly Option[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  spielbericht: { head: TableHead; rows: readonly TableRow[] };
+  spielbericht: Spielbericht;
   adoption: Adoption | null;
+  /** The version of the report shown, `null` where none stands: a save leaving a result unlike it sets it aside. */
+  showsBericht: number | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
   /** The ids of the match's photos. */
@@ -117,18 +144,39 @@ export function SpielEditor({
 }) {
   // A finished season's match takes no more goals or answers, so its empty lists say none was recorded, not „Noch keine“.
   const emptyKind = closed === undefined ? "none" : "unrecorded";
-  // „Übernehmen“ pressed is one of the draft's changes, so it counts, holds the way back and goes with a discard like any
-  // field, even where the fields already hold the proposal; the save stamps the report with it, by its version.
+  // „Übernehmen“ and „Verwerfen“ pressed are each one of the draft's changes, so each counts, holds the way back and goes
+  // with a discard like any field, even where no field changes; the save stamps the report with it, by its version.
   const editor = useEditor<Draft>(
-    { ...record, values: { ...record.values, adopting: false } },
-    ({ changes: { adopting, ...changes }, ...change }) =>
-      saveSpiel({ ...change, changes, adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }) }),
+    { ...record, values: { ...record.values, adopting: false, settingAside: false } },
+    ({ changes: { adopting, settingAside: _settingAside, ...changes }, ...change }) =>
+      saveSpiel({
+        ...change,
+        changes,
+        adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }),
+        showsBericht,
+      }),
   );
   const { draft } = editor;
   const set = <Key extends keyof SpielValues & string>(key: Key, value: Draft[Key]) => {
     editor.set(key, value);
-    // A field the proposal sets, changed after „Übernehmen“, takes the press back: the save would stamp nothing.
-    if (adoption !== null && key in adoption.values) editor.set("adopting", false);
+    // A field the proposal sets, changed after a press, takes the press back, as the line offering both comes back.
+    if (adoption !== null && key in adoption.values) {
+      editor.set("adopting", false);
+      editor.set("settingAside", false);
+    }
+  };
+  // „Verwerfen“ only against a stored result unlike the proposal, so a save changing no field sets the report aside; a
+  // report offering neither act stands as the referee's word, waiting on the result the league saves.
+  const adoptActsOf = (offered: Adoption): AdoptActs => {
+    const onAdopt = () => {
+      for (const [key, value] of Object.entries(offered.values)) {
+        editor.set(key as keyof SpielValues, value);
+      }
+      editor.set("adopting", true);
+    };
+    const onDiscard = () => editor.set("settingAside", true);
+    if (offered.adoptable) return offered.differing ? { onAdopt, onDiscard } : { onAdopt };
+    return offered.differing ? { onDiscard } : { turnedDown: false };
   };
   // The create dialog, opened from the venue list's last entry with the name typed into the field; the dialog closes
   // this state itself when Next hides the page.
@@ -149,9 +197,9 @@ export function SpielEditor({
   const sideNames: readonly [Words, Words] = [scoreSides[0].name, scoreSides[1].name];
   const bothSides = draft.team1 !== null && draft.team2 !== null;
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
-  // A result is entered on a match that was played, an abandoned one included; a no-show's is composed, and a match
+  // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
   // called off or struck out carries none.
-  const ergebnisShown = !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const ergebnisShown = !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const scored = ergebnisShown && draft.hasErgebnis;
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
   const ergebnisLocked = !begun;
@@ -285,11 +333,13 @@ export function SpielEditor({
           title: WORDS.ansetzung,
           fields: (
             <>
+              <Facts facts={[{ label: WORDS.spielNr, value: { record: formatNumber(spielNr) }, figures: true }]} />
               {/* A day and its time are one value, sharing their row at every width. */}
               <FieldPair>
                 <DateField
                   label={COPY.spielplan.fact.date}
                   name="date"
+                  description={dateBound}
                   value={draft.date}
                   onChange={(date) => set("date", date)}
                 />
@@ -421,32 +471,20 @@ export function SpielEditor({
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}
-              {adoption !== null && !ergebnisLocked && !draft.adopting && (
+              {adoption !== null && !ergebnisLocked && !draft.adopting && !draft.settingAside && (
                 <AdoptLine
                   text={adoption.text}
-                  onAdopt={() => {
-                    for (const [key, value] of Object.entries(adoption.values)) {
-                      editor.set(key as keyof SpielValues, value);
-                    }
-                    editor.set("adopting", true);
-                  }}
+                  {...adoptActsOf(adoption)}
+                />
+              )}
+              {/* What the result was saved against: a statement, not an act, so it stands before the start too. */}
+              {spielbericht.setAside !== null && (
+                <AdoptLine
+                  text={spielbericht.setAside}
+                  turnedDown
                 />
               )}
             </>
-          ),
-        },
-        {
-          id: "note",
-          title: COPY.shared.note,
-          fields: (
-            <TextField
-              label={COPY.shared.note}
-              labelHidden
-              name="note"
-              kind="paragraph"
-              value={draft.note}
-              onChange={(note) => set("note", note)}
-            />
           ),
         },
         // What happened beyond the play, which decides whether the Ergebnis box takes a result at all.
@@ -465,6 +503,14 @@ export function SpielEditor({
                 if (id !== null) set("sonderereignis", id);
               }}
               {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
+              // Whether an abandoned match's score counts.
+              {...(sonderereignis === "abgebrochen"
+                ? {
+                    description: scored
+                      ? COPY.spielplan.sonderereignis.consequence.abgebrochenScored
+                      : COPY.spielplan.sonderereignis.consequence.abgebrochenOpen,
+                  }
+                : {})}
             />
           ),
         },
@@ -474,17 +520,31 @@ export function SpielEditor({
           block: (
             <Section
               title={COPY.spielplan.spielbericht}
+              // A report naming other clubs than the sides shows none of its entries, which would stand under the new sides.
               list={
-                <Table
-                  label={COPY.spielplan.spielbericht}
-                  {...spielbericht.head}
-                  rows={spielbericht.rows}
-                  empty={{ kind: emptyKind, plural: COPY.shared.tore }}
-                  bare
-                  stack
+                spielbericht.sidesChanged === null ? (
+                  <Table
+                    label={COPY.spielplan.spielbericht}
+                    {...spielbericht.head}
+                    rows={spielbericht.rows}
+                    empty={{ kind: emptyKind, plural: spielbericht.plural }}
+                    bare
+                    stack
+                  />
+                ) : undefined
+              }>
+              {spielbericht.sidesChanged !== null ? (
+                <Callout
+                  tone="info"
+                  title={spielbericht.sidesChanged}
                 />
-              }
-            />
+              ) : spielbericht.remarks !== null ? (
+                <Facts
+                  look="free"
+                  facts={[{ label: COPY.spielplan.remarks, value: spielbericht.remarks }]}
+                />
+              ) : undefined}
+            </Section>
           ),
         },
         {

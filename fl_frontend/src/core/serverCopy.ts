@@ -1,10 +1,21 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
+import {
+  formatDate,
+  formatDateLong,
+  formatDayAndTime,
+  formatErgebnis,
+  formatInstant,
+  formatInstantShort,
+  formatList,
+  formatNumber,
+  formatOrdinal,
+  formatSigned,
+} from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -20,7 +31,10 @@ import type {
   FLRefusedField,
   FLReportData,
   FLReportReason,
+  FLSaisonForfeitErgebnis,
+  FLSaisonPoints,
   FLSpielberichtOpenState,
+  FLTabelleResponse,
   FLWithdrawalNoticeChoice,
   FLWithdrawalNoticeSeat,
   Rule,
@@ -36,10 +50,27 @@ const ownerTier = COPY.shared.owner;
 const PLATZ = "Platz";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
+const SIEGE_SHORT = "S";
+const UNENTSCHIEDEN_SHORT = "U";
+const NIEDERLAGEN_SHORT = "N";
+const PUNKTE_SHORT = "Pkt.";
+// The figure parting clubs level on points, in the words the season editor offers it by.
+const TIEBREAK = {
+  tordifferenz: COPY.shared.tordifferenz,
+  direkter_vergleich: COPY.shared.direkterVergleich,
+} satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
+// Each result's mark with the points it scores, „S 3, U 1, N 0“.
+const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
+  scored.map(([mark, points]) => `${mark} ${formatNumber(points)}`).join(", ");
 const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
-const NIEDERLAGE_ELFMETERSCHIESSEN = `${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
+// The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
+const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
+// The points a forfeit leaves the side that stayed away, „null Punkten“ for none as the league's rules have always read.
+const punkteWith = (points: number) => (points === 0 ? "null Punkten" : boundBy(formatNumber(points), points === 1 ? "Punkt" : "Punkten"));
+// The open window's last day.
+const windowUntil = (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`;
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
@@ -52,6 +83,8 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
+const PAST_SAISON = "Diese Saison ist abgeschlossen";
+const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
 
@@ -66,6 +99,7 @@ const MAIL_NAME = {
   zusage: "Zusage",
   absage: "Absage",
   departed: "Ausgeschieden",
+  voided: "Ergebnis gelöscht",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
   addressChanged: "E-Mail-Adresse geändert",
@@ -137,9 +171,9 @@ export const SERVER_COPY = catalogue({
    * `undefined` where one it names is missing.
    */
   refusalLine: {
-    saison_past: "Diese Saison ist abgeschlossen.",
+    saison_past: `${PAST_SAISON}.`,
     spiel_outside_spieltag: "Dieses Datum liegt außerhalb des Spieltags.",
-    state_nichtantreten_without_two_sides: "Beide Teams stehen noch nicht fest.",
+    state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**
@@ -175,8 +209,8 @@ export const SERVER_COPY = catalogue({
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Die Person ist noch für ${spieleNamed(spiel_nrs)} eingeteilt.` : undefined,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
-    /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
-    team_name_taken: "Der Teamname ist schon vergeben.",
+    /** An application whose school's details make no club the club's own form would take, which a page read again does not show. */
+    bewerbung_schule_unusable: "Die Angaben der Schule ergeben kein Team.",
     /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",
     /**
@@ -256,6 +290,10 @@ export const SERVER_COPY = catalogue({
       bewerbungen: COPY.page.adminBewerbungen,
     } satisfies Record<FLOverviewCardName, string>,
     answerDue: "Antwort heute fällig",
+    /** The day the hourly pass first asks a party not yet asked about the match as it stands, by the mail's name. */
+    requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
+    /** A party of a fixture the league has not yet asked about its date. */
+    notAsked: "Noch nicht angefragt",
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {
@@ -313,6 +351,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      /** The reminder's opening, ahead of the request's ask, which it repeats. */
+      noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
@@ -325,6 +365,9 @@ export const SERVER_COPY = catalogue({
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again says that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
+        /** The league's account, from the host's settings: the request mails name whom to pay. */
+        transferTo: "Überweisung an",
+        account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
@@ -365,8 +408,11 @@ export const SERVER_COPY = catalogue({
       /** The referee's Einteilung, which they answer on their own Übersicht, signed in. */
       bookedSubject: (day: CalendarDay) => `${MAIL_NAME.booked}: Spiel am ${formatDateLong(day)}`,
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
-      /** The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“. */
-      sayYesOrNo: "Sag zu oder lehne ab.",
+      /**
+       * The decline in the word its button and its chip carry, „Ablehnen“ and „Abgelehnt“; no deadline day, since the
+       * backend takes an answer until the match starts.
+       */
+      sayYesOrNo: "Sag bis zum Spielbeginn zu oder lehne ab.",
       /** A referee taken off a fixture, around the moment they were booked for. */
       unbookedSubject: (day: CalendarDay) => `${MAIL_NAME.unbooked}: Spiel am ${formatDateLong(day)}`,
       unbooked: (spiel: Words, moment: string) => [`Du pfeifst ${textOf(spiel)} am `, { strong: moment }, " nicht mehr."] as const,
@@ -374,6 +420,20 @@ export const SERVER_COPY = catalogue({
       /** A club's proposal the league discarded, around the moment that stands. */
       keptSubject: (day: CalendarDay) => `${COPY.shared.state.kept}: Spiel am ${formatDateLong(day)}`,
       kept: (spiel: Words, moment: string) => [`${textOf(spiel)} bleibt am `, { strong: moment }, "."] as const,
+
+      /**
+       * A played match the league declared lost for a side, to both its clubs, in the rules' verb: the subject names the
+       * match by its number and the club it counts for last, as a cut subject keeps what it is about.
+       */
+      awardedSubject: (spielNr: number, team: string) => `${spieleNamed([spielNr])} wird für ${team} gewertet`,
+      awarded: (spiel: Words, team: string) => [`Die Liga hat ${textOf(spiel)} für `, { strong: team }, " gewertet."] as const,
+      /** A result a save deleted, to both clubs that played it, naming the match whose change caused it. */
+      voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
+      voided: (spiel: Words, cause: number) =>
+        `Nach einer Änderung an ${spieleNamed([cause])} hat die Liga das Ergebnis von ${textOf(spiel)} gelöscht.`,
+      /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
+      when: (day: CalendarDay | null, time: TimeOfDay | null) =>
+        day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
     },
 
     /**
@@ -386,16 +446,13 @@ export const SERVER_COPY = catalogue({
       dueUntil: (moment: string) => ["Trag sie bis zum ", { strong: moment }, " ein."] as const,
     },
 
-    /**
-     * An opponent's word that a club left the season, its lead opening on the club's name, set semibold. A subject naming
-     * a team names it last, as every mail's does: a name runs to 60 characters, and a cut subject keeps what it is about.
-     */
+    /** A club's leaving the season, as its opponents and its own seats and pupils are told it. */
     austrittNotice: {
+      /** The team named last, as a name runs to 60 characters and a cut subject keeps what it is about. */
       subject: (team: string) => `${MAIL_NAME.departed}: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
-      /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
-      when: (day: CalendarDay | null, time: TimeOfDay | null) =>
-        day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
+      /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
+      probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
     },
 
     /**
@@ -421,6 +478,8 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
+        /** The facts row of the season's first day, in the season editor's word: „Anpfiff“ is its opening match's. */
+        start: COPY.shared.start,
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -536,6 +595,22 @@ export const SERVER_COPY = catalogue({
           handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
           address: (previous: string, next: string) => `${previous} ist jetzt zu ${next} gewechselt.`,
         },
+        /** The same, to the person the notice is about. */
+        concerned: {
+          granted: "Du bekommst Zugang zur Verwaltung.",
+          handover: `Die ${ownerTier} der Verwaltung geht an dich.`,
+          address: (next: string) => `Deine Adresse wechselt zu ${next}.`,
+          revoked: COPY.shared.failure.accessGone,
+          withdrawn: {
+            granted: "Du bekommst keinen Zugang zur Verwaltung.",
+            handover: `Die ${ownerTier} geht nicht an dich.`,
+            address: COPY.shared.addressChange.previousStays,
+          },
+          completed: {
+            handover: "Du leitest jetzt die Verwaltung.",
+            address: (next: string) => `Deine Adresse ist jetzt zu ${next} gewechselt.`,
+          },
+        },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
       /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
@@ -570,6 +645,8 @@ export const SERVER_COPY = catalogue({
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
         media: "Entferne die Fotos, Videos und Interviews von der Website und von Instagram.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
+      /** The day the administrators commit to carrying it out by, one month on, around that day set semibold. */
+      deadline: (day: string) => ["Erledige alles bis zum ", { strong: day }, "."] as const,
     },
 
     /** To the person who reported a picture, a photo and a logo alike „Bild“. */
@@ -620,6 +697,8 @@ export const SERVER_COPY = catalogue({
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
+      /** A link replacing one the seat was mailed, which opens nothing since. */
+      replaced: COPY.team.linkVoidConsequence,
     },
 
     /**
@@ -643,6 +722,23 @@ export const SERVER_COPY = catalogue({
         registerAgain: "Registriere dich mit deiner eigenen Adresse neu.",
       },
     },
+
+    /**
+     * A pupil's own place in a team's squad, as an admission, a return or a removal leaves it: a fact with no actor, since
+     * the league brings a pupil back and takes one out as well as the team.
+     */
+    kader: {
+      subject: {
+        kader_admitted: (team: string) => `${COPY.shared.toast.done.admit}: ${team}`,
+        kader_retired: (team: string) => `${COPY.kader.deregistered}: ${team}`,
+      },
+      lead: {
+        kader_admitted: (team: string, saison: string) =>
+          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+        kader_retired: (team: string, saison: string) =>
+          ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+      },
+    },
   },
 
   adminMails: {
@@ -651,6 +747,7 @@ export const SERVER_COPY = catalogue({
     case: "Fall",
     /** In every Funktion's place, so a ban's mail never reads as sent to everyone. */
     person: PERSON_ONLY,
+    /** A case's own label, under `cases`, stands only where its subject and its lead both match another case's. */
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
@@ -661,6 +758,8 @@ export const SERVER_COPY = catalogue({
       spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
       spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
       aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
+      spiel_awarded: { name: COPY.spielplan.sonderereignis.spielverlust },
+      spiel_ergebnis_voided: { name: MAIL_NAME.voided },
       schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },
       bewerbung_confirmation: { name: "Eintrag in der Bewerbung" },
       bewerbung_reminder: { name: "Erinnerung an den Eintrag" },
@@ -668,10 +767,17 @@ export const SERVER_COPY = catalogue({
       bewerbung_zusage: { name: MAIL_NAME.zusage },
       bewerbung_absage: { name: MAIL_NAME.absage },
       kontakt_confirmation: { name: "Eintrag im Team" },
-      invitation: { name: ADMIN_COPY.team.registrierungLink },
+      invitation: { name: ADMIN_COPY.team.registrierungLink, cases: { replaced: COPY.team.linkVoidConsequence } },
       austritt_notice: { name: MAIL_NAME.departed },
+      austritt_departed: { name: "Eigenes Team ausgeschieden", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
+      kader_admitted: {
+        name: ADMIN_COPY.actionLog.action["registrierung.admitted"],
+        // An administrator's return of a pupil sends it too, which its name alone does not say.
+        occasion: `${ADMIN_COPY.actionLog.action["registrierung.admitted"]} oder ${ADMIN_COPY.actionLog.action["spieler.reactivated"]}`,
+      },
+      kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },
@@ -681,13 +787,13 @@ export const SERVER_COPY = catalogue({
       address_change_notice: { name: "E-Mail-Adresse soll sich ändern" },
       address_change_effective: { name: MAIL_NAME.addressChanged },
       address_change_discarded: { name: MAIL_NAME.addressUnchanged },
-      grant: { name: ADMINISTRATION_ACCESS },
+      grant: { name: ADMINISTRATION_ACCESS, cases: { handover_owner: `An die ${ownerTier}` } },
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
       report: { name: ADMIN_COPY.report.object },
       report_notice: { name: MAIL_NAME.reported },
       picture_removed: { name: "Bild entfernt" },
-    } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string }>,
+    } satisfies Record<MailKind, { name: string; occasion?: string; recipients?: string; cases?: Partial<Record<string, string>> }>,
   },
 
   /**
@@ -709,7 +815,9 @@ export const SERVER_COPY = catalogue({
     declined: "Änderung abgelehnt",
   },
   accountErasure: {
-    question: "Alles oben wird endgültig gelöscht.",
+    question: `${ERASED_FOR_GOOD}.`,
+    /** The same where the account holds a squad place, which the erasure ends at once, mid-season too. */
+    questionInKader: `${ERASED_FOR_GOOD}, und dein Platz im Kader endet sofort.`,
   },
 
   /**
@@ -737,7 +845,12 @@ export const SERVER_COPY = catalogue({
       },
       rules: {
         title: "Die Regeln",
-        text: "11 gegen 11 über 90\u00A0Minuten, bei Unentschieden mit Elfmeterschießen.",
+        /**
+         * The match's length, and the shoot-out after a level group match where the season the site is on plays one; with
+         * no season, the length alone, as a season with draws reads.
+         */
+        text: (kind: FLSaisonPoints["kind"] | null) =>
+          `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}.`,
       },
       purpose: {
         title: "Wofür",
@@ -809,13 +922,21 @@ export const SERVER_COPY = catalogue({
       },
       kontaktpersonen: {
         question: "Wer kann Kontaktperson sein?",
-        answer: (signatoryAge: number, trainerAge: number) =>
-          `Jedes Team hat eine Ansprechperson, eine Stellvertretung und eine Trainerin oder einen Trainer. Da Ansprechperson und Stellvertretung den Vertrag für das Team abschließen, müssen sie mindestens ${boundBy(formatNumber(signatoryAge), "Jahre")} alt und zwei verschiedene Personen sein. Wer das Team trainiert, muss mindestens ${boundBy(formatNumber(trainerAge), "Jahre")} alt sein und kann zusätzlich eine der beiden anderen Aufgaben übernehmen.`,
+        answer: (minAge: number) =>
+          `Jedes Team hat drei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann zusätzlich Ansprechperson oder Stellvertretung sein.`,
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",
-        answer:
-          "Fehlt ein Team ohne anerkannten Grund, kann das Spiel mit 0:3 und null Punkten gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.",
+        /**
+         * The award and the loss's points of the season the site is on, from the side that stayed away; with no season,
+         * the scoring alone.
+         */
+        answer: (forfeit: { awarded: FLSaisonForfeitErgebnis; lossPoints: number } | null) =>
+          `Fehlt ein Team ohne anerkannten Grund, kann das Spiel ${
+            forfeit === null
+              ? ""
+              : `mit ${formatErgebnis({ team1: forfeit.awarded.verlierer_tore, team2: forfeit.awarded.sieger_tore })} und ${punkteWith(forfeit.lossPoints)} `
+          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.`,
       },
       schiedsrichter: {
         question: "Kann ich Spiele pfeifen?",
@@ -840,6 +961,11 @@ export const SERVER_COPY = catalogue({
             privacyNotice,
             "“.",
           ] as const,
+      },
+      /** The way on for someone whose old mailbox is gone, which an address change's own lines may not give, around Kontakt's link. */
+      lostAddress: {
+        question: "Ich komme nicht mehr an meine alte E-Mail-Adresse. Was jetzt?",
+        answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
       },
       costs: {
         question: "Was kostet die Teilnahme für eine Schule?",
@@ -883,7 +1009,9 @@ export const SERVER_COPY = catalogue({
 
     saison: {
       opening: (when: Copy) => `Anpfiff ${when}`,
-      windowUntil: (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`,
+      windowUntil,
+      /** The join band's sentence: the open window's last day and the season's start. */
+      window: (until: CalendarDay, start: Date) => `${windowUntil(until)}, ${COPY.shared.start} am ${formatDate(start)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
       platz: platzName,
@@ -897,10 +1025,7 @@ export const SERVER_COPY = catalogue({
   /** One paragraph of a confirmation page, its sentences in reading order. */
   paragraph: (...sentences: Copy[]) => sentences.join(" "),
 
-  /**
-   * The areas under `/area` as a server page alone words them, beside `AREA_COPY`: the landing of a person no entry
-   * admits to a page, a row's line, and the match report's pages where no form stands.
-   */
+  /** The areas under `/area` as a server page alone words them, beside `AREA_COPY`. */
   area: {
     /** Konto's callout for a signed-in person no entry admits to a page, by what stands in the way. */
     noRole: {
@@ -909,6 +1034,8 @@ export const SERVER_COPY = catalogue({
       unconfirmed: "Dein Eintrag ist noch nicht bestätigt.",
       /** A pupil whose confirmed registration waits on the team. */
       notAdmitted: "Dein Team hat dich noch nicht aufgenommen.",
+      /** A contact person whose confirmed seat waits on the league's decision on its application. */
+      bewerbung: "Über die Bewerbung entscheidet die Liga.",
     },
     schiedsrichter: {
       /** Before the kick-off, named by its day and time as the match's row names them (`COPY.spielplan.when`). */
@@ -918,6 +1045,7 @@ export const SERVER_COPY = catalogue({
       /** A finished season's fixture whose report was never written, which its form takes no more of. */
       unreported: "Kein Spielbericht eingetragen",
     },
+    pastSaison: PAST_SAISON,
   },
 
   /** One word for where a season stands: before its start, running, or over once its places are decided. */
@@ -933,38 +1061,51 @@ export const SERVER_COPY = catalogue({
      * played no match holds no place yet, and the line names its group alone.
      */
     standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
+    /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
+    byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {
       platz: PLATZ,
       team: COPY.shared.facts.team,
       spiele: SPIELE_SHORT,
-      siege: "S",
+      siege: SIEGE_SHORT,
       siegeElfmeterschiessen: SIEGE_ELFMETERSCHIESSEN,
       niederlagenElfmeterschiessen: NIEDERLAGEN_ELFMETERSCHIESSEN,
-      unentschieden: "U",
-      niederlagen: "N",
+      unentschieden: UNENTSCHIEDEN_SHORT,
+      niederlagen: NIEDERLAGEN_SHORT,
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
       differenz: DIFFERENZ,
-      punkte: "Pkt.",
+      punkte: PUNKTE_SHORT,
       nummer: "Nr.",
     },
 
     /**
-     * The ⓘ after each group's title on the Tabelle. The green edge marks a place a club holds alone within the qualifier
-     * count as the table stands, in a running season too, and the grey edge of a shared place is no qualifier.
+     * The ⓘ after each group's title on the Tabelle, whose green edge marks a place a club holds alone within the qualifier
+     * count as the table stands, in a running season too, and whose grey edge marks a shared place, no qualifier.
      */
     tabelle: {
-      help: (elfmeterschiessenInGruppenphase: boolean) =>
+      help: ({ points, tiebreak_order: tiebreak }: Omit<FLTabelleResponse, "gruppen" | "qualifiers_per_gruppe">) =>
         [
-          `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(elfmeterschiessenInGruppenphase
-            ? [
-                `${SIEGE_ELFMETERSCHIESSEN}: ${COPY.spielplan.siegElfmeterschiessen}`,
-                `${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${NIEDERLAGE_ELFMETERSCHIESSEN}`,
-              ]
-            : []),
+          // A shoot-out decides every level group match of a season without draws, so no draw is scored there.
+          `${PUNKTE_SHORT}: ${pointsOf(
+            points.kind === "unentschieden"
+              ? [
+                  [SIEGE_SHORT, points.win_points],
+                  [UNENTSCHIEDEN_SHORT, points.draw_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
+                ]
+              : [
+                  [SIEGE_SHORT, points.win_points],
+                  [SIEGE_ELFMETERSCHIESSEN, points.elfmeterschiessen_win_points],
+                  [NIEDERLAGEN_ELFMETERSCHIESSEN, points.elfmeterschiessen_loss_points],
+                  [NIEDERLAGEN_SHORT, points.loss_points],
+                ],
+          )}`,
+          `${COPY.shared.tiebreak}: ${TIEBREAK[tiebreak]}`,
+          `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
+          ...(points.kind === "unentschieden" ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
@@ -1000,6 +1141,19 @@ export const SERVER_COPY = catalogue({
     },
   },
 
+  /** A club's line-up page as its server page and its save word it. */
+  aufstellung: {
+    /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
+    changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,
+    /** A save's note in the place of „Gespeichert“, naming what the saved line-up is short of, which refuses nothing. */
+    savedShort: (shortfalls: readonly [Copy, ...Copy[]]) => `${COPY.shared.saved}, ${formatList(shortfalls)}`,
+    shortfall: {
+      startelf: "ohne Startelf",
+      /** Fewer named than a side fields. */
+      picked: (count: number) => `nur ${formatNumber(count)} aufgestellt`,
+    },
+  },
+
   /**
    * Every bound the code holds is a parameter, so the text states the one the code keeps; a period a provider or the
    * host holds is written out.
@@ -1028,7 +1182,7 @@ export const SERVER_COPY = catalogue({
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Notizen zu Spielen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
@@ -1103,7 +1257,7 @@ export const SERVER_COPY = catalogue({
           { name: "Gemeldete Bilder", content: "Grund, Notiz, E-Mail-Adresse", period: "bis zur Entscheidung" },
           {
             name: "Teams und Spiele",
-            content: "Ergebnisse, Tore, Karten, Notizen",
+            content: "Ergebnisse, Tore, Karten",
             period:
               "als Chronik der Liga; bei Aufstellungen, Toren, Karten und Schiedsrichtern Namen nur, solange der Eintrag der Person besteht",
           },
@@ -1283,14 +1437,14 @@ export const SERVER_COPY = catalogue({
     ownEntry: "Dein Eintrag",
     opening: {
       /**
-       * A seat in an application, one text for all: it names no submitter, the form recording none, and no school, which
-       * anyone sending the form types, as the application's mails name none.
+       * A seat in an application, naming its holder so a forwarded link says whose seat it is: it names no submitter, the
+       * form recording none, and no school, which anyone sending the form types, as the application's mails name none.
        */
-      named: (saison: string, seats: Words) =>
-        `Du bist in der Bewerbung für die ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} genannt.`,
-      /** Seated by the league on a team's season, with no application. */
-      saisonRow: (team: Words, saison: string, seats: Words) =>
-        `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
+      named: (saison: string, seats: Words, holder: Words) =>
+        `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} nennt dich, ${textOf(holder)}, als ${textOf(seats)}.`,
+      /** Seated by the league on a team's season, with no application, naming the holder as `named` does. */
+      saisonRow: (team: Words, saison: string, seats: Words, holder: Words) =>
+        `Die Liga hat dich, ${textOf(holder)}, für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
@@ -1343,6 +1497,8 @@ export const SERVER_COPY = catalogue({
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
+    /** Beside the act, to a pupil the league holds already: the admission carries this answer onto their one record. */
+    replacesEarlier: "Nimmt dein Team dich auf, gilt deine Auswahl für alle Saisons, auch die früheren.",
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",
   },

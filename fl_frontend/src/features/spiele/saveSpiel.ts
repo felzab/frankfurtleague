@@ -11,7 +11,7 @@ import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 
 import { sidesOf } from "./blocks";
-import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
+import { admitsElfmeterschiessen, isForfeit } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
@@ -55,6 +55,8 @@ const SaveSpiel = z.object({
   version: shape.version,
   // The report's version the result was carried over from by „Übernehmen“, which the save stamps adopted.
   adoptsBericht: z.union([z.int(), z.null()]),
+  // The version of the report the editor showed, which the save sets aside where the result it leaves differs.
+  showsBericht: z.union([z.int(), z.null()]),
   // The token of the question the person confirmed, naming the later results they confirmed the save would delete.
   confirm: confirmed.optional(),
   changes: z
@@ -74,7 +76,6 @@ const SaveSpiel = z.object({
       elfmeterschiessen1: figure(elfmeterschiessenShape.shape.team1),
       elfmeterschiessen2: figure(elfmeterschiessenShape.shape.team2),
       sonderereignis: blankIsNull(shape.sonderereignis),
-      note: shape.note,
     })
     .partial(),
 });
@@ -113,8 +114,8 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   );
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
-  // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
-  const scored = hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  // A forfeit's goals are the award the write composes, and a match called off or annulled takes none.
+  const scored = hasErgebnis && !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);
@@ -138,7 +139,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
     team2_quelle: changes.team2 === undefined ? saved.team2_quelle : null,
     elfmeterschiessen,
     sonderereignis,
-    note: changes.note === undefined ? stored.note : changes.note,
   };
 }
 
@@ -193,7 +193,8 @@ const refusedToDelete = (failed: unknown): boolean => refusedAs(failed, VOIDED_S
 /**
  * Saves the match editor's changes, answering the fixture's new version, which the editor takes as its own. The
  * version sent is the one the editor was read at: where the fixture has changed since, the write refuses the save as
- * stale (`version_stale`) rather than writing over it. A result carried over from the report stamps it adopted.
+ * stale (`version_stale`) rather than writing over it. A result carried over from the report stamps it adopted, and
+ * one unlike the report it showed sets that report aside.
  *
  * A first press sends the write naming no result to delete, so a save deleting none lands at once. The write refuses in
  * its own transaction to delete a later match's result it was not named, on the server, so no ordering of presses and
@@ -215,7 +216,7 @@ export const saveSpiel = action({
     "team1.team_id": "changes.team1",
     "team2.team_id": "changes.team2",
   },
-  run: async ({ id, version, adoptsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
+  run: async ({ id, version, adoptsBericht, showsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
     const payload = await sending(id, changes);
     if ("ok" in payload) return payload;
     const sent = { ...payload, version };
@@ -226,7 +227,10 @@ export const saveSpiel = action({
       written = await spielePatchSpiel(
         id,
         { ...sent, voided_ergebnisse: confirm ?? [] },
-        adoptsBericht === null ? undefined : { adopts_bericht: adoptsBericht },
+        {
+          ...(adoptsBericht === null ? {} : { adopts_bericht: adoptsBericht }),
+          ...(showsBericht === null ? {} : { shows_bericht: showsBericht }),
+        },
       );
     } catch (failed) {
       if (!refusedToDelete(failed)) throw failed;

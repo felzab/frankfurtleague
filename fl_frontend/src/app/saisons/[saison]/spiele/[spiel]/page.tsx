@@ -9,7 +9,7 @@ import { PictureView, SpielPictures } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide } from "@/features/spiele/ergebnis";
+import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { ReadPage } from "@/kit/ReadPage";
@@ -105,8 +105,9 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             },
           ]
         : []),
-      // Wherever the read serves an event too: a forfeit's adopted report may carry cards.
-      ...(drawn(spiel.sonderereignis, false) || events.length > 0
+      // A forfeit's section stands only where the read serves an event, as a no-show's adopted report's cards, since a
+      // declared loss has no report to adopt and its goals and cards would read as still to come for good.
+      ...((!isForfeit(spiel.sonderereignis) && drawn(spiel.sonderereignis, false)) || events.length > 0
         ? [
             {
               title: words.toreAndCards,
@@ -123,13 +124,15 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
 }
 
 /**
- * A match called off or forfeited was never played, so it holds no line-up, while an annulled one may have been, so it
- * keeps a section that `holds` something.
+ * A match called off or not turned up to was never played, so it holds no line-up, while an annulled one may have been,
+ * so it keeps a section that `holds` something; an abandoned one and one the league declared lost were played.
  */
 function drawn(sonderereignis: FLSonderereignis | null, holds: boolean): boolean {
   switch (sonderereignis) {
     case null:
     case "abgebrochen":
+    case "spielverlust_team1":
+    case "spielverlust_team2":
       return true;
     case "annulliert":
       return holds;

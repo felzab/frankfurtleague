@@ -3,7 +3,8 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
-from app.api.spiele.schemas import unplayed_filter
+from app.api.spiele.schemas import FLSpielJoinedAdmin, unplayed_filter
+from app.api.spiele.services import build_spiele_pipeline
 from app.api.spielorte.schemas import (
     FLPatchSpielortPayload,
     FLPostSpielortPayload,
@@ -12,9 +13,11 @@ from app.api.spielorte.schemas import (
     FLSpielorteSingleResponse,
 )
 from app.api.spielorte.services import compose_maps_query, find_spielort_name_refusal, find_spielort_retire_refusal
+from app.core.concurrency import concurrently
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
+    aggregate_many_from_db,
     insert_live,
     is_held_elsewhere,
     patch_one_in_db,
@@ -24,7 +27,14 @@ from app.core.crud import (
     refuse_faults,
     set_inactive_since,
 )
-from app.core.dependencies import DBClient, GermanDay, SpieleCollection, SpielorteCollection, SpielorteReadCollection
+from app.core.dependencies import (
+    DBClient,
+    GermanDay,
+    SpieleCollection,
+    SpieleReadCollection,
+    SpielorteCollection,
+    SpielorteReadCollection,
+)
 from app.core.recording import record_act
 from app.core.routing import by_id
 from app.core.transactions import transact
@@ -54,12 +64,26 @@ async def get_spielorte(spielorte_collection: SpielorteReadCollection) -> FLSpie
 
 
 @router.get(by_id("spielort_id"), summary="One Spielort")
-async def get_spielort(spielort_id: CustomObjectId, spielorte_collection: SpielorteReadCollection) -> FLSpielorteSingleResponse:
-    """One venue, a retired one included, with the `version` its save sends back."""
+async def get_spielort(
+    spielort_id: CustomObjectId,
+    spielorte_collection: SpielorteReadCollection,
+    spiele_collection: SpieleReadCollection,
+) -> FLSpielorteSingleResponse:
+    """One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there."""
 
-    spielort_raw = await pull_one_from_db(collection=spielorte_collection, db_filter={"_id": spielort_id})
+    spielort_raw, spiele_raw = await concurrently(
+        pull_one_from_db(collection=spielorte_collection, db_filter={"_id": spielort_id}),
+        aggregate_many_from_db(
+            collection=spiele_collection,
+            pipeline=build_spiele_pipeline(
+                {"spielort.spielort_id": spielort_id, **unplayed_filter()}, sort_by=[("saison_id", 1), ("spiel_nr", 1)]
+            ),
+        ),
+    )
 
-    return FLSpielorteSingleResponse(spielort=FLSpielort.model_validate(spielort_raw))
+    return FLSpielorteSingleResponse(
+        spielort=FLSpielort.model_validate(spielort_raw), spiele=[FLSpielJoinedAdmin.model_validate(row) for row in spiele_raw]
+    )
 
 
 @router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="Create a Spielort")

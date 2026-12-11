@@ -50,5 +50,9 @@ patchedDependencies:
   # https://github.com/adobe/react-spectrum/issues/11015 -- a menu opened by a key scrolls its entry
   # into view where nothing needs scrolling, which stops its sheet's rise below the window's edge.
   # A release whose `scrollRectIntoView` returns there, or whose sheet ends an interrupted rise,
-  # removes this.
+  # removes this part.
+  # https://github.com/adobe/react-spectrum/issues/8659 -- a field's error from an earlier press
+  # stays once the field passes without its own commit, such as a requirement another choice drops;
+  # patched, each field showing an error its value no longer earns is judged again when its form
+  # submits. A release that commits validation at the form's submit removes this part.
   react-aria@3.54.0: patches/react-aria@3.54.0.patch

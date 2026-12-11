@@ -16,6 +16,7 @@ import { Icon } from "./Icon";
 
 import type { BoxRule } from "@/core/boxRules";
 import type { Copy, Words } from "@/core/copy";
+import type { Ref } from "react";
 import type { Constraints } from "./FieldParts";
 
 type Shared = {
@@ -65,13 +66,16 @@ type Kind =
  * A value of a known length, `holds` counting its characters: 2 for a score or a count, 5 for a shirt number, a
  * minute, a price, a postcode or a house number.
  */
-type Short = { holds: 2 | 5; unit?: Copy } & Kind;
+type Short = { holds: 2 | 5; unit?: Copy } & Kind & InputRef;
 
 /** A value whose length varies, a name, an address, a phone number or a URL: the one standard width. */
-type Standard = { holds?: never; unit?: never } & Kind;
+type Standard = { holds?: never; unit?: never } & Kind & InputRef;
+
+/** A one-line field's input, which a page focuses where its own press disabled the control holding the focus. */
+type InputRef = { ref?: Ref<HTMLInputElement> };
 
 /** A paragraph: its box's whole width at four lines. */
-type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: never };
+type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: never; ref?: never };
 
 type TextFieldProps = Shared & (Short | Standard | Paragraph);
 
@@ -106,7 +110,7 @@ function boundsLine({ min, max }: BoxRule): Copy | undefined {
  * What the browser's own check passes and the server refuses, judged on the press so a slip costs no round trip, in the
  * phrase the server's refusal puts on the box.
  */
-function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
+export function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
   const { example } = rule;
   // Not the `pattern` attribute, which HTML compiles under `v`, where the contract's phone pattern is a SyntaxError a
   // browser drops in silence, and anchors whole, where JSON Schema matches anywhere; the name's `\p{L}` needs `u`.
@@ -134,7 +138,7 @@ function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRul
  * what it holds, then its message line where it has something to say. An error first shows once the value is
  * committed or the form submitted, never while typing.
  */
-export function TextField(props: TextFieldProps) {
+export function TextField({ ref, ...props }: TextFieldProps) {
   const { label, labelHidden = false, description, consequence, isLocked = false, kind } = props;
   const rule = useBoxRule(props.name);
   const { maxLength, minLength } = rule;
@@ -156,6 +160,7 @@ export function TextField(props: TextFieldProps) {
       />
     ) : (
       <Input
+        ref={ref}
         data-kit-focus="field"
         // Names a short field to a pair around it, which leaves it its width.
         data-kit-short={width === "short" || undefined}
@@ -202,6 +207,7 @@ export function TextField(props: TextFieldProps) {
           data-kit-short
           className={fieldFrame({ width: "short", inset: "full", class: unit.frame() })}>
           <Input
+            ref={ref}
             data-kit-focus
             className={unit.value()}
           />

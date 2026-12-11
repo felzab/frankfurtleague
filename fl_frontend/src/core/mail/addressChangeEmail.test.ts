@@ -5,7 +5,7 @@ import { SERVER_COPY } from "../serverCopy";
 import { renderMail } from "./emailShell";
 import { mailFor } from "./mailKinds";
 
-const LINK = { token: "example-one", secret: null, origin: "http://localhost:3000", to: "kontakt@schule.example.org" };
+const LINK = { token: "example-one", secret: null, origin: "http://localhost:3000" };
 
 const text = (mail: ReturnType<typeof mailFor>) => renderMail(mail).text;
 

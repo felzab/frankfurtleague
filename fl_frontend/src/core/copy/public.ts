@@ -1,5 +1,4 @@
-import { boundBy, catalogue, spieltagName } from "../copy";
-import { formatNumber } from "../format";
+import { catalogue, spieltagName } from "../copy";
 import { COPY } from "./shared";
 
 import type { RecordText, TextLink } from "../copy";
@@ -17,8 +16,6 @@ export const PUBLIC_COPY = catalogue({
     stufengroesseDescription: "Wie viele im Abi-Jahrgang sind",
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
-    /** Under a seat's first name: the youngest age the write takes for whoever holds the seat. */
-    seatFloor: (age: number) => `Ab ${boundBy(formatNumber(age), "Jahren")}`,
     seatCovered: "Übernimmt die Trainerin oder der Trainer.",
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",

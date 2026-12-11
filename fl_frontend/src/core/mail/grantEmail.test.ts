@@ -17,15 +17,15 @@ const facts = (fields: Partial<FLGrantData>): FLGrantData => ({
   address: ADDRESS,
   new_address: null,
   effective_from: null,
+  concerned: false,
+  owner: false,
   ...fields,
 });
 
-const HOLDER = "henrik.halter@beispielschule.example.org";
+/** A holder's copy unless `fields` says whom it reaches. */
+const built = (fields: Partial<FLGrantData>) => mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000" });
 
-const built = (fields: Partial<FLGrantData>, to = ADDRESS) =>
-  mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to });
-
-const rendered = (fields: Partial<FLGrantData>, to = ADDRESS) => renderMail(built(fields, to)).text;
+const rendered = (fields: Partial<FLGrantData>) => renderMail(built(fields)).text;
 
 describe("a grant notice", () => {
   /* A started change whose subject says it took effect, or a holder's copy without its warning, still reads plausibly,
@@ -34,10 +34,17 @@ describe("a grant notice", () => {
     { change: "handover", subject: SERVER_COPY.mail.grant.subject.handover },
     { change: "granted", subject: SERVER_COPY.mail.grant.subject.granted },
   ] as const)("gives a holder's copy of a $change's start its subject and the warning", ({ change, subject }) => {
-    const mail = built({ change, effective_from: FROM }, HOLDER);
+    const mail = built({ change, effective_from: FROM });
 
     expect(mail.subjectLine).toBe(subject);
     expect(renderMail(mail).text).toContain(SERVER_COPY.mail.grant.warn);
+  });
+
+  /* The warning sends its reader to the Leitung, which on the owner's own copy is the reader: a line asking the owner to
+     report to themselves reads plausibly enough to pass. */
+  it("leaves the warning off the owner's own copy, and on every other holder's", () => {
+    expect(rendered({ change: "handover", effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.grant.warn);
+    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).toContain(SERVER_COPY.mail.grant.warn);
   });
 
   /* The address came from the owner and may be mistyped, so this may be a stranger's first word from the league. A
@@ -46,11 +53,11 @@ describe("a grant notice", () => {
     const [objection] = SERVER_COPY.mail.objection(KONTAKT_EMAIL);
     const notYou = SERVER_COPY.mail.notYou.firstContact;
 
-    expect(rendered({ effective_from: FROM })).toContain(objection);
-    expect(rendered({ effective_from: FROM })).toContain(notYou);
-    expect(rendered({ effective_from: FROM }, HOLDER)).not.toContain(objection);
-    expect(rendered({ effective_from: FROM }, HOLDER)).not.toContain(notYou);
-    expect(rendered({ stage: "withdrawn" })).not.toContain(objection);
-    expect(rendered({ change: "handover", effective_from: FROM })).not.toContain(notYou);
+    expect(rendered({ effective_from: FROM, concerned: true })).toContain(objection);
+    expect(rendered({ effective_from: FROM, concerned: true })).toContain(notYou);
+    expect(rendered({ effective_from: FROM })).not.toContain(objection);
+    expect(rendered({ effective_from: FROM })).not.toContain(notYou);
+    expect(rendered({ stage: "withdrawn", concerned: true })).not.toContain(objection);
+    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).not.toContain(notYou);
   });
 });

@@ -57,7 +57,7 @@ async def pull_governing_saison_id(saisons_collection: ReadCollection, session: 
 class LandingWindows(NamedTuple):
     """The landing's two facts of the application windows, read off one list of seasons."""
 
-    # The season taking applications today, its window and status alone.
+    # The season taking applications today: its window, its status, its start and its registration's window.
     open: Mapping[str, Any] | None
     opens_on: str | None
 
@@ -70,7 +70,7 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
         db_filter={"status": {"$ne": "past"}},
         # Newest first, since an administrator can open two windows and an arbitrary pick would move between reads.
         sort_by=[("_id", -1)],
-        projection=["bewerbung", "status"],
+        projection=["bewerbung", "status", "start_date", "registrierung"],
     )
     windowed = [raw for raw in candidates if raw.get("bewerbung") is not None]
 

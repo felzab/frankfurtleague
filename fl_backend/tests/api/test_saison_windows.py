@@ -43,10 +43,11 @@ class TestTheBewerbungWindow:
     def test_a_saison_recording_no_window_takes_none(self):
         assert self.runs(bewerbung=None) is False
 
-    def test_a_saison_that_has_ended_takes_none_while_its_dates_still_run(self):
-        """The payload names the season, so a `past` one whose stored span holds today is reachable by the form's own request."""
+    @pytest.mark.parametrize("saison_status", ["active", "past"])
+    def test_a_saison_that_has_begun_takes_none_while_its_dates_still_run(self, saison_status: str):
+        """Only a planned season takes an entry, so an application taken later waits for its deletion mail, accepted never."""
 
-        assert self.runs(saison_status="past") is False
+        assert self.runs(saison_status=saison_status) is False
 
 
 class TestTheRegistrierungWindow:

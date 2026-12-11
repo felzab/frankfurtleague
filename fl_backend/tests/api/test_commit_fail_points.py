@@ -48,7 +48,7 @@ from tests.erasure_sweep_corpus import a_due_pupil, a_spielbericht_naming, seede
 from tests.erasure_sweep_corpus import numbered as pupil_numbered
 from tests.erasure_sweep_corpus import run as a_deletion_call
 from tests.erasure_sweep_corpus import the_league as the_pupils_league
-from tests.outbox import MAIL_NOW
+from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
@@ -478,7 +478,17 @@ class TestASpielbestaetigungMintWhoseCommitAnswerIsLost:
 
 @pytest.mark.db
 class TestASpielSaveRefusedAtItsCommit:
-    async def test_takes_the_adoption_stamp_back_with_the_spiel(self, mongo_replica_set_url: str):
+    # The 3:1 saved differs from the report's 1:0, so a save showing the report and adopting nothing sets it aside.
+    @pytest.mark.parametrize(
+        ("adopts_bericht", "shows_bericht"),
+        [
+            pytest.param(spiel_saves.SEEDED_VERSION, None, id="adopted"),
+            pytest.param(None, spiel_saves.SEEDED_VERSION, id="set aside"),
+        ],
+    )
+    async def test_takes_the_decision_stamp_back_with_the_spiel(
+        self, mongo_replica_set_url: str, adopts_bericht: int | None, shows_bericht: int | None
+    ):
         """Catches a stamp written off the save's session: every rule passes, so only the commit can refuse this save."""
 
         bracket, spielberichte = spiel_saves.a_bracket_with_spielberichte(quarter_final_at=spiel_saves.SEEDED_VERSION)
@@ -499,14 +509,15 @@ class TestASpielSaveRefusedAtItsCommit:
                         refusing,
                         spiel_saves.VIERTELFINALE,
                         spiel_data,
-                        adopts_bericht=spiel_saves.SEEDED_VERSION,
+                        adopts_bericht=adopts_bericht,
+                        shows_bericht=shows_bericht,
                     )
 
             commits, spiele, after = listener.answered, await spiel_saves.spiele_now(database), await spiel_saves.spielberichte_now(database)
 
         # The premise first: one commit, refused, and the fixture it carried not written.
         assert (commits, spiele[spiel_saves.VIERTELFINALE_NR]["ergebnis"]) == ([NO_SUCH_TRANSACTION], "1:3")
-        assert after[spiel_saves.VIERTELFINALE] == before[spiel_saves.VIERTELFINALE], "a save that never committed adopted the report"
+        assert after[spiel_saves.VIERTELFINALE] == before[spiel_saves.VIERTELFINALE], "a save that never committed decided on the report"
 
 
 @pytest.mark.db
@@ -567,7 +578,7 @@ class TestAnAustrittRefusedAtItsWrite:
     async def test_the_austritt_s_write_owes_the_notices_in_its_own_transaction(
         self, mongo_replica_set_url: str, commands: list[str], code: int
     ):
-        """The one case holding that the route owes the notices, and inside the exit's transaction, or a refused exit tells every opponent."""
+        """The one case holding that the route owes the notices inside the exit's transaction, or a refused exit tells everyone it names."""
 
         refusal = {"failCommands": commands, "appName": REFUSED_AUSTRITT_APP, "errorCode": code, "errorLabels": []}
 
@@ -576,10 +587,12 @@ class TestAnAustrittRefusedAtItsWrite:
             async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
                 with pytest.raises(PyMongoError):
                     await _austritt_through(refusing[database.name])
-            refused = await austritt.told(database, client)
+            refused = await drained(database, client)
             await _austritt_through(database)
 
-            notices = await austritt.told(database, client)
+            mails = await drained(database, client)
 
-        assert refused == {}
-        assert sorted(notices) == austritt.addresses(austritt.OPPONENT)
+        assert refused == []
+        # The opponent's notice and the departed club's own, both owed by the one write the refusal undid.
+        owed = [*austritt.addresses(austritt.OPPONENT), *austritt.addresses(austritt.DEPARTED)]
+        assert sorted(mail.to for mail in mails) == sorted(owed)

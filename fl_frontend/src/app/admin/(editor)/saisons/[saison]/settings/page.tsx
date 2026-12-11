@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
+import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate } from "@/core/format";
+import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ownKeyOf } from "@/core/ownKeyOf";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -15,6 +16,7 @@ import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { replaceTeam } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -79,7 +81,7 @@ export default async function SaisonSettingsPage({ params }: Props) {
   // The frame's season list names the season the switch's question leaves from.
   const [read, { saisons }, holder] = await Promise.all([getAdminSaison(id), getAdminSaisons(), getAdminHolder()]);
   if (read === null) notFound();
-  const { saison, teams, incoming_teams, shapes, spielplan, refusals, invitations } = read;
+  const { saison, teams, incoming_teams, incoming_bewerbungen, shapes, spielplan, refusals, invitations } = read;
   // The teams the registration links' press would mail now, by the press's own plan.
   const mailed = invitations.filter((row) => row.skipped === null);
 
@@ -90,10 +92,12 @@ export default async function SaisonSettingsPage({ params }: Props) {
       chip={saisonChipOf(saison)}
       record={{ id: saison.id, version: saison.version, values: valuesOf(saison) }}
       rules={boxRulesOf(saveSaison)}
+      codeRule={boxRulesOf(replaceTeam)["shorthand"] ?? {}}
       facts={{
         begun: saison.begun,
         takenPlace: saison.taken_place,
         isCurrent: saison.status === "active",
+        today: dayIn(now()),
         siteShows: saisons.find((listed) => listed.status === "active")?.id ?? null,
         spielplan:
           spielplan === null ? null : { spieltage: spielplan.spieltage, spiele: spielplan.spiele, drawnOn: dayOf(spielplan.generated_at) },
@@ -104,8 +108,15 @@ export default async function SaisonSettingsPage({ params }: Props) {
         },
       }}
       shapes={shapes}
-      teams={teams.map((team) => ({ id: team.team_id, name: team.name, gruppe: team.gruppe }))}
-      incoming={incoming_teams.map((team) => ({ id: team.id, name: team.name }))}
+      teams={teams.map((team) => ({ id: team.team_id, name: team.name, gruppe: team.gruppe, trikotFarbe: team.trikot_farbe }))}
+      incoming={[
+        ...incoming_teams.map((team) => ({ id: team.id, name: team.name, bewerbung: null })),
+        ...incoming_bewerbungen.map(({ id, name, version, shorthand, wunschfarbe }) => ({
+          id,
+          name,
+          bewerbung: { version, newSchool: shorthand === null, wish: wunschfarbe },
+        })),
+      ]}
       links={{
         head: LINKS_HEAD,
         rows: invitations.map((row): TableRow => {

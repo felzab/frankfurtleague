@@ -105,5 +105,7 @@ export function requiredOf(
   if (!admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis))
     return [];
   const empty = (["elfmeterschiessen1", "elfmeterschiessen2"] as const).filter((box) => isBlank(values[box]));
-  return empty.length === 1 || needsElfmeterschiessen(saisonPhase, sonderereignis) ? empty : [];
+  // An abandonment's result is the committee's to decide, so its report may propose one without a shoot-out.
+  const needed = needsElfmeterschiessen(saisonPhase) && sonderereignis === null;
+  return empty.length === 1 || needed ? empty : [];
 }

@@ -3,13 +3,18 @@ from typing import Any
 
 import pytest
 
+from app.api.saisons.public_router import get_tabelle
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLBracketFaultGruppe, FLSpielListAdapter
 from app.api.spiele.services import BracketResolution, resolve_bracket
 from app.api.teams.schemas import FLTabelleRow, FLTeam
 from app.api.teams.tabelle import CERTAINTY_WALK_LIMIT, build_decided_tabellen, build_tabelle
-from tests.documents import rules_document
+from app.core.collections import Collection
+from tests.database import a_clean_database
+from tests.documents import elfmeterschiessen_points, rules_document, saison_document, unentschieden_points
+from tests.handles import wired
 from tests.payloads import PayloadFactory
+from tests.worker import worker_database
 
 TEAM_ID = "6890a1b2c3d4e5f60719{:04d}"
 SPIEL_ID = "6890a1b2c3d4e5f60718{:04d}"
@@ -68,6 +73,12 @@ def played(spiel: PayloadFactory, spiel_team_field: PayloadFactory) -> SpielFact
 
 # One field apart from `RULES`, so a case run under both differs by the rule and by nothing else.
 DIREKTER_VERGLEICH = RULES.model_copy(update={"tiebreak_order": "direkter_vergleich"})
+
+
+def scored_by(rules: FLSaisonRules, points: dict[str, Any]) -> FLSaisonRules:
+    """`rules` with another `points`, validated as a season stores it."""
+
+    return FLSaisonRules.model_validate({**rules.model_dump(), "points": points})
 
 
 def order(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES) -> list[str]:
@@ -144,7 +155,7 @@ class TestTheChain:
         teams = [a_team(1, punkte=6, scored=5, conceded=5), a_team(2, punkte=6, scored=5, conceded=5)]
         met = [played(1, 1, 2, 1, 1, elfmeterschiessen={"team1": 3, "team2": 4})]
 
-        assert platz_by_team_id(teams, met, RULES.model_copy(update={"elfmeterschiessen_win_points": 2})) == {
+        assert platz_by_team_id(teams, met, scored_by(RULES, elfmeterschiessen_points())) == {
             TEAM_ID.format(2): 1,
             TEAM_ID.format(1): 2,
         }
@@ -269,7 +280,7 @@ class TestDirekterVergleich:
     ):
         """Team 5, level with three clubs that drew, leaves the band to the goal keys while it can place, and not once called off."""
 
-        rules = DIREKTER_VERGLEICH.model_copy(update={"draw_points": 0})
+        rules = scored_by(DIREKTER_VERGLEICH, unentschieden_points(draw=0))
         # The figures the fixtures below add up to: Team 1 beat the three, which drew each other.
         teams = [
             a_team(1, punkte=9, scored=6, conceded=0),
@@ -517,7 +528,7 @@ class TestAnElfmeterschiessenIsAnEndingToo:
     def test_a_platz_only_a_departed_teams_elfmeterschiessen_could_move_is_not_decided(self, a_team: TeamFactory, played: SpielFactory):
         """Team 3, gone, reaches Teams 1 and 2 on 4 points by a shoot-out alone, and level with both it turns their order round."""
 
-        rules = DIREKTER_VERGLEICH.model_copy(update={"elfmeterschiessen_win_points": 2})
+        rules = scored_by(DIREKTER_VERGLEICH, elfmeterschiessen_points(elfmeterschiessen_loss=1))
         teams = [
             a_team(1, punkte=4, scored=0, conceded=0),
             a_team(2, punkte=4, scored=1, conceded=1),
@@ -584,7 +595,7 @@ class TestACallOffIsAnEndingToo:
     def test_a_call_off_is_told_from_an_unentschieden_awarding_the_same_nothing(self, a_team: TeamFactory, played: SpielFactory):
         """At zero `draw_points` a draw and a call-off leave every total alike yet rank apart, so the table alone seeds what one empties."""
 
-        nothing_for_an_unentschieden = RULES.model_copy(update={"draw_points": 0})
+        nothing_for_an_unentschieden = scored_by(RULES, unentschieden_points(draw=0))
         departed = [a_team(1, punkte=3, played=1, austritt=EXITED), a_team(3, punkte=0, played=1, austritt=EXITED)]
         spiele = [played(1, 1, 3, 1, 0), played(2, 1, 2)]
 
@@ -756,3 +767,20 @@ class TestAnAustrittIsWeighedAgainstTheDayItsGruppeWasDecided:
         met = [played(1, 1, 2, 2, 0)]
 
         assert platz_by_team_id(teams, met, rules) == {TEAM_ID.format(1): 1, TEAM_ID.format(2): 1, TEAM_ID.format(3): 1}
+
+
+@pytest.mark.db
+async def test_the_tabelle_read_serves_how_the_saison_scores_and_breaks_a_tie(mongo_replica_set_url: str):
+    """The key under each group names the points and the tiebreak, which differ by season: a constant there would misstate one."""
+
+    # Each figure apart from the default rules', so a read serving those passes no part of it.
+    scoring = {
+        "points": elfmeterschiessen_points(win=4, elfmeterschiessen_win=3, elfmeterschiessen_loss=2, loss=1),
+        "tiebreak_order": "direkter_vergleich",
+    }
+
+    async with a_clean_database(mongo_replica_set_url, worker_database("fl_tabelle_read_test")) as (_, database):
+        await database[Collection.SAISONS].insert_one(saison_document("2026", "active", rules=rules_document(**scoring)))
+        answer = await get_tabelle(saison_id="2026", **wired(get_tabelle, database))
+
+    assert answer.model_dump(include=set(scoring)) == scoring

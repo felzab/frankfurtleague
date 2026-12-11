@@ -1,17 +1,24 @@
+import { redirect } from "next/navigation";
+
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
+import { logRefused } from "@/core/refused";
+import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { isPastPublicSaison } from "@/features/saisons/resolvers";
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
@@ -50,7 +57,9 @@ const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.t
 const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) return pageMetadata(ROUTES.teamOverview, address(segments));
+  return teamMetadata(params, address, overviewOf, () => pageMetadata(ROUTES.teamOverview, address(segments)));
 }
 
 const spielortOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
@@ -106,7 +115,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
       return {
         ...base,
         chip: DECLINED_CHIP,
-        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag))]),
+        line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag)), TEAM.leagueDecides]),
       };
   }
 }
@@ -153,7 +162,7 @@ function seatRow(seat: FLTeamSeat) {
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await overviewOf(seat);
+  const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {
@@ -176,11 +185,33 @@ async function readOverview(params: Props["params"]) {
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
-    seats: { title: TITLES.seats, rows: read.seats.map(seatRow) },
+    seats: { title: TITLES.seats, rows: read.seats.map(seatRow), foot: { title: trouble.title, text: trouble.text } },
   };
 }
 
-export default function TeamOverviewPage({ params }: Props) {
+/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why to the club's people. */
+export default async function TeamOverviewPage({ params }: Props) {
+  const segments = await params;
+  if (await isPastPublicSaison(segments.saison)) {
+    const subject = await requireSubjectSession(address(segments));
+    // A seat on the club in any running season, since a past one's seats admit nobody and the team pages' own refusal
+    // would send the address back here.
+    if (!rolesOf(subject).roles.some((role) => role.kind === "kontakt" && role.team_id === segments.team)) {
+      logRefused("/area/team/[team]/[saison]", "no_seat");
+      redirect(ROUTES.area.path());
+    }
+    return (
+      <StatusPage
+        scope="area"
+        title={{ route: "teamOverview" }}
+        card={{
+          tone: "info",
+          title: SERVER_COPY.area.pastSaison,
+          next: { label: COPY.shared.end.toOverview, href: ROUTES.area.path() },
+        }}
+      />
+    );
+  }
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}

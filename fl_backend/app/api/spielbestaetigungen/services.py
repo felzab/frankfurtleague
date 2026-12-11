@@ -6,6 +6,8 @@ from typing import Any, Final, Literal, NamedTuple
 
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
+    FLAustrittDepartedData,
+    FLAustrittDepartedWay,
     FLAustrittNoticeData,
     FLOutboxData,
     FLOutboxReference,
@@ -164,7 +166,7 @@ def austritte_of(rows: Iterable[Mapping[str, Any]]) -> dict[Any, str]:
 
 
 def _past_deadline(*, spielbestaetigung_raw: Mapping[str, Any], now: datetime) -> bool:
-    # Never a referee's row: the Einteilung names no deadline, so a referee answers until the kick-off, which
+    # Never a referee's row: the Einteilung names no deadline day, so a referee answers until the kick-off, which
     # `reason_to_close` judges.
     if spielbestaetigung_raw["party"]["kind"] == "schiedsrichter":
         return False
@@ -188,7 +190,7 @@ def reason_of(
 
 
 def due_by_of(spielbestaetigung_raw: Mapping[str, Any]) -> str:
-    """The day a party's answer is due by: a club's deadline, and a referee's slot, the Einteilung naming no deadline."""
+    """The day a party's answer is due by: a club's deadline, and a referee's slot, the Einteilung naming no deadline day."""
 
     if spielbestaetigung_raw["party"]["kind"] == "schiedsrichter":
         return str(spielbestaetigung_raw["ansetzung"]["date"])
@@ -462,7 +464,6 @@ def vorschlag_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment
                 schiedsrichter_id=stored.schiedsrichter.schiedsrichter_id, payment=stored.schiedsrichter.payment
             )
         ),
-        note=stored.note,
         version=stored.version,
     )
 
@@ -669,10 +670,13 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
     )
 
 
+REQUEST_DAYS_AHEAD: Final = SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS
+
+
 def last_request_day(*, today: str) -> str:
     """The latest fixture day a pass run today asks about: the request goes out once its deadline is the answer window away."""
 
-    return days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS)
+    return days_after(day=today, days=REQUEST_DAYS_AHEAD)
 
 
 def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]) -> dict[str, Any]:
@@ -865,7 +869,7 @@ def compose_closing_update(*, reason: FLSpielbestaetigungClosedReason, discarded
 
 REASONS_OWING_A_NOTICE: Final = frozenset({"ansetzung_changed", "schiedsrichter_switched", "cancelled"})
 
-# A referee alone: the exit's own write tells each opponent, and the departed club owes itself nothing.
+# A referee alone: the exit's own write tells each opponent and the departed club (`departed_notices_of`).
 REASONS_OWING_A_SCHIEDSRICHTER: Final = frozenset({"austritt"})
 
 
@@ -1245,6 +1249,42 @@ def austritt_notices_of(
             notices[opponent["_id"]] = mails
 
     return notices
+
+
+def departed_notices_of(
+    *,
+    saison_id: str,
+    team_id: Any,
+    # The club's season row as it stood before the write: its `_id`, `name` and `kontakte`, and a replacement's `version`.
+    departed: Mapping[str, Any],
+    austritt: FLAustrittDepartedWay | None,
+    # The `_id` and `email` of each pupil on the club's live squad rows before the write.
+    pupils: Iterable[Mapping[str, Any]],
+) -> list[OwedMail]:
+    """The departed club's own notice, one mail to each confirmed seat's mailbox and to each pupil's not among them."""
+
+    data = FLAustrittDepartedData(kind="austritt_departed", team=departed["name"], saison_id=saison_id, austritt=austritt)
+    # Keyed by the occasion too, since a club replaced and brought back by another replacement may later leave again; an
+    # exit is recorded once, and each replacement raises the row's `version`.
+    occasion = "austritt" if austritt is not None else f"replaced/{departed['_id']}/{departed[VERSION_FIELD]}"
+    key = f"departed/{saison_id}/{team_id}/{occasion}"
+    # About the club's row with no seat, since on a seat the team editor would read it as the delivery of that seat's link.
+    reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=departed["_id"], seat=None)
+    # An exit leaves the seats standing, which the hand-out checks the mailbox against; a replacement clears them, so a
+    # check there would drop every one of its mails.
+    team = FLOutboxTeam(saison_id=saison_id, team_id=team_id) if austritt is not None else None
+
+    seats = confirmed_recipients(kontakte=departed.get("kontakte"))
+    mails = [OwedMail(key=f"{key}/{seat.seat}", to=seat.email, data=data, reference=reference, team=team) for seat in seats]
+    # A seat holder on the squad too is told once, both addresses stored folded.
+    told = {seat.email for seat in seats}
+    mails += [
+        OwedMail(key=f"{key}/spieler/{pupil['_id']}", to=pupil["email"], data=data, reference=reference)
+        for pupil in pupils
+        if pupil["email"] not in told
+    ]
+
+    return mails
 
 
 def _open_opponent_of(

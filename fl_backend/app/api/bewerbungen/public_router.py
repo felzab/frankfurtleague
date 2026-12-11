@@ -45,7 +45,6 @@ from app.api.bewerbungen.services import (
     find_window_refusal,
     form_window_state,
     link_is_over,
-    minimum_age_for,
     open_links_on,
     outbox_key,
     owed_at_submission,
@@ -104,8 +103,10 @@ from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
+from app.shared.folding import name_of
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
+from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
@@ -236,8 +237,6 @@ async def post_bewerbung(
                 saison_teams_collection=saison_teams_collection,
                 saison_id=bewerbung_data.saison_id,
                 name=schule.team_name,
-                path=("schule", "team_name"),
-                own_team_id=None,
                 session=session,
             ),
         )
@@ -325,6 +324,7 @@ async def _saison_view(
     refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
 
     if state == "saison_past":
+        assert person is not None
         # Why the row takes no consent, read as the mint reads it, so the page can name it.
         return FLBewerbungEinwilligungViewSaisonPast(
             state=state,
@@ -332,6 +332,7 @@ async def _saison_view(
             row=kontakt_row_of(saison_status=saison_raw.get("status"), austritt=row.get("austritt")),
             saison_id=str(row["saison_id"]),
             schule=saison_schule(row),
+            name=name_of(person),
             seat=seat,
             also_seat=also,
         )
@@ -362,7 +363,7 @@ async def get_confirmation_view(
     teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLBewerbungEinwilligungViewResponse:
-    """What the confirmation page renders for the seat this token opens, and nothing of the person.
+    """What the confirmation page renders for the seat this token opens, and of its person the name alone.
 
     A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
     """
@@ -464,7 +465,7 @@ async def post_confirmation(
             # Every link on a closed row meets this here, whether minted before it closed, beside its
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
 
             # The person's own press, judged on the read above: an administrator's save read before it still lands, and
             # the seat write keeps a kept seat's record from its own in-session read.
@@ -546,9 +547,7 @@ async def post_confirmation(
         if answer_data.answer == "given":
             birth_date = answer_data.birth_date
 
-            # Over both seats, so a Trainer who also sits in one of the other two is judged as the
-            # person they are rather than as the link they pressed.
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=minimum_age_for(seats)))
+            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
 
             # Past the count, as on the season row: a decision read before the press still lands.
             await patch_past_the_version_in_db(

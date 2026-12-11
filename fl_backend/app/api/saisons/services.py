@@ -25,7 +25,13 @@ from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoined
 from app.api.spiele.services import podium_of
 from app.api.spieltage.schemas import FLSpieltag
 from app.api.spieltage.services import find_next_spieltag, order_spieltage
-from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN
+from app.api.teams.schemas import (
+    MAX_NUMBER_OF_GRUPPEN,
+    POINTS_MIN,
+    FLSaisonPoints,
+    FLSaisonPointsElfmeterschiessen,
+    FLSaisonPointsUnentschieden,
+)
 from app.api.teams.services import offered_gruppen
 from app.core.clock import days_after
 from app.core.codes import Code
@@ -278,25 +284,13 @@ def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.SAISON_PAST)
 
 
-# What a started season holds fixed, its scoring and its seeding; `allowed_stufen` stays editable, since it bounds what
-# a form offers and never what a stored squad row holds.
-FROZEN_RULES_FIELDS: tuple[str, ...] = (
-    "win_points",
-    "draw_points",
-    "loss_points",
-    "elfmeterschiessen_win_points",
-    "qualifiers_per_gruppe",
-    "tiebreak_order",
-)
+# What a started season holds fixed, its scoring, its forfeit award and its seeding: a forfeit's goals are composed into
+# its fixture at its save, so an award changed mid-season would score two forfeits of one season apart. `allowed_stufen`
+# stays editable, since it bounds what a form offers and never what a stored squad row holds.
+FROZEN_RULES_FIELDS: tuple[str, ...] = ("points", "forfeit_ergebnis", "qualifiers_per_gruppe", "tiebreak_order")
 
 # The three the fixtures were drawn from: changed either way, the rules would imply other matches than the ones drawn.
 SHAPE_RULES_FIELDS: tuple[str, ...] = ("number_of_gruppen", "teams_per_gruppe", "qualifiers_per_gruppe")
-
-
-def _forfeit_unentschieden_in_a_knockout(rules: FLSaisonRules) -> bool:
-    """Whether these rules compose a knockout no-show as a level result."""
-
-    return bool(knockout_phases_for(qualifier_count(rules))) and rules.forfeit_ergebnis.sieger_tore == rules.forfeit_ergebnis.verlierer_tore
 
 
 def find_rules_freeze_refusal(*, saison_status: str, started: bool, stored: FLSaisonRules, proposed: FLSaisonRules) -> APIError | None:
@@ -331,7 +325,7 @@ def find_shape_refusal(
 
     # Only where the numbers agree with each other: the narrower rule names two boxes an admin can compare, where the
     # bracket's answer is a property of their product.
-    if any(judge(proposed) is not None for judge in (_qualifiers_refusal, _draw_refusal, _loss_refusal, _elfmeterschiessen_refusal)):
+    if any(judge(proposed) is not None for judge in (_qualifiers_refusal, _points_refusal)):
         return None
 
     if not knockout_phases_for(qualifier_count(proposed)):
@@ -351,16 +345,13 @@ def find_rules_refusal(
     """Every box these rules must be refused on, or none, asked once `find_shape_refusal` has passed them."""
 
     # A bound read off a box another fault refuses would name a figure the repair moves, so the qualifiers wait on the
-    # capacity, the loss and the shoot-out on the draw.
+    # capacity.
     capacity = None if stored is None else _capacity_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe)
-    draw = _draw_refusal(proposed)
 
     return faults_of(
         (
             None if capacity else _qualifiers_refusal(proposed),
-            draw,
-            None if draw else _loss_refusal(proposed),
-            None if draw else _elfmeterschiessen_refusal(proposed),
+            _points_refusal(proposed),
             _forfeit_refusal(proposed),
             None if stored is None else _gruppen_in_use_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe),
             capacity,
@@ -370,16 +361,20 @@ def find_rules_refusal(
 
 
 def _forfeit_refusal(proposed: FLSaisonRules) -> FieldFault | None:
-    """A level forfeit award in a season with a bracket, which no shoot-out breaks, so `_ausgang_of` would advance nobody."""
+    """An award naming no winner, or the wrong one: no shoot-out breaks a composed forfeit, so a knockout would advance nobody.
 
-    if not _forfeit_unentschieden_in_a_knockout(proposed):
+    A level award would also score the club that stayed away like the one that turned up, and a reversed one hand it the win.
+    """
+
+    awarded = proposed.forfeit_ergebnis
+    if awarded.sieger_tore > awarded.verlierer_tore:
         return None
 
     return FieldFault(
         path=("rules", "forfeit_ergebnis", "sieger_tore"),
-        code=Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
+        code=Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,
         status=HTTPStatus.UNPROCESSABLE_CONTENT,
-        bounds={"min": proposed.forfeit_ergebnis.verlierer_tore + 1},
+        bounds={"min": awarded.verlierer_tore + 1},
     )
 
 
@@ -437,45 +432,43 @@ def _qualifiers_refusal(proposed: FLSaisonRules) -> FieldFault | None:
     )
 
 
-def _draw_refusal(proposed: FLSaisonRules) -> FieldFault | None:
-    if proposed.draw_points <= proposed.win_points:
-        return None
+def _ladder(points: FLSaisonPoints) -> tuple[tuple[str, int], ...]:
+    """A season's worths by field, from the win down to the loss, each at most the one before it."""
 
-    return FieldFault(
-        path=("rules", "draw_points"),
-        code=Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
-        status=HTTPStatus.UNPROCESSABLE_CONTENT,
-        bounds={"max": proposed.win_points},
-    )
+    match points:
+        case FLSaisonPointsUnentschieden():
+            middle = (("draw_points", points.draw_points),)
+        case FLSaisonPointsElfmeterschiessen():
+            middle = (
+                ("elfmeterschiessen_win_points", points.elfmeterschiessen_win_points),
+                ("elfmeterschiessen_loss_points", points.elfmeterschiessen_loss_points),
+            )
 
-
-def _loss_refusal(proposed: FLSaisonRules) -> FieldFault | None:
-    """The same order one rung down: a loss is never the better result."""
-
-    if proposed.loss_points <= proposed.draw_points:
-        return None
-
-    return FieldFault(
-        path=("rules", "loss_points"),
-        code=Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
-        status=HTTPStatus.UNPROCESSABLE_CONTENT,
-        bounds={"max": proposed.draw_points},
-    )
+    return (("win_points", points.win_points), *middle, ("loss_points", points.loss_points))
 
 
-def _elfmeterschiessen_refusal(proposed: FLSaisonRules) -> FieldFault | None:
-    """Winning a shoot-out is worth at least losing it, which is worth a draw, and at most winning the match."""
+def _points_refusal(proposed: FLSaisonRules) -> FieldFault | None:
+    """The first worth, from the win down, above the one before it: no result is worth more than a better one.
 
-    points = proposed.elfmeterschiessen_win_points
-    if points is None or proposed.draw_points <= points <= proposed.win_points:
-        return None
+    Its bounds are the worth before it and the one after it, or the floor where that one is out of order too, since a
+    bound read off a box another repair moves would name a figure that repair changes.
+    """
 
-    return FieldFault(
-        path=("rules", "elfmeterschiessen_win_points"),
-        code=Code.RULES_ELFMETERSCHIESSEN_OUT_OF_ORDER,
-        status=HTTPStatus.UNPROCESSABLE_CONTENT,
-        bounds={"min": proposed.draw_points, "max": proposed.win_points},
-    )
+    ladder = _ladder(proposed.points)
+    for index, (field, worth) in enumerate(ladder[1:], start=1):
+        better = ladder[index - 1][1]
+        if worth <= better:
+            continue
+
+        worse = ladder[index + 1][1] if index + 1 < len(ladder) else POINTS_MIN
+        return FieldFault(
+            path=("rules", "points", field),
+            code=Code.RULES_POINTS_OUT_OF_ORDER,
+            status=HTTPStatus.UNPROCESSABLE_CONTENT,
+            bounds={"min": worse if worse <= better else POINTS_MIN, "max": better},
+        )
+
+    return None
 
 
 # Every shape the rules admit, the qualifiers within a group and their product a bracket, one list for every season: no
@@ -554,7 +547,6 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "sonderereignis",
     "spielort.spielort_id",
     "schiedsrichter.schiedsrichter_id",
-    "note",
 )
 
 # The one phase the draw fills the sides of; every other it wires and leaves empty.
@@ -587,11 +579,6 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
         return True
 
     if _a_side_is_off_the_spielplan(spiel):
-        return True
-
-    # Null where nothing is noted: the draw writes null, clearing a note stores null, and the fixture's save keeps "" off
-    # its route.
-    if spiel.get("note") is not None:
         return True
 
     # A referee's booking by its block, never its id: one naming nobody keeps a played match's fee once its referee was

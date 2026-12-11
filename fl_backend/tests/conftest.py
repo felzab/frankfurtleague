@@ -18,7 +18,7 @@ from pymongo import MongoClient
 from app.core.logging import TraceContextFilter
 from app.core.recording import actor_var
 from tests.database import bounded, close_the_shared_clients
-from tests.documents import EINWILLIGUNG, rules_document
+from tests.documents import EINWILLIGUNG, rules_document, unentschieden_points
 from tests.payloads import PayloadFactory
 from tests.tier import is_db_marked, refuse_server_fixtures
 
@@ -213,7 +213,6 @@ def spiel(
             "spieltag_id": SPIELTAG_ID,
             "spiel_nr": 1,
             "sonderereignis": None,
-            "note": None,
             "saison_phase": "gruppenphase",
             "saison_id": "2026",
             "version": 0,
@@ -236,7 +235,7 @@ def saison() -> PayloadFactory:
             "status": "active",
             # The points the model suites read back, and the season's shape, passed rather than left to the builder's
             # default.
-            "rules": rules_document(win_points=3, number_of_gruppen=4, teams_per_gruppe=4, qualifiers_per_gruppe=2),
+            "rules": rules_document(points=unentschieden_points(win=3), number_of_gruppen=4, teams_per_gruppe=4, qualifiers_per_gruppe=2),
             "bewerbung": None,
             "registrierung": None,
         }

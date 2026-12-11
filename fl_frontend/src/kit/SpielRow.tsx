@@ -25,6 +25,8 @@ export type SpielSide = {
   plaque: Plaque;
   /** The club's logo, `null` drawing the default; absent on a side not yet known, which draws none. */
   logo?: string | null;
+  /** How the club left the season, on a match from that day on, after its name. */
+  chip?: ChipProps;
 };
 
 export type SpielRowProps = {
@@ -47,8 +49,8 @@ export type SpielRowProps = {
 };
 
 /**
- * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date and chip,
- * the sides taking what is left.
+ * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date, a row's
+ * chip standing under its date so that it widens no other row, the sides taking what is left.
  */
 export const spielTracks = tv({
   base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
@@ -66,15 +68,18 @@ export const spielColumns = tv({ base: `${spielTracks()} grid grid-cols-(--spiel
  */
 const spielPairs = tv({
   slots: {
-    list: "grid gap-3 @2xl:grid-cols-2",
+    // A container too, so a card two a row keeps its chip beside its date and its names level with its neighbour's.
+    list: "@container/pairs grid gap-3 @2xl:grid-cols-2",
     box: cardSurface({ class: `@container overflow-hidden ${spielColumns()}` }),
   },
 });
 
-function SpielPairList({ children }: { children: ReactNode }) {
+/** The boxes, and under them a muted line saying what the list's matches leave unsaid, such as the matchday's byes. */
+function SpielPairList({ children, note }: { children: ReactNode; note?: Copy | undefined }) {
   return (
     <BlockBox>
       <div className={spielPairs().list()}>{children}</div>
+      {note !== undefined && <p className="mt-3 text-sm text-fg-muted">{note}</p>}
     </BlockBox>
   );
 }
@@ -83,14 +88,14 @@ function SpielPairList({ children }: { children: ReactNode }) {
 export const spielSubgrid = tv({ base: "col-span-full grid grid-cols-subgrid" });
 
 /**
- * The one-line row and the card's lines. A card's date line is a chip's height, chip or none, so every card stands as
- * tall as every other; it spans the columns, which it does not use.
+ * The one-line row and the card's lines, its date line a chip's height, chip or none, so every card stands as tall as
+ * every other save a narrow one whose chip stands under its date; it spans the columns, which it does not use.
  */
 const forms = tv({
   slots: {
     // A set height, since Chromium leaves a subgrid's rows at the top of a least height, uncentred.
     line: `${spielSubgrid()} h-14 grid-rows-[1.5rem_1rem] content-center items-center gap-x-3 px-4 text-sm @max-2xl:hidden`,
-    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[1.25rem_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
+    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
   },
 });
 
@@ -194,6 +199,7 @@ function Side({ side, score, part, mirrored, muted, absent }: SideProps) {
         text={name}
         className={style.name()}
       />
+      {side.chip !== undefined && <Chip {...side.chip} />}
       {mirrored === true && (
         <>
           {plaque}
@@ -233,7 +239,8 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
   const body = (
     <>
       <span className={form.line()}>
-        <span className="col-start-1 row-span-2 row-start-1 flex items-center gap-2 whitespace-nowrap">
+        {/* The chip under the date, the pair centred together, as „n. E.“ stands under the score. */}
+        <span className="col-start-1 row-span-2 row-start-1 flex flex-col items-start justify-center gap-0.5 whitespace-nowrap">
           <span className={whenWords()}>{when}</span>
           {chip !== undefined && <Chip {...chip} />}
         </span>
@@ -275,13 +282,18 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         )}
       </span>
       <span className={form.card()}>
-        {/* One line over both columns, so a wide chip takes no room from the names. */}
-        <span className="col-span-full flex items-center justify-between gap-3 text-xs text-fg-muted">
+        {/* Over both columns, so a wide chip takes no room from the names, the chip under the date in a box under 28 rem,
+            where the longest date and chip share no line. */}
+        <span className="col-span-full grid min-h-5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 text-xs text-fg-muted">
           <span className={whenWords({ cut: true })}>{when}</span>
-          {/* „n. E.“ last, so it stays over the goals it qualifies. */}
-          <span className="flex shrink-0 items-center gap-2">
-            {chip !== undefined && <Chip {...chip} />}
-            {elfmeterschiessen}
+          {/* „n. E.“ last, so it stays over the goals it qualifies; on the date's line once the chip stands under it. */}
+          <span className="flex items-center gap-2 @max-md:contents @2xl/pairs:flex">
+            {chip !== undefined && (
+              <span className="flex @max-md:row-start-2">
+                <Chip {...chip} />
+              </span>
+            )}
+            {elfmeterschiessen !== null && <span className="@max-md:col-start-2 @max-md:row-start-1">{elfmeterschiessen}</span>}
           </span>
         </span>
         <span className="flex min-w-0 items-center gap-2">
@@ -352,12 +364,14 @@ export function SpielList({
   layout = "rows",
   bare = false,
   columns = "own",
+  note,
 }: { spiele: ReadonlyArray<SpielRowProps & { id: string }> } & (
-  { layout?: "rows"; bare?: boolean; columns?: "own" | "outer" } | { layout: "cards"; bare?: never; columns?: never }
+  | { layout?: "rows"; bare?: boolean; columns?: "own" | "outer"; note?: never }
+  | { layout: "cards"; bare?: never; columns?: never; note?: Copy | undefined }
 )) {
   if (layout === "cards") {
     return (
-      <SpielPairList>
+      <SpielPairList note={note}>
         {spiele.map(({ id, ...spiel }) => (
           <div
             key={id}

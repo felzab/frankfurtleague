@@ -6,6 +6,7 @@ import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
@@ -59,14 +60,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** No due day once something befell the match, which then needs no line-up; due and overdue are words and refuse nothing. */
+/** No due day or lock once something befell the match, which then needs no line-up; due and overdue refuse nothing. */
 function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const when = COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
   const words = COPY.aufstellung;
-  const due =
-    marks === null || marks.stored || marks.phase === "locked" || spiel.sonderereignis !== null ? null : dayIn(new Date(marks.due_at));
-  const owed = due === null ? null : marks?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
+  const open = marks !== null && marks.phase !== "locked" && spiel.sonderereignis === null ? marks : null;
+  const due = open === null || open.stored ? null : dayIn(new Date(open.due_at));
+  const owed = due === null ? null : open?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
+  const until = open === null ? null : SERVER_COPY.aufstellung.changeableUntil(open.locks_at);
+  return COPY.shared.line([spielName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed, until]);
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {
@@ -78,7 +80,7 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
 /** A match with no day or hour takes no line-up, so the page says what of its slot is still open. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const found = await aufstellungAt(params, seat.team_id, seat.saison_id);
+  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);
@@ -109,6 +111,7 @@ export default async function AufstellungPage({ params }: Props) {
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
       spieler={spielerOf(found)}
       words={AUFSTELLUNG_WORDS}
+      callout={callout}
       // The league still changes a locked line-up, so its acts stay drawn and locked, the lock line saying why.
       {...(closed === undefined ? {} : { closed, acts: "locked" })}
     />

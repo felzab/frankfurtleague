@@ -147,7 +147,7 @@ export function PictureBox({
         </div>
         <FormFooter
           place="strip"
-          status={isUnreadable ? { tone: "danger", text: COPY.shared.failure.unexpected } : null}>
+          status={isUnreadable ? { tone: "danger", text: COPY.shared.unreadablePicture } : null}>
           {picture !== null && (
             <ConfirmDialog
               question={{ verb: "remove", subject: noun, tone: "danger" }}

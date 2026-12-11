@@ -8,12 +8,14 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import { LINK_INVALID } from "./ends";
 
-import type { FLAddressChangeAnswerResponse, FLAddressChangeMovesResponse } from "@/core/generated/client/types";
+import type { FLAddressChangeAnswerResponse, FLAddressChangeMovesResponse, FLAddressChangeStopResponse } from "@/core/generated/client/types";
 
 const TOKEN = "tok_abc";
 const PREVIOUS = "alt@schule.example.org";
 const NEW = "neu@schule.example.org";
-const EFFECTIVE: FLAddressChangeAnswerResponse = { answer: "confirmed", effective: true, effective_from: null };
+const EFFECTIVE: FLAddressChangeAnswerResponse = { answer: "confirmed", effective: true, effective_from: null, address: null };
+const DECLINED: FLAddressChangeAnswerResponse = { answer: "declined", effective: false, effective_from: null, address: PREVIOUS };
+const STOPPED: FLAddressChangeStopResponse = { address: PREVIOUS };
 const MOVE: FLAddressChangeMovesResponse["moves"][number] = { id: "6890a1b2c3d4e5f607260001", old: PREVIOUS, new: NEW };
 
 const held = { owed: [] as FLAddressChangeMovesResponse["moves"], movesRead: Promise.resolve() };
@@ -22,7 +24,8 @@ const backend = serveBackend(async ({ method, path, body }) => {
   const { token, answer } = (body ?? {}) as { token?: string; answer?: string };
   if (method === "POST" && path === "/address_change/address" && token === TOKEN) return { email: NEW };
   if (method === "POST" && path === "/address_change/confirmation" && token === TOKEN && answer === "confirmed") return EFFECTIVE;
-  if (method === "POST" && path === "/address_change/confirmation/stop" && token === TOKEN) return new Response(null, { status: 204 });
+  if (method === "POST" && path === "/address_change/confirmation" && token === TOKEN && answer === "declined") return DECLINED;
+  if (method === "POST" && path === "/address_change/confirmation/stop" && token === TOKEN) return STOPPED;
   if (method === "GET" && path === "/address_change/sweep/moves") {
     await held.movesRead;
     return { moves: held.owed } satisfies FLAddressChangeMovesResponse;
@@ -85,6 +88,23 @@ describe("the effect's account carry", () => {
     // Carried by the time the press answered: the account signs in at the new address, the carry reported done.
     expect(store.user.map(({ email }) => email)).toStrictEqual([NEW]);
     expect(backend.sent.find(({ path }) => path === "/address_change/sweep/moves/done")?.body).toStrictEqual({ ids: [MOVE.id] });
+  });
+});
+
+// The harm: a classmate holding the person's old phone started the change, and stays signed in after the holder's word
+// that it was not theirs.
+describe("the address on file's refusal and its later stop", () => {
+  it.each([
+    { act: "refusal", end: "declined", press: () => answerAddressChange({ token: TOKEN, side: "previous", way: "account", act: "secondary" }) },
+    { act: "stop", end: "stopped", press: () => stopAddressChange({ token: TOKEN }) },
+  ])("the $act ends every session of the account at that address", async ({ end, press }) => {
+    await arriveAs({ email: PREVIOUS });
+    await arriveAs({ email: NEW });
+    await arriveAs(null);
+
+    expect((await thrownRedirect(press())).address).toBe(`${ROUTES.addressChangeDone.path()}?end=${end}`);
+    const holders = new Map(store.user.map(({ id, email }) => [id, email]));
+    expect(store.session.map(({ userId }) => holders.get(userId))).toStrictEqual([NEW]);
   });
 });
 

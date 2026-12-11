@@ -263,13 +263,13 @@ async def decline(database: AsyncDatabase, client: AsyncMongoClient, token: str,
     return await answered(database, client, {"token": token, "answer": "declined"}, today=TODAY, germany_now=now)
 
 
-def reminder_mail(to: str, seats: list[str]) -> dict[str, Any]:
+def reminder_mail(to: str, name: str, seats: list[str]) -> dict[str, Any]:
     """The reminder the corpus's application owes one person, as the Postausgang holds it."""
 
     return {
         "key": f"{Collection.BEWERBUNGEN}/{REMIND_OID}/reminder/{seats[0]}/{TODAY}",
         "to": to,
-        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "seats": seats, "deadline": "2026-04-12"},
+        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2026-04-12"},
     }
 
 
@@ -300,8 +300,8 @@ class TestTheReminderClock:
         ]
         assert chased == {REMIND_OID}
         assert mails == [
-            reminder_mail("wraxlington@example.com", ["ansprechperson", "trainer"]),
-            reminder_mail("bramblewick@example.com", ["stellvertretung"]),
+            reminder_mail("wraxlington@example.com", "Wraxlington Wraxlington-Mustermann", ["ansprechperson", "trainer"]),
+            reminder_mail("bramblewick@example.com", "Bramblewick Bramblewick-Mustermann", ["stellvertretung"]),
         ]
         assert document is not None
         first = first_hashes(str(REMIND_OID))
@@ -590,9 +590,9 @@ class TestTheFourteenDayClocksTerms:
             on_the_day = {f"confirmations.{seat}.deadline": TODAY for seat in KONTAKT_SEATS}
             await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, {"$set": on_the_day})
             await sweep(database, client)
-            gone = await stored(database, DELETE_OID) is None
+            row = await stored(database, DELETE_OID)
 
-        assert gone is False
+        assert row is not None
 
     async def test_an_accepted_bewerbung_whose_links_have_lapsed_stands(self, mongo_replica_set_url: str):
         """The acceptance empties the seats and its links pass their day, so the status alone keeps it off this clock."""

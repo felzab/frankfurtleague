@@ -51,7 +51,14 @@ doubleNextRequest();
 const { default: TabellePage } = await import("./page");
 
 async function landed(gruppen: FLTabelleResponse["gruppen"], elfmeterschiessenInGruppenphase = false) {
-  tabelle = { gruppen, qualifiers_per_gruppe: 2, elfmeterschiessen_in_gruppenphase: elfmeterschiessenInGruppenphase };
+  tabelle = {
+    gruppen,
+    qualifiers_per_gruppe: 2,
+    points: elfmeterschiessenInGruppenphase
+      ? { kind: "elfmeterschiessen", win_points: 3, elfmeterschiessen_win_points: 2, elfmeterschiessen_loss_points: 1, loss_points: 0 }
+      : { kind: "unentschieden", win_points: 3, draw_points: 1, loss_points: 0 },
+    tiebreak_order: "tordifferenz",
+  };
   return drawnOnServer(
     underNext(
       <TabellePage

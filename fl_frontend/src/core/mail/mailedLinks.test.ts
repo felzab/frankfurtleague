@@ -29,9 +29,7 @@ function tokenLinksIn(value: unknown): string[] {
 }
 
 function tokenLinksOf<A extends OutboxKind>(kind: A): string[] {
-  return MAIL_SAMPLES[kind].cases.flatMap(({ data, to }) =>
-    tokenLinksIn(mailFor(kind, data, { token: TOKEN, secret: TOKEN, origin: ORIGIN, to })),
-  );
+  return MAIL_SAMPLES[kind].cases.flatMap(({ data }) => tokenLinksIn(mailFor(kind, data, { token: TOKEN, secret: TOKEN, origin: ORIGIN })));
 }
 
 /**

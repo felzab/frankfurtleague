@@ -3,7 +3,6 @@ import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { bornBy } from "./dayArithmetic";
 import { dayIn, dayOf } from "./format";
-import { saisonsPatchSaisonBodyRulesDrawPointsMin, saisonsPatchSaisonBodyRulesLossPointsMin } from "./generated/zod/inputs";
 import { ownKeyOf } from "./ownKeyOf";
 import { SERVER_COPY } from "./serverCopy";
 
@@ -88,22 +87,19 @@ const PATTERNED = {
   bewerbung_submission_subject_unresolved: required,
   // A pupil a report or a line-up names who left the squad since, as the line-up's row marks one.
   spieler_not_in_kader: () => COPY.kader.deregistered,
-  // The administration's own phrases for a club out of the season and a no-show picked before both sides are known.
+  // The administration's own phrases for a club out of the season, a forfeit picked before both sides are known, and a
+  // club an open application names, a state no entry of the catalogue words.
   eligibility_disqualified: () => ADMIN_COPY.departed,
-  state_nichtantreten_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
+  state_forfeit_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
+  team_entry_bewerbung_open: () => ADMIN_COPY.team.bewerbungOpen,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
   aufstellung_nominee_without_shortage: atMost,
   // A season's rules held to what the season already holds, each bound read by the server from the season as it stands.
   rules_qualifiers_above_gruppe: atMost,
-  // Between the floor the write publishes for the box and the points a win is worth.
-  rules_unentschieden_outvalues_win: ({ max }) =>
-    typeof max === "number" ? field.between(saisonsPatchSaisonBodyRulesDrawPointsMin, max) : undefined,
-  // Between the floor the write publishes for the box and the points a draw is worth.
-  rules_niederlage_outvalues_unentschieden: ({ max }) =>
-    typeof max === "number" ? field.between(saisonsPatchSaisonBodyRulesLossPointsMin, max) : undefined,
-  rules_elfmeterschiessen_out_of_order: between,
-  rules_forfeit_unentschieden_in_a_knockout: atLeast,
+  // Between the worths under the box and over it, each read by the server from the points as they stand.
+  rules_points_out_of_order: between,
+  rules_forfeit_sieger_not_ahead: atLeast,
   rules_gruppen_in_use: atLeast,
   rules_capacity_below_use: atLeast,
   rules_kader_below_use: atLeast,

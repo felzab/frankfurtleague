@@ -36,6 +36,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
 | [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
 | [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)                                 | Whom a match picture may show, and how a reported or illegal picture goes |
+| [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)                 | When an administrator adds a contact to their Gruppe's group              |
 
 ---
 
@@ -104,10 +105,19 @@ dialled.
 
 **The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
 `TAG` line and any `RESTORE_HOLD` line the file held
-([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)), and drops every other
-line. Compose reads `.env` for every command, so `docker compose ps`, `logs` and `exec` typed in the
-checkout reach the build that runs. A later run that fails names the way back: the build it pins, or
-[Going back by hand](#going-back-by-hand).
+([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)) or `KOSTENBEITRAG_IBAN`
+line, and drops every other line. Compose reads `.env` for every command, so `docker compose ps`,
+`logs` and `exec` typed in the checkout reach the build that runs. A later run that fails names the
+way back: the build it pins, or [Going back by hand](#going-back-by-hand).
+
+**The league's account is a line of that `.env`.** The match requests and their reminders name the
+transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the mails should print it, such
+as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the transfer out
+where the line is missing. The value never enters the repository. A line added, changed or removed
+reaches the frontend at its next start, so after the edit run
+`docker compose up -d --wait --force-recreate frontend` in the checkout. The administration's page
+of the match request mail then shows the account under „Überweisung an“, and no such row once the
+line is removed.
 
 | Ending                             | Exit      | What stands afterwards                                                                                                            |
 | ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,8 +173,8 @@ The first command lists the tags on the host, and the second starts the one name
 answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
-build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
-reaches it, and a later failing deploy names it as the build before.
+build, changing the `TAG` line alone so a `RESTORE_HOLD` or `KOSTENBEITRAG_IBAN` line stays: every
+later Compose command reaches it, and a later failing deploy names it as the build before.
 
 **The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
 and the one before it**, the builds a way back pulls.
@@ -1648,14 +1658,16 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
 4. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
-5. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+5. **The league's account**, the line `KOSTENBEITRAG_IBAN=…` in the `.env` beside the compose file,
+   as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says.
+6. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-6. **The first owner's grant**, written by hand once that deploy has booted
+7. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-7. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+8. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md#19-the-monitors) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+9. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ### The host and the accounts
@@ -1832,3 +1844,15 @@ say, takes the same steps. Steps 1 and 3 follow
    about 8 days, but not one uploaded since the last snapshot.
 4. **Remove it during or right after that call**, unless the police say to wait, and from Instagram
    too.
+
+## 30. Adding a contact to their Gruppe's WhatsApp group
+
+**Nothing in the site reaches WhatsApp, so an administrator adds each contact who allowed it by
+hand**, after a club's acceptance, after each change of its seats, and after a change of its Gruppe
+(the group swap, or the Gruppe on the club's page), moving each such contact from the old Gruppe's
+group to the new one. On the club's page, `/admin/saisons/{saison}/teams/{team_id}`, every seat
+whose row reads „WhatsApp“ „Ja“ goes into the group of the club's Gruppe in the league's WhatsApp
+community. The club area tells such a contact to write in that group when a match day goes wrong, so
+a contact left out has nowhere to write. A row shows the answer only once its person has confirmed,
+so a seat still „Unbestätigt“ is read again once it reads „Bestätigt“. Taking a person out of the
+groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.

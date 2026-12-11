@@ -208,6 +208,7 @@ describe("each form's posted names meet its lane's keys", () => {
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
         media={SCHIEDSRICHTER_WORDINGS.media}
+        minimumAge={16}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
       />,
@@ -237,6 +238,7 @@ describe("each form's posted names meet its lane's keys", () => {
       <ConfirmationFields
         einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
+        minimumAge={16}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
       />,
