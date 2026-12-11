@@ -169,6 +169,14 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
             name="spiele_schiedsrichter_schiedsrichter_id_saison_id",
         ),
     ),
+    # A venue's fixtures still to come, which its editor lists in this order and its retirement refusal names, neither by season.
+    (
+        Collection.SPIELE,
+        IndexModel(
+            [("spielort.spielort_id", ASCENDING), ("saison_id", ASCENDING), ("spiel_nr", ASCENDING)],
+            name="spiele_spielort_spielort_id_saison_id_spiel_nr",
+        ),
+    ),
     # The double-booking check, which states no season, as a booking crosses competitions: its days are the narrow term.
     (Collection.SPIELE, IndexModel([("date", ASCENDING)], name="spiele_date")),
     (Collection.SPIELBERICHTE, IndexModel([("saison_id", ASCENDING)], name="spielberichte_saison_id")),
