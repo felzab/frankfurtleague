@@ -118,7 +118,7 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
 function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Spielbericht {
   const shown = { head: SPIELBERICHT_HEAD, plural: SERVER_COPY.saison.spiel.toreAndCards };
   if (bericht === null) return { ...shown, rows: [], remarks: null, sidesChanged: null };
-  if (bericht.state === "sides_changed") {
+  if (bericht.sides_changed.length > 0) {
     return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed };
   }
   return {

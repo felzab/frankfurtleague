@@ -16,7 +16,7 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtState,
     FLSpielberichtVorschlag,
 )
-from app.api.spielberichte.services import bericht_state_of
+from app.api.spielberichte.services import bericht_state_of, sides_changed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_rows
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
@@ -111,6 +111,9 @@ class FLSpielEditorBericht(BaseReadModel):
     """
 
     state: FLSpielberichtState
+    # The sides fielding another club than the report's last write found there, served too where a call-off or a declared
+    # loss gives the state.
+    sides_changed: list[FLSpielSide]
     version: int
     ergebnis_vorschlag: FLSpielberichtVorschlag
     scorers: list[FLSpielberichtScorer]
@@ -310,6 +313,7 @@ async def _spielbericht_of(
     return FLSpielEditorBericht(
         # Against the editor's own read of the fixture, which holds every stored field the report's state reads.
         state=bericht_state_of(bericht, spiel_raw),
+        sides_changed=sorted(sides_changed(dict(bericht.sides), spiel_raw)),
         version=document[VERSION_FIELD],
         ergebnis_vorschlag=bericht.ergebnis_vorschlag,
         scorers=bericht.scorers,

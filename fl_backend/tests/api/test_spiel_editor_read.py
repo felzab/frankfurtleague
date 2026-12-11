@@ -405,3 +405,26 @@ async def test_the_spielbericht_serves_its_cards_by_pupil_and_its_remarks(mongo_
         served.remarks,
         {person.spieler_id: (person.first_name, person.last_name) for person in served.named},
     ) == ([("team2", MIA, "61", "rot")], remarks, {LINA: ("Lina", "Lang"), MIA: ("Mia", "Mit")})
+
+
+async def test_a_report_naming_a_replaced_club_serves_its_moved_side_on_a_match_the_league_declared_lost(mongo_replica_set_url: str):
+    """The award reads ahead of the moved side, so only the side served keeps the page from listing the replaced club's entries."""
+
+    spiel = {
+        **_spiel(ergebnis="0:3", sonderereignis="spielverlust_team1"),
+        "team1": {"team_id": HOME, "tore": 0},
+        "team2": {"team_id": AWAY, "tore": 3},
+    }
+    bericht = documents.bericht_document(sides={"team1": HOME, "team2": REPLACED})
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel, bericht=bericht))
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert editor.spielbericht is not None
+    assert (editor.spielbericht.state, editor.spielbericht.sides_changed) == ("awarded", ["team2"])
