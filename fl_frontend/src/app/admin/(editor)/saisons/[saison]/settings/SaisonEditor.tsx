@@ -343,7 +343,7 @@ export function SaisonEditor({
     set("rules.points.kind", kind);
   };
 
-  // Keyed by its field, since the draw switch changes which boxes stand in the points' rows.
+  // Keyed by its field, since the switch changes which boxes stand in the rows it reveals.
   const points = (box: PointsBox, label: Copy) => (
     <TextField
       key={box}
@@ -400,27 +400,28 @@ export function SaisonEditor({
       // The start fixes the points, the forfeit's goals and the tiebreak.
       fields: (
         <>
-          <Switch
-            label={WORDS.unentschiedenAllowed}
-            name="rules.points.kind"
-            isLocked={facts.begun}
-            isSelected={draft["rules.points.kind"] === "unentschieden"}
-            onChange={(allowed) => showKind(allowed ? "unentschieden" : "elfmeterschiessen")}
-          />
-          {draft["rules.points.kind"] === "unentschieden" ? (
-            <FieldRows label={COPY.shared.punkte}>
+          {/* The switch stands inside the group, above the boxes it reveals, so the group's name is read before them too. */}
+          <FieldGroup name={COPY.shared.punkte}>
+            <FieldRows>
               {points("rules.points.win_points", WORDS.winPoints)}
-              {points("rules.points.draw_points", WORDS.drawPoints)}
               {points("rules.points.loss_points", WORDS.lossPoints)}
             </FieldRows>
-          ) : (
-            <FieldRows label={COPY.shared.punkte}>
-              {points("rules.points.win_points", WORDS.winPoints)}
-              {points("rules.points.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
-              {points("rules.points.elfmeterschiessen_loss_points", COPY.spielplan.niederlageElfmeterschiessen)}
-              {points("rules.points.loss_points", WORDS.lossPoints)}
-            </FieldRows>
-          )}
+            <Switch
+              label={WORDS.ohneUnentschieden}
+              name="rules.points.kind"
+              isLocked={facts.begun}
+              isSelected={draft["rules.points.kind"] === "elfmeterschiessen"}
+              onChange={(without) => showKind(without ? "elfmeterschiessen" : "unentschieden")}
+            />
+            {draft["rules.points.kind"] === "elfmeterschiessen" ? (
+              <FieldRows revealed>
+                {points("rules.points.elfmeterschiessen_win_points", COPY.spielplan.siegElfmeterschiessen)}
+                {points("rules.points.elfmeterschiessen_loss_points", COPY.spielplan.niederlageElfmeterschiessen)}
+              </FieldRows>
+            ) : (
+              <FieldRows revealed>{points("rules.points.draw_points", WORDS.drawPoints)}</FieldRows>
+            )}
+          </FieldGroup>
           <Select
             label={WORDS.tiebreak}
             name="rules.tiebreak_order"
