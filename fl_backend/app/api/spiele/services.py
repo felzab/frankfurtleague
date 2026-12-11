@@ -1731,8 +1731,8 @@ def brings_a_declared_loss(*, stored: FLSpiel, patched: FLSpiel) -> bool:
     return patched.sonderereignis in SONDEREREIGNIS_SPIELVERLUST and patched.sonderereignis != stored.sonderereignis
 
 
-def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[Any, Mapping[str, Any]], write: str) -> list[OwedMail]:
-    """Both clubs' word where this save brings a declared loss, keyed by `write`, the `version` the save was made on."""
+def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[Any, Mapping[str, Any]], version: int) -> list[OwedMail]:
+    """Both clubs' word where this save brings a declared loss, keyed by the `version` the save was made on."""
 
     lost_by = SONDEREREIGNIS_SPIELVERLUST.get(patched.sonderereignis or "")
     if lost_by is None or not brings_a_declared_loss(stored=stored, patched=patched):
@@ -1751,7 +1751,7 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
         after=after,
     )
 
-    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{write}")
+    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{version}")
 
 
 def voided_notices_of(
