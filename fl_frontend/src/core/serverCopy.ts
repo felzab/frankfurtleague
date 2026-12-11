@@ -54,7 +54,6 @@ const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 // The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
 const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
 const SPIELBETRIEB = "Spielbetrieb";
-const ANPFIFF = "Anpfiff";
 // The open window's last day, alone on the season card and beside the season's start on the join band.
 const windowUntil = (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`;
 const gruppeName = COPY.shared.saisonPages.gruppe;
@@ -978,7 +977,7 @@ export const SERVER_COPY = catalogue({
     schools: { eyebrow: "Wer dabei ist", title: (saison: string) => `Schulen der ${COPY.shared.saisonName(saison)}` },
 
     saison: {
-      opening: (when: Copy) => `${ANPFIFF} ${when}`,
+      opening: (when: Copy) => `Anpfiff ${when}`,
       windowUntil,
       /** The join band's sentence: the open window's last day and the season's start, worded as the season editor's „Beginn“. */
       window: (until: CalendarDay, start: Date) => `${windowUntil(until)}, Beginn am ${formatDate(start)}`,
