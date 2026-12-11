@@ -318,9 +318,12 @@ ordinary state, and it is never a contact [`seat`](#seat).\
 **Is:** `owner` or `administration`, the tier of access to the league's administration a grant row
 holds; `owner` stands on exactly one row and alone adds, removes and hands over administrators. In
 code `admin` names the administration area, so the tier is always `admin_tier`, and it is neither
-`rolle` nor the session's `isAdmin`.\
+`rolle` nor the session's `isAdmin`. On screen the `owner` tier is „Leitung“ and the
+`administration` tier „Verwaltung“.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLAdminTier`, held to one owner by
-`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`.
+`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`' `uniq_grant_owner`; the screen words
+`fl_frontend/src/core/copy.ts :: OWNER_TIER` and
+`fl_frontend/src/core/copy/shared.ts :: COPY.shared.administration`.
 
 ### `stufe`
 
