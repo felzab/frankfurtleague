@@ -248,6 +248,7 @@ async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stor
     assert response.status_code == 200, response.text
     assert response.json()["spielbericht"] == {
         "state": "adopted",
+        "sides_changed": [],
         "version": BERICHT_VERSION,
         "ergebnis_vorschlag": {"team1_tore": 2, "team2_tore": 1, "elfmeterschiessen": None, "sonderereignis": None},
         "scorers": [
