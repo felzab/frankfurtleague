@@ -1,8 +1,12 @@
+import { redirect } from "next/navigation";
+
 import { KONTAKT_LINK } from "@/core/brand";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
+import { logRefused } from "@/core/refused";
+import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAccountEinwilligungen } from "@/features/account/queries";
@@ -196,11 +200,17 @@ async function readOverview(params: Props["params"]) {
   };
 }
 
-/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why. */
+/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why to the club's people. */
 export default async function TeamOverviewPage({ params }: Props) {
   const segments = await params;
   if (await isPastPublicSaison(segments.saison)) {
-    await requireSubjectSession(address(segments));
+    const subject = await requireSubjectSession(address(segments));
+    // A seat on the club in any running season, since a past one's seats admit nobody and the team pages' own refusal
+    // would send the address back here.
+    if (!rolesOf(subject).roles.some((role) => role.kind === "kontakt" && role.team_id === segments.team)) {
+      logRefused("/area/team/[team]/[saison]", "no_seat");
+      redirect(ROUTES.area.path());
+    }
     return (
       <StatusPage
         scope="area"

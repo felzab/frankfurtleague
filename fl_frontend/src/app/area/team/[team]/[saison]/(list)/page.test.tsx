@@ -6,11 +6,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 import { seat } from "@/test-support/subjectFixtures";
+import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type {
   FLAccountSeatEinwilligung,
@@ -37,7 +39,14 @@ vi.setSystemTime(new Date("2026-11-10T12:00:00+01:00"));
 
 const ANSWERED = /^\/spielbestaetigungen\/[0-9a-f]{24}\/answer\/team$/u;
 const backend = serveBackend(({ method, path }) => {
-  if (method === "GET" && path === "/saisons/frame") return { active_saison_id: "2027", saisons: [{ id: "2027", status: "active" }] };
+  if (method === "GET" && path === "/saisons/frame")
+    return {
+      active_saison_id: "2027",
+      saisons: [
+        { id: "2027", status: "active" },
+        { id: "2026", status: "past" },
+      ],
+    };
   if (method === "GET" && path === `/teams/${TEAM}/saisons/2027/overview`) return stored.read;
   if (method === "GET" && path === "/account/einwilligungen")
     return { ...account, bewerbungen: [], registrierungen: [], schiedsrichter: [], spieler: null };
@@ -108,6 +117,20 @@ describe("the match-day pointer", () => {
     ]);
 
     expect([allowed, elsewhere]).toStrictEqual([AREA_COPY.spieltagTrouble.inGroup, AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK)]);
+  });
+});
+
+// The harm: anyone signed in, typing any club's id, read that club's season as closed, where a team page turns away a
+// person holding no seat on the club.
+describe("a past season's address", () => {
+  const pastAt = (team: string) =>
+    TeamOverviewPage({ params: Promise.resolve({ team, saison: "2026" }) } as Parameters<typeof TeamOverviewPage>[0]);
+
+  it("says the season is closed to a person holding the club, and turns away one who does not", async () => {
+    const held = (await pastAt(TEAM)) as { props: { card: { title: string } } };
+    const refused = await thrownRedirect(pastAt("6af32ed4205642a3fd5ee7e2"));
+
+    expect([held.props.card.title, refused.address]).toStrictEqual([AREA_COPY.team.pastSaison, ROUTES.area.path()]);
   });
 });
 
