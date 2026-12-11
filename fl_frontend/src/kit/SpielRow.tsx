@@ -68,7 +68,8 @@ export const spielColumns = tv({ base: `${spielTracks()} grid grid-cols-(--spiel
  */
 const spielPairs = tv({
   slots: {
-    list: "grid gap-3 @2xl:grid-cols-2",
+    // A container too, so a card two a row keeps its chip beside its date and its names level with its neighbour's.
+    list: "@container/pairs grid gap-3 @2xl:grid-cols-2",
     box: cardSurface({ class: `@container overflow-hidden ${spielColumns()}` }),
   },
 });
@@ -87,14 +88,14 @@ function SpielPairList({ children, note }: { children: ReactNode; note?: Copy | 
 export const spielSubgrid = tv({ base: "col-span-full grid grid-cols-subgrid" });
 
 /**
- * The one-line row and the card's lines. A card's date line is a chip's height, chip or none, so every card stands as
- * tall as every other; it spans the columns, which it does not use.
+ * The one-line row and the card's lines, its date line a chip's height, chip or none, so every card stands as tall as
+ * every other save a narrow one whose chip stands under its date; it spans the columns, which it does not use.
  */
 const forms = tv({
   slots: {
     // A set height, since Chromium leaves a subgrid's rows at the top of a least height, uncentred.
     line: `${spielSubgrid()} h-14 grid-rows-[1.5rem_1rem] content-center items-center gap-x-3 px-4 text-sm @max-2xl:hidden`,
-    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[1.25rem_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
+    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
   },
 });
 
@@ -281,13 +282,18 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         )}
       </span>
       <span className={form.card()}>
-        {/* One line over both columns, so a wide chip takes no room from the names. */}
-        <span className="col-span-full flex items-center justify-between gap-3 text-xs text-fg-muted">
+        {/* Over both columns, so a wide chip takes no room from the names, the chip under the date in a box under 28 rem,
+            where the longest date and chip share no line. */}
+        <span className="col-span-full grid min-h-5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 text-xs text-fg-muted">
           <span className={whenWords({ cut: true })}>{when}</span>
-          {/* „n. E.“ last, so it stays over the goals it qualifies. */}
-          <span className="flex shrink-0 items-center gap-2">
-            {chip !== undefined && <Chip {...chip} />}
-            {elfmeterschiessen}
+          {/* „n. E.“ last, so it stays over the goals it qualifies; on the date's line once the chip stands under it. */}
+          <span className="flex items-center gap-2 @max-md:contents @2xl/pairs:flex">
+            {chip !== undefined && (
+              <span className="flex @max-md:row-start-2">
+                <Chip {...chip} />
+              </span>
+            )}
+            {elfmeterschiessen !== null && <span className="@max-md:col-start-2 @max-md:row-start-1">{elfmeterschiessen}</span>}
           </span>
         </span>
         <span className="flex min-w-0 items-center gap-2">
