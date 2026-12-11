@@ -23,7 +23,7 @@ import type {
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
-import type { ProseText } from "@/kit/Prose";
+import type { ProseText } from "@/kit/Link";
 import type { ReactElement } from "react";
 
 const TEAM = "6af32ed4205642a3fd5ee7e1";

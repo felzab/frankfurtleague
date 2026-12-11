@@ -1,16 +1,14 @@
 import { Callout } from "./Callout";
 import { ClassicPage, PageHead } from "./ClassicPage";
 import { Contents } from "./Contents";
-import { Link } from "./Link";
+import { Link, Run } from "./Link";
 import { tv } from "./tv";
 
-import type { Copy, Words } from "@/core/copy";
+import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement } from "react";
 import type { CalloutProps } from "./Callout";
-
-/** A run of text: catalogue words, with links set inside it, each named by the catalogue or by its own data, such as an address. */
-export type ProseText = ReadonlyArray<Copy | { href: Route; label: Words }>;
+import type { ProseText } from "./Link";
 
 export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
@@ -32,21 +30,6 @@ const prose = tv({
     links: "grid max-w-measure gap-1",
   },
 });
-
-export function Run({ text }: { text: ProseText }) {
-  return text.map((part, index) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <Link
-        key={index}
-        href={part.href}
-        placement="text"
-        label={part.label}
-      />
-    ),
-  );
-}
 
 function Block({ block }: { block: ProseBlock }) {
   const slots = prose();

@@ -1,9 +1,10 @@
 import { textOf } from "@/core/copy";
 
-import { Link } from "./Link";
+import { Run } from "./Link";
 import { tv } from "./tv";
 
-import type { Copy, TextLink, Words } from "@/core/copy";
+import type { Copy, Words } from "@/core/copy";
+import type { ProseText } from "./Link";
 
 const box = tv({
   slots: {
@@ -36,24 +37,13 @@ export type CalloutProps = {
    * A sentence of the catalogue's, or a record's own text, shown as it was stored; or the catalogue's runs with links set
    * inside them, such as a mailbox a phone opens with a tap.
    */
-  text?: Words | ReadonlyArray<Copy | TextLink<Words>>;
+  text?: Words | ProseText;
   size?: "small" | "text";
 };
 
 function Text({ text }: { text: NonNullable<CalloutProps["text"]> }) {
   if (typeof text === "string" || "record" in text) return textOf(text);
-  return text.map((part, index) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <Link
-        key={index}
-        href={part.href}
-        placement="text"
-        label={part.label}
-      />
-    ),
-  );
+  return <Run text={text} />;
 }
 
 /** A consequence or a state, said in one visible box tinted in its status hue. */
