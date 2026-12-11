@@ -195,8 +195,8 @@ async def pull_the_bewerbung_to_accept(
     refuse(find_unconfirmed_kontakte_refusal(kontakte=bewerbung_raw.get("kontakte")))
 
     schule = bewerbung_raw.get("schule")
-    # A returning school is accepted into its own club, whose code it keeps; a stored school takes it whatever `team_id`
-    # holds.
+    # A picked club is accepted as picked; a new school's name finds the club bearing it, which keeps its code, whatever
+    # `team_id` holds.
     team_id = (
         bewerbung_raw.get("team_id")
         if schule is None
