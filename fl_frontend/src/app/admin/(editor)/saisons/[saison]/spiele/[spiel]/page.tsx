@@ -235,7 +235,7 @@ function answerRow(
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
 function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
   if (row === undefined) return undefined;
-  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, row.vorschlag_open);
+  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { ...row.vorschlag_open, reason: row.answer?.reason ?? null });
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 

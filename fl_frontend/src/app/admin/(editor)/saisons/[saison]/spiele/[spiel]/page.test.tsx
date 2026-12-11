@@ -358,10 +358,7 @@ describe("the match editor's answers", () => {
     row("declined", {
       id: "64b000000000000000000011",
       answer: { ...agreement, kind: "declined", vorschlag },
-      vorschlag_open: {
-        vorschlag,
-        reason: null,
-      },
+      vorschlag_open: { vorschlag },
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
   ];
