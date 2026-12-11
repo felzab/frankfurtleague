@@ -106,15 +106,17 @@ dialled.
 `TAG` line and any `RESTORE_HOLD` line the file held
 ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)) or `KOSTENBEITRAG_IBAN`
 line, and drops every other line. Compose reads `.env` for every command, so `docker compose ps`,
-`logs` and `exec` typed in the checkout reach the build that runs.
+`logs` and `exec` typed in the checkout reach the build that runs. A later run that fails names the
+way back: the build it pins, or [Going back by hand](#going-back-by-hand).
 
 **The league's account is a line of that `.env`.** The match requests and their reminders name the
 transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the mails should print it, such
 as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the transfer out
-where the line is missing. The value never enters the repository. A line added or changed reaches
-the frontend at its next start, so after the edit run `docker compose up -d frontend` in the
-checkout. A later run that fails names the way back: the build it pins, or
-[Going back by hand](#going-back-by-hand).
+where the line is missing. The value never enters the repository. A line added, changed or removed
+reaches the frontend at its next start, so after the edit run
+`docker compose up -d --wait --force-recreate frontend` in the checkout. The administration's page
+of the match request mail then shows the account under „Überweisung an“, and no such row once the
+line is removed.
 
 | Ending                             | Exit      | What stands afterwards                                                                                                            |
 | ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,8 +172,8 @@ The first command lists the tags on the host, and the second starts the one name
 answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
-build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
-reaches it, and a later failing deploy names it as the build before.
+build, changing the `TAG` line alone so a `RESTORE_HOLD` or `KOSTENBEITRAG_IBAN` line stays: every
+later Compose command reaches it, and a later failing deploy names it as the build before.
 
 **The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
 and the one before it**, the builds a way back pulls.
