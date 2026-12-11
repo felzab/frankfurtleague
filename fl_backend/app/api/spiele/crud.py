@@ -823,7 +823,7 @@ async def _owe_the_result_notices(
     write = str(stored.version)
     mails = [
         *award_notices_of(stored=stored, patched=judged.patched, junctions=named, write=write),
-        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named, write=write),
+        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named),
     ]
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
