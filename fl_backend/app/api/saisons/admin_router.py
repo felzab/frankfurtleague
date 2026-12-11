@@ -225,14 +225,15 @@ async def get_saisons_admin(
 
 
 async def _pull_incoming_bewerbungen(
-    *, saison_id: str, entered: set[Any], active: set[Any], bewerbungen_collection: ReadCollection, teams_collection: ReadCollection
+    *,
+    saison_id: str,
+    entered: set[Any],
+    # The league's clubs not retired: a picked retired club is refused, a retired one a new school's name names is revived.
+    active: set[Any],
+    bewerbungen_collection: ReadCollection,
+    teams_collection: ReadCollection,
 ) -> tuple[list[FLSaisonAdminIncomingBewerbung], set[Any]]:
-    """The season's applications a replacement may accept, oldest first, and every club an open one names.
-
-    An application is offered where it is complete by the acceptance's own rule and the season holds no club it names.
-    `active` is the league's clubs not retired: a returning school's retired club is refused, while a new school's name
-    naming a retired club revives it.
-    """
+    """The season's applications a replacement may accept, oldest first, and every club an open one names."""
 
     rows = await pull_whole_from_db(
         collection=bewerbungen_collection,
@@ -245,7 +246,7 @@ async def _pull_incoming_bewerbungen(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in complete]),
         pull_held_clubs(rows, teams_collection=teams_collection),
     )
-    # The club the write would seat, as it finds it: a new school's by the name it bears, a returning school's own.
+    # The club the write would seat, as it finds it: a new school's by the name it bears, a picked club as picked.
     club_of = {row["_id"]: held[row["_id"]]["_id"] if row["_id"] in held else row.get("team_id") for row in rows}
     offered = [
         row for row in complete if club_of[row["_id"]] not in entered and (row.get("schule") is not None or row.get("team_id") in active)

@@ -237,7 +237,6 @@ async def post_bewerbung(
                 saison_teams_collection=saison_teams_collection,
                 saison_id=bewerbung_data.saison_id,
                 name=schule.team_name,
-                path=("schule", "team_name"),
                 session=session,
             ),
         )

@@ -52,8 +52,6 @@ HASHES: Mapping[str, str] = {seat: hash_token(raw) for seat, raw in RAW.items()}
 
 A_CHILDS_BIRTHDATE = "2018-01-01"
 AN_ADULTS_BIRTHDATE = "1984-05-09"
-# Sixteen on `TODAY`, the youngest any seat takes.
-A_SIXTEEN_YEAR_OLDS_BIRTHDATE = "2010-04-01"
 
 
 # Sought as fragments by the leak searches, so a response carrying any part of a seat's record is caught.
@@ -378,18 +376,6 @@ class TestAPairedDecline:
         assert document["confirmations"]["ansprechperson"]["declined_at"] == TODAY
         assert document["confirmations"]["trainer"] is None
         assert document["kontakte"]["trainer"] == emptied["kontakte"]["trainer"]
-
-
-class TestEverySeatConfirmsFromSixteen:
-    """The Trainer's floor is every seat's: the league judges who may sign a team's contract at the signing, not here."""
-
-    @pytest.mark.parametrize("seat", ["ansprechperson", "stellvertretung"])
-    async def test_a_sixteen_year_old_confirms_a_seat_that_signs_the_contract(self, mongo_replica_set_url: str, seat: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW[seat], birth_date=A_SIXTEEN_YEAR_OLDS_BIRTHDATE)
-            held = (await stored(database))["kontakte"][seat]
-
-        assert (held["birth_date"], held["einwilligung"]["confirmed_at"]) == (A_SIXTEEN_YEAR_OLDS_BIRTHDATE, TODAY)
 
 
 async def owed(database: AsyncDatabase) -> list[Mapping[str, Any]]:

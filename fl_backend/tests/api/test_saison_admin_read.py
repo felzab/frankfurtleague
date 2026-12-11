@@ -183,7 +183,7 @@ ENTERED, RETIRED, OUTSIDE, SPARE, FREE = (ObjectId(f"6890a1b2c3d4e5f6073500{inde
 async def with_applications(database: AsyncDatabase, applications: list[tuple[str | None, ObjectId | None]]) -> FLSaisonAdminResponse:
     """The editor's read of a season holding one club, beside a retired club and three outside it, and these open applications.
 
-    Each application is a new school's name or a returning school's club, submitted a day after the one before.
+    Each application is a new school's name or a picked club, submitted a day after the one before.
     """
 
     await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "future", start_date=START))
