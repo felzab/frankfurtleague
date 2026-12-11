@@ -96,10 +96,10 @@ const recordRows = tv({
 type Slots = ReturnType<typeof recordRows>;
 
 /** A label's room, unseen, over a control no label stands over, so it stands level with the labelled controls beside it. */
-function UnderLabelRoom({ room = "", children }: { room?: string; children: ReactNode }) {
+function UnderLabelRoom({ labelClass = "", children }: { labelClass?: string; children: ReactNode }) {
   return (
     <div className={fieldRoot()}>
-      <span className={fieldLabel({ class: `invisible ${room}` })}>&nbsp;</span>
+      <span className={fieldLabel({ class: `invisible ${labelClass}` })}>&nbsp;</span>
       {children}
     </div>
   );
@@ -168,7 +168,7 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          <UnderLabelRoom room={slots.removeRoom()}>
+          <UnderLabelRoom labelClass={slots.removeRoom()}>
             <Button
               icon="close"
               label={removal.label}
