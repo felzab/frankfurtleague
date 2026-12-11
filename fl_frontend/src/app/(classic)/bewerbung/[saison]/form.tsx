@@ -32,12 +32,12 @@ export const readForm = cache(async (saison: string): Promise<FLBewerbungFormRes
   runWithIncomingTrace(() => orMissing(bewerbungenGetForm(saison))),
 );
 
-/** The dates a school plans by, worded as the season's own stage line words them. */
+/** The dates a school plans by. */
 function datesOf({ end, registrierung_ends_on: registrierungEndsOn, starts_at: startsAt }: FLBewerbungWindow): Fact[] {
   return [
     { label: COPY.shared.bewerbung, value: COPY.shared.until(dayOf(end)) },
     ...(registrierungEndsOn === null ? [] : [{ label: COPY.page.registrierung, value: COPY.shared.until(dayOf(registrierungEndsOn)) }]),
-    { label: COPY.shared.phase.gruppenphase, value: { record: formatDate(new Date(startsAt)) } },
+    { label: COPY.shared.start, value: { record: formatDate(new Date(startsAt)) } },
   ];
 }
 

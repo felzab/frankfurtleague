@@ -979,8 +979,8 @@ export const SERVER_COPY = catalogue({
     saison: {
       opening: (when: Copy) => `Anpfiff ${when}`,
       windowUntil,
-      /** The join band's sentence: the open window's last day and the season's start, worded as the season editor's „Beginn“. */
-      window: (until: CalendarDay, start: Date) => `${windowUntil(until)}, Beginn am ${formatDate(start)}`,
+      /** The join band's sentence: the open window's last day and the season's start. */
+      window: (until: CalendarDay, start: Date) => `${windowUntil(until)}, ${COPY.shared.start} am ${formatDate(start)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
       platz: platzName,
