@@ -1657,14 +1657,16 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
 4. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
-5. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+5. **The league's account**, the line `KOSTENBEITRAG_IBAN=…` in the `.env` beside the compose file,
+   as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says.
+6. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-6. **The first owner's grant**, written by hand once that deploy has booted
+7. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-7. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+8. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md#19-the-monitors) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+9. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ### The host and the accounts
