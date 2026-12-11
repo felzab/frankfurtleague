@@ -347,7 +347,7 @@ export default async function SpielEditorPage({ params }: Props) {
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
-      nummer={saved.spiel_nr}
+      spielNr={saved.spiel_nr}
       {...(view.spieltag_start === null || view.spieltag_end === null
         ? {}
         : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}

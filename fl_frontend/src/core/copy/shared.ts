@@ -556,10 +556,10 @@ export const COPY = catalogue({
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
       /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
-      nummer: "Spielnummer",
+      spielNr: "Spielnummer",
     },
     /** A match by its `spiel_nr`, as a bracket side names it. */
-    nummerName: (nr: number) => spieleNamed([nr]),
+    spielNrName: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
     spielbericht: "Spielbericht",

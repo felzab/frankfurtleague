@@ -80,7 +80,7 @@ function Line({ side, score, part, muted = false, absent }: LineProps) {
  */
 export function BracketCard({
   href,
-  nummer,
+  spielNr,
   when,
   team1,
   team2,
@@ -93,7 +93,7 @@ export function BracketCard({
   /** The card's fragment, so a link elsewhere, such as a club's line in a match head, opens the tree at it. */
   anchor?: string;
   href?: Route;
-  nummer: number;
+  spielNr: number;
   when: Copy;
   team1: SpielSide;
   team2: SpielSide;
@@ -106,8 +106,8 @@ export function BracketCard({
     <span className={style.body()}>
       <span className={style.head()}>
         {/* „Spiel 62“ would not fit beside „n. E.“ on the narrow card, which shows the figure alone. */}
-        <span className="@max-2xl:hidden">{COPY.spielplan.nummerName(nummer)}</span>
-        <span className="@2xl:hidden">{formatNumber(nummer)}</span>
+        <span className="@max-2xl:hidden">{COPY.spielplan.spielNrName(spielNr)}</span>
+        <span className="@2xl:hidden">{formatNumber(spielNr)}</span>
         {elfmeterschiessen}
       </span>
       <Line
