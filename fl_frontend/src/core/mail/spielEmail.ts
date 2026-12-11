@@ -301,7 +301,7 @@ const resultFacts = (spielNr: number, spiel: FLSpielMailEntry): Fact[] => [
 
 /**
  * The word to both clubs of a played match that the league declared it lost for one side: the club it counts for, and
- * the result before and after. No button, as every notice.
+ * the result before and after.
  */
 export function buildSpielAwardedEmail(
   { spiel_nr: spielNr, spiel, lost_by: lostBy, before, after }: FLSpielAwardedData,
@@ -319,10 +319,7 @@ export function buildSpielAwardedEmail(
   });
 }
 
-/**
- * The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it.
- * No button, as every notice.
- */
+/** The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it. */
 export function buildSpielErgebnisVoidedEmail(
   { spiel_nr: spielNr, spiel, voided, caused_by: causedBy }: FLSpielErgebnisVoidedData,
   { origin }: MailOrigin,
@@ -335,8 +332,7 @@ export function buildSpielErgebnisVoidedEmail(
 
 /**
  * The word to an opponent that a club left the season, listing the fixtures left open between them, an undated one by
- * what is still to settle, and that they will probably not be played. No button, as every notice, and no later mail
- * promised: nothing mails a walkover.
+ * what is still to settle, and that they will probably not be played.
  */
 export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FLAustrittNoticeData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.austrittNotice;
@@ -356,7 +352,7 @@ export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FL
 
 /**
  * The word to the departed club's own seats and pupils, in the opponents' subject and lead: an exit names its route and
- * its day, and a replacement before the season's start neither. No button, as every notice.
+ * its day, and a replacement before the season's start neither.
  */
 export function buildAustrittDepartedEmail({ team, saison_id: saison, austritt }: FLAustrittDepartedData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.austrittNotice;
