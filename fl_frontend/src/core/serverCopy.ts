@@ -1007,10 +1007,7 @@ export const SERVER_COPY = catalogue({
   /** One paragraph of a confirmation page, its sentences in reading order. */
   paragraph: (...sentences: Copy[]) => sentences.join(" "),
 
-  /**
-   * The areas under `/area` as a server page alone words them, beside `AREA_COPY`: the landing of a person no entry
-   * admits to a page, a row's line, the match report's pages where no form stands, and a finished season's club page.
-   */
+  /** The areas under `/area` as a server page alone words them, beside `AREA_COPY`. */
   area: {
     /** Konto's callout for a signed-in person no entry admits to a page, by what stands in the way. */
     noRole: {

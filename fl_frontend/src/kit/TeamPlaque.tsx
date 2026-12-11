@@ -20,7 +20,6 @@ const plaqueLook = tv({
     struck: {
       true: "",
     },
-    // A bracket eight matches wide, whose card draws the narrow form under 64 rem rather than 42.
     eighth: {
       true: "",
     },

@@ -16,8 +16,7 @@ import type { Figures, SpielRowProps, SpielSide } from "./SpielRow";
 
 /*
  * The card takes its form from the box of the tree it stands in, never from its own, since its own width is the
- * form's result: a tree narrower than 42 rem draws the narrow card, of plaques alone, and so does a tree eight matches
- * wide under 64 rem, whose column is an eighth of the box.
+ * form's result: a tree narrower than 42 rem draws the narrow card, of plaques alone.
  */
 const card = tv({
   extend: sideMarks,
@@ -25,9 +24,7 @@ const card = tv({
     // Narrower between the plaque and the figure on the narrow card, so a two-digit figure fits inside its padding.
     line: "flex min-h-6 min-w-0 items-center justify-between gap-1.5",
     side: "flex min-w-0 items-center gap-2",
-    // The narrow card draws the plaque alone, the name still the link's words for a screen reader.
     name: "min-w-0 truncate",
-    // What befell the club, which the narrow card has no room to draw and a screen reader still hears there.
     chip: "",
     tore: "whitespace-nowrap",
     // One column the card's width and no wider, so a long name, or a date beside a chip, is cut rather than pushing the
@@ -38,8 +35,6 @@ const card = tv({
     head: "flex h-4 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted",
     number: "",
     figure: "",
-    // The narrow card has no room for the line, which a screen reader still hears there: the date and what befell the
-    // match.
     when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted",
     // A chip's height whether a chip stands on it or not, so every card of the tree stays one size.
     whenLine: "flex h-5 items-center justify-between gap-2",
@@ -51,11 +46,15 @@ const card = tv({
     eighth: {
       false: {
         line: "@2xl:gap-2",
+        // The narrow card draws the plaque alone, the name still the link's words for a screen reader.
         name: "@max-2xl:sr-only",
+        // What befell the club, which the narrow card has no room to draw and a screen reader still hears there.
         chip: "@max-2xl:sr-only",
         body: "@2xl:px-3 @2xl:py-3",
         number: "@max-2xl:sr-only",
         figure: "@2xl:hidden",
+        // The narrow card has no room for the line, which a screen reader still hears there: the date and what
+        // befell the match.
         when: "@max-2xl:sr-only",
       },
       true: {
