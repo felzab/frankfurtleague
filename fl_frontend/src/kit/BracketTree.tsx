@@ -58,9 +58,8 @@ const tree = tv({
   },
   variants: {
     // Static class names, one per width, since Tailwind reads the source for whole names.
-    // The wide card from a 42-rem box, and in a tree eight matches wide from a 64-rem one, as the card's own `eighth`
-    // draws it: under that an eighth of the box is too narrow for a name.
     columns: {
+      // The wide card's width from a 42-rem box, where the card draws its wide form.
       "1": { row: "grid-cols-1", round: "min-w-(--bracket-column)", card: "@2xl:max-w-bracket @2xl:px-2" },
       "2": { row: "grid-cols-2", round: "min-w-[calc(2*var(--bracket-column))]", card: "@2xl:max-w-bracket @2xl:px-2" },
       "4": { row: "grid-cols-4", round: "min-w-[calc(4*var(--bracket-column))]", card: "@2xl:max-w-bracket @2xl:px-2" },
@@ -69,7 +68,6 @@ const tree = tv({
         row: "grid-cols-8",
         round: "min-w-[calc(8*var(--bracket-column))]",
         head: "@max-[40rem]:sticky @max-[40rem]:left-0 @max-[40rem]:z-1 @max-[40rem]:w-fit @max-[40rem]:bg-bg @max-[40rem]:px-1.5",
-        card: "@5xl:max-w-bracket @5xl:px-2",
       },
     },
     // How many of the first round's columns a match takes, its card one column of them.

@@ -41,8 +41,6 @@ const card = tv({
     date: "min-w-0 truncate",
   },
   variants: {
-    // Where the narrow card ends: at a 42-rem box, or at 64 rem in an eight-wide tree. „Spiel 62“ would not fit beside
-    // „n. E.“ on the narrow card, which shows the figure alone, „Spiel 62“ still what a screen reader hears.
     eighth: {
       false: {
         line: "@2xl:gap-2",
@@ -51,21 +49,17 @@ const card = tv({
         // What befell the club, which the narrow card has no room to draw and a screen reader still hears there.
         chip: "@max-2xl:sr-only",
         body: "@2xl:px-3 @2xl:py-3",
+        // „Spiel 62“ would not fit beside „n. E.“ on the narrow card, which shows the figure alone, „Spiel 62“ still
+        // what a screen reader hears.
         number: "@max-2xl:sr-only",
         figure: "@2xl:hidden",
         // The narrow card has no room for the line, which a screen reader still hears there: the date and what
         // befell the match.
         when: "@max-2xl:sr-only",
       },
-      true: {
-        line: "@5xl:gap-2",
-        name: "@max-5xl:sr-only",
-        chip: "@max-5xl:sr-only",
-        body: "@5xl:px-3 @5xl:py-3",
-        number: "@max-5xl:sr-only",
-        figure: "@5xl:hidden",
-        when: "@max-5xl:sr-only",
-      },
+      // A tree eight matches wide draws the narrow card at every width, since an eighth of the page's widest box is
+      // narrower than the wide card.
+      true: { name: "sr-only", chip: "sr-only", number: "sr-only", when: "sr-only" },
     },
   },
   defaultVariants: { eighth: false },
