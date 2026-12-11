@@ -2,7 +2,6 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
-import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
@@ -10,6 +9,7 @@ import { dayOf, timeOf } from "@/core/format";
 import { CustomObjectIdStringSchema } from "@/core/objectId";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
@@ -25,7 +25,6 @@ import { saveBericht } from "./saveBericht";
 
 import type { Copy } from "@/core/copy";
 import type { Code, FLSpielberichtSchiedsrichterResponse, FLSpielberichtSpieler, FLSpielSide } from "@/core/generated/client/types";
-import type { CalloutProps } from "@/kit/Callout";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { Metadata } from "next";
@@ -39,9 +38,6 @@ const WORDS = AREA_COPY.schiedsrichter.spielbericht;
 const address = ({ saison, spiel }: Segments) => ROUTES.schiedsrichterSpielbericht.path(saison, spiel);
 
 const UNBOOKED: ReadonlySet<Code> = new Set<Code>(["bericht_not_officiated"]);
-
-/** A referee gives the league no WhatsApp choice, so their match-day trouble goes to its mailbox; a past season's has none. */
-const TROUBLE: CalloutProps = { tone: "info", title: AREA_COPY.spieltagTrouble.title, text: AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK) };
 
 /**
  * `unbooked` for a fixture booked to another referee, or one a club's exit took them off; `null` for a malformed id, a
@@ -166,7 +162,7 @@ export default async function SpielberichtPage({ params }: Props) {
       kader={kaderOf(found)}
       rules={boxRulesOf(saveBericht)}
       eigentor={SERVER_COPY.saison.spiel.eigentor}
-      {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : { callout: TROUBLE })}
+      {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : { callout: await spielTroubleOf() })}
       {...((await isPublicSaison(saison)) ? { spielPage: ROUTES.spiel.path(saison, spiel.spiel_id) } : {})}
     />
   );

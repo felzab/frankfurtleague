@@ -1,11 +1,14 @@
-import { KONTAKT_LINK } from "@/core/brand";
+import { redirect } from "next/navigation";
+
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
+import { logRefused } from "@/core/refused";
+import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { getAccountEinwilligungen } from "@/features/account/queries";
+import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
@@ -31,7 +34,6 @@ import type {
   FLTeamSeat,
 } from "@/core/generated/client/types";
 import type { TeamSeat } from "@/features/roles/personGuards";
-import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
@@ -41,7 +43,6 @@ type Row = CardActRowProps & { id: string };
 
 const WORDS = SERVER_COPY.overview;
 const TEAM = AREA_COPY.team;
-const TROUBLE = AREA_COPY.spieltagTrouble;
 const line = COPY.shared.line;
 
 const TITLES = {
@@ -158,18 +159,10 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-/** A contact who allowed WhatsApp is in the league's group of their Gruppe, so trouble goes there, else to the mailbox. */
-async function troubleOf(params: Props["params"]): Promise<CalloutProps> {
-  const [{ team_id, saison_id }] = await requireTeamSeats(params, address);
-  const { seats } = await getAccountEinwilligungen();
-  const inGroup = seats.some((held) => held.team_id === team_id && held.saison_id === saison_id && held.scope === "kontakt_data_whatsapp");
-  return { tone: "info", title: TROUBLE.title, text: inGroup ? TROUBLE.inGroup : TROUBLE.byMail(KONTAKT_LINK) };
-}
-
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await overviewOf(seat);
+  const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {
@@ -192,22 +185,28 @@ async function readOverview(params: Props["params"]) {
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
-    seats: { title: TITLES.seats, rows: read.seats.map(seatRow) },
+    seats: { title: TITLES.seats, rows: read.seats.map(seatRow), foot: { title: trouble.title, text: trouble.text } },
   };
 }
 
-/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why. */
+/** Every team page sends a past season's address here, since its seats admit nobody, so the page says why to the club's people. */
 export default async function TeamOverviewPage({ params }: Props) {
   const segments = await params;
   if (await isPastPublicSaison(segments.saison)) {
-    await requireSubjectSession(address(segments));
+    const subject = await requireSubjectSession(address(segments));
+    // A seat on the club in any running season, since a past one's seats admit nobody and the team pages' own refusal
+    // would send the address back here.
+    if (!rolesOf(subject).roles.some((role) => role.kind === "kontakt" && role.team_id === segments.team)) {
+      logRefused("/area/team/[team]/[saison]", "no_seat");
+      redirect(ROUTES.area.path());
+    }
     return (
       <StatusPage
         scope="area"
         title={{ route: "teamOverview" }}
         card={{
           tone: "info",
-          title: SERVER_COPY.refusalLine.saison_past,
+          title: TEAM.pastSaison,
           next: { label: COPY.shared.end.toOverview, href: ROUTES.area.path() },
         }}
       />
@@ -216,7 +215,6 @@ export default async function TeamOverviewPage({ params }: Props) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "teamOverview" } }}
-      callout={troubleOf(params)}
       list={{ kind: "cards", content: readOverview(params) }}
     />
   );

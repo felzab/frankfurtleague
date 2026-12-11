@@ -6,7 +6,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 import { austrittChip } from "@/features/teams/team";
 
-import { isNoShow } from "./ergebnis";
+import { isForfeit, isNoShow } from "./ergebnis";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Pair } from "@/core/format";
@@ -169,9 +169,9 @@ function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<Sp
   const { sonderereignis } = spiel;
   if (sonderereignis === null) return {};
   const chip = sonderereignisChip(sonderereignis, namesOf(spiel));
-  if (sonderereignis === "spielverlust_team1" || sonderereignis === "spielverlust_team2") return { chip };
-  if (!isNoShow(sonderereignis)) return { chip, muted: true };
-  return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
+  if (isNoShow(sonderereignis)) return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
+  if (isForfeit(sonderereignis)) return { chip };
+  return { chip, muted: true };
 }
 
 /**
@@ -319,8 +319,7 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 
 /**
  * What befell the match and what that means for its result, for the callout under its head, `null` where it is simply
- * played, a no-show naming no consequence since its awarded score stands above it. A match the league declared lost
- * names the side it counts for, since nothing else on the page says that its score was not played.
+ * played, a no-show naming no consequence since its awarded score stands above it.
  */
 export function sonderereignisCalloutOf(
   spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">,

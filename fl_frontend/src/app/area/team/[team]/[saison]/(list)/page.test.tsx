@@ -6,11 +6,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 import { seat } from "@/test-support/subjectFixtures";
+import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type {
   FLAccountSeatEinwilligung,
@@ -20,8 +22,8 @@ import type {
   FLTeamPanelRegistrierung,
   FLTeamPanelSpielbestaetigung,
 } from "@/core/generated/client/types";
-import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
+import type { ProseText } from "@/kit/Prose";
 import type { ReactElement } from "react";
 
 const TEAM = "6af32ed4205642a3fd5ee7e1";
@@ -37,7 +39,14 @@ vi.setSystemTime(new Date("2026-11-10T12:00:00+01:00"));
 
 const ANSWERED = /^\/spielbestaetigungen\/[0-9a-f]{24}\/answer\/team$/u;
 const backend = serveBackend(({ method, path }) => {
-  if (method === "GET" && path === "/saisons/frame") return { active_saison_id: "2027", saisons: [{ id: "2027", status: "active" }] };
+  if (method === "GET" && path === "/saisons/frame")
+    return {
+      active_saison_id: "2027",
+      saisons: [
+        { id: "2027", status: "active" },
+        { id: "2026", status: "past" },
+      ],
+    };
   if (method === "GET" && path === `/teams/${TEAM}/saisons/2027/overview`) return stored.read;
   if (method === "GET" && path === "/account/einwilligungen")
     return { ...account, bewerbungen: [], registrierungen: [], schiedsrichter: [], spieler: null };
@@ -78,11 +87,9 @@ async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetig
   const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
     typeof TeamOverviewPage
   >[0])) as {
-    props: { callout: Promise<CalloutProps>; list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }> }> } };
+    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> } };
   };
-  // Both reads, so neither is left running past its case.
-  const [callout, { cards }] = await Promise.all([page.props.callout, page.props.list.content]);
-  return { callout, cards };
+  return page.props.list.content;
 }
 
 async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise<Rows> {
@@ -92,11 +99,11 @@ async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise
 
 // The harm: a contact pointed to a group they never joined, or past the group they are in, finds nobody there on the
 // day; a choice given on another club or season is not theirs here.
-describe("the match-day pointer", () => {
+describe("the pointer for trouble at a match", () => {
   const OTHER_TEAM = "6af32ed4205642a3fd5ee7e2";
   const pointerOf = async (seats: typeof account.seats) => {
     account.seats = seats;
-    return (await pageOf({})).callout.text;
+    return (await pageOf({})).seats.foot.text;
   };
 
   it("names the WhatsApp group to a contact who allowed it on this club's season, else the league's mailbox", async () => {
@@ -107,7 +114,21 @@ describe("the match-day pointer", () => {
       { team_id: TEAM, saison_id: "2026", scope: "kontakt_data_whatsapp" },
     ]);
 
-    expect([allowed, elsewhere]).toStrictEqual([AREA_COPY.spieltagTrouble.inGroup, AREA_COPY.spieltagTrouble.byMail(KONTAKT_LINK)]);
+    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
+  });
+});
+
+// The harm: anyone signed in, typing any club's id, read that club's season as closed, where a team page turns away a
+// person holding no seat on the club.
+describe("a past season's address", () => {
+  const pastAt = (team: string) =>
+    TeamOverviewPage({ params: Promise.resolve({ team, saison: "2026" }) } as Parameters<typeof TeamOverviewPage>[0]);
+
+  it("says the season is closed to a person holding the club, and turns away one who does not", async () => {
+    const held = (await pastAt(TEAM)) as { props: { card: { title: string } } };
+    const refused = await thrownRedirect(pastAt("6af32ed4205642a3fd5ee7e2"));
+
+    expect([held.props.card.title, refused.address]).toStrictEqual([AREA_COPY.team.pastSaison, ROUTES.area.path()]);
   });
 });
 

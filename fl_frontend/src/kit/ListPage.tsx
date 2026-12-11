@@ -8,6 +8,7 @@ import { EmptyBox } from "./EmptyState";
 import { Filters } from "./Filters";
 import { Link } from "./Link";
 import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
+import { Run } from "./Prose";
 import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { Tabs } from "./Tabs";
@@ -24,6 +25,7 @@ import type { DialogAct } from "./dialogAct";
 import type { EmptyStateProps } from "./EmptyState";
 import type { Filter } from "./Filters";
 import type { ListMore, ListSearch } from "./ListTable";
+import type { ProseText } from "./Prose";
 import type { RailPageHead } from "./RailFrame";
 import type { SeatRow } from "./SeatRows";
 import type { SpielRowProps } from "./SpielRow";
@@ -68,7 +70,12 @@ type CardsContent = {
    * Who holds the seats of the record the work belongs to, such as a team's on its own Übersicht: the last card, which
    * only shows them, so a seat carries no act.
    */
-  seats?: { title: Copy; rows: ReadonlyArray<Omit<SeatRow, "acts">> };
+  seats?: {
+    title: Copy;
+    rows: ReadonlyArray<Omit<SeatRow, "acts">>;
+    /** One plain line under the seats, its short head before its sentence, such as where the seats' people turn on a match's day. */
+    foot?: { title: Copy; text: ProseText };
+  };
 };
 
 /** Matches the filters left, each with the words the search narrows them by. */
@@ -271,6 +278,11 @@ async function ListBody({ list }: { list: ListContent }) {
                   rows={seats.rows}
                   bare
                 />
+                {seats.foot !== undefined && (
+                  <p className="border-t border-border px-4 py-3 text-sm text-fg-muted">
+                    {seats.foot.title} <Run text={seats.foot.text} />
+                  </p>
+                )}
               </Card>
             )}
           </Cards>

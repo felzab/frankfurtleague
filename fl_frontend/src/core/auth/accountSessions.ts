@@ -54,7 +54,8 @@ export async function liveSessionsOf(userId: string): Promise<LiveSessionRow[]> 
  * barred one is the account sweep's to judge, a signed-out one waits for its next sign-in.
  */
 export async function endSessionsOfAddress(address: string): Promise<boolean> {
-  // No grant is asked about here: a ban ends every session whatever the address holds.
+  // No grant is asked about here: a ban, and an address change its holder declines or stops, end every session
+  // whatever the address holds.
   const folded = asSignInIdentifier(address);
 
   const { adapter } = await auth.$context;
