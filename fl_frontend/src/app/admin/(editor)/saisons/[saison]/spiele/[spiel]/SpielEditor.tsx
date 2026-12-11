@@ -54,8 +54,11 @@ const WORDS = ADMIN_COPY.spiel;
 
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
-/** `differing` where the stored result is not the proposal, which „Verwerfen“ then turns down. */
-export type Adoption = ErgebnisVorschlag & { text: Copy; differing: boolean };
+/**
+ * `differing` where the stored result is not the proposal, which „Verwerfen“ then turns down; not `adoptable` where the
+ * save would refuse the result it proposes, which only a differing report offers, for „Verwerfen“ alone.
+ */
+export type Adoption = ErgebnisVorschlag & { text: Copy } & ({ differing: boolean; adoptable: true } | { differing: true; adoptable: false });
 
 /** The report's section: its goals and cards, its remarks, or in their place why they name other clubs. */
 export type Spielbericht = {
@@ -457,12 +460,16 @@ export function SpielEditor({
               {adoption !== null && !ergebnisLocked && !draft.adopting && !draft.settingAside && (
                 <AdoptLine
                   text={adoption.text}
-                  onAdopt={() => {
-                    for (const [key, value] of Object.entries(adoption.values)) {
-                      editor.set(key as keyof SpielValues, value);
-                    }
-                    editor.set("adopting", true);
-                  }}
+                  {...(adoption.adoptable
+                    ? {
+                        onAdopt: () => {
+                          for (const [key, value] of Object.entries(adoption.values)) {
+                            editor.set(key as keyof SpielValues, value);
+                          }
+                          editor.set("adopting", true);
+                        },
+                      }
+                    : {})}
                   // Only against a stored result unlike the proposal, so a save changing no field sets the report aside.
                   {...(adoption.differing ? { onDiscard: () => editor.set("settingAside", true) } : {})}
                 />

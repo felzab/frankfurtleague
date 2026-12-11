@@ -213,6 +213,46 @@ describe("the match editor's report", () => {
     expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
   });
 
+  describe("proposing a level abandoned group match", () => {
+    const abandoned: FLSpielEditorBericht["ergebnis_vorschlag"] = {
+      team1_tore: 1,
+      team2_tore: 1,
+      elfmeterschiessen: null,
+      sonderereignis: "abgebrochen",
+    };
+    const abandonedOver = async (
+      state: FLSpielEditorBericht["state"],
+      ergebnis_vorschlag = abandoned,
+      elfmeterschiessen_in_gruppenphase = true,
+    ) => (await editorOver({ ...VIEW, elfmeterschiessen_in_gruppenphase, spielbericht: { ...bericht(state, []), ergebnis_vorschlag } })).props;
+
+    // The harm: the committee's match offered for „Übernehmen“, whose save is refused until the administrator types a
+    // shoot-out that never took place; or, once a result stands, offered no press closing the report.
+    it("offers nothing in a season of shoot-outs until a result stands, then „Verwerfen“ alone, and says it once set aside", async () => {
+      const [proposed, differing, setAside] = [
+        await abandonedOver("proposed"),
+        await abandonedOver("differing"),
+        await abandonedOver("set_aside"),
+      ];
+
+      const line = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 1 }, null));
+      expect([proposed.adoption, differing.adoption?.adoptable, differing.adoption?.differing, setAside.spielbericht.setAside]).toStrictEqual([
+        null,
+        false,
+        true,
+        COPY.shared.line([line, COPY.shared.toast.done.discard]),
+      ]);
+    });
+
+    // The harm: a proposal the save takes withheld, so its cards never reach the public page.
+    it.each([
+      { reads: "in a season of draws", vorschlag: abandoned, elfmeterschiessen: false },
+      { reads: "with its shoot-out", vorschlag: { ...abandoned, elfmeterschiessen: { team1: 4, team2: 3 } }, elfmeterschiessen: true },
+    ])("offers „Übernehmen“ on one $reads", async ({ vorschlag, elfmeterschiessen }) => {
+      expect((await abandonedOver("proposed", vorschlag, elfmeterschiessen)).adoption?.adoptable).toBe(true);
+    });
+  });
+
   // The harm: a save that sends no report's version sets nothing aside, so a result unlike the report leaves its task
   // open on the Übersicht for good.
   it("hands the save the version of the report it shows, and none where none stands", async () => {

@@ -13,7 +13,7 @@ import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereigni
 import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
+import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { austrittChip } from "@/features/teams/team";
@@ -155,10 +155,21 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
   return { text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
 }
 
-function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | null): Adoption | null {
+/**
+ * An open report's proposal, judged as the save judges it: one leaving a box the save needs empty, a level abandoned
+ * group match in a season of shoot-outs, is never adopted.
+ */
+function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
+  const { spiel, spielbericht: bericht } = view;
   if (bericht === null || (bericht.state !== "proposed" && bericht.state !== "differing")) return null;
   const proposal = proposalOf(spiel, bericht);
-  return proposal === null ? null : { ...proposal, version: bericht.version, differing: bericht.state === "differing" };
+  if (proposal === null) return null;
+  const adopted = { ...valuesOf(spiel), ...proposal.values, sonderereignis: bericht.ergebnis_vorschlag.sonderereignis };
+  const refused = requiredOf(adopted, spiel.saison_phase, view.elfmeterschiessen_in_gruppenphase).some((box) => box in proposal.values);
+  const shown = { ...proposal, version: bericht.version };
+  if (!refused) return { ...shown, differing: bericht.state === "differing", adoptable: true };
+  // The committee decides such a match, so its report waits on no press until a result stands, then is turned down.
+  return bericht.state === "differing" ? { ...shown, differing: true, adoptable: false } : null;
 }
 
 type Slot = { date: string | null; time: string | null };
@@ -387,7 +398,7 @@ export default async function SpielEditorPage({ params }: Props) {
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}
-      adoption={adoptionOf(saved, view.spielbericht)}
+      adoption={adoptionOf(view)}
       showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
