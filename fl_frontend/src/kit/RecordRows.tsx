@@ -60,9 +60,16 @@ const recordRows = tv({
     // A row brings the box's insets itself, so the hairline over it reaches the box's edges, and its cells hang from
     // their tops, so its controls stay on one line while one of them says something.
     row: `col-span-full grid grid-cols-subgrid items-start gap-y-2 p-4 ${stacked()}`,
-    label: smallCaps({ class: "col-span-full row-start-1" }),
+    // Where the first line cannot hold the lead, the figure and the cross, about 285 px of the row's width with a mouse
+    // and 300 px on a touch screen's larger controls, the cross stands on the label's line, and the figure reaches into
+    // the cross's column, so the cross is never drawn over the figure. The query reads the list's box, the row's width
+    // with its 16-px insets: under 20 rem, a row under 288 px; on a touch screen under 24 rem, a row under 352 px.
+    label: smallCaps({
+      class:
+        "col-span-full row-start-1 @max-xs:col-span-2 @max-xs:self-center pointer-coarse:@max-sm:col-span-2 pointer-coarse:@max-sm:self-center",
+    }),
     lead: "col-start-1 row-start-2",
-    figure: "col-start-2 row-start-2",
+    figure: "col-start-2 row-start-2 @max-xs:col-span-2 pointer-coarse:@max-sm:col-span-2",
     // A narrow list's second line, the main field and what stands beside it; from 42 rem its two cells are the row's own.
     second: "col-span-full row-start-3 grid items-start gap-x-2 @2xl:contents",
     main: "@2xl:col-start-3 @2xl:row-start-2",
@@ -72,7 +79,10 @@ const recordRows = tv({
     below: "col-span-full row-start-4 @2xl:col-span-4 @2xl:col-start-1 @2xl:row-start-3",
     // The cross ends with the fields' edge: its button, as wide as a control is tall, reaches past the edge by the
     // room it keeps around its 16-px glyph, 8 px with a mouse and 12 px on a touch screen.
-    remove: "col-start-3 row-start-2 -me-2 justify-self-end @2xl:col-start-5 pointer-coarse:-me-3",
+    remove:
+      "col-start-3 row-start-2 -me-2 justify-self-end @max-xs:row-start-1 @2xl:col-start-5 pointer-coarse:-me-3 pointer-coarse:@max-sm:row-start-1",
+    // The label's room over the cross, which the label's own line makes needless.
+    removeRoom: "@max-xs:hidden pointer-coarse:@max-sm:hidden",
     foot: `grid justify-items-start gap-1.5 p-4 ${stacked()}`,
     line: messageLine({ tone: "danger" }),
   },
@@ -88,10 +98,10 @@ const recordRows = tv({
 type Slots = ReturnType<typeof recordRows>;
 
 /** A label's room, unseen, over a control no label stands over, so it stands level with the labelled controls beside it. */
-function UnderLabelRoom({ children }: { children: ReactNode }) {
+function UnderLabelRoom({ room = "", children }: { room?: string; children: ReactNode }) {
   return (
     <div className={fieldRoot()}>
-      <span className={fieldLabel({ class: "invisible" })}>&nbsp;</span>
+      <span className={fieldLabel({ class: `invisible ${room}` })}>&nbsp;</span>
       {children}
     </div>
   );
@@ -160,7 +170,7 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          <UnderLabelRoom>
+          <UnderLabelRoom room={slots.removeRoom()}>
             <Button
               icon="close"
               label={removal.label}
