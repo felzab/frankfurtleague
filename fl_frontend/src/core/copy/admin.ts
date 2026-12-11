@@ -113,7 +113,7 @@ export const ADMIN_COPY = catalogue({
   kind: "Art",
   dates: {
     period: PERIOD,
-    start: "Beginn",
+    start: COPY.shared.start,
     end: "Ende",
     /** Under a matchday's dates: its fixtures' days bound them, which a match moved first frees. */
     startBound: "Spätestens am Tag des ersten Spiels",
@@ -163,9 +163,9 @@ export const ADMIN_COPY = catalogue({
     winPoints: SIEG,
     drawPoints: "Unentschieden",
     lossPoints: NIEDERLAGE,
-    tiebreak: "Bei Punktgleichheit",
-    tordifferenz: "Tordifferenz",
-    direkterVergleich: "Direkter Vergleich",
+    tiebreak: COPY.shared.tiebreak,
+    tordifferenz: COPY.shared.tordifferenz,
+    direkterVergleich: COPY.shared.direkterVergleich,
     gruppen: "Gruppen",
     teamsPerGruppe: "Teams pro Gruppe",
     qualifiers: "Qualifikanten pro Gruppe",
@@ -301,7 +301,7 @@ export const ADMIN_COPY = catalogue({
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: "Nachnominierung ab",
     linkOnce: "Der Link ist nur jetzt zu sehen.",
-    linkVoidConsequence: "Der bisherige Link gilt nicht mehr.",
+    linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
