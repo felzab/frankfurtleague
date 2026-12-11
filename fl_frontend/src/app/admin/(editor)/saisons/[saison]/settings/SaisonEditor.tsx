@@ -327,7 +327,7 @@ export function SaisonEditor({
     {
       id: "scoring",
       title: WORDS.scoring,
-      // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
+      // The start fixes the points and the tiebreak; a forfeit's goals stay open all season.
       fields: (
         <>
           <FieldRows label={COPY.shared.punkte}>
@@ -379,7 +379,7 @@ export function SaisonEditor({
               if (id !== null) set("rules.tiebreak_order", id);
             }}
           />
-          {/* The goals a no-show is scored with, named as one value: their own labels say no more than a score's. */}
+          {/* The goals a forfeit is scored with, named as one value: their own labels say no more than a score's. */}
           <FieldRows label={WORDS.forfeit}>
             <TextField
               label={WORDS.forfeitWinner}
