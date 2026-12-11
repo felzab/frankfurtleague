@@ -409,7 +409,7 @@ export const SERVER_COPY = catalogue({
       /** A result a save deleted, to both clubs that played it, naming the match whose change caused it. */
       voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
       voided: (spiel: Words, cause: number) =>
-        `Wegen einer Änderung an ${spieleNamed([cause])} ist das Ergebnis von ${textOf(spiel)} gelöscht.`,
+        `Nach einer Änderung an ${spieleNamed([cause])} hat die Liga das Ergebnis von ${textOf(spiel)} gelöscht.`,
       /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
       when: (day: CalendarDay | null, time: TimeOfDay | null) =>
         day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
