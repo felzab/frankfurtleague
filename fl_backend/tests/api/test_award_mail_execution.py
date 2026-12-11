@@ -121,7 +121,7 @@ class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
                 "spiel_nr": HALBFINALE_NR,
                 "spiel": SEMI_FINAL,
                 "voided": SEMI_FINAL_RESULT,
-                "caused_by": VIERTELFINALE_NR,
+                "caused_by_spiel_nr": VIERTELFINALE_NR,
             },
         }
         assert Counter(mail.data.kind for mail in mails) == {"spiel_awarded": 6, "spiel_ergebnis_voided": 6}

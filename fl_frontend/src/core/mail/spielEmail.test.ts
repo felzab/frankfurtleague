@@ -280,7 +280,13 @@ describe("the notice of a deleted result", () => {
     const spiel = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-27", time: "14:30:00" };
     const mail = mailFor(
       "spiel_ergebnis_voided",
-      { kind: "spiel_ergebnis_voided", spiel_nr: 62, spiel, voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null }, caused_by: 35 },
+      {
+        kind: "spiel_ergebnis_voided",
+        spiel_nr: 62,
+        spiel,
+        voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null },
+        caused_by_spiel_nr: 35,
+      },
       { token: null, secret: null, origin: ORIGIN },
     );
     const block = mail.block;

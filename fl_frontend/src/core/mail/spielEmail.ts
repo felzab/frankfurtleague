@@ -323,7 +323,7 @@ export function buildSpielAwardedEmail(
 
 /** The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it. */
 export function buildSpielErgebnisVoidedEmail(
-  { spiel_nr: spielNr, spiel, voided, caused_by: causedBy }: FLSpielErgebnisVoidedData,
+  { spiel_nr: spielNr, spiel, voided, caused_by_spiel_nr: causedBy }: FLSpielErgebnisVoidedData,
   { origin }: MailOrigin,
 ): Mail {
   return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {

@@ -205,7 +205,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
           spiel_nr: 62,
           spiel: APPOINTMENT,
           voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null },
-          caused_by: 35,
+          caused_by_spiel_nr: 35,
         },
       },
     ],

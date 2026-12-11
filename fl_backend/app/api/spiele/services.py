@@ -1758,7 +1758,7 @@ def voided_notices_of(
     *,
     saison: Sequence[FLSpiel],
     voided: Sequence[FLSpielVoidedErgebnis],
-    caused_by: int,
+    caused_by_spiel_nr: int,
     junctions: Mapping[Any, Mapping[str, Any]],
 ) -> list[OwedMail]:
     """Both clubs' word of each result a save deletes, as `saison` held it, keyed by that `version`, which each deletion raises."""
@@ -1772,7 +1772,7 @@ def voided_notices_of(
             spiel_nr=held.spiel_nr,
             spiel=_mail_entry_of(held, junctions),
             voided=_mail_ergebnis_of(held),
-            caused_by=caused_by,
+            caused_by_spiel_nr=caused_by_spiel_nr,
         )
         mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{held.version}")
 

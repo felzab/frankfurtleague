@@ -821,7 +821,7 @@ async def _owe_the_result_notices(
     named = {row["team_id"]: row for row in junctions}
     mails = [
         *award_notices_of(stored=stored, patched=judged.patched, junctions=named),
-        *voided_notices_of(saison=judged.saison, voided=voided, caused_by=judged.patched.spiel_nr, junctions=named),
+        *voided_notices_of(saison=judged.saison, voided=voided, caused_by_spiel_nr=judged.patched.spiel_nr, junctions=named),
     ]
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
