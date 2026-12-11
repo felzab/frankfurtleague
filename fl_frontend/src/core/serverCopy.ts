@@ -595,12 +595,11 @@ export const SERVER_COPY = catalogue({
           granted: "Du bekommst Zugang zur Verwaltung.",
           handover: `Die ${ownerTier} der Verwaltung geht an dich.`,
           address: (next: string) => `Deine Adresse wechselt zu ${next}.`,
-          revoked: "Du hast keinen Zugang zur Verwaltung mehr.",
+          revoked: COPY.shared.failure.accessGone,
           withdrawn: {
             granted: "Du bekommst keinen Zugang zur Verwaltung.",
             handover: `Die ${ownerTier} geht nicht an dich.`,
-            address: (next: string) => `Deine Adresse wechselt nicht zu ${next}.`,
-            addressKept: "Deine Adresse bleibt unverändert.",
+            address: COPY.shared.addressChange.previousStays,
           },
           completed: {
             handover: "Du leitest jetzt die Verwaltung.",
