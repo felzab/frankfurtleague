@@ -1255,7 +1255,7 @@ def departed_notices_of(
     *,
     saison_id: str,
     team_id: Any,
-    # The club's season row as it stood before the write: its `_id`, `name` and `kontakte`.
+    # The club's season row as it stood before the write: its `_id`, `name` and `kontakte`, and a replacement's `version`.
     departed: Mapping[str, Any],
     austritt: FLAustrittDepartedWay | None,
     # The `_id` and `email` of each pupil on the club's live squad rows before the write.
@@ -1264,8 +1264,10 @@ def departed_notices_of(
     """The departed club's own notice, one mail to each confirmed seat's mailbox and to each pupil's not among them."""
 
     data = FLAustrittDepartedData(kind="austritt_departed", team=departed["name"], saison_id=saison_id, austritt=austritt)
-    # Keyed by the occasion too, since a club replaced and brought back by another replacement may later leave by an exit.
-    key = f"departed/{saison_id}/{team_id}/{'austritt' if austritt is not None else 'replaced'}"
+    # Keyed by the occasion too, since a club replaced and brought back by another replacement may later leave again; an
+    # exit is recorded once, and each replacement raises the row's `version`.
+    occasion = "austritt" if austritt is not None else f"replaced/{departed['_id']}/{departed[VERSION_FIELD]}"
+    key = f"departed/{saison_id}/{team_id}/{occasion}"
     # About the club's row with no seat, since on a seat the team editor would read it as the delivery of that seat's link.
     reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=departed["_id"], seat=None)
     # An exit leaves the seats standing, which the hand-out checks the mailbox against; a replacement clears them, so a
