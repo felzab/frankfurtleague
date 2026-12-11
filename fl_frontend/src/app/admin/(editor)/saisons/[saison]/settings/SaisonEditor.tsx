@@ -22,7 +22,7 @@ import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { Table } from "@/kit/Table";
-import { TextField } from "@/kit/TextField";
+import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
@@ -140,15 +140,9 @@ const arrivalOf = ({ id, bewerbung }: Incoming, shorthand: string) =>
     ? { incoming_team_id: id }
     : { bewerbung_id: id, version: bewerbung.version, ...(bewerbung.newSchool ? { shorthand } : {}) };
 
-/**
- * Why a new school's code cannot be sent yet, in the phrase its box's rule words, since the section holds no form to show
- * a refusal on the box: none typed, or not of the code's shape.
- */
-function codeLock(code: string, { patterns = [], example }: BoxRule): Copy | undefined {
-  const typed = code.trim();
-  if (typed === "") return COPY.shared.field.required;
-  const shaped = patterns.length === 0 || patterns.some((source) => new RegExp(source, "u").test(typed));
-  return shaped || example === undefined ? undefined : COPY.shared.field.format(example);
+/** Why a new school's code cannot be sent yet, since the section holds no form to show a refusal on its box. */
+function codeLock(code: string, rule: BoxRule): Copy | undefined {
+  return code.trim() === "" || judgeOf("text", true, rule)(code) !== null ? ADMIN_COPY.shorthandLocked : undefined;
 }
 
 function Replacement({

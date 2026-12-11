@@ -106,7 +106,7 @@ function boundsLine({ min, max }: BoxRule): Copy | undefined {
  * What the browser's own check passes and the server refuses, judged on the press so a slip costs no round trip, in the
  * phrase the server's refusal puts on the box.
  */
-function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
+export function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
   const { example } = rule;
   // Not the `pattern` attribute, which HTML compiles under `v`, where the contract's phone pattern is a SyntaxError a
   // browser drops in silence, and anchors whole, where JSON Schema matches anywhere; the name's `\p{L}` needs `u`.
