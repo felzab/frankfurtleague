@@ -764,7 +764,7 @@ export const SERVER_COPY = catalogue({
       kontakt_confirmation: { name: "Eintrag im Team" },
       invitation: { name: ADMIN_COPY.team.registrierungLink, cases: { replaced: COPY.team.linkVoidConsequence } },
       austritt_notice: { name: MAIL_NAME.departed },
-      austritt_departed: { name: "Austritt des eigenen Teams", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
+      austritt_departed: { name: "Eigenes Team ausgeschieden", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       kader_admitted: {
