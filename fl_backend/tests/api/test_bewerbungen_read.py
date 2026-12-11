@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import get_bewerbung, get_bewerbungen_admin
-from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name, with_delivery
+from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name, seats_confirmed_of, with_delivery
 from app.api.outbox.schemas import FLOutboxStatus
 from app.core.collections import Collection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -272,6 +272,16 @@ class TestTheDayTheApplicationLapses:
 
         assert self.day(kontakte, confirmations, status="accepted") is None
         assert self.day({**kontakte, "stellvertretung": self.CONFIRMED}, confirmations) is None
+
+
+class TestTheSeatsConfirmed:
+    """How far a pending application stands from the league's decision, as the account page and the list count it."""
+
+    def test_a_seat_counts_once_its_person_confirmed_it(self):
+        confirmed, waiting = documents.kontaktperson_document("Anke", confirmed_at="2026-04-02"), documents.kontaktperson_document("Berta")
+        kontakte = {"trainer": confirmed, "ansprechperson": waiting, "stellvertretung": confirmed, "trainer_is_also": None}
+
+        assert seats_confirmed_of(kontakte=kontakte, confirmations=None) == 2
 
 
 class TestTheSchoolEachReadNames:
