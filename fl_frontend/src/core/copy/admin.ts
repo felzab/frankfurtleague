@@ -27,7 +27,7 @@ import {
   textOf,
   waitWords,
 } from "../copy";
-import { formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatDate, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -53,6 +53,7 @@ const WHATSAPP = "WhatsApp";
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 const PERIOD = "Zeitraum";
+const NOMINEE_FROM = "Nachnominierung ab";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
@@ -205,8 +206,8 @@ export const ADMIN_COPY = catalogue({
     swapInto: (gruppe: string) => `${AFTER} in ${GRUPPE(gruppe)}`,
     /** Under „Sieg im Elfmeterschießen“: left empty, a level group match stands as a draw. */
     elfmeterschiessenEmpty: `Leer: kein ${COPY.spielplan.elfmeterschiessen} in der ${COPY.shared.phase.gruppenphase}`,
-    /** The registration end's warn-hue consequence while it is today or past. */
-    registrierungEndsToday: "Danach gilt jede Registrierung als Nachnominierung.",
+    /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
+    registrierungEndsToday: (from: CalendarDay) => `${NOMINEE_FROM} ${formatDate(from)}`,
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
@@ -302,7 +303,7 @@ export const ADMIN_COPY = catalogue({
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
-    nomineeFrom: "Nachnominierung ab",
+    nomineeFrom: NOMINEE_FROM,
     linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
