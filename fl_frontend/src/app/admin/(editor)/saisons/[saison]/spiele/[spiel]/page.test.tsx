@@ -227,19 +227,22 @@ describe("the match editor's report", () => {
     ) => (await editorOver({ ...VIEW, elfmeterschiessen_in_gruppenphase, spielbericht: { ...bericht(state, []), ergebnis_vorschlag } })).props;
 
     // The harm: the committee's match offered for „Übernehmen“, whose save is refused until the administrator types a
-    // shoot-out that never took place; or, once a result stands, offered no press closing the report.
-    it("offers nothing in a season of shoot-outs until a result stands, then „Verwerfen“ alone, and says it once set aside", async () => {
+    // shoot-out that never took place; nothing saying the referee reported it abandoned, so the goals' 1:1 is typed as
+    // its result; or, once a result stands, no press closing the report.
+    it("says the abandonment in a season of shoot-outs, adopting it nowhere, and „Verwerfen“ once a result stands", async () => {
       const [proposed, differing, setAside] = [
         await abandonedOver("proposed"),
         await abandonedOver("differing"),
         await abandonedOver("set_aside"),
       ];
 
-      const line = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 1 }, null));
-      expect([proposed.adoption, differing.adoption?.adoptable, differing.adoption?.differing, setAside.spielbericht.setAside]).toStrictEqual([
-        null,
-        false,
-        true,
+      const line = ADMIN_COPY.spiel.fromSpielbericht(
+        COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]),
+      );
+      const offered = ({ adoption }: typeof proposed) => [adoption?.text, adoption?.differing, adoption?.adoptable];
+      expect([offered(proposed), offered(differing), setAside.spielbericht.setAside]).toStrictEqual([
+        [line, false, false],
+        [line, true, false],
         COPY.shared.line([line, COPY.shared.toast.done.discard]),
       ]);
     });

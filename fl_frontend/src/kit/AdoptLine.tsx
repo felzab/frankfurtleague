@@ -6,17 +6,18 @@ import { Button } from "./Button";
 
 import type { Copy } from "@/core/copy";
 
-/** Its two acts, „Verwerfen“ alone where the save would refuse the proposal, or none where a save turned it down. */
-type Acts =
-  { onAdopt: () => void; onDiscard?: () => void } | { onAdopt?: never; onDiscard: () => void } | { onAdopt?: never; onDiscard?: never };
+/** Either act or both; with neither, the line is a statement, muted where the proposal was turned down. */
+export type AdoptActs =
+  | { onAdopt: () => void; onDiscard?: () => void; turnedDown?: never }
+  | { onAdopt?: never; onDiscard: () => void; turnedDown?: never }
+  | { onAdopt?: never; onDiscard?: never; turnedDown: boolean };
 
 /**
  * One line adopting what somebody else proposed: „Übernehmen“ fills the fields from it, the save still the editor's
- * own, so the person checks the proposal before it is stored; „Verwerfen“, where given, turns it down on that save. A
- * proposal turned down stands as its muted text alone.
+ * own, so the person checks the proposal before it is stored; „Verwerfen“, where given, turns it down on that save.
  */
-export function AdoptLine({ text, onAdopt, onDiscard }: { text: Copy } & Acts) {
-  if (onAdopt === undefined && onDiscard === undefined) return <p className="text-sm text-fg-muted">{text}</p>;
+export function AdoptLine({ text, onAdopt, onDiscard, turnedDown }: { text: Copy } & AdoptActs) {
+  if (turnedDown !== undefined) return <p className={turnedDown ? "text-sm text-fg-muted" : "text-sm"}>{text}</p>;
   return (
     <div className="flex w-full flex-wrap items-center justify-between gap-3 text-sm">
       <span>{text}</span>

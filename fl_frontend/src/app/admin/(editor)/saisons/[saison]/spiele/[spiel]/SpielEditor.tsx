@@ -39,6 +39,7 @@ import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
 import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
+import type { AdoptActs } from "@/kit/AdoptLine";
 import type { AnswerRow } from "@/kit/AnswerRows";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -56,9 +57,9 @@ export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
 /**
  * `differing` where the stored result is not the proposal, which „Verwerfen“ then turns down; not `adoptable` where the
- * save would refuse the result it proposes, which only a differing report offers, for „Verwerfen“ alone.
+ * save would refuse the result it proposes.
  */
-export type Adoption = ErgebnisVorschlag & { text: Copy } & ({ differing: boolean; adoptable: true } | { differing: true; adoptable: false });
+export type Adoption = ErgebnisVorschlag & { text: Copy; differing: boolean; adoptable: boolean };
 
 /** The report's section: its goals and cards, its remarks, or in their place why they name other clubs. */
 export type Spielbericht = {
@@ -163,6 +164,19 @@ export function SpielEditor({
       editor.set("adopting", false);
       editor.set("settingAside", false);
     }
+  };
+  // „Verwerfen“ only against a stored result unlike the proposal, so a save changing no field sets the report aside; a
+  // report offering neither act stands as the referee's word, waiting on the result the league saves.
+  const adoptActsOf = (offered: Adoption): AdoptActs => {
+    const onAdopt = () => {
+      for (const [key, value] of Object.entries(offered.values)) {
+        editor.set(key as keyof SpielValues, value);
+      }
+      editor.set("adopting", true);
+    };
+    const onDiscard = () => editor.set("settingAside", true);
+    if (offered.adoptable) return offered.differing ? { onAdopt, onDiscard } : { onAdopt };
+    return offered.differing ? { onDiscard } : { turnedDown: false };
   };
   // The create dialog, opened from the venue list's last entry with the name typed into the field; the dialog closes
   // this state itself when Next hides the page.
@@ -460,22 +474,16 @@ export function SpielEditor({
               {adoption !== null && !ergebnisLocked && !draft.adopting && !draft.settingAside && (
                 <AdoptLine
                   text={adoption.text}
-                  {...(adoption.adoptable
-                    ? {
-                        onAdopt: () => {
-                          for (const [key, value] of Object.entries(adoption.values)) {
-                            editor.set(key as keyof SpielValues, value);
-                          }
-                          editor.set("adopting", true);
-                        },
-                      }
-                    : {})}
-                  // Only against a stored result unlike the proposal, so a save changing no field sets the report aside.
-                  {...(adoption.differing ? { onDiscard: () => editor.set("settingAside", true) } : {})}
+                  {...adoptActsOf(adoption)}
                 />
               )}
               {/* What the result was saved against: a statement, not an act, so it stands before the start too. */}
-              {spielbericht.setAside !== null && <AdoptLine text={spielbericht.setAside} />}
+              {spielbericht.setAside !== null && (
+                <AdoptLine
+                  text={spielbericht.setAside}
+                  turnedDown
+                />
+              )}
             </>
           ),
         },
