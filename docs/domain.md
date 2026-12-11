@@ -253,8 +253,9 @@ closed.
   protest it records `spielverlust_team1` or `spielverlust_team2`, and the save composes the goals
   from the season's award exactly as for a no-show, so the table and the bracket count them like any
   result and never read the event. The referee's report of such a match reads `awarded`, never
-  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match, and
-  both clubs of every later result it deletes.
+  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match. Every
+  save that deletes a later result, a corrected score as much as a declared loss, mails both clubs
+  of each match whose result it deleted.
 - **A club leaves one season, never the league.** An `austritt` record says which of the two routes
   out it took, and the club's own document is untouched by it. It takes effect on the season's start
   or later (`austritt_before_saison_start`): before the start a club out of the season is replaced,
