@@ -239,7 +239,7 @@ async def _pull_incoming_bewerbungen(
         collection=bewerbungen_collection,
         db_filter={"saison_id": saison_id, "status": "submitted"},
         sort_by=build_bewerbungen_sort(order="asc"),
-        projection=["version", "team_id", "schule.team_name", "kontakte"],
+        projection=["version", "team_id", "schule.team_name", "kontakte", "trikot.wunschfarbe"],
     )
     complete = [row for row in rows if find_unconfirmed_kontakte_refusal(kontakte=row.get("kontakte")) is None]
     (names, codes), held = await concurrently(
@@ -258,6 +258,7 @@ async def _pull_incoming_bewerbungen(
             version=row["version"],
             name=schule_name(bewerbung_raw=row, team_names=names),
             shorthand=codes.get(row.get("team_id"), str(held[row["_id"]]["shorthand"]) if row["_id"] in held else None),
+            wunschfarbe=row["trikot"]["wunschfarbe"],
         )
         for row in offered
     ], {club for club in club_of.values() if club is not None}
@@ -294,7 +295,7 @@ async def get_saison_admin(
         pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            projection=["team_id", "name", "shorthand", "gruppe", "austritt"],
+            projection=["team_id", "name", "shorthand", "gruppe", "austritt", "trikot_farbe"],
             sort_by=[("name", 1)],
             collation=GERMAN_COLLATION,
         ),

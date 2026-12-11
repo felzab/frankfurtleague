@@ -108,13 +108,13 @@ export default async function SaisonSettingsPage({ params }: Props) {
         },
       }}
       shapes={shapes}
-      teams={teams.map((team) => ({ id: team.team_id, name: team.name, gruppe: team.gruppe }))}
+      teams={teams.map((team) => ({ id: team.team_id, name: team.name, gruppe: team.gruppe, trikotFarbe: team.trikot_farbe }))}
       incoming={[
         ...incoming_teams.map((team) => ({ id: team.id, name: team.name, bewerbung: null })),
-        ...incoming_bewerbungen.map(({ id, name, version, shorthand }) => ({
+        ...incoming_bewerbungen.map(({ id, name, version, shorthand, wunschfarbe }) => ({
           id,
           name,
-          bewerbung: { version, newSchool: shorthand === null },
+          bewerbung: { version, newSchool: shorthand === null, wish: wunschfarbe },
         })),
       ]}
       links={{

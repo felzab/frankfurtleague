@@ -949,6 +949,17 @@ async def replace_saison_team(
                     session=session,
                 )
             )
+        if bewerbung is not None:
+            # The outgoing row's own colour leaves with it, free for the arrival.
+            refuse_faults(
+                await find_taken_trikot_farbe_refusal(
+                    saison_teams_collection=saison_teams_collection,
+                    saison_id=saison_id,
+                    trikot_farbe=bewerbung.trikot_farbe,
+                    own_id=outgoing_row["_id"],
+                    session=session,
+                )
+            )
         if new_team is not None:
             refuse_faults(
                 await find_taken_shorthand_refusal(
@@ -995,19 +1006,6 @@ async def replace_saison_team(
             session=session,
         )
 
-        # An application's wished colour where no other row of the season holds it, which the acceptance's form proposes too.
-        trikot_farbe = None
-        if bewerbung_raw is not None:
-            wish = bewerbung_raw["trikot"]["wunschfarbe"]
-            taken = await find_taken_trikot_farbe_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=saison_id,
-                trikot_farbe=wish,
-                own_id=outgoing_row["_id"],
-                session=session,
-            )
-            trikot_farbe = wish if taken is None else None
-
         updated_raw = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
@@ -1016,7 +1014,7 @@ async def replace_saison_team(
             update={
                 "$set": {
                     **incoming_side,
-                    "trikot_farbe": trikot_farbe,
+                    "trikot_farbe": None if bewerbung is None else bewerbung.trikot_farbe,
                     "kontakte": None if bewerbung_raw is None else bewerbung_raw["kontakte"],
                     "confirmations": None,
                 }
