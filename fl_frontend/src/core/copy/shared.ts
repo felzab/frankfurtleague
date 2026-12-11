@@ -33,7 +33,6 @@ import {
   formatDateLong,
   formatDateWithWeekday,
   formatErgebnis,
-  formatInstantShort,
   formatList,
   formatNumber,
   formatOrdinal,
@@ -512,8 +511,6 @@ export const COPY = catalogue({
     spieltage: "Spieltage",
     /** The referee's remarks in a match's report. */
     remarks: "Bemerkungen",
-    /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
-    byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 
@@ -556,10 +553,8 @@ export const COPY = catalogue({
       spielort: "Spielort",
       schiedsrichter: SCHIEDSRICHTER,
       /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
-      nummer: "Spielnummer",
+      spielNr: "Spielnummer",
     },
-    /** A match by its `spiel_nr`, as a bracket side names it. */
-    nummerName: (nr: number) => spieleNamed([nr]),
 
     ergebnis: "Ergebnis",
     spielbericht: "Spielbericht",
@@ -580,8 +575,6 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noErgebnis: "Noch kein Ergebnis",
-    /** A party of a fixture the league has not yet asked about its date. */
-    notAsked: "Noch nicht angefragt",
     preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 
     answer: "Antwort",
@@ -618,15 +611,6 @@ export const COPY = catalogue({
     /** By the bound the backend publishes, never a typed figure. */
     nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
-    /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
-    changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,
-    /** A save's note in the place of „Gespeichert“, naming what the saved line-up is short of, which refuses nothing. */
-    savedShort: (shortfalls: readonly [Copy, ...Copy[]]) => `${SAVED}, ${formatList(shortfalls)}`,
-    shortfall: {
-      startelf: "ohne Startelf",
-      /** Fewer named than a side fields. */
-      picked: (count: number) => `nur ${formatNumber(count)} aufgestellt`,
-    },
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,
     overdue: "Überfällig",

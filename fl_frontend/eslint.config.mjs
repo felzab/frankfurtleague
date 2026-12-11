@@ -239,8 +239,8 @@ const CATALOGUE_BRAND = {
  * bundle. The administration's routes import it, and so does each module the ban's allow list names, which nothing
  * but a reviewer holds to the administration's pages. Named as `copy/admin`, and as `./admin`, the spelling a sibling
  * catalogue under `core/copy/` would write. `serverCopy.ts` and `ruleMessage.ts` are spared: neither ships in a bundle,
- * and their refusal lines and field phrases reading `ADMIN_COPY` are the administration's own, which only its screens
- * show.
+ * so the administration's words they read, a mail's subject to a contact person or a pupil among them, reach no
+ * page's bundle.
  */
 const ADMIN_CATALOGUE = {
   regex: String.raw`${moduleNamed(String.raw`copy\x2Fadmin`)}|^\.\x2Fadmin(?:\.tsx?)?$`,

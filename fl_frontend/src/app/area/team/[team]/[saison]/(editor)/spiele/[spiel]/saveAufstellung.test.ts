@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COPY } from "@/core/copy/shared";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 import { seat } from "@/test-support/subjectFixtures";
@@ -72,7 +72,7 @@ describe("a line-up's save", () => {
     expect(answer).toStrictEqual({
       ok: true,
       value: 4,
-      note: COPY.aufstellung.savedShort([COPY.aufstellung.shortfall.picked(9), COPY.aufstellung.shortfall.startelf]),
+      note: SERVER_COPY.aufstellung.savedShort([SERVER_COPY.aufstellung.shortfall.picked(9), SERVER_COPY.aufstellung.shortfall.startelf]),
     });
   });
 });

@@ -17,7 +17,8 @@ import { Table } from "@/kit/Table";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import type { CODE_MAIL_WINDOW_HOURS } from "@/core/signInCode";
-import type { ProseBlock, ProseSection, ProseText } from "@/kit/Prose";
+import type { ProseText } from "@/kit/Link";
+import type { ProseBlock, ProseSection } from "@/kit/Prose";
 
 const words = SERVER_COPY.legal.privacyNotice;
 

@@ -295,7 +295,7 @@ const ergebnisOf = (ergebnis: FLSpielMailErgebnis | null): Copy =>
 
 /** The match's number and its moment, the rows naming a match a result mail is about. */
 const resultFacts = (spielNr: number, { date, time, ...spiel }: FLSpielMailEntry): Fact[] => [
-  { label: FACT.nummer, value: formatNumber(spielNr) },
+  { label: FACT.spielNr, value: formatNumber(spielNr) },
   ...(date !== null && time !== null
     ? whenFacts({ ...spiel, date, time })
     : [{ label: FACT.date, value: WORDS.when(dayOf(date), timeOf(time)) }]),

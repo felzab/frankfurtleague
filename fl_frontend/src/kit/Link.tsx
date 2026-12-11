@@ -9,7 +9,7 @@ import { entryMark } from "./menuStyles";
 import { tv } from "./tv";
 import { NavigationLink } from "./WholePage";
 
-import type { Copy, Words } from "@/core/copy";
+import type { Copy, TextLink, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import type { IconName } from "./Icon";
@@ -222,5 +222,23 @@ export function Link<T extends string>(
       prefetch={prefetch}>
       {words}
     </NavigationLink>
+  );
+}
+
+/** A run of text: catalogue words, with links set inside it, each named by the catalogue or by its own data, such as an address. */
+export type ProseText = ReadonlyArray<Copy | TextLink<Words>>;
+
+export function Run({ text }: { text: ProseText }) {
+  return text.map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      <Link
+        key={index}
+        href={part.href}
+        placement="text"
+        label={part.label}
+      />
+    ),
   );
 }

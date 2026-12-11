@@ -194,7 +194,7 @@ function answerRow(
   // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row)) {
     const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
-    const line = requestOn === null || waitsOnASeat ? COPY.spielplan.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+    const line = requestOn === null || waitsOnASeat ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
@@ -347,7 +347,7 @@ export default async function SpielEditorPage({ params }: Props) {
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
-      nummer={saved.spiel_nr}
+      spielNr={saved.spiel_nr}
       {...(view.spieltag_start === null || view.spieltag_end === null
         ? {}
         : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}

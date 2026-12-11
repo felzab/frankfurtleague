@@ -79,7 +79,7 @@ export function SpielEditor({
   chip,
   preview,
   record,
-  nummer,
+  spielNr,
   dateBound,
   phase,
   elfmeterschiessenInGruppenphase,
@@ -106,7 +106,7 @@ export function SpielEditor({
   chip?: ChipProps;
   preview: Copy;
   record: EditorRecord<SpielValues>;
-  nummer: number;
+  spielNr: number;
   /** Under the date: the matchday's span, which bounds the day; none while the matchday holds no span. */
   dateBound?: Copy;
   phase: FLSaisonPhase;
@@ -316,7 +316,7 @@ export function SpielEditor({
           title: WORDS.ansetzung,
           fields: (
             <>
-              <Facts facts={[{ label: COPY.spielplan.fact.nummer, value: { record: formatNumber(nummer) }, figures: true }]} />
+              <Facts facts={[{ label: COPY.spielplan.fact.spielNr, value: { record: formatNumber(spielNr) }, figures: true }]} />
               {/* A day and its time are one value, sharing their row at every width. */}
               <FieldPair>
                 <DateField

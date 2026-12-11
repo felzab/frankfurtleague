@@ -53,8 +53,6 @@ function casesOf<A extends MailKind>(kind: A): readonly [Case, ...Case[]] {
   return [built(first), ...rest.map(built)];
 }
 
-const LABELS: Readonly<Record<MailKind, { readonly name: Copy; readonly cases?: Readonly<Partial<Record<string, Copy>>> }>> = WORDS.kind;
-
 function optionOf({ id, mail }: Case, cases: readonly Case[], labels: Readonly<Partial<Record<string, Copy>>> = {}) {
   const own = labels[id];
   if (own !== undefined) return { id, label: own };
@@ -66,7 +64,7 @@ function optionOf({ id, mail }: Case, cases: readonly Case[], labels: Readonly<P
 async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> {
   const kind = await findKind(params);
   if (kind === null) notFound();
-  const { name, occasion, recipients } = wordsOf(kind);
+  const { name, occasion, recipients, cases: labels } = wordsOf(kind);
   const cases = casesOf(kind);
   const named = filterValue((await searchParams)[CASE], cases);
   const chosen = cases.find(({ id }) => id === named) ?? cases[0];
@@ -92,7 +90,7 @@ async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> 
                   cases: {
                     name: CASE,
                     label: WORDS.case,
-                    options: cases.map((entry) => optionOf(entry, cases, LABELS[kind].cases)),
+                    options: cases.map((entry) => optionOf(entry, cases, labels)),
                     value: chosen.id,
                   },
                 })}

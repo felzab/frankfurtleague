@@ -5,7 +5,7 @@ import { getAccountEinwilligungen } from "./queries";
 
 import type { Copy } from "@/core/copy";
 import type { TeamSeat } from "@/features/roles/personGuards";
-import type { ProseText } from "@/kit/Prose";
+import type { ProseText } from "@/kit/Link";
 
 const WORDS = AREA_COPY.spielTrouble;
 

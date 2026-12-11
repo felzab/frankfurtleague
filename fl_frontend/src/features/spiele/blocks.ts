@@ -261,7 +261,7 @@ export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSp
     ...(team === null ? {} : { standing: standingOf(spiel, team, standing, round) }),
   });
   return {
-    eyebrow: COPY.shared.line([round, COPY.spielplan.nummerName(spiel.spiel_nr)]),
+    eyebrow: COPY.shared.line([round, SERVER_COPY.saison.spielNrName(spiel.spiel_nr)]),
     team1: side(team1, spiel.team1, standings.team1),
     team2: side(team2, spiel.team2, standings.team2),
     ...ergebnisOf(spiel),

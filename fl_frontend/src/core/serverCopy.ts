@@ -4,7 +4,17 @@ import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_J
 import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
+import {
+  formatDate,
+  formatDateLong,
+  formatDayAndTime,
+  formatInstant,
+  formatInstantShort,
+  formatList,
+  formatNumber,
+  formatOrdinal,
+  formatSigned,
+} from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
 import type { CalendarDay, TimeOfDay } from "./format";
@@ -276,6 +286,8 @@ export const SERVER_COPY = catalogue({
     answerDue: "Antwort heute fällig",
     /** The day the hourly pass first asks a party not yet asked about the match as it stands, by the mail's name. */
     requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
+    /** A party of a fixture the league has not yet asked about its date. */
+    notAsked: "Noch nicht angefragt",
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {
@@ -1032,6 +1044,10 @@ export const SERVER_COPY = catalogue({
      * played no match holds no place yet, and the line names its group alone.
      */
     standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
+    /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
+    byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
+    /** A match by its `spiel_nr`, as a bracket side names it. */
+    spielNrName: (nr: number) => spieleNamed([nr]),
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {
@@ -1113,6 +1129,19 @@ export const SERVER_COPY = catalogue({
        * its day as the match's row names it, and that the hour is still to settle.
        */
       timeOpen: (day: Copy) => lineOf([day, "Uhrzeit offen"]),
+    },
+  },
+
+  /** A club's line-up page as its server page and its save word it. */
+  aufstellung: {
+    /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
+    changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,
+    /** A save's note in the place of „Gespeichert“, naming what the saved line-up is short of, which refuses nothing. */
+    savedShort: (shortfalls: readonly [Copy, ...Copy[]]) => `${COPY.shared.saved}, ${formatList(shortfalls)}`,
+    shortfall: {
+      startelf: "ohne Startelf",
+      /** Fewer named than a side fields. */
+      picked: (count: number) => `nur ${formatNumber(count)} aufgestellt`,
     },
   },
 

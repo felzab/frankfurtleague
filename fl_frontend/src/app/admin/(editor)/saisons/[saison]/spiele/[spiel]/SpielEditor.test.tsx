@@ -81,7 +81,7 @@ function Editor({
       title={{ record: "Ahorn vs. Eiche" }}
       preview={ADOPTION.text}
       record={{ id: SPIEL_ID, version: 3, values }}
-      nummer={7}
+      spielNr={7}
       phase="gruppenphase"
       elfmeterschiessenInGruppenphase={false}
       begun
