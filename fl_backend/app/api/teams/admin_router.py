@@ -876,10 +876,7 @@ async def replace_saison_team(
 
     The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired, its
     confirmed seats and those pupils told. Each party still on a fixture that a lifted call-off told it is on is told
-    what the change of club means for it. A complete application of the season taking the place is accepted as its
-    acceptance would be, its school's club seated with its people, in its wished colour where no other row holds it, and
-    each of them owed the „Zusage“. A club an open application of the season names arrives only by that application,
-    and is refused on its own.
+    what the change of club means for it.
     """
 
     bewerbung = replacement_data.bewerbung
@@ -891,8 +888,7 @@ async def replace_saison_team(
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def hand_the_row_over(session: AsyncClientSession) -> None:
-        # For the 404, and the name, seats and version the outgoing club's notice is owed by. The outgoing club's own document is
-        # never read: nothing below needs it.
+        # For the 404 and the name, seats and version the outgoing club's notice names; the club's own document is never read.
         outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
