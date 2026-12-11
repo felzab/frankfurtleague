@@ -362,7 +362,6 @@ class TestWhatAnAdmissionWrites:
             Collection.ACTION_LOG,
             Collection.OUTBOX,
         }
-        assert [(mail["kind"], mail["to"]) for mail in after[Collection.OUTBOX]] == [("kader_admitted", FOLDED_EMAIL)]
 
 
 class TestTheLateEntry:

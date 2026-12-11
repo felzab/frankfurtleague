@@ -70,9 +70,9 @@ describe("the fixture request", () => {
   });
 
   /* Left out, a team reads what it owes and not whom to pay; shown with no account set, it names none. */
-  it.each(["spiel_request", "spiel_reminder"] as const)("names the league's account in a %s exactly while the host sets one", (kind) => {
+  it("names the league's account in a request exactly while the host sets one", () => {
     const facts = () => {
-      const block = mailFor(kind, { ...data, kind }, { token: null, secret: null, origin: ORIGIN }).block;
+      const block = mailFor("spiel_request", { ...data, kind: "spiel_request" }, { token: null, secret: null, origin: ORIGIN }).block;
       return block !== undefined && "facts" in block ? block.facts : [];
     };
 

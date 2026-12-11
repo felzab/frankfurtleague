@@ -10,6 +10,8 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.spiele.schemas import FLSpiel
+from app.api.spiele.services import award_notices_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import kontaktperson_document
@@ -22,6 +24,7 @@ from tests.spiel_saves import (
     GAMMA,
     HALBFINALE,
     HALBFINALE_NR,
+    NAMES,
     SPIELTAG_VIERTELFINALE,
     VIERTELFINALE,
     VIERTELFINALE_NR,
@@ -33,8 +36,6 @@ from tests.spiel_saves import (
     the_saison,
 )
 from tests.worker import worker_database
-
-pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_award_mail_test")
 
@@ -50,17 +51,22 @@ def mailboxes(team_id: ObjectId) -> list[str]:
     return [f"{first_name.lower()}@example.com" for first_name in SEATS[team_id].values()]
 
 
+def kontakte(team_id: ObjectId) -> dict[str, Any]:
+    """The club's seats as its season row stores them, each address confirmed."""
+
+    seats = {seat: kontaktperson_document(first_name, confirmed_at="2026-03-01") for seat, first_name in SEATS[team_id].items()}
+
+    return {**seats, "trainer_is_also": None}
+
+
 @asynccontextmanager
 async def on_the_bracket(url: str, spiele: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A quarter-final Beta won 3:1 and the semi-final Beta then drew with Gamma and won on penalties, each club's seats confirmed."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await the_saison(database, bracket_saison() if spiele is None else spiele)
-        for team_id, seats in SEATS.items():
-            kontakte = {seat: kontaktperson_document(first_name, confirmed_at="2026-03-01") for seat, first_name in seats.items()}
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"team_id": team_id}, {"$set": {"kontakte": {**kontakte, "trainer_is_also": None}}}
-            )
+        for team_id in SEATS:
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": team_id}, {"$set": {"kontakte": kontakte(team_id)}})
 
         yield database, client
 
@@ -86,6 +92,7 @@ SEMI_FINAL = {"team1": "Beta", "team2": "Gamma", "date": "2026-05-08", "time": "
 SEMI_FINAL_RESULT = {"tore": {"team1": 2, "team2": 2}, "elfmeterschiessen": {"team1": 4, "team2": 3}}
 
 
+@pytest.mark.db
 class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
     async def test_the_award_and_the_semi_final_it_deletes_are_each_told_to_both_clubs(self, mongo_replica_set_url: str):
         """Beta declared to have lost the quarter-final: Alpha goes through, so the semi-final Beta played loses its result."""
@@ -119,19 +126,22 @@ class TestAnAwardTellsBothClubsAndEveryClubWhoseResultGoes:
         }
         assert Counter(mail.data.kind for mail in mails) == {"spiel_awarded": 6, "spiel_ergebnis_voided": 6}
 
-    async def test_a_later_save_of_the_declared_loss_tells_nobody_again(self, mongo_replica_set_url: str):
+
+class TestTheAwardIsToldOnce:
+    def test_a_later_save_of_the_declared_loss_tells_nobody_again(self):
         """A new hour saved on the match the league declared lost keeps the event as it stood, so no club hears of the award twice."""
 
-        async with on_the_bracket(mongo_replica_set_url) as (database, client):
-            await save(database, client, sonderereignis="spielverlust_team2")
-            await drained(database, client, now=ADOPTED_AT)
+        quarter_final = bracket_saison()[0]
+        declared = FLSpiel.model_validate(
+            {**quarter_final, "team1": side(ALPHA, 3), "team2": side(BETA, 0), "ergebnis": "3:0", "sonderereignis": "spielverlust_team2"}
+        )
+        later = declared.model_copy(update={"time": "19:00:00"})
+        clubs = {team_id: {"name": NAMES[team_id][0], "kontakte": kontakte(team_id)} for team_id in (ALPHA, BETA)}
 
-            await save(database, client, time="19:00:00")
-            mails = await drained(database, client, now=ADOPTED_AT)
-
-        assert mails == []
+        assert award_notices_of(stored=declared, patched=later, junctions=clubs, version=declared.version) == []
 
 
+@pytest.mark.db
 class TestACorrectedScoreTellsOnlyTheClubsWhoseResultGoes:
     async def test_a_corrected_quarter_final_tells_the_semi_finals_clubs_alone(self, mongo_replica_set_url: str):
         """No award, so nobody hears of one; the result it deletes is told all the same."""
@@ -165,6 +175,7 @@ def two_quarter_finals() -> list[dict[str, Any]]:
     return [quarter, second, {**semi, "team2_quelle": {"type": "spiel", "spiel_nr": SECOND_VIERTELFINALE_NR, "ausgang": "sieger"}}]
 
 
+@pytest.mark.db
 class TestEachDeletionOfOneResultIsTold:
     async def test_a_second_quarter_final_deleting_the_replayed_semi_final_tells_its_clubs_again(self, mongo_replica_set_url: str):
         """Gamma played both deleted results, each deleted by a different quarter-final saved at the same version."""

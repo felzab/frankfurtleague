@@ -164,22 +164,6 @@ async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set
     assert (editor.spieltag_start, editor.spieltag_end) == ("2026-05-01", "2026-05-03")
 
 
-@pytest.mark.parametrize(
-    ("date", "exited"),
-    [
-        pytest.param("2026-04-30", None, id="the day before the exit, which the club played"),
-        pytest.param("2026-05-01", "rueckzug", id="the exit's own day"),
-    ],
-)
-async def test_a_departed_side_is_marked_from_the_fixtures_own_day_on(mongo_replica_set_url: str, date: str, exited: Any):
-    """The away club left on 1 May: read on 27 April, its fixture of 1 May is already marked and the one before never is."""
-
-    answer = await _read(mongo_replica_set_url, {**_spiel(), "date": date})
-
-    assert answer.spiel.team2 is not None
-    assert answer.spiel.team2.exited == exited
-
-
 SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
 
 

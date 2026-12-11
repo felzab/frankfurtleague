@@ -100,7 +100,7 @@ def parse_new_team(*, composed_team: Mapping[str, Any]) -> dict[str, Any]:
 def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) -> bool:
     """Whether this season takes an application on `today`: not begun whatever its dates, its window open and spanning `today`."""
 
-    # Only a planned season takes an entry, so an application taken later could only lapse.
+    # An active season takes a new club only into a departed club's place, so an application taken then would wait on a departure.
     if bewerbung is None or not bewerbung["open"] or saison_status != "future":
         return False
 

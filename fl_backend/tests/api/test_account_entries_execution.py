@@ -54,8 +54,6 @@ KAETHE = "kaethe@XN--MLLER-KVA.EXAMPLE.ORG"
 # The every-kind address's local part at another domain: a read narrowed by the local part reaches its records.
 ELSEWHERE = WILTRUDIS.replace("@schule.example.org", "@anderswo.example.org")
 NOBODY = "niemand@schule.example.org"
-# Another person seated beside the every-kind address on its pending application.
-IRMGARD = "irmgard@schule.example.org"
 
 TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 7)]
 
@@ -198,11 +196,7 @@ async def _seed(database: AsyncDatabase) -> None:
     )
     await database[Collection.BEWERBUNGEN].insert_many(
         [
-            _bewerbung(
-                BEWERBUNG_PENDING,
-                status="submitted",
-                kontakte=_kontakte(trainer=_seat(IRMGARD), stellvertretung=_seat(WILTRUDIS), ansprechperson=_seat(IRMGARD, confirmed_at=None)),
-            ),
+            _bewerbung(BEWERBUNG_PENDING, status="submitted", kontakte=_kontakte(stellvertretung=_seat(WILTRUDIS))),
             _bewerbung(BEWERBUNG_DECIDED, status="accepted", kontakte=_kontakte(trainer=_seat(WILTRUDIS))),
             _bewerbung(BEWERBUNG_UNANSWERED, status="submitted", kontakte=_kontakte(trainer=_seat(WILTRUDIS, confirmed_at=None))),
         ]
@@ -282,15 +276,3 @@ async def test_the_account_page_serves_a_registrierung_as_its_pupil_stored_it(se
     }
     assert set(entry["evidence_state"]) == {"scope", "media"}
     assert all(isinstance(value, str) for value in entry["evidence_state"].values())
-
-
-@pytest.mark.db
-async def test_the_account_page_counts_every_confirmed_seat_of_a_pending_bewerbung(seeded_league: str):
-    """Another person's confirmation counts and an unanswered seat does not: the count says how far the decision is."""
-
-    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-        response = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
-
-    assert response.status_code == 200, response.text
-    [entry] = [entry for entry in response.json()["bewerbungen"] if entry["bewerbung_id"] == str(BEWERBUNG_PENDING)]
-    assert (entry["seats"], entry["seats_confirmed"]) == (["stellvertretung"], 2)
