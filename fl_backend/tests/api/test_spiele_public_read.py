@@ -261,9 +261,9 @@ class TestEachGroupMatchdayNamesItsByes:
 
         served = build_spielplan(spieltage, spiele)
 
-        assert [[(bye.name, bye.gruppe) for bye in spieltag.byes] for spieltag in served] == [
-            [("Eiche", "A")],
-            [("Ahorn", "A"), ("Linde", "B"), ("Ulme", "B")],
+        assert [spieltag.byes for spieltag in served] == [
+            ["Eiche"],
+            ["Ahorn", "Linde", "Ulme"],
             # A knockout round fields whom the bracket names, so nobody sits it out.
             [],
         ]
@@ -286,7 +286,7 @@ class TestEachGroupMatchdayNamesItsByes:
 
         served = build_spielplan(spieltage, spiele)
 
-        assert [[bye.name for bye in spieltag.byes] for spieltag in served] == [["Eiche"], ["Ahorn"], []]
+        assert [spieltag.byes for spieltag in served] == [["Eiche"], ["Ahorn"], []]
 
 
 class TestTheSpielShapes:
