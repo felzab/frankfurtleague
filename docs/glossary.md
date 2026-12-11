@@ -150,9 +150,9 @@ server from the two `tore` values. A shoot-out is never part of it.\
 ### `Elfmeterschießen`
 
 **Is:** `elfmeterschiessen` on a match, the penalty shoot-out's own scoreline, null on every match
-that did not finish level and on every no-show. In the knockout it decides who advances. A group
-match holds one only in a season whose rules set `elfmeterschiessen_win_points`, and the table then
-counts the match by it.\
+that did not finish level, on every no-show and on every match the league declares lost. In the
+knockout it decides who advances. A group match holds one only in a season whose rules set
+`elfmeterschiessen_win_points`, and the table then counts the match by it.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpielElfmeterschiessen`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
