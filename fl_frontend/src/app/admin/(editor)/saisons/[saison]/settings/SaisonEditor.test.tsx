@@ -10,6 +10,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { replaceTeam } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
+import { saveSaison } from "./saveSaison";
 
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { SaisonTeam } from "./SaisonEditor";
@@ -59,12 +60,12 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues) => (
+const editorOf = (values: SaisonValues, version = 1) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
     chip={saisonChipOf({ begun: false, decided: false })}
-    record={{ id: SAISON, version: 1, values }}
+    record={{ id: SAISON, version, values }}
     rules={{}}
     facts={{ begun: false, takenPlace: false, isCurrent: true, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
     shapes={[]}
@@ -157,6 +158,32 @@ describe("the points' switch", () => {
     expect(box(COPY.spielplan.siegElfmeterschiessen)).toHaveProperty("value", "3");
     expect(box(COPY.spielplan.niederlageElfmeterschiessen)).toHaveProperty("value", "2");
     expect(pending(1)).toBeNull();
+  });
+
+  // The harm: the bar counts boxes nobody can see, the page warns of unsaved work on leaving, and a second press raises
+  // the season's version with no field moved.
+  it("settles a save that changes the kind, though the season served back holds none of the hidden kind's worths", async () => {
+    vi.mocked(saveSaison).mockResolvedValue({ ok: true, value: 2 });
+    const { rerender } = renderUnderNext(editor, AT_ADDRESS);
+
+    await userEvent.click(screen.getByRole("switch", { name: WORDS.ohneUnentschieden }));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    await waitFor(() => expect(saveSaison).toHaveBeenCalledOnce());
+    // The page serves the season the save stored, whose draw now has no worth.
+    rerender(
+      editorOf(
+        {
+          ...VALUES,
+          "rules.points.kind": "elfmeterschiessen",
+          "rules.points.draw_points": "",
+          "rules.points.elfmeterschiessen_win_points": "2",
+          "rules.points.elfmeterschiessen_loss_points": "1",
+        },
+        2,
+      ),
+    );
+
+    expect(await screen.findByText(COPY.shared.saved)).toBeTruthy();
   });
 });
 
