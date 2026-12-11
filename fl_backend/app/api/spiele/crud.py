@@ -648,7 +648,7 @@ async def _judge_spiel_save(
     refuse(find_wiring_refusal(spiel_id, payload, saison, number_of_gruppen=rules.number_of_gruppen))
 
     # Through the session, as every read here is, a club's exit conflicting with this save by anchoring the season's
-    # fixtures, since neither a save nor an adoption writes a club's season row.
+    # fixtures, since a save writes a club's season row only as the anchor of the mails it owes.
     membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
     refuse(find_team_not_in_saison_refusal(spiel_id, payload, saison, membership))
 
