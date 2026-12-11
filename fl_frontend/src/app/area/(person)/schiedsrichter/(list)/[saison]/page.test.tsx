@@ -161,7 +161,7 @@ describe("a game owing its report", () => {
     expect(listed.map(({ chip }) => chip)).toStrictEqual([missing, missing]);
   });
 
-  // The card said „Nichts offen“ while the report was owed, which only the game's row further down showed.
+  // The harm: the card says „Nichts offen“ while a report is owed, which only the game's row further down shows.
   it("stands in the „Termine“ card too, leading to the report, beside the bookings to answer", async () => {
     const { open } = await drawnOf(
       spiel({ id: "5f0000000000000000000001", state: "agreed", past: true, reportable: true, bericht_owed: true }),
