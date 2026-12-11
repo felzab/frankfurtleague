@@ -28,7 +28,7 @@ const plaqueLook = tv({
   // draws the plaque without its name, which bears the strike on a wider one.
   compoundVariants: [
     { struck: true, eighth: false, class: "@max-2xl:line-through" },
-    { struck: true, eighth: true, class: "@max-5xl:line-through" },
+    { struck: true, eighth: true, class: "line-through" },
   ],
 });
 
