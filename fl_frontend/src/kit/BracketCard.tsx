@@ -16,7 +16,7 @@ import type { Figures, SpielRowProps, SpielSide } from "./SpielRow";
 
 /*
  * The card takes its form from the box of the tree it stands in, never from its own, since its own width is the
- * form's result: a tree narrower than 42 rem draws the narrow card, of plaques alone.
+ * form's result.
  */
 const card = tv({
   extend: sideMarks,
