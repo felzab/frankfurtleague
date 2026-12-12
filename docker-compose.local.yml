@@ -70,7 +70,7 @@ services:
   mongo:
     # The managed cluster's release series, typed here alone: both database test tiers start their
     # server from this line, one plain `image:` at this indent, and refuse any other shape.
-    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    image: mongo:8.0.40@sha256:a41c17abd625b1417858c7c316906cf295f219a8d2fa19340b96be04b3233908
     # A single-node replica set rather than a standalone: every transactional endpoint runs
     # `session.with_transaction`, and a standalone answers one with `IllegalOperation`.
     command: --replSet rs0 --bind_ip_all
