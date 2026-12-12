@@ -114,20 +114,13 @@ question's options as pictures, holds you to these rules.
 
 Where you touched `fl_backend/app`, run `pnpm run contract` in `fl_frontend` before your checks. It
 writes the OpenAPI document `fl_backend/openapi.json` and the generated client under
-`fl_frontend/src/core/generated/`. Commit both only where your brief's `Owns:` names them; otherwise
-restore both from your worktree's root with
-`git restore --source=HEAD --staged --worktree -- fl_backend/openapi.json fl_frontend/src/core/generated/`
-before each commit and before you stop, since the landing regenerates and commits them. This takes
-the place of the writer definition's own rule to commit them with the change. Your committed tip
-holds the generated files as they were, so run `pnpm run contract` again before any check you make
-after that commit.
+`fl_frontend/src/core/generated/`.
 
 ## Traps
 
 - A plant in `fl_backend/app` that a frontend check is to catch runs `pnpm run contract` in
   `fl_frontend` after planting, and again after the plant's own restore, since that restore names
-  the planted path alone and leaves the planted client behind. The files it writes are the one
-  uncommitted change a plant may start from.
+  the planted path alone and leaves the planted client behind.
 - No package is added or moved. `fl_frontend/pnpm-workspace.yaml :: minimumReleaseAge` and
   `fl_backend/pyproject.toml :: exclude-newer` refuse a release younger than their window, and an
   exclusion from either is a workaround the owner must approve. Where the work needs a package,
