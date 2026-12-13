@@ -359,9 +359,9 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
-      /** A club's share once a referee is booked after both clubs answered, or once a later booking moves it. */
+      /** A club's share once a referee is booked and both clubs agreed, whichever comes last, and again when a save moves it. */
       kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
-      paymentSettled: (spiel: Words) => `Für ${textOf(spiel)} steht jetzt das Honorar fest.`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
@@ -762,7 +762,10 @@ export const SERVER_COPY = catalogue({
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
-      spiel_kostenbeitrag: { name: MAIL_NAME.kostenbeitrag, occasion: "Erste Einteilung nach den Antworten beider Teams" },
+      spiel_kostenbeitrag: {
+        name: MAIL_NAME.kostenbeitrag,
+        occasion: "Sobald beide Teams zugesagt haben und das Honorar feststeht, nach einer Änderung erneut",
+      },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
       spiel_cancelled: { name: "Ausgefallen oder annulliert" },

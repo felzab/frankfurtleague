@@ -132,8 +132,8 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
 }
 
 /**
- * A club's share once its referee's fee is settled, in the request's own block with the fee's half filled; no button,
- * nothing being left to answer.
+ * A club's share once it is settled or moved, in the request's own block with the fee's half filled; no button, nothing
+ * being left to answer.
  */
 export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { origin }: MailOrigin): Mail {
   const { ansetzung } = data;
@@ -142,7 +142,7 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
     ...noticeEmail(
       WORDS.kostenbeitragSubject(dayOf(ansetzung.date)),
       origin,
-      [WORDS.paymentSettled(paarung(ansetzung))],
+      [WORDS.shareSettled(paarung(ansetzung))],
       ansetzungBlock(ansetzung, null, kostenbeitragFacts(data)),
     ),
     afterBlock: [[WORDS.kostenbeitrag.paidCounts]],
