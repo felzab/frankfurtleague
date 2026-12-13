@@ -83,6 +83,9 @@ export type AufstellungSpieler = {
   gone?: Copy;
 };
 
+/** What the Trainer must act on for a placed pupil: its reason, said in the spot's list and to a screen reader. */
+type SpotIssue = { reason: Copy };
+
 /** Every word the block shows, the caller's. */
 export type AufstellungWords = {
   /** The line-up's card. */
@@ -351,7 +354,7 @@ export function Aufstellung({
   };
 
   /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
-  const entryOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): MenuEntry => {
+  const entryOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): Extract<MenuEntry, { kind: "record" }> => {
     const next = moved(value, pupil.id, to, holder);
     const comesIn = pupil.nominee === true && placeOf(value, pupil.id).in === "rest";
     return {
@@ -368,10 +371,22 @@ export function Aufstellung({
   };
 
   /**
-   * The list a spot, a bench mark or a „+“ opens: „Entfernen“ where it holds a pupil, then „Nicht aufgestellt“ and the
-   * other part of the line-up; on a pitch's spot the other starters too, whose choice changes the two pupils' places.
+   * The list a spot, a bench mark or a „+“ opens: „Entfernen“ where it holds a pupil, after the pupil's own entry with
+   * the reason where he has an issue, then „Nicht aufgestellt“ and the other part of the line-up; on a pitch's spot the
+   * other starters too, whose choice changes the two pupils' places.
    */
-  const groupsFor = (to: Place, holder: string | null): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
+  const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
+    const issue = holder === undefined ? undefined : issueOf(holder);
+    const own: MenuEntry[] = holder === undefined || issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue.reason }];
+    const remove: MenuEntry = {
+      kind: "action",
+      label: words.remove,
+      onAction: () => holder !== undefined && onChange(removed(value, holder.id)),
+    };
+    return [...(holder === undefined ? [] : [[...own, remove]]), ...othersFor(to, holder?.id ?? null)];
+  };
+  /** The pupils a list offers for `to`, which `holder` holds, grouped by where each stands. */
+  const othersFor = (to: Place, holder: string | null): MenuGroup[] => {
     const slot = to.in === "slot" && lines !== null ? to.slot : null;
     const starters = { head: words.startelf, pupils: pupilsOf(value.spots.filter((one) => one !== FREE && one !== holder)) };
     const parts = [
@@ -379,25 +394,22 @@ export function Aufstellung({
       to.in === "bench" ? starters : { head: words.bank, pupils: pupilsOf(benchIds.filter((one) => one !== holder)) },
       ...(slot === null ? [] : [starters]),
     ];
-    const remove: MenuEntry = { kind: "action", label: words.remove, onAction: () => holder !== null && onChange(removed(value, holder)) };
-    return [
-      ...(holder === null ? [] : [[remove]]),
-      ...parts.flatMap(({ head, pupils }) =>
-        pupils.length === 0 ? [] : [{ head, entries: fitFirst(pupils, slot).map((pupil) => entryOf(pupil, to, holder)) }],
-      ),
-    ];
+    return parts.flatMap(({ head, pupils }) =>
+      pupils.length === 0 ? [] : [{ head, entries: fitFirst(pupils, slot).map((pupil) => entryOf(pupil, to, holder)) }],
+    );
   };
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
   /**
-   * What a mark says under its name: the save's refusal of the pupil, a named nominee the regular pupils leave no
-   * gap for, or that the squad no longer holds them.
+   * The one place a placed pupil's issue is judged, each case one line: the save's refusal of the pupil, a named
+   * nominee the regular pupils leave no gap for, a pupil the squad no longer holds.
    */
-  const noteOf = (pupil: AufstellungSpieler): { text: Copy; tone: "danger" | "muted" } | undefined => {
+  const issueOf = (pupil: AufstellungSpieler): SpotIssue | undefined => {
+    if (placeOf(value, pupil.id).in === "rest") return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
-    if (refusal !== undefined) return { text: refusal, tone: "danger" };
-    if (pupil.nominee === true && placeOf(value, pupil.id).in !== "rest" && !fits(value)) return { text: words.nomineeLocked, tone: "danger" };
-    return pupil.gone === undefined ? undefined : { text: pupil.gone, tone: "muted" };
+    if (refusal !== undefined) return { reason: refusal };
+    if (pupil.nominee === true && !fits(value)) return { reason: words.nomineeLocked };
+    return pupil.gone === undefined ? undefined : { reason: pupil.gone };
   };
 
   // On a phone the list rises as a sheet over at most 70 % of the screen (`SheetFrame`'s `belowTrigger`), so the
@@ -413,7 +425,7 @@ export function Aufstellung({
    * stays mounted for React Aria to hand the focus back to, a row's keyed by its place among the row's controls.
    */
   const controlOf = (to: Place, ground: "pitch" | "card", pupil?: AufstellungSpieler) => {
-    const note = pupil === undefined ? undefined : noteOf(pupil);
+    const issue = pupil === undefined ? undefined : issueOf(pupil);
     const face =
       pupil === undefined ? (
         <MarkFace
@@ -428,11 +440,11 @@ export function Aufstellung({
           name={pupil.short}
           spoken={pupil.name}
           {...(pupil.mark === undefined ? {} : { mark: pupil.mark })}
-          {...(note === undefined ? {} : { note: { ...note, id: describedBy(pupil) } })}
+          {...(issue === undefined ? {} : { issue: { ...issue, id: describedBy(pupil) } })}
         />
       );
-    const look = { ground, muted: pupil?.gone !== undefined };
-    const groups = groupsFor(to, pupil?.id ?? null);
+    const look = { ground };
+    const groups = groupsFor(to, pupil);
     // Read-only, or a „+“ with nobody left to name: the mark alone, a free one an empty circle the bench leaves out.
     if (readOnly || groups.length === 0) {
       if (pupil === undefined && to.in === "bench") return null;
@@ -441,8 +453,8 @@ export function Aufstellung({
           aria-hidden={pupil === undefined}
           className={markLook(look)}>
           {face}
-          {/* No control for the note to describe, so it is spoken in the mark. */}
-          {note !== undefined && <span className="sr-only">{note.text}</span>}
+          {/* No control for the reason to describe, so it is spoken in the mark. */}
+          {issue !== undefined && <span className="sr-only">{issue.reason}</span>}
         </span>
       );
     }
@@ -456,7 +468,7 @@ export function Aufstellung({
             <AriaButton
               data-kit-focus="ring"
               aria-label={pupil === undefined ? words.lineUp : undefined}
-              aria-describedby={note === undefined || pupil === undefined ? undefined : describedBy(pupil)}
+              aria-describedby={issue === undefined || pupil === undefined ? undefined : describedBy(pupil)}
               onPress={reveal}
               className={markLook({ ...look, pressable: true })}>
               {face}

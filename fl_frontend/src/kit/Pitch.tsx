@@ -154,10 +154,7 @@ export const markLook = tv({
     ground: { pitch: "text-on-brand", card: "text-fg" },
     // A spot that opens its menu: the pointing hand and the one hover layer, kept while its menu stands.
     pressable: { true: `cursor-pointer ${hoverLook({ host: "aria" })}` },
-    // A pupil the squad no longer holds: dimmed on the pitch alone, since a card's dimmed note would read below 4.5:1.
-    muted: { true: "" },
   },
-  compoundVariants: [{ ground: "pitch", muted: true, class: "opacity-60" }],
 });
 
 /** Wrapping rows of marks under a card's subhead, as the bench, five to a row, four beside a pitch. */
@@ -179,8 +176,9 @@ const face = tv({
     disc: "relative flex size-10 shrink-0 items-center justify-center rounded-full font-numeric text-base leading-none font-semibold",
     armband:
       "absolute -end-1 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm px-0.5 font-numeric text-2xs leading-none font-bold",
+    // Opposite the armband, so a captain's issue shows beside it.
+    issue: "absolute -end-1 -top-0.5 flex size-4 items-center justify-center rounded-full bg-danger-solid text-on-brand",
     name: "block max-w-full px-0.5 text-xs",
-    note: "block max-w-full truncate px-0.5 text-xs",
   },
   variants: {
     // On the pitch the circle takes the page's ground and the words the pitch's green, which hides a marking behind them.
@@ -189,13 +187,12 @@ const face = tv({
         disc: "bg-bg text-fg",
         armband: "bg-on-brand text-brand-solid",
         name: "rounded-sm bg-brand-solid",
-        note: "rounded-sm bg-brand-solid",
       },
       card: { disc: "bg-bg-muted text-fg", armband: "bg-brand-solid text-on-brand" },
     },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
-    // A note under the name: why the save refuses the pupil, ringed, or that the squad no longer holds them.
-    note: { danger: { disc: "border-2 border-danger" }, muted: {} },
+    // A pupil the Trainer must act on: the danger ring beside the warning glyph, so colour never says it alone.
+    issue: { true: { disc: "border-2 border-danger" } },
     // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before.
     stacked: { true: { disc: "border-2 border-bg-card not-first:-ms-1.5" } },
     // One line cut with „…“, or on the read-only pitch a second line before it is cut.
@@ -204,9 +201,6 @@ const face = tv({
   compoundVariants: [
     { free: true, ground: "pitch", class: { disc: "border-on-brand/60 bg-brand-solid text-on-brand" } },
     { free: true, ground: "card", class: { disc: "border-border-control bg-transparent text-fg-muted" } },
-    { note: "danger", ground: "pitch", class: { note: "bg-danger-solid" } },
-    { note: "danger", ground: "card", class: { note: "text-danger" } },
-    { note: "muted", ground: "card", class: { note: "text-fg-muted" } },
   ],
 });
 
@@ -231,8 +225,8 @@ type FaceProps = {
   wraps?: boolean;
 } & (
   | (PupilFace & {
-      /** Shown under the name, its id describing the mark's control. */
-      note?: { id: string; text: Copy; tone: "danger" | "muted" };
+      /** What the Trainer must act on, its reason describing the mark's control by its id. */
+      issue?: { id: string; reason: Copy };
     })
   | NamelessFace
   /** A spot nobody holds, its control naming the act. */
@@ -262,8 +256,8 @@ export function MarkDisc({ nummer, name }: { nummer: number | null; name: Words 
  */
 export function MarkFace(props: FaceProps) {
   const { ground, wraps = false } = props;
-  const note = props.kind === "pupil" ? props.note : undefined;
-  const s = face({ ground, wraps, free: props.kind === "free", ...(note === undefined ? {} : { note: note.tone }) });
+  const issue = props.kind === "pupil" ? props.issue : undefined;
+  const s = face({ ground, wraps, free: props.kind === "free", issue: issue !== undefined });
   if (props.kind === "free") {
     return (
       <>
@@ -306,6 +300,14 @@ export function MarkFace(props: FaceProps) {
         formatNumber(props.nummer)
       )}
       {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
+      {issue !== undefined && (
+        <span className={s.issue()}>
+          <Icon
+            glyph="warning"
+            size={12}
+          />
+        </span>
+      )}
     </span>
   );
   return (
@@ -324,13 +326,12 @@ export function MarkFace(props: FaceProps) {
         className={s.name()}>
         {textOf(props.name)}
       </span>
-      {note !== undefined && (
-        // Hidden from the control's name, the note still describes it through its id.
+      {/* Unseen, since a spot has no room for it, yet a hidden element a description names still describes. */}
+      {issue !== undefined && (
         <span
-          aria-hidden
-          id={note.id}
-          className={s.note()}>
-          {note.text}
+          hidden
+          id={issue.id}>
+          {issue.reason}
         </span>
       )}
       <span className="sr-only">

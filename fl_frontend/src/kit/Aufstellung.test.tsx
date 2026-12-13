@@ -260,41 +260,50 @@ describe("a line-up's spots", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1)));
   });
 
-  // The harm: a coach sees a ringed mark and no reason, a refused pupil's or that of a nominee the regular pupils leave
-  // no gap for, or the reason and not whose mark it is, and learns whom to take out only from a refused save.
-  it("say on a mark why its pupil cannot stand there, under his name, describing its control", async () => {
+  // The harm: a coach sees no sign on a spot whose pupil the save refuses, a refused pupil, a nominee the regular pupils
+  // leave no gap for or one the squad no longer holds, or a sign with no reason anywhere, and learns it from the save.
+  it("mark a spot whose pupil needs acting on with the warning, its reason in the spot's list and its description", async () => {
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    // A placeholder of the catalogue's, told apart from the other two reasons.
+    const GONE = COPY.aufstellung.lockedLine;
     const marked = (readOnly: boolean) => (
       <Held
-        spieler={[...regulars, nominee(20)]}
+        spieler={[...regulars.map((one) => (one.nummer === 3 ? { ...one, gone: GONE } : one)), nominee(20)]}
         start={lineUp({ ...tenStart, 10: 20 }, [11])}
         faults={{ [`spieler.${idOf(2)}`]: COPY.kader.deregistered }}
         readOnly={readOnly}
       />
     );
     const { unmount } = renderUnderNext(marked(true), AT_ADDRESS);
-    // A closed line-up's mark is no control, so its note is spoken in it, once.
+    // A closed line-up's mark is no control, so its reason is spoken in it, once.
     const heard = line(ABWEHR)
       .getAllByText(COPY.kader.deregistered)
-      .filter((text) => text.closest("[aria-hidden='true']") === null);
+      .filter((text) => text.closest("[aria-hidden='true'], [hidden]") === null);
     expect(heard).toHaveLength(1);
     unmount();
 
     renderUnderNext(marked(false), AT_ADDRESS);
 
-    const said = (button: HTMLElement, nummer: number, note: string) => {
+    // The spot shows the name and the warning, no reason, and describes its control with the reason.
+    const warned = (scope: Scope, nummer: number, reason: string) => {
+      const button = scope.getByRole("button", { name: markOf(nummer), description: reason });
       expect(within(button).getByText(`S. ${String(nummer)}`)).toBeTruthy();
-      expect(within(button).getByText(note)).toBeTruthy();
-      expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(note);
+      expect(within(button).queryByText(reason, { ignore: "[hidden]" })).toBeNull();
+      expect(button.querySelector(".lucide-triangle-alert")).not.toBeNull();
     };
-    said(line(ANGRIFF).getByRole("button", { name: markOf(20) }), 20, WORDS.nomineeLocked);
-    said(line(ABWEHR).getByRole("button", { name: markOf(2) }), 2, COPY.kader.deregistered);
-    expect(
-      line(ABWEHR)
-        .getByRole("button", { name: markOf(3) })
-        .getAttribute("aria-describedby"),
-    ).toBeNull();
+    warned(line(ANGRIFF), 20, WORDS.nomineeLocked);
+    warned(line(ABWEHR), 2, COPY.kader.deregistered);
+    warned(line(ABWEHR), 3, GONE);
+    const plain = line(ABWEHR).getByRole("button", { name: markOf(4) });
+    expect(plain.getAttribute("aria-describedby")).toBeNull();
+    expect(plain.querySelector(".lucide-triangle-alert")).toBeNull();
+
+    // The spot's list names its own pupil first, the reason under his name.
+    const list = await open(line(ANGRIFF), markOf(20));
+    expect(list.getAllByRole("menuitem")[0]).toBe(
+      list.getByRole("menuitem", { name: new RegExp(nameOf(20)), description: WORDS.nomineeLocked }),
+    );
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
