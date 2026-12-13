@@ -94,7 +94,7 @@ function identified(sections: ReadonlyArray<ProseSection>) {
       .replaceAll("ü", "ue")
       .replaceAll("ß", "ss")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+      .replace(/^-|-$/g, "");
     let id = base;
     for (let place = 2; taken.has(id); place += 1) id = `${base}-${String(place)}`;
     taken.add(id);

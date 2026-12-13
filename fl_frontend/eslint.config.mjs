@@ -10,6 +10,7 @@ import { getDefaultSelectors } from "eslint-plugin-better-tailwindcss/defaults";
 import { MatcherType, SelectorKind } from "eslint-plugin-better-tailwindcss/types";
 import checkFile from "eslint-plugin-check-file";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import regexp from "eslint-plugin-regexp";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 import noOwnModuleDouble from "./eslint-rules/no-own-module-double.mjs";
@@ -1212,7 +1213,12 @@ const eslintConfig = defineConfig([
   },
   {
     files: JS_FILES,
+    plugins: { regexp },
     rules: {
+      // A pattern rescanning a long run from each of its places is quadratic, and on request input it stalls the server
+      // for every visitor; the plugin's other rules are style.
+      "regexp/no-super-linear-move": "error",
+
       // Bans `dangerouslySetInnerHTML`. It is the compensating control for the CSP keeping
       // 'unsafe-inline' on script-src, so the CSP does not mitigate script injection.
       "react/no-danger": "error",
