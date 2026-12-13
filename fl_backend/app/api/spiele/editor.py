@@ -97,9 +97,7 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
     name: CustomNonEmptyString
     # Null for a club's entry no administrator has saved yet, which holds no licence the league saw and so a `refusal`.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # Judged by the save's own booking rule on the fixture as it stands, null where it books them: a refused referee is
-    # offered too, so the picker marks them. The booked one is judged alike, since a change on their own record or the
-    # bracket's fill of a side breaks a booking with no save refusing it.
+    # Why the save would refuse to book them on the fixture as it stands, null where it books them.
     refusal: Annotated[FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires, Field(discriminator="reason")] | None
 
 

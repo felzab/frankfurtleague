@@ -329,7 +329,7 @@ async def pull_booked_spielort(
     return BookedSpielort(inactive_since=row["inactive_since"])
 
 
-# What the booking judges of a referee's row: the save's read and the match editor's offer project the same.
+# What the booking judges of a referee's row, so every read judging one projects the same.
 BOOKED_SCHIEDSRICHTER_FIELDS: Final = ["inactive_since", "einwilligung.confirmed_at", "team_id", "schein_expires_on"]
 
 

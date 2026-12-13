@@ -314,10 +314,7 @@ def _joined_spielort() -> Mapping[str, Any]:
 
 
 def _einsatz_confirmed() -> Mapping[str, Any]:
-    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands.
-
-    A latest answer the pass closed agrees as the close judged it, against the Ansetzung as it stood then.
-    """
+    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung, a closed row as its close judged."""
 
     own_rows = {
         "$filter": {
@@ -334,9 +331,7 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
     answered = {"$filter": {"input": "$$own_rows", "cond": {"$ne": [{"$ifNull": ["$$this.answer.kind", None]}, None]}}}
 
     def agreed(row: str) -> Mapping[str, Any]:
-        # A closed row by the match the pass's close stored, so a correction of the fixture since re-judges none of them, as
-        # `state_of` reads it; any other by `current`. `$ifNull` on both: no latest answer leaves `$$latest` missing, which
-        # must read as not agreed, never as null.
+        # `$ifNull` on both, since no latest answer leaves `$$latest` missing, which must read as not agreed, never as null.
         return {
             "$and": [
                 {"$ifNull": [f"{row}.closed.matched", f"{row}.{_CURRENT}", False]},
@@ -859,10 +854,7 @@ class BookingRefusal:
 def judge_schiedsrichter_booking(
     schiedsrichter: BookedSchiedsrichter, *, date: str | None, team_ids: Iterable[CustomObjectId | None], today: str
 ) -> BookingRefusal | None:
-    """Why this referee cannot be booked onto a fixture dated `date` fielding `team_ids`, or `None`, asked by the save and the picker.
-
-    An undated fixture, or a side not yet known, judges only what it holds.
-    """
+    """Why this referee cannot be booked onto a fixture dated `date` fielding `team_ids`, or `None`, an unknown day or side judging nothing."""
 
     if schiedsrichter.inactive_since is not None:
         return BookingRefusal("retired")
@@ -1184,16 +1176,7 @@ def _side_ids(spiel: FLSpiel | FLPatchSpielDataPayload) -> tuple[CustomObjectId 
 
 
 def find_new_bookings(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> BookedReferences:
-    """Which references the booking rules judge: each one it moves or keeps on a fixture it reopens, and a kept referee's moved match.
-
-    The kept referee is judged again where the save moves the day or a side of a fixture it leaves to be played.
-
-    Two changes that can break a booking are judged by no save, and the match editor's read serves the booked referee's
-    reason in their place. The bracket's own fill of a knockout side, which `advance_bracket_winners` writes inside a
-    result's save: refusing it would refuse a result about another fixture. And a change on the referee's own record, a
-    club set or the licence's day moved earlier: the referee editor's save would then be refused over fixtures it does not
-    show.
-    """
+    """Which references the booking rules judge: each one it moves or keeps on a fixture it reopens, and a kept referee's moved match."""
 
     chosen = _chosen_references(payload)
     held = _chosen_references(stored)
