@@ -301,16 +301,41 @@ export function Aufstellung<Formation extends string>({
     return nominees <= Math.max(0, startersMax - (pupils.length - nominees + nameless.length));
   };
 
-  const lineOf = (slot: number) => {
+  /** The name of the line `drawn` puts the spot on, `undefined` where it draws none. */
+  const lineOf = (slot: number, drawn: PitchLines | null = lines) => {
     let end = 0;
-    return lines?.findIndex((size) => (end += size) > slot) ?? -1;
+    return lineNames[drawn?.findIndex((size) => (end += size) > slot) ?? -1];
   };
+  /** Whether the pupil's squad position is the line's name. */
+  const playsOn = (pupil: AufstellungSpieler, line: Words | undefined) =>
+    line !== undefined && pupil.position !== undefined && textOf(pupil.position) === textOf(line);
   /** The pupils whose squad position is the spot's line first, then the rest, each part in shirt-number order. */
   const fitFirst = (pupils: ReadonlyArray<AufstellungSpieler>, slot: number | null) => {
-    const line = slot === null ? undefined : lineNames[lineOf(slot)];
+    const line = slot === null ? undefined : lineOf(slot);
     if (line === undefined) return pupils;
-    const fitting = (pupil: AufstellungSpieler) => pupil.position !== undefined && textOf(pupil.position) === textOf(line);
-    return [...pupils.filter(fitting), ...pupils.filter((pupil) => !fitting(pupil))];
+    return [...pupils.filter((pupil) => playsOn(pupil, line)), ...pupils.filter((pupil) => !playsOn(pupil, line))];
+  };
+  /**
+   * The starters on the spots of `drawn`, coming from a formation drawing no lines, which holds them in list order: each
+   * line's spots take the starters of its position in shirt-number order, then those left take the spots left in order.
+   * A nameless starter keeps his spot.
+   */
+  const seated = (formation: Formation, drawn: PitchLines): AufstellungValue<Formation> => {
+    const left = pupilsOf(value.startelf.filter((one) => one !== FREE));
+    const startelf = value.startelf.map(() => FREE);
+    const free = startelf.flatMap((_, slot) => (namelessAt.has(slot) ? [] : [slot]));
+    const take = (slot: number, pupil: AufstellungSpieler | undefined) => {
+      if (pupil === undefined) return;
+      startelf[slot] = pupil.id;
+      left.splice(left.indexOf(pupil), 1);
+    };
+    for (const slot of free)
+      take(
+        slot,
+        left.find((pupil) => playsOn(pupil, lineOf(slot, drawn))),
+      );
+    for (const slot of free) if (startelf[slot] === FREE) take(slot, left[0]);
+    return { ...value, formation, startelf };
   };
 
   /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
@@ -540,9 +565,11 @@ export function Aufstellung<Formation extends string>({
                   label={words.formation}
                   options={formations.map((choice) => ({ id: choice.id, label: choice.label }))}
                   value={value.formation}
+                  // Between two formations drawing lines each starter keeps his spot.
                   onChange={(chosen) => {
-                    const formation = formations.find((choice) => choice.id === chosen)?.id;
-                    if (formation !== undefined) onChange({ ...value, formation });
+                    const choice = formations.find((one) => one.id === chosen);
+                    if (choice === undefined) return;
+                    onChange(lines === null && choice.lines !== null ? seated(choice.id, choice.lines) : { ...value, formation: choice.id });
                   }}
                   isLocked={!isOpen}
                   {...(isOpen && last !== null ? { act: { label: words.last, onAction: () => adopt(last) } } : {})}

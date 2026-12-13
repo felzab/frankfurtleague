@@ -326,4 +326,32 @@ describe("a line-up's spots", () => {
     // The pupil on the bench stays there, his spot left free.
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2 }, [3], "4-3-3"));
   });
+
+  // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
+  // taking it over puts a defender in goal and the keepers in midfield, which a coach saving unawares publishes.
+  it("seat the starters of a line-up without a formation by their position once a formation is chosen", async () => {
+    const seen = vi.fn();
+    const squad = [
+      ...[1, 12].map((nummer) => pupil(nummer, TOR)),
+      ...[2, 3, 4].map((nummer) => pupil(nummer, ABWEHR)),
+      ...[6, 7, 8, 9].map((nummer) => pupil(nummer, MITTELFELD)),
+      ...[10, 11].map((nummer) => pupil(nummer, ANGRIFF)),
+    ];
+    renderUnderNext(
+      <Held
+        spieler={squad}
+        start={lineUp({})}
+        seen={seen}
+        last={{ formation: "ohne", spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })) }}
+      />,
+      AT_ADDRESS,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-4-2"] }));
+    // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
+  });
 });
