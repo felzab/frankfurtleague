@@ -91,7 +91,7 @@ export const faultingAdapter = <T extends object>(adapter: T, fail: (operation: 
             run(faultingAdapter(held, fail)),
           );
         }
-        const fault = fail(key, (args[0] ?? {}) as AdapterQuery);
+        const fault = fail(key, args[0] ?? {});
         if (fault !== undefined) return Promise.reject(fault);
         return (value as (...rest: unknown[]) => unknown).apply(target, args);
       };

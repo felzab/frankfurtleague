@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { browserClientDouble } from "@/test-support/browserClientDouble";
+import { dryRunAction } from "@/test-support/dryRunAction";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
@@ -15,7 +16,7 @@ import { Dialog } from "./Dialog";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 
-import type { ActionAnswer, DryRunAction } from "@/core/action";
+import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactElement } from "react";
 
@@ -69,8 +70,7 @@ const inputs = (run: Run) => (
     rules={{}}
     title={COPY.shared.help}
     act={{ verb: "enter" }}
-    // The mark is the type's alone, which only the action builder gives a server action.
-    run={run as DryRunAction<FormData>}
+    run={dryRunAction(run)}
     touch={{ holder: HOLDER }}
     trigger={{ label: VERB }}>
     <TextField
@@ -279,7 +279,7 @@ function SideActDialog({ run }: { run: Run }) {
         rules={{}}
         title={COPY.shared.help}
         act={{ verb: "enter" }}
-        run={run as DryRunAction<FormData>}
+        run={dryRunAction(run)}
         touch={{ holder: HOLDER }}
         open={{ isOpen, onOpenChange: setOpen }}
         transition={writing}>

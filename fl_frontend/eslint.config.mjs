@@ -1260,6 +1260,25 @@ const eslintConfig = defineConfig([
       // A part its library marks `@deprecated` goes at the library's next major, when the build fails on a markup
       // change nobody has looked at; refused here, it moves to the replacement while the two stand side by side.
       "@typescript-eslint/no-deprecated": "error",
+      // typescript-eslint's `recommended-type-checked` but `require-await`, as Next requires `"use cache"` to be async,
+      // named as its spread would reset options set here: a floating promise or a thrown non-Error fails unseen.
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/no-array-delete": "error",
+      "@typescript-eslint/no-base-to-string": "error",
+      "@typescript-eslint/no-duplicate-type-constituents": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-for-in-array": "error",
+      "@typescript-eslint/no-implied-eval": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/no-redundant-type-constituents": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "@typescript-eslint/no-unsafe-enum-comparison": "error",
+      "@typescript-eslint/no-unsafe-unary-minus": "error",
+      "@typescript-eslint/only-throw-error": "error",
+      "@typescript-eslint/prefer-promise-reject-errors": "error",
+      "@typescript-eslint/restrict-plus-operands": "error",
+      "@typescript-eslint/restrict-template-expressions": "error",
+      "@typescript-eslint/unbound-method": "error",
     },
   },
 

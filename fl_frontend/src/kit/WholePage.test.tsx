@@ -101,9 +101,13 @@ describe("a navigation under `WholePages`", () => {
     page(router, link("/admin/spielorte", "Spielorte"));
 
     fireEvent.click(screen.getByText("Spielorte"));
-    act(() => vi.advanceTimersByTime(199));
+    act(() => {
+      vi.advanceTimersByTime(199);
+    });
     expect(bar()).toBeNull();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(bar()).not.toBeNull();
 
     vi.useRealTimers();

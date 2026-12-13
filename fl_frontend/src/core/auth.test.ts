@@ -32,7 +32,6 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "./timeUnits";
 import type { MemoryStore, SessionRow } from "@/test-support/authDoubles";
 import type { LoggedLine } from "@/test-support/stdoutCapture";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
-import type { MemoryDB } from "better-auth/adapters/memory";
 
 /** Granted nothing: the person arm of every case below. */
 const PERSON_EMAIL = "spielerin@example.org";
@@ -49,14 +48,14 @@ const DB_DOUBLE = {
 };
 
 /** One adapter operation, recorded under the model it was asked about. */
-const operationOf = (key: string, args: unknown[]): string => `${key} ${String((args[0] as { model?: unknown } | undefined)?.model ?? "")}`;
+const operationOf = (key: string, args: unknown[]): string => `${key} ${(args[0] as { model?: string } | undefined)?.model ?? ""}`;
 
 /* The memory store under the real library, recording its factory's arguments and, while a case holds `operations` open,
    each operation, which an answer's timing is made of; one a case refuses fails as the store's own failure. */
 const ADAPTER_DOUBLE = {
   mongodbAdapter: (db: unknown, config?: { client?: unknown }) => {
     adapterCalls.pairs.push({ db, config });
-    const factory = insertOrderedAdapter(store as unknown as MemoryDB);
+    const factory = insertOrderedAdapter(store);
     return (options: Parameters<typeof factory>[0]) =>
       new Proxy(
         faultingAdapter(factory(options), (key, query) =>

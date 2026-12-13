@@ -1,3 +1,5 @@
+import { format } from "node:url";
+
 import type NextLink from "next/link";
 import type { ComponentProps } from "react";
 
@@ -9,7 +11,7 @@ export default function Link({ href, prefetch, onNavigate, replace: _replace, sc
   return (
     <a
       {...props}
-      href={String(href)}
+      href={typeof href === "string" ? href : format(href)}
       data-client-navigation
       data-prefetch={String(prefetch)}
       onClick={(event) => {

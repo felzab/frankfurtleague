@@ -6,12 +6,12 @@ import { captureLog } from "@/test-support/stdoutCapture";
 
 /** Every chunk the capture passes on, recorded on its way to the stream's own `write`. */
 const reached: string[] = [];
-const streamWrite = process.stdout.write;
-const toStream = streamWrite.bind(process.stdout) as (chunk: unknown, ...rest: unknown[]) => boolean;
-process.stdout.write = ((chunk: unknown, ...rest: unknown[]) => {
+const streamWrite = process.stdout.write.bind(process.stdout);
+const toStream = streamWrite as (chunk: unknown, ...rest: unknown[]) => boolean;
+process.stdout.write = (chunk: unknown, ...rest: unknown[]) => {
   reached.push(String(chunk));
   return toStream(chunk, ...rest);
-}) as typeof process.stdout.write;
+};
 // Registered ahead of the capture, so it runs after the capture's own end.
 afterAll(() => {
   process.stdout.write = streamWrite;

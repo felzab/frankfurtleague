@@ -23,7 +23,7 @@ export function usePressAct(done: Copy) {
   const [isBusy, startRunning] = useTransition();
   const press = <Value,>(act: () => Promise<ActionAnswer<Value>>) =>
     startRunning(async () => {
-      toastAnswer(await answering(act, router.refresh)(undefined), done);
+      toastAnswer(await answering(act, () => router.refresh())(undefined), done);
     });
   return { isBusy, press };
 }

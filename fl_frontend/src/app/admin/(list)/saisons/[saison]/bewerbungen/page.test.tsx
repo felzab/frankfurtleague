@@ -31,9 +31,9 @@ const row = (overrides: Partial<FLBewerbungListRow>) =>
 
 async function chips(...rows: readonly FLBewerbungListRow[]): Promise<ReadonlyArray<ChipProps | undefined>> {
   state.read = { bewerbungen: rows, saison: { status: "future" } };
-  const page = BewerbungenPage({ params: Promise.resolve({ saison: "2028" }), searchParams: Promise.resolve({}) } as Parameters<
-    typeof BewerbungenPage
-  >[0]) as { props: { list: { content: Promise<{ table: { rows: ReadonlyArray<{ chip?: ChipProps }> } }> } } };
+  const page = BewerbungenPage({ params: Promise.resolve({ saison: "2028" }), searchParams: Promise.resolve({}) }) as {
+    props: { list: { content: Promise<{ table: { rows: ReadonlyArray<{ chip?: ChipProps }> } }> } };
+  };
   const { table } = await page.props.list.content;
   return table.rows.map(({ chip }) => chip);
 }
