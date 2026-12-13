@@ -196,6 +196,7 @@ PERSON_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("/api/schiedsrichter/self/saisons", "get"),
         ("/api/schiedsrichter/self/saisons/{saison_id}/spiele", "get"),
         ("/api/schiedsrichter/{schiedsrichter_id}/einwilligung", "patch"),
+        ("/api/schiedsrichter/teams/{team_id}/saisons/{saison_id}", "post"),
         ("/api/account/einwilligungen", "get"),
         ("/api/teams/{team_id}/saisons/{saison_id}/einwilligung", "patch"),
         ("/api/bewerbungen/{bewerbung_id}/einwilligung", "patch"),

@@ -1749,51 +1749,44 @@ export const SaisonsGetTorschuetzenParams = zod.object({
 });
 
 /**
- * Create a referee and owe them their confirmation link, answering the address it goes to.
+ * Create a referee by their address and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
- * be, and answers 204 and writes nothing where it would land.
+ * An address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the
+ * create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
-export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
+export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin = 0;
 
-export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMin = 1;
-export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMax = 254;
+export const schiedsrichterPostSchiedsrichterBodyEmailMin = 1;
+export const schiedsrichterPostSchiedsrichterBodyEmailMax = 254;
 
-export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
-export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
-export const schiedsrichterPostSchiedsrichterBodyNameMin = 1;
-export const schiedsrichterPostSchiedsrichterBodyNameMax = 80;
+export const schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
-export const schiedsrichterPostSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const schiedsrichterPostSchiedsrichterBodySchuleOneMax = 120;
-
-export const SchiedsrichterPostSchiedsrichterBody = zod.object({
-  default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
-  kontakt: zod.object({
-    email: zod.string().min(schiedsrichterPostSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPostSchiedsrichterBodyKontaktEmailMax),
-    phone: zod.union([
-      zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp),
-      zod.null(),
-      zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp),
-    ]),
-  }),
-  name: zod
-    .string()
-    .min(schiedsrichterPostSchiedsrichterBodyNameMin)
-    .max(schiedsrichterPostSchiedsrichterBodyNameMax)
-    .regex(schiedsrichterPostSchiedsrichterBodyNameRegExp),
-  schule: zod.union([zod.string().max(schiedsrichterPostSchiedsrichterBodySchuleOneMax), zod.null()]),
-});
+export const SchiedsrichterPostSchiedsrichterBody = zod
+  .object({
+    default_payment: zod.union([zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin), zod.null()]),
+    email: zod.string().min(schiedsrichterPostSchiedsrichterBodyEmailMin).max(schiedsrichterPostSchiedsrichterBodyEmailMax),
+    team_id: zod.union([zod.string().regex(schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
+  })
+  .describe("The league's entry: the address the referee confirms at, who gives the rest of their details themselves.");
 
 /**
- * Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.
+ * Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.
  *
  * The caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as
  * long as that entry lives.
  * @summary Confirm one Schiedsrichter's entry and consent
  */
 export const schiedsrichterPostConfirmationBodyBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const schiedsrichterPostConfirmationBodyFirstNameMin = 1;
+export const schiedsrichterPostConfirmationBodyFirstNameMax = 80;
+
+export const schiedsrichterPostConfirmationBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPostConfirmationBodyLastNameMin = 1;
+export const schiedsrichterPostConfirmationBodyLastNameMax = 80;
+
+export const schiedsrichterPostConfirmationBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPostConfirmationBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPostConfirmationBodyTokenMin = 1;
 export const schiedsrichterPostConfirmationBodyTokenMax = 128;
 
@@ -1801,7 +1794,18 @@ export const schiedsrichterPostConfirmationBodyTokenRegExp = new RegExp("^[^\\x0
 
 export const SchiedsrichterPostConfirmationBody = zod.object({
   birth_date: zod.string().regex(schiedsrichterPostConfirmationBodyBirthDateRegExp),
+  first_name: zod
+    .string()
+    .min(schiedsrichterPostConfirmationBodyFirstNameMin)
+    .max(schiedsrichterPostConfirmationBodyFirstNameMax)
+    .regex(schiedsrichterPostConfirmationBodyFirstNameRegExp),
+  last_name: zod
+    .string()
+    .min(schiedsrichterPostConfirmationBodyLastNameMin)
+    .max(schiedsrichterPostConfirmationBodyLastNameMax)
+    .regex(schiedsrichterPostConfirmationBodyLastNameRegExp),
   media: zod.boolean(),
+  phone: zod.string().regex(schiedsrichterPostConfirmationBodyPhoneRegExp),
   scope: zod.enum(["kader_public", "internal"]),
   text_versions: zod
     .object({
@@ -1838,10 +1842,10 @@ export const SchiedsrichterPostDeclineBody = zod
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
 /**
- * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
+ * What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.
  *
- * A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
- * an objection erased the entry, so its link opens nothing.
+ * A confirmed or an expired link is served in that state rather than refused, and the club is null for the league's
+ * entry; an objection erased the entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationViewBodyTokenMin = 1;
@@ -1870,6 +1874,29 @@ export const SchiedsrichterGetSelfSpieleParams = zod.object({
 });
 
 /**
+ * Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.
+ *
+ * Any contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,
+ * as the league's entry refuses it.
+ * @summary Enter a team's own Schiedsrichter as its seat holder
+ */
+export const schiedsrichterPostClubSchiedsrichterPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SchiedsrichterPostClubSchiedsrichterParams = zod.object({
+  team_id: zod.string().regex(schiedsrichterPostClubSchiedsrichterPathTeamIdRegExp),
+  saison_id: zod.string(),
+});
+
+export const schiedsrichterPostClubSchiedsrichterBodyEmailMin = 1;
+export const schiedsrichterPostClubSchiedsrichterBodyEmailMax = 254;
+
+export const SchiedsrichterPostClubSchiedsrichterBody = zod
+  .object({
+    email: zod.string().min(schiedsrichterPostClubSchiedsrichterBodyEmailMin).max(schiedsrichterPostClubSchiedsrichterBodyEmailMax),
+  })
+  .describe("A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.");
+
+/**
  * Deactivate a referee, who stays on record because a played match names them by id.
  *
  * Refused while a fixture still to be played books them.
@@ -1884,7 +1911,8 @@ export const SchiedsrichterDeleteSchiedsrichterParams = zod.object({
 /**
  * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+ * answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterByIdPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1896,9 +1924,10 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
 /**
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
- * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
- * answers 204 and writes nothing where it would land.
+ * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a
+ * confirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none
+ * after it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,
+ * answering 204 and writing nothing where it would land.
  * @summary Update a Schiedsrichter
  */
 export const schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1907,23 +1936,36 @@ export const SchiedsrichterPatchSchiedsrichterParams = zod.object({
   schiedsrichter_id: zod.string().regex(schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp),
 });
 
-export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin = 0;
+export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentOneMin = 0;
 
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin = 1;
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax = 80;
+
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax = 254;
 
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
-export const schiedsrichterPatchSchiedsrichterBodyNameMin = 1;
-export const schiedsrichterPatchSchiedsrichterBodyNameMax = 80;
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMin = 1;
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMax = 80;
 
-export const schiedsrichterPatchSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const schiedsrichterPatchSchiedsrichterBodySchuleOneMax = 120;
-
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnOneRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnThreeRegExp = new RegExp("^\\s*$");
+export const schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const schiedsrichterPatchSchiedsrichterBodyVersionMin = 0;
 
 export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
-  default_payment: zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin),
+  default_payment: zod.union([zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentOneMin), zod.null()]),
+  first_name: zod.union([
+    zod
+      .string()
+      .min(schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin)
+      .max(schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax)
+      .regex(schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp),
+    zod.null(),
+  ]),
   kontakt: zod.object({
     email: zod.string().min(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax),
     phone: zod.union([
@@ -1932,12 +1974,20 @@ export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
       zod.string().regex(schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp),
     ]),
   }),
-  name: zod
-    .string()
-    .min(schiedsrichterPatchSchiedsrichterBodyNameMin)
-    .max(schiedsrichterPatchSchiedsrichterBodyNameMax)
-    .regex(schiedsrichterPatchSchiedsrichterBodyNameRegExp),
-  schule: zod.union([zod.string().max(schiedsrichterPatchSchiedsrichterBodySchuleOneMax), zod.null()]),
+  last_name: zod.union([
+    zod
+      .string()
+      .min(schiedsrichterPatchSchiedsrichterBodyLastNameOneMin)
+      .max(schiedsrichterPatchSchiedsrichterBodyLastNameOneMax)
+      .regex(schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp),
+    zod.null(),
+  ]),
+  schein_expires_on: zod.union([
+    zod.string().regex(schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnOneRegExp),
+    zod.null(),
+    zod.string().regex(schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnThreeRegExp),
+  ]),
+  team_id: zod.union([zod.string().regex(schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
   version: zod.int().min(schiedsrichterPatchSchiedsrichterBodyVersionMin),
 });
 
@@ -1986,8 +2036,8 @@ export const SchiedsrichterPatchEinwilligungBody = zod
 /**
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
  *
- * One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
- * one who has answered, holds no address a link can go to, or is back already, is owed none.
+ * One who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a
+ * link can go to, or is back already, is owed none; an address a live referee holds since is refused.
  * @summary Bring a deactivated Schiedsrichter back
  */
 export const schiedsrichterReactivateSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2098,6 +2148,35 @@ export const SpielberichtePutSpielberichtBerichtBody = zod
   .describe("The whole `bericht` block, written wholesale by the referee's PUT.");
 
 /**
+ * Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
+ *
+ * The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.
+ * @summary Record the booked referee's Zusage where no request asks them
+ */
+export const spielbestaetigungenEnterStandInZusagePathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SpielbestaetigungenEnterStandInZusageParams = zod.object({
+  spiel_id: zod.string().regex(spielbestaetigungenEnterStandInZusagePathSpielIdRegExp),
+});
+
+export const spielbestaetigungenEnterStandInZusageBodyReasonMin = 1;
+export const spielbestaetigungenEnterStandInZusageBodyReasonMax = 500;
+
+export const spielbestaetigungenEnterStandInZusageBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
+
+export const SpielbestaetigungenEnterStandInZusageBody = zod
+  .object({
+    reason: zod
+      .string()
+      .min(spielbestaetigungenEnterStandInZusageBodyReasonMin)
+      .max(spielbestaetigungenEnterStandInZusageBodyReasonMax)
+      .regex(spielbestaetigungenEnterStandInZusageBodyReasonRegExp),
+  })
+  .describe(
+    "The administrator's Zusage for a party that answered elsewhere, and how it was given.\n\nNo way to choose: the one press records a Zusage, and a decline without a proposal would sit in no queue.",
+  );
+
+/**
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
@@ -2146,8 +2225,8 @@ export const SpielbestaetigungenPostSchiedsrichterAnswerBody = zod
 /**
  * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
  *
- * It writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the
- * administrator's own save of that date would be.
+ * It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
+ * never on the booked referee, whom the administrator's save of that date judges.
  * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswerPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2187,7 +2266,8 @@ export const SpielbestaetigungenPostTeamAnswerBody = zod
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
  *
- * The public fixture counts it as the club's agreement, and the club is told that the date stands.
+ * The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
+ * their share where that agreement settles it.
  * @summary Discard a club's proposed date
  */
 export const spielbestaetigungenDiscardSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3212,7 +3292,8 @@ export const TeamsResendKontaktConfirmationParams = zod.object({
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No address, telephone number, birthdate or consent record of anybody is served.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverviewPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

@@ -52,7 +52,14 @@ from app.api.spieler.services import build_self_pupil_filter
 from app.core.clock import german_day
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, patch_one_in_db, post_one_to_db
+from app.core.crud import (
+    aggregate_many_from_db,
+    delete_many_from_db,
+    patch_many_in_db,
+    patch_one_in_db,
+    patch_past_the_version_in_db,
+    post_one_to_db,
+)
 from app.core.exceptions import APIError, link_expired
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -572,6 +579,12 @@ async def move_the_address_in_session(
     old, new = holdings.identifier, sign_in_identifier(new_address)
     await reattribute_administrator_in_session(
         action_log_collection=collections.action_log_collection, identifier=old, value=new, session=session
+    )
+    await patch_past_the_version_in_db(
+        collection=collections.schiedsrichter_collection,
+        db_filter={"schein_seen_by": old},
+        update={"$set": {"schein_seen_by": new}},
+        session=session,
     )
     if holdings.grant is not None:
         await record_act(

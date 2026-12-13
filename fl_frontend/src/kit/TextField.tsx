@@ -55,7 +55,8 @@ type Kind =
   | { kind: "text"; autofill?: Autofill }
   | { kind: "digits"; autofill?: Autofill }
   | { kind: "email"; autofill?: EmailAutofill }
-  | { kind: "tel"; autofill?: never }
+  /** `tel` only where the person types their own number, as an address. */
+  | { kind: "tel"; autofill?: "tel" }
   | { kind: "url"; autofill?: never }
   /** A played minute, stoppage time after a plus, „90+3“. */
   | { kind: "minute"; autofill?: never };
@@ -80,8 +81,8 @@ type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: ne
 type TextFieldProps = Shared & (Short | Standard | Paragraph);
 
 /**
- * A phone number and a website take `off`, since every one the site asks for is somebody else's, though a browser's
- * address profile may still pass over the hint and offer the person's own number.
+ * Each kind that may hold somebody else's value takes `off` unless the caller names the person's own token, though an
+ * address profile may still offer the person's number.
  */
 const KINDS = {
   text: { type: "text", inputMode: undefined, autoComplete: undefined },

@@ -3,30 +3,33 @@
 import { z } from "zod";
 
 import { action, blankIsNull, numberBox, PAGE_HOLDER } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPatchSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPatchSchiedsrichterBody, SchiedsrichterPatchSchiedsrichterParams } from "@/core/generated/zod/inputs";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
-
-import { valuesOf } from "./schiedsrichterValues";
 
 import type { LaneAnswer } from "@/core/action";
 
 const { shape } = SchiedsrichterPatchSchiedsrichterBody;
 const kontakt = shape.kontakt.shape;
 
-/** An empty box but the name's is no value. */
+/**
+ * An empty box is no value but a name's: the editor shows the names only once the referee gave them, and an empty
+ * licence day is a licence nobody has seen.
+ */
 const SaveSchiedsrichter = z.object({
   id: SchiedsrichterPatchSchiedsrichterParams.shape.schiedsrichter_id,
   version: shape.version,
   changes: z
     .object({
-      name: shape.name,
-      schule: blankIsNull(shape.schule),
+      first_name: shape.first_name.options[0],
+      last_name: shape.last_name.options[0],
       email: blankIsNull(kontakt.email),
       phone: blankIsNull(kontakt.phone),
+      // The empty choice is a referee of no club.
+      team_id: blankIsNull(shape.team_id),
       default_payment: numberBox(shape.default_payment),
+      schein_expires_on: shape.schein_expires_on,
     })
     .partial(),
   ...PAGE_HOLDER,
@@ -44,23 +47,32 @@ export const saveSchiedsrichter = action({
   input: SaveSchiedsrichter,
   // The write nests the address under its contact, where the editor's box is the address alone.
   paths: { "kontakt.email": "changes.email" },
-  examples: { "changes.name": COPY.shared.field.exampleName },
+  examples: { "changes.first_name": COPY.shared.field.exampleFirstName, "changes.last_name": COPY.shared.field.exampleLastName },
   // The holder is the touch's to judge, and no field of the referee's body, so the run reads none.
   run: async ({ id, version, changes }, { dryRun }): Promise<LaneAnswer<number>> => {
     const read = await getSchiedsrichterById(id);
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const stored = read.schiedsrichter;
-    const { schule, phone, default_payment, ...text } = changes;
-    const { name, email } = { ...valuesOf(stored), ...text };
+    const {
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      phone,
+      team_id: teamId,
+      default_payment: typed,
+      schein_expires_on: scheinExpiresOn,
+    } = changes;
     const written = await schiedsrichterPatchSchiedsrichter(
       id,
       {
-        name,
-        schule: schule === undefined ? stored.schule : schule,
-        kontakt: { email, phone: phone === undefined ? stored.kontakt.phone : phone },
-        // The stored figure where the fee was left alone, never the text the editor shows it as.
-        default_payment: default_payment ?? stored.default_payment,
+        first_name: firstName ?? stored.first_name,
+        last_name: lastName ?? stored.last_name,
+        team_id: teamId === undefined ? stored.team_id : teamId,
+        schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
+        kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
+        // The stored figure where the fee was left alone, never the text the editor shows it as; an emptied box clears it.
+        default_payment: typed === undefined ? stored.default_payment : typed,
         version,
       },
       { dry_run: dryRun },
@@ -69,6 +81,8 @@ export const saveSchiedsrichter = action({
     // editor's touch reads past the answer to the save.
     if (!written) return { ok: true, value: version };
     const value = written.version;
-    return written.confirmation === null ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.sentTo(written.confirmation.email) };
+    return written.confirmation === null
+      ? { ok: true, value }
+      : { ok: true, value, note: COPY.shared.toast.sentTo(written.confirmation.email) };
   },
 });

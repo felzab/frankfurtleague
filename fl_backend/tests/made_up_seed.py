@@ -110,6 +110,8 @@ DESKTOP: Final[Mapping[str, Any]] = PEOPLE["projects"]["desktop"]
 FINISHED: Final[str] = PEOPLE["seasons"]["finished"]
 RUNNING: Final[str] = PEOPLE["seasons"]["running"]
 PLANNED: Final[str] = PEOPLE["seasons"]["planned"]
+# The number every confirmed referee gave on their confirmation, in the range kept for media productions.
+SCHIEDSRICHTER_PHONE: Final = "069 90009301"
 
 # The collections whose record model declares the count an anchor advances, each first document carrying it, as a
 # document of the league's soon does.
@@ -373,38 +375,49 @@ class MadeUpLeague:
         # wording.
         self.consented = -60
 
-        def confirmed(name: str, schule: str | None, payment: int, email: str, inactive_since: str | None = None) -> dict[str, Any]:
+        def confirmed(name: str, payment: int, email: str, inactive_since: str | None = None) -> dict[str, Any]:
             """A referee as their own confirmation leaves the row, as every booked one is, the booking refusing any other."""
 
-            answer = compose_schiedsrichter_confirmation_update(
-                birth_date=self.day(-20 * 365),
-                scope="internal",
-                media=False,
-                text_versions=SCHIEDSRICHTER_TEXT_VERSIONS,
-                today=self.day(self.consented),
-                at=self.stamp(self.consented),
+            first_name, last_name = name.rsplit(maxsplit=1)
+            answer = dict(
+                compose_schiedsrichter_confirmation_update(
+                    first_name=first_name,
+                    last_name=last_name,
+                    phone=SCHIEDSRICHTER_PHONE,
+                    birth_date=self.day(-20 * 365),
+                    scope="internal",
+                    media=False,
+                    text_versions=SCHIEDSRICHTER_TEXT_VERSIONS,
+                    today=self.day(self.consented),
+                    at=self.stamp(self.consented),
+                )["$set"]
             )
+            # The answer's one dotted path, which the row holds inside its contact block.
+            phone = answer.pop("kontakt.phone")
             return schiedsrichter_document(
                 ObjectId(),
                 email=email,
                 name=name,
                 default_payment=payment,
-                schule=schule,
-                kontakt={"phone": None, "email": email},
+                kontakt={"phone": phone, "email": email},
+                # A licence the owner saw a month ago that runs past every seeded day, so each confirmed referee is one a
+                # booking takes, as the league's referees are once it has looked at their licences.
+                schein_expires_on=self.day(300),
+                schein_seen_by=PEOPLE["owner"],
+                schein_seen_at=datetime.fromisoformat(f"{self.day(-30)}T10:00:00").replace(tzinfo=UTC),
                 inactive_since=inactive_since,
                 confirmation=compose_schiedsrichter_confirmation(today=self.day(-62)),
-                **answer["$set"],
+                **answer,
             )
 
-        def unanswered(name: str, schule: str, payment: int, email: str) -> dict[str, Any]:
-            """A referee entered three days ago who has not answered: the create's link and the deletion date it sets."""
+        def unanswered(payment: int, email: str) -> dict[str, Any]:
+            """A referee entered three days ago who has not answered, holding the address alone, the create's link and its deletion date."""
 
             return schiedsrichter_document(
                 ObjectId(),
                 email=email,
-                name=name,
+                name=None,
                 default_payment=payment,
-                schule=schule,
                 kontakt={"phone": None, "email": email},
                 einwilligung=None,
                 **compose_mint_update(today=self.day(-3)),
@@ -413,19 +426,19 @@ class MadeUpLeague:
         def person(entry: Mapping[str, str], payment: int = 20) -> dict[str, Any]:
             """A journey's person: a confirmed referee no fixture books, since an unconfirmed row is not yet its person's own."""
 
-            return confirmed(full_name(entry), None, payment, entry["address"])
+            return confirmed(full_name(entry), payment, entry["address"])
 
         others, first_pass = PEOPLE["others"], PEOPLE["firstPass"]
         # The booked referees' journey (each project's `booked`): a confirmed referee whose played fixture owes its report
         # and whose coming one asks an answer.
         self.booked_schiedsrichter = [person(project["booked"]["referee"]) for project in PROJECTS]
         self.schiedsrichter = [
-            confirmed(full_name(others["referee"]), "Ahorn-Gymnasium", 20, others["referee"]["address"]),
-            confirmed(full_name(first_pass["referee"]), None, 25, first_pass["referee"]["address"]),
-            confirmed(full_name(others["newcomer"]), "Ulme-Gymnasium", 20, others["newcomer"]["address"]),
-            confirmed("Dieter Dorn", None, 15, "dieter.dorn@example.com", self.day(-90)),
+            confirmed(full_name(others["referee"]), 20, others["referee"]["address"]),
+            confirmed(full_name(first_pass["referee"]), 25, first_pass["referee"]["address"]),
+            confirmed(full_name(others["newcomer"]), 20, others["newcomer"]["address"]),
+            confirmed("Dieter Dorn", 15, "dieter.dorn@example.com", self.day(-90)),
             # After the four the seasons book by a fixture's number (`booked`), so none of those bookings changes.
-            unanswered("Elif Engin", "Weide-Gymnasium", 20, "elif.engin@example.com"),
+            unanswered(20, "elif.engin@example.com"),
             *self.booked_schiedsrichter,
             # The journeys' own: each project's „Alle anderen abmelden“ person, the desktop's account journeys' in their order,
             # then the access journeys' (banned, moved by the administrator, erased, and the one whose change stands on the list).

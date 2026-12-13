@@ -107,14 +107,8 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of the referee create dialog", async () => {
     const { createSchiedsrichter } = await import("@/app/admin/(list)/schiedsrichter/createSchiedsrichter");
     const { SchiedsrichterFields } = await import("@/app/admin/(list)/schiedsrichter/SchiedsrichterFields");
-    const names = namesIn(<SchiedsrichterFields />);
-    const typed = {
-      name: "Erika Muster",
-      email: "erika@example.org",
-      phone: "069 90009123",
-      schule: "Goethe-Gymnasium",
-      default_payment: "25",
-    };
+    const names = namesIn(<SchiedsrichterFields teams={[]} />);
+    const typed = { email: "erika@example.org", team_id: TEAM, default_payment: "25" };
     everyBoxTyped(names, typed);
     takes(["POST", "/schiedsrichter", { confirmation: { email: "erika@example.org" } }]);
 
@@ -126,17 +120,7 @@ describe("each form's posted names meet its lane's keys", () => {
       value: undefined,
       note: expect.stringContaining("erika@example.org") as unknown,
     });
-    expect(requestsSent()).toStrictEqual([
-      [
-        "POST /schiedsrichter",
-        {
-          name: "Erika Muster",
-          kontakt: { email: "erika@example.org", phone: "069 90009123" },
-          schule: "Goethe-Gymnasium",
-          default_payment: 25,
-        },
-      ],
-    ]);
+    expect(requestsSent()).toStrictEqual([["POST /schiedsrichter", { email: "erika@example.org", team_id: TEAM, default_payment: 25 }]]);
   });
 
   it("loses no box of the venue create dialog", async () => {
@@ -200,10 +184,13 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /teams", { ...team, description: "", address }]]);
   });
 
-  it("loses no box of the referee's confirmation", async () => {
+  // The referee's names and number reach the record through these boxes alone, and the licence box is declared, never sent.
+  it("loses no box of a referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
     const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/einwilligungWordings");
+    const { SERVER_COPY } = await import("@/core/serverCopy");
+    const words = SERVER_COPY.schiedsrichterConfirmation;
     const names = namesIn(
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
@@ -211,9 +198,11 @@ describe("each form's posted names meet its lane's keys", () => {
         minimumAge={16}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
+        schiedsrichter={{ label: words.scheinHeld, line: words.scheinShow }}
       />,
     );
-    const typed = { birth_date: "1990-05-01", scope: "kader_public", media: "on" };
+    const person = { first_name: "Erika", last_name: "Muster", phone: "069 90009123" };
+    const typed = { ...person, birth_date: "1990-05-01", scope: "kader_public", media: "on", schein_held: "on" };
     everyBoxTyped(names, typed);
     await arriveAs(null);
     takes(["POST", "/schiedsrichter/confirmation", new Response(null, { status: 204 })]);
@@ -224,7 +213,14 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([
       [
         "POST /schiedsrichter/confirmation",
-        { token: "link-token", birth_date: "1990-05-01", scope: "kader_public", media: true, text_versions: SCHIEDSRICHTER_TEXT_VERSIONS },
+        {
+          token: "link-token",
+          ...person,
+          birth_date: "1990-05-01",
+          scope: "kader_public",
+          media: true,
+          text_versions: SCHIEDSRICHTER_TEXT_VERSIONS,
+        },
       ],
     ]);
   });
@@ -333,11 +329,13 @@ describe("each form's posted names meet its lane's keys", () => {
     // The Zusage's two boxes are all it posts, sent by the dialog's own press.
     it("loses no box of a Zusage's dialog", async () => {
       const { ZusageDialog } = await import("@/features/spielbestaetigungen/ZusageDialog");
+      const { enterZusage } = await import("@/features/spielbestaetigungen/enterZusage");
       takes(["POST", `/spielbestaetigungen/${ID}/enter`, { version: 2 }]);
 
       const dialog = await openedDialog(
         <ZusageDialog
           parties={[{ id: ID, name: { record: "Goethe" } }]}
+          run={enterZusage}
           rules={{}}
         />,
       );

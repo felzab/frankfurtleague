@@ -52,10 +52,11 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
 - **Contract, Art. 6(1)(b), is the basis refused**: a minor may not be able to conclude alone the
   agreement it would rest on.
 - **Every participant answers for themselves, and nobody consents on anybody else's behalf.** A
-  pupil registers themselves. A referee is entered by an administrator, and a contact person by
-  whoever submits their school's application or by an administrator on a team's season row. Each
-  confirms their own entry through their own link and enters their own birthdate there. There is no
-  guardian workflow: the consent record names nobody else as its source.
+  pupil registers themselves. A referee is entered by an administrator or by a contact person of
+  their club, and a contact person by whoever submits their school's application or by an
+  administrator on a team's season row. Each confirms their own entry through their own link and
+  enters their own birthdate there. There is no guardian workflow: the consent record names nobody
+  else as its source.
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
   only consents on its block are the optional WhatsApp scope and the media answer
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
@@ -121,11 +122,22 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name's publication and
     media on consent.
-  - People and data: referees from 16, with name, address, telephone number, school, fee, birthdate,
-    the consent record with its evidence and the link. The address is required, since the link is
-    how they learn of their entry (Art. 14(3)).
-  - Recipients: administrators; a fixture's two teams' confirmed contact seats, mailed half of the
-    fee; the public, as section 4 says; Meta, of the name and the media on Instagram (section 7).
+  - People and data: referees from 16. An administrator enters the address, the club the referee
+    belongs to and the fee. A contact person of a club may instead enter the address alone, the club
+    being their own, and the row keeps which club entered it, through any correction of the address.
+    An administrator later enters the licence's last day, as seen live in the DFBnet app, and when
+    they looked, beside their address until that day has passed. The referee's own confirmation
+    types their first and last name, telephone number and birthdate. Beside these, the consent
+    record with its evidence and the link. The address comes from the administrator or the club's
+    contact person, so it is taken from a third party (Art. 14). It is required, since the link,
+    which names the club that entered the referee, is how they learn of their entry (Art. 14(3)).
+  - Recipients: administrators; the contact seats of the referee's club, who see on the team's
+    overview a confirmed referee's name and the state of their entry and licence, and, for an
+    unconfirmed referee the club entered, that state and the address as stored, a correction
+    included, until they confirm; the contact seats of a club entering an address, which learn from
+    its refusal („Schon vergeben“) that a live referee holds it; a fixture's two teams' confirmed
+    contact seats, mailed half of the fee; the public, as section 4 says; Meta, of the name and the
+    media on Instagram (section 7).
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
@@ -161,7 +173,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     Art. 6(1)(f).
   - People and data: a grant's address and tier, in plain, a waiting addition's or handover's date
     among them; a ban's barred address, in plain, its free-text reason and the last season it
-    covers.
+    covers. An administrator's address also stands on each referee row whose licence they looked at,
+    until that licence has run out.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns, save an
     erasure's, which names none, and it names nobody who acted.
@@ -286,7 +299,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     nobody; their entries on the line-ups of fixtures still to come are removed;
   - a pupil's own photo, its open reports going with it;
   - their address on every open report of a picture, the report itself standing;
-  - their address wherever the action log names it, replaced by the marker naming nobody;
+  - their address wherever the action log names it, or as who looked at a referee's licence,
+    replaced by the marker naming nobody;
   - every reason typed in a fixture answer from a seat they hold, found by team, season and seat,
     with their seats' links, save an accepted application's (below);
   - every mail owed or sent to them but the deletion link that asked for the erasure and the notice
@@ -298,7 +312,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     no address;
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
-- **What outlives an erasure**, in the notice's four groups:
+- **What outlives an erasure**, in four groups, the notice naming all but the third:
   - Until its period:
     - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
       since its snapshot again, found by the ids its lines name
@@ -366,6 +380,7 @@ bound's conditions follow the table.
 | A registration link's entry                                    | No period                                                                                 | Nothing deletes it; the link itself ends by `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                             |
 | A referee unconfirmed                                          | 14 days from the latest link                                                              | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
 | A confirmed referee                                            | An administrator's deletion of the row or the referee's request                           | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
+| An administrator's address beside a licence they looked at     | Until the licence's last day has passed, or the administrator's erasure                   | `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`, `fl_backend/app/api/identity/crud.py :: take_the_address_off_licence_looks_in_session`                     |
 | A ban                                                          | Five full seasons after its own                                                           | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_SAISONS`                                                                                                                        |
 | A grant                                                        | Its removal or an erasure, a waiting addition's withdrawal too                            | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
 | An address change                                              | 30 days after its end                                                                     | `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS`, `:: ADDRESS_CHANGE_RETENTION_DAYS`                                                                              |
@@ -397,6 +412,8 @@ bound's conditions follow the table.
   with it, in the admission's own transaction.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
   referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
+- **An administrator's address beside a licence** goes with the referees' first hourly pass after
+  the licence's last day, and the day of the look stays.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
   ended change keeps its two addresses only until its sign-in account has moved to the new one, at
   the confirming press or by the next hourly pass. It then keeps no address.

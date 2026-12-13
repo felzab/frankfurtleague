@@ -13,6 +13,7 @@ from app.api.outbox.schemas import (
     FLOutboxReference,
     FLOutboxTeam,
     FLSpielEinteilungLiftedData,
+    FLSpielKostenbeitragData,
     FLSpielMailAnsetzung,
     FLSpielMailAppointment,
     FLSpielMailEntry,
@@ -34,6 +35,7 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY,
+    SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_NO_SHOW,
     FLPatchSpielDataPayload,
     FLSpiel,
@@ -558,6 +560,33 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
     return {"$set": {"answer": {"kind": "agreed", "at": today, "by": {"kind": "admin"}, "vorschlag": None, "reason": reason}}}
 
 
+def find_stand_in_refusal(
+    *, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None, saison_status: str
+) -> APIError | None:
+    """The league enters a Zusage only for a booked referee no row asks and no pass ever will, on a fixture that kept its slot."""
+
+    schiedsrichter_id = _schiedsrichter_id(spiel)
+    holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
+    # A pass asks once the season runs and the fixture holds what a request names, so either missing means later, not never.
+    asked_later = saison_status != "active" or not _names_a_request(spiel)
+    # An abandoned match and one declared lost were refereed before their event, where every other event records a non-event.
+    a_non_event = spiel.get("sonderereignis") not in SONDEREREIGNIS_KEEPING_ITS_SLOT
+
+    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or a_non_event:
+        return not_actionable_refusal()
+
+    return None
+
+
+def compose_stand_in_zusage(*, row_id: Any, saison_id: str, spiel: Mapping[str, Any], reason: str, today: str) -> dict[str, Any]:
+    """The booked referee's row about the Ansetzung as it stands, answered as the league enters a Zusage: never asked, so mailed nothing."""
+
+    party = {"kind": "schiedsrichter", "schiedsrichter_id": _schiedsrichter_id(spiel)}
+    row = compose_spielbestaetigung(row_id=row_id, saison_id=saison_id, spiel=spiel, party=party, today=today, asked=False)
+
+    return {**row, **compose_enter_update(reason=reason, today=today)["$set"]}
+
+
 def build_discardable_filter() -> dict[str, Any]:
     """An open team decline carrying a proposal: the one row a discard closes."""
 
@@ -655,18 +684,50 @@ class Kostenbeitrag(NamedTuple):
     due_on: str
 
 
+def _halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
+    """One team's half of the rent and of the fee, the fee's null while no referee is booked."""
+
+    schiedsrichter = spiel.get("schiedsrichter")
+
+    return spiel["spielort"]["mietpreis"] / 2, None if schiedsrichter is None else schiedsrichter["payment"] / 2
+
+
 def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
     """Off a fixture holding its day and its ground, as every one a team is asked about does."""
 
-    schiedsrichter = spiel.get("schiedsrichter")
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
     if due_on <= asked_on:
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
+    mietpreis, payment = _halves_of(spiel)
 
-    return Kostenbeitrag(
-        mietpreis=spiel["spielort"]["mietpreis"] / 2,
-        payment=None if schiedsrichter is None else schiedsrichter["payment"] / 2,
-        due_on=due_on,
+    return Kostenbeitrag(mietpreis=mietpreis, payment=payment, due_on=due_on)
+
+
+def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
+    """A club's share, its half of the rent and of the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
+
+    # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
+    if spiel.get("ansetzung_confirmed") is not True or spiel.get("spielort") is None:
+        return None
+
+    mietpreis, payment = _halves_of(spiel)
+    return None if payment is None else mietpreis + payment
+
+
+def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], today: str) -> FLSpielKostenbeitragData:
+    """The settled share a club is told, of a fixture read through the name join, due as a request asked today would state it."""
+
+    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
+    if ansetzung is None or kostenbeitrag.payment is None:
+        raise ValueError("a settled share is of a fixture both clubs agreed to, which holds its slot, and of a booked referee's fee")
+
+    return FLSpielKostenbeitragData(
+        kind="spiel_kostenbeitrag",
+        ansetzung=ansetzung,
+        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
+        kostenbeitrag_payment=kostenbeitrag.payment,
+        kostenbeitrag_due_on=kostenbeitrag.due_on,
     )
 
 
@@ -765,17 +826,12 @@ def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], no
     """Whether the mint asks about this fixture today: after today, fully set, undecided, in the window unless `asked_before`."""
 
     today = clock.german_day(now)
-    date = spiel.get("date")
     # The floor is a date, as `has_taken_place` reads an unplayed fixture of the past as open, and the day after today, since a
     # request asks ahead of the day, its deadline lying before it.
     asked = (
-        date is not None
-        and today < date
-        and (asked_before or date <= last_request_day(today=today))
-        and spiel.get("time") is not None
-        and spiel.get("spielort") is not None
-        and team_id_of(spiel, "team1") is not None
-        and team_id_of(spiel, "team2") is not None
+        _names_a_request(spiel)
+        and today < spiel["date"]
+        and (asked_before or spiel["date"] <= last_request_day(today=today))
         and spiel.get("ergebnis") is None
         and spiel.get("sonderereignis") is None
     )
@@ -979,6 +1035,12 @@ def _a_whole_slot(spiel: Mapping[str, Any]) -> bool:
     """Whether a fixture holds its day, its hour and both sides: a slot a notice can name."""
 
     return spiel.get("date") is not None and spiel.get("time") is not None and all(team_id_of(spiel, side) is not None for side in SIDES)
+
+
+def _names_a_request(spiel: Mapping[str, Any]) -> bool:
+    """Whether a fixture holds all a request states: a whole slot and its ground."""
+
+    return _a_whole_slot(spiel) and spiel.get("spielort") is not None
 
 
 def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:

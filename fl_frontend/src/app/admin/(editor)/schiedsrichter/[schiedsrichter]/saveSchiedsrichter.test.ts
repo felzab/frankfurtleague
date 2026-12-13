@@ -15,7 +15,10 @@ const STORED = {
   schiedsrichter: {
     id: SCHIEDSRICHTER_ID,
     name: "Erika Muster",
-    schule: "Goethe-Gymnasium",
+    first_name: "Erika",
+    last_name: "Muster",
+    team_id: "64b000000000000000000031",
+    schein_expires_on: "2027-03-31",
     kontakt: { email: "erika@example.net", phone: "069 90009123" },
     default_payment: 25,
     version: 9,
@@ -43,7 +46,7 @@ describe("a referee's save", () => {
     const answer = await saveSchiedsrichter({
       id: SCHIEDSRICHTER_ID,
       version: EDITOR_VERSION,
-      changes: { name: "Erika Neu" },
+      changes: { last_name: "Neu", team_id: "64b000000000000000000032", schein_expires_on: "2027-06-30" },
       holder: ADMIN_EMAIL,
     });
 
@@ -53,8 +56,10 @@ describe("a referee's save", () => {
         method: "PATCH",
         path: ENDPOINT,
         body: {
-          name: "Erika Neu",
-          schule: "Goethe-Gymnasium",
+          first_name: "Erika",
+          last_name: "Neu",
+          team_id: "64b000000000000000000032",
+          schein_expires_on: "2027-06-30",
           kontakt: { email: "erika@example.net", phone: "069 90009123" },
           default_payment: 25,
           version: EDITOR_VERSION,
@@ -62,5 +67,18 @@ describe("a referee's save", () => {
       },
     ]);
     expect(answer).toStrictEqual({ ok: true, value: WRITTEN.version });
+  });
+
+  // The harm: the emptied fee is saved back as the stored one under „Gespeichert“, and every later booking of the
+  // referee fills it in.
+  it("clears the fee its box was emptied of", async () => {
+    await saveSchiedsrichter({
+      id: SCHIEDSRICHTER_ID,
+      version: EDITOR_VERSION,
+      changes: { default_payment: "" },
+      holder: ADMIN_EMAIL,
+    });
+
+    expect(backend.sent.find(({ method }) => method === "PATCH")?.body).toMatchObject({ default_payment: null });
   });
 });

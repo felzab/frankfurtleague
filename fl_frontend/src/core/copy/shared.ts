@@ -14,6 +14,8 @@ import {
   lineOf,
   LOCK,
   NIEDERLAGE,
+  NOMINEE_FROM,
+  NONE,
   OWNER_TIER,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
@@ -27,6 +29,7 @@ import {
   SPIELER,
   spieltagName,
   textOf,
+  VALID_UNTIL,
   VERB,
 } from "../copy";
 import {
@@ -95,7 +98,6 @@ export const COPY = catalogue({
       // A reserved domain, so no reader takes the example for the address the league expects.
       exampleAddress: "name@example.com",
       // A name's examples, by the box, each within the backend's name pattern: letters, hyphens, apostrophes and spaces.
-      exampleName: "Anna Weber",
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
       exampleDigits: "123",
@@ -135,6 +137,8 @@ export const COPY = catalogue({
       active: "Aktiv",
       confirmed: "Bestätigt",
       unconfirmed: "Unbestätigt",
+      /** A confirmed referee whose licence nobody has seen, or whose last day has passed. */
+      withoutSchein: "Nicht geprüft",
       objected: "Widersprochen",
       erased: DELETED,
       expired: EXPIRED,
@@ -222,6 +226,8 @@ export const COPY = catalogue({
     toast: {
       copied: "Kopiert",
       linkSent: "Link gesendet",
+      /** An act's note where it mailed a person their link. */
+      sentTo: (address: string) => `An ${address} gesendet`,
       othersSignedOut: "Alle anderen abgemeldet",
       /** A done act, by its verb, where its answer brings no note of its own. */
       done: {
@@ -297,6 +303,9 @@ export const COPY = catalogue({
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
     until: (day: CalendarDay) => `bis ${formatDate(day)}`,
+    validUntil: (day: CalendarDay) => `${VALID_UNTIL} ${formatDate(day)}`,
+    /** The day from which a pupil's registration in a club is a Nachnominierung. */
+    nomineeFrom: (day: CalendarDay) => `${NOMINEE_FROM} ${formatDate(day)}`,
     start: "Beginn",
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
@@ -529,7 +538,7 @@ export const COPY = catalogue({
 
     sonderereignis: {
       label: "Sonderereignis",
-      none: "Keines",
+      none: NONE,
       ausgefallen: "Ausgefallen",
       nichtantreten: (team: Words) => `${textOf(team)} nicht angetreten`,
       /** A no-show's chip in a match row, whose struck side names the club. */

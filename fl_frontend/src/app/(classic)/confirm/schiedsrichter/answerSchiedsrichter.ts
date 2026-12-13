@@ -26,10 +26,15 @@ const Answer = z.preprocess(
     z.object({
       act: z.literal("primary"),
       token: shape.token,
+      first_name: shape.first_name,
+      last_name: shape.last_name,
+      phone: shape.phone,
       birth_date: shape.birth_date,
       scope: shape.scope,
       media: ticked,
       text_versions: shape.text_versions,
+      // A declaration nothing stores, so the press needs it ticked and the write is sent nothing of it.
+      schein_held: z.literal("on"),
     }),
     z.object({ act: z.literal("secondary"), token: shape.token }),
   ]),
@@ -48,16 +53,25 @@ export const answerSchiedsrichter = action({
   name: "answerSchiedsrichter",
   input: Answer,
   exempt: "mailedLink",
-  // The write judges the age on its own day, which may no longer be the day the page was drawn.
-  boxes: ["birth_date"],
+  // Each is judged again by the write, the names and number by their patterns and the age on the write's own day.
+  boxes: ["first_name", "last_name", "phone", "birth_date"],
   run: async (answer): Promise<{ ok: true; value: EndState }> => {
     let end: DoneEnd = answer.act === "secondary" ? "objected" : "confirmed";
     try {
       if (answer.act === "secondary") {
         await schiedsrichterPostDecline({ token: answer.token });
       } else {
-        const { token, birth_date: birthDate, scope, media, text_versions } = answer;
-        await schiedsrichterPostConfirmation({ token, birth_date: birthDate, scope, media, text_versions });
+        const { token, first_name: firstName, last_name: lastName, phone, birth_date: birthDate, scope, media, text_versions } = answer;
+        await schiedsrichterPostConfirmation({
+          token,
+          first_name: firstName,
+          last_name: lastName,
+          phone,
+          birth_date: birthDate,
+          scope,
+          media,
+          text_versions,
+        });
       }
     } catch (error) {
       if (refusedAs(error, SPENT)) return { ok: true, value: LINK_INVALID };

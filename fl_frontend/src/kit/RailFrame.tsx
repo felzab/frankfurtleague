@@ -2,6 +2,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { LEGAL_PAGES, ROUTES } from "@/core/routes";
 
+import { AddressWords, addressWords, isAddress } from "./AddressWords";
 import { Brand } from "./Brand";
 import { Chip } from "./Chip";
 import { AccountRow, BackControl, BandStart, BarPlaces, LeaveQuestion, MenuScope, RailEntries, ReadBack, SaisonScope } from "./FrameNav";
@@ -20,6 +21,7 @@ import { NavigationBar, NavigationLink, PageContent } from "./WholePage";
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
+import type { AddressText } from "./AddressWords";
 import type { ChipProps } from "./Chip";
 import type { AccountRead, FrameSaisons, RailGroup } from "./FrameNav";
 
@@ -180,8 +182,11 @@ function RailColumn({ back, children }: { back?: Back; children: ReactNode }) {
 // The routes named by a fixed title; a record page is named by its record, a match by its two teams.
 type TitledRoute = { [K in keyof typeof ROUTES]: (typeof ROUTES)[K]["title"] extends Copy ? K : never }[keyof typeof ROUTES];
 
-/** A page's name: its route's catalogue title, a match's two teams in the fixture's order, or a record's own name. */
-export type PageTitle = { route: TitledRoute } | { route: "spiel"; team1: Words; team2: Words } | Words;
+/**
+ * A page's name: its route's catalogue title, a match's two teams in the fixture's order, or a record's own name, an
+ * address among them.
+ */
+export type PageTitle = { route: TitledRoute } | { route: "spiel"; team1: Words; team2: Words } | Words | AddressText;
 
 function titleOf(title: PageTitle): string {
   if (typeof title === "string" || "record" in title) return textOf(title);
@@ -195,7 +200,7 @@ const strip = tv({
     // on all its lines; the transparent hairline keeps the title centred as the strip's other parts are.
     head: "flex min-w-0 shrink-0 items-start gap-4 px-4 pt-4 [view-transition-name:title] max-lg:flex-wrap max-lg:gap-y-0 lg:sticky lg:top-0 lg:z-10 lg:h-(--rail-strip) lg:items-center lg:border-b lg:border-transparent lg:ps-8 lg:pe-8 lg:pt-0",
     // On a phone it grows from nothing to its own width, so the head's wrap never moves the chips off the title's line.
-    heading: "min-w-0 font-heading tracking-display break-words uppercase max-lg:max-w-max max-lg:flex-1 lg:truncate",
+    heading: "min-w-0 font-heading tracking-display max-lg:max-w-max max-lg:flex-1",
     // The title, its first line lowered to the centre of the head's line where a control sets that line.
     first: "",
     chips: "flex h-lh shrink-0 items-center gap-2",
@@ -204,6 +209,12 @@ const strip = tv({
     link: "ms-auto flex shrink-0 max-lg:order-last max-lg:-ms-3 max-lg:basis-full",
   },
   variants: {
+    // An address keeps its case and wraps by its parts on a phone; from `lg` it is cut on one line as every title, its
+    // parts inline and its `<wbr>` hidden, since a browser still breaks at one under `nowrap`.
+    address: {
+      false: { heading: "break-words uppercase lg:truncate" },
+      true: { heading: addressWords({ class: "lg:truncate lg:*:inline lg:[&_wbr]:hidden" }) },
+    },
     // The chips' box takes the title's size too, so its `1lh` is the title's line.
     scope: {
       saison: {
@@ -270,6 +281,7 @@ export function RailPage({
   } = strip({
     scope,
     controls: action !== undefined ? true : link !== undefined ? "link" : false,
+    address: isAddress(title),
   });
   return (
     <>
@@ -277,7 +289,7 @@ export function RailPage({
           top. */}
       <header className={head()}>
         <RailToggle />
-        <h1 className={heading({ class: first() })}>{titleOf(title)}</h1>
+        <h1 className={heading({ class: first() })}>{isAddress(title) ? <AddressWords address={textOf(title)} /> : titleOf(title)}</h1>
         {chip !== undefined && (
           <span className={chips()}>
             <Chip {...chip} />

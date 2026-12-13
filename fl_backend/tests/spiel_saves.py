@@ -159,6 +159,10 @@ SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f6072200c3")
 
 RETIRED_ON = "2026-02-01"
 
+# A licence the league saw, its last day past every day a seed dates or a case judges on, so a booking is refused for it
+# only where a case sets another.
+SCHEIN_VALID_UNTIL = "2199-12-31"
+
 SPIELORT_RECORDS = {SPIELORT: ("Sportplatz Ost", None), SPIELORT_RETIRED: ("Bezirkssportanlage West", RETIRED_ON)}
 SCHIEDSRICHTER_RECORDS = {
     SCHIEDSRICHTER: ("A. Referee", None),
@@ -180,7 +184,8 @@ def schiedsrichter_documents() -> list[dict[str, Any]]:
     return [
         documents.schiedsrichter_document(
             schiedsrichter_id,
-            # Every referee record holds an address: an administrator enters each, and it is how the person learns of it.
+            # Every referee record holds an address: an administrator or a club's contact person enters each, and it is how the
+            # person learns of it.
             email=f"schiedsrichter.{schiedsrichter_id}@example.com",
             name=name,
             default_payment=DEFAULT_PAYMENT,
@@ -191,6 +196,7 @@ def schiedsrichter_documents() -> list[dict[str, Any]]:
                 else documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2026-01-20")
             ),
             inactive_since=inactive_since,
+            schein_expires_on=SCHEIN_VALID_UNTIL,
         )
         for schiedsrichter_id, (name, inactive_since) in SCHIEDSRICHTER_RECORDS.items()
     ]

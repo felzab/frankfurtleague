@@ -66,16 +66,22 @@ const SONDEREREIGNISSE = [
   { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
 ];
 
+type EditorProps = Parameters<typeof SpielEditor>[0];
+
 function Editor({
   values = STORED,
   adoption = ADOPTION,
   setAside = null,
+  schiedsrichter = [],
+  bookedRefusal,
   closed,
 }: {
   values?: SpielValues;
   adoption?: Adoption | null;
   setAside?: Copy | null;
-  closed?: Parameters<typeof SpielEditor>[0]["closed"];
+  schiedsrichter?: EditorProps["schiedsrichter"];
+  bookedRefusal?: Copy;
+  closed?: EditorProps["closed"];
 }) {
   return (
     <SpielEditor
@@ -93,7 +99,8 @@ function Editor({
       quellen={{ team1: null, team2: null }}
       teams={null}
       spielorte={[]}
-      schiedsrichter={[]}
+      schiedsrichter={schiedsrichter}
+      {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
       sonderereignisse={SONDEREREIGNISSE}
       rules={{}}
       spielbericht={{
@@ -223,6 +230,79 @@ describe("the editor's empty lists", () => {
     renderUnderNext(<Editor />, AT_ADDRESS);
     expect(screen.getByText(COPY.shared.empty.none(COPY.shared.tore))).toBeTruthy();
     expect(screen.getByText(COPY.shared.empty.none(ADMIN_COPY.confirmations))).toBeTruthy();
+  });
+});
+
+// The harm: the line firing at the wrong figure, so a club is charged past the contract's cap unseen.
+describe("the Kostenbeitrag's cap", () => {
+  it.each([
+    { mietpreis: "120", payment: "120", share: 120, warned: false },
+    { mietpreis: "121", payment: "120", share: 120.5, warned: true },
+  ])("warns once a team's share of $share € passes it: $warned", ({ mietpreis, payment, share, warned }) => {
+    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, schiedsrichter: "64b000000000000000000006", payment };
+    renderUnderNext(<Editor values={values} />, AT_ADDRESS);
+
+    // The amounts keep their no-break spaces, which the default normaliser would collapse.
+    const line = screen.queryByText(WORDS.kostenbeitragOverCap(share, 120), {
+      normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+    });
+    expect(line !== null).toBe(warned);
+  });
+});
+
+// The harm: a booking no save judges any more, such as one whose referee's club the bracket fielded since, standing
+// unseen until match day.
+describe("the booked referee's note", () => {
+  it("stands under the box while it holds the stored booking, and goes once another referee is picked", async () => {
+    const stored = "64b000000000000000000006";
+    const schiedsrichter = [
+      { option: { id: stored, label: { record: "Kiefer" } }, price: 25 },
+      { option: { id: "64b000000000000000000007", label: { record: "Linde" } }, price: 25 },
+    ];
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, schiedsrichter: stored, payment: "25" }}
+        schiedsrichter={schiedsrichter}
+        bookedRefusal={COPY.shared.state.withoutSchein}
+      />,
+      AT_ADDRESS,
+    );
+    expect(screen.queryByText(COPY.shared.state.withoutSchein)).not.toBeNull();
+
+    const box = screen.getByRole("combobox", { name: new RegExp(COPY.shared.schiedsrichter) });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Linde");
+    await userEvent.click(screen.getByRole("option", { name: /Linde/ }));
+
+    expect(screen.queryByText(COPY.shared.state.withoutSchein)).toBeNull();
+  });
+});
+
+// The harm: a referee with no fee of their own booked at the fee of the one picked before them, which the save accepts
+// and mails half of to each club.
+describe("the referee's fee box", () => {
+  it("empties once a referee with no fee is picked, so the save asks for one", async () => {
+    const stored = "64b000000000000000000006";
+    const schiedsrichter = [
+      { option: { id: stored, label: { record: "Kiefer" } }, price: 25 },
+      { option: { id: "64b000000000000000000007", label: { record: "Linde" } }, price: null },
+    ];
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, schiedsrichter: stored, payment: "25" }}
+        schiedsrichter={schiedsrichter}
+      />,
+      AT_ADDRESS,
+    );
+    const fee = () => document.querySelector<HTMLInputElement>('input[name="payment"]')?.value;
+    expect(fee()).toBe("25");
+
+    const box = screen.getByRole("combobox", { name: new RegExp(COPY.shared.schiedsrichter) });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Linde");
+    await userEvent.click(screen.getByRole("option", { name: /Linde/ }));
+
+    expect(fee()).toBe("");
   });
 });
 

@@ -9,8 +9,8 @@ import { signedInRequest } from "@/test-support/session";
 import { captureLog } from "@/test-support/stdoutCapture";
 
 import { COPY } from "./copy/shared";
-import { dayOf } from "./format";
-import { SchiedsrichterPostSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
+import { dayOf, formatDateLong } from "./format";
+import { SchiedsrichterPatchSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
 import { SERVER_COPY } from "./serverCopy";
 
 import type { Fault, LaneAnswer } from "./action";
@@ -473,6 +473,17 @@ describe("a refusal naming several faults", () => {
     });
   });
 
+  // The bound's key is an open mapping no type holds, so a sentence reading a key the backend no longer sends is silent.
+  it("says a fault's sentence from the bound the backend sends", async () => {
+    const expires = at("booking_schein_expires", ["schiedsrichter"], { latest: "2026-12-20" });
+
+    expect(await save([], "booking_schein_expires", [expires])(SENT)).toStrictEqual({
+      ok: false,
+      errorCode: "booking_schein_expires",
+      reason: expect.stringContaining(formatDateLong(dayOf("2026-12-20"))) as unknown,
+    });
+  });
+
   it("answers the stale-page line beside the boxes it places, for a fault it can neither place nor say", async () => {
     const faults = [at("duplicate_key", ["name"]), at("spiel_double_booked", ["spielort"])];
 
@@ -699,7 +710,7 @@ describe("a dry run a lane declares", () => {
 describe("a malformed value the browser's check let through", () => {
   const { field } = COPY.shared;
   const Kontakt = z.object({
-    phone: SchiedsrichterPostSchiedsrichterBody.shape.kontakt.shape.phone,
+    phone: SchiedsrichterPatchSchiedsrichterBody.shape.kontakt.shape.phone,
     payment: numberBox(z.int().min(0)),
     nummer: SpielerPatchSpielerSaisonBody.shape.nummer,
     // An address refused by a refine, which carries no format of its own, as the sign-in's address schema is.
@@ -727,6 +738,27 @@ describe("a malformed value the browser's check let through", () => {
       email: { example: field.exampleAddress },
     });
     expect(sent(), "a form its own check refused was sent").toStrictEqual([]);
+  });
+});
+
+// A set narrower than the backend's judges a bound on text the backend stores shorter, and a wider one changes text
+// the backend keeps, and nothing shows either.
+describe("a posted text's ends", () => {
+  const save = action({
+    lane: "admin",
+    name: "saveName",
+    input: z.object({ name: z.string() }),
+    run: async (input) => {
+      ran.push(input.name);
+      return { ok: true, value: undefined };
+    },
+  });
+
+  it("strips the backend's set from both ends, U+001C to U+001F included, and keeps what lies between and U+FEFF", async () => {
+    await save({ name: "\x1c\x1d\u00a0 Nord\u3000 Süd\t\u2028\x1e\x1f" });
+    await save({ name: "\uFEFFNord\u200B" });
+
+    expect(ran).toStrictEqual(["Nord\u3000 Süd", "\uFEFFNord\u200B"]);
   });
 });
 

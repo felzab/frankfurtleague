@@ -526,7 +526,7 @@ class FLTeamGruppeOffer(BaseReadModel):
 
 
 class FLTeamEntryTeam(BaseReadModel):
-    """A club the entry's picker offers: one still in the league that holds no row of the season."""
+    """A club a picker offers: the entry's, one still in the league holding no row of the season; a referee's, every live one and their own."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     name: str

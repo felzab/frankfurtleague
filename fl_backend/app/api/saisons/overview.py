@@ -11,6 +11,7 @@ from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
 )
+from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
@@ -302,7 +303,8 @@ def build_party_name_stages(*, saison_id: str) -> list[Mapping[str, Any]]:
                 "from": Collection.SCHIEDSRICHTER,
                 "localField": "party.schiedsrichter_id",
                 "foreignField": "_id",
-                "pipeline": [{"$project": {"_id": 0, "name": 1}}],
+                # As the administration names a referee everywhere, an entry without its names by its address.
+                "pipeline": [{"$project": {"_id": 0, "name": LISTED_NAME}}],
                 "as": "referee",
             }
         },
@@ -317,7 +319,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
     # One document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows, reports and line-ups.
     return [
         {"$match": {"_id": saison_id}},
-        {"$project": {"rules": 1}},
+        {"$project": {"rules": 1, "status": 1}},
         {"$lookup": {"from": Collection.SPIELE, "pipeline": build_spiele_pipeline(db_filter={"saison_id": saison_id}), "as": SPIELE_AS}},
         # The rows in the administrator's queue: a standing proposal, a deadline passed, or due today. Each one still has
         # to speak for its fixture as it stands, which `reason_to_close` judges below.
@@ -540,6 +542,10 @@ def overview_of(
                 seats_confirmed=len(KONTAKT_SEATS) - len(pending_seats(kontakte=bewerbung.get("kontakte"))),
             )
         )
+
+    # A finished season's fixtures take no act any more, so a row about one would stand there for good.
+    if read["status"] == "past":
+        rows = [row for row in rows if row.kind == "bewerbung"]
 
     return FLSaisonOverviewResponse(
         cards=[FLOverviewCard(card=card, rows=_once(row for row in rows if CARD_OF[row.kind] == card)) for card in CARDS],

@@ -9,16 +9,17 @@ from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationViewConfirmed,
     FLSchiedsrichterConfirmationViewValid,
     FLSchiedsrichterSpiel,
+    schein_state_of,
 )
 from app.api.spielberichte.services import takes_a_bericht
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, OWN_ROW_FIELDS
 from app.api.spielbestaetigungen.services import AnsetzungState, austritt_ends_the_booking, schiedsrichter_state_of
 from app.api.spiele.schemas import SONDEREREIGNIS_KEEPING_ITS_SLOT, is_played, unplayed_filter
-from app.api.spiele.services import build_spiele_pipeline
+from app.api.spiele.services import SCHIEDSRICHTER_NAME, build_spiele_pipeline
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, Subject
+from app.core.exceptions import APIError, FieldFault, FieldPath, Subject
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
@@ -40,14 +41,44 @@ def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any
     return {**build_assignment_filter(schiedsrichter_id), **unplayed_filter()}
 
 
-def find_schiedsrichter_name_refusal(*, taken: bool) -> FieldFault | None:
-    """`duplicate_key` on the name: another referee, a retired one included, holds it."""
+def build_held_address_filter(email: str, *, excluding_id: Any = None) -> Mapping[str, Any]:
+    """Every live referee row at this address but the one named, which a write giving a live row the address is refused for."""
 
-    # The unique index still answers a race between two writes, as `duplicate_key` with no field.
-    if not taken:
+    # The fold every row stores, so one string is one mailbox; a retired row holds no place, as `uniq_schiedsrichter_live_email`
+    # holds none for it, and its person returns by its reactivation.
+    return {ADDRESS_PATH: email, "inactive_since": None, **({} if excluding_id is None else {"_id": {"$ne": excluding_id}})}
+
+
+def find_held_address_refusal(*, held: bool, path: FieldPath) -> FieldFault | None:
+    """`kontakt_email_taken` on the address's box: a live referee row holds it already, ahead of the index, which answers only a race."""
+
+    if not held:
         return None
 
-    return FieldFault(path=("name",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=path, code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT)
+
+
+def find_name_refusals(*, stored: Mapping[str, Any], first_name: str | None, last_name: str | None) -> tuple[FieldFault, ...]:
+    """`payload_refused` on each name the save holds against the referee's own: one before they confirmed, none after."""
+
+    confirmed = is_confirmed(einwilligung=stored.get(EINWILLIGUNG_FIELD))
+
+    return tuple(
+        FieldFault(path=(path,), code=Code.PAYLOAD_REFUSED, status=HTTPStatus.UNPROCESSABLE_CONTENT)
+        for path, value in (("first_name", first_name), ("last_name", last_name))
+        if confirmed == (value is None)
+    )
+
+
+def compose_look_update(*, stored: Mapping[str, Any], schein_expires_on: str | None, by: str, now: datetime) -> dict[str, Any]:
+    """Who looked at the licence and when, on a save moving its day; nothing on a save leaving it, and both cleared with it."""
+
+    if schein_expires_on == stored.get("schein_expires_on"):
+        return {}
+
+    # A cleared day stands on no look, so it names nobody who saw one.
+    looked = schein_expires_on is not None
+    return {"schein_seen_by": by if looked else None, "schein_seen_at": now if looked else None}
 
 
 def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
@@ -81,16 +112,33 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
+def build_lapsed_look_filter(*, today: str) -> Mapping[str, Any]:
+    """Every row still naming who looked at a licence whose last day is behind `today`: the look vouches for nothing now."""
+
+    # A null day is no licence, and `$lt` on a string matches no null.
+    return {"schein_expires_on": {"$lt": today}, "schein_seen_by": {"$ne": None}}
+
+
 def compose_confirmation(*, today: str) -> dict[str, Any]:
     """The bookkeeping every owed link writes: no hash until the hand-out mints one, owed today."""
 
     return {"token_hashes": [], "sent_at": today, "deadline": confirmation_deadline_from(today=today)}
 
 
-def compose_entry(*, today: str) -> dict[str, Any]:
-    """What a create stores beside the payload: the consent and the birthdate as the nulls its record model requires, and the first link."""
+def compose_entry(*, email: str, today: str) -> dict[str, Any]:
+    """What every entry stores beside who made it, its club and fee: the address, the nulls an answer and a look fill, and the first link."""
 
-    return {EINWILLIGUNG_FIELD: None, "birth_date": None, **compose_mint_update(today=today)}
+    return {
+        "kontakt": {"phone": None, "email": email},
+        "first_name": None,
+        "last_name": None,
+        "schein_expires_on": None,
+        "schein_seen_by": None,
+        "schein_seen_at": None,
+        EINWILLIGUNG_FIELD: None,
+        "birth_date": None,
+        **compose_mint_update(today=today),
+    }
 
 
 def compose_mint_update(*, today: str) -> dict[str, Any]:
@@ -110,16 +158,33 @@ def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, An
 
 
 def compose_confirmation_update(
-    *, birth_date: str, scope: str, media: bool, text_versions: TextVersions, today: str, at: str
+    *,
+    first_name: str,
+    last_name: str,
+    phone: str,
+    birth_date: str,
+    scope: str,
+    media: bool,
+    text_versions: TextVersions,
+    today: str,
+    at: str,
 ) -> Mapping[str, Any]:
-    """The one `$set` a confirmation is, so no row holds a birthdate nobody consented to the league keeping."""
+    """The one `$set` a confirmation is, so no row holds a name or a birthdate nobody consented to the league keeping."""
 
     # Born whole rather than moved: the stamp refusal admits only a row whose stored block no answer
     # of this referee's stands on, and a dotted `$set` under a null block aborts the transaction.
     record = compose_initial(block=compose_einwilligung(scope=scope, media=media, today=today), at=at, text_versions=text_versions)
 
     # The answer stops the clock: a confirmed entry stays until its person or the league ends it.
-    return {"$set": {"birth_date": birth_date, EINWILLIGUNG_FIELD: record}}
+    return {
+        "$set": {
+            "first_name": first_name,
+            "last_name": last_name,
+            "kontakt.phone": phone,
+            "birth_date": birth_date,
+            EINWILLIGUNG_FIELD: record,
+        }
+    }
 
 
 def build_token_filter(*, token_hash: str) -> Mapping[str, Any]:
@@ -137,28 +202,43 @@ def state_of(*, einwilligung: Any, confirmation: Mapping[str, Any], today: str) 
     return "expired" if deadline_passed(deadline=confirmation["deadline"], today=today) else "valid"
 
 
-# What the administration's list reads of each referee: its row's fields, and what `state_of` judges.
+# A referee as a list names them: the two names joined, else the address, which is all an entry holds before its
+# confirmation, so a nameless entry stands in its list by its own letters.
+LISTED_NAME: Final[Mapping[str, Any]] = {"$ifNull": [SCHIEDSRICHTER_NAME, f"${ADDRESS_PATH}"]}
+
+# Set on every listing read before its sort, which the German collation orders as it orders a name.
+LISTED_NAME_STAGE: Final[Mapping[str, Any]] = {"$set": {"name": LISTED_NAME}}
+
+# Ties broken by the row, since names may repeat and a page should not reorder between two reads.
+LISTED_NAME_ORDER: Final[Mapping[str, Any]] = {"$sort": {"name": 1, "_id": 1}}
+
+# What the administration's list reads of each referee: its row's fields, and what `state_of` and `schein_state_of` judge.
 ADMIN_ROW_FIELDS: Mapping[str, int] = {
     "name": 1,
     "kontakt": 1,
     "inactive_since": 1,
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
     f"{CONFIRMATION_FIELD}.deadline": 1,
+    "schein_expires_on": 1,
 }
 
 
-def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
-    """A referee's stored row with where the entry stands."""
+def compose_listed(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
+    """A referee's row, `LISTED_NAME_STAGE` set on it, with where the entry and the licence stand."""
 
     state = state_of(einwilligung=schiedsrichter_raw.get(EINWILLIGUNG_FIELD), confirmation=schiedsrichter_raw[CONFIRMATION_FIELD], today=today)
 
-    return {**schiedsrichter_raw, "state": state}
+    return {
+        **schiedsrichter_raw,
+        "state": state,
+        "schein_state": schein_state_of(expires_on=schiedsrichter_raw.get("schein_expires_on"), today=today),
+    }
 
 
 def confirmation_view(
-    *, einwilligung: Any, confirmation: Mapping[str, Any], today: str
+    *, einwilligung: Any, confirmation: Mapping[str, Any], team: str | None, today: str
 ) -> FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired:
-    """What a reopened link shows, `state_of`'s state with the fields its page reads in that state."""
+    """What a reopened link shows, `state_of`'s state with the fields its page reads in that state, `team` the entering club's name."""
 
     state = state_of(einwilligung=einwilligung, confirmation=confirmation, today=today)
 
@@ -171,7 +251,11 @@ def confirmation_view(
     # Served rather than retyped on the page: the floor the write is judged by is the one the paragraph a person reads
     # before consenting has to state.
     return FLSchiedsrichterConfirmationViewValid(
-        state=state, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS, maximum_age=BIRTH_DATE_MAX_AGE_YEARS, deadline=confirmation["deadline"]
+        state=state,
+        minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS,
+        maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
+        deadline=confirmation["deadline"],
+        team=team,
     )
 
 
@@ -273,6 +357,29 @@ INVITE_FIELDS: Mapping[str, int] = {
     "kontakt.email": 1,
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
 }
+
+
+def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:
+    """The live referees tied to this club whom its card lists: each confirmed one, and each it entered itself before then."""
+
+    # A row the league tied to the club before its referee answered holds only an address the club was never given, so
+    # it waits for the answer.
+    return {
+        "team_id": team_id,
+        "inactive_since": None,
+        "$or": [{f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$ne": None}}, {"entered_by_team_id": team_id}],
+    }
+
+
+def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
+    """Run on `schiedsrichter`: the club's card's referees in their listed name's order, each with what its row shows."""
+
+    return [
+        {"$match": build_club_schiedsrichter_filter(team_id)},
+        LISTED_NAME_STAGE,
+        {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
+        LISTED_NAME_ORDER,
+    ]
 
 
 def build_self_schiedsrichter_filter(*identifiers: str, schiedsrichter_id: Any = None) -> Mapping[str, Any]:

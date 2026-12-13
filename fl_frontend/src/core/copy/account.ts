@@ -1,4 +1,4 @@
-import { ACCOUNT_ERASED, boundBy, catalogue, PRIVACY_NOTICE, seatsText, textOf } from "../copy";
+import { ACCOUNT_ERASED, boundBy, catalogue, NONE, PRIVACY_NOTICE, SCHIEDSRICHTERSCHEIN, seatsText, textOf } from "../copy";
 import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 
 import type { Copy, RecordText, Words } from "../copy";
@@ -74,6 +74,10 @@ export const ACCOUNT_COPY = catalogue({
       /** A seat in an application, which stands for no team yet. */
       bewerbung: "Deine Angaben in der Bewerbung",
     },
+    /** A referee's licence fact, its value the last valid day. */
+    schein: SCHIEDSRICHTERSCHEIN,
+    /** A referee's club fact where no club is theirs. */
+    noTeam: NONE,
     teamSaison,
     /** A seat entry's fact where its seats store the person typed two ways, by the seats holding this one: „Telefon als Ansprechperson“. */
     seatFact: (label: Copy, seats: readonly FLKontaktSeat[]) => `${label} als ${seatsText(seats)}`,

@@ -11,6 +11,13 @@ from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.overview import (
+    AUFSTELLUNGEN_AS,
+    BEWERBUNGEN_AS,
+    BEWERBUNGEN_SAISON_AS,
+    GRUPPEN_AS,
+    PICKED_TEAM_AS,
+    QUEUE_ROWS_AS,
+    SPIELBERICHTE_AS,
     SPIELE_AS,
     FLOverviewBewerbungRow,
     _gaps,
@@ -333,6 +340,28 @@ async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications
         PLANNED,
         ["Nordend"],
     )
+
+
+def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
+    # A finished season's fixtures take no act any more, so a gap left on one would stand on its Übersicht for good.
+
+    read = {
+        SPIELE_AS: [documents.joined_spiel_document(SPIELE[UNDATED])],
+        AUFSTELLUNGEN_AS: [],
+        QUEUE_ROWS_AS: [],
+        SPIELBERICHTE_AS: [],
+        "rules": {},
+        GRUPPEN_AS: [],
+        BEWERBUNGEN_AS: [
+            {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
+        ],
+        "status": "past",
+        BEWERBUNGEN_SAISON_AS: SAISON,
+    }
+
+    overview = overview_of(read=read, spiele=FLSpielJoinedInternalListAdapter.validate_python(read[SPIELE_AS]), faults=[], now=NOW)
+
+    assert [(card.card, row.kind) for card in overview.cards for row in card.rows] == [("bewerbungen", "bewerbung")]
 
 
 def joined(**fields: Any) -> FLSpielJoinedInternal:

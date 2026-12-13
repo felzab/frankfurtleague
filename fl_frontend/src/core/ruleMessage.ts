@@ -82,6 +82,10 @@ const PATTERNED = {
   ansetzung_vorschlag_unchanged: onFile,
   booking_unknown_resource: () => COPY.shared.retired,
   booking_unconfirmed_schiedsrichter: () => COPY.shared.state.unconfirmed,
+  // The referee picker's notes on a referee the save refuses, the licence's last day read from `latest`.
+  booking_without_schein: () => COPY.shared.state.withoutSchein,
+  booking_schein_expires: ({ latest }) => (typeof latest === "string" ? COPY.shared.validUntil(dayOf(latest)) : undefined),
+  booking_own_team: () => ADMIN_COPY.spiel.ownTeamPlays,
   // The acceptance's shorthand left empty for a new school, and an application naming no school.
   payload_refused: required,
   bewerbung_submission_subject_unresolved: required,

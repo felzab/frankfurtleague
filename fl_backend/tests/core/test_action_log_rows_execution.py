@@ -262,7 +262,7 @@ RETIRE_AND_REVIVE = {
     "schiedsrichter": RetireAndRevive(
         seeds={
             Collection.SCHIEDSRICHTER: [
-                schiedsrichter_document(SCHIEDSRICHTER_OID, email=OTHER_ADDRESS, name=SEEDED_NAME, default_payment=0, einwilligung=None)
+                schiedsrichter_document(SCHIEDSRICHTER_OID, email=OTHER_ADDRESS, name=None, default_payment=0, einwilligung=None)
             ]
         },
         retire=_retire_schiedsrichter,

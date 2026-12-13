@@ -80,7 +80,9 @@ SPIEL = spiel_document(
     schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER_OID, "payment": 20},
 )
 ADULT_BIRTHDATE = "2000-05-09"
-SCHIEDSRICHTER_SCHULE = "Goethe-Gymnasium"
+# The club the referee belongs to, and the last day of the licence the league saw.
+SCHIEDSRICHTER_TEAM_OID = TEAM_A_OID
+SCHEIN_EXPIRES_ON = "2027-08-31"
 SEVENTEEN_BIRTHDATE = "2008-10-04"
 
 
@@ -96,8 +98,7 @@ def _einwilligung(*, text_versions: TextVersions = SCHIEDSRICHTER_TEXT_VERSIONS,
 
 
 def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
-    # A name per referee, which a unique index holds; and the `version` the create writes, which the editor's save is
-    # checked against.
+    # The `version` the create writes, which the editor's save is checked against.
     return schiedsrichter_document(
         schiedsrichter_id,
         email=email,
@@ -148,8 +149,10 @@ async def _editor_save(http: AsyncClient, database: AsyncDatabase, *, version: i
     return await http.patch(
         f"/api/schiedsrichter/{SCHIEDSRICHTER_OID}",
         json={
-            "name": "Ortrud Zwiebelmayer",
-            "schule": None,
+            "first_name": "Ortrud",
+            "last_name": "Zwiebelmayer",
+            "team_id": str(SCHIEDSRICHTER_TEAM_OID),
+            "schein_expires_on": SCHEIN_EXPIRES_ON,
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": SCHIEDSRICHTER_STORED},
             "version": version,
@@ -237,8 +240,14 @@ async def _seed(database: AsyncDatabase) -> None:
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            # A school of their own, which the account entry serves as stored.
-            _schiedsrichter(SCHIEDSRICHTER_OID, SCHIEDSRICHTER_STORED, "Ortrud Zwiebelmayer", schule=SCHIEDSRICHTER_SCHULE),
+            # A club and a licence of their own, which the account entry serves as stored.
+            _schiedsrichter(
+                SCHIEDSRICHTER_OID,
+                SCHIEDSRICHTER_STORED,
+                "Ortrud Zwiebelmayer",
+                team_id=SCHIEDSRICHTER_TEAM_OID,
+                schein_expires_on=SCHEIN_EXPIRES_ON,
+            ),
             _schiedsrichter(RETIRED_OID, RETIRED, "Rudolf Ruhestand", inactive_since="2026-07-01", einwilligung=_einwilligung(media=True)),
             _schiedsrichter(UNCONFIRMED_OID, UNCONFIRMED, "Ottilie Wartezeit", birth_date=None, einwilligung=None),
             _schiedsrichter(BYSTANDER_OID, BYSTANDER, "Baldur Krautzberger"),
@@ -416,9 +425,10 @@ class TestTheAccountPagesRead:
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["spieler"]["spieler_id"] == str(PUPIL_OID)
-        assert [(record["schiedsrichter_id"], record["name"], record["schule"], record["birth_date"]) for record in body["schiedsrichter"]] == [
-            (str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHIEDSRICHTER_SCHULE, ADULT_BIRTHDATE)
-        ]
+        assert [
+            (record["schiedsrichter_id"], record["name"], record["schein_expires_on"], record["birth_date"])
+            for record in body["schiedsrichter"]
+        ] == [(str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHEIN_EXPIRES_ON, ADULT_BIRTHDATE)]
         assert [(seat["team_name"], seat["saison_id"], sorted(seat["seats"]), seat["media"], seat["givable"]) for seat in body["seats"]] == [
             (ROW_NAME_B, ACTIVE_SAISON, ["stellvertretung"], True, True),
             (ROW_NAME_A_PAST, PAST_SAISON, ["ansprechperson", "trainer"], True, False),

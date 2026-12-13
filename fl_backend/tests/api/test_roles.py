@@ -118,7 +118,6 @@ def _unconfirmed_spieler(spieler_id: ObjectId, email: str) -> dict[str, Any]:
 
 
 def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
-    # A name per referee, which a unique index holds.
     return schiedsrichter_document(
         schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=fields.pop("einwilligung", None), **fields
     )

@@ -110,8 +110,9 @@ wraps and takes a second line, which moves what stands below it.
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
 
 A button says „anlegen“ where its act makes a thing that then has a page of its own, such as a
-season, a venue, a referee, a Spielplan or a link, and „eintragen“ where it writes an entry into
-something that exists, such as a club into a season, a ban onto the Sperrliste, a Zusage into a
+season, a venue, a referee the league adds, a Spielplan or a link, and „eintragen“ where it writes
+an entry into something that exists, such as a club into a season, a club's own referee onto its
+card, which gives the club no page of the referee's, a ban onto the Sperrliste, a Zusage into a
 fixture or a goal into a report. A control that only opens, folds out or leads on, such as „Filter“,
 „Mehr“, „Fertig“, „Alle anzeigen“ or „Weitere 50 laden“, takes plain words and no verb of the
 catalogue's set.

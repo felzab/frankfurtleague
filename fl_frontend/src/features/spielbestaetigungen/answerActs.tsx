@@ -21,6 +21,7 @@ export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
   return (
     <ZusageDialog
       parties={parties}
+      run={enterZusage}
       rules={boxRulesOf(enterZusage)}
     />
   );

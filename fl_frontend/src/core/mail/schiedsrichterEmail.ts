@@ -13,15 +13,18 @@ const PAGE = SERVER_COPY.schiedsrichterConfirmation;
 const ENTRY = SERVER_COPY.entryConfirmation;
 
 /** No season: a referee's entry is bound to none, so the deadline is the only date here. */
-export function buildSchiedsrichterConfirmationEmail({ deadline }: FLSchiedsrichterConfirmationData, { origin, token }: MailLink): Mail {
+export function buildSchiedsrichterConfirmationEmail({ deadline, team }: FLSchiedsrichterConfirmationData, { origin, token }: MailLink): Mail {
+  const opening = team === null ? PAGE.opening.league : PAGE.opening.team({ record: team });
+
   return {
     // A first contact, so the shell closes on the „not you“ line and the objection.
     audience: "firstContact",
     subjectLine: COPY.page.entryConfirmation,
     origin,
+    ...(team === null ? {} : { opensOnNoun: true }),
     // Both answers named before the press, in the sentence a contact seat's mail asks them in; then the page's
     // deadline, its day semibold.
-    paragraphs: [[PAGE.opening, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
+    paragraphs: [[opening, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.schiedsrichterConfirmation, token) },
   };
 }

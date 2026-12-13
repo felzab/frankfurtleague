@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Final, Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -8,50 +8,55 @@ from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichterState
 from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.api.spieler.schemas import FLEinwilligung
+from app.api.teams.schemas import FLTeamEntryTeam
 from app.core.crud import Anchored
-from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
+    PHONE_REGEX,
     CustomDateString,
     CustomNonEmptyString,
     CustomObjectId,
     CustomOptionalDateString,
-    CustomOptionalString,
     CustomVersion,
 )
 from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
-from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
+from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
 from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
 class _SchiedsrichterWritable(BaseModel):
+    """What the editor's save writes, wholesale, so no field here takes a default."""
+
     kontakt: FLKontakt
-    name: CustomNonEmptyString
-    schule: CustomOptionalString
-    # No default: the patch writes wholesale.
-    default_payment: int = Field(ge=0)
-
-
-# The school the referee comes from, which the league asks to provide a referee for its games, bounded as a school's full name is.
-SCHIEDSRICHTER_SCHULE_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
+    # Null while the referee has not confirmed, each set by their own confirmation, and both stand or are null together:
+    # the referee gives their name, and the save refuses one before it and refuses taking one away after.
+    first_name: str | None
+    last_name: str | None
+    # The club the referee belongs to, null for one belonging to none: the booking refuses its own club's matches.
+    team_id: CustomObjectId | None
+    # The last day of the licence an administrator saw live, null until one has.
+    schein_expires_on: CustomOptionalDateString
 
 
 # No `id` on any payload: the path names the referee, the body describes the change (RFC 5789).
-class _SchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
+class FLPostSchiedsrichterPayload(BasePayload):
+    """The league's entry: the address the referee confirms at, who gives the rest of their details themselves."""
+
+    email: CustomEmail
+    team_id: CustomObjectId | None
+    # Null where no fee is agreed yet.
+    default_payment: Annotated[int, Field(ge=0)] | None
+
+
+class FLPatchSchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
     # Tightened on the write side alone: a read model refusing a stored name would answer 500 for the whole list over one row.
-    name: CustomKontaktName
+    first_name: CustomKontaktName | None
+    last_name: CustomKontaktName | None
     # Tightened here for the same reason.
     kontakt: FLKontaktPayload
-    # Ceilinged on the write side alone, so a stored longer school still reads.
-    schule: CustomOptionalString = Field(max_length=SCHIEDSRICHTER_SCHULE_MAX_LENGTH)
-
-
-class FLPostSchiedsrichterPayload(_SchiedsrichterPayload):
-    pass
-
-
-class FLPatchSchiedsrichterPayload(_SchiedsrichterPayload):
+    # Null while the league has set no fee: each booking stores and requires its own payment, which this only prefills.
+    default_payment: Annotated[int, Field(ge=0)] | None
     # The `version` the editor was served, required: a save checked against nothing overwrites a rival's unseen.
     version: CustomVersion
 
@@ -66,11 +71,14 @@ class FLSchiedsrichterMint(BaseModel):
 
 class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    # Without the payload's ceiling and pattern: a read refusing a stored name would answer 500 for the whole list.
-    name: CustomNonEmptyString
-    # Redeclared without the payload's empty-string coercion: a read answers with the value as
-    # stored, never a repaired copy of it.
-    schule: str | None
+    # Null while the league has set no fee, as a club's entry holds none.
+    default_payment: Annotated[int, Field(ge=0)] | None
+    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and the referees' pass
+    # clears who looked once that day has passed.
+    schein_seen_by: str | None
+    schein_seen_at: datetime | None
+    # On no payload: the club whose seat entered the referee, null for the league's entry; a correction keeps it.
+    entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString
     # On no payload: the create owes the first link, and every later one restarts it.
@@ -101,8 +109,8 @@ class FLSchiedsrichterKontakt(FLKontakt):
 class FLSchiedsrichterKontaktRecord(FLSchiedsrichterKontakt):
     """A referee's channel as stored: the address in the fold every lookup of the referee compares, which the read-back holds."""
 
-    # Required as the payloads require it: every referee is entered by an administrator, and the address is how the
-    # person learns of it.
+    # Required as the payloads require it: every referee is entered by their address, which is how the person learns of
+    # it.
     email: CustomStoredAddress
 
 
@@ -119,17 +127,28 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
         return self
 
 
+type FLScheinState = Literal["valid", "missing"]
+
+
+def schein_state_of(*, expires_on: str | None, today: str) -> FLScheinState:
+    """Whether a referee's licence stands on `today`: seen live and running through that day, else missing, as never seen."""
+
+    return "valid" if expires_on is not None and today <= expires_on else "missing"
+
+
 class FLSchiedsrichterAdminRow(BaseReadModel):
     """One referee as the administration's list shows them: the name, where the entry stands, and how to reach them."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    # Without the payload's ceiling and pattern: a read refusing a stored name would answer 500 for the whole list.
+    # The two names joined, or the address while the referee has not given them, which the list sorts them by.
     name: CustomNonEmptyString
     kontakt: FLSchiedsrichterKontakt
     inactive_since: CustomOptionalDateString
     # Judged on the read by the rule the link refuses on, at the server's date, so no page compares a deadline to a
     # clock of its own. The link page's states: an objection erases the entry, so none stands objected.
     state: FLConfirmationState
+    # Judged on the read at the server's date, as `state` is.
+    schein_state: FLScheinState
 
 
 class FLSchiedsrichterAnswer(BaseReadModel):
@@ -146,9 +165,15 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     No birthdate: it is asked once for the age check, and no page of the administration shows it.
     """
 
-    # Redeclared without the payload's empty-string coercion: a read answers with the value as stored.
-    schule: str | None
-    default_payment: int
+    # The editor's two boxes, where every other read serves `name` alone.
+    first_name: str | None
+    last_name: str | None
+    team_id: CustomObjectId | None
+    schein_expires_on: CustomOptionalDateString
+    # Who looked at the licence and when, which the editor shows and its save stamps.
+    schein_seen_by: str | None
+    schein_seen_at: datetime | None
+    default_payment: int | None
     # The writes counted so far, which the editor's save sends back.
     version: int
     confirmation: FLConfirmation
@@ -158,6 +183,8 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
 
 class FLSchiedsrichterListResponse(BaseReadModel):
     schiedsrichter: list[FLSchiedsrichterAdminRow]
+    # What the create dialog's „Team“ picker offers: every club still in the league, in name order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLPatchSchiedsrichterResponse(BaseReadModel):
@@ -182,9 +209,15 @@ class FLSchiedsrichterReactivateResponse(BaseReadModel):
 
 
 class FLPostSchiedsrichterResponse(BaseReadModel):
-    """The link the create owed the referee, which every create owes."""
+    """The link an entry owed the referee, the league's or a club's, which every entry owes."""
 
     confirmation: FLSchiedsrichterMint
+
+
+class FLPostClubSchiedsrichterPayload(BasePayload):
+    """A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set."""
+
+    email: CustomEmail
 
 
 class FLSchiedsrichterConfirmationViewValid(BaseReadModel):
@@ -195,6 +228,8 @@ class FLSchiedsrichterConfirmationViewValid(BaseReadModel):
     # Served, so the page bounds the birthdate by the limits the write judges, never a copy.
     maximum_age: int = Field(gt=0)
     deadline: CustomDateString
+    # The name of the club whose contact person entered the referee, which the page opens on; null for the league's entry.
+    team: str | None
 
 
 class FLSchiedsrichterConfirmationViewConfirmed(BaseReadModel):
@@ -216,6 +251,10 @@ FLSchiedsrichterConfirmationViewResponse = Annotated[
 
 class FLSchiedsrichterConfirmationPayload(BasePayload):
     token: CustomToken
+    # The referee's own name and number, which nobody else typed: the entry holds only the address before this answer.
+    first_name: CustomKontaktName
+    last_name: CustomKontaktName
+    phone: str = Field(pattern=PHONE_REGEX)
     birth_date: CustomDateString
     scope: FLEinwilligungScope
     # Required rather than defaulted: a page that omitted it would store the model's answer in place
@@ -231,14 +270,19 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
     delivery: FLOutboxStatus | None
     # The fixtures still to be played that book the referee, by season and number, the ones the retirement refuses for.
     bookings: list[FLSpielJoinedAdmin]
+    # What the editor's „Team“ picker offers: every club still in the league, and the referee's own retired one, in name
+    # order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):
     """One referee record's stored data as its own person reads it: contact details, never the link's bookkeeping."""
 
     schiedsrichter_id: CustomObjectId
+    # The two names joined: a record served here is confirmed, so it holds both.
     name: CustomNonEmptyString
-    schule: str | None
+    # Their licence's last day as the league saw it, and never who looked.
+    schein_expires_on: CustomOptionalDateString
     kontakt: FLKontakt
     birth_date: CustomOptionalDateString = None
 

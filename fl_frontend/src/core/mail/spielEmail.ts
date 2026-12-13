@@ -15,6 +15,7 @@ import type {
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
   FLSpielErgebnisVoidedData,
+  FLSpielKostenbeitragData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
   FLSpielMailEntry,
@@ -85,7 +86,7 @@ function kostenbeitragFacts({
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,
   kostenbeitrag_due_on: dueOn,
-}: FLSpielRequestData): Fact[] {
+}: Pick<FLSpielRequestData, "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
   const iban = frontend_config.KOSTENBEITRAG_IBAN;
   return [
     { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
@@ -127,6 +128,24 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
     block: ansetzungBlock(ansetzung, movedFrom, kostenbeitragFacts(data)),
     afterBlock: askedAgain ? [[WORDS.kostenbeitrag.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
+  };
+}
+
+/**
+ * A club's share once it is settled or moved, in the request's own block with the fee's half filled; no button, nothing
+ * being left to answer.
+ */
+export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { origin }: MailOrigin): Mail {
+  const { ansetzung } = data;
+
+  return {
+    ...noticeEmail(
+      WORDS.kostenbeitragSubject(dayOf(ansetzung.date)),
+      origin,
+      [WORDS.shareSettled(paarung(ansetzung))],
+      ansetzungBlock(ansetzung, null, kostenbeitragFacts(data)),
+    ),
+    afterBlock: [[WORDS.kostenbeitrag.paidCounts]],
   };
 }
 

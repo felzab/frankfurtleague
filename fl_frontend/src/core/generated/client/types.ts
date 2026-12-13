@@ -59,6 +59,9 @@ export const Code = {
   team_entry_bewerbung_open: "team_entry_bewerbung_open",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
+  booking_without_schein: "booking_without_schein",
+  booking_schein_expires: "booking_schein_expires",
+  booking_own_team: "booking_own_team",
   spiel_double_booked: "spiel_double_booked",
   spiel_outside_spieltag: "spiel_outside_spieltag",
   spieltag_outside_saison: "spieltag_outside_saison",
@@ -370,16 +373,17 @@ export interface FLKontakt {
  */
 export interface FLAccountSchiedsrichterEinwilligung {
   birth_date: string | null;
-  default_payment: number;
+  default_payment: number | null;
   einwilligung: FLAccountEinwilligung;
   evidence_state: FLEinwilligungState;
   givable: boolean;
   kontakt: FLKontakt;
   /** @minLength 1 */
   name: string;
+  schein_expires_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   schiedsrichter_id: string;
-  schule: string | null;
+  team_name: string | null;
 }
 
 /**
@@ -457,7 +461,7 @@ export interface FLAccountErasureRegistrierung {
 }
 
 export interface FLAccountErasureSchiedsrichter {
-  name: string;
+  name: string | null;
 }
 
 /**
@@ -2541,6 +2545,8 @@ export interface FLKontaktSeatResponse {
   email: string | null;
 }
 
+export type FLKostenbeitragCapEuros = 120;
+
 /**
  * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
  *
@@ -2832,6 +2838,7 @@ export interface FLSchiedsrichterConfirmationData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: "schiedsrichter_confirmation";
+  team: string | null;
 }
 
 export type FLSpielRequestDataKind = (typeof FLSpielRequestDataKind)[keyof typeof FLSpielRequestDataKind];
@@ -2871,6 +2878,18 @@ export interface FLSpielRequestData {
   team: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
+}
+
+/**
+ * A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.
+ */
+export interface FLSpielKostenbeitragData {
+  ansetzung: FLSpielMailAnsetzung;
+  kind: "spiel_kostenbeitrag";
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  kostenbeitrag_due_on: string;
+  kostenbeitrag_mietpreis: number;
+  kostenbeitrag_payment: number;
 }
 
 /**
@@ -3075,6 +3094,7 @@ export interface FLOutboxHandout {
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
+    | FLSpielKostenbeitragData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -3632,16 +3652,12 @@ export interface FLPatchSaisonPayload {
 }
 
 export interface FLPatchSchiedsrichterPayload {
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
+  first_name: string | null;
   kontakt: FLKontaktPayload;
-  /**
-   * @minLength 1
-   * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
-   */
-  name: string;
-  schule: string | null;
+  last_name: string | null;
+  schein_expires_on: string | null;
+  team_id: string | null;
   /** @minimum 0 */
   version: number;
 }
@@ -3916,6 +3932,17 @@ export interface FLPostBewerbungPayload {
 }
 
 /**
+ * A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.
+ */
+export interface FLPostClubSchiedsrichterPayload {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  email: string;
+}
+
+/**
  * One pupil registering through a team's link.
  *
  * The team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.
@@ -3956,21 +3983,21 @@ export interface FLPostSaisonPayload {
   start_date: string;
 }
 
+/**
+ * The league's entry: the address the referee confirms at, who gives the rest of their details themselves.
+ */
 export interface FLPostSchiedsrichterPayload {
-  /** @minimum 0 */
-  default_payment: number;
-  kontakt: FLKontaktPayload;
+  default_payment: number | null;
   /**
    * @minLength 1
-   * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @maxLength 254
    */
-  name: string;
-  schule: string | null;
+  email: string;
+  team_id: string | null;
 }
 
 /**
- * The link the create owed the referee, which every create owes.
+ * The link an entry owed the referee, the league's or a club's, which every entry owes.
  */
 export interface FLPostSchiedsrichterResponse {
   confirmation: FLSchiedsrichterMint;
@@ -4459,6 +4486,13 @@ export interface FLSaisonsAdminListResponse {
   saisons: FLSaisonAdminListed[];
 }
 
+export type FLScheinState = (typeof FLScheinState)[keyof typeof FLScheinState];
+
+export const FLScheinState = {
+  valid: "valid",
+  missing: "missing",
+} as const;
+
 /**
  * A referee's two wordings: the name and the media switch.
  */
@@ -4502,16 +4536,22 @@ export interface FLSchiedsrichterKontakt {
  */
 export interface FLSchiedsrichterAdmin {
   confirmation: FLConfirmation;
-  default_payment: number;
+  default_payment: number | null;
   einwilligung: FLSchiedsrichterAnswer | null;
+  first_name: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   inactive_since: string | null;
   kontakt: FLSchiedsrichterKontakt;
+  last_name: string | null;
   /** @minLength 1 */
   name: string;
-  schule: string | null;
+  schein_expires_on: string | null;
+  schein_seen_at: string | null;
+  schein_seen_by: string | null;
+  schein_state: FLScheinState;
   state: FLConfirmationState;
+  team_id: string | null;
   version: number;
 }
 
@@ -4525,13 +4565,28 @@ export interface FLSchiedsrichterAdminRow {
   kontakt: FLSchiedsrichterKontakt;
   /** @minLength 1 */
   name: string;
+  schein_state: FLScheinState;
   state: FLConfirmationState;
 }
 
 export interface FLSchiedsrichterConfirmationPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   * @pattern ^\p{L}[\p{L}\-' ]*$
+   */
+  first_name: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   * @pattern ^\p{L}[\p{L}\-' ]*$
+   */
+  last_name: string;
   media: boolean;
+  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  phone: string;
   scope: FLEinwilligungScope;
   text_versions: FLSchiedsrichterTextVersions;
   /**
@@ -4561,10 +4616,21 @@ export interface FLSchiedsrichterConfirmationViewValid {
   maximum_age: number;
   minimum_age: number;
   state: "valid";
+  team: string | null;
+}
+
+/**
+ * A club a picker offers: the entry's, one still in the league holding no row of the season; a referee's, every live one and their own.
+ */
+export interface FLTeamEntryTeam {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  name: string;
 }
 
 export interface FLSchiedsrichterListResponse {
   schiedsrichter: FLSchiedsrichterAdminRow[];
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSchiedsrichterMinAgeYears = 16;
@@ -4577,6 +4643,7 @@ export interface FLSchiedsrichterSingleResponse {
   bookings: FLSpielJoinedAdmin[];
   delivery: FLOutboxStatus | null;
   schiedsrichter: FLSchiedsrichterAdmin;
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSpielbestaetigungSchiedsrichterState =
@@ -4778,18 +4845,41 @@ export interface FLSpielEditorBericht {
   version: number;
 }
 
+export type FLSpielEditorBookingRefusedReason = (typeof FLSpielEditorBookingRefusedReason)[keyof typeof FLSpielEditorBookingRefusedReason];
+
+export const FLSpielEditorBookingRefusedReason = {
+  retired: "retired",
+  unconfirmed: "unconfirmed",
+  without_schein: "without_schein",
+  own_team: "own_team",
+} as const;
+
 /**
- * A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.
+ * Why the save refuses to book a referee onto the fixture as it stands.
+ */
+export interface FLSpielEditorBookingRefused {
+  reason: FLSpielEditorBookingRefusedReason;
+}
+
+/**
+ * A referee whose licence ends before the fixture's day, which the save refuses to book onto it.
+ */
+export interface FLSpielEditorBookingScheinExpires {
+  reason: "schein_expires";
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  schein_expires_on: string;
+}
+
+/**
+ * A referee the editor offers: their whole name, the fee they default to, and why the save refuses to book them here.
  */
 export interface FLSpielEditorSchiedsrichter {
-  confirmed: boolean;
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  inactive_since: string | null;
   /** @minLength 1 */
   name: string;
+  refusal: FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires | null;
 }
 
 /**
@@ -5204,6 +5294,7 @@ export interface FLSpieleAdminSingleResponse {
   spielorte: FLSpielEditorSpielort[];
   spieltag_end: string | null;
   spieltag_start: string | null;
+  stand_in_enterable: boolean;
   teams: FLSpielEditorTeam[] | null;
   without_einwilligung: string[];
 }
@@ -5578,15 +5669,6 @@ export interface FLTeamGruppeOffer {
 }
 
 /**
- * A club the entry's picker offers: one still in the league that holds no row of the season.
- */
-export interface FLTeamEntryTeam {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-  name: string;
-}
-
-/**
  * What the list's entry dialog offers, and why the entry would be refused now.
  */
 export interface FLTeamEntryOffer {
@@ -5654,6 +5736,18 @@ export interface FLTeamPanelRegistrierung {
 }
 
 /**
+ * One live referee tied to the team, as its card lists them.
+ */
+export interface FLTeamPanelSchiedsrichter {
+  /** @minLength 1 */
+  name: string;
+  schein_state: FLScheinState;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  schiedsrichter_id: string;
+  state: FLConfirmationState;
+}
+
+/**
  * One person on the team's seats as the people beside them see it: who, which seats, and whether they answered their link.
  *
  * A Trainer holding a second seat is one entry naming both, and no address, telephone number or birthdate is served,
@@ -5695,16 +5789,18 @@ export interface FLTeamPanelSpielbestaetigung {
 }
 
 /**
- * A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
+ * A team's Übersicht in one read: the team's head, the work open for it, its three seats and its referees.
  *
- * The three lists are open work alone and carry no totals.
+ * The three lists of work are open work alone and carry no totals.
  */
 export interface FLTeamOverviewResponse {
   aufstellungen: FLTeamPanelAufstellung[];
   /** @minLength 1 */
   full_name: string;
   logo_id: string | null;
+  registrierung_ends_on: string | null;
   registrierungen: FLTeamPanelRegistrierung[];
+  schiedsrichter: FLTeamPanelSchiedsrichter[];
   seats: FLTeamSeat[];
   /** @minLength 1 */
   shorthand: string;
@@ -5981,6 +6077,9 @@ export const FieldCode = {
   ansetzung_vorschlag_unchanged: "ansetzung_vorschlag_unchanged",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
+  booking_without_schein: "booking_without_schein",
+  booking_schein_expires: "booking_schein_expires",
+  booking_own_team: "booking_own_team",
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",

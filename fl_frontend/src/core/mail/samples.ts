@@ -114,6 +114,23 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["kontakt"],
     cases: [{ ...MAILED, key: "default", data: { ...REQUEST, kind: "spiel_reminder" } }],
   },
+  spiel_kostenbeitrag: {
+    group: "saisonsAndSpiele",
+    roles: ["kontakt"],
+    cases: [
+      {
+        ...MAILED,
+        key: "default",
+        data: {
+          kind: "spiel_kostenbeitrag",
+          ansetzung: ANSETZUNG,
+          kostenbeitrag_mietpreis: REQUEST.kostenbeitrag_mietpreis,
+          kostenbeitrag_payment: 25,
+          kostenbeitrag_due_on: REQUEST.kostenbeitrag_due_on,
+        },
+      },
+    ],
+  },
   spiel_einteilung: {
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
@@ -213,7 +230,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   schiedsrichter_confirmation: {
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
-    cases: [{ ...LINKED, key: "default", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE } }],
+    // The league's own entry, and a club's, whose mail opens on the club's name.
+    cases: [
+      { ...LINKED, key: "default", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE, team: null } },
+      { ...LINKED, key: "team", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE, team: TEAM } },
+    ],
   },
 
   bewerbung_confirmation: {

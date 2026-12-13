@@ -18,6 +18,8 @@ from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
     changes_keyed_by_version,
+    kostenbeitrag_data_of,
+    settled_share_of,
 )
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
@@ -26,6 +28,7 @@ from app.api.spiele.schemas import (
     FLPatchSpielDataResponse,
     FLSpiel,
     FLSpielCommon,
+    FLSpielJoinedAdmin,
     FLSpielJoinedInternal,
     FLSpielListAdapter,
     FLSpielQuelleGruppe,
@@ -49,6 +52,8 @@ from app.api.spiele.services import (
     award_notices_of,
     brings_a_declared_loss,
     build_slot_holder_filter,
+    build_spiele_pipeline,
+    clubs_mails,
     find_advancement_occupancy_refusal,
     find_booking_refusal,
     find_claims_made,
@@ -324,6 +329,21 @@ async def pull_booked_spielort(
     return BookedSpielort(inactive_since=row["inactive_since"])
 
 
+# What the booking judges of a referee's row, so every read judging one projects the same.
+BOOKED_SCHIEDSRICHTER_FIELDS: Final = ["inactive_since", "einwilligung.confirmed_at", "team_id", "schein_expires_on"]
+
+
+def booked_schiedsrichter_of(row: Mapping[str, Any]) -> BookedSchiedsrichter:
+    """A referee's row read through `BOOKED_SCHIEDSRICHTER_FIELDS`, as the booking judges it."""
+
+    return BookedSchiedsrichter(
+        inactive_since=row["inactive_since"],
+        confirmed=is_confirmed(row.get("einwilligung")),
+        team_id=row["team_id"],
+        schein_expires_on=row["schein_expires_on"],
+    )
+
+
 async def pull_booked_schiedsrichter(
     schiedsrichter_collection: ReadCollection,
     schiedsrichter_id: CustomObjectId | None,
@@ -334,13 +354,11 @@ async def pull_booked_schiedsrichter(
     if schiedsrichter_id is None:
         return None
 
-    row = await schiedsrichter_collection.find_one(
-        {"_id": schiedsrichter_id}, {"inactive_since": 1, "einwilligung.confirmed_at": 1}, session=session
-    )
+    row = await schiedsrichter_collection.find_one({"_id": schiedsrichter_id}, BOOKED_SCHIEDSRICHTER_FIELDS, session=session)
     if row is None:
         return None
 
-    return BookedSchiedsrichter(inactive_since=row["inactive_since"], confirmed=is_confirmed(row.get("einwilligung")))
+    return booked_schiedsrichter_of(row)
 
 
 async def anchor_a_booked_schiedsrichter(
@@ -676,7 +694,7 @@ async def _judge_spiel_save(
             session=session,
         ),
     )
-    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules)
+    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules, today=clock.german_day(now))
 
     # Read last, before the one rule it feeds: it spans every season's fixtures.
     booked = await pull_booked_slots(
@@ -826,6 +844,59 @@ async def _owe_the_result_notices(
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
 
+async def _pull_kostenbeitrag_spiel(
+    *, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession
+) -> Mapping[str, Any]:
+    """The fixture through the match read, whose verdict on both clubs' agreement the settled share reads."""
+
+    found = await aggregate_many_from_db(
+        collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), session=session
+    )
+
+    return found[0]
+
+
+async def pull_settled_share(*, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession) -> float | None:
+    """A club's settled share as a write about to change the fixture or its answers finds it, the figure a change is told against."""
+
+    return settled_share_of(await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session))
+
+
+async def owe_the_kostenbeitrag_in_session(
+    *,
+    spiel_id: CustomObjectId,
+    # The settled share `pull_settled_share` read in this transaction ahead of the write.
+    before: float | None,
+    spiele_collection: ReadCollection,
+    saison_teams_collection: ReadCollection,
+    outbox_collection: AsyncCollection,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Owe both clubs' confirmed seats their share where the write settled it or moved it, keyed by the fixture's `version` after it."""
+
+    raw = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
+    after = settled_share_of(raw)
+    if after is None or after == before:
+        return
+    spiel = FLSpielJoinedAdmin.model_validate(raw)
+
+    junctions = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"saison_id": spiel.saison_id, "team_id": {"$in": [side.team_id for side in (spiel.team1, spiel.team2) if side is not None]}},
+        projection=["team_id", "kontakte"],
+        session=session,
+    )
+    mails = clubs_mails(
+        spiel=spiel,
+        junctions={row["team_id"]: row for row in junctions},
+        data=kostenbeitrag_data_of(spiel=raw, today=clock.german_day(now)),
+        # An answer raises no `version`: it keys by the one the last save left, the same on its retry, raised by the next save.
+        occasion=f"spiel/{spiel_id}/kostenbeitrag/{spiel.version}",
+    )
+    await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+
+
 async def save_spiel_in_session(
     *,
     spiel_id: CustomObjectId,
@@ -864,6 +935,8 @@ async def save_spiel_in_session(
             adopts_bericht=adopts_bericht,
             session=session,
         )
+
+    settled = await pull_settled_share(spiele_collection=collections.spiele_collection, spiel_id=spiel_id, session=session)
 
     if unchanged:
         # On a stale bracket the save runs the release and the resolution alone: the fixture's own write and its Protokoll
@@ -942,6 +1015,15 @@ async def save_spiel_in_session(
         spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
         saison_teams_collection=collections.saison_teams_collection,
         schiedsrichter_collection=collections.schiedsrichter_collection,
+        outbox_collection=collections.outbox_collection,
+        now=now,
+        session=session,
+    )
+    await owe_the_kostenbeitrag_in_session(
+        spiel_id=spiel_id,
+        before=settled,
+        spiele_collection=collections.spiele_collection,
+        saison_teams_collection=collections.saison_teams_collection,
         outbox_collection=collections.outbox_collection,
         now=now,
         session=session,

@@ -92,10 +92,15 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     facts: [
       fact(COPY.shared.name, row.name),
       birthday(row.birth_date),
-      fact(COPY.shared.facts.school, row.schule),
+      row.team_name === null ? { label: COPY.shared.facts.team, value: WORDS.noTeam } : fact(COPY.shared.facts.team, row.team_name),
+      // The last valid day alone: who looked at the licence is the league's.
+      {
+        label: WORDS.schein,
+        value: row.schein_expires_on === null ? COPY.shared.noValue : COPY.shared.validUntil(dayOf(row.schein_expires_on)),
+      },
       fact(COPY.shared.emailAddress, row.kontakt.email),
       fact(COPY.shared.facts.phone, row.kontakt.phone),
-      fact(COPY.shared.payment, formatEuro(row.default_payment)),
+      fact(COPY.shared.payment, row.default_payment === null ? null : formatEuro(row.default_payment)),
     ],
     ...saved({ kind: "schiedsrichter", schiedsrichter_id: row.schiedsrichter_id }, row.evidence_state, SCHIEDSRICHTER_TEXT_VERSIONS),
     scope: row.einwilligung.scope,

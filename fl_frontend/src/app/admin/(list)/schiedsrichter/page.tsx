@@ -5,6 +5,8 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { getSchiedsrichter } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterName";
+import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { ListPage } from "@/kit/ListPage";
 import { MailRow } from "@/kit/MailRow";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -23,7 +25,7 @@ export const metadata = pageMetadata(ROUTES.adminSchiedsrichter);
 function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
   return {
     id: schiedsrichter.id,
-    name: { record: schiedsrichter.name },
+    name: schiedsrichterName(schiedsrichter),
     href: ROUTES.adminSchiedsrichterRecord.path(schiedsrichter.id),
     chip: schiedsrichterChip(schiedsrichter),
     muted: schiedsrichter.inactive_since !== null,
@@ -38,13 +40,13 @@ export default function SchiedsrichterPage() {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSchiedsrichter" } }}
-      create={getAdminHolder().then((holder) => ({
+      create={Promise.all([getAdminHolder(), getSchiedsrichter()]).then(([holder, { teams }]) => ({
         title: COPY.shared.withObject(OBJECT, "create"),
         act: { verb: "create", object: OBJECT },
         run: createSchiedsrichter,
         rules: boxRulesOf(createSchiedsrichter),
         touch: { holder },
-        children: <SchiedsrichterFields />,
+        children: <SchiedsrichterFields teams={schiedsrichterTeamOptions(teams)} />,
         mail: (
           <MailRow
             kind="schiedsrichter_confirmation"

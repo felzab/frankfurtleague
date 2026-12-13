@@ -3,11 +3,13 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { CardActRow } from "@/kit/Card";
+import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
+import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 import { usePasskeyTouch } from "@/kit/usePasskeyTouch";
@@ -21,6 +23,7 @@ import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
+import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { EditorRecord, EditorSave } from "@/kit/useEditor";
 import type { SchiedsrichterValues } from "./schiedsrichterValues";
@@ -36,14 +39,16 @@ const OBJECT = COPY.shared.schiedsrichter;
  */
 type Address = "fixed" | "asks";
 
-/** The person, their fee and how to reach them save together from the editor's bar, behind the passkey touch. */
+/** The person, their fee, their licence and how to reach them save together from the editor's bar, behind the passkey touch. */
 export function SchiedsrichterEditor({
   title,
   chip,
   flag,
   record,
+  teams,
   rules,
   address,
+  seen,
   confirmation,
   asking,
   bookings,
@@ -55,8 +60,11 @@ export function SchiedsrichterEditor({
   /** What the last confirmation mail met, after the state's chip where one stands. */
   flag?: ChipProps;
   record: EditorRecord<SchiedsrichterValues>;
+  teams: readonly Option[];
   rules: BoxRules;
   address: Address;
+  /** Who saw the licence and when, after a look; empty before one. */
+  seen: readonly Fact[];
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
@@ -125,19 +133,32 @@ export function SchiedsrichterEditor({
           title: OBJECT,
           fields: (
             <>
-              <TextField
-                label={COPY.shared.name}
-                name="name"
-                kind="text"
-                value={draft.name}
-                onChange={(name) => set("name", name)}
-              />
-              <TextField
-                label={FACTS.school}
-                name="schule"
-                kind="text"
-                value={draft.schule}
-                onChange={(schule) => set("schule", schule)}
+              {/* The names are the referee's own, given on their confirmation, which the save refuses before it. */}
+              {address === "fixed" && (
+                <>
+                  <TextField
+                    label={COPY.shared.firstName}
+                    name="first_name"
+                    kind="text"
+                    value={draft.first_name}
+                    onChange={(firstName) => set("first_name", firstName)}
+                  />
+                  <TextField
+                    label={COPY.shared.lastName}
+                    name="last_name"
+                    kind="text"
+                    value={draft.last_name}
+                    onChange={(lastName) => set("last_name", lastName)}
+                  />
+                </>
+              )}
+              <Select
+                label={FACTS.team}
+                name="team_id"
+                description={WORDS.teamDescription}
+                options={teams}
+                value={draft.team_id}
+                onChange={(teamId) => set("team_id", teamId ?? "")}
               />
               <TextField
                 label={COPY.shared.payment}
@@ -148,6 +169,22 @@ export function SchiedsrichterEditor({
                 value={draft.default_payment}
                 onChange={(default_payment) => set("default_payment", default_payment)}
               />
+            </>
+          ),
+        },
+        {
+          id: "schein",
+          title: WORDS.schein,
+          fields: (
+            <>
+              <DateField
+                label={WORDS.scheinValidUntil}
+                name="schein_expires_on"
+                description={WORDS.scheinSeenLive}
+                value={draft.schein_expires_on}
+                onChange={(day) => set("schein_expires_on", day)}
+              />
+              {seen.length > 0 && <Facts facts={seen} />}
             </>
           ),
         },

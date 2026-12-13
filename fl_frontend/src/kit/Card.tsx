@@ -1,6 +1,7 @@
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
+import { AddressWords, addressWords, isAddress } from "./AddressWords";
 import { Button } from "./Button";
 import { actRow, card, cardHover, nameWithChips, stacked } from "./cardStyles";
 import { Chip } from "./Chip";
@@ -14,6 +15,7 @@ import { tv } from "./tv";
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
+import type { AddressText } from "./AddressWords";
 import type { ChipProps } from "./Chip";
 import type { Plaque } from "./TeamPlaque";
 
@@ -146,7 +148,7 @@ export type CardActRowProps = {
    * team's list, which the card's title links: the row then opens nothing, and draws no chevron and no hover.
    */
   href?: Route;
-  name: Words;
+  name: Words | AddressText;
   plaque?: Plaque;
   chip?: ChipProps;
   line?: Words;
@@ -160,20 +162,25 @@ export type CardActRowProps = {
  */
 export function CardActRow({ href, name, plaque, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined, withActs: acts !== undefined });
-  const words = nameWithChips({ card: true, led: plaque !== undefined });
+  const address = isAddress(name);
+  const words = nameWithChips({ card: true, led: plaque !== undefined, address });
+  const text = textOf(name);
+  const shown = address ? <AddressWords address={text} /> : undefined;
   const head = (
     <span className={words.line()}>
       <span className={words.head()}>
         <CutText
-          text={textOf(name)}
-          className={words.name()}>
-          {/* With no link the cut text draws the name's words itself. */}
-          {href === undefined ? undefined : (
+          text={text}
+          className={address ? addressWords({ class: "font-medium" }) : words.name()}>
+          {/* With no link the cut text draws the name's words itself, or an address's parts. */}
+          {href === undefined ? (
+            shown
+          ) : (
             <Link
               href={href}
-              placement="row"
-              label={name}
-            />
+              placement="row">
+              {shown ?? text}
+            </Link>
           )}
         </CutText>
       </span>

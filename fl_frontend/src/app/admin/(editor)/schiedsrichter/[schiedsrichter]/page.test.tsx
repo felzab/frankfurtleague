@@ -17,8 +17,14 @@ const state = { read: null as unknown };
 const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResponse => ({
   schiedsrichter: {
     id: ID,
-    name: "Mia Muster",
-    schule: null,
+    name: "mia@example.org",
+    first_name: null,
+    last_name: null,
+    team_id: null,
+    schein_expires_on: null,
+    schein_seen_by: null,
+    schein_seen_at: null,
+    schein_state: "missing",
     default_payment: 20,
     kontakt: { email: "mia@example.org", phone: null },
     confirmation: { sent_at: "2026-11-01", deadline: "2026-11-15" },
@@ -29,15 +35,23 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
   },
   delivery,
   bookings: [],
+  teams: [],
 });
 
-/** The same entry once its person confirmed through the link. */
+/** The same entry once its person confirmed through the link and the league saw their licence. */
 const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResponse => {
   const read = unanswered(delivery);
   return {
     ...read,
     schiedsrichter: {
       ...read.schiedsrichter,
+      name: "Mia Muster",
+      first_name: "Mia",
+      last_name: "Muster",
+      schein_expires_on: "2027-06-30",
+      schein_seen_by: "admin@example.org",
+      schein_seen_at: "2026-11-04T10:00:00+00:00",
+      schein_state: "valid",
       state: "confirmed",
       einwilligung: { confirmed_at: "2026-11-03", media: false, scope: "internal" },
     },

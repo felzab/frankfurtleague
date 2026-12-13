@@ -37,6 +37,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
 | [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)                                 | Whom a match picture may show, and how a reported or illegal picture goes |
 | [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)                 | When an administrator adds a contact to their Gruppe's group              |
+| [31. When the contract changes](#31-when-the-contract-changes)                                                                | How a new version of the agreement is compared with the site              |
 
 ---
 
@@ -110,11 +111,11 @@ line, and drops every other line. Compose reads `.env` for every command, so `do
 `logs` and `exec` typed in the checkout reach the build that runs. A later run that fails names the
 way back: the build it pins, or [Going back by hand](#going-back-by-hand).
 
-**The league's account is a line of that `.env`.** The match requests and their reminders name the
-transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the mails should print it, such
-as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the transfer out
-where the line is missing. The value never enters the repository. A line added, changed or removed
-reaches the frontend at its next start, so after the edit run
+**The league's account is a line of that `.env`.** The match requests, their reminders and the
+Kostenbeitrag mail name the transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the
+mails should print it, such as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real
+digits, and leave the transfer out where the line is missing. The value never enters the repository.
+A line added, changed or removed reaches the frontend at its next start, so after the edit run
 `docker compose up -d --wait --force-recreate frontend` in the checkout. The administration's page
 of the match request mail then shows the account under „Überweisung an“, and no such row once the
 line is removed.
@@ -215,6 +216,12 @@ refused. Only the migration's own counts prove that a rename ran.
 **Never run it inside the old image**: it judges stored documents against the models of the image it
 runs in, so a run there reads the old shape clean. After the migration it runs in the new image:
 from its published image before the deploy (step 4 below), and as above after it.
+
+**A file that computes new values from stored ones comes with a read-only count**, which the owner
+runs at an earlier [sitting](#23-a-sitting-against-the-cluster) while the site still serves,
+settling each case it lists as the instructions handed with it say, until it ends with exit 0, then
+once more before step 1. The migration file stops before its first write on the same cases, so a
+case left unsettled stops the outage with nothing written.
 
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
@@ -425,7 +432,7 @@ group, is deleted the same way once its matter is closed**, by whoever holds it;
 deletes a WhatsApp chat's messages on their own phone.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
-One person can hold several — a referee is a pupil, and a contact person can be both.
+One person can hold several: a pupil may also referee, and a contact person can be both.
 
 Where each role's data is read:
 
@@ -465,6 +472,10 @@ Where each role's data is read:
   - The grants: their own in `grants`, and each notice naming them still owed in `outbox`
     (`data.address`). A read-only query on those fields finds them, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
+  - Their address on each referee row whose licence they looked at
+    (`schiedsrichter.schein_seen_by`), until that licence has run out. The referee editor's
+    „Gesehen“ shows it, and a read-only query on that field finds them all, run with
+    `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
 - **Anyone else.**
   - The `auth` database's `verification` collection, which holds the address of whoever typed it
     into the sign-in form until the retention index removes the row (§14).
@@ -569,8 +580,11 @@ registration and grant the address holds, so one sign-in stays whole.
   each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
   left to move ends it, and so do another pupil signing in on the new address where a pupil row
   moves, a grant of the new address, an entry a person confirmed and an account still owed its
-  carry. The tool starts a holder's change for the owner alone; the owner discards it there, the
-  holder withdraws it on Konto, and the old address's stop link ends it too.
+  carry. Where the holder keeps a live referee row and an unconfirmed referee entry stands at the
+  new address, every pass fails to move it and logs it as passed over
+  ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that entry's link lapses or an
+  administrator retires the entry. The tool starts a holder's change for the owner alone; the owner
+  discards it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
@@ -1131,9 +1145,10 @@ took a sign-in account alone, which goes with the account sweep's first pass aft
 needs nothing. A restored row does not look erased, and each role's guard reads something the
 restore took away:
 
-- **A referee.** The whole row is back, with its name, school and contact members. Every booking the
-  erasure had left naming nobody or taken off names them again, so nothing reads as erased and they
-  are editable and bookable. The erasure does all of it again.
+- **A referee.** The whole row is back, with its names, its club, its licence and who looked at it,
+  and its contact members. Every booking the erasure had left naming nobody or taken off names them
+  again, so nothing reads as erased and they are editable and bookable. The erasure does all of it
+  again.
 - **A pupil.** The person, their photo and their squad rows are back and standing, and every line-up
   entry, goal and card the erasure had left naming nobody names them again. The erasure takes them
   and clears the entries again, asking no retirement first.
@@ -1856,3 +1871,25 @@ community. The club area tells such a contact to write in that group when a matc
 a contact left out has nowhere to write. A row shows the answer only once its person has confirmed,
 so a seat still „Unbestätigt“ is read again once it reads „Bestätigt“. Taking a person out of the
 groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
+
+## 31. When the contract changes
+
+**The agreement with the schools is the board's Google Doc, and the site follows it**, so every new
+version is compared with the site before the schools sign it. The comparison reads the map in
+[`../domain.md`](../domain.md#the-contracts-terms-on-the-site), which names each clause the site
+acts on and the one place on the site acting on it, and no figure.
+
+1. **Export the version to compare as a PDF from the Doc**, after raising the version in its header,
+   so the copy compared is the one the schools will sign.
+2. **Compare it with the map, or have it compared, clause by clause.** For each row, read the clause
+   in the agreement and the place the row names, and note every clause where the two say different
+   things. Note too every clause the site acts on that the map lacks, and every row whose clause the
+   new version moved or dropped.
+3. **The owner decides each difference on one side.** Where the site is to follow, the change is an
+   edit merged into `main` through a pull request, then deployed as
+   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says. Where the agreement is
+   to follow, its new wording goes into the Doc before signing opens; once a school has signed, a
+   change needs the agreement of both sides in text form (§ 9(1)). A difference kept on purpose goes
+   below the map, as the costs answer's „Generalversammlung“ stands there.
+4. **Bring the map up to date in a pull request**, the site change's where there is one, a clause
+   renumbered or a home moved included, so the next comparison starts from what is true.

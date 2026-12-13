@@ -7,10 +7,11 @@ from pydantic import BaseModel, Field
 from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.invitations.schemas import FLTeamLinkState
 from app.api.saisons.schemas import FLTeamPageSpiel
+from app.api.schiedsrichter.schemas import FLScheinState
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState, FLSpielbestaetigungViewAnsetzung
 from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRecord, FLTeamSaisonFacts, FLTeamSeat
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId
-from app.shared.schemas.literals import FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
+from app.shared.schemas.literals import FLConfirmationState, FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BaseReadModel
 
 type FLTeamPanelSpielbestaetigungState = Literal["valid", "vorschlag", "expired", "declined"]
@@ -60,10 +61,21 @@ class FLTeamPanelRegistrierung(BaseModel):
     admissible: bool
 
 
-class FLTeamOverviewResponse(BaseReadModel):
-    """A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
+class FLTeamPanelSchiedsrichter(BaseModel):
+    """One live referee tied to the team, as its card lists them."""
 
-    The three lists are open work alone and carry no totals.
+    schiedsrichter_id: CustomObjectId
+    # The two names joined once the referee has confirmed; before then the address of the team's own entry.
+    name: CustomNonEmptyString
+    state: FLConfirmationState
+    # Judged on the read at the server's Berlin date, so no page compares the licence's day to a clock of its own.
+    schein_state: FLScheinState
+
+
+class FLTeamOverviewResponse(BaseReadModel):
+    """A team's Übersicht in one read: the team's head, the work open for it, its three seats and its referees.
+
+    The three lists of work are open work alone and carry no totals.
     """
 
     # The season row's own code and the club's full name, which the page's head shows.
@@ -73,8 +85,13 @@ class FLTeamOverviewResponse(BaseReadModel):
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung]
     aufstellungen: list[FLTeamPanelAufstellung]
     registrierungen: list[FLTeamPanelRegistrierung]
+    # The last day of the season's ordinary registration, after which a pupil's entry is a Nachnominierung; null while
+    # the season takes no registration.
+    registrierung_ends_on: CustomDateString | None
     # One per person, an empty seat answered with no name: three, or two where the Trainer holds a second seat.
     seats: list[FLTeamSeat]
+    # Every one the card shows, uncapped, in their listed name's order.
+    schiedsrichter: list[FLTeamPanelSchiedsrichter]
 
 
 class FLTeamPanelSpiel(FLTeamPageSpiel):

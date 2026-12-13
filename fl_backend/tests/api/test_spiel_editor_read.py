@@ -1,6 +1,6 @@
 """The match editor's confirmation rows, judged as the party's pages judge them, its line-ups, report, pictures and whom they may not show."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -10,14 +10,19 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
+from app.api.spiele.crud import preview_spiel_save
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
-from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
+from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpielJoinedInternalListAdapter
 from app.core import clock
+from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
+from app.core.exceptions import FieldRefusal
 from tests import documents
 from tests.database import a_clean_database
 from tests.handles import wired
+from tests.payloads import spiel_patch_body
+from tests.spiel_saves import save_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -167,10 +172,19 @@ async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set
 SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
 
 
-async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo_replica_set_url: str):
-    """Read on 27 April, a match on 1 June is first asked about 21 days before it, on 11 May, as nobody was asked yet."""
+@pytest.mark.parametrize(
+    ("today", "request_on", "stand_in_enterable"),
+    [pytest.param("2026-04-27", "2026-05-11", False, id="weeks ahead"), pytest.param("2026-06-01", None, True, id="on the day")],
+)
+async def test_the_read_serves_the_day_the_pass_first_asks_and_whether_the_league_enters_the_referees_zusage(
+    mongo_replica_set_url: str, today: str, request_on: str | None, stand_in_enterable: bool
+):
+    """A match on 1 June is first asked about 21 days before it, on 11 May; on its day no pass asks, so the league enters the Zusage."""
 
-    spiel = {**_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}), "date": "2026-06-01"}
+    spiel = {
+        **_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}, schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}),
+        "date": "2026-06-01",
+    }
 
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
@@ -179,9 +193,9 @@ async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo
         await database[Collection.SAISON_TEAMS].insert_many(
             [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
         )
-        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant("2026-04-27", "12:00:00"))
+        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant(today, "12:00:00"))
 
-    assert editor.request_on == "2026-05-11"
+    assert (editor.request_on, editor.stand_in_enterable) == (request_on, stand_in_enterable)
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
@@ -313,6 +327,93 @@ async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_
         HOME: (False, False),
         SCHIEDSRICHTER: (False, True),
     }
+
+
+async def test_a_live_schiedsrichter_holding_no_fee_yet_is_offered_without_one(mongo_replica_set_url: str):
+    """A club's entry holds no fee until an administrator's first save; read as a fee, it would stop every fixture's editor opening."""
+
+    spiel = _spiel()
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SCHIEDSRICHTER].insert_one(
+            documents.schiedsrichter_document(
+                SCHIEDSRICHTER, email="neu.eingetragen@example.com", name=None, default_payment=None, einwilligung=None
+            )
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert [(entry.id, entry.name, entry.default_payment) for entry in editor.schiedsrichter] == [
+        (SCHIEDSRICHTER, "neu.eingetragen@example.com", None)
+    ]
+
+
+async def _booking_refused(judged: Awaitable[Any]) -> tuple[str, dict[str, Any]] | None:
+    """The code and bounds the save's judgement refuses the referee's box with, or `None` where it passes."""
+
+    try:
+        await judged
+    except FieldRefusal as refusal:
+        (fault,) = (fault for fault in refusal.faults if fault.path == ("schiedsrichter", "schiedsrichter_id"))
+        return fault.code, dict(fault.bounds)
+
+    return None
+
+
+# Read and judged on 27 April, the match on 2 May, which the save below moves to 3 May.
+JUDGED_AT = clock.german_instant("2026-04-27", "12:00:00")
+MOVED_TO = "2026-05-03"
+SCHEIN_VALID = "2027-06-30"
+
+
+@pytest.mark.parametrize(
+    ("record", "served", "code", "bounds"),
+    [
+        pytest.param(
+            {"schein_expires_on": "2026-05-01"},
+            {"reason": "schein_expires", "schein_expires_on": "2026-05-01"},
+            Code.BOOKING_SCHEIN_EXPIRES,
+            {"latest": "2026-05-01"},
+            id="ends-before-the-day",
+        ),
+        pytest.param({"team_id": HOME}, {"reason": "own_team"}, Code.BOOKING_OWN_TEAM, {}, id="own-team"),
+        pytest.param({}, None, None, {}, id="bookable"),
+    ],
+)
+async def test_the_picker_serves_the_reason_the_save_refuses_a_booking_for(
+    mongo_replica_set_url: str, record: dict[str, Any], served: dict[str, Any] | None, code: Code | None, bounds: dict[str, Any]
+):
+    """The offer and the refusal read one judgement: a referee the picker offers is one the save books, and a greyed one it refuses."""
+
+    spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
+    schiedsrichter = documents.confirmed_schiedsrichter_document(
+        SCHIEDSRICHTER, "pfiff@example.com", "Rita Pfiff", confirmed_at="2026-03-01", **{"schein_expires_on": SCHEIN_VALID, **record}
+    )
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SCHIEDSRICHTER].insert_one(schiedsrichter)
+        editor = await _editor_read(database, spiel["_id"], now=JUDGED_AT)
+        # The save moving the match a day keeps the referee and judges the booking again, as a fresh booking is judged.
+        payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel, date=MOVED_TO))
+        async with client.start_session(snapshot=True) as session:
+            refused = await _booking_refused(
+                preview_spiel_save(
+                    spiel_id=spiel["_id"], payload=payload, collections=save_collections(database), now=JUDGED_AT, session=session
+                )
+            )
+
+    (offered,) = editor.schiedsrichter
+    assert (None if offered.refusal is None else offered.refusal.model_dump()) == served
+    assert refused == (None if code is None else (code, bounds))
 
 
 async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_replica_set_url: str):

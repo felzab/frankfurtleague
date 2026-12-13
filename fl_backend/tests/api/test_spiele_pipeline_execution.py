@@ -387,6 +387,36 @@ class TestTheSchiedsrichterIsServedOnceAgreed:
 
         assert confirmed is True
 
+    async def test_their_agreement_closed_at_the_match_still_publishes_them_once_its_kick_off_is_corrected(self, mongo_replica_set_url: str):
+        """The pass judged the agreement at the match: re-judged against the corrected hour, a played match loses its referee's name."""
+
+        played = {**a_refereed_spiel(), "team1": {**HOME_SIDE, "tore": 2}, "team2": {**AWAY_SIDE, "tore": 1}, "ergebnis": "2:1"}
+        rows = [
+            a_schiedsrichter_row(
+                played, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed={"reason": "spiel_decided", "matched": True}
+            )
+        ]
+
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel={**played, "time": "18:30:00"}) as database:
+            document = await joined(database)
+
+        assert not withheld(document)
+
+    async def test_their_agreement_the_pass_closed_as_left_withholds_them_once_the_spiel_moved_back(self, mongo_replica_set_url: str):
+        """The close stored that the agreement no longer answered the match: the slot it named again settles nothing until asked afresh."""
+
+        spiel = a_refereed_spiel()
+        rows = [
+            a_schiedsrichter_row(
+                spiel, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed={"reason": "ansetzung_changed", "matched": False}
+            )
+        ]
+
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            document = await joined(database)
+
+        assert withheld(document)
+
     async def test_a_request_open_after_the_spiel_moved_back_withholds_them_whatever_they_agreed_before(self, mongo_replica_set_url: str):
         """Moved away and back, the slot is asked afresh: their agreement to it, closed for the move, matches again and decides nothing."""
 

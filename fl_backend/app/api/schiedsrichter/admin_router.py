@@ -8,7 +8,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.crud import delivery_of
 from app.api.outbox.schemas import FLOutboxReference
-from app.api.schiedsrichter.crud import owe_the_confirmation
+from app.api.schiedsrichter.crud import judge_the_club, owe_the_confirmation, pull_team_offer
 from app.api.schiedsrichter.schemas import (
     FLPatchSchiedsrichterPayload,
     FLPatchSchiedsrichterResponse,
@@ -25,16 +25,21 @@ from app.api.schiedsrichter.services import (
     ADMIN_ROW_FIELDS,
     EINWILLIGUNG_FIELD,
     INVITE_FIELDS,
+    LISTED_NAME_ORDER,
+    LISTED_NAME_STAGE,
+    build_held_address_filter,
     build_unplayed_assignment_filter,
-    compose_admin,
     compose_correction_update,
     compose_entry,
+    compose_listed,
+    compose_look_update,
     compose_mint_update,
     find_already_answered_refusal,
     find_confirmed_address_refusal,
+    find_held_address_refusal,
     find_missing_address_refusal,
+    find_name_refusals,
     find_retired_refusal,
-    find_schiedsrichter_name_refusal,
     find_schiedsrichter_retire_refusal,
     owes_reactivation_mint,
 )
@@ -48,7 +53,6 @@ from app.core.crud import (
     aggregate_many_from_db,
     find_stale_save_refusal,
     insert_live,
-    is_held_elsewhere,
     patch_one_in_db,
     pull_one_from_db,
     pull_whole_from_db,
@@ -67,15 +71,19 @@ from app.core.dependencies import (
     SnapshotSession,
     SpieleCollection,
     SpieleReadCollection,
+    TeamsCollection,
+    TeamsReadCollection,
 )
+from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
+from app.core.security import ActorEmail
 from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
 
-# Admin-guarded, not base: a referee is a pupil, so their contact details and school are admin-tier, as is the fee,
-# which is money.
+# Admin-guarded, not base: what this router serves and writes of a referee, their contact details, club and fee, is the
+# administration's.
 router = APIRouter(
     prefix="/schiedsrichter",
     dependencies=ADMIN_TIER,
@@ -85,23 +93,26 @@ router = APIRouter(
 @router.get("", summary="List Schiedsrichter")
 async def get_schiedsrichter(
     schiedsrichter_collection: SchiedsrichterReadCollection,
+    teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterListResponse:
-    """Every referee in name order, retired ones included, each with where their entry stands today.
+    """Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
 
     The list is the one way into a retired referee's page, and a played match still names them.
     """
 
-    schiedsrichter_raw = await pull_whole_from_db(
-        collection=schiedsrichter_collection,
-        db_filter={},
-        projection=dict(ADMIN_ROW_FIELDS),
-        sort_by=[("name", 1)],
-        collation=GERMAN_COLLATION,
+    schiedsrichter_raw, teams = await concurrently(
+        aggregate_many_from_db(
+            collection=schiedsrichter_collection,
+            pipeline=[LISTED_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, LISTED_NAME_ORDER],
+            collation=GERMAN_COLLATION,
+        ),
+        pull_team_offer(teams_collection=teams_collection, own_team_id=None),
     )
 
     return FLSchiedsrichterListResponse(
-        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_admin(row, today=today)) for row in schiedsrichter_raw]
+        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_listed(row, today=today)) for row in schiedsrichter_raw],
+        teams=teams,
     )
 
 
@@ -114,15 +125,22 @@ async def get_schiedsrichter_by_id(
     schiedsrichter_collection: SchiedsrichterReadCollection,
     outbox_collection: OutboxReadCollection,
     spiele_collection: SpieleReadCollection,
+    teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterSingleResponse:
     """One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
 
-    Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+    Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+    answers 404.
     """
 
-    schiedsrichter_raw = await pull_one_from_db(collection=schiedsrichter_collection, db_filter={"_id": schiedsrichter_id})
-    delivery, bookings = await concurrently(
+    found = await aggregate_many_from_db(
+        collection=schiedsrichter_collection, pipeline=[{"$match": {"_id": schiedsrichter_id}}, LISTED_NAME_STAGE], limit=1
+    )
+    if not found:
+        raise DocumentNotFoundError()
+    [schiedsrichter_raw] = found
+    delivery, bookings, teams = await concurrently(
         delivery_of(
             outbox_collection=outbox_collection,
             reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),
@@ -132,12 +150,14 @@ async def get_schiedsrichter_by_id(
             collection=spiele_collection,
             pipeline=build_spiele_pipeline(build_unplayed_assignment_filter(schiedsrichter_id), sort_by=[("saison_id", 1), ("spiel_nr", 1)]),
         ),
+        pull_team_offer(teams_collection=teams_collection, own_team_id=schiedsrichter_raw.get("team_id")),
     )
 
     return FLSchiedsrichterSingleResponse(
-        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
+        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_listed(schiedsrichter_raw, today=today)),
         delivery=delivery,
         bookings=[FLSpielJoinedAdmin.model_validate(row) for row in bookings],
+        teams=teams,
     )
 
 
@@ -152,6 +172,7 @@ async def get_schiedsrichter_by_id(
 async def post_schiedsrichter(
     schiedsrichter_data: FLPostSchiedsrichterPayload,
     schiedsrichter_collection: SchiedsrichterCollection,
+    teams_collection: TeamsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     session: SnapshotSession,
@@ -159,33 +180,36 @@ async def post_schiedsrichter(
     germany_now: GermanyNow,
     dry_run: DryRun = False,
 ) -> FLPostSchiedsrichterResponse | Response:
-    """Create a referee and owe them their confirmation link, answering the address it goes to.
+    """Create a referee by their address and owe them their confirmation link, answering the address it goes to.
 
-    Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
-    be, and answers 204 and writes nothing where it would land.
+    An address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the
+    create would be, and answers 204 and writes nothing where it would land.
     """
 
-    email = schiedsrichter_data.kontakt.email
+    email = schiedsrichter_data.email
 
     async def judge(session: AsyncClientSession) -> None:
         # Every refusal of the create, in its transaction or the dry run's snapshot alike.
-        taken = await is_held_elsewhere(
-            collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=None, session=session
-        )
-        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
+        held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
+        await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
 
     if dry_run:
         await judge(session)
         return dry_run_passed()
 
     async def judge_and_create(session: AsyncClientSession) -> None:
+        # Two creates of one address meet at `uniq_schiedsrichter_live_email` as a write conflict, and the retried one is
+        # refused here.
         await judge(session)
 
         created = await insert_live(
             collection=schiedsrichter_collection,
             document={
-                **schiedsrichter_data.model_dump(mode="json"),
-                **compose_entry(today=today),
+                **schiedsrichter_data.model_dump(context={"keep_oid": True}, include={"team_id", "default_payment"}),
+                # The league's own entry, whatever club the referee belongs to.
+                "entered_by_team_id": None,
+                **compose_entry(email=email, today=today),
             },
             session=session,
         )
@@ -218,21 +242,24 @@ async def patch_schiedsrichter(
     schiedsrichter_id: CustomObjectId,
     schiedsrichter_data: FLPatchSchiedsrichterPayload,
     schiedsrichter_collection: SchiedsrichterCollection,
+    teams_collection: TeamsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
+    operator: ActorEmail,
     dry_run: DryRun = False,
 ) -> FLPatchSchiedsrichterResponse | Response:
     """Update a referee on the `version` the editor was served, answering the version stored.
 
-    A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
-    confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
-    answers 204 and writes nothing where it would land.
+    A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a
+    confirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none
+    after it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,
+    answering 204 and writing nothing where it would land.
     """
 
-    payload = schiedsrichter_data.model_dump(mode="json", exclude={"version"})
+    payload = schiedsrichter_data.model_dump(context={"keep_oid": True}, exclude={"version"})
     email = schiedsrichter_data.kontakt.email
 
     async def judge(session: AsyncClientSession) -> Mapping[str, Any]:
@@ -240,18 +267,21 @@ async def patch_schiedsrichter(
         stored = await pull_one_from_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": schiedsrichter_id},
-            projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1, "inactive_since": 1, VERSION_FIELD: 1},
+            projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1, "inactive_since": 1, "schein_expires_on": 1, VERSION_FIELD: 1},
             session=session,
         )
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=schiedsrichter_data.version))
         refuse(find_confirmed_address_refusal(stored=stored, payload_email=email))
-
-        taken = await is_held_elsewhere(
-            collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=schiedsrichter_id, session=session
-        )
-        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
+        # A live row alone: a retired one holds no place, and its reactivation is judged again.
+        if stored.get("inactive_since") is None:
+            held = await schiedsrichter_collection.count_documents(
+                build_held_address_filter(email, excluding_id=schiedsrichter_id), limit=1, session=session
+            )
+            refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
+        refuse_faults(find_name_refusals(stored=stored, first_name=schiedsrichter_data.first_name, last_name=schiedsrichter_data.last_name))
+        await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
         return stored
 
     if dry_run:
@@ -262,7 +292,8 @@ async def patch_schiedsrichter(
         # A fixture names the referee by id and reads the name at its own read, so nothing else is written; each
         # fixture keeps the `payment` agreed for it.
         stored = await judge(session)
-        update, minted = compose_correction_update(stored=stored, payload=payload, payload_email=email, today=today)
+        looked = compose_look_update(stored=stored, schein_expires_on=schiedsrichter_data.schein_expires_on, by=operator, now=germany_now)
+        update, minted = compose_correction_update(stored=stored, payload={**payload, **looked}, payload_email=email, today=today)
 
         updated_document_raw = await patch_one_in_db(
             collection=schiedsrichter_collection,
@@ -365,8 +396,8 @@ async def reactivate_schiedsrichter(
 ) -> FLSchiedsrichterReactivateResponse:
     """Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
 
-    One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
-    one who has answered, holds no address a link can go to, or is back already, is owed none.
+    One who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a
+    link can go to, or is back already, is owed none; an address a live referee holds since is refused.
     """
 
     async def reactivate_and_ask(session: AsyncClientSession) -> str | None:
@@ -379,6 +410,12 @@ async def reactivate_schiedsrichter(
         # A second press finds the referee back: nothing moves, so nothing is recorded.
         if stored.get("inactive_since") is None:
             return None
+
+        # The person entered again since the retirement: bringing this row back would store them twice.
+        held = await schiedsrichter_collection.count_documents(
+            build_held_address_filter(stored["kontakt"]["email"], excluding_id=schiedsrichter_id), limit=1, session=session
+        )
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
 
         email = stored["kontakt"]["email"] if owes_reactivation_mint(stored=stored) else None
 

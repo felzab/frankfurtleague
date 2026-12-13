@@ -2,29 +2,49 @@ from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import find_own_entry_refusal, press_own_einwilligung
-from app.api.identity.crud import roles_of
+from app.api.identity.crud import refuse_without_a_seat, roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
 from app.api.saisons.schemas import FLOwnSaisonsResponse
-from app.api.schiedsrichter.schemas import FLSchiedsrichterSpieleResponse
+from app.api.schiedsrichter.crud import owe_the_confirmation
+from app.api.schiedsrichter.schemas import (
+    FLPostClubSchiedsrichterPayload,
+    FLPostSchiedsrichterResponse,
+    FLSchiedsrichterMint,
+    FLSchiedsrichterSpieleResponse,
+)
 from app.api.schiedsrichter.services import (
     EINWILLIGUNG_FIELD,
+    build_held_address_filter,
     build_self_saisons_pipeline,
     build_self_schiedsrichter_filter,
     build_self_spiele_pipeline,
+    compose_entry,
     compose_self_spiel,
+    find_held_address_refusal,
 )
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
+from app.core.crud import (
+    aggregate_many_from_db,
+    insert_live,
+    patch_past_the_version_in_db,
+    refuse,
+    refuse_faults,
+)
 from app.core.dependencies import (
     DBClient,
+    GermanDay,
     GermanyNow,
+    OutboxCollection,
     SchiedsrichterCollection,
     SnapshotSession,
     SpieleReadCollection,
 )
+from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
+from app.core.transactions import transact
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSchiedsrichterAccountEinwilligungPayload
 
@@ -71,6 +91,69 @@ async def patch_einwilligung(
         db=db,
         now=germany_now,
     )
+
+
+@router.post(
+    f"/teams{by_id('team_id')}/saisons/{{saison_id}}",
+    status_code=status.HTTP_201_CREATED,
+    summary="Enter a team's own Schiedsrichter as its seat holder",
+)
+async def post_club_schiedsrichter(
+    team_id: CustomObjectId,
+    saison_id: str,
+    schiedsrichter_data: FLPostClubSchiedsrichterPayload,
+    identifier: PersonIdentifier,
+    records: SubjectLookup,
+    schiedsrichter_collection: SchiedsrichterCollection,
+    outbox_collection: OutboxCollection,
+    db: DBClient,
+    today: GermanDay,
+    germany_now: GermanyNow,
+) -> FLPostSchiedsrichterResponse:
+    """Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.
+
+    Any contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,
+    as the league's entry refuses it.
+    """
+
+    email = schiedsrichter_data.email
+
+    async def judge_and_enter(session: AsyncClientSession) -> None:
+        await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
+
+        # Two entries of one address meet at `uniq_schiedsrichter_live_email` as a write conflict, and the retried one is
+        # refused here.
+        held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
+
+        created = await insert_live(
+            collection=schiedsrichter_collection,
+            document={"team_id": team_id, "entered_by_team_id": team_id, "default_payment": None, **compose_entry(email=email, today=today)},
+            session=session,
+        )
+        await record_act(
+            collection=schiedsrichter_collection,
+            action="schiedsrichter.created",
+            by=ACT_BY_KONTAKT,
+            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            record_id=created.inserted_id,
+            session=session,
+        )
+        await owe_the_confirmation(
+            outbox_collection=outbox_collection,
+            schiedsrichter_id=created.inserted_id,
+            email=email,
+            deadline=confirmation_deadline_from(today=today),
+            version=0,
+            now=germany_now,
+            session=session,
+        )
+
+    # One transaction over the seat, the judgement, the row and the mail: a seat ended or an address taken between the
+    # read and the write conflicts rather than landing.
+    await transact(db, judge_and_enter)
+
+    return FLPostSchiedsrichterResponse(confirmation=FLSchiedsrichterMint(email=email))
 
 
 @router.get(

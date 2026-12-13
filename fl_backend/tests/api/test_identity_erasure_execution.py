@@ -19,6 +19,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
 from app.core.logging import JSONFormatter
+from app.core.recording import ERASED_ACTOR_MARKER
 from app.core.security import PASSKEY_FACTOR
 from app.core.transactions import transaction_session
 from tests import documents
@@ -53,9 +54,11 @@ from tests.erasure_corpus import (
     HOME_TEAM_OID,
     IDENTIFIER,
     LAST_NAME,
+    LOOKED_AT_LICENCE,
     MOVING_PUPIL_CHANGE_OID,
     NOW,
     OTHER_SCHIEDSRICHTER_CHANGE_OID,
+    OTHER_SCHIEDSRICHTER_OID,
     OTHER_SPIELBERICHT_OID,
     OTHER_SPIELBESTAETIGUNG_OID,
     PATH,
@@ -282,6 +285,19 @@ class TestWhatStandsBesideThem:
 
         assert found == [(THEIR_SPIELBERICHT_OID, THEIR_REMARKS), (OTHER_SPIELBERICHT_OID, THEIR_REMARKS)]
 
+    async def test_a_licence_they_looked_at_stands_and_names_the_marker(self, mongo_replica_set_url: str):
+        """An administrator's address on the referee rows they looked at would outlive their erasure, and the log's year."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await erased_over_http(mongo_replica_set_url)
+
+            row = await the_row(database, Collection.SCHIEDSRICHTER, {"_id": OTHER_SCHIEDSRICHTER_OID})
+
+        assert {field: row[field] for field in ("schein_expires_on", "schein_seen_by", "schein_seen_at")} == {
+            **LOOKED_AT_LICENCE,
+            "schein_seen_by": ERASED_ACTOR_MARKER,
+        }
+
     async def test_a_mailbox_sharing_their_local_part_keeps_every_record(self, mongo_replica_set_url: str):
         """Read before as well, so a seed that stopped writing a record fails rather than agreeing with the erasure on a zero."""
 
@@ -431,6 +447,7 @@ class TestTheJournal:
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
             f"{Collection.PICTURES}/{REPORTED_LOGO_OID}/reports.1.email",
             f"{Collection.OUTBOX}/{mail_id}/to",
+            f"{Collection.SCHIEDSRICHTER}/{OTHER_SCHIEDSRICHTER_OID}/schein_seen_by",
         }
 
         assert status == 204
@@ -504,7 +521,8 @@ class TestTheScope:
         assert found == (0, 0, IDENTIFIER, 1, True, 1, True)
 
 
-# A second referee record at their address, booked on a fixture of its own: the address may hold several.
+# A second referee record at their address, retired and booked on a fixture of its own: the address may hold
+# several, one of them live.
 SECOND_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00023")
 SECOND_SCHIEDSRICHTER_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00063")
 
@@ -516,9 +534,15 @@ class TestEveryRecordOfAnArm:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await database[Collection.SCHIEDSRICHTER].insert_one(
-                schiedsrichter(
-                    SECOND_SCHIEDSRICHTER_OID, email=IDENTIFIER, name="Zorbanax Quillfeather II", kontakt={"phone": PHONE, "email": IDENTIFIER}
-                )
+                {
+                    **schiedsrichter(
+                        SECOND_SCHIEDSRICHTER_OID,
+                        email=IDENTIFIER,
+                        name="Zorbanax Quillfeather II",
+                        kontakt={"phone": PHONE, "email": IDENTIFIER},
+                    ),
+                    "inactive_since": "2126-01-01",
+                }
             )
             await database[Collection.SPIELE].insert_one(
                 spiel_document(

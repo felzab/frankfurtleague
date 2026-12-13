@@ -266,15 +266,17 @@ async def patch_past_the_version_in_db(
 ) -> int:
     """Write fields no form saves onto the documents the filter names, each one's `version` left standing, and answer how many it matched.
 
-    A way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
+    A way past the count, for seven kinds of write: an anchor, which changes nothing a reader sees; a link's
     hash, minted when its mail is handed out; a person's own press on their own block, a consent moved or a seat
     confirmed; an administrator's entry of a withdrawal its person asked for by mail, which moves what their press
-    moves; and a job writing only bookkeeping no form saves, a reminder stamped, so no
-    administrator's save is refused over mail bookkeeping. A press names the state it moves in `db_filter`, or judges
+    moves; an erasure or an address change rewriting `schein_seen_by` where an erased or moved administrator stood as
+    who looked at a licence; the referees' pass clearing `schein_seen_by` once the licence it vouches for has run out; and a job
+    writing only bookkeeping no form saves, a reminder stamped, so no administrator's save is
+    refused over mail bookkeeping. A press names the state it moves in `db_filter`, or judges
     it on a read inside `session`, so a second press finds it moved: the count is not what holds a press.
 
     Never for a field a form saves: a save read before such a write would then put the old value back unrefused. A
-    job or a fan-out changing what a form shows goes through `patch_one_in_db` or `patch_many_in_db`, which raise the
+    job or a fan-out changing a field a form saves goes through `patch_one_in_db` or `patch_many_in_db`, which raise the
     count.
     """
 

@@ -95,6 +95,7 @@ import type {
   FLPostBanListEntryPayload,
   FLPostBanListEntryResponse,
   FLPostBewerbungPayload,
+  FLPostClubSchiedsrichterPayload,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
   FLPostSchiedsrichterPayload,
@@ -2182,7 +2183,7 @@ export const getSchiedsrichterGetSchiedsrichterUrl = () => {
 };
 
 /**
- * Every referee in name order, retired ones included, each with where their entry stands today.
+ * Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
  *
  * The list is the one way into a retired referee's page, and a played match still names them.
  * @summary List Schiedsrichter
@@ -2203,10 +2204,10 @@ export const getSchiedsrichterPostSchiedsrichterUrl = (params?: SchiedsrichterPo
 };
 
 /**
- * Create a referee and owe them their confirmation link, answering the address it goes to.
+ * Create a referee by their address and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
- * be, and answers 204 and writes nothing where it would land.
+ * An address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the
+ * create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichter = async (
@@ -2227,7 +2228,7 @@ export const getSchiedsrichterPostConfirmationUrl = () => {
 };
 
 /**
- * Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.
+ * Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.
  *
  * The caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as
  * long as that entry lives.
@@ -2272,10 +2273,10 @@ export const getSchiedsrichterGetConfirmationViewUrl = () => {
 };
 
 /**
- * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
+ * What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.
  *
- * A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
- * an objection erased the entry, so its link opens nothing.
+ * A confirmed or an expired link is served in that state rather than refused, and the club is null for the league's
+ * entry; an objection erased the entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationView = async (
@@ -2333,11 +2334,11 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
 };
 
 /**
- * Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.
+ * Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
  * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referee entries whose link lapsed unanswered
+ * @summary Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -2345,6 +2346,31 @@ export const schiedsrichterSweepSchiedsrichter = async (
   return systemKeyPassTransport<FLSchiedsrichterSweepResponse>(getSchiedsrichterSweepSchiedsrichterUrl(), {
     ...options,
     method: "POST",
+  });
+};
+
+export const getSchiedsrichterPostClubSchiedsrichterUrl = (teamId: string, saisonId: string) => {
+  return `/api/schiedsrichter/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.
+ *
+ * Any contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,
+ * as the league's entry refuses it.
+ * @summary Enter a team's own Schiedsrichter as its seat holder
+ */
+export const schiedsrichterPostClubSchiedsrichter = async (
+  teamId: string,
+  saisonId: string,
+  fLPostClubSchiedsrichterPayload: FLPostClubSchiedsrichterPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<FLPostSchiedsrichterResponse> => {
+  return adminKeyTransport<FLPostSchiedsrichterResponse>(getSchiedsrichterPostClubSchiedsrichterUrl(teamId, saisonId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLPostClubSchiedsrichterPayload),
   });
 };
 
@@ -2375,7 +2401,8 @@ export const getSchiedsrichterGetSchiedsrichterByIdUrl = (schiedsrichterId: stri
 /**
  * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+ * answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterById = async (
@@ -2399,9 +2426,10 @@ export const getSchiedsrichterPatchSchiedsrichterUrl = (schiedsrichterId: string
 /**
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
- * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
- * answers 204 and writes nothing where it would land.
+ * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a
+ * confirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none
+ * after it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,
+ * answering 204 and writing nothing where it would land.
  * @summary Update a Schiedsrichter
  */
 export const schiedsrichterPatchSchiedsrichter = async (
@@ -2469,8 +2497,8 @@ export const getSchiedsrichterReactivateSchiedsrichterUrl = (schiedsrichterId: s
 /**
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
  *
- * One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
- * one who has answered, holds no address a link can go to, or is back already, is owed none.
+ * One who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a
+ * link can go to, or is back already, is owed none; an address a live referee holds since is refused.
  * @summary Bring a deactivated Schiedsrichter back
  */
 export const schiedsrichterReactivateSchiedsrichter = async (
@@ -2524,6 +2552,29 @@ export const spielberichtePutSpielberichtBericht = async (
     method: "PUT",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(fLSpielberichtPayload),
+  });
+};
+
+export const getSpielbestaetigungenEnterStandInZusageUrl = (spielId: string) => {
+  return `/api/spielbestaetigungen/spiele/${encodeURIComponent(String(spielId))}/enter`;
+};
+
+/**
+ * Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
+ *
+ * The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.
+ * @summary Record the booked referee's Zusage where no request asks them
+ */
+export const spielbestaetigungenEnterStandInZusage = async (
+  spielId: string,
+  fLSpielbestaetigungEnterPayload: FLSpielbestaetigungEnterPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getSpielbestaetigungenEnterStandInZusageUrl(spielId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLSpielbestaetigungEnterPayload),
   });
 };
 
@@ -2600,8 +2651,8 @@ export const getSpielbestaetigungenPostTeamAnswerUrl = (spielbestaetigungId: str
 /**
  * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
  *
- * It writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the
- * administrator's own save of that date would be.
+ * It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
+ * never on the booked referee, whom the administrator's save of that date judges.
  * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswer = async (
@@ -2624,7 +2675,8 @@ export const getSpielbestaetigungenDiscardSpielbestaetigungUrl = (spielbestaetig
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
  *
- * The public fixture counts it as the club's agreement, and the club is told that the date stands.
+ * The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
+ * their share where that agreement settles it.
  * @summary Discard a club's proposed date
  */
 export const spielbestaetigungenDiscardSpielbestaetigung = async (
@@ -3459,7 +3511,8 @@ export const getTeamsGetTeamOverviewUrl = (teamId: string, saisonId: string) => 
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No address, telephone number, birthdate or consent record of anybody is served.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverview = async (

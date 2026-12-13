@@ -51,8 +51,9 @@ const readState = cache(async (): Promise<MailedState> => {
       return {
         state: "question",
         title: COPY.page.entryConfirmation,
-        // No facts rows: the link's view names no record beyond the deadline, which stands last.
-        sentence: WORDS.opening,
+        // No facts rows: the only record the link's view names is the club that entered the referee, null for the league's
+        // entry, which the opening names; the deadline stands last.
+        sentence: view.team === null ? WORDS.opening.league : WORDS.opening.team({ record: view.team }),
         more: WORDS.more,
         sentenceAfter: SERVER_COPY.entryConfirmation.deadline(dayOf(view.deadline)),
         run: answerSchiedsrichter,
@@ -71,6 +72,7 @@ const readState = cache(async (): Promise<MailedState> => {
             minimumAge={view.minimum_age}
             earliestBirth={bornAfter(today, view.maximum_age)}
             latestBirth={bornBy(today, view.minimum_age)}
+            schiedsrichter={{ label: WORDS.scheinHeld, line: WORDS.scheinShow }}
           />
         ),
       };

@@ -93,6 +93,9 @@
           "team_entry_bewerbung_open",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
+          "booking_without_schein",
+          "booking_schein_expires",
+          "booking_own_team",
           "spiel_double_booked",
           "spiel_outside_spieltag",
           "spieltag_outside_saison",
@@ -557,8 +560,15 @@
       "FLAccountErasureSchiedsrichter": {
         "properties": {
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [
@@ -782,8 +792,15 @@
             "title": "Birth Date"
           },
           "default_payment": {
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "einwilligung": {
             "$ref": "#/components/schemas/FLAccountEinwilligung"
@@ -803,12 +820,24 @@
             "title": "Name",
             "type": "string"
           },
+          "schein_expires_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Expires On"
+          },
           "schiedsrichter_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Schiedsrichter Id",
             "type": "string"
           },
-          "schule": {
+          "team_name": {
             "anyOf": [
               {
                 "type": "string"
@@ -817,16 +846,17 @@
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Team Name"
           }
         },
         "required": [
           "schiedsrichter_id",
           "name",
-          "schule",
+          "schein_expires_on",
           "kontakt",
           "birth_date",
           "default_payment",
+          "team_name",
           "einwilligung",
           "evidence_state",
           "givable"
@@ -5744,6 +5774,10 @@
         "title": "FLKontaktpersonAdmin",
         "type": "object"
       },
+      "FLKostenbeitragCapEuros": {
+        "const": 120,
+        "type": "integer"
+      },
       "FLLandingBeforeStart": {
         "description": "Before its start date: its opening match, the earliest dated group match, null while none is.",
         "properties": {
@@ -6383,6 +6417,7 @@
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
                 "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
+                "spiel_kostenbeitrag": "#/components/schemas/FLSpielKostenbeitragData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6428,6 +6463,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLSpielRequestData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielKostenbeitragData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungData"
@@ -7456,31 +7494,75 @@
         "additionalProperties": false,
         "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
-          },
-          "kontakt": {
-            "$ref": "#/components/schemas/FLKontaktPayload"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
-            "title": "Name",
-            "type": "string"
-          },
-          "schule": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "First Name"
+          },
+          "kontakt": {
+            "$ref": "#/components/schemas/FLKontaktPayload"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "schein_expires_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "pattern": "^\\s*$",
+                "type": "string"
+              }
+            ],
+            "title": "Schein Expires On"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
           },
           "version": {
             "minimum": 0.0,
@@ -7490,8 +7572,10 @@
         },
         "required": [
           "kontakt",
-          "name",
-          "schule",
+          "first_name",
+          "last_name",
+          "team_id",
+          "schein_expires_on",
           "default_payment",
           "version"
         ],
@@ -8291,6 +8375,23 @@
         "title": "FLPostBewerbungPayload",
         "type": "object"
       },
+      "FLPostClubSchiedsrichterPayload": {
+        "additionalProperties": false,
+        "description": "A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FLPostClubSchiedsrichterPayload",
+        "type": "object"
+      },
       "FLPostRegistrierungPayload": {
         "additionalProperties": false,
         "description": "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -8391,46 +8492,49 @@
       },
       "FLPostSchiedsrichterPayload": {
         "additionalProperties": false,
+        "description": "The league's entry: the address the referee confirms at, who gives the rest of their details themselves.",
         "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
-          },
-          "kontakt": {
-            "$ref": "#/components/schemas/FLKontaktPayload"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
-            "title": "Name",
-            "type": "string"
-          },
-          "schule": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Team Id"
           }
         },
         "required": [
-          "kontakt",
-          "name",
-          "schule",
+          "email",
+          "team_id",
           "default_payment"
         ],
         "title": "FLPostSchiedsrichterPayload",
         "type": "object"
       },
       "FLPostSchiedsrichterResponse": {
-        "description": "The link the create owed the referee, which every create owes.",
+        "description": "The link an entry owed the referee, the league's or a club's, which every entry owes.",
         "properties": {
           "confirmation": {
             "$ref": "#/components/schemas/FLSchiedsrichterMint"
@@ -10398,6 +10502,13 @@
         "title": "FLSaisonsAdminRefusals",
         "type": "object"
       },
+      "FLScheinState": {
+        "enum": [
+          "valid",
+          "missing"
+        ],
+        "type": "string"
+      },
       "FLSchiedsrichterAccountEinwilligungPayload": {
         "additionalProperties": false,
         "description": "A referee's own two choices on their record.",
@@ -10432,8 +10543,15 @@
             "$ref": "#/components/schemas/FLConfirmation"
           },
           "default_payment": {
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "einwilligung": {
             "anyOf": [
@@ -10444,6 +10562,17 @@
                 "type": "null"
               }
             ]
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
           },
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -10465,12 +10594,7 @@
           "kontakt": {
             "$ref": "#/components/schemas/FLSchiedsrichterKontakt"
           },
-          "name": {
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "schule": {
+          "last_name": {
             "anyOf": [
               {
                 "type": "string"
@@ -10479,10 +10603,65 @@
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Last Name"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schein_expires_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Expires On"
+          },
+          "schein_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Seen At"
+          },
+          "schein_seen_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Seen By"
+          },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
           },
           "state": {
             "$ref": "#/components/schemas/FLConfirmationState"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
           },
           "version": {
             "title": "Version",
@@ -10495,7 +10674,13 @@
           "kontakt",
           "inactive_since",
           "state",
-          "schule",
+          "schein_state",
+          "first_name",
+          "last_name",
+          "team_id",
+          "schein_expires_on",
+          "schein_seen_by",
+          "schein_seen_at",
           "default_payment",
           "version",
           "confirmation",
@@ -10532,6 +10717,9 @@
             "title": "Name",
             "type": "string"
           },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
+          },
           "state": {
             "$ref": "#/components/schemas/FLConfirmationState"
           }
@@ -10541,7 +10729,8 @@
           "name",
           "kontakt",
           "inactive_since",
-          "state"
+          "state",
+          "schein_state"
         ],
         "title": "FLSchiedsrichterAdminRow",
         "type": "object"
@@ -10582,11 +10771,23 @@
             "const": "schiedsrichter_confirmation",
             "title": "Kind",
             "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
           }
         },
         "required": [
           "kind",
-          "deadline"
+          "deadline",
+          "team"
         ],
         "title": "FLSchiedsrichterConfirmationData",
         "type": "object"
@@ -10599,9 +10800,28 @@
             "title": "Birth Date",
             "type": "string"
           },
+          "first_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "title": "Last Name",
+            "type": "string"
+          },
           "media": {
             "title": "Media",
             "type": "boolean"
+          },
+          "phone": {
+            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "title": "Phone",
+            "type": "string"
           },
           "scope": {
             "$ref": "#/components/schemas/FLEinwilligungScope"
@@ -10619,6 +10839,9 @@
         },
         "required": [
           "token",
+          "first_name",
+          "last_name",
+          "phone",
           "birth_date",
           "scope",
           "media",
@@ -10669,13 +10892,25 @@
             "const": "valid",
             "title": "State",
             "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
           }
         },
         "required": [
           "state",
           "minimum_age",
           "maximum_age",
-          "deadline"
+          "deadline",
+          "team"
         ],
         "title": "FLSchiedsrichterConfirmationViewValid",
         "type": "object"
@@ -10714,10 +10949,18 @@
             },
             "title": "Schiedsrichter",
             "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
-          "schiedsrichter"
+          "schiedsrichter",
+          "teams"
         ],
         "title": "FLSchiedsrichterListResponse",
         "type": "object"
@@ -10781,12 +11024,20 @@
           },
           "schiedsrichter": {
             "$ref": "#/components/schemas/FLSchiedsrichterAdmin"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
           "schiedsrichter",
           "delivery",
-          "bookings"
+          "bookings",
+          "teams"
         ],
         "title": "FLSchiedsrichterSingleResponse",
         "type": "object"
@@ -11395,47 +11646,106 @@
         "title": "FLSpielEditorBericht",
         "type": "object"
       },
-      "FLSpielEditorSchiedsrichter": {
-        "description": "A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.",
+      "FLSpielEditorBookingRefused": {
+        "description": "Why the save refuses to book a referee onto the fixture as it stands.",
         "properties": {
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
+          "reason": {
+            "enum": [
+              "retired",
+              "unconfirmed",
+              "without_schein",
+              "own_team"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FLSpielEditorBookingRefused",
+        "type": "object"
+      },
+      "FLSpielEditorBookingScheinExpires": {
+        "description": "A referee whose licence ends before the fixture's day, which the save refuses to book onto it.",
+        "properties": {
+          "reason": {
+            "const": "schein_expires",
+            "title": "Reason",
+            "type": "string"
           },
+          "schein_expires_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Schein Expires On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "schein_expires_on"
+        ],
+        "title": "FLSpielEditorBookingScheinExpires",
+        "type": "object"
+      },
+      "FLSpielEditorSchiedsrichter": {
+        "description": "A referee the editor offers: their whole name, the fee they default to, and why the save refuses to book them here.",
+        "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
           },
-          "inactive_since": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "refusal": {
             "anyOf": [
               {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
+                "discriminator": {
+                  "mapping": {
+                    "own_team": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "retired": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "schein_expires": "#/components/schemas/FLSpielEditorBookingScheinExpires",
+                    "unconfirmed": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "without_schein": "#/components/schemas/FLSpielEditorBookingRefused"
+                  },
+                  "propertyName": "reason"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FLSpielEditorBookingRefused"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FLSpielEditorBookingScheinExpires"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Inactive Since"
-          },
-          "name": {
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
+            "title": "Refusal"
           }
         },
         "required": [
           "id",
           "name",
           "default_payment",
-          "confirmed",
-          "inactive_since"
+          "refusal"
         ],
         "title": "FLSpielEditorSchiedsrichter",
         "type": "object"
@@ -12055,6 +12365,41 @@
           "version"
         ],
         "title": "FLSpielJoinedAdmin",
+        "type": "object"
+      },
+      "FLSpielKostenbeitragData": {
+        "description": "A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.",
+        "properties": {
+          "ansetzung": {
+            "$ref": "#/components/schemas/FLSpielMailAnsetzung"
+          },
+          "kind": {
+            "const": "spiel_kostenbeitrag",
+            "title": "Kind",
+            "type": "string"
+          },
+          "kostenbeitrag_due_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Kostenbeitrag Due On",
+            "type": "string"
+          },
+          "kostenbeitrag_mietpreis": {
+            "title": "Kostenbeitrag Mietpreis",
+            "type": "number"
+          },
+          "kostenbeitrag_payment": {
+            "title": "Kostenbeitrag Payment",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "ansetzung",
+          "kostenbeitrag_mietpreis",
+          "kostenbeitrag_payment",
+          "kostenbeitrag_due_on"
+        ],
+        "title": "FLSpielKostenbeitragData",
         "type": "object"
       },
       "FLSpielMailAnsetzung": {
@@ -14262,6 +14607,10 @@
             ],
             "title": "Spieltag Start"
           },
+          "stand_in_enterable": {
+            "title": "Stand In Enterable",
+            "type": "boolean"
+          },
           "teams": {
             "anyOf": [
               {
@@ -14289,6 +14638,7 @@
           "spieltag_start",
           "spieltag_end",
           "request_on",
+          "stand_in_enterable",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -16024,7 +16374,7 @@
         "type": "object"
       },
       "FLTeamEntryTeam": {
-        "description": "A club the entry's picker offers: one still in the league that holds no row of the season.",
+        "description": "A club a picker offers: the entry's, one still in the league holding no row of the season; a referee's, every live one and their own.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -16179,7 +16529,7 @@
         "type": "object"
       },
       "FLTeamOverviewResponse": {
-        "description": "A team's Übersicht in one read: the team's head, the work open for it, and its three seats.\n\nThe three lists are open work alone and carry no totals.",
+        "description": "A team's Übersicht in one read: the team's head, the work open for it, its three seats and its referees.\n\nThe three lists of work are open work alone and carry no totals.",
         "properties": {
           "aufstellungen": {
             "items": {
@@ -16205,11 +16555,30 @@
             ],
             "title": "Logo Id"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLTeamPanelRegistrierung"
             },
             "title": "Registrierungen",
+            "type": "array"
+          },
+          "schiedsrichter": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamPanelSchiedsrichter"
+            },
+            "title": "Schiedsrichter",
             "type": "array"
           },
           "seats": {
@@ -16239,7 +16608,9 @@
           "spielbestaetigungen",
           "aufstellungen",
           "registrierungen",
-          "seats"
+          "registrierung_ends_on",
+          "seats",
+          "schiedsrichter"
         ],
         "title": "FLTeamOverviewResponse",
         "type": "object"
@@ -16652,6 +17023,35 @@
           "admissible"
         ],
         "title": "FLTeamPanelRegistrierung",
+        "type": "object"
+      },
+      "FLTeamPanelSchiedsrichter": {
+        "description": "One live referee tied to the team, as its card lists them.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
+          },
+          "schiedsrichter_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Schiedsrichter Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FLConfirmationState"
+          }
+        },
+        "required": [
+          "schiedsrichter_id",
+          "name",
+          "state",
+          "schein_state"
+        ],
+        "title": "FLTeamPanelSchiedsrichter",
         "type": "object"
       },
       "FLTeamPanelSpiel": {
@@ -17703,6 +18103,9 @@
           "ansetzung_vorschlag_unchanged",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
+          "booking_without_schein",
+          "booking_schein_expires",
+          "booking_own_team",
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
@@ -21817,7 +22220,7 @@
     },
     "/api/schiedsrichter": {
       "get": {
-        "description": "Every referee in name order, retired ones included, each with where their entry stands today.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
+        "description": "Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
         "operationId": "schiedsrichter_get_schiedsrichter",
         "responses": {
           "200": {
@@ -21846,7 +22249,7 @@
         ]
       },
       "post": {
-        "description": "Create a referee and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would\nbe, and answers 204 and writes nothing where it would land.",
+        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nAn address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the\ncreate would be, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_post_schiedsrichter",
         "parameters": [
           {
@@ -21905,7 +22308,7 @@
     },
     "/api/schiedsrichter/confirmation": {
       "post": {
-        "description": "Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.\n\nThe caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as\nlong as that entry lives.",
+        "description": "Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.\n\nThe caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as\nlong as that entry lives.",
         "operationId": "schiedsrichter_post_confirmation",
         "requestBody": {
           "content": {
@@ -21973,7 +22376,7 @@
     },
     "/api/schiedsrichter/confirmation/view": {
       "post": {
-        "description": "What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.\n\nA confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;\nan objection erased the entry, so its link opens nothing.",
+        "description": "What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.\n\nA confirmed or an expired link is served in that state rather than refused, and the club is null for the league's\nentry; an objection erased the entry, so its link opens nothing.",
         "operationId": "schiedsrichter_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -22107,7 +22510,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
+        "description": "Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -22130,11 +22533,73 @@
             "SystemKey": []
           }
         ],
-        "summary": "Erase the referee entries whose link lapsed unanswered",
+        "summary": "Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence",
         "tags": [
           "schiedsrichter"
         ],
         "x-pass": true
+      }
+    },
+    "/api/schiedsrichter/teams/{team_id}/saisons/{saison_id}": {
+      "post": {
+        "description": "Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.\n\nAny contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,\nas the league's entry refuses it.",
+        "operationId": "schiedsrichter_post_club_schiedsrichter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLPostClubSchiedsrichterPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostSchiedsrichterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Enter a team's own Schiedsrichter as its seat holder",
+        "tags": [
+          "schiedsrichter"
+        ]
       }
     },
     "/api/schiedsrichter/{schiedsrichter_id}": {
@@ -22173,7 +22638,7 @@
         ]
       },
       "get": {
-        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail. An erased referee's id answers 404.",
+        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id\nanswers 404.",
         "operationId": "schiedsrichter_get_schiedsrichter_by_id",
         "parameters": [
           {
@@ -22214,7 +22679,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and\nanswers 204 and writes nothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a\nconfirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none\nafter it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,\nanswering 204 and writing nothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {
@@ -22365,7 +22830,7 @@
     },
     "/api/schiedsrichter/{schiedsrichter_id}/reactivate": {
       "post": {
-        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none.",
+        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a\nlink can go to, or is back already, is owed none; an address a live referee holds since is refused.",
         "operationId": "schiedsrichter_reactivate_schiedsrichter",
         "parameters": [
           {
@@ -22500,6 +22965,52 @@
         ]
       }
     },
+    "/api/spielbestaetigungen/spiele/{spiel_id}/enter": {
+      "post": {
+        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.",
+        "operationId": "spielbestaetigungen_enter_stand_in_zusage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spiel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spiel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLSpielbestaetigungEnterPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Record the booked referee's Zusage where no request asks them",
+        "tags": [
+          "spielbestaetigungen"
+        ]
+      }
+    },
     "/api/spielbestaetigungen/sweep": {
       "post": {
         "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.",
@@ -22616,7 +23127,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/answer/team": {
       "post": {
-        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the\nadministrator's own save of that date would be.",
+        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,\nnever on the booked referee, whom the administrator's save of that date judges.",
         "operationId": "spielbestaetigungen_post_team_answer",
         "parameters": [
           {
@@ -22662,7 +23173,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/discard": {
       "post": {
-        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands.",
+        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told\ntheir share where that agreement settles it.",
         "operationId": "spielbestaetigungen_discard_spielbestaetigung",
         "parameters": [
           {
@@ -24568,7 +25079,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/overview": {
       "get": {
-        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo address, telephone number, birthdate or consent record of anybody is served.",
+        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the\nteam's own seat entered, to the team's seats, until the referee confirms and their name takes its place.",
         "operationId": "teams_get_team_overview",
         "parameters": [
           {

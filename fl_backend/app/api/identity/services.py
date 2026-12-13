@@ -19,7 +19,7 @@ from app.core.codes import Code, FieldCode
 from app.core.collections import Collection as DbCollection
 from app.core.exceptions import APIError, FieldFault, FieldPath
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.folding import sign_in_identifier
+from app.shared.folding import name_of, sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDenied, FLKontaktSeat, FLSaisonStatus
 
 
@@ -98,7 +98,16 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
 def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
         {"$match": build_self_schiedsrichter_filter(identifier)},
-        {"$project": {"name": 1, "kontakt.email": 1, "inactive_since": 1, "einwilligung.scope": 1, "einwilligung.media": 1}},
+        {
+            "$project": {
+                "first_name": 1,
+                "last_name": 1,
+                "kontakt.email": 1,
+                "inactive_since": 1,
+                "einwilligung.scope": 1,
+                "einwilligung.media": 1,
+            }
+        },
         {"$sort": {"_id": 1}},
     ]
 
@@ -179,7 +188,8 @@ def _pupil_entry(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _schiedsrichter_entry(row: Mapping[str, Any]) -> dict[str, Any]:
-    return {"name": row.get("name")}
+    # Null for an entry its person never confirmed, which holds the address alone: the page names it by the address it erases.
+    return {"name": name_of(row) or None}
 
 
 def _seat_entry(row: Mapping[str, Any], seat: str) -> dict[str, Any]:

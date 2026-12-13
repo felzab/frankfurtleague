@@ -1,9 +1,14 @@
+from collections.abc import Mapping
+from typing import Final
+
+from bson import ObjectId
 from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.services import enqueue_mails
+from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUDGED_SPIEL_FIELDS,
@@ -20,7 +25,9 @@ from app.api.spielbestaetigungen.services import (
     as_judged_on_the_stored_vorschlag,
     compose_closing_update,
     compose_enter_update,
+    compose_stand_in_zusage,
     find_enter_refusal,
+    find_stand_in_refusal,
     find_vorschlag_past_refusal,
     find_vorschlag_refusal,
     junction_names_of,
@@ -29,15 +36,18 @@ from app.api.spielbestaetigungen.services import (
     team_mails,
     vorschlag_payload,
 )
-from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
+from app.api.spiele.crud import SpielSaveHandles, owe_the_kostenbeitrag_in_session, pull_settled_share, save_spiel_in_session
+from app.api.spiele.editor import request_day_of
 from app.api.spiele.schemas import FLSpiel
-from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
+from app.core.crud import anchor_in_db, patch_one_in_db, post_one_to_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
     OutboxCollection,
+    SaisonsReadCollection,
     SaisonTeamsReadCollection,
+    SchiedsrichterCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
 )
@@ -64,6 +74,7 @@ async def enter_spielbestaetigung(
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -87,6 +98,7 @@ async def enter_spielbestaetigung(
         if state is None:
             raise DocumentNotFoundError()
         refuse(find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        settled = await pull_settled_share(spiele_collection=spiele_collection, spiel_id=row["spiel_id"], session=session)
 
         # A seat's answer committing under this one conflicts with the write, and the retry's read above refuses.
         await patch_one_in_db(
@@ -110,7 +122,83 @@ async def enter_spielbestaetigung(
         # the retry judges what that write left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
 
+        # A club's Zusage entered for it settles the share as its own press does.
+        await owe_the_kostenbeitrag_in_session(
+            spiel_id=row["spiel_id"],
+            before=settled,
+            spiele_collection=spiele_collection,
+            saison_teams_collection=saison_teams_collection,
+            outbox_collection=outbox_collection,
+            now=germany_now,
+            session=session,
+        )
+
     await transact(db, settle_for_the_party)
+
+
+# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, and the season and both sides'
+# exits that the day of the first request is read from.
+STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, "team1.austritt": 1, "team2.austritt": 1}
+
+
+@router.post(
+    f"/spiele{by_id('spiel_id')}/enter",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Record the booked referee's Zusage where no request asks them",
+)
+async def enter_stand_in_zusage(
+    spiel_id: CustomObjectId,
+    enter_data: FLSpielbestaetigungEnterPayload,
+    spielbestaetigungen_collection: SpielbestaetigungenCollection,
+    spiele_collection: SpieleCollection,
+    saisons_collection: SaisonsReadCollection,
+    schiedsrichter_collection: SchiedsrichterCollection,
+    db: DBClient,
+    today: GermanDay,
+    germany_now: GermanyNow,
+) -> None:
+    """Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
+
+    The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.
+    """
+
+    async def enter_for_the_stand_in(session: AsyncClientSession) -> None:
+        found = await pull_named_spiele(
+            spiele_collection=spiele_collection, db_filter={"_id": spiel_id}, projection=STAND_IN_SPIEL_FIELDS, session=session
+        )
+        if not found:
+            raise DocumentNotFoundError()
+        spiel = found[0]
+        saison_id = str(spiel["saison_id"])
+
+        saison = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
+        refuse(find_saison_past_refusal(saison_status=str(saison["status"])))
+        # Every row of the fixture, as the match editor reads them for the day it serves.
+        rows = await pull_whole_from_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"saison_id": saison_id, "spiel_id": spiel_id},
+            projection=["party", "closed"],
+            session=session,
+        )
+        request_on = request_day_of(spiel_raw=spiel, rows=rows, saison_status=saison["status"], now=germany_now)
+        refuse(find_stand_in_refusal(spiel=spiel, rows=rows, request_on=request_on, saison_status=str(saison["status"])))
+
+        row = compose_stand_in_zusage(row_id=ObjectId(), saison_id=saison_id, spiel=spiel, reason=enter_data.reason, today=today)
+        # Ahead of the insert: a save moving the fixture or booking another referee, a pass minting the referee's row, and
+        # their erasure, which deletes the rows its snapshot holds, each conflict with it rather than miss the row.
+        await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[spiel_id], session=session)
+        await anchor_in_db(collection=schiedsrichter_collection, db_filter={"_id": row["party"]["schiedsrichter_id"]}, session=session)
+        await post_one_to_db(collection=spielbestaetigungen_collection, document=row, session=session)
+
+        await record_act(
+            collection=spielbestaetigungen_collection,
+            action="spielbestaetigung.entered",
+            record_id=row["_id"],
+            saison_id=saison_id,
+            session=session,
+        )
+
+    await transact(db, enter_for_the_stand_in)
 
 
 @router.post(
@@ -129,7 +217,8 @@ async def discard_spielbestaetigung(
 ) -> None:
     """Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
 
-    The public fixture counts it as the club's agreement, and the club is told that the date stands.
+    The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
+    their share where that agreement settles it.
     """
 
     async def discard_the_vorschlag(session: AsyncClientSession) -> None:
@@ -149,6 +238,7 @@ async def discard_spielbestaetigung(
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
         refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        settled = await pull_settled_share(spiele_collection=spiele_collection, spiel_id=row["spiel_id"], session=session)
         # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
         # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
@@ -179,6 +269,17 @@ async def discard_spielbestaetigung(
         )
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
+
+        # The discard stands as the club's agreement, so it settles the share as an agreement does.
+        await owe_the_kostenbeitrag_in_session(
+            spiel_id=row["spiel_id"],
+            before=settled,
+            spiele_collection=spiele_collection,
+            saison_teams_collection=saison_teams_collection,
+            outbox_collection=outbox_collection,
+            now=germany_now,
+            session=session,
+        )
 
     await transact(db, discard_the_vorschlag)
 

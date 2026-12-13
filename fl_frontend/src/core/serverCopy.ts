@@ -1,10 +1,11 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SCHIEDSRICHTERSCHEIN, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import {
+  dayOf,
   formatDate,
   formatDateLong,
   formatDayAndTime,
@@ -91,6 +92,7 @@ type MailKind = FLOutboxHandout["data"]["kind"];
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
   request: "Anfrage",
+  kostenbeitrag: "Kostenbeitrag",
   booked: "Einteilung",
   moved: "Verlegt",
   reinstated: "Findet statt",
@@ -177,14 +179,26 @@ export const SERVER_COPY = catalogue({
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**
-     * A retired venue or referee a fixture keeps where its save reopens it, which the editor shows marked: a deleted one
-     * is a page read before the deletion, which the same sentence sends to the same box.
+     * A retired venue or referee a fixture keeps where its save reopens or moves it, which the editor shows marked: a
+     * deleted one is a page read before the deletion, which the same sentence sends to the same box.
      */
     booking_unknown_resource: {
       spielort: "Der Spielort ist stillgelegt.",
       schiedsrichter: "Die eingeteilte Person ist stillgelegt.",
     },
+    /** The kept referee a save moving the match judges again, on a screen with no referee box such as the adoption. */
+    booking_without_schein: `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person ist nicht geprüft.`,
+    booking_schein_expires: ({ latest }: FLRefusedField["ctx"]) =>
+      typeof latest === "string"
+        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDateLong(dayOf(latest))}.`
+        : undefined,
+    booking_own_team: "Das Team der eingeteilten Person spielt in diesem Spiel.",
     spiel_double_booked: DOUBLE_BOOKED,
+    /**
+     * The reactivation of a retired referee whose address a live one holds now, on a screen with no address box; a
+     * screen showing the box keeps its phrase.
+     */
+    kontakt_email_taken: { kontakt: "Die Adresse ist schon vergeben." },
     /** The owner's own deletion, on `/erasure` and in Konto: the handover frees the account first. */
     owner_erasure: `Mit der ${ownerTier} lässt sich das Konto nicht löschen.`,
     /** An administrator's own address, which only Konto changes or deletes. */
@@ -294,6 +308,8 @@ export const SERVER_COPY = catalogue({
     requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
     /** A party of a fixture the league has not yet asked about its date. */
     notAsked: "Noch nicht angefragt",
+    /** A booking no pass will ask about, such as a stand-in's on the match day itself. */
+    withoutRequest: `Ohne ${MAIL_NAME.request}`,
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {
@@ -351,6 +367,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
@@ -363,9 +381,9 @@ export const SERVER_COPY = catalogue({
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
-        /** The site knows no payment, so a request asking again says that one made counts. */
+        /** The site knows no payment, so a request asking again, and a share settled or moved, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
-        /** The league's account, from the host's settings: the request mails name whom to pay. */
+        /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
       },
@@ -751,6 +769,10 @@ export const SERVER_COPY = catalogue({
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
+      spiel_kostenbeitrag: {
+        name: MAIL_NAME.kostenbeitrag,
+        occasion: "Sobald beide Teams zugesagt haben und das Honorar feststeht, nach einer Änderung erneut",
+      },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
       spiel_cancelled: { name: "Ausgefallen oder annulliert" },
@@ -936,7 +958,7 @@ export const SERVER_COPY = catalogue({
             forfeit === null
               ? ""
               : `mit ${formatErgebnis({ team1: forfeit.awarded.verlierer_tore, team2: forfeit.awarded.sieger_tore })} und ${punkteWith(forfeit.lossPoints)} `
-          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.`,
+          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Über sie entscheidet der Disziplinarausschuss nach dem Vertrag.`,
       },
       schiedsrichter: {
         question: "Kann ich Spiele pfeifen?",
@@ -1177,14 +1199,14 @@ export const SERVER_COPY = catalogue({
         heading: "Website und Browser",
         browser: "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest.",
         turnstile:
-          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt.",
+          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt, und nutzt diese Merkmale auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
           "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
@@ -1193,22 +1215,20 @@ export const SERVER_COPY = catalogue({
         heading: "Empfänger",
         lead: "Außer uns erhalten deine Daten:",
         items: [
-          "die Kontaktpersonen deines Teams: deine Angaben für den Kader, ohne E-Mail-Adresse, Geburtsdatum und Einwilligungen;",
-          // An objection's mail names the seat it emptied, never its holder.
-          "bist du Kontaktperson, die anderen Kontaktpersonen deines Teams: dein Name, dein Sitz und ob du bestätigt hast; widersprichst du in einer Bewerbung, die Ansprechperson: dein Sitz;",
-          "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
-          "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
-          "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
-          "Hetzner Online GmbH, Nürnberg: unser Server;",
-          "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
-          "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
-          "Resend (Plus Five Five, Inc.): unsere E-Mails;",
-          "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter privater Postfächer der Verwaltung und des Vereins: E-Mails an die Liga und Mitteilungen zum Zugang zur Verwaltung und zum Ende deiner Einwilligungen;",
-          "WhatsApp Ireland Limited: Telefonnummern und Nachrichten auf WhatsApp;",
-          "die anderen Mitglieder unserer WhatsApp-Gruppen, nur wenn du es erlaubst: dein Name, deine Telefonnummer und deine Nachrichten dort;",
-          "Meta (Instagram, Threads), selbst verantwortlich: was du uns dort zu zeigen erlaubst, und Nachrichten an die Liga;",
-          "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode und die Programmpakete der Website und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto.",
+          "die Kontaktpersonen deines Teams;",
+          "widersprichst du in einer Bewerbung, die Ansprechperson;",
+          "wer ein Spiel deines Teams pfeift;",
+          "pfeifst du, die Kontaktpersonen der Teams, die dich stellen, deine Adresse eintragen oder deren Spiel du pfeifst;",
+          "Hetzner Online GmbH, Nürnberg;",
+          "Cloudflare, Inc.;",
+          "MongoDB, Inc.;",
+          "Resend (Plus Five Five, Inc.);",
+          "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits);",
+          "die Anbieter privater Postfächer der Verwaltung und des Vereins;",
+          "WhatsApp Ireland Limited;",
+          "die anderen Mitglieder unserer WhatsApp-Gruppen, nur wenn du es erlaubst;",
+          "Meta (Instagram, Threads);",
+          "GitHub, Inc.",
         ],
         transfers:
           "In die Vereinigten Staaten übermitteln wir Daten auf Grundlage des Angemessenheitsbeschlusses zum EU-US Data Privacy Framework (Art.\u00A045 DSGVO), in andere Länder ohne Angemessenheitsbeschluss auf Grundlage der Standardvertragsklauseln der Europäischen Kommission (Art.\u00A046 Abs.\u00A02 lit.\u00A0c DSGVO). Eine Kopie der Klauseln schicken wir dir auf Anfrage. Nur für private Postfächer in solchen Ländern gibt es keine geeigneten Garantien.",
@@ -1245,7 +1265,7 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Schiedsrichter",
-            content: "Name, Kontaktdaten, Geburtsdatum, Schule, Honorar, Einwilligungen",
+            content: "Name, Kontaktdaten, Geburtsdatum, Team, Honorar, Schiedsrichterschein, Einwilligungen",
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder wir den Eintrag beenden`,
           },
@@ -1300,6 +1320,8 @@ export const SERVER_COPY = catalogue({
             content: "Wer was wann geändert hat, ohne Inhalte; die Adresse der Verwaltung und, beim Zugang, der genannten Person",
             period: (bound: RetentionBounds) => boundBy(monthsOf(bound.actionLogYears), "Monate"),
           },
+          // Who looked at a referee's licence goes with the hourly pass once its last day has passed; the day of the look stays.
+          { name: SCHIEDSRICHTERSCHEIN, content: "Adresse der Person aus der Verwaltung, die ihn gesehen hat", period: "bis er abläuft" },
           // The erasure journal is written as the server's own journald lines, kept nine days.
           {
             name: "Protokolle des Servers",
@@ -1338,13 +1360,13 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir auch deinen Namen auf Instagram, Fotos, Videos und Interviews von dir und dich aus WhatsApp-Gruppen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen.",
       },
       rights: {
         heading: "Deine Rechte",
         text: (mail: TextLink<Words>) =>
           [
-            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine formlose E-Mail an ",
+            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine E-Mail an ",
             mail,
             ".",
           ] as const,
@@ -1353,8 +1375,7 @@ export const SERVER_COPY = catalogue({
           title: "Recht auf Widerspruch",
           text: objectionRight(KONTAKT_EMAIL).join(""),
         },
-        closing:
-          "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, etwa beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit.",
+        closing: "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde.",
       },
     },
 
@@ -1483,8 +1504,14 @@ export const SERVER_COPY = catalogue({
    * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
-    /** Its mail's opening too. */
-    opening: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
+    /** Its mail's opening too, by who entered the referee: the league, or a club for the league's matches. */
+    opening: {
+      league: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
+      team: (team: Words) => `${textOf(team)} hat dich als Schiedsrichterin oder Schiedsrichter für die Spiele der Liga eingetragen.`,
+    },
+    /** A declaration, not a consent: nothing stores it, and the league sees the licence itself before any booking. */
+    scheinHeld: "Ich habe einen gültigen Schiedsrichterschein.",
+    scheinShow: "Zeig ihn der Liga in der DFBnet-App, bevor sie dich einteilt.",
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */

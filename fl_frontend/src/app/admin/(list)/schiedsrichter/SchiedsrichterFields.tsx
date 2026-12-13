@@ -1,23 +1,25 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { FieldGroup } from "@/kit/FieldGroup";
+import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 
-const FACTS = COPY.shared.facts;
+import type { Option } from "@/kit/OptionList";
 
-/** The fields stand in the order of the editor's boxes, as a new venue's follow its editor's. */
-export function SchiedsrichterFields() {
+/** The address first, since the referee is entered by it alone. */
+export function SchiedsrichterFields({ teams }: { teams: readonly Option[] }) {
   return (
     <>
       <TextField
-        label={COPY.shared.name}
-        name="name"
-        kind="text"
+        label={COPY.shared.emailAddress}
+        name="email"
+        kind="email"
       />
-      <TextField
-        label={FACTS.school}
-        name="schule"
-        kind="text"
+      <Select
+        label={COPY.shared.facts.team}
+        name="team_id"
+        description={ADMIN_COPY.schiedsrichter.teamDescription}
+        options={teams}
+        defaultValue=""
       />
       <TextField
         label={COPY.shared.payment}
@@ -26,18 +28,6 @@ export function SchiedsrichterFields() {
         kind="digits"
         unit={COPY.shared.unit.euro}
       />
-      <FieldGroup name={ADMIN_COPY.schiedsrichter.kontaktData}>
-        <TextField
-          label={COPY.shared.emailAddress}
-          name="email"
-          kind="email"
-        />
-        <TextField
-          label={FACTS.phone}
-          name="phone"
-          kind="tel"
-        />
-      </FieldGroup>
     </>
   );
 }

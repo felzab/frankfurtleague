@@ -10,7 +10,9 @@ import { ROUTES } from "@/core/routes";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterName";
 import { adminSpielName, whenOf } from "@/features/spiele/blocks";
+import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -78,6 +80,13 @@ function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingl
   ];
 }
 
+/** The last look at the licence: its day, and who looked until the hourly pass clears the address once the licence ends. */
+function seenFacts({ schiedsrichter: { schein_seen_at: seenAt, schein_seen_by: seenBy } }: FLSchiedsrichterSingleResponse): Fact[] {
+  if (seenAt === null) return [];
+  const day = { record: formatDate(new Date(seenAt)) };
+  return [{ label: WORDS.scheinSeen, value: COPY.shared.line([day, seenBy === null ? null : { record: seenBy }]) }];
+}
+
 function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
@@ -101,12 +110,14 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
 
   return (
     <SchiedsrichterEditor
-      title={{ record: schiedsrichter.name }}
+      title={schiedsrichterName(schiedsrichter)}
       {...chipsOf(found)}
       record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
+      teams={schiedsrichterTeamOptions(found.teams)}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
+      seen={seenFacts(found)}
       confirmation={confirmationFacts(found)}
       asking={asking}
       bookings={found.bookings.map(bookingRow)}

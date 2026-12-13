@@ -20,6 +20,9 @@ export const CONFIRMED_CHIP: ChipProps = { tone: "success", label: COPY.shared.s
 /** A person whose entry waits on their confirmation, asked or not yet: the same seats, registrations and referees. */
 export const UNCONFIRMED_CHIP: ChipProps = { tone: "warn", label: COPY.shared.state.unconfirmed };
 
+/** A confirmed referee the league cannot book: no licence seen, or the one seen has expired. */
+export const WITHOUT_SCHEIN_CHIP: ChipProps = { tone: "warn", label: COPY.shared.state.withoutSchein };
+
 /** A person who objected through their own link, the entry going with it: a seat, a referee. */
 export const OBJECTED_CHIP: ChipProps = { tone: "danger", label: COPY.shared.state.objected };
 

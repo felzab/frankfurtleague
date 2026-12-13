@@ -131,10 +131,14 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 ),
                 confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
-            # Entered by an administrator under the same address and never confirmed: not this person's record yet.
-            documents.schiedsrichter_document(
-                UNCONFIRMED_SCHIEDSRICHTER_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None
-            ),
+            # Entered by an administrator under the same address, never confirmed and since retired, as one address holds
+            # one live row: not this person's record, though the move's read reaches retired rows.
+            {
+                **documents.schiedsrichter_document(
+                    UNCONFIRMED_SCHIEDSRICHTER_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None
+                ),
+                "inactive_since": "2126-02-01",
+            },
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_one(

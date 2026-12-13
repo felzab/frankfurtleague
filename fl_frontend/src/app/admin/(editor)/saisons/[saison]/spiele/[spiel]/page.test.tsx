@@ -52,6 +52,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spieltag_start: "2026-11-13",
   spieltag_end: "2026-11-15",
   request_on: null,
+  stand_in_enterable: false,
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
@@ -71,6 +72,7 @@ serveBackend(({ method, path }) => (method === "GET" && path === `/spiele/${SPIE
 signedInRequest();
 
 const { default: SpielEditorPage } = await import("./page");
+const { enterStandInZusage } = await import("./enterStandInZusage");
 
 async function editorOver(view: FLSpieleAdminSingleResponse) {
   served = view;
@@ -277,6 +279,54 @@ describe("the match editor before its season's start", () => {
       "spielverlust_team2",
     ]);
   });
+});
+
+describe("the booked referee", () => {
+  const schiedsrichterId = "64b000000000000000000005";
+  const booked: FLSpieleAdminSingleResponse = {
+    ...VIEW,
+    spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+    schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: { reason: "without_schein" } }],
+  };
+
+  // The harm: a booking the next save moving the match's day would refuse stays unseen until then; or a played match is
+  // flagged for a licence lapsed since, which no save judges any more.
+  it("carries the picker's note on a match still to be played, an abandoned one without a result included, and none once played", async () => {
+    const notes = [];
+    for (const spiel of [
+      booked.spiel,
+      { ...booked.spiel, sonderereignis: "abgebrochen" as const },
+      { ...booked.spiel, ergebnis: "1:0" },
+      { ...booked.spiel, sonderereignis: "ausgefallen" as const },
+    ]) {
+      notes.push((await editorOver({ ...booked, spiel })).props.bookedRefusal);
+    }
+
+    expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
+  });
+
+  // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
+  // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
+  it.each([
+    [true, null],
+    [false, null],
+    [true, "abgebrochen"],
+  ] as const)(
+    "is offered „Zusage eintragen“ without a request where the read serves it so: %s, on the event %s",
+    async (enterable, sonderereignis) => {
+      const spiel = { ...booked.spiel, sonderereignis };
+      const row = (await editorOver({ ...booked, spiel, stand_in_enterable: enterable })).props.answers.find(
+        ({ id }) => id === "schiedsrichter",
+      );
+
+      const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
+      expect([
+        row?.line === SERVER_COPY.overview.withoutRequest,
+        act?.run === enterStandInZusage,
+        act?.parties?.map(({ id }) => id),
+      ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
+    },
+  );
 });
 
 describe("the match editor's answers", () => {
