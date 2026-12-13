@@ -546,6 +546,14 @@ class TestASaveMovingTheSpielJudgesTheSchiedsrichterItKeeps:
             (Code.BOOKING_SCHEIN_EXPIRES, SCHIEDSRICHTER_PATH, {"latest": "2026-03-20"})
         ]
 
+    @pytest.mark.parametrize("expires_on", [pytest.param(None, id="never-seen"), pytest.param("2026-02-28", id="ended")])
+    def test_a_save_moving_the_date_of_a_referee_with_no_standing_licence_is_refused(self, saison, expires_on):
+        resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, schein_expires_on=expires_on))
+
+        refusal = booking_refusal(saison, 1, resolved, date="2026-03-21")
+
+        assert [(fault.code, fault.path, dict(fault.bounds)) for fault in refusal] == [(Code.BOOKING_WITHOUT_SCHEIN, SCHIEDSRICHTER_PATH, {})]
+
     def test_a_save_moving_the_date_onto_the_licences_last_day_books_them(self, saison):
         """The licence runs through its last day, so a match on it is covered."""
 

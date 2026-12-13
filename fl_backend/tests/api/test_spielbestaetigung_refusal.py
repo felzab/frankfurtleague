@@ -460,6 +460,8 @@ class TestTheLeagueEntersAStandInsZusageWhereNoPassEverAsks:
             pytest.param({"date": None}, True, id="no day"),
             pytest.param({"time": None}, True, id="no hour"),
             pytest.param({"team2": None}, True, id="an open side"),
+            # Asked once the ground is set, so a pass asks later rather than never.
+            pytest.param({"spielort": None}, True, id="no ground"),
         ],
     )
     def test_the_stand_in(self, overrides: dict[str, Any], refused: bool):

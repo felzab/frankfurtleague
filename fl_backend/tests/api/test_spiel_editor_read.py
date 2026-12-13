@@ -373,8 +373,6 @@ SCHEIN_VALID = "2027-06-30"
 @pytest.mark.parametrize(
     ("record", "served", "code", "bounds"),
     [
-        pytest.param({"schein_expires_on": None}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="never-seen"),
-        pytest.param({"schein_expires_on": "2026-04-26"}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="ended"),
         pytest.param(
             {"schein_expires_on": "2026-05-01"},
             {"reason": "schein_expires", "schein_expires_on": "2026-05-01"},
