@@ -1216,8 +1216,9 @@ const eslintConfig = defineConfig([
     files: JS_FILES,
     plugins: { regexp },
     rules: {
-      // A pattern rescanning a long run from each of its places is quadratic, and on request input it stalls the server
-      // for every visitor; the plugin's other rules are style.
+      // A pattern backtracking within one attempt, or rescanning a long run from each of its places, is super-linear, and
+      // on request input it stalls the server for every visitor.
+      "regexp/no-super-linear-backtracking": "error",
       "regexp/no-super-linear-move": "error",
 
       // Bans `dangerouslySetInnerHTML`. It is the compensating control for the CSP keeping
