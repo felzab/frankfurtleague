@@ -668,6 +668,8 @@ export const COPY = catalogue({
 
     /** A page a mail opened whose link no longer holds: one title for an expired, mistyped or tampered link alike. */
     linkInvalid: "Link nicht mehr gültig",
+    /** That page's line, since a link sent again voids the earlier mail's. */
+    newerMail: "Hast du eine neuere E-Mail bekommen, nutze den Link darin.",
   },
 
   brand: {
