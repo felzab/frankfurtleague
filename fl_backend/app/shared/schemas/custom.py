@@ -93,9 +93,6 @@ def parse_empty_string_to_none(value: Any) -> Any:
     return value
 
 
-CustomOptionalString = Annotated[str | None, BeforeValidator(parse_empty_string_to_none)]
-
-
 # What a blank input is before `parse_empty_string_to_none` reads it as absent.
 BLANK_PATTERN = r"^\s*$"
 
