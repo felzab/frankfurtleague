@@ -2216,7 +2216,7 @@
         "type": "object"
       },
       "FLAufstellungEntryPublic": {
-        "description": "One pupil of a line-up, as the base tier serves them; no record id.\n\nWhere the entry names nobody, or the name is withheld, every field but `starts` is null: a number, a position or a\ncaptaincy beside a nameless row would say who it is.",
+        "description": "One pupil of a line-up, as the base tier serves them; no record id.\n\nWhere the entry names nobody, or the name is withheld, every field but `starts` and `slot` is null: a number or a\ncaptaincy beside a nameless row would say who it is, while a spot on the pitch does not.",
         "properties": {
           "first_name": {
             "anyOf": [
@@ -2263,16 +2263,6 @@
             ],
             "title": "Photo Id"
           },
-          "position": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielerPosition"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "rolle": {
             "anyOf": [
               {
@@ -2283,6 +2273,17 @@
               }
             ]
           },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
           "starts": {
             "title": "Starts",
             "type": "boolean"
@@ -2292,10 +2293,10 @@
           "first_name",
           "last_name",
           "nummer",
-          "position",
           "rolle",
           "photo_id",
-          "starts"
+          "starts",
+          "slot"
         ],
         "title": "FLAufstellungEntryPublic",
         "type": "object"
@@ -2436,8 +2437,11 @@
         "type": "string"
       },
       "FLAufstellungPublic": {
-        "description": "One club's line-up for the match in the order the club entered it, its nameless rows after the named ones.",
+        "description": "One club's line-up for the match and its formation, the named pupils in saved order and the nameless ones after them.",
         "properties": {
+          "formation": {
+            "$ref": "#/components/schemas/FLAufstellungFormation"
+          },
           "spieler": {
             "items": {
               "$ref": "#/components/schemas/FLAufstellungEntryPublic"
@@ -2447,6 +2451,7 @@
           }
         },
         "required": [
+          "formation",
           "spieler"
         ],
         "title": "FLAufstellungPublic",
@@ -2789,7 +2794,7 @@
         "type": "object"
       },
       "FLAufstellungenPublic": {
-        "description": "Each side's line-up, the one whose club the fixture fields there now; null where none of that club's stands.",
+        "description": "Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.\n\nNull before then, and where none of that club's stands.",
         "properties": {
           "team1": {
             "anyOf": [
@@ -21944,7 +21949,7 @@
     },
     "/api/saisons/{saison_id}/spiele/{spiel_id}": {
       "get": {
-        "description": "One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.\n\nEach side's line-up from the moment its club stores one, the scorers and cards only while the report is adopted\nand unchanged since, every pupil through the public mask.",
+        "description": "One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.\n\nEach side's line-up from one hour before kick-off, the scorers and cards only while the report is adopted and\nunchanged since, every pupil through the public mask.",
         "operationId": "saisons_get_spiel",
         "parameters": [
           {

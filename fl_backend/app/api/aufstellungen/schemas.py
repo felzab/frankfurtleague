@@ -175,28 +175,34 @@ class FLAufstellungSummary(BaseReadModel):
 class FLAufstellungEntryPublic(BaseReadModel):
     """One pupil of a line-up, as the base tier serves them; no record id.
 
-    Where the entry names nobody, or the name is withheld, every field but `starts` is null: a number, a position or a
-    captaincy beside a nameless row would say who it is.
+    Where the entry names nobody, or the name is withheld, every field but `starts` and `slot` is null: a number or a
+    captaincy beside a nameless row would say who it is, while a spot on the pitch does not.
     """
 
     first_name: str | None
     # The surname as an initial.
     last_name: str | None
     nummer: str | None
-    position: FLSpielerPosition | None
     rolle: FLSpielerRolle | None
     photo_id: CustomObjectId | None
     starts: bool
+    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null on
+    # the bench and under `ohne`.
+    slot: int | None
 
 
 class FLAufstellungPublic(BaseReadModel):
-    """One club's line-up for the match in the order the club entered it, its nameless rows after the named ones."""
+    """One club's line-up for the match and its formation, the named pupils in saved order and the nameless ones after them."""
 
+    formation: FLAufstellungFormation
     spieler: list[FLAufstellungEntryPublic]
 
 
 class FLAufstellungenPublic(BaseReadModel):
-    """Each side's line-up, the one whose club the fixture fields there now; null where none of that club's stands."""
+    """Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
+
+    Null before then, and where none of that club's stands.
+    """
 
     team1: FLAufstellungPublic | None
     team2: FLAufstellungPublic | None

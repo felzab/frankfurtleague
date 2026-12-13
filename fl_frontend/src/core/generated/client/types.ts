@@ -987,15 +987,6 @@ export interface FLAufstellungEntry {
   starts: boolean;
 }
 
-export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
-
-export const FLSpielerPosition = {
-  Tor: "Tor",
-  Abwehr: "Abwehr",
-  Mittelfeld: "Mittelfeld",
-  Angriff: "Angriff",
-} as const;
-
 export type FLSpielerRolle = (typeof FLSpielerRolle)[keyof typeof FLSpielerRolle];
 
 export const FLSpielerRolle = {
@@ -1006,16 +997,16 @@ export const FLSpielerRolle = {
 /**
  * One pupil of a line-up, as the base tier serves them; no record id.
  *
- * Where the entry names nobody, or the name is withheld, every field but `starts` is null: a number, a position or a
- * captaincy beside a nameless row would say who it is.
+ * Where the entry names nobody, or the name is withheld, every field but `starts` and `slot` is null: a number or a
+ * captaincy beside a nameless row would say who it is, while a spot on the pitch does not.
  */
 export interface FLAufstellungEntryPublic {
   first_name: string | null;
   last_name: string | null;
   nummer: string | null;
   photo_id: string | null;
-  position: FLSpielerPosition | null;
   rolle: FLSpielerRolle | null;
+  slot: number | null;
   starts: boolean;
 }
 
@@ -1081,9 +1072,10 @@ export interface FLAufstellungPayload {
 }
 
 /**
- * One club's line-up for the match in the order the club entered it, its nameless rows after the named ones.
+ * One club's line-up for the match and its formation, the named pupils in saved order and the nameless ones after them.
  */
 export interface FLAufstellungPublic {
+  formation: FLAufstellungFormation;
   spieler: FLAufstellungEntryPublic[];
 }
 
@@ -1112,6 +1104,15 @@ export interface FLAufstellungReminderData {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
 }
+
+export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
+
+export const FLSpielerPosition = {
+  Tor: "Tor",
+  Abwehr: "Abwehr",
+  Mittelfeld: "Mittelfeld",
+  Angriff: "Angriff",
+} as const;
 
 /**
  * A pupil a line-up may name or names, as the club's own people read them: the whole surname, and what their squad row holds.
@@ -1218,7 +1219,9 @@ export interface FLAufstellungSummary {
 }
 
 /**
- * Each side's line-up, the one whose club the fixture fields there now; null where none of that club's stands.
+ * Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
+ *
+ * Null before then, and where none of that club's stands.
  */
 export interface FLAufstellungenPublic {
   team1: FLAufstellungPublic | null;

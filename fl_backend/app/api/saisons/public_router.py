@@ -57,6 +57,7 @@ from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.dependencies import (
     GermanDay,
+    GermanyNow,
     PicturesReadCollection,
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
@@ -568,11 +569,12 @@ async def get_spiel(
     teams_collection: TeamsReadCollection,
     spielberichte_collection: SpielberichteReadCollection,
     pictures_collection: PicturesReadCollection,
+    germany_now: GermanyNow,
 ) -> FLSpielPageResponse:
     """One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.
 
-    Each side's line-up from the moment its club stores one, the scorers and cards only while the report is adopted
-    and unchanged since, every pupil through the public mask.
+    Each side's line-up from one hour before kick-off, the scorers and cards only while the report is adopted and
+    unchanged since, every pupil through the public mask.
     """
 
     saison, spiele_raw, berichte_raw, pictures_raw = await concurrently(
@@ -611,7 +613,7 @@ async def get_spiel(
         spieltag_position=spieltag["spieltag_position"],
         count_spieltage_in_phase=spieltag["count_spieltage_in_phase"],
         standings=standings,
-        aufstellungen=compose_public_aufstellungen(spiel_raw),
+        aufstellungen=compose_public_aufstellungen(spiel_raw, now=germany_now),
         bericht=compose_public_bericht(berichte_raw[0], spiel_raw) if berichte_raw else None,
         # Sorted here, so the database sorts no picture's bytes.
         photo_ids=sorted(row["_id"] for row in pictures_raw),

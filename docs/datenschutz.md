@@ -46,9 +46,9 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   [section 6](#6-retention-is-bounded-where-a-bound-was-chosen) names.
 - **The interest is weighed against a small minority of participants being 16 or 17.** Of a pupil,
   only the nameless slot of [section 4](#4-what-is-published-and-on-what-basis) is published on this
-  basis. It is weighed as personal data, since teammates and classmates can very probably tell whose
-  it is. No birthdate reaches a public read, and anyone may object under Art. 21 or be erased by a
-  mail.
+  basis, with its spot on a line-up's pitch, which says where they played and not who they are. It
+  is weighed as personal data, since teammates and classmates can very probably tell whose it is. No
+  birthdate reaches a public read, and anyone may object under Art. 21 or be erased by a mail.
 - **Contract, Art. 6(1)(b), is the basis refused**: a minor may not be able to conclude alone the
   agreement it would rest on.
 - **Every participant answers for themselves, and nobody consents on anybody else's behalf.** A
@@ -250,17 +250,19 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **A club's street address is public, and the application form and the acceptance screen say so.**
   **Datenschutzexperte consulted.**
 - **A pupil's name is published only on their own consent.** Every other row is a nameless slot,
-  „anonym“, served after the named rows. It carries no number, no position and no record id, which
-  would say whose it is or link its seasons. A squad's Kapitän and Co-Kapitän carry a mark after
-  their name on the public squad and in a match's line-ups, and a nameless slot carries none.
+  „anonym“, served after the named rows. It carries no number and no record id, which would say
+  whose it is or link its seasons. A squad's Kapitän and Co-Kapitän carry a mark after their name on
+  the public squad and in a match's line-ups, and a nameless slot carries none.
+- **A nameless starter stands on their spot of the pitch in a match's line-up**, as a named one
+  does. A spot says where a pupil played and not who they are.
 - **A referee's name is published only on their own consent**, and on a fixture only once they
   agreed to the booking. No fixture carries the referee's record id.
-- **A match's page publishes the clubs' line-ups with who starts and, on an adopted report, each
-  goal's and card's minute, side and pupil, which goal was an own goal and each card's colour.**
-  Every pupil passes the squad's rule above, and the remarks are never published. Whether a card may
-  stand beside a named pupil of 16 or 17 is open
-  ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)), and the read is served while
-  it is.
+- **A match's page publishes the clubs' line-ups from one hour before kick-off, with their formation
+  and who starts on which spot, and, on an adopted report, each goal's and card's minute, side and
+  pupil, which goal was an own goal and each card's colour.** Every pupil passes the squad's rule
+  above, and the remarks are never published. Whether a card may stand beside a named pupil of 16 or
+  17 is open ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)), and the read is
+  served while it is.
 - **A season's page „Torschützen“ publishes each scorer's goals of that season, under their club**,
   from the adopted reports, a pupil taken out of the squad since included. Every pupil passes the
   squad's rule above, and a nameless slot shows its place, the club and the count alone.
