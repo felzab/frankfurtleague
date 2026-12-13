@@ -70,7 +70,6 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
                         />
                       )}
                       <span className="flex min-w-0 flex-col">
-                        {/* An address wraps by its parts rather than being cut, as a card's and a table's name draw one. */}
                         {address ? (
                           <span className={addressWords()}>
                             <AddressWords address={textOf(option.label)} />

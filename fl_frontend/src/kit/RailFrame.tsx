@@ -209,9 +209,8 @@ const strip = tv({
     link: "ms-auto flex shrink-0 max-lg:order-last max-lg:-ms-3 max-lg:basis-full",
   },
   variants: {
-    // An address keeps the case it was typed in and wraps by its parts on a phone, while from `lg` the strip's fixed
-    // height cuts it as every title, its parts set inline so that the ellipsis cuts a part rather than dropping it whole,
-    // and its break points hidden, since a browser still breaks the line at a `<wbr>` under `nowrap`.
+    // An address keeps its case and wraps by its parts on a phone; from `lg` it is cut on one line as every title, its
+    // parts inline and its `<wbr>` hidden, since a browser still breaks at one under `nowrap`.
     address: {
       false: { heading: "break-words uppercase lg:truncate" },
       true: { heading: addressWords({ class: "lg:truncate lg:*:inline lg:[&_wbr]:hidden" }) },

@@ -165,7 +165,6 @@ export function CardActRow({ href, name, plaque, chip, line, acts }: CardActRowP
   const address = isAddress(name);
   const words = nameWithChips({ card: true, led: plaque !== undefined, address });
   const text = textOf(name);
-  // An address wraps by its parts rather than being cut, as a table's name cell draws one.
   const shown = address ? <AddressWords address={text} /> : undefined;
   const head = (
     <span className={words.line()}>
@@ -173,7 +172,7 @@ export function CardActRow({ href, name, plaque, chip, line, acts }: CardActRowP
         <CutText
           text={text}
           className={address ? addressWords({ class: "font-medium" }) : words.name()}>
-          {/* With no link the cut text draws the name's words itself. */}
+          {/* With no link the cut text draws the name's words itself, or an address's parts. */}
           {href === undefined ? (
             shown
           ) : (

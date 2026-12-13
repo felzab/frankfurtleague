@@ -5,13 +5,8 @@ import { TextField } from "@/kit/TextField";
 
 import type { Option } from "@/kit/OptionList";
 
-/** The address first, as the one thing the referee confirms at: they give their name and telephone number there. */
-export function SchiedsrichterFields({
-  teams,
-}: {
-  /** „Keines“, then every club still in the league. */
-  teams: readonly Option[];
-}) {
+/** The address first, since the referee is entered by it alone. */
+export function SchiedsrichterFields({ teams }: { teams: readonly Option[] }) {
   return (
     <>
       <TextField
