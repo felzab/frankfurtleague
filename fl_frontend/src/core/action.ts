@@ -263,9 +263,9 @@ const TURNED_AWAY: Readonly<Record<AdminRefusal, Copy>> = {
 
 const UNEXPECTED = { ok: false, reason: COPY.shared.failure.unexpected } as const;
 
-// Pydantic's `str_strip_whitespace` from both ends plus U+001C to U+001F, harmless since the stripped text is what is
-// sent, and never JavaScript's `trim`, whose set adds the U+FEFF the backend keeps.
-const ENDS = /^[\p{White_Space}\x1c-\x1f]+|[\p{White_Space}\x1c-\x1f]+$/gu;
+// Pydantic's `str_strip_whitespace` plus U+001C to U+001F, never `trim`, which also strips the U+FEFF the backend keeps,
+// with the trailing run started only where a run starts, so each run is scanned once.
+const ENDS = /^[\p{White_Space}\x1c-\x1f]+|(?<![\p{White_Space}\x1c-\x1f])[\p{White_Space}\x1c-\x1f]+$/gu;
 
 /** Every text in the input stripped as the backend strips it, so a bound is judged on what the backend stores. */
 function stripped(value: unknown): unknown {
