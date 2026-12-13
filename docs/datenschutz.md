@@ -121,9 +121,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name's publication and
     media on consent.
-  - People and data: referees from 16, with name, address, telephone number, school, fee, birthdate,
-    the consent record with its evidence and the link. The address is required, since the link is
-    how they learn of their entry (Art. 14(3)).
+  - People and data: referees from 16. An administrator enters the address, the club the referee
+    belongs to and the fee, and later the licence's last day, as seen live in the DFBnet app, beside
+    the address of the administrator who looked and when. The referee's own confirmation types their
+    first and last name, telephone number and birthdate. Beside these, the consent record with its
+    evidence and the link. The address is required, since the link is how they learn of their entry
+    (Art. 14(3)).
   - Recipients: administrators; a fixture's two teams' confirmed contact seats, mailed half of the
     fee; the public, as section 4 says; Meta, of the name and the media on Instagram (section 7).
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
@@ -161,7 +164,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     Art. 6(1)(f).
   - People and data: a grant's address and tier, in plain, a waiting addition's or handover's date
     among them; a ban's barred address, in plain, its free-text reason and the last season it
-    covers.
+    covers. An administrator's address also stands on each referee row whose licence they looked at.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns, save an
     erasure's, which names none, and it names nobody who acted.
@@ -286,7 +289,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     nobody; their entries on the line-ups of fixtures still to come are removed;
   - a pupil's own photo, its open reports going with it;
   - their address on every open report of a picture, the report itself standing;
-  - their address wherever the action log names it, replaced by the marker naming nobody;
+  - their address wherever the action log names it, or as who looked at a referee's licence,
+    replaced by the marker naming nobody;
   - every reason typed in a fixture answer from a seat they hold, found by team, season and seat,
     with their seats' links, save an accepted application's (below);
   - every mail owed or sent to them but the deletion link that asked for the erasure and the notice
@@ -366,6 +370,7 @@ bound's conditions follow the table.
 | A registration link's entry                                    | No period                                                                                 | Nothing deletes it; the link itself ends by `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                             |
 | A referee unconfirmed                                          | 14 days from the latest link                                                              | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
 | A confirmed referee                                            | An administrator's deletion of the row or the referee's request                           | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
+| An administrator's address beside a licence they looked at     | The referee's row, or the administrator's erasure                                         | `fl_backend/app/api/identity/crud.py :: take_the_address_off_licence_looks_in_session`                                                                                                   |
 | A ban                                                          | Five full seasons after its own                                                           | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_SAISONS`                                                                                                                        |
 | A grant                                                        | Its removal or an erasure, a waiting addition's withdrawal too                            | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
 | An address change                                              | 30 days after its end                                                                     | `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS`, `:: ADDRESS_CHANGE_RETENTION_DAYS`                                                                              |

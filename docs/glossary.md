@@ -67,11 +67,21 @@ cap `fl_backend/app/api/spieler/schemas.py :: FLKaderRoom`; the other senses
 
 ### `Schiedsrichter`
 
-**Is:** a referee, referenced on a match as `{schiedsrichter_id, payment}`, the referee's current
-`name` joined beside it at read; a null `schiedsrichter_id` names nobody, a played match's referee
-erased since.\
+**Is:** a referee, entered by their address, who gives their `first_name` and `last_name` on their
+confirmation, both null until then; two referees may share a name. The row names the club the
+referee belongs to by `team_id`, null for none, and a fee that stays null until an administrator
+sets it. On a match a referee is referenced as `{schiedsrichter_id, payment}`, the two names joined
+beside it at read; a null `schiedsrichter_id` names nobody, a played match's referee erased since.\
 **In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichter`; on a match
 `fl_backend/app/api/spiele/schemas.py :: FLSpielSchiedsrichterFieldRecord`.
+
+### `Schiedsrichterschein`
+
+**Is:** a referee's licence, which an administrator checks live in the DFBnet app and records as its
+last day, `schein_expires_on`, beside who looked and when. The server judges it on its own Berlin
+day as `schein_state`: `valid` through its last day, else `missing`, a licence nobody has seen
+included. The chip on a page shortens it to „Schein“.\
+**In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: schein_state_of`.
 
 ### `Spielort`
 
