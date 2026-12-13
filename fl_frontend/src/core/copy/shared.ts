@@ -98,7 +98,6 @@ export const COPY = catalogue({
       // A reserved domain, so no reader takes the example for the address the league expects.
       exampleAddress: "name@example.com",
       // A name's examples, by the box, each within the backend's name pattern: letters, hyphens, apostrophes and spaces.
-      exampleName: "Anna Weber",
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
       exampleDigits: "123",
