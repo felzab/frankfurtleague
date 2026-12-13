@@ -207,11 +207,14 @@ export function ListTiles({ tiles, empty }: { tiles: ReadonlyArray<{ tile: Schoo
 export function ListCard({
   title,
   href,
+  line,
   rows,
 }: {
   title: Copy;
   /** The page listing the card's records in full, which its title links. */
   href?: Route;
+  /** The one line under the title, such as from which day a team's registrations are late. */
+  line?: Words;
   rows: ReadonlyArray<CardActRowProps & { id: string }>;
 }) {
   return (
@@ -220,6 +223,7 @@ export function ListCard({
       <Card
         title={title}
         {...(href === undefined ? {} : { href })}
+        {...(line === undefined ? {} : { line })}
         count={rows.length}>
         {rows.length === 0 ? (
           <EmptyState kind="clear" />

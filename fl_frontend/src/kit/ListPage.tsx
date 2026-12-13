@@ -1,5 +1,5 @@
 import { Callout } from "./Callout";
-import { Card } from "./Card";
+import { Card, CardActRow } from "./Card";
 import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
@@ -15,7 +15,7 @@ import { TeamHead } from "./TeamHead";
 import { ToolbarMenu } from "./ToolbarMenu";
 import { tv } from "./tv";
 
-import type { Copy } from "@/core/copy";
+import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import type { CalloutProps } from "./Callout";
@@ -63,8 +63,12 @@ type CardsContent = {
      * card's title links it once, and its rows open nothing.
      */
     href?: Route;
+    /** The one line under the title, such as from which day a team's registrations are late. */
+    line?: Words;
     rows: ReadonlyArray<CardActRowProps & { id: string }>;
   }>;
+  /** People the record names beside its seats, such as a team's referees: a card before the seats. */
+  roster?: Roster;
   /**
    * Who holds the seats of the record the work belongs to, such as a team's on its own Übersicht: the last card, which
    * only shows them, so a seat carries no act.
@@ -76,6 +80,42 @@ type CardsContent = {
     foot?: { title: Copy; text: ProseText };
   };
 };
+
+/**
+ * A card of people rather than open work, so it counts nobody and lists everyone, its act standing under them whether
+ * or not it holds any.
+ */
+type Roster = {
+  title: Copy;
+  rows: ReadonlyArray<Pick<CardActRowProps, "name" | "chip"> & { id: string }>;
+  /** The muted line standing in the rows' place while there are none. */
+  empty: Copy;
+  /** The trigger of the dialog adding one, a secondary button. */
+  act: ReactElement;
+};
+
+// Under the rows a line apart from them; alone, the empty line's own row, as a seat nobody holds stands.
+const rosterFoot = tv({
+  base: "grid justify-items-start gap-2 px-4 py-3",
+  variants: { alone: { false: "border-t border-border" } },
+});
+
+function RosterCard({ title, rows, empty, act }: Roster) {
+  return (
+    <Card title={title}>
+      {rows.map(({ id, ...row }) => (
+        <CardActRow
+          key={id}
+          {...row}
+        />
+      ))}
+      <div className={rosterFoot({ alone: rows.length === 0 })}>
+        {rows.length === 0 && <p className="text-base text-fg-muted lg:text-sm">{empty}</p>}
+        {act}
+      </div>
+    </Card>
+  );
+}
 
 /** Matches the filters left, each with the words the search narrows them by. */
 type SpieleContent = { spiele: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>; empty: EmptyStateProps };
@@ -258,19 +298,21 @@ async function ListBody({ list }: { list: ListContent }) {
       return tabs === null ? <EmptyBox {...empty} /> : <Spieltage {...tabs} />;
     }
     case "cards": {
-      const { team, cards, seats } = await list.content;
+      const { team, cards, roster, seats } = await list.content;
       return (
         <>
           {team !== undefined && <TeamHead {...team} />}
-          <Cards boxes={cards.length + (seats === undefined ? 0 : 1)}>
+          <Cards boxes={cards.length + (roster === undefined ? 0 : 1) + (seats === undefined ? 0 : 1)}>
             {cards.map((entry) => (
               <ListCard
                 key={entry.id}
                 title={entry.title}
                 {...(entry.href === undefined ? {} : { href: entry.href })}
+                {...(entry.line === undefined ? {} : { line: entry.line })}
                 rows={entry.rows}
               />
             ))}
+            {roster !== undefined && <RosterCard {...roster} />}
             {seats !== undefined && (
               <Card title={seats.title}>
                 <SeatRows
