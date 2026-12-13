@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { Select as AriaSelect, Button, SelectValue } from "react-aria-components/Select";
 
 import { textOf } from "@/core/copy";
@@ -50,6 +52,7 @@ export function Select({
   act?: { label: Copy; onAction: () => void };
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
+  const actId = useId();
   const frame = {
     width: holds === undefined ? "standard" : "short",
     holds,
@@ -79,11 +82,9 @@ export function Select({
       name={name}
       value={value}
       defaultValue={defaultValue}
-      // Every option's id is a string, so the key handed back is one. React Aria's select hands a press on the act's entry
-      // to its selection whenever a value stands, an entry's own action only while none does, so a key no option holds is
-      // the act's.
+      // Every option's id is a string, so the key handed back is one; the act's entry is a choice of its own id.
       onChange={(key) => {
-        if (key !== null && !options.some((option) => option.id === key)) act?.onAction();
+        if (act !== undefined && key === actId) act.onAction();
         else onChange?.(key === null ? null : String(key));
       }}
       isRequired={lock.isRequired}
@@ -112,8 +113,7 @@ export function Select({
       />
       <OptionList
         options={options}
-        // A select filters nothing by typing, so the entry holds no typed text.
-        act={act && { ...act, typed: "" }}
+        {...(act === undefined ? {} : { act: { id: actId, label: act.label } })}
       />
     </AriaSelect>
   );
