@@ -6,7 +6,7 @@ import { action } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { aufstellungenPutAufstellung } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungBody, AufstellungenPutAufstellungParams } from "@/core/generated/zod/inputs";
-import { entriesOf, refusedRows } from "@/features/aufstellungen/payload";
+import { entriesOf, FORMATION, refusedRows } from "@/features/aufstellungen/payload";
 import { getAufstellung } from "@/features/aufstellungen/queries";
 
 import type { LaneAnswer } from "@/core/action";
@@ -36,7 +36,7 @@ export const saveAufstellung = action({
     const spieler = entriesOf(stored, changes);
     let written;
     try {
-      written = await aufstellungenPutAufstellung(id, team_id, { spieler, version });
+      written = await aufstellungenPutAufstellung(id, team_id, { formation: FORMATION, spieler, version });
     } catch (error) {
       // A pupil refused by entry is marked on their row; every other refusal the action words.
       const rows = refusedRows(error, spieler);

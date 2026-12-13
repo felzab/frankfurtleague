@@ -2177,6 +2177,19 @@
         "additionalProperties": false,
         "description": "One pupil a club fields in one match: on the pitch from the start, or on the bench.\n\nA null `spieler_id` names nobody: a pupil erased after the match was played, whose place in it stands.",
         "properties": {
+          "slot": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
           "spieler_id": {
             "anyOf": [
               {
@@ -2196,7 +2209,8 @@
         },
         "required": [
           "spieler_id",
-          "starts"
+          "starts",
+          "slot"
         ],
         "title": "FLAufstellungEntry",
         "type": "object"
@@ -2286,6 +2300,67 @@
         "title": "FLAufstellungEntryPublic",
         "type": "object"
       },
+      "FLAufstellungFormation": {
+        "enum": [
+          "3-4-3",
+          "3-5-2",
+          "4-3-3",
+          "4-4-2",
+          "4-5-1",
+          "5-3-2",
+          "5-4-1",
+          "ohne"
+        ],
+        "type": "string"
+      },
+      "FLAufstellungLast": {
+        "description": "The club's latest earlier line-up of the season that names a starter: its formation and its named starters' spots.",
+        "properties": {
+          "formation": {
+            "$ref": "#/components/schemas/FLAufstellungFormation"
+          },
+          "spieler": {
+            "items": {
+              "$ref": "#/components/schemas/FLAufstellungLastEntry"
+            },
+            "title": "Spieler",
+            "type": "array"
+          }
+        },
+        "required": [
+          "formation",
+          "spieler"
+        ],
+        "title": "FLAufstellungLast",
+        "type": "object"
+      },
+      "FLAufstellungLastEntry": {
+        "description": "One named starter of the club's last line-up, on the spot it held there.",
+        "properties": {
+          "slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "spieler_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spieler Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spieler_id",
+          "slot"
+        ],
+        "title": "FLAufstellungLastEntry",
+        "type": "object"
+      },
       "FLAufstellungMarks": {
         "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is\n`open` with none stored, and overdue where the due mark has passed with none stored.",
         "properties": {
@@ -2320,6 +2395,9 @@
         "additionalProperties": false,
         "description": "A club's whole line-up for one fixture, written wholesale.",
         "properties": {
+          "formation": {
+            "$ref": "#/components/schemas/FLAufstellungFormation"
+          },
           "spieler": {
             "items": {
               "$ref": "#/components/schemas/FLAufstellungEntry"
@@ -2342,6 +2420,7 @@
           }
         },
         "required": [
+          "formation",
           "spieler",
           "version"
         ],
@@ -2417,12 +2496,32 @@
       "FLAufstellungResponse": {
         "description": "One club's line-up screen for one fixture: the squad to pick from, the stored line-up and what its save sends back.\n\nA finished season's line-up, which `saison_status` marks, is read-only.",
         "properties": {
+          "formation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAufstellungFormation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kader": {
             "items": {
               "$ref": "#/components/schemas/FLAufstellungSpieler"
             },
             "title": "Kader",
             "type": "array"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAufstellungLast"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "marks": {
             "anyOf": [
@@ -2477,9 +2576,11 @@
           "team_id",
           "kader",
           "named",
+          "formation",
           "spieler",
           "version",
-          "marks"
+          "marks",
+          "last"
         ],
         "title": "FLAufstellungResponse",
         "type": "object"
@@ -18164,6 +18265,9 @@
           "nichtantreten_with_elfmeterschiessen",
           "nichtantreten_with_scorers",
           "saison_ends_before_start",
+          "slot_against_formation",
+          "slot_named_twice",
+          "slot_without_start",
           "spieler_named_twice",
           "spieltag_ends_before_start",
           "starters_exceed_eleven",

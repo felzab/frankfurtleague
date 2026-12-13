@@ -7,7 +7,14 @@ from typing import Any, Final
 
 from bson import ObjectId
 
-from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
+from app.api.aufstellungen.schemas import (
+    FLAufstellungenPublic,
+    FLAufstellungEntry,
+    FLAufstellungLast,
+    FLAufstellungLastEntry,
+    FLAufstellungMarks,
+    FLAufstellungPhase,
+)
 from app.api.spiele.schemas import team_id_of
 from app.api.spieler.services import PUBLIC_PICTURED_PERSON
 from app.core import clock
@@ -208,6 +215,62 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
         {"$sort": {_UNNUMBERED: 1, _NUMMER_ORDER: 1, "last_name": 1, "first_name": 1, "spieler_id": 1}},
         {"$unset": [_NUMMER_ORDER, _UNNUMBERED]},
     ]
+
+
+_KICK_OFF_AS = "kick_off"
+
+
+def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
+    """The club's latest other line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
+
+    return [
+        {
+            "$match": {
+                "saison_id": saison_id,
+                "team_id": team_id,
+                "spiel_id": {"$ne": spiel_id},
+                "spieler": {"$elemMatch": {"starts": True, "spieler_id": {"$ne": None}}},
+            }
+        },
+        {
+            "$lookup": {
+                "from": Collection.SPIELE,
+                "localField": "spiel_id",
+                "foreignField": "_id",
+                "pipeline": [{"$project": {"_id": 0, "date": 1, "time": 1}}],
+                "as": _KICK_OFF_AS,
+            }
+        },
+        {"$unwind": f"${_KICK_OFF_AS}"},
+        # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
+        {
+            "$match": {
+                "$or": [
+                    {f"{_KICK_OFF_AS}.date": {"$lt": date}},
+                    {f"{_KICK_OFF_AS}.date": date, f"{_KICK_OFF_AS}.time": {"$lt": time}},
+                ]
+            }
+        },
+        {"$sort": {f"{_KICK_OFF_AS}.date": -1, f"{_KICK_OFF_AS}.time": -1, "_id": -1}},
+        {"$limit": 1},
+        {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
+    ]
+
+
+def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLast | None:
+    """The last line-up's formation and its named starters' spots, its nameless entries and its bench left out."""
+
+    if last is None:
+        return None
+
+    return FLAufstellungLast(
+        formation=last["formation"],
+        spieler=[
+            FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"])
+            for entry in last["spieler"]
+            if entry["starts"] and entry["spieler_id"] is not None
+        ],
+    )
 
 
 PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"

@@ -23,6 +23,7 @@ from app.core.crud import (
 )
 from app.core.recording import record_act
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import FLAufstellungFormation
 
 
 async def write_aufstellung(
@@ -32,6 +33,7 @@ async def write_aufstellung(
     saison_id: str,
     spiel_id: ObjectId,
     team_id: ObjectId,
+    formation: FLAufstellungFormation,
     spieler: Sequence[FLAufstellungEntry],
     # The stored line-up as the caller read it in `session`, None where none stands: the caller has judged the payload's
     # `version` against it.
@@ -54,14 +56,18 @@ async def write_aufstellung(
 
     # A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
     if saved is None:
-        await post_one_to_db(collection=aufstellungen_collection, document={"saison_id": saison_id, **key, "spieler": entries}, session=session)
+        await post_one_to_db(
+            collection=aufstellungen_collection,
+            document={"saison_id": saison_id, **key, "formation": formation, "spieler": entries},
+            session=session,
+        )
         written = await pull_one_from_db(collection=aufstellungen_collection, db_filter=key, session=session)
     else:
         # `AFTER`: the screen's next save sends the count this write left.
         written = await patch_one_in_db(
             collection=aufstellungen_collection,
             db_filter={"_id": saved["_id"]},
-            update={"$set": {"spieler": entries}},
+            update={"$set": {"formation": formation, "spieler": entries}},
             expected_version=version,
             session=session,
             return_document=ReturnDocument.AFTER,

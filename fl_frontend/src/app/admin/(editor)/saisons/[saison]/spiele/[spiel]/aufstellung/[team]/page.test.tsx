@@ -37,10 +37,12 @@ const AUFSTELLUNG: FLAufstellungResponse = {
   team_id: TEAM,
   kader: [{ spieler_id: PUPIL, first_name: "Lea", last_name: "Bauer", nummer: "7", position: null, rolle: null, is_nachnominiert: false }],
   named: [],
+  formation: null,
   spieler: [],
   version: null,
   marks: { stored: false, phase: "locked", due_at: "2026-11-13T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
   saison_status: "active",
+  last: null,
 };
 let answered = AUFSTELLUNG;
 const ENDPOINT = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`;
@@ -73,7 +75,7 @@ describe("a club's line-up at the league's address", () => {
 
     await waitFor(() => expect(backend.sent.filter(({ method }) => method === "PUT")).toHaveLength(1));
     const write = backend.sent.find(({ method }) => method === "PUT");
-    expect(write?.body).toStrictEqual({ spieler: [{ spieler_id: PUPIL, starts: false }], version: null });
+    expect(write?.body).toStrictEqual({ formation: "ohne", spieler: [{ spieler_id: PUPIL, starts: false, slot: null }], version: null });
   });
 
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never

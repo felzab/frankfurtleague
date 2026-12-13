@@ -43,11 +43,11 @@ function renderEditor() {
         id: SPIEL,
         version: 3,
         spieler: [
-          { spieler_id: "p1", starts: true },
-          { spieler_id: "p2", starts: true },
-          { spieler_id: "p3", starts: false },
+          { spieler_id: "p1", starts: true, slot: null },
+          { spieler_id: "p2", starts: true, slot: null },
+          { spieler_id: "p3", starts: false, slot: null },
           // A pupil erased after the match was played, who started.
-          { spieler_id: null, starts: true },
+          { spieler_id: null, starts: true, slot: null },
         ],
       }}
       spieler={[spieler(1), spieler(2), spieler(3), spieler(4)]}

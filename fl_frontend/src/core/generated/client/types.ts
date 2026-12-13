@@ -982,6 +982,7 @@ export type FLAdminWindowHours = 24;
  * A null `spieler_id` names nobody: a pupil erased after the match was played, whose place in it stands.
  */
 export interface FLAufstellungEntry {
+  slot: number | null;
   spieler_id: string | null;
   starts: boolean;
 }
@@ -1018,6 +1019,36 @@ export interface FLAufstellungEntryPublic {
   starts: boolean;
 }
 
+export type FLAufstellungFormation = (typeof FLAufstellungFormation)[keyof typeof FLAufstellungFormation];
+
+export const FLAufstellungFormation = {
+  "3-4-3": "3-4-3",
+  "3-5-2": "3-5-2",
+  "4-3-3": "4-3-3",
+  "4-4-2": "4-4-2",
+  "4-5-1": "4-5-1",
+  "5-3-2": "5-3-2",
+  "5-4-1": "5-4-1",
+  ohne: "ohne",
+} as const;
+
+/**
+ * One named starter of the club's last line-up, on the spot it held there.
+ */
+export interface FLAufstellungLastEntry {
+  slot: number | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+}
+
+/**
+ * The club's latest earlier line-up of the season that names a starter: its formation and its named starters' spots.
+ */
+export interface FLAufstellungLast {
+  formation: FLAufstellungFormation;
+  spieler: FLAufstellungLastEntry[];
+}
+
 export type FLAufstellungPhase = (typeof FLAufstellungPhase)[keyof typeof FLAufstellungPhase];
 
 export const FLAufstellungPhase = {
@@ -1043,6 +1074,7 @@ export interface FLAufstellungMarks {
  * A club's whole line-up for one fixture, written wholesale.
  */
 export interface FLAufstellungPayload {
+  formation: FLAufstellungFormation;
   /** @maxItems 60 */
   spieler: FLAufstellungEntry[];
   version: number | null;
@@ -1160,7 +1192,9 @@ export interface FLAufstellungSpiel {
  * A finished season's line-up, which `saison_status` marks, is read-only.
  */
 export interface FLAufstellungResponse {
+  formation: FLAufstellungFormation | null;
   kader: FLAufstellungSpieler[];
+  last: FLAufstellungLast | null;
   marks: FLAufstellungMarks | null;
   named: FLAufstellungSpieler[];
   saison_status: FLSaisonStatus;
@@ -6128,6 +6162,9 @@ export const Rule = {
   nichtantreten_with_elfmeterschiessen: "nichtantreten_with_elfmeterschiessen",
   nichtantreten_with_scorers: "nichtantreten_with_scorers",
   saison_ends_before_start: "saison_ends_before_start",
+  slot_against_formation: "slot_against_formation",
+  slot_named_twice: "slot_named_twice",
+  slot_without_start: "slot_without_start",
   spieler_named_twice: "spieler_named_twice",
   spieltag_ends_before_start: "spieltag_ends_before_start",
   starters_exceed_eleven: "starters_exceed_eleven",
