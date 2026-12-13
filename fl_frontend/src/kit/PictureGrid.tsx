@@ -101,7 +101,10 @@ export function PictureEditor({
   const [refusal, setRefusal] = useState<ActionAnswer | null>(null);
   const slots = tiles({ of: "editor" });
   const router = useRouter();
-  const send = answering(async (file: File) => upload(pictureForm(carry, (await shrinkPicture(file)).jpeg)), router.refresh);
+  const send = answering(
+    async (file: File) => upload(pictureForm(carry, (await shrinkPicture(file)).jpeg)),
+    () => router.refresh(),
+  );
   const sendEach = async (files: readonly File[]) => {
     setRefusal(null);
     for (const [index, file] of files.entries()) {

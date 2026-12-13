@@ -38,9 +38,7 @@ type Drawn = {
 };
 
 const pageOf = async (searchParams: Record<string, string | string[]>) =>
-  (await ActionLogPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) } as Parameters<
-    typeof ActionLogPage
-  >[0])) as unknown as Drawn;
+  (await ActionLogPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) })) as unknown as Drawn;
 
 async function read(searchParams: Record<string, string | string[]>) {
   const page = await pageOf(searchParams);

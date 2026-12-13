@@ -196,8 +196,8 @@ describe("each form's posted names meet its lane's keys", () => {
         einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
         media={SCHIEDSRICHTER_WORDINGS.media}
         minimumAge={16}
-        earliestBirth={"1900-01-01" as never}
-        latestBirth={"2030-01-01" as never}
+        earliestBirth={"1900-01-01"}
+        latestBirth={"2030-01-01"}
         schiedsrichter={{ label: words.scheinHeld, line: words.scheinShow }}
       />,
     );
@@ -235,8 +235,8 @@ describe("each form's posted names meet its lane's keys", () => {
         einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
         minimumAge={16}
-        earliestBirth={"1900-01-01" as never}
-        latestBirth={"2030-01-01" as never}
+        earliestBirth={"1900-01-01"}
+        latestBirth={"2030-01-01"}
       />,
     );
     const typed = { birth_date: "1985-09-12", whatsapp: "on", media: "on" };

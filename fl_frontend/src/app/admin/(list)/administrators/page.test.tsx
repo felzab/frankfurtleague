@@ -27,15 +27,14 @@ const { arriveAs, store } = signedInRequest({ email: OWNER, admin: true });
 
 const { default: AdministratorsPage } = await import("./page");
 
-const grant = (address: string, overrides: Partial<FLGrantRow> = {}) =>
-  ({
-    id: address,
-    address,
-    admin_tier: "administration",
-    effective_from: PAST,
-    owner_from: null,
-    ...overrides,
-  }) as FLGrantRow;
+const grant = (address: string, overrides: Partial<FLGrantRow> = {}): FLGrantRow => ({
+  id: address,
+  address,
+  admin_tier: "administration",
+  effective_from: PAST,
+  owner_from: null,
+  ...overrides,
+});
 
 const THE_OWNER = grant(OWNER, { admin_tier: "owner" });
 

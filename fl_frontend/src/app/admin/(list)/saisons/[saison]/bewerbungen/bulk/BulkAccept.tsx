@@ -41,6 +41,12 @@ const factsOf = (row: FLBewerbungListRow): readonly Fact[] => [
   { label: COPY.team.wunschgegner, value: row.wunschgegner === null ? COPY.shared.noValue : { record: row.wunschgegner } },
 ];
 
+/** A box's text as the form holds it, a box the form leaves out read as empty. */
+function boxText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
 /** One application's write as the acceptance's form would post it. */
 function formOf(row: FLBewerbungListRow, draft: Draft): FormData {
   const form = new FormData();
@@ -163,9 +169,9 @@ export function BulkAccept({
         onSkip={() => leave({ ...run, skipped: new Set(run.skipped).add(card.id) })}
         onNext={(form) => {
           const draft: Draft = {
-            gruppe: String(form.get("gruppe") ?? ""),
-            trikot_farbe: String(form.get("trikot_farbe") ?? ""),
-            shorthand: String(form.get("shorthand") ?? ""),
+            gruppe: boxText(form, "gruppe"),
+            trikot_farbe: boxText(form, "trikot_farbe"),
+            shorthand: boxText(form, "shorthand"),
           };
           // A changed card asks afresh: its old refusal speaks of what it held then.
           const { [card.id]: _answered, ...outcomes } = run.outcomes;
@@ -189,7 +195,7 @@ export function BulkAccept({
     for (const row of open) {
       const draft = run.drafts[row.id];
       if (draft === undefined) continue;
-      const outcome = outcomeOf(await answering(acceptBewerbung, router.refresh)(formOf(row, draft)));
+      const outcome = outcomeOf(await answering(acceptBewerbung, () => router.refresh())(formOf(row, draft)));
       setRun((current) => ({ ...current, outcomes: { ...current.outcomes, [row.id]: outcome } }));
     }
   };

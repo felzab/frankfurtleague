@@ -195,7 +195,10 @@ function AddressBody({ title, address, check, send: { onPress: send, ...button }
         rules={address.rules}
         // The send's press is the form's submit, so `Enter` in the field sends too.
         isBusy={button.isBusy === true}
-        onSend={(formData) => send(String(formData.get("email")))}
+        onSend={(formData) => {
+          const email = formData.get("email");
+          send(typeof email === "string" ? email : "");
+        }}
         className={slots.form()}>
         <FieldStack>
           <TextField

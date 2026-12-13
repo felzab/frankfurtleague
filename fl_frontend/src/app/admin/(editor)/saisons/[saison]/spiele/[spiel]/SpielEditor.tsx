@@ -162,7 +162,7 @@ export function SpielEditor({
       }),
   );
   const { draft } = editor;
-  const set = <Key extends keyof SpielValues & string>(key: Key, value: Draft[Key]) => {
+  const set = <Key extends keyof SpielValues>(key: Key, value: Draft[Key]) => {
     editor.set(key, value);
     // A field the proposal sets, changed after a press, takes the press back, as the line offering both comes back.
     if (adoption !== null && key in adoption.values) {

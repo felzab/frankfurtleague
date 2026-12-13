@@ -152,12 +152,16 @@ function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClose
   );
 }
 
+/** Whether a field holds the same values in the same order, a chosen file being the same file. */
+const sameEntries = (one: readonly FormDataEntryValue[], other: readonly FormDataEntryValue[]) =>
+  one.length === other.length && one.every((value, index) => value === other[index]);
+
 /** How many of a form's fields hold other values than they did in `opened`, the form as it opened. */
 function changedSince(opened: FormData | null, form: HTMLFormElement | null) {
   if (opened === null || form === null) return 0;
   const now = new FormData(form);
   const names = new Set([...opened.keys(), ...now.keys()]);
-  return [...names].filter((name) => String(opened.getAll(name)) !== String(now.getAll(name))).length;
+  return [...names].filter((name) => !sameEntries(opened.getAll(name), now.getAll(name))).length;
 }
 
 /**
@@ -357,7 +361,7 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
   // The touch's slot takes its act's dry run alone, so every touched dialog judges its input first, with the dialog
   // standing.
   const judgedRun = touch === undefined ? run : (formData: FormData) => run(formData, true);
-  const sent = answering(touched(run), router.refresh);
+  const sent = answering(touched(run), () => router.refresh());
   const send =
     touch === undefined
       ? null
