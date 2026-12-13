@@ -226,6 +226,23 @@ describe("the editor's empty lists", () => {
   });
 });
 
+// The harm: the line firing at the wrong figure, so a club is charged past the contract's cap unseen.
+describe("the Kostenbeitrag's cap", () => {
+  it.each([
+    { mietpreis: "120", payment: "120", share: 120, warned: false },
+    { mietpreis: "121", payment: "120", share: 120.5, warned: true },
+  ])("warns once a team's share of $share € passes it: $warned", ({ mietpreis, payment, share, warned }) => {
+    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, schiedsrichter: "64b000000000000000000006", payment };
+    renderUnderNext(<Editor values={values} />, AT_ADDRESS);
+
+    // The amounts keep their no-break spaces, which the default normaliser would collapse.
+    const line = screen.queryByText(WORDS.kostenbeitragOverCap(share, 120), {
+      normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+    });
+    expect(line !== null).toBe(warned);
+  });
+});
+
 // The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
 describe("the Sonderereignis select", () => {
   it("takes „Keines“ back as chosen after an event, posting and saving it as the empty entry", async () => {

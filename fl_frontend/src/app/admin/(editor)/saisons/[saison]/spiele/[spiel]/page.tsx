@@ -8,7 +8,7 @@ import { FLSonderereignis } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
+import { standInZusageAct, vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
@@ -247,16 +247,33 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 
+/**
+ * Where the stand-in's write takes a Zusage: a booked referee holding no row whom no pass will ask, on a fixture of the
+ * running season holding its day, its hour, both sides and its venue.
+ */
+const takesStandIn = ({ spiel, request_on, saison_status }: FLSpieleAdminSingleResponse, row: FLSpielbestaetigungEditorRow | undefined) =>
+  row === undefined &&
+  request_on === null &&
+  saison_status === "active" &&
+  spiel.date !== null &&
+  spiel.time !== null &&
+  spiel.team1 !== null &&
+  spiel.team2 !== null &&
+  spiel.spielort !== null;
+
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
 function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerRow[] {
   const { spiel, spielbestaetigungen: rows } = view;
-  const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined) => {
+  const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, standIn = false) => {
     // An event ends every question still owed, so only an answer given before it shows.
     if (spiel.sonderereignis !== null && row?.state !== "agreed" && row?.state !== "declined") return [];
     // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
     if (closed && notAsked(row)) return [];
+    const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
+    // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
+    if (standIn) return [{ ...shown, line: SERVER_COPY.overview.withoutRequest, acts: standInZusageAct(spiel.id, name) }];
     const acts = closed ? undefined : actsOf(row, name, spiel);
-    return [{ ...answerRow(id, name, plaque, row, spiel, view.request_on), ...(acts === undefined ? {} : { acts }) }];
+    return [{ ...shown, ...(acts === undefined ? {} : { acts }) }];
   };
   // The rows are served newest first, so a party's first row is its newest.
   const teamRows = (side: "team1" | "team2", team: FLSpielTeamFieldJoined | null) =>
@@ -270,15 +287,14 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
         );
   const booked = spiel.schiedsrichter;
   // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
+  const bookedRow =
+    booked === null
+      ? undefined
+      : rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id);
   const schiedsrichter =
     booked === null || booked.name === null
       ? []
-      : party(
-          "schiedsrichter",
-          { record: booked.name },
-          null,
-          rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id),
-        );
+      : party("schiedsrichter", { record: booked.name }, null, bookedRow, takesStandIn(view, bookedRow));
   return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 
@@ -354,6 +370,14 @@ export default async function SpielEditorPage({ params }: Props) {
   // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
   const begun = view.saison_begun;
   const bothSides = saved.team1 !== null && saved.team2 !== null;
+  // The booked referee's note, on a match still to be played alone, as the save judges a kept booking: on one played, the
+  // served reason can name a licence lapsed since, which no save judges any more.
+  const booked = view.schiedsrichter.find((person) => person.id === saved.schiedsrichter?.schiedsrichter_id);
+  const bookedRefusal =
+    booked !== undefined && booked.refusal !== null && saved.ergebnis === null && !takesNoErgebnis(saved.sonderereignis)
+      ? refusalNote(booked.refusal)
+      : undefined;
+
   const sonderereignisse: Option[] = [
     { id: "", label: COPY.spielplan.sonderereignis.none },
     ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
@@ -398,18 +422,19 @@ export default async function SpielEditorPage({ params }: Props) {
         ...(saved.schiedsrichter !== null && saved.schiedsrichter.schiedsrichter_id === null
           ? [{ option: { id: NOBODY, label: COPY.shared.nobody }, price: saved.schiedsrichter.payment }]
           : []),
-        ...view.schiedsrichter.map((person): { option: Option; price: number } => ({
+        ...view.schiedsrichter.map((person): { option: Option; price: number | null } => ({
           // A referee the save refuses to book here is listed, so they read as unbookable and never as missing, with the
           // reason the save gives; the match's own retired referee stays listed as its retired venue does. One holding no
-          // fee is refused for the licence nobody has seen, since the save recording the look sets the fee, so its price
-          // is never read.
+          // fee is refused for the licence nobody has seen, since the save recording the look sets the fee, so they bring
+          // no fee to the box.
           option:
             person.refusal === null
               ? { id: person.id, label: { record: person.name } }
               : { id: person.id, label: { record: person.name }, isDisabled: true, note: refusalNote(person.refusal) },
-          price: person.default_payment ?? 0,
+          price: person.default_payment,
         })),
       ]}
+      {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}

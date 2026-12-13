@@ -279,6 +279,50 @@ describe("the match editor before its season's start", () => {
   });
 });
 
+describe("the booked referee", () => {
+  const schiedsrichterId = "64b000000000000000000005";
+  const booked: FLSpieleAdminSingleResponse = {
+    ...VIEW,
+    spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+    schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: { reason: "without_schein" } }],
+  };
+
+  // The harm: a booking the next save moving the match's day would refuse stays unseen until then; or a played match is
+  // flagged for a licence lapsed since, which no save judges any more.
+  it("carries the picker's note on a match still to be played, an abandoned one without a result included, and none once played", async () => {
+    const notes = [];
+    for (const spiel of [
+      booked.spiel,
+      { ...booked.spiel, sonderereignis: "abgebrochen" as const },
+      { ...booked.spiel, ergebnis: "1:0" },
+      { ...booked.spiel, sonderereignis: "ausgefallen" as const },
+    ]) {
+      notes.push((await editorOver({ ...booked, spiel })).props.bookedRefusal);
+    }
+
+    expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
+  });
+
+  const spielort = { spielort_id: "64b000000000000000000006", name: "Sportpark Nord", maps_query: "Sportpark Nord, Frankfurt", mietpreis: 60 };
+  const standIn: FLSpieleAdminSingleResponse = { ...booked, spiel: { ...booked.spiel, spielort } };
+
+  // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
+  // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
+  it.each([
+    { reads: "on a whole slot no pass will ask about", view: standIn, offered: true },
+    { reads: "without a venue", view: booked, offered: false },
+    { reads: "in a planned season", view: { ...standIn, saison_status: "future" as const }, offered: false },
+    { reads: "with a request day", view: { ...standIn, request_on: "2026-11-07" }, offered: false },
+  ])("is offered „Zusage eintragen“ without a request $reads: $offered", async ({ view, offered }) => {
+    const row = (await editorOver(view)).props.answers.find(({ id }) => id === "schiedsrichter");
+
+    const act = row?.acts?.props as { parties?: { id: string }[]; standIn?: boolean } | undefined;
+    expect([row?.line === SERVER_COPY.overview.withoutRequest, act?.standIn === true, act?.parties?.map(({ id }) => id)]).toStrictEqual(
+      offered ? [true, true, [SPIEL_ID]] : [false, false, undefined],
+    );
+  });
+});
+
 describe("the match editor's answers", () => {
   const ansetzung = { date: "2026-11-14", time: "16:00:00" };
   const row = (
