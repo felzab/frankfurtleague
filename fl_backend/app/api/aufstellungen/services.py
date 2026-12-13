@@ -217,7 +217,7 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
     ]
 
 
-_KICK_OFF_AS = "kick_off"
+_ANPFIFF_AS = "anpfiff"
 
 
 def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
@@ -237,20 +237,20 @@ def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: 
                 "localField": "spiel_id",
                 "foreignField": "_id",
                 "pipeline": [{"$project": {"_id": 0, "date": 1, "time": 1}}],
-                "as": _KICK_OFF_AS,
+                "as": _ANPFIFF_AS,
             }
         },
-        {"$unwind": f"${_KICK_OFF_AS}"},
+        {"$unwind": f"${_ANPFIFF_AS}"},
         # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
         {
             "$match": {
                 "$or": [
-                    {f"{_KICK_OFF_AS}.date": {"$lt": date}},
-                    {f"{_KICK_OFF_AS}.date": date, f"{_KICK_OFF_AS}.time": {"$lt": time}},
+                    {f"{_ANPFIFF_AS}.date": {"$lt": date}},
+                    {f"{_ANPFIFF_AS}.date": date, f"{_ANPFIFF_AS}.time": {"$lt": time}},
                 ]
             }
         },
-        {"$sort": {f"{_KICK_OFF_AS}.date": -1, f"{_KICK_OFF_AS}.time": -1, "_id": -1}},
+        {"$sort": {f"{_ANPFIFF_AS}.date": -1, f"{_ANPFIFF_AS}.time": -1, "_id": -1}},
         {"$limit": 1},
         {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
     ]
