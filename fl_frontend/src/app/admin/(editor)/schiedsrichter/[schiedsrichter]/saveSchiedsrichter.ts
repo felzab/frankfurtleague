@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { action, blankIsNull, fault, numberBox, PAGE_HOLDER } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPatchSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPatchSchiedsrichterBody, SchiedsrichterPatchSchiedsrichterParams } from "@/core/generated/zod/inputs";
@@ -85,6 +84,8 @@ export const saveSchiedsrichter = action({
     // editor's touch reads past the answer to the save.
     if (!written) return { ok: true, value: version };
     const value = written.version;
-    return written.confirmation === null ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.sentTo(written.confirmation.email) };
+    return written.confirmation === null
+      ? { ok: true, value }
+      : { ok: true, value, note: COPY.shared.toast.sentTo(written.confirmation.email) };
   },
 });
