@@ -8,7 +8,6 @@ import { asSignInIdentifier } from "@/core/emailAddress";
 import { schiedsrichterPostClubSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostClubSchiedsrichterBody, SchiedsrichterPostClubSchiedsrichterParams } from "@/core/generated/zod/inputs";
 
-/** The address alone: a refusal of it lands on its box, and a link sent again gets its own toast. */
 export const enterSchiedsrichter = action({
   lane: "person",
   claim: "record",
