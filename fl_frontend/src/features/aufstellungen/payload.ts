@@ -1,6 +1,7 @@
 import { asRefusal } from "@/core/errors";
 import { FLAufstellungFormation } from "@/core/generated/client/types";
 import { byShirtNumber } from "@/features/spieler/spielerName";
+import { FREE } from "@/kit/freeSpot";
 
 import { STARTERS_MAX } from "./constants";
 
@@ -12,9 +13,6 @@ import type { AufstellungValue, NamelessEntry } from "@/kit/Aufstellung";
 
 /** A line-up as the editor holds it, in a formation the backend serves. */
 export type Drafted = AufstellungValue<FLAufstellungFormation>;
-
-/** A free spot of `Drafted.startelf`, which the save's input takes beside a pupil's id. */
-export const FREE = "";
 
 /** The formation a line-up the club has not stored yet opens on, every spot free. */
 const FIRST_FORMATION = FLAufstellungFormation["4-4-2"];

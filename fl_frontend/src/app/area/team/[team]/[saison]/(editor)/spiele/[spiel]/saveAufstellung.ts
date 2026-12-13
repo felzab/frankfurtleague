@@ -8,8 +8,9 @@ import { aufstellungenPutAufstellungSelf } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungSelfBody, AufstellungenPutAufstellungSelfParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { FREE, payloadOf, refusedPupils } from "@/features/aufstellungen/payload";
+import { payloadOf, refusedPupils } from "@/features/aufstellungen/payload";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
+import { FREE } from "@/kit/freeSpot";
 
 import type { LaneAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";

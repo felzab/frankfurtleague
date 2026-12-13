@@ -9,6 +9,7 @@ import { COPY } from "@/core/copy/shared";
 
 import { card, columnHead } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
+import { FREE } from "./freeSpot";
 import { useFieldFaults } from "./HeldForm";
 import { Menu } from "./Menu";
 import { MarkDisc, MarkFace, markLook, markRow, Pitch } from "./Pitch";
@@ -47,9 +48,6 @@ const aufstellung = tv({
     parted: { true: { subhead: "border-t" } },
   },
 });
-
-/** A free spot of `AufstellungValue.startelf`, as `features/aufstellungen/payload.ts :: FREE`, which the kit may not import. */
-const FREE = "";
 
 /**
  * Three of `useEditor`'s values: the formation, the eleven spots by their `slot` with an empty id where a spot is free,
