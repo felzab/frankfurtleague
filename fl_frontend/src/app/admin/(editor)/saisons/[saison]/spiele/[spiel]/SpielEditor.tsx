@@ -73,7 +73,8 @@ export type Spielbericht = {
   setAside: Copy | null;
 };
 
-type Booking = { option: Option; price: number };
+/** A picker's entry and the price it brings into the box under it, `null` where it holds none to bring. */
+type Booking<Price extends number | null = number> = { option: Option; price: Price };
 
 type Draft = SpielValues & { adopting: boolean; settingAside: boolean };
 
@@ -123,7 +124,7 @@ export function SpielEditor({
   /** `null` on a group match, whose sides the draw sets. */
   teams: readonly Team[] | null;
   spielorte: readonly Booking[];
-  schiedsrichter: readonly Booking[];
+  schiedsrichter: ReadonlyArray<Booking<number | null>>;
   sonderereignisse: readonly Option[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
@@ -397,7 +398,7 @@ export function SpielEditor({
                   set("schiedsrichter", id);
                   // A referee chosen brings their own fee, which the person may still change for this match.
                   const chosen = schiedsrichter.find((each) => each.option.id === id);
-                  if (chosen !== undefined) set("payment", String(chosen.price));
+                  if (chosen !== undefined && chosen.price !== null) set("payment", String(chosen.price));
                 }}
               />
               {draft.schiedsrichter !== null && (
