@@ -10,11 +10,13 @@ banned-api = {}
 
 # The backend's own table resolves against `fl_backend/`, so the scripts' paths take this one.
 [lint.per-file-ignores]
-# A made-up token, an nginx `proxy_pass` line and a message, each named like a password.
+# An nginx `proxy_pass` line and a message, each named like a password.
 "tests/**" = ["S105"]
-# A pytest file starting `docker` by its name on the PATH, the one way the tests reach it.
-"tests/conftest.py" = ["S603", "S607"]
-"checks/edge_test.py" = ["S105", "S603", "S607"]
+# The one runner of a case's own command, which each case writes itself.
+"tests/conftest.py" = ["S603"]
+# A made-up link token named like a password, and `docker` started by its name on the PATH, the one
+# way the edge's test reaches it.
+"checks/edge_test.py" = ["S105", "S607"]
 # Command-line programs, whose output is their `print`.
 "checks/check_compose_model.py" = ["T20"]
 "checks/check_public_routes.py" = ["T20"]
