@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { action } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
 import {
   schiedsrichterDeleteSchiedsrichter,
   schiedsrichterReactivateSchiedsrichter,
@@ -33,7 +33,9 @@ export const reactivateSchiedsrichter = action({
   input: z.object({ id: SchiedsrichterReactivateSchiedsrichterParams.shape.schiedsrichter_id }),
   run: async ({ id }) => {
     const { confirmation } = await schiedsrichterReactivateSchiedsrichter(id);
-    return confirmation === null ? { ok: true, value: undefined } : { ok: true, value: undefined, note: ADMIN_COPY.sentTo(confirmation.email) };
+    return confirmation === null
+      ? { ok: true, value: undefined }
+      : { ok: true, value: undefined, note: COPY.shared.toast.sentTo(confirmation.email) };
   },
 });
 

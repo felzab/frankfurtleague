@@ -12,9 +12,9 @@ import type {
 } from "@/core/generated/client/types";
 
 /** Every referee, retired ones included, on the admin tier, as every person's contact details are, the fee being money. */
-export async function getSchiedsrichter(): Promise<FLSchiedsrichterListResponse> {
-  return runAdminRead(() => schiedsrichterGetSchiedsrichter());
-}
+export const getSchiedsrichter = cache(async (): Promise<FLSchiedsrichterListResponse> =>
+  runAdminRead(() => schiedsrichterGetSchiedsrichter()),
+);
 
 /** Whatever state the referee is in; an erased one has no row to answer with. */
 export const getSchiedsrichterById = cache(async (schiedsrichterId: string): Promise<FLSchiedsrichterSingleResponse | null> =>

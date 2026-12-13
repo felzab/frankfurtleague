@@ -12,10 +12,7 @@ import type { MailLink } from "./mailKinds";
 const PAGE = SERVER_COPY.schiedsrichterConfirmation;
 const ENTRY = SERVER_COPY.entryConfirmation;
 
-/**
- * No season: a referee's entry is bound to none, so the deadline is the only date here. It opens on who entered the
- * referee, a club by its name, which the shell then leaves as typed rather than opening small.
- */
+/** No season: a referee's entry is bound to none, so the deadline is the only date here. */
 export function buildSchiedsrichterConfirmationEmail({ deadline, team }: FLSchiedsrichterConfirmationData, { origin, token }: MailLink): Mail {
   const opening = team === null ? PAGE.opening.league : PAGE.opening.team({ record: team });
 

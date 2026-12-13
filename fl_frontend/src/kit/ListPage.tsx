@@ -4,7 +4,7 @@ import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
 import { ActScope } from "./DialogOverlay";
-import { EmptyBox } from "./EmptyState";
+import { EmptyBox, sentenceOf } from "./EmptyState";
 import { Filters } from "./Filters";
 import { Link, Run } from "./Link";
 import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
@@ -88,8 +88,6 @@ type CardsContent = {
 type Roster = {
   title: Copy;
   rows: ReadonlyArray<Pick<CardActRowProps, "name" | "chip"> & { id: string }>;
-  /** The muted line standing in the rows' place while there are none. */
-  empty: Copy;
   /** The trigger of the dialog adding one, a secondary button. */
   act: ReactElement;
 };
@@ -100,7 +98,7 @@ const rosterFoot = tv({
   variants: { alone: { false: "border-t border-border" } },
 });
 
-function RosterCard({ title, rows, empty, act }: Roster) {
+function RosterCard({ title, rows, act }: Roster) {
   return (
     <Card title={title}>
       {rows.map(({ id, ...row }) => (
@@ -110,7 +108,7 @@ function RosterCard({ title, rows, empty, act }: Roster) {
         />
       ))}
       <div className={rosterFoot({ alone: rows.length === 0 })}>
-        {rows.length === 0 && <p className="text-base text-fg-muted lg:text-sm">{empty}</p>}
+        {rows.length === 0 && <p className="text-base text-fg-muted lg:text-sm">{sentenceOf({ kind: "none", plural: title })}</p>}
         {act}
       </div>
     </Card>

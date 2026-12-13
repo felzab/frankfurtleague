@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { action, numberBox, PAGE_HOLDER } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { bewerbungenPostKontaktSeat, bewerbungenResendKontaktConfirmation } from "@/core/generated/client/sdk";
 import {
@@ -43,7 +42,7 @@ export const writeBewerbungSeat = action({
     const written = await bewerbungenPostKontaktSeat(id, seat, person, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was written to name.
     if (!written) return { ok: true, value: undefined };
-    return { ok: true, value: undefined, note: ADMIN_COPY.sentTo(written.email) };
+    return { ok: true, value: undefined, note: COPY.shared.toast.sentTo(written.email) };
   },
 });
 

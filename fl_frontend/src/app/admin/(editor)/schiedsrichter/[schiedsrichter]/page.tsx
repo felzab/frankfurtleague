@@ -9,7 +9,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
-import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { schiedsrichterChip, schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminSpielName, whenOf } from "@/features/spiele/blocks";
 import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
@@ -109,7 +109,7 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
 
   return (
     <SchiedsrichterEditor
-      title={{ record: schiedsrichter.name }}
+      title={schiedsrichterName(schiedsrichter)}
       {...chipsOf(found)}
       record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
       teams={schiedsrichterTeamOptions(found.teams)}
