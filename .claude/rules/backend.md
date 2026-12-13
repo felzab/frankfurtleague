@@ -23,8 +23,7 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   code, so a change hands its writing files alone, save one case. A file that computes a new value
   from stored ones comes with a read-only file counting each stored value it would stop on, whose
   report lists each case by its `_id`, never by a person, and the throwaway database holds a
-  document of each kind that count counts. No production snapshot is rehearsed on, since a
-  downloaded one would copy every participant's personal data onto the owner's machine.
+  document of each kind that count counts.
 - Rename a stored name by a file that counts the documents still holding the old name, renames, and
   counts again, each update filtered on the old name's `$exists`, so a moved document is skipped
   when the file runs again. `$rename` is atomic per document but refuses a whole document where a

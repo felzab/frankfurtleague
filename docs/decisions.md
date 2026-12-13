@@ -120,6 +120,8 @@ commit that makes the change.
   reach people who can raise the alarm._
 - **migrations** — Add a one-off database migration to the tree, to a test or to a runbook. _It runs
   once against one database, then stays as code nothing runs again._
+- **migrations** — Rehearse a migration on a copy of production. _A downloaded copy puts every
+  participant's personal data on the owner's machine._
 - **system** — Remove the system key. _The background passes, the Postausgang's hand-out and the
   sign-in's reads authenticate with it._
 - **versions** — Give a part of a document a count of its own; guard a form's save by anything but
