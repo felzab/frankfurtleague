@@ -19,7 +19,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
 
-import { smallCaps } from "./cardStyles";
+import { nameWithChips, smallCaps } from "./cardStyles";
 import { Chip } from "./Chip";
 import { Icon } from "./Icon";
 import { menuEntry } from "./Link";
@@ -112,6 +112,8 @@ type MenuProps = {
    * wide as its entries: its top level with the trigger's where it would open below, its foot where above.
    */
   beside?: boolean;
+  /** On a phone, a sheet leaving its trigger in view above it, for a trigger the person still needs to see. */
+  belowTrigger?: boolean;
   /** On desktop, as wide as its entries with the menu's floor, or as wide as a full-width trigger such as the rail's. */
   width?: "content" | "trigger";
   /** One row after the entries: its words at the start, a control at the end, such as the theme's glyphs. */
@@ -306,6 +308,7 @@ function LinkList({ label, links, size, onBack }: { label: Copy; links: Readonly
  * and the fact at the end, and the reason under them where it is locked.
  */
 function RecordEntry({ entry }: { entry: Extract<MenuEntry, { kind: "record" }> }) {
+  const words = nameWithChips();
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
       <span className="w-6 shrink-0 text-end font-numeric font-normal text-fg-muted">
@@ -316,11 +319,15 @@ function RecordEntry({ entry }: { entry: Extract<MenuEntry, { kind: "record" }> 
           slot="label"
           className="flex min-w-0 items-center gap-2">
           {/* Word spaces between the parts, which the flex row draws nothing of, so the name reads them as words. */}
-          <span className="truncate">{textOf(entry.label)}</span>
-          {entry.mark !== undefined && " "}
-          {entry.mark !== undefined && <RolleMark {...entry.mark} />}
-          {entry.chip !== undefined && " "}
-          {entry.chip !== undefined && <Chip {...entry.chip} />}
+          <span className={words.line({ class: "flex-1" })}>
+            <span className={words.head()}>
+              <span className={words.name()}>{textOf(entry.label)}</span>
+              {entry.mark !== undefined && " "}
+              {entry.mark !== undefined && <RolleMark {...entry.mark} />}
+            </span>
+            {entry.chip !== undefined && " "}
+            {entry.chip !== undefined && <Chip {...entry.chip} />}
+          </span>
           {entry.end !== undefined && " "}
           {entry.end !== undefined && <span className="ms-auto shrink-0 ps-3 font-normal text-fg-muted">{textOf(entry.end)}</span>}
         </Text>
@@ -515,7 +522,18 @@ function Foot({ foot: row, size }: { foot: NonNullable<MenuProps["foot"]>; size:
 }
 
 /** Choosing among actions: on desktop a submenu opens beside it, and on a phone a second sheet led by „Zurück“. */
-export function Menu({ label, trigger, head, groups, placement, align = "start", beside = false, width = "content", foot: row }: MenuProps) {
+export function Menu({
+  label,
+  trigger,
+  head,
+  groups,
+  placement,
+  align = "start",
+  beside = false,
+  belowTrigger = false,
+  width = "content",
+  foot: row,
+}: MenuProps) {
   const [isOpen, setOpen] = useOpenUntilHidden();
   // The submenu last opened stays mounted while its sheet leaves, so its exit can run.
   const [submenu, setSubmenu] = useState<{ group: number; entry: number } | null>(null);
@@ -569,7 +587,9 @@ export function Menu({ label, trigger, head, groups, placement, align = "start",
           )}
         </Popover>
       ) : (
-        <SheetFrame label={label}>
+        <SheetFrame
+          label={label}
+          belowTrigger={belowTrigger}>
           {head !== undefined && (
             <Head
               head={head}

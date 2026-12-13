@@ -363,10 +363,12 @@ export function Aufstellung<Formation extends string>({
     return pupil.gone === undefined ? undefined : { text: pupil.gone, tone: "muted" };
   };
 
-  // On a phone the list rises as a sheet from the foot, so the pressed spot moves to the top of what the sheet leaves,
-  // under the page's band, which the page's scroll padding keeps clear.
+  // On a phone the list rises as a sheet over at most 70 % of the screen (`SheetFrame`'s `belowTrigger`), so the
+  // pressed spot moves to the middle of the 30 % it leaves above.
   const reveal = ({ target }: PressEvent) => {
-    if (!isDesktop) target.scrollIntoView({ block: "start" });
+    if (isDesktop) return;
+    const { top, height } = target.getBoundingClientRect();
+    window.scrollBy({ top: top + height / 2 - window.innerHeight * 0.15, behavior: "instant" });
   };
 
   /**
@@ -425,6 +427,7 @@ export function Aufstellung<Formation extends string>({
         groups={groups}
         placement="below"
         align="center"
+        belowTrigger
       />
     );
   };
