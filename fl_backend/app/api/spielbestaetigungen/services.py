@@ -707,7 +707,7 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
     """A club's share, its half of the rent and of the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
 
     # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
-    if spiel.get("ansetzung_confirmed") is not True or spiel.get("schiedsrichter") is None or spiel.get("spielort") is None:
+    if spiel.get("ansetzung_confirmed") is not True or spiel.get("spielort") is None:
         return None
 
     mietpreis, payment = _halves_of(spiel)
