@@ -359,4 +359,31 @@ describe("a line-up's spots", () => {
     // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
   });
+
+  // The harm: a coach's own placing, a defender in midfield, undone by a detour through „Ohne Formation“ and back.
+  it("keep each starter's spot on a return from no formation to the one he stood in, and seat by position otherwise", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR), pupil(2, ABWEHR), pupil(6, MITTELFELD), pupil(10, ANGRIFF)]}
+        start={lineUp({ 0: 1, 1: 6, 5: 2 })}
+        seen={seen}
+      />,
+      AT_ADDRESS,
+    );
+    const formation = async (name: string) => {
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+      await userEvent.click(screen.getByRole("option", { name }));
+    };
+
+    await formation(COPY.aufstellung.formations.ohne);
+    // The Startelf's „+“: a starter named without a formation, who holds no kept spot.
+    await choose(await open(screen, WORDS.lineUp), 10);
+    await formation(COPY.aufstellung.formations["4-4-2"]);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 6, 5: 2, 9: 10 }));
+
+    await formation(COPY.aufstellung.formations.ohne);
+    await formation(COPY.aufstellung.formations["4-3-3"]);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 5: 6, 8: 10 }, [], "4-3-3"));
+  });
 });

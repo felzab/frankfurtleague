@@ -282,6 +282,8 @@ export function Aufstellung<Formation extends string>({
   const faults = useFieldFaults();
   const isDesktop = useDesktop();
   const isOpen = !readOnly;
+  // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
+  const [kept, setKept] = useState<{ formation: Formation; startelf: ReadonlyArray<string> } | null>(null);
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = formations.find((choice) => choice.id === value.formation)?.lines ?? null;
@@ -317,14 +319,14 @@ export function Aufstellung<Formation extends string>({
     return [...pupils.filter((pupil) => playsOn(pupil, line)), ...pupils.filter((pupil) => !playsOn(pupil, line))];
   };
   /**
-   * The starters on the spots of `drawn`, coming from a formation drawing no lines, which holds them in list order: each
-   * line's spots take the starters of its position in shirt-number order, then those left take the spots left in order.
-   * A nameless starter keeps his spot.
+   * The starters on the spots of `drawn`, coming from a formation drawing no lines, which holds them in list order: those
+   * in `keep` stay on their spots, each line's spots left take the others of its position in shirt-number order, and
+   * those left take the spots left in order. A nameless starter keeps his spot.
    */
-  const seated = (formation: Formation, drawn: PitchLines): AufstellungValue<Formation> => {
-    const left = pupilsOf(value.startelf.filter((one) => one !== FREE));
-    const startelf = value.startelf.map(() => FREE);
-    const free = startelf.flatMap((_, slot) => (namelessAt.has(slot) ? [] : [slot]));
+  const seated = (formation: Formation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue<Formation> => {
+    const left = pupilsOf(value.startelf.filter((one) => one !== FREE && !keep.has(one)));
+    const startelf = value.startelf.map((one) => (keep.has(one) ? one : FREE));
+    const free = startelf.flatMap((one, slot) => (one !== FREE || namelessAt.has(slot) ? [] : [slot]));
     const take = (slot: number, pupil: AufstellungSpieler | undefined) => {
       if (pupil === undefined) return;
       startelf[slot] = pupil.id;
@@ -337,6 +339,21 @@ export function Aufstellung<Formation extends string>({
       );
     for (const slot of free) if (startelf[slot] === FREE) take(slot, left[0]);
     return { ...value, formation, startelf };
+  };
+  /**
+   * The select's choice: from a formation drawing lines to none its spots are kept, and back to that same formation each
+   * starter still on his kept spot stays there; any other change to a formation drawing lines seats by position.
+   */
+  const chooseFormation = (chosen: string | null) => {
+    const choice = formations.find((one) => one.id === chosen);
+    if (choice === undefined) return;
+    if (lines !== null && choice.lines === null) setKept({ formation: value.formation, startelf: value.startelf });
+    if (lines !== null || choice.lines === null) {
+      onChange({ ...value, formation: choice.id });
+      return;
+    }
+    const back = kept?.formation === choice.id ? kept.startelf : [];
+    onChange(seated(choice.id, choice.lines, new Set(value.startelf.filter((one, slot) => one !== FREE && back[slot] === one))));
   };
 
   /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
@@ -516,6 +533,7 @@ export function Aufstellung<Formation extends string>({
           : { ...next, startelf: next.startelf.map((one, index) => (index === slot ? pupil : one)) };
       if (byId.get(pupil)?.nominee !== true || fits(tried)) next = tried;
     }
+    setKept(null);
     onChange(next);
   };
 
@@ -572,12 +590,7 @@ export function Aufstellung<Formation extends string>({
                   label={words.formation}
                   options={formations.map((choice) => ({ id: choice.id, label: choice.label }))}
                   value={value.formation}
-                  // Between two formations drawing lines each starter keeps his spot.
-                  onChange={(chosen) => {
-                    const choice = formations.find((one) => one.id === chosen);
-                    if (choice === undefined) return;
-                    onChange(lines === null && choice.lines !== null ? seated(choice.id, choice.lines) : { ...value, formation: choice.id });
-                  }}
+                  onChange={chooseFormation}
                   isLocked={!isOpen}
                   {...(isOpen && last !== null ? { act: { label: words.last, onAction: () => adopt(last) } } : {})}
                 />
