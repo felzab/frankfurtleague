@@ -2695,7 +2695,7 @@ export const getSpielbestaetigungenEnterSpielbestaetigungUrl = (spielbestaetigun
 };
 
 /**
- * Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, mailing as its own press would.
+ * Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.
  *
  * The answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason
  * goes at the season's end.

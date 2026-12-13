@@ -23222,7 +23222,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/enter": {
       "post": {
-        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, mailing as its own press would.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end.",
+        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end.",
         "operationId": "spielbestaetigungen_enter_spielbestaetigung",
         "parameters": [
           {

@@ -390,7 +390,6 @@ HELD_ROW_FIELDS: Mapping[str, int] = {
     "team_id": 1,
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
     f"{CONFIRMATION_FIELD}.sent_at": 1,
-    f"{CONFIRMATION_FIELD}.deadline": 1,
 }
 
 

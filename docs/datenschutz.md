@@ -411,7 +411,9 @@ bound's conditions follow the table.
 - **An admitted registration** takes every other pending registration of its address that season
   with it, in the admission's own transaction.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
-  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
+  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat. A
+  club's re-send mails the link again and keeps the stored deadline, so its press keeps the address
+  no day longer.
 - **An administrator's address beside a licence** goes with the referees' first hourly pass after
   the licence's last day, and the day of the look stays.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
@@ -438,7 +440,8 @@ bound's conditions follow the table.
   deletes its copy (section 7).
 - **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
-  with room to mail it.
+  with room to mail it, or from a club's referee entry's last press, which anchors whether or not it
+  mails.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
   edge's access and error lines, the application logs and the privacy lines. It is the server's only
   log of them, since it forwards nothing to syslog. Its age limit is the server's own setting, which

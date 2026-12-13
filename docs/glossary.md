@@ -82,7 +82,7 @@ null `schiedsrichter_id` names nobody, a played match's referee erased since.\
 **Is:** a referee's licence, which an administrator checks live in the DFBnet app and records as its
 last day, `schein_expires_on`, beside who looked and when. The server judges it on its own Berlin
 day as `schein_state`: `valid` through its last day, else `missing`, a licence nobody has seen
-included. A page's chip reads a `missing` one „Nicht geprüft“ (`COPY.shared.state.withoutSchein`).\
+included.\
 **In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: schein_state_of`.
 
 ### `Spielort`

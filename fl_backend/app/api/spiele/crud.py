@@ -846,22 +846,20 @@ async def _owe_the_result_notices(
 
 async def _pull_kostenbeitrag_spiel(
     *, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession
-) -> tuple[Mapping[str, Any], FLSpielJoinedAdmin]:
-    """The fixture through the match read, whose verdict on both clubs' agreement the settled share reads, raw and validated."""
+) -> Mapping[str, Any]:
+    """The fixture through the match read, whose verdict on both clubs' agreement the settled share reads."""
 
     found = await aggregate_many_from_db(
         collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), session=session
     )
 
-    return found[0], FLSpielJoinedAdmin.model_validate(found[0])
+    return found[0]
 
 
 async def pull_settled_share(*, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession) -> float | None:
     """A club's settled share as a write about to change the fixture or its answers finds it, the figure a change is told against."""
 
-    raw, _ = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
-
-    return settled_share_of(raw)
+    return settled_share_of(await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session))
 
 
 async def owe_the_kostenbeitrag_in_session(
@@ -877,10 +875,11 @@ async def owe_the_kostenbeitrag_in_session(
 ) -> None:
     """Owe both clubs' confirmed seats their share where the write settled it or moved it, keyed by the fixture's `version` after it."""
 
-    raw, spiel = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
+    raw = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
     after = settled_share_of(raw)
     if after is None or after == before:
         return
+    spiel = FLSpielJoinedAdmin.model_validate(raw)
 
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,
