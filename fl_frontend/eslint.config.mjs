@@ -768,12 +768,7 @@ const DESIGN_BANS = [
   ),
   // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be built from.
   ...[
-    [
-      ["Tooltip", "TooltipTrigger", "OverlayArrow"],
-      "Tooltip",
-      ["src/kit/Tooltip.tsx"],
-      "A tooltip is the kit's `Tooltip`, which an icon-only `Button`, a locked act's reason and a glyph segment render.",
-    ],
+    [["Tooltip", "TooltipTrigger", "OverlayArrow"], "Tooltip", ["src/kit/Tooltip.tsx"], "A tooltip is the kit's `Tooltip`."],
     [
       ["Popover"],
       "Popover",
@@ -819,8 +814,7 @@ const DESIGN_BANS = [
   importBan(
     {
       regex: kitModule("Tooltip"),
-      message:
-        "The kit's `Tooltip` names an icon-only `Button`, a pitch spot's or „Bank“'s „+“, a glyph segment of `GlyphChoices`, a link of the collapsed rail or `Link`'s icon-only placement, or says a locked act's reason, and nothing else.",
+      message: "The kit's `Tooltip` names an icon-only control or says a locked act's reason, and nothing else.",
     },
     PRODUCTION,
     { allow: ["src/kit/Button.tsx", "src/kit/Aufstellung.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
