@@ -2315,8 +2315,16 @@
         "type": "string"
       },
       "FLAufstellungLast": {
-        "description": "The club's latest earlier line-up of the season that names a starter: its formation and its named starters' spots.",
+        "description": "The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench.",
         "properties": {
+          "bank": {
+            "items": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "type": "string"
+            },
+            "title": "Bank",
+            "type": "array"
+          },
           "formation": {
             "$ref": "#/components/schemas/FLAufstellungFormation"
           },
@@ -2330,7 +2338,8 @@
         },
         "required": [
           "formation",
-          "spieler"
+          "spieler",
+          "bank"
         ],
         "title": "FLAufstellungLast",
         "type": "object"

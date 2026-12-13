@@ -533,7 +533,7 @@ async def test_the_other_teams_first_save_for_the_same_spiel_stands_beside_it(mo
 
 
 async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_saison_and_none_where_it_holds_none(mongo_replica_set_url: str):
-    """Its named starters on their spots; a later fixture's, another season's and one naming no starter would offer the wrong one."""
+    """Its named starters on their spots and its bench; a later fixture's, another season's or one naming no starter is the wrong one."""
 
     earlier, latest, nameless, after, elsewhere = (ObjectId() for _ in range(5))
     kick_offs = {
@@ -567,6 +567,8 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
         away = await seat_reads(database, client, seat=AWAY_SEAT, team_id=AWAY)
 
     assert home.last == FLAufstellungLast(
-        formation="4-3-3", spieler=[FLAufstellungLastEntry(spieler_id=OLE, slot=0), FLAufstellungLastEntry(spieler_id=MIA, slot=9)]
+        formation="4-3-3",
+        spieler=[FLAufstellungLastEntry(spieler_id=OLE, slot=0), FLAufstellungLastEntry(spieler_id=MIA, slot=9)],
+        bank=[LINA],
     )
     assert away.last is None

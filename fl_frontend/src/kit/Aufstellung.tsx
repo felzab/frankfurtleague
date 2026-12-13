@@ -117,10 +117,11 @@ export type NamelessEntry = { starts: boolean; slot: number | null };
 /** A formation to choose: its label, and its lines on the pitch, `null` for the choice drawing none. */
 export type FormationChoice<Formation extends string> = { id: Formation; label: Copy; lines: PitchLines | null };
 
-/** The club's last line-up: its formation, and each named starter on the spot he held. */
+/** The club's last line-up: its formation, each named starter on the spot he held, and the pupils it named on the bench. */
 export type LastAufstellung<Formation extends string> = {
   formation: Formation;
   spieler: ReadonlyArray<{ id: string; slot: number | null }>;
+  bank: ReadonlyArray<string>;
 };
 
 /** Where a pupil stands in a line-up: on a spot, on the bench, or in neither. */
@@ -478,12 +479,13 @@ export function Aufstellung<Formation extends string>({
   /** The first spot neither a pupil nor an entry naming nobody holds. */
   const firstFree = value.startelf.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
-  // The last line-up's starters on their spots, in its formation, the bench as it stands: a pupil the squad no longer
-  // holds or the bench holds leaves his spot free, and so does a nominee the gap has no room for, judged as a spot's
-  // list judges him.
+  // The last line-up's starters on their spots, in its formation, and its bench in place of the bench as it stands: a
+  // pupil the squad no longer holds is left out, and so is a nominee the gap has no room for, judged as a spot's list
+  // judges him, the regular pupils first.
   const adopt = (taken: LastAufstellung<Formation>) => {
     const held = new Set(namelessAt.keys());
-    const kept = taken.spieler.filter((entry) => byId.get(entry.id)?.gone === undefined && byId.has(entry.id) && !benchIds.includes(entry.id));
+    const inKader = (pupil: string) => byId.has(pupil) && byId.get(pupil)?.gone === undefined;
+    const kept = taken.spieler.filter((entry) => inKader(entry.id));
     const spots: Array<{ id: string; slot: number }> = [];
     for (const entry of kept) {
       if (entry.slot !== null && !held.has(entry.slot)) {
@@ -497,16 +499,21 @@ export function Aufstellung<Formation extends string>({
       held.add(slot);
       spots.push({ id: entry.id, slot });
     }
-    const regularFirst = [...spots].sort(
+    const onPitch = new Set(spots.map((spot) => spot.id));
+    const bench = taken.bank.filter((pupil) => inKader(pupil) && !onPitch.has(pupil)).map((pupil) => ({ id: pupil, slot: null }));
+    const regularFirst = [...spots, ...bench].sort(
       (one, other) => Number(byId.get(one.id)?.nominee === true) - Number(byId.get(other.id)?.nominee === true),
     );
     let next: AufstellungValue<Formation> = {
       formation: taken.formation,
       startelf: Array.from({ length: startersMax }, () => FREE),
-      bank: benchIds,
+      bank: [],
     };
     for (const { id: pupil, slot } of regularFirst) {
-      const tried = { ...next, startelf: next.startelf.map((one, index) => (index === slot ? pupil : one)) };
+      const tried =
+        slot === null
+          ? { ...next, bank: [...next.bank, pupil].sort() }
+          : { ...next, startelf: next.startelf.map((one, index) => (index === slot ? pupil : one)) };
       if (byId.get(pupil)?.nominee !== true || fits(tried)) next = tried;
     }
     onChange(next);

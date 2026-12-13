@@ -302,11 +302,11 @@ describe("a line-up's spots", () => {
 
   // The harm: „Letzte Aufstellung übernehmen“ pressed and nothing taken over, which a library's update could bring
   // about without a word.
-  it("take over the last line-up from the formation's act, its formation and its starters on their spots", async () => {
+  it("take over the last line-up from the formation's act, its formation, its starters on their spots and its bench", async () => {
     const seen = vi.fn();
     renderUnderNext(
       <Held
-        spieler={[pupil(1, TOR), pupil(2), pupil(3)]}
+        spieler={[pupil(1, TOR), pupil(2), pupil(3), pupil(4), { ...pupil(5), gone: COPY.kader.deregistered }]}
         start={lineUp({}, [3])}
         seen={seen}
         last={{
@@ -316,6 +316,7 @@ describe("a line-up's spots", () => {
             { id: idOf(2), slot: 4 },
             { id: idOf(3), slot: 5 },
           ],
+          bank: [idOf(4), idOf(5), idOf(6)],
         }}
       />,
       AT_ADDRESS,
@@ -323,8 +324,8 @@ describe("a line-up's spots", () => {
 
     await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
     await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
-    // The pupil on the bench stays there, his spot left free.
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2 }, [3], "4-3-3"));
+    // The bench as it stood gives way, and the pupils the squad no longer holds stay out.
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2, 5: 3 }, [4], "4-3-3"));
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
@@ -342,7 +343,11 @@ describe("a line-up's spots", () => {
         spieler={squad}
         start={lineUp({})}
         seen={seen}
-        last={{ formation: "ohne", spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })) }}
+        last={{
+          formation: "ohne",
+          spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })),
+          bank: [],
+        }}
       />,
       AT_ADDRESS,
     );
