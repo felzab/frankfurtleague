@@ -11,7 +11,7 @@ import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { underNext } from "@/test-support/nextContexts";
 
-import { Checkbox, Tick } from "./Checkbox";
+import { Checkbox } from "./Checkbox";
 import { Segmented, ToggleBoxes } from "./ChoiceButtons";
 import { CodeField } from "./CodeField";
 import { ComboBox } from "./ComboBox";
@@ -116,15 +116,6 @@ const FIELDS: [string, ReactElement][] = [
     <Checkbox
       key="box"
       label={WORD}
-    />,
-  ],
-  [
-    "a box in a column",
-    <Tick
-      key="tick"
-      aria-labelledby="head"
-      isSelected={false}
-      onChange={() => undefined}
     />,
   ],
   [

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { AUFSTELLUNG_WORDS } from "@/features/aufstellungen/spieler";
@@ -54,6 +54,11 @@ const backend = serveBackend(({ method, path }) => {
 // An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
+beforeEach(() => {
+  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
+  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
+});
+
 const { default: AdminAufstellungPage } = await import("./page");
 
 describe("a club's line-up at the league's address", () => {
@@ -68,14 +73,16 @@ describe("a club's line-up at the league's address", () => {
       AT_ADDRESS,
     );
 
-    // The squad's one pupil: „Aufstellen“ is that pupil's alone.
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${AUFSTELLUNG_WORDS.pick}`) }));
+    // The squad's one pupil, on the keeper's spot of the formation a new line-up opens on.
+    const keeper = within(screen.getByRole("group", { name: "Tor" }));
+    await userEvent.click(keeper.getByRole("button", { name: AUFSTELLUNG_WORDS.lineUp }));
+    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Lea Bauer/ }));
     const bar = screen.getByRole("region", { name: COPY.shared.verb.save });
     await userEvent.click(within(bar).getByRole("button", { name: COPY.shared.verb.save }));
 
     await waitFor(() => expect(backend.sent.filter(({ method }) => method === "PUT")).toHaveLength(1));
     const write = backend.sent.find(({ method }) => method === "PUT");
-    expect(write?.body).toStrictEqual({ formation: "ohne", spieler: [{ spieler_id: PUPIL, starts: false, slot: null }], version: null });
+    expect(write?.body).toStrictEqual({ formation: "4-4-2", spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }], version: null });
   });
 
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never

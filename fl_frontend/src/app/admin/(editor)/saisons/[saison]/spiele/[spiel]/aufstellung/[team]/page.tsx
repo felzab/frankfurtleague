@@ -88,11 +88,11 @@ export default async function AdminAufstellungPage({ params }: Props) {
         ? {}
         : { chip: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={leadOf(found)}
-      aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
+      aufstellung={{ id: found.spiel.spiel_id, version: found.version, formation: found.formation, spieler: found.spieler, last: found.last }}
       spieler={spielerOf(found)}
       words={closed === undefined ? AUFSTELLUNG_WORDS : CLOSED_AUFSTELLUNG_WORDS}
-      // A finished season's line-up takes no write again, so its acts are left out, the lock line saying why.
-      {...(closed === undefined ? {} : { closed, acts: "out" })}
+      // A finished season's line-up takes no write again, so it stands read-only, the lock line saying why.
+      {...(closed === undefined ? {} : { closed, readOnly: true })}
     />
   );
 }
