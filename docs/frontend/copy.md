@@ -190,14 +190,13 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   effect is the mail itself, such as sending a link, says so in its sentence. An administration
   dialog whose act always mails carries „Vorschau“ (`preview`). An editor's or a dialog's danger row
   carries the same sentence under its name, and none where the question already says it.
-- **A status card** is a mark, a title and its way on, with no sentence save those the next bullet
+- **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`
   stands beneath it as the quieter way.
 - **A page a mail opens** ends in a status card: done, already done titled with what the person did
   and the day (`end.doneOn`), or `template.linkInvalid`, one title for an expired, mistyped or
-  tampered link alike, with one line under it, `template.newerMail`, since a link sent again voids
-  the earlier mail's. Each ends in one button to the logical next step: `verb.signIn` after a
+  tampered link alike. Each ends in one button to the logical next step: `verb.signIn` after a
   confirmed seat or address change, `end.toAccount` where Konto is the one place to change what was
   done and for an address change's or a deletion's link that no longer holds, `end.toHome` after
   anything else. A contact's, a referee's or a pupil's confirmation pressed again on one already
