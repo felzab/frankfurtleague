@@ -1,5 +1,5 @@
 from http import HTTPStatus
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from pydantic import ValidationError
@@ -20,7 +20,7 @@ INSIDE = "2026-04-01"
 class TestTheBewerbungWindow:
     """A closed application window taking a submission puts a school in the triage queue the league said it would not take."""
 
-    WINDOW: dict[str, Any] = {"open": True, "start": START, "end": END}
+    WINDOW: ClassVar[dict[str, Any]] = {"open": True, "start": START, "end": END}
 
     def runs(self, *, bewerbung: Any = WINDOW, today: str = INSIDE, saison_status: str = "future") -> bool:
         return saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today)
@@ -53,7 +53,7 @@ class TestTheBewerbungWindow:
 class TestTheRegistrierungWindow:
     """A link open where the league closed it, or shut to a late pupil, whose window's `end` makes a nominee rather than closing."""
 
-    WINDOW: dict[str, Any] = {"open": True, "end": END}
+    WINDOW: ClassVar[dict[str, Any]] = {"open": True, "end": END}
 
     def runs(self, *, registrierung: Any = WINDOW, saison_status: str = "active") -> bool:
         return saison_takes_registrierungen(saison_status=saison_status, registrierung=registrierung)
@@ -101,7 +101,7 @@ class TestTheRegistrierungWindow:
 class TestTheNominee:
     """The one verdict the marker, the cap and the link's page read: wrong, a late pupil is capped or an early one marked for good."""
 
-    WINDOW: dict[str, Any] = {"open": True, "end": END}
+    WINDOW: ClassVar[dict[str, Any]] = {"open": True, "end": END}
 
     def test_the_last_day_of_the_window_is_an_ordinary_entry(self):
         assert entry_is_a_nominee(registrierung=self.WINDOW, day=END) is False

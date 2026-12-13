@@ -100,13 +100,13 @@ def _gate(scratch: Path, *scopes: str, answers: dict[str, str], committed: bool 
         _committed(root)
     venv = root / "fl_backend" / ".venv" / "bin"
     venv.mkdir(parents=True)
-    os.chmod(write_shell(venv / "python", PYTHON), 0o755)
-    os.chmod(write_shell(venv / "zizmor", _answers("FL_ZIZMOR_EXIT")), 0o755)
+    os.chmod(write_shell(venv / "python", PYTHON), 0o700)
+    os.chmod(write_shell(venv / "zizmor", _answers("FL_ZIZMOR_EXIT")), 0o700)
     stubs = scratch / "engine"
     stubs.mkdir()
-    os.chmod(write_shell(stubs / "docker", DOCKER), 0o755)
-    os.chmod(write_shell(stubs / "uv", _answers("FL_UV_EXIT")), 0o755)
-    os.chmod(write_shell(stubs / "pnpm", PNPM), 0o755)
+    os.chmod(write_shell(stubs / "docker", DOCKER), 0o700)
+    os.chmod(write_shell(stubs / "uv", _answers("FL_UV_EXIT")), 0o700)
+    os.chmod(write_shell(stubs / "pnpm", PNPM), 0o700)
     (root / "fl_frontend" / "node_modules").mkdir(parents=True)
     environment = base_env() | {"PATH": str(stubs) + os.pathsep + os.environ["PATH"]} | answers
     done = run_shell(BASH, root / "scripts" / "gate" / "verify.sh", *scopes, env=environment, cwd=root)

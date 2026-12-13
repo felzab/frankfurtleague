@@ -495,7 +495,7 @@ class TestAResend:
         never_mailed = bewerbung_document()
         never_mailed["confirmations"]["trainer"]["sent_at"] = None
 
-        async with on_a_league(mongo_replica_set_url, documents=[never_mailed]) as (database, client):
+        async with on_a_league(mongo_replica_set_url, documents=[never_mailed]) as (database, _):
             await resend(database, "trainer")
             document, addresses = await stored(database), [row["to"] for row in await owed(database)]
 

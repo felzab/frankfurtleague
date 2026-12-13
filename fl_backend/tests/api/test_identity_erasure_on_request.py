@@ -131,7 +131,7 @@ class TestTheErasureRunsWhole:
         """Fails where the two routes run different scopes or steps, the logged actor and the own route's `withdrawal_notice` mails aside."""
 
         async def after(request: Callable[[AsyncClient], Awaitable[Response]]) -> Any:
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
                     status = (await request(http)).status_code
 
@@ -154,7 +154,7 @@ class TestAGrantHoldersAddress:
         granted: list[int] = []
         racing: list[InterleavedCollection] = []
 
-        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, _):
             # One pupil row alone, so only the grants' anchor meets the addition: on a fuller seed another row conflicts, and
             # the case passes with the anchor gone.
             await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, FIRST_NAME, LAST_NAME, email=IDENTIFIER))
@@ -193,7 +193,7 @@ class TestTheCounts:
     async def test_they_count_what_the_erasure_then_takes_and_name_nobody(self, mongo_replica_set_url: str):
         """Read against the stored data the erasure takes, so a kind counted short is caught whatever the seed holds."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             # A change still asking its address on file, which the person's own preview leaves uncounted and this one counts.
             await database[Collection.ADDRESS_CHANGES].insert_one(
@@ -241,7 +241,7 @@ class TestAGrantHoldersPendingChange:
     async def test_the_counts_leave_it_out_for_an_administrator_without_an_owners_power(self, mongo_replica_set_url: str):
         """Counted or refused before the touch, the question would answer whether a typed address is that change's new one."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, CHANGING_HOLDER_GRANT_OID, CHANGING_HOLDER, "administration")
             views = [await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by) for by in (OPERATOR, OWNER)]
 
@@ -250,7 +250,7 @@ class TestAGrantHoldersPendingChange:
     async def test_the_erasure_ending_it_is_the_owners(self, mongo_replica_set_url: str):
         """Ending it is a discard, which only the owner makes of an administrator's change."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, CHANGING_HOLDER_GRANT_OID, CHANGING_HOLDER, "administration")
             before = await everything_in(database)
             by_operator = await posted(mongo_replica_set_url, PATH, erasure_of())
@@ -266,7 +266,7 @@ class TestAGrantHoldersPendingChange:
     async def test_the_counts_leave_out_the_administrators_own_change_the_erasure_refuses(self, mongo_replica_set_url: str):
         """The address tool answers `own_address` first for this change, where the erasure refuses it `foreign_address_change`."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             # The administrator's own address moving to the one erased, confirmed by the new mailbox.
             change = address_change_document(address=OPERATOR, email=IDENTIFIER, token_hash="their-own-new-address", day="2126-03-29")
             await database[Collection.ADDRESS_CHANGES].insert_one({**change, "confirmed_at": NOW.astimezone(UTC)})
@@ -282,7 +282,7 @@ class TestTheReference:
     async def test_the_erasures_one_row_holds_it_stripped_and_names_the_administrator(self, mongo_replica_set_url: str):
         """Catches the row left out, or written under the erased person: it is the one record of an erasure past the mail thread."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await posted(mongo_replica_set_url, PATH, erasure_of(reason=f"  {REASON}  "))
 
             status, rows = (

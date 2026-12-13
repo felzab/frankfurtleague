@@ -101,7 +101,7 @@ class TestARowFailingAloneIsPassedOver:
                 id="the database's, named by its type and code alone",
             ),
             pytest.param(
-                lambda: _refused_by_the_answer(),
+                _refused_by_the_answer,
                 Code.STORED_DATA_INVALID,
                 re.escape("ValidationError: ")
                 + re.escape("[{'loc': 'birth_date', 'type': 'string_pattern_mismatch', 'msg': \"String should match pattern '^[0-9]{4}$'\"}]"),

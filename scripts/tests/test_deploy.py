@@ -128,7 +128,7 @@ def deploy(
     stubs = engine / "stubs"
     stubs.mkdir(parents=True)
     for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE)):
-        os.chmod(write_shell(stubs / name, text), 0o755)
+        os.chmod(write_shell(stubs / name, text), 0o700)
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
     (engine / "frontend-log").write_bytes(frontend_log.encode())
@@ -296,7 +296,7 @@ def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_
 
 def test_an_nginx_failing_beside_the_frontend_at_the_start_names_the_build_before(tmp_path: Path):
     """nginx starts only once both are healthy, so at the start its failure beside either one says nothing of its configuration."""
-    code, out, err, calls, pinned = deploy(tmp_path, new_up=1, new=containers(frontend="running unhealthy", nginx=None))
+    code, out, err, _, pinned = deploy(tmp_path, new_up=1, new=containers(frontend="running unhealthy", nginx=None))
 
     assert code == 1, out + err
     assert pinned == f"TAG={PREVIOUS}\n"
@@ -336,7 +336,7 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged(tmp_path: Path):
 def test_the_pin_keeps_the_league_s_account_and_the_restore_hold_the_running_env_holds_and_no_other(delimiter: str, tmp_path: Path):
     """Dropped, the account the owner set leaves the transfer out of every request mail, and a restore's hold lets the hourly passes run."""
     account = f"KOSTENBEITRAG_IBAN{delimiter}XX00 MADE UP FOR THIS TEST\n"
-    code, out, err, calls, pinned = deploy(tmp_path, env_lines=f"{account}STRAY=1\nRESTORE_HOLD=on\n")
+    code, out, err, _, pinned = deploy(tmp_path, env_lines=f"{account}STRAY=1\nRESTORE_HOLD=on\n")
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{account}RESTORE_HOLD=on\n", pinned
@@ -387,7 +387,7 @@ def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unc
 
 def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes_on(tmp_path: Path):
     """A check that cannot read must not stop every deploy, a security release's among them."""
-    code, out, err, calls, pinned = deploy(tmp_path, journal=None)
+    code, out, err, _, pinned = deploy(tmp_path, journal=None)
 
     assert code == 0, out + err
     assert "systemd-analyze could not read journald's configuration" in err, err
@@ -397,7 +397,7 @@ def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes
 
 def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_live(tmp_path: Path):
     """The frontend serves over a refused index, so its log line is the only sign of it."""
-    code, out, err, calls, pinned = deploy(tmp_path, frontend_log='{"message":"auth.indexes_built"}\n' + UNBUILT)
+    code, out, err, _, pinned = deploy(tmp_path, frontend_log='{"message":"auth.indexes_built"}\n' + UNBUILT)
 
     assert code == 0, out + err
     assert "docs/ops/runbooks.md section 14" in err and UNBUILT.strip() in err, err

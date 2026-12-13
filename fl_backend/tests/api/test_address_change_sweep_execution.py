@@ -301,7 +301,7 @@ class TestTheOwedCarries:
 
             return [(row["_id"], "move" in row) async for row in database[Collection.ADDRESS_CHANGES].find({}, sort=[("_id", 1)])]
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.ADDRESS_CHANGES].insert_many(
                 [
                     {**a_change(position, minted="2126-04-01"), "move": {"old": on_file(position), "new": pending(position)}}

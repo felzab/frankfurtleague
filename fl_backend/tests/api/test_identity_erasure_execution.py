@@ -234,7 +234,7 @@ class TestNothingOfTheirsIsLeftAnywhere:
 
             return {value: rendered.casefold().count(value.casefold()) for value in SEATED_BESIDE_THEM}
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             if holding_a_grant:
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             before, folded_before, ids_before = await scanned(database, *THEIR_VALUES)
@@ -251,10 +251,10 @@ class TestNothingOfTheirsIsLeftAnywhere:
         assert all(before[value] for value in THEIR_VALUES), before
         assert folded_before and all(ids_before.values()), (folded_before, ids_before)
         assert response.status_code == 204
-        assert {value: after[value] for value in THEIR_VALUES} == dict.fromkeys(THEIR_VALUES, [])
+        assert {value: after[value] for value in THEIR_VALUES} == {value: [] for value in THEIR_VALUES}
         # On the fold too, which reads a spelling no case-blind match does, whatever the local part spells.
         assert folded_after == []
-        assert ids_after == dict.fromkeys(records, [])
+        assert ids_after == {record: [] for record in records}
         assert [value for value in BYSTANDER_VALUES if not after[value]] == []
         assert bystanders_after == bystanders_before
 
@@ -265,7 +265,7 @@ class TestWhatStandsBesideThem:
     async def test_their_spielbestaetigungen_go_and_another_schiedsrichters_stands(self, mongo_replica_set_url: str):
         """Catches a member keyed on the party's kind alone, taking another referee's row and reason with theirs."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await erased_over_http(mongo_replica_set_url)
 
             found = [row["_id"] for row in await database[Collection.SPIELBESTAETIGUNGEN].find().sort("_id", 1).to_list(length=None)]
@@ -275,7 +275,7 @@ class TestWhatStandsBesideThem:
     async def test_the_spielberichte_on_their_spiele_stand(self, mongo_replica_set_url: str):
         """The report is the league's record of the match: it stays, its remarks with it, and it names no referee to take off it."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await erased_over_http(mongo_replica_set_url)
 
             found = [
@@ -288,7 +288,7 @@ class TestWhatStandsBesideThem:
     async def test_a_licence_they_looked_at_stands_and_names_the_marker(self, mongo_replica_set_url: str):
         """An administrator's address on the referee rows they looked at would outlive their erasure, and the log's year."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await erased_over_http(mongo_replica_set_url)
 
             row = await the_row(database, Collection.SCHIEDSRICHTER, {"_id": OTHER_SCHIEDSRICHTER_OID})
@@ -301,7 +301,7 @@ class TestWhatStandsBesideThem:
     async def test_a_mailbox_sharing_their_local_part_keeps_every_record(self, mongo_replica_set_url: str):
         """Read before as well, so a seed that stopped writing a record fails rather than agreeing with the erasure on a zero."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             before = await what_elsewhere_holds(database)
             await erased_over_http(mongo_replica_set_url)
 
@@ -354,7 +354,7 @@ class TestTheMail:
     async def test_a_deletion_notice_stands_where_every_other_mail_to_the_address_goes(self, mongo_replica_set_url: str):
         """Catches the notice erased with the rest: the person would never hear of a deletion the league owes them word of."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.OUTBOX].insert_one(a_mail("deletion_notice", to=IDENTIFIER))
             await erased_over_http(mongo_replica_set_url)
 
@@ -372,7 +372,7 @@ class TestTheHoldersNotice:
     ):
         """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or Instagram."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.SAISON_TEAMS].update_one(
                 {"saison_id": SAISON_ID, "team_id": HOME_TEAM_OID},
                 {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
@@ -531,7 +531,7 @@ class TestEveryRecordOfAnArm:
     """An address may hold several records of one kind, and the erasure takes each."""
 
     async def test_a_person_holding_two_schiedsrichter_records_loses_both_and_neither_names_them_on_a_spiel(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await database[Collection.SCHIEDSRICHTER].insert_one(
                 {
@@ -687,7 +687,7 @@ class TestAPersonHoldingNoRole:
 
     @pytest.mark.parametrize("only", ["an application seat", "a confirmed pending registration"])
     async def test_their_one_record_goes(self, mongo_replica_set_url: str, only: str):
-        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, _):
             if only == "an application seat":
                 await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
                 await database[Collection.BEWERBUNGEN].insert_one(

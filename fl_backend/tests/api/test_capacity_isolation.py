@@ -132,7 +132,7 @@ class TestASecondEntryLandingMidEntryIsJudgedAgain:
                 Collection.TEAMS: [team_document(index) for index in (1, 2, 3, 20, 21)],
                 Collection.SAISON_TEAMS: [junction_document(index, "A") for index in (1, 2, 3)],
             },
-        ) as (database, client):
+        ) as (database, _):
 
             async def the_rival_takes_the_place() -> None:
                 await enter_the_gruppe(database, 21, database[Collection.SAISONS])

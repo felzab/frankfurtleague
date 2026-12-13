@@ -421,7 +421,7 @@ class TestARecordedActWhoseCommitIsRefused:
                 async with refusing.start_session() as session:
                     await session.with_transaction(act)
 
-            attempts, rows = attempts, [row async for row in database[Collection.ACTION_LOG].find()]
+            rows = [row async for row in database[Collection.ACTION_LOG].find()]
 
         assert len(rows) == 1
         # A drift between the record model and `record_act` is a log page that cannot read its rows.
