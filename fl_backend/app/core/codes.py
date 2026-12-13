@@ -278,7 +278,6 @@ type Rule = Literal[
     "saison_ends_before_start",
     "slot_against_formation",
     "slot_named_twice",
-    "slot_without_start",
     "spieler_named_twice",
     "spieltag_ends_before_start",
     "starters_exceed_eleven",
