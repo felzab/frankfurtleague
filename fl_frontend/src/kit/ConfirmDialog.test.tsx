@@ -26,7 +26,7 @@ const STAYS = COPY.shared.verb.create;
 
 describe("the kit's confirmation", () => {
   // The harm: a refused retirement closing its question, the reason it was refused shown nowhere.
-  it("stays open on a refused act, its reason in the status line beside the acts", async () => {
+  it("stays open on a refused act, its reason in the status line above the acts", async () => {
     const reason = COPY.shared.failure.stale;
     renderUnderNext(
       <ConfirmDialog
