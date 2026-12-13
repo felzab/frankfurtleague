@@ -153,9 +153,10 @@ export const markLook = tv({
     ground: { pitch: "text-on-brand", card: "text-fg" },
     // A spot that opens its menu: the pointing hand and the one hover layer, kept while its menu stands.
     pressable: { true: `cursor-pointer ${hoverLook({ host: "aria" })}` },
-    // A pupil the squad no longer holds.
-    muted: { true: "opacity-60" },
+    // A pupil the squad no longer holds: dimmed on the pitch alone, since a card's dimmed note would read below 4.5:1.
+    muted: { true: "" },
   },
+  compoundVariants: [{ ground: "pitch", muted: true, class: "opacity-60" }],
 });
 
 /** Wrapping rows of marks under a card's subhead, as the bench, five to a row, four beside a pitch. */
