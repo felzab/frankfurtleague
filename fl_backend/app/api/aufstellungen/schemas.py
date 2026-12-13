@@ -186,8 +186,6 @@ class FLAufstellungEntryPublic(BaseReadModel):
     rolle: FLSpielerRolle | None
     photo_id: CustomObjectId | None
     starts: bool
-    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null on
-    # the bench and under `ohne`.
     slot: int | None
 
 
