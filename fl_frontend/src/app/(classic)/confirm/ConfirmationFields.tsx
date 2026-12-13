@@ -61,6 +61,7 @@ export function ConfirmationFields({
             label={COPY.shared.facts.phone}
             name="phone"
             kind="tel"
+            autofill="tel"
           />
         </>
       )}
