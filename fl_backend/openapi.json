@@ -6431,6 +6431,7 @@
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
                 "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
+                "spiel_kostenbeitrag": "#/components/schemas/FLSpielKostenbeitragData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6476,6 +6477,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLSpielRequestData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielKostenbeitragData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungData"
@@ -12375,6 +12379,41 @@
           "version"
         ],
         "title": "FLSpielJoinedAdmin",
+        "type": "object"
+      },
+      "FLSpielKostenbeitragData": {
+        "description": "A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.",
+        "properties": {
+          "ansetzung": {
+            "$ref": "#/components/schemas/FLSpielMailAnsetzung"
+          },
+          "kind": {
+            "const": "spiel_kostenbeitrag",
+            "title": "Kind",
+            "type": "string"
+          },
+          "kostenbeitrag_due_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Kostenbeitrag Due On",
+            "type": "string"
+          },
+          "kostenbeitrag_mietpreis": {
+            "title": "Kostenbeitrag Mietpreis",
+            "type": "number"
+          },
+          "kostenbeitrag_payment": {
+            "title": "Kostenbeitrag Payment",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "ansetzung",
+          "kostenbeitrag_mietpreis",
+          "kostenbeitrag_payment",
+          "kostenbeitrag_due_on"
+        ],
+        "title": "FLSpielKostenbeitragData",
         "type": "object"
       },
       "FLSpielMailAnsetzung": {
@@ -23097,7 +23136,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/answer/team": {
       "post": {
-        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the\nadministrator's own save of that date would be.",
+        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the\nadministrator's own save of that date would be. The second club's agreement while a referee is booked mails both\nclubs their share.",
         "operationId": "spielbestaetigungen_post_team_answer",
         "parameters": [
           {
@@ -23143,7 +23182,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/discard": {
       "post": {
-        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands.",
+        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told\ntheir share where that agreement settles it.",
         "operationId": "spielbestaetigungen_discard_spielbestaetigung",
         "parameters": [
           {
@@ -23179,7 +23218,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/enter": {
       "post": {
-        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end.",
+        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end. Where it is the second club's agreement while a referee is booked, both clubs are told\ntheir share.",
         "operationId": "spielbestaetigungen_enter_spielbestaetigung",
         "parameters": [
           {

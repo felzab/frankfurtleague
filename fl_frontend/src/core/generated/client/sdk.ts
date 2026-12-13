@@ -2661,7 +2661,8 @@ export const getSpielbestaetigungenPostTeamAnswerUrl = (spielbestaetigungId: str
  * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
  *
  * It writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the
- * administrator's own save of that date would be.
+ * administrator's own save of that date would be. The second club's agreement while a referee is booked mails both
+ * clubs their share.
  * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswer = async (
@@ -2684,7 +2685,8 @@ export const getSpielbestaetigungenDiscardSpielbestaetigungUrl = (spielbestaetig
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
  *
- * The public fixture counts it as the club's agreement, and the club is told that the date stands.
+ * The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
+ * their share where that agreement settles it.
  * @summary Discard a club's proposed date
  */
 export const spielbestaetigungenDiscardSpielbestaetigung = async (
@@ -2705,7 +2707,8 @@ export const getSpielbestaetigungenEnterSpielbestaetigungUrl = (spielbestaetigun
  * Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.
  *
  * The answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason
- * goes at the season's end.
+ * goes at the season's end. Where it is the second club's agreement while a referee is booked, both clubs are told
+ * their share.
  * @summary Record a party's Zusage on its behalf
  */
 export const spielbestaetigungenEnterSpielbestaetigung = async (

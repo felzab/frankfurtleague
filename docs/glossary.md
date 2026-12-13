@@ -470,12 +470,18 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it. Both name the league's account to pay it to where the host sets one, read from the
-frontend's environment and never stored.\
+stores it. It is also the name of the mail telling both clubs their share once a referee is booked
+and both agreed to the Ansetzung, and again whenever a save moves it. All three name the league's
+account to pay it to where the host sets one, read from the frontend's environment and never
+stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
-`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the account is
+`fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
+`fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
+`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session` and built by
+`fl_frontend/src/core/mail/spielEmail.ts :: buildSpielKostenbeitragEmail`; the account is
 `fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
-**See:** [`ops/spec.md`](ops/spec.md#15-the-environments).
+**See:** [`domain.md`](domain.md#the-competitions-own-rules);
+[`ops/spec.md`](ops/spec.md#15-the-environments).
 
 ### `saison_teams` · `saison_spieler`
 
@@ -510,6 +516,13 @@ order, each with their office (`amt`) as the Impressum renders it, any two repre
 association jointly; content in code, never stored.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
 `fl_frontend/src/core/league.ts :: ORGANISERS`.
+
+### `Disziplinarausschuss`
+
+**Is:** the league's disciplinary committee, which the agreement with the schools sets up and which
+decides the fines it lists, a no-show's among them. The site names it where it says who decides a
+fine, and records nothing of it.\
+**In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.questions.noShow`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 

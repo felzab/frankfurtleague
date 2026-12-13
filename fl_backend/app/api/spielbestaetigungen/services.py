@@ -13,6 +13,7 @@ from app.api.outbox.schemas import (
     FLOutboxReference,
     FLOutboxTeam,
     FLSpielEinteilungLiftedData,
+    FLSpielKostenbeitragData,
     FLSpielMailAnsetzung,
     FLSpielMailAppointment,
     FLSpielMailEntry,
@@ -38,6 +39,7 @@ from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLSpiel,
     FLSpielElfmeterschiessenPayload,
+    FLSpielJoinedAdmin,
     FLSpielortFieldPayload,
     FLSpielortFieldPublic,
     FLSpielSchiedsrichterFieldPayload,
@@ -696,6 +698,33 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
         mietpreis=spiel["spielort"]["mietpreis"] / 2,
         payment=None if schiedsrichter is None else schiedsrichter["payment"] / 2,
         due_on=due_on,
+    )
+
+
+def settled_share_of(spiel: FLSpielJoinedAdmin) -> float | None:
+    """A club's share, half the rent and half the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
+
+    # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
+    if spiel.ansetzung_confirmed is not True or spiel.schiedsrichter is None or spiel.spielort is None:
+        return None
+
+    return (spiel.spielort.mietpreis + spiel.schiedsrichter.payment) / 2
+
+
+def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], today: str) -> FLSpielKostenbeitragData:
+    """The settled share a club is told, of a fixture read through the name join, due as a request asked today would state it."""
+
+    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
+    if ansetzung is None or kostenbeitrag.payment is None:
+        raise ValueError("a settled share is of a fixture both clubs agreed to, which holds its slot, and of a booked referee's fee")
+
+    return FLSpielKostenbeitragData(
+        kind="spiel_kostenbeitrag",
+        ansetzung=ansetzung,
+        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
+        kostenbeitrag_payment=kostenbeitrag.payment,
+        kostenbeitrag_due_on=kostenbeitrag.due_on,
     )
 
 
