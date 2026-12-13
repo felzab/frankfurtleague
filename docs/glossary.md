@@ -132,10 +132,13 @@ since, or a card's player nobody could name.\
 
 ### `Aufstellung`
 
-**Is:** one club's line-up for one fixture: the pupils it fields and which of them start, one
-document per club per fixture in `aufstellungen`, entered by the club's contact seats until it
-locks. An entry with a null `spieler_id` names nobody, a played match's pupil erased since. It is no
-part of the `Spielbericht`, and not the `Kader` it picks from.\
+**Is:** one club's line-up for one fixture: the pupils it fields, which of them start, the
+`Formation` they start in and each starter's `slot`, one document per club per fixture in
+`aufstellungen`, entered by the club's contact seats until it locks. A `slot` is a spot among the
+formation's eleven, 0 the keeper, then each line from the back, left to right, and null on the bench
+and under `ohne`. An entry with a null `spieler_id` names nobody, a played match's pupil erased
+since, and keeps its `slot`. It is no part of the `Spielbericht`, and not the `Kader` it picks
+from.\
 **In code:** `fl_backend/app/api/aufstellungen/schemas.py :: FLAufstellung`, its clocks
 `fl_backend/app/api/aufstellungen/services.py :: aufstellung_marks`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
@@ -211,6 +214,13 @@ shoot-out record and the `sonderereignis`. It is neither the `Aufstellung`, the 
 fields, nor the `Ansetzung`, when and where the fixture is set.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpiel`'s `team1`, `team2`,
 `elfmeterschiessen` and `sonderereignis`.
+
+### `Formation`
+
+**Is:** the shape an `Aufstellung`'s starters stand in on the pitch, its outfield lines from the
+back such as `4-4-2`, or `ohne` for a line-up drawn without one. It is „Formation“ on screen and
+`formation` in code, never „Aufstellung“, which is the line-up.\
+**In code:** `fl_backend/app/shared/schemas/literals.py :: FLAufstellungFormation`.
 
 ### `Ansetzung`
 

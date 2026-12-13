@@ -37,13 +37,15 @@ const STORED: FLAufstellungResponse = {
   team_id: TEAM,
   kader: [spieler(THREE, "3"), spieler(ONE, "10"), spieler(TWO, "20")],
   named: [],
+  formation: "ohne",
   spieler: [
-    { spieler_id: TWO, starts: true },
-    { spieler_id: ONE, starts: false },
+    { spieler_id: TWO, starts: true, slot: null },
+    { spieler_id: ONE, starts: false, slot: null },
   ],
   version: 3,
   marks: null,
   saison_status: "active",
+  last: null,
 };
 
 const refusing: { write: (() => Response) | null } = { write: null };
@@ -83,9 +85,10 @@ describe("the league's save of a line-up", () => {
         method: "PUT",
         // In shirt-number order, on the version the editor read.
         body: {
+          formation: "ohne",
           spieler: [
-            { spieler_id: ONE, starts: true },
-            { spieler_id: TWO, starts: false },
+            { spieler_id: ONE, starts: true, slot: null },
+            { spieler_id: TWO, starts: false, slot: null },
           ],
           version: 3,
         },
@@ -97,16 +100,17 @@ describe("the league's save of a line-up", () => {
   // The harm: the write keeps an entry naming nobody only where it is sent, so a save leaving it out takes a played
   // match's record of a pupil who played out of it for good.
   it("sends the stored entries naming nobody back after the pupils, as stored", async () => {
-    reading.stored = { ...STORED, spieler: [{ spieler_id: null, starts: true }, ...STORED.spieler] };
+    reading.stored = { ...STORED, spieler: [{ spieler_id: null, starts: true, slot: null }, ...STORED.spieler] };
 
     await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { starters: [ONE] } });
 
     const [, write] = calls;
     expect(write?.body).toStrictEqual({
+      formation: "ohne",
       spieler: [
-        { spieler_id: ONE, starts: true },
-        { spieler_id: TWO, starts: false },
-        { spieler_id: null, starts: true },
+        { spieler_id: ONE, starts: true, slot: null },
+        { spieler_id: TWO, starts: false, slot: null },
+        { spieler_id: null, starts: true, slot: null },
       ],
       version: 3,
     });

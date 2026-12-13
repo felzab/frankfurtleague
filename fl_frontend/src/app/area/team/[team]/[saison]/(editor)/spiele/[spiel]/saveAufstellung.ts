@@ -8,7 +8,7 @@ import { aufstellungenPutAufstellungSelf } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungSelfBody, AufstellungenPutAufstellungSelfParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { entriesOf, refusedRows } from "@/features/aufstellungen/payload";
+import { entriesOf, FORMATION, refusedRows } from "@/features/aufstellungen/payload";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 
 import type { LaneAnswer } from "@/core/action";
@@ -39,7 +39,7 @@ export const saveAufstellung = action({
     const spieler = entriesOf(stored, changes);
     let written;
     try {
-      written = await aufstellungenPutAufstellungSelf(id, team_id, { spieler, version });
+      written = await aufstellungenPutAufstellungSelf(id, team_id, { formation: FORMATION, spieler, version });
     } catch (error) {
       // A pupil refused by entry is marked on their row; every other refusal the action words.
       const rows = refusedRows(error, spieler);

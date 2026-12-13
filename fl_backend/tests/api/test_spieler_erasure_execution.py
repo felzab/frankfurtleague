@@ -234,5 +234,5 @@ class TestTheirEntriesNameNobody:
 
             entries, (untouched, seeded) = stored[theirs["_id"]]["spieler"], (stored[elsewhere["_id"]], elsewhere)
 
-        assert entries == [{"spieler_id": other_id, "starts": True}, {"spieler_id": None, "starts": True}]
+        assert entries == [{"spieler_id": other_id, "starts": True, "slot": None}, {"spieler_id": None, "starts": True, "slot": None}]
         assert untouched == seeded

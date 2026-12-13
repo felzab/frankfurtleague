@@ -172,12 +172,15 @@ type Empty = "none" | "unrecorded";
 
 function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
   const { column, spiel } = SERVER_COPY.saison;
+  // A line-up serves no position, since where a pupil stands is the formation's to show.
+  const { nameLabel, columns } = publicPupilHead(column.nummer);
   return {
     label,
-    ...publicPupilHead(column.nummer),
+    nameLabel,
+    columns: columns.filter(({ key }) => key !== "position"),
     rows: spieler.map((entry, index) => ({
       id: String(index),
-      ...publicPupilRow(entry),
+      ...publicPupilRow({ ...entry, position: null }),
       picture: (
         <PictureView
           kind="spieler"

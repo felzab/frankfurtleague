@@ -3,9 +3,12 @@ import { byShirtNumber } from "@/features/spieler/spielerName";
 
 // Types alone: the editor's client module reads this module's row key, and the builder is the server's.
 import type { Fault, Faulted } from "@/core/action";
-import type { FLAufstellungEntry, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
+import type { FLAufstellungEntry, FLAufstellungFormation, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
 
 type Drafted = { readonly picked: ReadonlyArray<string>; readonly starters: ReadonlyArray<string> };
+
+/** The editor draws no formation yet, so every save sends none and no starter holds a spot. */
+export const FORMATION: FLAufstellungFormation = "ohne";
 
 /**
  * The write takes the line-up whole, keeping an entry naming nobody only where it is sent, so the editor's half merges
@@ -20,7 +23,7 @@ export function entriesOf(stored: Pick<FLAufstellungResponse, "spieler" | "kader
     ...[...picked]
       .map((spieler_id) => ({ spieler_id, nummer: nummer.get(spieler_id) ?? null }))
       .sort(byShirtNumber)
-      .map(({ spieler_id }) => ({ spieler_id, starts: starters.has(spieler_id) })),
+      .map(({ spieler_id }) => ({ spieler_id, starts: starters.has(spieler_id), slot: null })),
     ...stored.spieler.filter((entry) => entry.spieler_id === null),
   ];
 }

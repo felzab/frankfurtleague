@@ -30,9 +30,11 @@ const STORED: FLAufstellungResponse = {
   team_id: TEAM,
   kader: [],
   named: [],
-  spieler: PUPILS.map((spieler_id) => ({ spieler_id, starts: true })),
+  formation: "ohne",
+  spieler: PUPILS.map((spieler_id) => ({ spieler_id, starts: true, slot: null })),
   version: 3,
   marks: null,
+  last: null,
 };
 
 // The administration's address of the line-up ends in `/admin`, which this backend leaves unanswered.

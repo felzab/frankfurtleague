@@ -23,6 +23,8 @@ from app.api.aufstellungen.services import (
     aufstellung_marks,
     aufstellung_stands,
     build_aufstellung_kader_pipeline,
+    build_last_aufstellung_pipeline,
+    compose_last_aufstellung,
     count_nameless,
     judge_the_anpfiff,
     judge_the_names,
@@ -192,10 +194,36 @@ async def _pull_people(
     return {person["_id"]: person for person in people}
 
 
+async def _pull_last(
+    *, aufstellungen_collection: ReadCollection, state: _State, team_id: ObjectId, session: AsyncClientSession
+) -> Mapping[str, Any] | None:
+    """The club's latest line-up of the season before this fixture naming a starter, or None, as for an undated fixture."""
+
+    spiel = state.spiel
+    date, time = spiel.get("date"), spiel.get("time")
+    if date is None or time is None:
+        return None
+
+    found = await aggregate_many_from_db(
+        collection=aufstellungen_collection,
+        pipeline=build_last_aufstellung_pipeline(saison_id=spiel["saison_id"], team_id=team_id, spiel_id=spiel["_id"], date=date, time=time),
+        limit=1,
+        session=session,
+    )
+
+    return found[0] if found else None
+
+
 def _compose(
-    *, state: _State, team_id: ObjectId, saved: Mapping[str, Any] | None, people: Mapping[ObjectId, Mapping[str, Any]], now: datetime
+    *,
+    state: _State,
+    team_id: ObjectId,
+    saved: Mapping[str, Any] | None,
+    people: Mapping[ObjectId, Mapping[str, Any]],
+    last: Mapping[str, Any] | None,
+    now: datetime,
 ) -> FLAufstellungResponse:
-    """The screen: the live squad, every pupil the stored line-up names outside it, and the stored line-up with its marks."""
+    """The screen: the live squad, every pupil the stored line-up names outside it, the stored line-up with its marks, and the last one."""
 
     live = [row for row in state.kader if row["inactive_since"] is None]
     live_ids = {row["spieler_id"] for row in live}
@@ -225,9 +253,11 @@ def _compose(
         team_id=team_id,
         kader=[FLAufstellungSpieler.model_validate(row) for row in live],
         named=[outside(entry["spieler_id"]) for entry in entries if entry["spieler_id"] is not None and entry["spieler_id"] not in live_ids],
+        formation=None if saved is None else saved["formation"],
         spieler=[FLAufstellungEntry.model_validate(entry) for entry in entries],
         version=None if saved is None else saved[VERSION_FIELD],
         marks=aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=aufstellung_stands(saved), now=now),
+        last=compose_last_aufstellung(last),
     )
 
 
@@ -253,8 +283,9 @@ async def read_aufstellung_screen(
     )
     saved = await reads.aufstellungen_collection.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
     people = await _pull_people(spieler_collection=reads.spieler_collection, state=state, saved=saved, session=session)
+    last = await _pull_last(aufstellungen_collection=reads.aufstellungen_collection, state=state, team_id=team_id, session=session)
 
-    return _compose(state=state, team_id=team_id, saved=saved, people=people, now=now)
+    return _compose(state=state, team_id=team_id, saved=saved, people=people, last=last, now=now)
 
 
 async def save_aufstellung_screen(
@@ -297,6 +328,7 @@ async def save_aufstellung_screen(
             saison_id=spiel["saison_id"],
             spiel_id=spiel_id,
             team_id=team_id,
+            formation=payload.formation,
             spieler=entries,
             saved=saved,
             version=payload.version,

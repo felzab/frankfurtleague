@@ -7,7 +7,14 @@ from typing import Any, Final
 
 from bson import ObjectId
 
-from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
+from app.api.aufstellungen.schemas import (
+    FLAufstellungenPublic,
+    FLAufstellungEntry,
+    FLAufstellungLast,
+    FLAufstellungLastEntry,
+    FLAufstellungMarks,
+    FLAufstellungPhase,
+)
 from app.api.spiele.schemas import team_id_of
 from app.api.spieler.services import PUBLIC_PICTURED_PERSON
 from app.core import clock
@@ -210,6 +217,62 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
     ]
 
 
+_KICK_OFF_AS = "kick_off"
+
+
+def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
+    """The club's latest other line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
+
+    return [
+        {
+            "$match": {
+                "saison_id": saison_id,
+                "team_id": team_id,
+                "spiel_id": {"$ne": spiel_id},
+                "spieler": {"$elemMatch": {"starts": True, "spieler_id": {"$ne": None}}},
+            }
+        },
+        {
+            "$lookup": {
+                "from": Collection.SPIELE,
+                "localField": "spiel_id",
+                "foreignField": "_id",
+                "pipeline": [{"$project": {"_id": 0, "date": 1, "time": 1}}],
+                "as": _KICK_OFF_AS,
+            }
+        },
+        {"$unwind": f"${_KICK_OFF_AS}"},
+        # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
+        {
+            "$match": {
+                "$or": [
+                    {f"{_KICK_OFF_AS}.date": {"$lt": date}},
+                    {f"{_KICK_OFF_AS}.date": date, f"{_KICK_OFF_AS}.time": {"$lt": time}},
+                ]
+            }
+        },
+        {"$sort": {f"{_KICK_OFF_AS}.date": -1, f"{_KICK_OFF_AS}.time": -1, "_id": -1}},
+        {"$limit": 1},
+        {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
+    ]
+
+
+def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLast | None:
+    """The last line-up's formation and its named starters' spots, its nameless entries and its bench left out."""
+
+    if last is None:
+        return None
+
+    return FLAufstellungLast(
+        formation=last["formation"],
+        spieler=[
+            FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"])
+            for entry in last["spieler"]
+            if entry["starts"] and entry["spieler_id"] is not None
+        ],
+    )
+
+
 PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"
 
 
@@ -243,20 +306,25 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
                         "let": {"saison_id": "$saison_id", "team_id": "$team_id"},
                         "pipeline": [
                             {"$match": {"$expr": {"$and": [{"$eq": ["$saison_id", "$$saison_id"]}, {"$eq": ["$team_id", "$$team_id"]}]}}},
-                            {"$project": {"_id": 0, "spieler_id": 1, "nummer": 1, "position": 1, "rolle": 1}},
+                            {"$project": {"_id": 0, "spieler_id": 1, "nummer": 1, "rolle": 1}},
                         ],
                         "as": "kader_rows",
                     }
                 },
-                {"$project": {"_id": 0, "team_id": 1, "spieler": 1, "persons": 1, "kader_rows": 1}},
+                {"$project": {"_id": 0, "team_id": 1, "formation": 1, "spieler": 1, "persons": 1, "kader_rows": 1}},
             ],
             "as": PUBLIC_AUFSTELLUNGEN_AS,
         }
     }
 
 
-def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellungenPublic:
-    """Each side's line-up in the order the club entered it, null where none stands."""
+def compose_public_aufstellungen(spiel_raw: Mapping[str, Any], *, now: datetime) -> FLAufstellungenPublic:
+    """Each side's line-up from the lock on, null before it and where none stands."""
+
+    # The phase is the clock's alone; before the lock the club may still change it, and the other club would read its shape.
+    marks = aufstellung_marks(date=spiel_raw.get("date"), time=spiel_raw.get("time"), stored=False, now=now)
+    if marks is None or marks.phase != "locked":
+        return FLAufstellungenPublic(team1=None, team2=None)
 
     by_team = {row["team_id"]: row for row in spiel_raw[PUBLIC_AUFSTELLUNGEN_AS]}
 
@@ -273,8 +341,9 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellunge
             person = persons.get(stored["spieler_id"], {})
             if person.get("first_name") is None:
                 return {
-                    **dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle", "photo_id")),
+                    **dict.fromkeys(("first_name", "last_name", "nummer", "rolle", "photo_id")),
                     "starts": stored["starts"],
+                    "slot": stored["slot"],
                 }
 
             kader_row = kader_rows.get(stored["spieler_id"], {})
@@ -282,15 +351,15 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellunge
                 "first_name": person["first_name"],
                 "last_name": person.get("last_name"),
                 "nummer": kader_row.get("nummer"),
-                "position": kader_row.get("position"),
                 "rolle": kader_row.get("rolle"),
                 "photo_id": person["photo_id"],
                 "starts": stored["starts"],
+                "slot": stored["slot"],
             }
 
         entries = [entry(stored) for stored in row["spieler"]]
         # Stable, so the named rows keep the club's order: the stored order is the shirt numbers', so a nameless row left in
         # its place would say whose it is.
-        return {"spieler": sorted(entries, key=lambda served: served["first_name"] is None)}
+        return {"formation": row["formation"], "spieler": sorted(entries, key=lambda served: served["first_name"] is None)}
 
     return FLAufstellungenPublic.model_validate({side: side_of(side) for side in SIDES})

@@ -294,6 +294,9 @@ closed.
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
   one shows on the administrators' Übersicht and refuses nothing: the match counts either way.
+- **The same lock opens a club's line-up to the public.** The match's page serves neither side's
+  line-up before it, so no club reads the other's formation while it can still answer it
+  (`fl_backend/app/api/aufstellungen/services.py :: compose_public_aufstellungen`).
 - **A club's answer falls due by the league's contract.** It has a club confirm a fixture seven
   calendar days before it, and „unverzüglich“ where it is set later. The site reads that word as the
   end of the next day, or of the day asked where the next is match day
