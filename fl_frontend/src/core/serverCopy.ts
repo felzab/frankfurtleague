@@ -91,6 +91,7 @@ type MailKind = FLOutboxHandout["data"]["kind"];
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
   request: "Anfrage",
+  kostenbeitrag: "Kostenbeitrag",
   booked: "Einteilung",
   moved: "Verlegt",
   reinstated: "Findet statt",
@@ -294,6 +295,8 @@ export const SERVER_COPY = catalogue({
     requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
     /** A party of a fixture the league has not yet asked about its date. */
     notAsked: "Noch nicht angefragt",
+    /** A booking no pass will ask about, such as a stand-in's on the match day itself. */
+    withoutRequest: `Ohne ${MAIL_NAME.request}`,
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {
@@ -351,6 +354,9 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      /** A club's share once a referee is booked after both clubs answered, or once a later booking moves it. */
+      kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
+      paymentSettled: (spiel: Words) => `Für ${textOf(spiel)} steht jetzt das Honorar fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
@@ -936,7 +942,7 @@ export const SERVER_COPY = catalogue({
             forfeit === null
               ? ""
               : `mit ${formatErgebnis({ team1: forfeit.awarded.verlierer_tore, team2: forfeit.awarded.sieger_tore })} und ${punkteWith(forfeit.lossPoints)} `
-          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Sie wird von der Liga verhängt und orientiert sich streng am Vertrag.`,
+          }gegen das Team gewertet werden. Dazu kann eine Geldstrafe kommen. Über sie entscheidet der Disziplinarausschuss nach dem Vertrag.`,
       },
       schiedsrichter: {
         question: "Kann ich Spiele pfeifen?",
@@ -1483,8 +1489,14 @@ export const SERVER_COPY = catalogue({
    * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
-    /** Its mail's opening too. */
-    opening: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
+    /** Its mail's opening too, by who entered the referee: the league, or a club for the league's matches. */
+    opening: {
+      league: "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.",
+      team: (team: Words) => `${textOf(team)} hat dich als Schiedsrichterin oder Schiedsrichter für die Spiele der Liga eingetragen.`,
+    },
+    /** A declaration, not a consent: nothing stores it, and the league sees the licence itself before any booking. */
+    scheinHeld: "Ich habe einen gültigen Schiedsrichterschein.",
+    scheinShow: "Zeig ihn der Liga in der DFBnet-App, bevor sie dich einteilt.",
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */

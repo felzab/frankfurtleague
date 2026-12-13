@@ -123,6 +123,7 @@ export const NIEDERLAGE = "Niederlage";
 export const DATE_OPEN = "Termin offen";
 export const SPIELER = "Spieler";
 export const SCHIEDSRICHTER = "Schiedsrichter";
+export const SCHIEDSRICHTERSCHEIN = "Schiedsrichterschein";
 // The privacy notice's title, which the deletion box's sentence names as the place listing what outlives an erasure.
 export const PRIVACY_NOTICE = "Datenschutz";
 
@@ -167,6 +168,9 @@ export const REGISTRIERUNGEN = "Registrierungen";
 export const KONTAKTPERSONEN = "Kontaktpersonen";
 export const ADDRESS_CHANGES = "Adressänderungen";
 export const EFFECTIVE_FROM = "Gilt ab";
+export const VALID_UNTIL = "Gültig bis";
+export const NOMINEE_FROM = "Nachnominierung ab";
+export const KEINES = "Keines";
 export const AFTER = "Neu";
 export const ACCOUNT_ERASED = "Konto gelöscht";
 

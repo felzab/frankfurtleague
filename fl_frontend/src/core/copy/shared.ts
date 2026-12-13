@@ -9,11 +9,13 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
+  KEINES,
   KONTAKT_SEAT_LONG_FORM,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
   NIEDERLAGE,
+  NOMINEE_FROM,
   OWNER_TIER,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
@@ -27,6 +29,7 @@ import {
   SPIELER,
   spieltagName,
   textOf,
+  VALID_UNTIL,
   VERB,
 } from "../copy";
 import {
@@ -135,6 +138,8 @@ export const COPY = catalogue({
       active: "Aktiv",
       confirmed: "Bestätigt",
       unconfirmed: "Unbestätigt",
+      /** A confirmed referee whose licence nobody has seen, or whose last day has passed. */
+      withoutSchein: "Ohne Schein",
       objected: "Widersprochen",
       erased: DELETED,
       expired: EXPIRED,
@@ -297,6 +302,9 @@ export const COPY = catalogue({
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
     until: (day: CalendarDay) => `bis ${formatDate(day)}`,
+    validUntil: (day: CalendarDay) => `${VALID_UNTIL} ${formatDate(day)}`,
+    /** The day from which a pupil's registration in a club is a Nachnominierung. */
+    nomineeFrom: (day: CalendarDay) => `${NOMINEE_FROM} ${formatDate(day)}`,
     start: "Beginn",
     /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
@@ -529,7 +537,7 @@ export const COPY = catalogue({
 
     sonderereignis: {
       label: "Sonderereignis",
-      none: "Keines",
+      none: KEINES,
       ausgefallen: "Ausgefallen",
       nichtantreten: (team: Words) => `${textOf(team)} nicht angetreten`,
       /** A no-show's chip in a match row, whose struck side names the club. */

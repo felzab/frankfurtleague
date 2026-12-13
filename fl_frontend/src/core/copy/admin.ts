@@ -10,24 +10,28 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
+  KEINES,
   KONTAKT_SEAT_LONG_FORM,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
   NIEDERLAGE,
+  NOMINEE_FROM,
   OWNER_TIER,
   REGISTRIERUNGEN,
   saisonNameBound,
   SCHIEDSRICHTER,
+  SCHIEDSRICHTERSCHEIN,
   searchLabel,
   seatsText,
   SIEG,
   spieleNamed,
   SPIELER,
   textOf,
+  VALID_UNTIL,
   waitWords,
 } from "../copy";
-import { formatDate, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatEuro, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -37,7 +41,6 @@ import type { Code, FLAction, FLAddressChangeWaitsOn, FLKontaktSeat, FLWithdrawa
 const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
 const BANS = "Sperren";
-const VALID_UNTIL = "Gültig bis";
 const SINCE = "Seit";
 const DELETED_BY_PASS = "Nach Frist gelöscht";
 const ENTRY_OBJECTED = "Eintrag widersprochen";
@@ -53,7 +56,6 @@ const WHATSAPP = "WhatsApp";
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 const PERIOD = "Zeitraum";
-const NOMINEE_FROM = "Nachnominierung ab";
 const UNENTSCHIEDEN = "Unentschieden";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
@@ -141,6 +143,14 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
+    teamDescription: "Das Team, das die Person stellt",
+    noTeam: KEINES,
+    schein: SCHIEDSRICHTERSCHEIN,
+    scheinValidUntil: VALID_UNTIL,
+    /** Why the day is typed rather than a picture uploaded: only the app's live view proves the licence. */
+    scheinSeenLive: "Live in der DFBnet-App gesehen, kein Screenshot",
+    /** The look's day and the administrator who looked, the value beside it. */
+    scheinSeen: "Gesehen",
   },
 
   saison: {
@@ -206,7 +216,7 @@ export const ADMIN_COPY = catalogue({
     /** A swap's facts row, one per club, its value the club moving into that group. */
     swapInto: (gruppe: string) => `${AFTER} in ${GRUPPE(gruppe)}`,
     /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
-    registrierungEndsToday: (from: CalendarDay) => `${NOMINEE_FROM} ${formatDate(from)}`,
+    registrierungEndsToday: COPY.shared.nomineeFrom,
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
@@ -255,6 +265,11 @@ export const ADMIN_COPY = catalogue({
     voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
+    /** Why a referee is not choosable: their own club plays the match. */
+    ownTeamPlays: "Eigenes Team spielt",
+    /** A club's share past the contract's cap, which the save still allows, since the clubs may agree to it in writing. */
+    kostenbeitragOverCap: (share: number, cap: number) =>
+      `Kostenbeitrag je Team ${formatEuro(share)}, über ${formatEuro(cap)} nur mit Zustimmung in Textform`,
   },
 
   bewerbung: {

@@ -21,7 +21,7 @@ export function buildSchiedsrichterConfirmationEmail({ deadline }: FLSchiedsrich
     origin,
     // Both answers named before the press, in the sentence a contact seat's mail asks them in; then the page's
     // deadline, its day semibold.
-    paragraphs: [[PAGE.opening, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
+    paragraphs: [[PAGE.opening.league, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.schiedsrichterConfirmation, token) },
   };
 }
