@@ -307,16 +307,26 @@ describe("the booked referee", () => {
 
   // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
   // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
-  it.each([true, false])("is offered „Zusage eintragen“ without a request where the read serves it so: %s", async (enterable) => {
-    const row = (await editorOver({ ...booked, stand_in_enterable: enterable })).props.answers.find(({ id }) => id === "schiedsrichter");
+  it.each([
+    [true, null],
+    [false, null],
+    [true, "abgebrochen"],
+  ] as const)(
+    "is offered „Zusage eintragen“ without a request where the read serves it so: %s, on the event %s",
+    async (enterable, sonderereignis) => {
+      const spiel = { ...booked.spiel, sonderereignis };
+      const row = (await editorOver({ ...booked, spiel, stand_in_enterable: enterable })).props.answers.find(
+        ({ id }) => id === "schiedsrichter",
+      );
 
-    const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
-    expect([
-      row?.line === SERVER_COPY.overview.withoutRequest,
-      act?.run === enterStandInZusage,
-      act?.parties?.map(({ id }) => id),
-    ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
-  });
+      const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
+      expect([
+        row?.line === SERVER_COPY.overview.withoutRequest,
+        act?.run === enterStandInZusage,
+        act?.parties?.map(({ id }) => id),
+      ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
+    },
+  );
 });
 
 describe("the match editor's answers", () => {

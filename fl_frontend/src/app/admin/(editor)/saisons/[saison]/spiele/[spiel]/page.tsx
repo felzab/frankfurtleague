@@ -253,8 +253,9 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot
 function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerRow[] {
   const { spiel, spielbestaetigungen: rows } = view;
   const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, standIn = false) => {
-    // An event ends every question still owed, so only an answer given before it shows.
-    if (spiel.sonderereignis !== null && row?.state !== "agreed" && row?.state !== "declined") return [];
+    // An event ends every question still owed, so only an answer given before it shows, and a stand-in's, whose Zusage
+    // the read serves as enterable where the match was played all the same.
+    if (spiel.sonderereignis !== null && !standIn && row?.state !== "agreed" && row?.state !== "declined") return [];
     // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
     if (closed && notAsked(row)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
