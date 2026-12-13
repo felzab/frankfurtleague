@@ -188,9 +188,9 @@ export const SERVER_COPY = catalogue({
     },
     /** The kept referee a save moving the match judges again, on a screen with no referee box such as the adoption. */
     booking_without_schein: `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person ist nicht geprüft.`,
-    booking_schein_expires: ({ valid_until: validUntil }: FLRefusedField["ctx"]) =>
-      typeof validUntil === "string"
-        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDate(dayOf(validUntil))}.`
+    booking_schein_expires: ({ latest }: FLRefusedField["ctx"]) =>
+      typeof latest === "string"
+        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDateLong(dayOf(latest))}.`
         : undefined,
     booking_own_team: "Das Team der eingeteilten Person spielt in diesem Spiel.",
     spiel_double_booked: DOUBLE_BOOKED,
@@ -367,7 +367,7 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
-      /** A club's share once a referee is booked and both clubs agreed, whichever comes last, and again when a save moves it. */
+      /** The share mail's subject. */
       kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
       shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */

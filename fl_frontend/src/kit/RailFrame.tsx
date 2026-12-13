@@ -2,7 +2,7 @@ import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { LEGAL_PAGES, ROUTES } from "@/core/routes";
 
-import { AddressWords, addressWords } from "./AddressWords";
+import { AddressWords, addressWords, isAddress } from "./AddressWords";
 import { Brand } from "./Brand";
 import { Chip } from "./Chip";
 import { AccountRow, BackControl, BandStart, BarPlaces, LeaveQuestion, MenuScope, RailEntries, ReadBack, SaisonScope } from "./FrameNav";
@@ -188,8 +188,6 @@ type TitledRoute = { [K in keyof typeof ROUTES]: (typeof ROUTES)[K]["title"] ext
  */
 export type PageTitle = { route: TitledRoute } | { route: "spiel"; team1: Words; team2: Words } | Words | AddressText;
 
-const isAddressTitle = (title: PageTitle): title is AddressText => typeof title !== "string" && "address" in title;
-
 function titleOf(title: PageTitle): string {
   if (typeof title === "string" || "record" in title) return textOf(title);
   if (title.route === "spiel") return ROUTES.spiel.title(title.team1, title.team2);
@@ -211,10 +209,11 @@ const strip = tv({
     link: "ms-auto flex shrink-0 max-lg:order-last max-lg:-ms-3 max-lg:basis-full",
   },
   variants: {
-    // An address keeps the case it was typed in and wraps by its parts on every width rather than being cut.
+    // An address keeps the case it was typed in and wraps by its parts on a phone, while from `lg` the strip's fixed
+    // height cuts it as every title, its parts set inline so that the ellipsis cuts a part rather than dropping it whole.
     address: {
       false: { heading: "break-words uppercase lg:truncate" },
-      true: { heading: addressWords() },
+      true: { heading: addressWords({ class: "lg:truncate lg:*:inline" }) },
     },
     // The chips' box takes the title's size too, so its `1lh` is the title's line.
     scope: {
@@ -282,7 +281,7 @@ export function RailPage({
   } = strip({
     scope,
     controls: action !== undefined ? true : link !== undefined ? "link" : false,
-    address: isAddressTitle(title),
+    address: isAddress(title),
   });
   return (
     <>
@@ -290,7 +289,7 @@ export function RailPage({
           top. */}
       <header className={head()}>
         <RailToggle />
-        <h1 className={heading({ class: first() })}>{isAddressTitle(title) ? <AddressWords address={textOf(title)} /> : titleOf(title)}</h1>
+        <h1 className={heading({ class: first() })}>{isAddress(title) ? <AddressWords address={textOf(title)} /> : titleOf(title)}</h1>
         {chip !== undefined && (
           <span className={chips()}>
             <Chip {...chip} />

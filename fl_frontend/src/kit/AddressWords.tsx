@@ -2,7 +2,7 @@ import { Fragment } from "react";
 
 import { tv } from "./tv";
 
-import type { RecordText, Words } from "@/core/copy";
+import type { RecordText } from "@/core/copy";
 
 /**
  * An address wraps rather than being cut, since a touch reaches no tooltip, by `anywhere` rather than `break-word`,
@@ -13,7 +13,7 @@ export const addressWords = tv({ base: "min-w-0 wrap-anywhere" });
 /** Marked rather than read off its words, since a club's name may hold an „@“ and a „.“ as well. */
 export type AddressText = RecordText & { readonly address: true };
 
-export function isAddress(name: Words | AddressText) {
+export function isAddress(name: object | string): name is AddressText {
   return typeof name !== "string" && "address" in name;
 }
 
