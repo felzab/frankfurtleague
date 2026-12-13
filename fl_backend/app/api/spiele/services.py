@@ -1806,7 +1806,7 @@ def _mail_entry_of(spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, An
     )
 
 
-def _clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+def clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
     """A mail to each confirmed seat of both clubs `spiel` fields, keyed by `occasion`, the club and the seat."""
 
     return [
@@ -1849,7 +1849,7 @@ def award_notices_of(*, stored: FLSpiel, patched: FLSpiel, junctions: Mapping[An
         after=after,
     )
 
-    return _clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{stored.version}")
+    return clubs_mails(spiel=patched, junctions=junctions, data=data, occasion=f"spiel/{patched.id}/awarded/{stored.version}")
 
 
 def voided_notices_of(
@@ -1872,6 +1872,6 @@ def voided_notices_of(
             voided=_mail_ergebnis_of(held),
             caused_by_spiel_nr=caused_by_spiel_nr,
         )
-        mails += _clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{held.version}")
+        mails += clubs_mails(spiel=held, junctions=junctions, data=data, occasion=f"spiel/{spiel_id}/voided/{held.version}")
 
     return mails
