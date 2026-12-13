@@ -1206,7 +1206,7 @@ export const SERVER_COPY = catalogue({
         record:
           "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
@@ -1361,13 +1361,13 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir auch deinen Namen auf Instagram, Fotos, Videos und Interviews von dir und dich aus WhatsApp-Gruppen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen.",
       },
       rights: {
         heading: "Deine Rechte",
         text: (mail: TextLink<Words>) =>
           [
-            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine formlose E-Mail an ",
+            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine E-Mail an ",
             mail,
             ".",
           ] as const,
@@ -1376,8 +1376,7 @@ export const SERVER_COPY = catalogue({
           title: "Recht auf Widerspruch",
           text: objectionRight(KONTAKT_EMAIL).join(""),
         },
-        closing:
-          "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, etwa beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit.",
+        closing: "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde.",
       },
     },
 

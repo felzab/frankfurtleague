@@ -311,7 +311,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     no address;
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
-- **What outlives an erasure**, in the notice's four groups:
+- **What outlives an erasure**, in four groups, the notice naming all but the third:
   - Until its period:
     - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
       since its snapshot again, found by the ids its lines name
