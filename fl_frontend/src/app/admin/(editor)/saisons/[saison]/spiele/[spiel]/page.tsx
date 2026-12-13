@@ -419,9 +419,7 @@ export default async function SpielEditorPage({ params }: Props) {
           : []),
         ...view.schiedsrichter.map((person): { option: Option; price: number | null } => ({
           // A referee the save refuses to book here is listed, so they read as unbookable and never as missing, with the
-          // reason the save gives; the match's own retired referee stays listed as its retired venue does. One holding no
-          // fee is refused for the licence nobody has seen, since the save recording the look sets the fee, so they bring
-          // no fee to the box.
+          // reason the save gives; the match's own retired referee stays listed as its retired venue does.
           option:
             person.refusal === null
               ? { id: person.id, label: { record: person.name } }
