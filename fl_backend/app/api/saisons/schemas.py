@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from datetime import date, datetime, time
 from typing import Annotated, Final, Literal, get_args
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, computed_field, field_validator
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic
 from app.api.bewerbungen.schemas import FLBewerbungWindowState
@@ -474,6 +474,14 @@ class FLLandingOpeningSpiel(BaseReadModel):
     # What befell the match, so the line draws it as every match block does.
     sonderereignis: FLSonderereignis | None
 
+    # Derived from `date` and `time` rather than stored beside them, so the instant can never name another minute.
+    @computed_field
+    @property
+    def anpfiff_at(self) -> datetime | None:
+        """Its kick-off as an instant, the one the countdown counts to; null where it holds no time, which leaves the season's start."""
+
+        return None if self.time is None else clock.german_instant(self.date, self.time)
+
 
 def saison_start(start_date: str) -> datetime:
     """The instant a season starts: 00:00 in Berlin on its `start_date`, a minute every day holds, with that day's offset."""
@@ -533,15 +541,18 @@ class FLStageNow(BaseReadModel):
 
 
 class FLSaisonStagesResponse(BaseReadModel):
-    """One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
+    """One season as its stages, with no match but its opening one, and until its activation with none of its draw.
 
-    `now` is null once nothing is left to play, and `podium` until all four places are in.
+    `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
+    `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
+    are in.
     """
 
     bewerbung: FLStagesBewerbung | None
     drawn_on: CustomDateString | None
     registrierung_ends_on: CustomDateString | None
     starts_at: datetime
+    opening_spiel: FLLandingOpeningSpiel | None
     spieltage: list[FLStagesSpieltag]
     now: FLStageNow | None
     podium: FLPodium | None
@@ -561,14 +572,17 @@ class _FLLandingSaisonFacts(BaseReadModel):
 
 
 class FLLandingBeforeStart(_FLLandingSaisonFacts):
-    """Before its start date: its opening match, the earliest dated group match, null while none is."""
+    """Until the countdown's instant: its opening match, the earliest dated group match, null while none is.
+
+    That instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.
+    """
 
     state: Literal["before_start"]
     opening_spiel: FLLandingOpeningSpiel | None
 
 
 class FLLandingRunning(_FLLandingSaisonFacts):
-    """From its start date: two matches where the season has two, each side nearest first.
+    """From the countdown's instant: two matches where the season has two, each side nearest first.
 
     A latest result and a next match where both exist, else two of the side that has them.
     """

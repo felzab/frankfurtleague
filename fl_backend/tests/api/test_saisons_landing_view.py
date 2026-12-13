@@ -1,13 +1,16 @@
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from bson import ObjectId
+from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.public_router import get_landing
-from app.api.saisons.schemas import FLLandingDecided, FLLandingRunning
+from app.api.saisons.public_router import get_landing, get_stages
+from app.api.saisons.schemas import FLLandingBeforeStart, FLLandingDecided, FLLandingRunning
 from app.api.spiele.schemas import FLSpielElfmeterschiessen, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
 from app.api.teams.schemas import FLAustritt
+from app.core import clock
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
@@ -18,6 +21,8 @@ DATABASE_NAME = worker_database("fl_saisons_landing_view_test")
 
 SAISON = "2026"
 TODAY = "2026-03-05"
+# Past a 14:00 kick-off on `TODAY`, so a match of that day has started.
+NOW = clock.german_instant(TODAY, "18:00:00")
 ALPHA, BETA = ObjectId("6890a1b2c3d4e5f607440001"), ObjectId("6890a1b2c3d4e5f607440002")
 DORA = ObjectId("6890a1b2c3d4e5f607440005")
 FINALE_DAY = ObjectId("6890a1b2c3d4e5f607440013")
@@ -55,15 +60,21 @@ def match(
     )
 
 
+async def seed(database: AsyncDatabase, collections: dict[str, list[dict[str, Any]]], *, start_date: str = "2026-01-01") -> None:
+    """The season the site is on, starting on `start_date`, and these documents."""
+
+    await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active", start_date=start_date))
+    for name, rows in collections.items():
+        await database[name].insert_many(rows)
+
+
 async def landing_over(url: str, collections: dict[str, list[dict[str, Any]]]) -> Any:
-    """The landing, over the season the site is on and these documents."""
+    """The landing at `NOW`, over the season the site is on and these documents."""
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
-        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active", start_date="2026-01-01"))
-        for name, rows in collections.items():
-            await database[name].insert_many(rows)
+        await seed(database, collections)
 
-        return await get_landing(**wired(get_landing, database), today=TODAY)
+        return await get_landing(**wired(get_landing, database), germany_now=NOW)
 
 
 @pytest.mark.db
@@ -115,7 +126,8 @@ GRUPPE_DAY = ObjectId("6890a1b2c3d4e5f607440011")
             id="no coming match serves the two latest results",
         ),
         pytest.param(
-            [match(1, GRUPPE_DAY, "2026-04-01", None), match(2, GRUPPE_DAY, "2026-03-20", None), match(3, GRUPPE_DAY, "2026-03-10", None)],
+            # The opening kicked off today, its result not yet in.
+            [match(1, GRUPPE_DAY, "2026-04-01", None), match(2, GRUPPE_DAY, "2026-03-20", None), match(3, GRUPPE_DAY, TODAY, None)],
             [],
             [3, 2],
             id="no past match serves the two next matches",
@@ -194,6 +206,8 @@ async def test_the_figures_count_the_saisons_the_public_reads_and_the_teams_thei
                 documents.saison_team_document(SAISON, CARA, "Cara", "CAR"),
                 documents.saison_team_document(PLANNED_SAISON, DORA, "Dora", "DOR"),
             ],
+            # The matchday the running season's opening match names, which the landing reads in every state.
+            Collection.SPIELTAGE: [documents.spieltag_document(GRUPPE_DAY, SAISON, 1)],
             Collection.SPIELE: [
                 counted(PAST_SAISON, 1, (ALPHA, BEA), (2, 1)),
                 counted(SAISON, 1, (ALPHA, CARA), (1, 1)),
@@ -206,6 +220,58 @@ async def test_the_figures_count_the_saisons_the_public_reads_and_the_teams_thei
     # The planned season's result and club stay out; Bea counts for the finished season she played, and Cara, gone while
     # the running season lists her row, for neither.
     assert landed.counts.model_dump() == {"count_saisons": 2, "count_schulen": 2, "count_spiele": 2, "count_tore": 5}
+
+
+START, OPENING_DAY = "2026-03-01", "2026-03-07"
+# 18:30 on the opening day in Berlin, in winter time.
+KICK_OFF = datetime(2026, 3, 7, 17, 30, tzinfo=UTC)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("time", "now", "state", "anpfiff_at"),
+    [
+        pytest.param("18:30:00", ("2026-02-20", "12:00:00"), "before_start", KICK_OFF, id="a timed opening before the start"),
+        pytest.param(None, ("2026-02-20", "12:00:00"), "before_start", None, id="an untimed opening before the start"),
+        pytest.param("18:30:00", ("2026-03-05", "12:00:00"), "before_start", KICK_OFF, id="a timed opening counted to past the start day"),
+        pytest.param("18:30:00", (OPENING_DAY, "18:30:00"), "running", KICK_OFF, id="a timed opening's kick-off runs the season"),
+        pytest.param(None, ("2026-03-05", "12:00:00"), "running", None, id="an untimed opening leaves the start day deciding"),
+    ],
+)
+async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
+    mongo_replica_set_url: str, time: str | None, now: tuple[str, str], state: str, anpfiff_at: datetime | None
+):
+    """Between the start day and a later kick-off the countdown has time left, and the overview names the landing's match.
+
+    A planned season's earlier match stands beside it, which its draw withholds from both.
+    """
+
+    at = clock.german_instant(*now)
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await seed(
+            database,
+            {
+                Collection.SAISON_TEAMS: [
+                    documents.saison_team_document(SAISON, team_id, name, name[:3].upper())
+                    for team_id, name in ((ALPHA, "Alpha"), (BETA, "Beta"))
+                ],
+                Collection.SPIELTAGE: [documents.spieltag_document(GRUPPE_DAY, SAISON, 1)],
+                Collection.SPIELE: [
+                    {**match(1, GRUPPE_DAY, OPENING_DAY, None), "time": time},
+                    match(2, GRUPPE_DAY, "2026-03-14", None),
+                    {**match(1, GRUPPE_DAY, START, None), "saison_id": PLANNED_SAISON},
+                ],
+            },
+            start_date=START,
+        )
+        landed = await get_landing(**wired(get_landing, database), germany_now=at)
+        staged = await get_stages(**wired(get_stages, database, saison_id=SAISON, today=clock.german_day(at)))
+
+    saison, opening_spiel = landed.saison, staged.opening_spiel
+
+    assert saison is not None and saison.state == state
+    assert opening_spiel is not None and (opening_spiel.date, opening_spiel.anpfiff_at) == (OPENING_DAY, anpfiff_at)
+    assert type(saison) is not FLLandingBeforeStart or saison.opening_spiel == opening_spiel
 
 
 # The numbers the draw gives a bracket with semi-finals: theirs, then the match for third place, then the final.
