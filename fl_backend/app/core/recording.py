@@ -75,7 +75,6 @@ type FLAction = Literal[
     "schiedsrichter.reactivated",
     "schiedsrichter.objected",
     "schiedsrichter.einwilligung_withdrawn",
-    "schiedsrichter.erased_by_address_change",
     "spielort.created",
     "spielort.changed",
     "spielort.retired",

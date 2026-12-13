@@ -24,17 +24,14 @@ from app.shared.schemas.custom import CustomObjectId
 
 
 async def judge_the_club(*, teams_collection: AsyncCollection, team_id: Any, session: AsyncClientSession) -> None:
-    """The club a referee is said to belong to, which must stand: an id naming no club 404s, as a club's season entry does."""
+    """The club a referee is said to belong to, which must stand: an id naming no club 404s."""
 
     if team_id is not None:
         await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection={"_id": 1}, session=session)
 
 
 async def pull_team_offer(*, teams_collection: ReadCollection, own_team_id: Any) -> list[FLTeamEntryTeam]:
-    """The clubs a referee's „Team“ picker offers, by the name each is stored under: every live one, and the referee's own however it stands.
-
-    No season: a referee belongs to a club, not to a season's row of it.
-    """
+    """The clubs a referee's „Team“ picker offers, by the name each is stored under: every live one, and the referee's own however it stands."""
 
     # The own club even retired, or the editor's box would show it empty and its next save would clear it.
     live = {"inactive_since": None}
@@ -47,7 +44,7 @@ async def pull_team_offer(*, teams_collection: ReadCollection, own_team_id: Any)
 
 
 async def entering_club_name(*, teams_collection: ReadCollection, entered_by_team_id: Any, session: AsyncClientSession | None) -> str | None:
-    """The name of the club whose contact person entered a referee, which their link's mail and page open on; null for the league's entry."""
+    """The name of the club whose contact person entered a referee; null for the league's entry."""
 
     if entered_by_team_id is None:
         return None
@@ -69,12 +66,9 @@ async def owe_the_confirmation(
     # The mail is owed by the write that minted the block, and stands or falls with it.
     session: AsyncClientSession,
 ) -> None:
-    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out.
+    """Owe the referee their confirmation link at the address the write left them, naming the club that entered them."""
 
-    The mail names the club that entered the referee, read off the row here, so no write owing it can leave it out.
-    """
-
-    # The outbox's own database handle, as `record_act` reaches the log: every write owing this mail calls here.
+    # Read through the outbox's own database handle, so no write owing this mail can leave the club out.
     database = outbox_collection.database
     stored = await pull_one_from_db(
         collection=database[Collection.SCHIEDSRICHTER],

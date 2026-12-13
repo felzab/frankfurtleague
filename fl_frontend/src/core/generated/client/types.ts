@@ -554,7 +554,6 @@ export const FLAction = {
   schiedsrichterreactivated: "schiedsrichter.reactivated",
   schiedsrichterobjected: "schiedsrichter.objected",
   schiedsrichtereinwilligung_withdrawn: "schiedsrichter.einwilligung_withdrawn",
-  schiedsrichtererased_by_address_change: "schiedsrichter.erased_by_address_change",
   spielortcreated: "spielort.created",
   spielortchanged: "spielort.changed",
   spielortretired: "spielort.retired",

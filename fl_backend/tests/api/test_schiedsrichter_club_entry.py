@@ -11,7 +11,6 @@ from bson import ObjectId
 from httpx2 import AsyncClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.schiedsrichter.services import compose_mint_update
 from app.core.collections import Collection
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids
@@ -163,14 +162,45 @@ class TestAnUnansweredRefereeOfTheTeam:
             status, served = await enter(http)
             rows = await rows_at(database)
             owed = await mails(database)
+            deadlines = await database[Collection.OUTBOX].distinct("data.deadline", {"kind": "schiedsrichter_confirmation"})
             was_anchored = await anchored(database)
 
         assert (status, served) == (200, {"sent_again": True})
-        # The earlier link stops working and the deadline restarts from today.
-        assert [(row["_id"], row["confirmation"]) for row in rows] == [(HELD_OID, compose_mint_update(today=TODAY)["confirmation"])]
+        # The earlier link stops working, and the deadline stands, so the club's press never keeps the address longer.
+        standing = EARLIER["confirmation"]["deadline"]
+        assert [(row["_id"], row["confirmation"]) for row in rows] == [(HELD_OID, {"token_hashes": [], "sent_at": TODAY, "deadline": standing})]
+        assert deadlines == [standing]
         # The mail opens on whoever entered the referee, the league's entry on the league's sentence.
         assert owed == [(EMAIL, opening)]
         assert was_anchored
+
+
+class TestAHeldRowsStandingLink:
+    """A held row's link sent today already, or a mailbox at its bound, is mailed nothing, and the press answers as a re-send."""
+
+    @pytest.mark.parametrize(
+        ("sent_at", "waiting"),
+        [(TODAY, 0), (EARLIER["confirmation"]["sent_at"], OPEN_LINKS_PER_MAILBOX)],
+        ids=["sent today already", "at the bound"],
+    )
+    async def test_it_keeps_the_link_and_mails_nothing(self, mongo_replica_set_url: str, sent_at: str, waiting: int):
+        stored = {**held(team_id=TEAM, entered_by_team_id=TEAM), "confirmation": {**EARLIER["confirmation"], "sent_at": sent_at}}
+        tagged = [
+            documents.schiedsrichter_document(
+                ObjectId(), email=f"mustermann+{tag}@example.com", name=None, default_payment=None, einwilligung=None, team_id=OTHER
+            )
+            for tag in range(waiting)
+        ]
+        async with on_a_league(mongo_replica_set_url, schiedsrichter=[stored, *tagged]) as (database, http):
+            status, served = await enter(http)
+            rows = await rows_at(database)
+            owed = await mails(database)
+
+        assert (status, served) == (200, {"sent_again": True})
+        assert ([(row["_id"], row["confirmation"], row["version"]) for row in rows], owed) == (
+            [(HELD_OID, stored["confirmation"], stored["version"])],
+            [],
+        )
 
 
 class TestAnAddressAnotherRefereeHolds:

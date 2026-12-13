@@ -43,7 +43,7 @@ KONTAKT_NAME_MAX_LENGTH: Final = 80
 
 
 # A person's name, or one part of one: what the public application form takes, and every payload
-# held to refuse what that form refuses, a referee's whole name among them.
+# held to refuse what that form refuses, a referee's two names among them.
 CustomKontaktName = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN)]
 
 

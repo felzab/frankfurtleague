@@ -647,7 +647,7 @@ class TestTheLicenceLook:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY)
             looked = await stored(database)
-            # Another administrator's save of the fee alone, days later.
+            # A save of the fee alone, days later.
             await correct(database, client, email=EMAIL, now=LATER, schein_expires_on=A_LICENCES_LAST_DAY, default_payment=DEFAULT_PAYMENT + 5)
             kept = await stored(database)
 

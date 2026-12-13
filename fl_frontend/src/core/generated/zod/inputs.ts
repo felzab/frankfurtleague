@@ -1751,9 +1751,8 @@ export const SaisonsGetTorschuetzenParams = zod.object({
 /**
  * Create a referee by their address and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and
- * telephone number by answering it; an address a live referee holds is refused, and a `team_id` naming no club answers
- * 404. A `dry_run` is refused as the create would be, and answers 204 and writes nothing where it would land.
+ * An address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the
+ * create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
@@ -1843,11 +1842,10 @@ export const SchiedsrichterPostDeclineBody = zod
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
 /**
- * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
+ * What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.
  *
- * A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
- * link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
- * entry, so its link opens nothing.
+ * A confirmed or an expired link is served in that state rather than refused, and the club is null for the league's
+ * entry; an objection erased the entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationViewBodyTokenMin = 1;
@@ -1878,9 +1876,8 @@ export const SchiedsrichterGetSelfSpieleParams = zod.object({
 /**
  * Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
  *
- * An address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent
- * again rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the
- * row is kept or written and nothing is mailed, refusing nobody.
+ * An address the team's own unanswered referee holds has their link sent again, at most once a day and within the
+ * mailbox's bound of open links, and one another live referee holds is refused.
  * @summary Enter a team's own Schiedsrichter as its seat holder, or send their link again
  */
 export const schiedsrichterPostClubSchiedsrichterPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1927,12 +1924,10 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
 /**
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
- * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change, and an address another live referee holds is
- * refused; the names are the referee's own, so a save holds
- * none before their confirmation and both after it. A save moving the licence's day records who looked and when, and a
- * `team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes
- * nothing where it would land.
+ * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a
+ * confirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none
+ * after it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,
+ * answering 204 and writing nothing where it would land.
  * @summary Update a Schiedsrichter
  */
 export const schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2041,9 +2036,8 @@ export const SchiedsrichterPatchEinwilligungBody = zod
 /**
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
  *
- * One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
- * one who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee
- * holds since is refused.
+ * One who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a
+ * link can go to, or is back already, is owed none; an address a live referee holds since is refused.
  * @summary Bring a deactivated Schiedsrichter back
  */
 export const schiedsrichterReactivateSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

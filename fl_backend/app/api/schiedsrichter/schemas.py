@@ -73,16 +73,15 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Null only for a club's entry before an administrator's first save, which the save requires.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and nulls both with it.
-    # Who is the administrator's address, as the log's `by` holds it, until the next look or an erasure of that address.
+    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and the referees' pass
+    # clears who looked once that day has passed.
     schein_seen_by: str | None
     schein_seen_at: datetime | None
-    # On no payload: the club whose seat entered the referee, null for the league's entry. It stays the entering club
-    # whatever `team_id` becomes, so the club's card and the mail's opening name who typed the address.
+    # On no payload: the club whose seat typed the address, null for the league's entry and once an administrator moves it.
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString
-    # On no payload: the create owes the first link, and every later one restarts it.
+    # On no payload: the create owes the first link, and every later one restarts it but a club's re-send, which keeps its deadline.
     confirmation: FLConfirmation
     # On no payload, each stored null until it holds a value: the create stores no record or birthdate before
     # confirmation.
@@ -224,8 +223,8 @@ class FLPostClubSchiedsrichterPayload(BasePayload):
 class FLPostClubSchiedsrichterResponse(BaseReadModel):
     """What a club's entry did: a new referee entered, or the link of its own unanswered one sent again."""
 
-    # True where the address belonged to an unanswered referee tied to the club already, whose link the press sends again;
-    # said the same way where the mailbox's bound mails nothing, so the answer tells nobody what that mailbox holds.
+    # True where the address belonged to the club's own unanswered referee, whether or not the press mailed their link, so
+    # the answer tells nobody what that mailbox holds.
     sent_again: bool
 
 

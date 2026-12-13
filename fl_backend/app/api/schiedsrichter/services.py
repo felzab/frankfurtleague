@@ -165,6 +165,12 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
     return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
 
 
+def compose_resend_update(*, today: str) -> dict[str, Any]:
+    """A club's re-send: every earlier link stops working and the deadline stands, so no press keeps an unanswered address longer."""
+
+    return {TOKEN_HASHES_PATH: [], f"{CONFIRMATION_FIELD}.sent_at": today}
+
+
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
     """The record as the person's own press writes it, given and confirmed in that one press."""
 
@@ -342,14 +348,17 @@ def compose_correction_update(
     if not save_moves_the_link(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
+    # The address is the league's typing now, so no club's card shows it before its referee answers.
+    moved = {**payload, "entered_by_team_id": None}
+
     # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link
     # goes, its mailbox replaced; the reactivation is what asks them.
     if stored.get("inactive_since") is not None:
-        return {"$set": {**payload, TOKEN_HASHES_PATH: []}}, False
+        return {"$set": {**moved, TOKEN_HASHES_PATH: []}}, False
 
     # An unconfirmed referee's old link went to a mailbox nobody reads, and leaving it live is a
     # credential in the wrong inbox.
-    return {"$set": {**payload, **compose_mint_update(today=today)}}, True
+    return {"$set": {**moved, **compose_mint_update(today=today)}}, True
 
 
 def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
@@ -377,7 +386,12 @@ INVITE_FIELDS: Mapping[str, int] = {
 }
 
 # What a club's entry judges a row holding its address on.
-HELD_ROW_FIELDS: Mapping[str, int] = {"team_id": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1}
+HELD_ROW_FIELDS: Mapping[str, int] = {
+    "team_id": 1,
+    f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
+    f"{CONFIRMATION_FIELD}.sent_at": 1,
+    f"{CONFIRMATION_FIELD}.deadline": 1,
+}
 
 
 def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:

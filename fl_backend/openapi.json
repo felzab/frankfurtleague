@@ -1092,7 +1092,6 @@
           "schiedsrichter.reactivated",
           "schiedsrichter.objected",
           "schiedsrichter.einwilligung_withdrawn",
-          "schiedsrichter.erased_by_address_change",
           "spielort.created",
           "spielort.changed",
           "spielort.retired",
@@ -22258,7 +22257,7 @@
         ]
       },
       "post": {
-        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and\ntelephone number by answering it; an address a live referee holds is refused, and a `team_id` naming no club answers\n404. A `dry_run` is refused as the create would be, and answers 204 and writes nothing where it would land.",
+        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nAn address a live referee holds is refused and a `team_id` naming no club answers 404; a `dry_run` is refused as the\ncreate would be, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_post_schiedsrichter",
         "parameters": [
           {
@@ -22385,7 +22384,7 @@
     },
     "/api/schiedsrichter/confirmation/view": {
       "post": {
-        "description": "What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.\n\nA standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired\nlink is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the\nentry, so its link opens nothing.",
+        "description": "What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.\n\nA confirmed or an expired link is served in that state rather than refused, and the club is null for the league's\nentry; an objection erased the entry, so its link opens nothing.",
         "operationId": "schiedsrichter_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -22519,7 +22518,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever\nlooked at a licence goes once that licence's last day has passed, the day of the look staying.",
+        "description": "Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -22551,7 +22550,7 @@
     },
     "/api/schiedsrichter/teams/{team_id}/saisons/{saison_id}": {
       "post": {
-        "description": "Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.\n\nAn address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent\nagain rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the\nrow is kept or written and nothing is mailed, refusing nobody.",
+        "description": "Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.\n\nAn address the team's own unanswered referee holds has their link sent again, at most once a day and within the\nmailbox's bound of open links, and one another live referee holds is refused.",
         "operationId": "schiedsrichter_post_club_schiedsrichter",
         "parameters": [
           {
@@ -22688,7 +22687,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change, and an address another live referee holds is\nrefused; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`; a\nconfirmed referee's new address, one another live referee holds, and names before the referee's confirmation or none\nafter it are refused, a `team_id` naming no club answers 404, and a `dry_run` is refused as the update would be,\nanswering 204 and writing nothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {
@@ -22839,7 +22838,7 @@
     },
     "/api/schiedsrichter/{schiedsrichter_id}/reactivate": {
       "post": {
-        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee\nholds since is refused.",
+        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, and one who has answered, holds no address a\nlink can go to, or is back already, is owed none; an address a live referee holds since is refused.",
         "operationId": "schiedsrichter_reactivate_schiedsrichter",
         "parameters": [
           {

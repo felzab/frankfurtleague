@@ -269,8 +269,8 @@ async def patch_past_the_version_in_db(
     A way past the count, for seven kinds of write: an anchor, which changes nothing a reader sees; a link's
     hash, minted when its mail is handed out; a person's own press on their own block, a consent moved or a seat
     confirmed; an administrator's entry of a withdrawal its person asked for by mail, which moves what their press
-    moves; an erasure putting its marker in `schein_seen_by` where an erased administrator stood as who looked at a
-    licence; the referees' pass clearing `schein_seen_by` once the licence it vouches for has run out; and a job
+    moves; an erasure or an address change rewriting `schein_seen_by` where an erased or moved administrator stood as
+    who looked at a licence; the referees' pass clearing `schein_seen_by` once the licence it vouches for has run out; and a job
     writing only bookkeeping no form saves, a reminder stamped, so no administrator's save is
     refused over mail bookkeeping. A press names the state it moves in `db_filter`, or judges
     it on a read inside `session`, so a second press finds it moved: the count is not what holds a press.

@@ -38,7 +38,6 @@ from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.acts import deletions_of
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS
 from tests.handles import wired
@@ -989,8 +988,6 @@ class TestAHoldersOwnChange:
                 for what in (
                     "an-unconfirmed-seat",
                     "an-application-seat",
-                    # Entered again under the address their own live row moves to, and erased by the move.
-                    "an-unconfirmed-referee",
                     "an-unconfirmed-registration",
                     "an-unconfirmed-pupil",
                 )
@@ -1010,13 +1007,8 @@ class TestAHoldersOwnChange:
             await held_by_another(database, what)
             passed = await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             address = (await the_row(database, Collection.GRANTS, grant))["address"]
-            referees = [row["_id"] async for row in database[Collection.SCHIEDSRICHTER].find({"kontakt.email": NEW_EMAIL}, {"_id": 1})]
-            erased = await deletions_of(database, "schiedsrichter.erased_by_address_change")
 
         assert (passed.effective, passed.discarded, address) == ((1, 0, NEW_EMAIL) if moves else (0, 1, EMAIL))
-        if what == "an-unconfirmed-referee":
-            # The entry nobody confirmed is gone under an act of its own, and the mover's own row stands at the address alone.
-            assert (referees, erased) == ([SCHIEDSRICHTER_OID], [("system", None, None, None)])
 
     async def test_an_entry_nobody_confirmed_still_ends_a_non_holder_s_change_at_the_pass(self, mongo_replica_set_url: str):
         """Only a holder's change has the owner as its one stop: a pupil's moved onto a stranger's seat would join two people."""
@@ -1045,6 +1037,30 @@ class TestAHoldersOwnChange:
             ("grant.address_change_started", NEW_EMAIL, NEW_EMAIL),
             ("grant.address_switched", "system", NEW_EMAIL),
         ]
+
+    async def test_a_licence_the_holder_looked_at_names_them_at_the_new_address(self, mongo_replica_set_url: str):
+        """Left at the replaced address, who looked would outlive the holder's erasure at the new one, and no save is refused over it."""
+
+        looked_at = ObjectId()
+        async with on_a_person(mongo_replica_set_url) as (database, client):
+            await granted(database)
+            await database[Collection.SCHIEDSRICHTER].insert_one(
+                documents.confirmed_schiedsrichter_document(
+                    looked_at,
+                    "vera.zwirnbach@example.org",
+                    "Vera Zwirnbach",
+                    confirmed_at="2126-03-02",
+                    schein_expires_on="2127-03-31",
+                    schein_seen_by=EMAIL,
+                    schein_seen_at=NOW,
+                )
+            )
+            minted = await start(database, client)
+            await answer(database, client, minted.token)
+            await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
+            row = await the_row(database, Collection.SCHIEDSRICHTER, looked_at)
+
+        assert (row["schein_seen_by"], row["version"]) == (NEW_EMAIL, 0)
 
     async def test_a_lost_mailbox_start_names_the_league_and_never_the_person_it_moves(self, mongo_replica_set_url: str):
         """That person may be the change's victim, and the row would name them as having asked for it for a year."""

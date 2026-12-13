@@ -85,9 +85,6 @@ class MoveCollections:
     address_changes_collection: AddressChangeCollection
     spieler_collection: SpielerCollection
     schiedsrichter_collection: SchiedsrichterCollection
-    # The two a referee entry's erasure writes besides its row, for the unconfirmed entry standing at the new address.
-    spiele_collection: SpieleCollection
-    spielbestaetigungen_collection: SpielbestaetigungenCollection
     saison_teams_collection: SaisonTeamsCollection
     bewerbungen_collection: BewerbungenCollection
     registrierungen_collection: RegistrierungenCollection
