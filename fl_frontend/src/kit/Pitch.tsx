@@ -4,10 +4,12 @@ import { formatNumber } from "@/core/format";
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { Picture } from "./Picture";
+import { PicturePress } from "./PictureViewer";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { ReactNode } from "react";
+import type { ViewedPicture } from "./PictureViewer";
 import type { RolleMarkProps } from "./RolleMark";
 
 /** A formation's lines, the keeper's first, then each outfield line from the back, by how many spots each holds. */
@@ -204,8 +206,8 @@ type PupilFace = {
   kind: "pupil";
   /** In the circle, which shows the grey figure for a pupil without one. */
   nummer: number | null;
-  /** The pupil's photo, in the circle in the number's place. */
-  photo?: string;
+  /** The pupil's photo, in the circle in the number's place, which a press opens in the viewer. */
+  photo?: ViewedPicture;
   /** The name under the circle, the first name and the surname's initial. */
   name: Words;
   /** The whole name, which a screen reader hears in the shown one's place. */
@@ -287,22 +289,33 @@ export function MarkFace(props: FaceProps) {
       </>
     );
   }
+  const disc = (
+    <span
+      aria-hidden
+      className={s.disc()}>
+      {props.photo !== undefined || props.nummer === null ? (
+        <Picture
+          id={props.photo?.id ?? null}
+          kind="spieler"
+          size={40}
+        />
+      ) : (
+        formatNumber(props.nummer)
+      )}
+      {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
+    </span>
+  );
   return (
     <>
-      <span
-        aria-hidden
-        className={s.disc()}>
-        {props.photo !== undefined || props.nummer === null ? (
-          <Picture
-            id={props.photo ?? null}
-            kind="spieler"
-            size={40}
-          />
-        ) : (
-          formatNumber(props.nummer)
-        )}
-        {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
-      </span>
+      {props.photo === undefined ? (
+        disc
+      ) : (
+        <PicturePress
+          kind="spieler"
+          picture={props.photo}>
+          {disc}
+        </PicturePress>
+      )}
       {/* Hidden from the control's name, the note still describes it through its id. */}
       <span
         aria-hidden
@@ -320,7 +333,7 @@ export function MarkFace(props: FaceProps) {
   );
 }
 
-/** A mark nobody presses, its name on up to two lines, since a visitor has no list naming the pupil in whole. */
+/** A visitor's mark, its photo pressed to view, its name on up to two lines, as no list names the pupil in whole. */
 export function ReadMark({ ground, face: read }: { ground: "pitch" | "card"; face: ReadFace }) {
   return (
     <span className={markLook({ ground })}>

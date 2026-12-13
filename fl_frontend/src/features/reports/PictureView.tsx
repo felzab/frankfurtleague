@@ -9,6 +9,7 @@ import { reportPicture } from "./reportActs";
 import { ReportDialog } from "./ReportDialog";
 
 import type { Words } from "@/core/copy";
+import type { ViewedPicture } from "@/kit/PictureViewer";
 
 /** „Melden“ for one picture, the bot check's key read while rendering, since a prerendered shell holds the build's, which is none. */
 function reportAct(id: string, noun: "photo" | "logo") {
@@ -22,6 +23,12 @@ function reportAct(id: string, noun: "photo" | "logo") {
   );
 }
 
+/** A person's photo or a club's logo as the viewer shows it: named by whose it is, its „Melden“ under it. */
+export function viewedPicture(kind: "spieler" | "team", id: string, name: Words): ViewedPicture {
+  const isLogo = kind === "team";
+  return { id, label: isLogo ? COPY.shared.logoOf(name) : COPY.shared.photoOf(name), act: reportAct(id, isLogo ? "logo" : "photo") };
+}
+
 export function PictureView({ kind, id, name }: { kind: "spieler" | "team"; id: string | null; name: Words }) {
   const mark = (
     <Picture
@@ -31,11 +38,10 @@ export function PictureView({ kind, id, name }: { kind: "spieler" | "team"; id: 
     />
   );
   if (id === null) return mark;
-  const isLogo = kind === "team";
   return (
     <PicturePress
       kind={kind}
-      picture={{ id, label: isLogo ? COPY.shared.logoOf(name) : COPY.shared.photoOf(name), act: reportAct(id, isLogo ? "logo" : "photo") }}>
+      picture={viewedPicture(kind, id, name)}>
       {mark}
     </PicturePress>
   );

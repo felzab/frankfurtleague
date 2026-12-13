@@ -6,7 +6,7 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { LINE_NAMES, linesOf, STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { SpielPictures } from "@/features/reports/PictureView";
+import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
@@ -170,8 +170,8 @@ function dateTileOf(day: CalendarDay | null): StatTile {
 type Empty = "none" | "unrecorded";
 
 /**
- * A pupil's mark: the photo or the shirt number over the published name, the shown one being the one a screen reader
- * hears; the grey figure over „anonym“ for an entry naming nobody, which carries nothing that would say who it is.
+ * A pupil's mark: the photo, opening in the viewer with its „Melden“, or the shirt number over the published name; the
+ * grey figure over „anonym“ for an entry naming nobody, which carries nothing that would say who it is.
  */
 function faceOf(entry: FLAufstellungEntryPublic): ReadFace {
   const name = spielerName(entry);
@@ -182,7 +182,7 @@ function faceOf(entry: FLAufstellungEntryPublic): ReadFace {
     nummer: shirtNumber(entry.nummer),
     name,
     spoken: name,
-    ...(entry.photo_id === null ? {} : { photo: entry.photo_id }),
+    ...(entry.photo_id === null ? {} : { photo: viewedPicture("spieler", entry.photo_id, name) }),
     ...(mark === undefined ? {} : { mark }),
   };
 }

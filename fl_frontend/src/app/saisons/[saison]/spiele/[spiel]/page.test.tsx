@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
+import { describe, expect, it, onTestFinished } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLSaisonFrameResponse, FLSpielPageResponse } from "@/core/generated/client/types";
@@ -105,5 +109,42 @@ describe("the match page's server render", () => {
     const { groups } = await page.props.record;
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
+  });
+
+  // The harm: a photo on the line-up nobody can open or report, which looks the same as one that can.
+  it("opens a line-up mark's photo in the viewer, and a mark without one takes no press", async () => {
+    const played: FLSpielPageResponse = {
+      ...FORFEIT,
+      spiel: { ...FORFEIT.spiel, sonderereignis: null },
+      aufstellungen: {
+        team1: {
+          formation: "ohne",
+          spieler: [
+            { first_name: "Lea", last_name: "B.", nummer: "7", rolle: null, photo_id: "64b000000000000000000005", starts: true, slot: null },
+            { first_name: "Tom", last_name: "K.", nummer: "9", rolle: null, photo_id: null, starts: true, slot: null },
+          ],
+        },
+        team2: null,
+      },
+    };
+    backend.answerWith(({ method, path }) => {
+      if (method !== "GET") return undefined;
+      if (path === "/saisons/frame") return FRAME;
+      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
+    });
+
+    const page = SpielPage({
+      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
+      searchParams: Promise.resolve({}),
+    }) as ReactElement<{
+      record: Promise<ReadRecord>;
+    }>;
+    const folds = (await page.props.record).groups.find((group) => group.kind === "folds");
+    const { unmount } = renderUnderNext(folds?.kind === "folds" ? folds.folds : null);
+    onTestFinished(unmount);
+
+    // Folded, the card's body stands in the document hidden until found; its one other button is the fold's own head.
+    const photos = screen.getAllByRole("button", { hidden: true }).flatMap((button) => button.getAttribute("aria-label") ?? []);
+    expect(photos).toStrictEqual([COPY.shared.photoOf({ record: "Lea B." })]);
   });
 });
