@@ -30,7 +30,7 @@ export function ZusageDialog({
   rules,
 }: {
   parties: readonly [OpenParty, ...OpenParty[]];
-  /** The write entering the Zusage, which reads the chosen party's `id`. */
+  /** The write entering the Zusage. */
   run: (formData: FormData) => Promise<ActionAnswer>;
   /** What the Zusage's lane asks of its boxes, read on the server. */
   rules: BoxRules;
