@@ -31,7 +31,7 @@ type GroupContent =
   | { kind: "spiele"; spiele: ReadonlyArray<{ head: Copy; spiel: SpielRowProps & { id: string } }>; empty: EmptyStateProps }
   /** A record's seats, each its person and the page's acts on them. */
   | { kind: "seats"; label: Copy; rows: ReadonlyArray<SeatRow> }
-  /** Tables each folded behind its card's head, such as a match's line-ups, or, `null`, why there are none yet. */
+  /** Cards each folded behind its head, such as a match's line-ups, or, `null`, why there are none yet. */
   | { kind: "folds"; folds: ReactElement | null; empty: EmptyStateProps }
   /** A kit block the page places itself, such as a mail's preview. */
   | { kind: "drawn"; content: ReactElement };
