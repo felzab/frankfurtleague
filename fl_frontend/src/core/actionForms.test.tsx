@@ -329,11 +329,13 @@ describe("each form's posted names meet its lane's keys", () => {
     // The Zusage's two boxes are all it posts, sent by the dialog's own press.
     it("loses no box of a Zusage's dialog", async () => {
       const { ZusageDialog } = await import("@/features/spielbestaetigungen/ZusageDialog");
+      const { enterZusage } = await import("@/features/spielbestaetigungen/enterZusage");
       takes(["POST", `/spielbestaetigungen/${ID}/enter`, { version: 2 }]);
 
       const dialog = await openedDialog(
         <ZusageDialog
           parties={[{ id: ID, name: { record: "Goethe" } }]}
+          run={enterZusage}
           rules={{}}
         />,
       );

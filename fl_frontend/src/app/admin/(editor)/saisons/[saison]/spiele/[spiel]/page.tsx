@@ -8,7 +8,8 @@ import { FLSonderereignis } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { standInZusageAct, vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
+import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
+import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
 import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
@@ -22,6 +23,7 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
+import { enterStandInZusage } from "./enterStandInZusage";
 import { SpielEditor } from "./SpielEditor";
 
 import type { Copy, Words } from "@/core/copy";
@@ -247,20 +249,6 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
 }
 
-/**
- * Where the stand-in's write takes a Zusage: a booked referee holding no row whom no pass will ask, on a fixture of the
- * running season holding its day, its hour, both sides and its venue.
- */
-const takesStandIn = ({ spiel, request_on, saison_status }: FLSpieleAdminSingleResponse, row: FLSpielbestaetigungEditorRow | undefined) =>
-  row === undefined &&
-  request_on === null &&
-  saison_status === "active" &&
-  spiel.date !== null &&
-  spiel.time !== null &&
-  spiel.team1 !== null &&
-  spiel.team2 !== null &&
-  spiel.spielort !== null;
-
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
 function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerRow[] {
   const { spiel, spielbestaetigungen: rows } = view;
@@ -271,7 +259,16 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
     if (closed && notAsked(row)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
     // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
-    if (standIn) return [{ ...shown, line: SERVER_COPY.overview.withoutRequest, acts: standInZusageAct(spiel.id, name) }];
+    if (standIn) {
+      const acts = (
+        <ZusageDialog
+          parties={[{ id: spiel.id, name }]}
+          run={enterStandInZusage}
+          rules={boxRulesOf(enterStandInZusage)}
+        />
+      );
+      return [{ ...shown, line: SERVER_COPY.overview.withoutRequest, acts }];
+    }
     const acts = closed ? undefined : actsOf(row, name, spiel);
     return [{ ...shown, ...(acts === undefined ? {} : { acts }) }];
   };
@@ -292,9 +289,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
       ? undefined
       : rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id);
   const schiedsrichter =
-    booked === null || booked.name === null
-      ? []
-      : party("schiedsrichter", { record: booked.name }, null, bookedRow, takesStandIn(view, bookedRow));
+    booked === null || booked.name === null ? [] : party("schiedsrichter", { record: booked.name }, null, bookedRow, view.stand_in_enterable);
   return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 
@@ -424,9 +419,7 @@ export default async function SpielEditorPage({ params }: Props) {
           : []),
         ...view.schiedsrichter.map((person): { option: Option; price: number | null } => ({
           // A referee the save refuses to book here is listed, so they read as unbookable and never as missing, with the
-          // reason the save gives; the match's own retired referee stays listed as its retired venue does. One holding no
-          // fee is refused for the licence nobody has seen, since the save recording the look sets the fee, so they bring
-          // no fee to the box.
+          // reason the save gives; the match's own retired referee stays listed as its retired venue does.
           option:
             person.refusal === null
               ? { id: person.id, label: { record: person.name } }
