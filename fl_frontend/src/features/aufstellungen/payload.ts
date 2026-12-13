@@ -8,34 +8,21 @@ import { STARTERS_MAX } from "./constants";
 // is the server's.
 import type { Fault, Faulted } from "@/core/action";
 import type { FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
+import type { AufstellungValue, NamelessEntry } from "@/kit/Aufstellung";
 
-/**
- * A line-up as the editor holds it: the formation, the eleven spots by their `slot`, an empty id a free spot, and the
- * bench in one sorted order, since the editor compares arrays place by place.
- */
-export type Drafted = {
-  readonly formation: FLAufstellungFormation;
-  readonly startelf: ReadonlyArray<string>;
-  readonly bank: ReadonlyArray<string>;
-};
+/** A line-up as the editor holds it, in a formation the backend serves. */
+export type Drafted = AufstellungValue<FLAufstellungFormation>;
 
 /** A free spot of `Drafted.startelf`, which the save's input takes beside a pupil's id. */
 export const FREE = "";
 
-/** An entry of the stored line-up naming nobody, read-only: whether they started, and the spot they hold if they did. */
-export type Nameless = { readonly starts: boolean; readonly slot: number | null };
-
 /** The formation a line-up the club has not stored yet opens on, every spot free. */
 const FIRST_FORMATION = FLAufstellungFormation["4-4-2"];
 
-/**
- * The stored line-up as the editor starts from it, which the save reads again to merge the editor's changes onto. Every
- * starter holds a spot under every formation, so a switch to „Ohne Formation“ and back restores the shape: a starter
- * the store keeps no spot for, as under „Ohne Formation“, takes the first one free in stored order, a nameless one too.
- */
+/** The stored line-up as the editor starts from it, which the save reads again to merge the editor's changes onto. */
 export function draftOf(stored: { readonly formation: FLAufstellungFormation | null; readonly spieler: ReadonlyArray<FLAufstellungEntry> }): {
   drafted: Drafted;
-  nameless: Nameless[];
+  nameless: NamelessEntry[];
 } {
   const taken = new Set(stored.spieler.flatMap(({ starts, slot }) => (starts && slot !== null ? [slot] : [])));
   let next = 0;
@@ -47,7 +34,7 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
   };
   const startelf: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
   const bank: string[] = [];
-  const nameless: Nameless[] = [];
+  const nameless: NamelessEntry[] = [];
   for (const { spieler_id, starts, slot } of stored.spieler) {
     const spot = starts ? spotOf(slot) : null;
     if (spieler_id === null) nameless.push({ starts, slot: spot });
@@ -59,8 +46,7 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
 
 /**
  * The write takes the line-up whole, keeping an entry naming nobody only where it is sent, so the editor's changes
- * merge onto the line-up as stored now, and the version the editor sends refuses one stored since. A starter holds his
- * spot under a formation and none under „Ohne Formation“, a nameless one alike.
+ * merge onto the line-up as stored now, and the version the editor sends refuses one stored since.
  */
 export function payloadOf(
   stored: Pick<FLAufstellungResponse, "formation" | "spieler" | "kader" | "named">,
