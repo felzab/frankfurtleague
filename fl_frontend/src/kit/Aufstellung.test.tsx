@@ -44,6 +44,8 @@ const LINE_NAMES = [{ record: TOR }, { record: ABWEHR }, { record: MITTELFELD },
 
 const nameOf = (nummer: number) => `Spieler ${String(nummer)}`;
 const idOf = (nummer: number) => `p${String(nummer)}`;
+/** A mark's name as a screen reader hears it: the number in its circle, then the whole name. */
+const markOf = (nummer: number) => `${String(nummer)} ${nameOf(nummer)}`;
 
 /** A regular pupil of the squad, numbered, at a position. */
 const pupil = (nummer: number, position: string = ABWEHR): AufstellungSpieler => ({
@@ -148,7 +150,7 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1 }, [12]));
 
     // The keeper's own spot, given to the pupil on the bench: the two change places.
-    await choose(await open(line(TOR), nameOf(1)), 12);
+    await choose(await open(line(TOR), markOf(1)), 12);
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 12 }, [1]));
   });
 
@@ -227,7 +229,7 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    const held = await open(line(ABWEHR), nameOf(2));
+    const held = await open(line(ABWEHR), markOf(2));
     await userEvent.click(within(held.getByRole("group", { name: WORDS.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 3, 2: 2 }));
 
@@ -249,10 +251,10 @@ describe("a line-up's spots", () => {
     line(TOR).getByRole("button", { name: WORDS.lineUp }).focus();
     await userEvent.keyboard("{Enter}");
     await choose(within(screen.getByRole("menu")), 1);
-    await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: nameOf(1) })));
+    await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: markOf(1) })));
 
     // The bench's mark taken out, its place now the bench's „+“, the last control of the block.
-    screen.getByRole("button", { name: nameOf(2) }).focus();
+    screen.getByRole("button", { name: markOf(2) }).focus();
     await userEvent.keyboard("{Enter}");
     await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: WORDS.remove }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1)));
@@ -286,11 +288,11 @@ describe("a line-up's spots", () => {
       expect(within(button).getByText(note)).toBeTruthy();
       expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(note);
     };
-    said(line(ANGRIFF).getByRole("button", { name: nameOf(20) }), 20, WORDS.nomineeLocked);
-    said(line(ABWEHR).getByRole("button", { name: nameOf(2) }), 2, COPY.kader.deregistered);
+    said(line(ANGRIFF).getByRole("button", { name: markOf(20) }), 20, WORDS.nomineeLocked);
+    said(line(ABWEHR).getByRole("button", { name: markOf(2) }), 2, COPY.kader.deregistered);
     expect(
       line(ABWEHR)
-        .getByRole("button", { name: nameOf(3) })
+        .getByRole("button", { name: markOf(3) })
         .getAttribute("aria-describedby"),
     ).toBeNull();
   });

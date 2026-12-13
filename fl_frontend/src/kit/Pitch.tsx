@@ -338,6 +338,8 @@ export function MarkFace(props: FaceProps) {
         </span>
       )}
       <span className="sr-only">
+        {/* The shirt number, which the circle hides from a screen reader, then a word space. */}
+        {props.nummer !== null && `${formatNumber(props.nummer)} `}
         {textOf(props.spoken)}
         {/* A word space, so a screen reader hears the role as a word of its own. */}
         {props.mark !== undefined && " "}
