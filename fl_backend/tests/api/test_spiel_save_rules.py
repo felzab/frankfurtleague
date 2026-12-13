@@ -546,6 +546,21 @@ class TestASaveMovingTheSpielJudgesTheSchiedsrichterItKeeps:
             (Code.BOOKING_SCHEIN_EXPIRES, SCHIEDSRICHTER_PATH, {"latest": "2026-03-20"})
         ]
 
+    def test_a_save_moving_the_date_onto_the_licences_last_day_books_them(self, saison):
+        """The licence runs through its last day, so a match on it is covered."""
+
+        resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, schein_expires_on="2026-03-21"))
+
+        assert booking_refusal(saison, 1, resolved, date="2026-03-21") == ()
+
+    @pytest.mark.parametrize(("seasoned", "nr"), [pytest.param(as_seeded, 2, id="played"), pytest.param(called_off_first, 1, id="called off")])
+    def test_a_save_correcting_a_decided_matchs_date_judges_nobody(self, saison, seasoned, nr):
+        """Correcting the record of a match that will not be played books nobody for it."""
+
+        resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, schein_expires_on="2026-03-20"))
+
+        assert booking_refusal(seasoned(saison), nr, resolved, date="2026-03-21") == ()
+
     def test_a_save_setting_a_side_to_the_schiedsrichters_team_is_refused(self, saison):
         resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, team_id=ObjectId(CRONBERG)))
 
