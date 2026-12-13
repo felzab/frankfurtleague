@@ -400,6 +400,11 @@ class MadeUpLeague:
                 name=name,
                 default_payment=payment,
                 kontakt={"phone": phone, "email": email},
+                # A licence the owner saw a month ago that runs past every seeded day, so each confirmed referee is one a
+                # booking takes, as the league's referees are once it has looked at their licences.
+                schein_expires_on=self.day(300),
+                schein_seen_by=PEOPLE["owner"],
+                schein_seen_at=datetime.fromisoformat(f"{self.day(-30)}T10:00:00").replace(tzinfo=UTC),
                 inactive_since=inactive_since,
                 confirmation=compose_schiedsrichter_confirmation(today=self.day(-62)),
                 **answer,
