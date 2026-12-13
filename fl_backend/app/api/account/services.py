@@ -603,7 +603,6 @@ def _compose_schiedsrichter_person(row: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "schiedsrichter_id": row["_id"],
         "name": name_of(row),
-        "team_id": row["team_id"],
         "schein_expires_on": row["schein_expires_on"],
         "kontakt": row["kontakt"],
         "birth_date": row.get("birth_date"),

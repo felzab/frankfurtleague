@@ -282,7 +282,6 @@ class FLSchiedsrichterSelfPerson(BaseReadModel):
     schiedsrichter_id: CustomObjectId
     # The two names joined: a record served here is confirmed, so it holds both.
     name: CustomNonEmptyString
-    team_id: CustomObjectId | None
     # Their licence's last day as the league saw it, and never who looked.
     schein_expires_on: CustomOptionalDateString
     kontakt: FLKontakt

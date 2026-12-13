@@ -383,7 +383,6 @@ export interface FLAccountSchiedsrichterEinwilligung {
   schein_expires_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   schiedsrichter_id: string;
-  team_id: string | null;
   team_name: string | null;
 }
 
