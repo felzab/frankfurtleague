@@ -5,6 +5,7 @@ import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SCHIEDSRICHTER
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import {
+  dayOf,
   formatDate,
   formatDateLong,
   formatDayAndTime,
@@ -178,13 +179,20 @@ export const SERVER_COPY = catalogue({
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**
-     * A retired venue or referee a fixture keeps where its save reopens it, which the editor shows marked: a deleted one
-     * is a page read before the deletion, which the same sentence sends to the same box.
+     * A retired venue or referee a fixture keeps where its save reopens or moves it, which the editor shows marked: a
+     * deleted one is a page read before the deletion, which the same sentence sends to the same box.
      */
     booking_unknown_resource: {
       spielort: "Der Spielort ist stillgelegt.",
       schiedsrichter: "Die eingeteilte Person ist stillgelegt.",
     },
+    /** The kept referee a save moving the match judges again, on a screen with no referee box such as the adoption. */
+    booking_without_schein: `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person ist nicht geprüft.`,
+    booking_schein_expires: ({ valid_until: validUntil }: FLRefusedField["ctx"]) =>
+      typeof validUntil === "string"
+        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDate(dayOf(validUntil))}.`
+        : undefined,
+    booking_own_team: "Das Team der eingeteilten Person spielt in diesem Spiel.",
     spiel_double_booked: DOUBLE_BOOKED,
     /**
      * The reactivation of a retired referee whose address a live one holds now, on a screen with no address box; a
