@@ -657,8 +657,8 @@ async def sweep_spielbestaetigungen(
 
         async def remind_reads(
             rows: list[Mapping[str, Any]], session: AsyncClientSession | None
-        ) -> tuple[Callable[[Mapping[str, Any]], list[OwedMail]], dict[Any, Mapping[str, Any]]]:
-            """Each row's reminder mails, off its fixture and its club's seats as they stand, and those season rows by club."""
+        ) -> Callable[[Mapping[str, Any]], list[OwedMail]]:
+            """Each row's reminder mails, off its fixture and its club's seats as they stand."""
 
             spiele = await _spiele(
                 spiele_collection=spiele_collection, saison_id=saison_id, ids=[row["spiel_id"] for row in rows], session=session
@@ -680,7 +680,7 @@ async def sweep_spielbestaetigungen(
                     row=row, spiel=spiel, kontakte=junctions[row["party"]["team_id"]].get("kontakte"), kind="spiel_reminder", today=today
                 )
 
-            return reminder_of, junctions
+            return reminder_of
 
         async def remind_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
             """Owe one row's reminder and stamp it, answering its mails, counted."""
@@ -691,7 +691,7 @@ async def sweep_spielbestaetigungen(
             if stored is None:
                 return 0
 
-            reminder_of, junctions = await remind_reads([stored], session)
+            reminder_of = await remind_reads([stored], session)
             mails = reminder_of(stored)
             # A row whose club holds no confirmed seat today owes nothing and stays unmarked.
             if not mails:
@@ -720,7 +720,7 @@ async def sweep_spielbestaetigungen(
                 sort_by=[("deadline", ASCENDING), ("_id", ASCENDING)],
                 limit=LIST_LIMIT_DEFAULT,
             )
-            reminder_of, _ = await remind_reads(rows, None)
+            reminder_of = await remind_reads(rows, None)
 
             return await save_each(db=db, rows=_due_or_refused(rows, reminder_of), save=remind_one, what=WHAT, clock="reminder")
 
