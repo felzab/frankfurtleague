@@ -46,8 +46,7 @@ from app.api.registrierungen.services import (
     link_is_over,
     registrierung_reference,
 )
-from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
-from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, build_held_address_filter, build_self_schiedsrichter_filter
+from app.api.schiedsrichter.services import build_self_schiedsrichter_filter
 from app.api.spieler.crud import another_pupil_holds
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.clock import german_day
@@ -64,7 +63,7 @@ from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeW
 
 _SPIELER_FIELDS: Final[Mapping[str, int]] = {"email": 1, "einwilligung": 1}
 # The whole consent record: `is_own_schiedsrichter` judges its stamp.
-_SCHIEDSRICHTER_FIELDS: Final[Mapping[str, int]] = {"kontakt.email": 1, "einwilligung": 1, "inactive_since": 1}
+_SCHIEDSRICHTER_FIELDS: Final[Mapping[str, int]] = {"kontakt.email": 1, "einwilligung": 1}
 _SEAT_FIELDS: Final[Mapping[str, int]] = {"saison_id": 1, "team_id": 1, "kontakte": 1, "confirmations": 1}
 _REGISTRIERUNG_FIELDS: Final[Mapping[str, int]] = {"email": 1, "einwilligung": 1, "confirmation": 1, "saison_id": 1, "team_id": 1, "status": 1}
 
@@ -509,35 +508,6 @@ async def move_the_address_in_session(
             expected_version=None,
             return_document=ReturnDocument.BEFORE,
         )
-
-    if any(row["inactive_since"] is None for row in holdings.schiedsrichter):
-        # One address is one person, and their own live row moves there, which `uniq_schiedsrichter_live_email` refuses
-        # beside another: a live entry at the new address nobody confirmed is that person entered again, holding no
-        # booking, and goes as the hourly pass erases one whose link lapsed. A confirmed one ended the change before.
-        entered_again = await aggregate_many_from_db(
-            collection=collections.schiedsrichter_collection,
-            pipeline=[
-                {"$match": {**build_held_address_filter(sign_in_identifier(new_address)), f"{EINWILLIGUNG_FIELD}.confirmed_at": None}},
-                {"$project": {"_id": 1}},
-            ],
-            session=session,
-        )
-        for row in entered_again:
-            await erase_schiedsrichter_in_session(
-                schiedsrichter_collection=collections.schiedsrichter_collection,
-                spiele_collection=collections.spiele_collection,
-                spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
-                schiedsrichter_id=row["_id"],
-                now=now,
-                session=session,
-            )
-            # An act of its own, since the pass's „Nach Frist gelöscht“ would send a reader looking for a link that lapsed.
-            await record_act(
-                collection=collections.schiedsrichter_collection,
-                action="schiedsrichter.erased_by_address_change",
-                by=ACT_BY_SYSTEM,
-                session=session,
-            )
 
     for row in holdings.schiedsrichter:
         await patch_one_in_db(
