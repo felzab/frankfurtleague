@@ -521,7 +521,8 @@ class TestTheScope:
         assert found == (0, 0, IDENTIFIER, 1, True, 1, True)
 
 
-# A second referee record at their address, booked on a fixture of its own: the address may hold several.
+# A second referee record at their address, retired and booked on a fixture of its own: the address may hold
+# several, one of them live.
 SECOND_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00023")
 SECOND_SCHIEDSRICHTER_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00063")
 
@@ -533,9 +534,15 @@ class TestEveryRecordOfAnArm:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await database[Collection.SCHIEDSRICHTER].insert_one(
-                schiedsrichter(
-                    SECOND_SCHIEDSRICHTER_OID, email=IDENTIFIER, name="Zorbanax Quillfeather II", kontakt={"phone": PHONE, "email": IDENTIFIER}
-                )
+                {
+                    **schiedsrichter(
+                        SECOND_SCHIEDSRICHTER_OID,
+                        email=IDENTIFIER,
+                        name="Zorbanax Quillfeather II",
+                        kontakt={"phone": PHONE, "email": IDENTIFIER},
+                    ),
+                    "inactive_since": "2126-01-01",
+                }
             )
             await database[Collection.SPIELE].insert_one(
                 spiel_document(
