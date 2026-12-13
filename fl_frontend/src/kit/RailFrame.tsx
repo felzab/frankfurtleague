@@ -210,10 +210,11 @@ const strip = tv({
   },
   variants: {
     // An address keeps the case it was typed in and wraps by its parts on a phone, while from `lg` the strip's fixed
-    // height cuts it as every title, its parts set inline so that the ellipsis cuts a part rather than dropping it whole.
+    // height cuts it as every title, its parts set inline so that the ellipsis cuts a part rather than dropping it whole,
+    // and its break points hidden, since a browser still breaks the line at a `<wbr>` under `nowrap`.
     address: {
       false: { heading: "break-words uppercase lg:truncate" },
-      true: { heading: addressWords({ class: "lg:truncate lg:*:inline" }) },
+      true: { heading: addressWords({ class: "lg:truncate lg:*:inline lg:[&_wbr]:hidden" }) },
     },
     // The chips' box takes the title's size too, so its `1lh` is the title's line.
     scope: {
