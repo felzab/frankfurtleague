@@ -108,6 +108,37 @@ ROWS = [
 ]
 
 
+REGISTRIERUNG_END = "2025-12-15"
+
+# The one address the Übersicht serves: a referee the team's own seat entered, who has not answered yet.
+CLUB_ENTRY = "kai.pfeife@example.com"
+RITA = ObjectId("6890a1b2c3d4e5f6079900d1")
+KAI = ObjectId("6890a1b2c3d4e5f6079900d2")
+
+
+def schiedsrichter(oid: ObjectId, email: str, name: str | None, **fields: Any) -> dict[str, Any]:
+    """A referee, confirmed where named."""
+
+    if name is None:
+        return documents.schiedsrichter_document(oid, email=email, name=None, default_payment=None, einwilligung=None, **fields)
+
+    return documents.confirmed_schiedsrichter_document(oid, email, name, confirmed_at="2026-03-22", **fields)
+
+
+SCHIEDSRICHTER = [
+    # Tied to the team by the league and confirmed: listed by name, with a licence seen through the season.
+    schiedsrichter(RITA, "rita@example.com", "Rita Richter", team_id=TEAM, schein_expires_on="2026-06-30"),
+    # Entered by the team's own seat, unanswered: listed by the address the team typed.
+    schiedsrichter(KAI, CLUB_ENTRY, None, team_id=TEAM, entered_by_team_id=TEAM),
+    # Retired: off the card.
+    schiedsrichter(ObjectId(), "ina@example.com", "Ina Ruhe", team_id=TEAM, inactive_since="2026-03-01"),
+    # Tied to the team by the league before answering: an address the team was never given, so off the card.
+    schiedsrichter(ObjectId(), "lea.liga@example.com", None, team_id=TEAM),
+    # Another club's.
+    schiedsrichter(ObjectId(), "olaf@example.com", "Olaf Anders", team_id=OTHER, entered_by_team_id=OTHER),
+]
+
+
 def seat(first_name: str, *, confirmed: bool = True) -> dict[str, Any]:
     return documents.kontaktperson_document(first_name, confirmed_at=CONFIRMED_ON if confirmed else None)
 
@@ -119,7 +150,7 @@ def kontakte(**seats: Any) -> dict[str, Any]:
 async def seed(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].insert_many(
         [
-            documents.saison_document(SAISON_ID, "active"),
+            documents.saison_document(SAISON_ID, "active", registrierung={"open": True, "end": REGISTRIERUNG_END}),
             documents.saison_document(PAST_SAISON_ID, "past"),
             documents.saison_document(NEXT_SAISON_ID, "future"),
         ]
@@ -150,6 +181,7 @@ async def seed(database: AsyncDatabase) -> None:
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
     await database[Collection.SPIELE].insert_many([dict(spiel_raw) for spiel_raw in SPIELE])
     await database[Collection.SPIELBESTAETIGUNGEN].insert_many([dict(stored) for stored in ROWS])
+    await database[Collection.SCHIEDSRICHTER].insert_many([dict(stored) for stored in SCHIEDSRICHTER])
     await database[Collection.AUFSTELLUNGEN].insert_many(
         [
             *(documents.aufstellung_document(stored, TEAM, starters=[ObjectId()]) for stored in (AGREED, VALID, EXPIRED)),
@@ -210,6 +242,17 @@ def keys_at_every_depth(value: Any) -> Iterator[str]:
             yield from keys_at_every_depth(inner)
 
 
+def values_at_every_depth(value: Any) -> Iterator[str]:
+    if isinstance(value, Mapping):
+        for inner in value.values():
+            yield from values_at_every_depth(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from values_at_every_depth(inner)
+    elif isinstance(value, str):
+        yield value
+
+
 class TestEachReadAnswersTheTeamsSeatHoldersAlone:
     @pytest.mark.parametrize(
         ("what", "identifier"),
@@ -221,17 +264,25 @@ class TestEachReadAnswersTheTeamsSeatHoldersAlone:
 
         assert (status, served["error_code"]) == (403, "role_not_held")
 
-    @pytest.mark.parametrize("what", ["overview", "spiele"])
-    async def test_no_address_telephone_birthdate_or_other_teams_reason_at_any_depth(self, mongo_replica_set_url: str, what: str):
-        """Over the serialised body, keys and values both, so a nested block cannot smuggle one in."""
+    @pytest.mark.parametrize(("what", "addresses"), [("overview", [CLUB_ENTRY]), ("spiele", [])])
+    async def test_no_address_telephone_birthdate_or_other_teams_reason_at_any_depth(
+        self, mongo_replica_set_url: str, what: str, addresses: list[str]
+    ):
+        """Over the serialised body, keys and values both, so a nested block cannot smuggle one in.
+
+        The one address served is the one the team itself typed for its own referee, still unanswered.
+        """
 
         status, served = await read(mongo_replica_set_url, what)
 
         # A refused read would pass the scan below with nothing scanned.
         assert status == 200
-        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by"} & set(keys_at_every_depth(served))
+        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by", "schein_expires_on"} & set(
+            keys_at_every_depth(served)
+        )
         text = json.dumps(served)
-        assert not any(value in text for value in ("@", "+49", "2009-05-04", CONFIRMED_ON, OTHERS_REASON))
+        assert not any(value in text for value in ("+49", "2009-05-04", CONFIRMED_ON, OTHERS_REASON))
+        assert [value for value in values_at_every_depth(served) if "@" in value] == addresses
 
 
 class TestTheOverview:
@@ -268,6 +319,21 @@ class TestTheOverview:
             (["trainer"], "Theo Theo-Mustermann", True),
             (["ansprechperson"], "Anna Anna-Mustermann", False),
             (["stellvertretung"], None, False),
+        ]
+        assert served["registrierung_ends_on"] == REGISTRIERUNG_END
+
+    async def test_it_lists_the_teams_referees_by_what_the_team_may_see(self, mongo_replica_set_url: str):
+        """A confirmed referee the league tied to the team by name, and the team's own unanswered entry by its address.
+
+        A retired referee, one the league tied to the team before they answered, and another club's stay off the card.
+        """
+
+        status, served = await read(mongo_replica_set_url, "overview")
+
+        assert status == 200
+        assert served["schiedsrichter"] == [
+            {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "schein_state": "missing"},
+            {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "schein_state": "valid"},
         ]
 
 

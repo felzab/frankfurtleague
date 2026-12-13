@@ -95,6 +95,8 @@ import type {
   FLPostBanListEntryPayload,
   FLPostBanListEntryResponse,
   FLPostBewerbungPayload,
+  FLPostClubSchiedsrichterPayload,
+  FLPostClubSchiedsrichterResponse,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
   FLPostSchiedsrichterPayload,
@@ -2275,8 +2277,9 @@ export const getSchiedsrichterGetConfirmationViewUrl = () => {
 /**
  * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
  *
- * A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
- * an objection erased the entry, so its link opens nothing.
+ * A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
+ * link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
+ * entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationView = async (
@@ -2346,6 +2349,32 @@ export const schiedsrichterSweepSchiedsrichter = async (
   return systemKeyPassTransport<FLSchiedsrichterSweepResponse>(getSchiedsrichterSweepSchiedsrichterUrl(), {
     ...options,
     method: "POST",
+  });
+};
+
+export const getSchiedsrichterPostClubSchiedsrichterUrl = (teamId: string, saisonId: string) => {
+  return `/api/schiedsrichter/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
+ *
+ * An address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent
+ * again rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the
+ * row is kept or written and nothing is mailed, refusing nobody.
+ * @summary Enter a team's own Schiedsrichter as its seat holder, or send their link again
+ */
+export const schiedsrichterPostClubSchiedsrichter = async (
+  teamId: string,
+  saisonId: string,
+  fLPostClubSchiedsrichterPayload: FLPostClubSchiedsrichterPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<FLPostClubSchiedsrichterResponse> => {
+  return adminKeyTransport<FLPostClubSchiedsrichterResponse>(getSchiedsrichterPostClubSchiedsrichterUrl(teamId, saisonId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLPostClubSchiedsrichterPayload),
   });
 };
 
@@ -3462,7 +3491,8 @@ export const getTeamsGetTeamOverviewUrl = (teamId: string, saisonId: string) => 
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No address, telephone number, birthdate or consent record of anybody is served.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverview = async (

@@ -24,6 +24,7 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
+from app.shared.mailbox import mailbox_pattern
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import FLConfirmationState
@@ -56,6 +57,23 @@ def find_held_address_refusal(*, held: bool) -> FieldFault | None:
         return None
 
     return FieldFault(path=("email",), code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT)
+
+
+def takes_the_clubs_resend(held: Mapping[str, Any], *, team_id: Any) -> bool:
+    """Whether a club's entry of a held address sends that row's link again: the club's own referee, still unanswered."""
+
+    # Whoever entered the row: a referee the league tied to the club is the club's to remind as well.
+    return held["team_id"] == team_id and not is_confirmed(einwilligung=held.get(EINWILLIGUNG_FIELD))
+
+
+def build_open_link_filter(*, address: str, excluding_id: Any) -> Mapping[str, Any]:
+    """Every referee row holding an unanswered link at this address's mailbox, the plus-tagged forms among them, but the one named."""
+
+    return {
+        ADDRESS_PATH: {"$regex": mailbox_pattern(address)},
+        f"{EINWILLIGUNG_FIELD}.confirmed_at": None,
+        **({} if excluding_id is None else {"_id": {"$ne": excluding_id}}),
+    }
 
 
 def find_name_refusals(*, stored: Mapping[str, Any], first_name: str | None, last_name: str | None) -> tuple[FieldFault, ...]:
@@ -229,9 +247,9 @@ def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[
 
 
 def confirmation_view(
-    *, einwilligung: Any, confirmation: Mapping[str, Any], today: str
+    *, einwilligung: Any, confirmation: Mapping[str, Any], team: str | None, today: str
 ) -> FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired:
-    """What a reopened link shows, `state_of`'s state with the fields its page reads in that state."""
+    """What a reopened link shows, `state_of`'s state with the fields its page reads in that state, `team` the entering club's name."""
 
     state = state_of(einwilligung=einwilligung, confirmation=confirmation, today=today)
 
@@ -244,7 +262,11 @@ def confirmation_view(
     # Served rather than retyped on the page: the floor the write is judged by is the one the paragraph a person reads
     # before consenting has to state.
     return FLSchiedsrichterConfirmationViewValid(
-        state=state, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS, maximum_age=BIRTH_DATE_MAX_AGE_YEARS, deadline=confirmation["deadline"]
+        state=state,
+        minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS,
+        maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
+        deadline=confirmation["deadline"],
+        team=team,
     )
 
 
@@ -346,6 +368,33 @@ INVITE_FIELDS: Mapping[str, int] = {
     "kontakt.email": 1,
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
 }
+
+# What a club's entry judges a row holding its address on.
+HELD_ROW_FIELDS: Mapping[str, int] = {"team_id": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1}
+
+
+def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:
+    """The live referees tied to this club whom its card lists: each confirmed one, and each it entered itself before then."""
+
+    # A row the league tied to the club before its referee answered holds only an address the club was never given, so
+    # it waits for the answer.
+    return {
+        "team_id": team_id,
+        "inactive_since": None,
+        "$or": [{f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$ne": None}}, {"entered_by_team_id": team_id}],
+    }
+
+
+def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
+    """Run on `schiedsrichter`: the club's card's referees in the administration's name order, each with what its row shows."""
+
+    return [
+        {"$match": build_club_schiedsrichter_filter(team_id)},
+        # The address stands in for the name only on a row the filter admits unanswered, which the club entered itself.
+        ADMIN_NAME_STAGE,
+        {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
+        ADMIN_NAME_ORDER,
+    ]
 
 
 def build_self_schiedsrichter_filter(*identifiers: str, schiedsrichter_id: Any = None) -> Mapping[str, Any]:

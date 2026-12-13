@@ -1845,8 +1845,9 @@ export const SchiedsrichterPostDeclineBody = zod
 /**
  * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
  *
- * A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
- * an objection erased the entry, so its link opens nothing.
+ * A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
+ * link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
+ * entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationViewBodyTokenMin = 1;
@@ -1873,6 +1874,30 @@ export const SchiedsrichterGetConfirmationViewBody = zod
 export const SchiedsrichterGetSelfSpieleParams = zod.object({
   saison_id: zod.string(),
 });
+
+/**
+ * Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
+ *
+ * An address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent
+ * again rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the
+ * row is kept or written and nothing is mailed, refusing nobody.
+ * @summary Enter a team's own Schiedsrichter as its seat holder, or send their link again
+ */
+export const schiedsrichterPostClubSchiedsrichterPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SchiedsrichterPostClubSchiedsrichterParams = zod.object({
+  team_id: zod.string().regex(schiedsrichterPostClubSchiedsrichterPathTeamIdRegExp),
+  saison_id: zod.string(),
+});
+
+export const schiedsrichterPostClubSchiedsrichterBodyEmailMin = 1;
+export const schiedsrichterPostClubSchiedsrichterBodyEmailMax = 254;
+
+export const SchiedsrichterPostClubSchiedsrichterBody = zod
+  .object({
+    email: zod.string().min(schiedsrichterPostClubSchiedsrichterBodyEmailMin).max(schiedsrichterPostClubSchiedsrichterBodyEmailMax),
+  })
+  .describe("A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.");
 
 /**
  * Deactivate a referee, who stays on record because a played match names them by id.
@@ -3240,7 +3265,8 @@ export const TeamsResendKontaktConfirmationParams = zod.object({
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No address, telephone number, birthdate or consent record of anybody is served.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverviewPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

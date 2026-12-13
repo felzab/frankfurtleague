@@ -26,29 +26,50 @@ class TestWhatALeakedLinkLearns:
         (members, _) = get_args(FLSchiedsrichterConfirmationViewResponse)
 
         assert {member.__name__: set(member.model_fields) for member in get_args(members)} == {
-            "FLSchiedsrichterConfirmationViewValid": {"state", "minimum_age", "maximum_age", "deadline"},
+            "FLSchiedsrichterConfirmationViewValid": {"state", "minimum_age", "maximum_age", "deadline", "team"},
             "FLSchiedsrichterConfirmationViewConfirmed": {"state", "answered_at"},
             "FLConfirmationViewExpired": {"state"},
         }
 
     @pytest.mark.parametrize(
-        ("einwilligung", "shown"),
+        ("einwilligung", "team", "shown"),
         [
             (
                 {"confirmed_at": "2026-03-02"},
+                "Ahorn",
                 FLSchiedsrichterConfirmationViewConfirmed(state="confirmed", answered_at="2026-03-02"),
             ),
             (
                 None,
+                None,
                 FLSchiedsrichterConfirmationViewValid(
-                    state="valid", minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS, maximum_age=BIRTH_DATE_MAX_AGE_YEARS, deadline="2026-04-15"
+                    state="valid",
+                    minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS,
+                    maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
+                    deadline="2026-04-15",
+                    team=None,
+                ),
+            ),
+            (
+                None,
+                "Ahorn",
+                FLSchiedsrichterConfirmationViewValid(
+                    state="valid",
+                    minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS,
+                    maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
+                    deadline="2026-04-15",
+                    team="Ahorn",
                 ),
             ),
         ],
-        ids=["confirmed", "unanswered"],
+        ids=["confirmed", "unanswered, the league's entry", "unanswered, a club's entry"],
     )
-    def test_the_view_names_the_day_of_the_answer_its_state_shows(self, einwilligung: Mapping[str, str] | None, shown: BaseModel):
-        assert confirmation_view(einwilligung=einwilligung, confirmation={"deadline": "2026-04-15"}, today="2026-04-01") == shown
+    def test_the_view_names_the_day_of_the_answer_its_state_shows(
+        self, einwilligung: Mapping[str, str] | None, team: str | None, shown: BaseModel
+    ):
+        """The entering club only where the page asks: a reopened answered link shows the day alone."""
+
+        assert confirmation_view(einwilligung=einwilligung, confirmation={"deadline": "2026-04-15"}, team=team, today="2026-04-01") == shown
 
     def test_the_press_answers_no_body(self):
         """The press's answer, which the same token holder reads, carries nothing: a model added to it is a field leaked."""

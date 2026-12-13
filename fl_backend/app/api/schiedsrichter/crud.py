@@ -11,6 +11,7 @@ from app.api.spielbestaetigungen.services import build_schiedsrichter_rows_filte
 from app.api.spiele.schemas import is_played
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, pull_one_from_db
+from app.core.readonly import ReadCollection
 from app.shared.schemas.custom import CustomObjectId
 
 
@@ -19,6 +20,17 @@ async def judge_the_club(*, teams_collection: AsyncCollection, team_id: Any, ses
 
     if team_id is not None:
         await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection={"_id": 1}, session=session)
+
+
+async def entering_club_name(*, teams_collection: ReadCollection, entered_by_team_id: Any, session: AsyncClientSession | None) -> str | None:
+    """The name of the club whose contact person entered a referee, which their link's mail and page open on; null for the league's entry."""
+
+    if entered_by_team_id is None:
+        return None
+
+    # The club's own name and no season's: a referee is bound to none, and a link may be sent again in any season.
+    team = await pull_one_from_db(collection=teams_collection, db_filter={"_id": entered_by_team_id}, projection={"name": 1}, session=session)
+    return str(team["name"])
 
 
 async def owe_the_confirmation(
@@ -33,7 +45,22 @@ async def owe_the_confirmation(
     # The mail is owed by the write that minted the block, and stands or falls with it.
     session: AsyncClientSession,
 ) -> None:
-    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out."""
+    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out.
+
+    The mail names the club that entered the referee, read off the row here, so no write owing it can leave it out.
+    """
+
+    # The outbox's own database handle, as `record_act` reaches the log: every write owing this mail calls here.
+    database = outbox_collection.database
+    stored = await pull_one_from_db(
+        collection=database[Collection.SCHIEDSRICHTER],
+        db_filter={"_id": schiedsrichter_id},
+        projection={"entered_by_team_id": 1},
+        session=session,
+    )
+    team = await entering_club_name(
+        teams_collection=database[Collection.TEAMS], entered_by_team_id=stored.get("entered_by_team_id"), session=session
+    )
 
     await enqueue_mails(
         outbox_collection=outbox_collection,
@@ -42,7 +69,7 @@ async def owe_the_confirmation(
             OwedMail(
                 key=f"schiedsrichter/{schiedsrichter_id}/confirmation/{version}",
                 to=email,
-                data=FLSchiedsrichterConfirmationData(kind="schiedsrichter_confirmation", deadline=deadline),
+                data=FLSchiedsrichterConfirmationData(kind="schiedsrichter_confirmation", deadline=deadline, team=team),
                 reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_id, seat=None),
                 # Minted only while the record still holds this address, so a correction since stops the mail rather than
                 # sending a live link to the replaced mailbox.
