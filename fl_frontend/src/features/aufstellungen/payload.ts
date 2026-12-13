@@ -19,13 +19,12 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
   drafted: AufstellungValue;
   nameless: NamelessEntry[];
 } {
-  const taken = new Set(stored.spieler.flatMap(({ starts, slot }) => (starts && slot !== null ? [slot] : [])));
+  // A line-up's save stores a spot for every starter or for none, so one stored without takes the next from the first.
   let next = 0;
   const spotOf = (slot: number | null) => {
     if (slot !== null) return slot;
-    while (taken.has(next)) next += 1;
-    taken.add(next);
-    return next;
+    next += 1;
+    return next - 1;
   };
   const spots: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
   const bench: string[] = [];
