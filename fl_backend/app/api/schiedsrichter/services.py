@@ -24,7 +24,6 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
-from app.shared.mailbox import mailbox_pattern
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import FLConfirmationState
@@ -57,23 +56,6 @@ def find_held_address_refusal(*, held: bool, path: FieldPath) -> FieldFault | No
         return None
 
     return FieldFault(path=path, code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT)
-
-
-def takes_the_clubs_resend(held: Mapping[str, Any], *, team_id: Any) -> bool:
-    """Whether a club's entry of a held address sends that row's link again: the club's own referee, still unanswered."""
-
-    # Whoever entered the row: a referee the league tied to the club is the club's to remind as well.
-    return held["team_id"] == team_id and not is_confirmed(einwilligung=held.get(EINWILLIGUNG_FIELD))
-
-
-def build_open_link_filter(*, address: str, excluding_id: Any) -> Mapping[str, Any]:
-    """Every referee row holding an unanswered link at this address's mailbox, the plus-tagged forms among them, but the one named."""
-
-    return {
-        ADDRESS_PATH: {"$regex": mailbox_pattern(address)},
-        f"{EINWILLIGUNG_FIELD}.confirmed_at": None,
-        **({} if excluding_id is None else {"_id": {"$ne": excluding_id}}),
-    }
 
 
 def find_name_refusals(*, stored: Mapping[str, Any], first_name: str | None, last_name: str | None) -> tuple[FieldFault, ...]:
@@ -163,12 +145,6 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
     """The whole block, so every link the referee was sent before stops working at this write, and its deadline restarts."""
 
     return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
-
-
-def compose_resend_update(*, today: str) -> dict[str, Any]:
-    """A club's re-send: every earlier link stops working and the deadline stands, so no press keeps an unanswered address longer."""
-
-    return {TOKEN_HASHES_PATH: [], f"{CONFIRMATION_FIELD}.sent_at": today}
 
 
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
@@ -383,13 +359,6 @@ INVITE_FIELDS: Mapping[str, int] = {
     "inactive_since": 1,
     "kontakt.email": 1,
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
-}
-
-# What a club's entry judges a row holding its address on.
-HELD_ROW_FIELDS: Mapping[str, int] = {
-    "team_id": 1,
-    f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
-    f"{CONFIRMATION_FIELD}.sent_at": 1,
 }
 
 
