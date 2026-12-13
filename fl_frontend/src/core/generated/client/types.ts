@@ -1037,7 +1037,7 @@ export interface FLAufstellungLastEntry {
  */
 export interface FLAufstellungLast {
   /** @items.pattern ^[0-9a-fA-F]{24}$ */
-  bank: string[];
+  bench: string[];
   formation: FLAufstellungFormation;
   spieler: FLAufstellungLastEntry[];
 }

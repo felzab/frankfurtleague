@@ -57,8 +57,8 @@ const aufstellung = tv({
  */
 export type AufstellungValue = {
   formation: FLAufstellungFormation;
-  startelf: ReadonlyArray<string>;
-  bank: ReadonlyArray<string>;
+  spots: ReadonlyArray<string>;
+  bench: ReadonlyArray<string>;
 };
 
 /** One pupil of the squad, or one a stored line-up still names. */
@@ -120,21 +120,21 @@ export type FormationChoice = { id: FLAufstellungFormation; label: Copy; lines: 
 export type LastAufstellung = {
   formation: FLAufstellungFormation;
   spieler: ReadonlyArray<{ id: string; slot: number | null }>;
-  bank: ReadonlyArray<string>;
+  bench: ReadonlyArray<string>;
 };
 
 /** Where a pupil stands in a line-up: on a spot, on the bench, or in neither. */
-type Place = { in: "slot"; slot: number } | { in: "bank" } | { in: "rest" };
+type Place = { in: "slot"; slot: number } | { in: "bench" } | { in: "rest" };
 
 const placeOf = (value: AufstellungValue, id: string): Place => {
-  const slot = value.startelf.indexOf(id);
+  const slot = value.spots.indexOf(id);
   if (slot >= 0) return { in: "slot", slot };
-  return value.bank.includes(id) ? { in: "bank" } : { in: "rest" };
+  return value.bench.includes(id) ? { in: "bench" } : { in: "rest" };
 };
 
 const sameplace = (one: Place, other: Place) => one.in === other.in && (one.in !== "slot" || (other.in === "slot" && one.slot === other.slot));
 
-const named = (value: AufstellungValue) => [...value.startelf.filter((id) => id !== FREE), ...value.bank];
+const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
 /**
  * `pupil` to `to`, and whoever held `to` to where `pupil` stood: a pupil chosen for a held spot changes places with its
@@ -142,31 +142,31 @@ const named = (value: AufstellungValue) => [...value.startelf.filter((id) => id 
  */
 function moved(value: AufstellungValue, pupil: string, to: Place, holder: string | null): AufstellungValue {
   const from = placeOf(value, pupil);
-  const startelf = [...value.startelf];
-  const bank = value.bank.filter((id) => id !== pupil && id !== holder);
-  if (from.in === "slot") startelf[from.slot] = holder !== null && to.in !== "slot" ? holder : FREE;
+  const spots = [...value.spots];
+  const bench = value.bench.filter((id) => id !== pupil && id !== holder);
+  if (from.in === "slot") spots[from.slot] = holder !== null && to.in !== "slot" ? holder : FREE;
   if (to.in === "slot") {
-    if (holder !== null && from.in === "bank") bank.push(holder);
-    if (holder !== null && from.in === "slot") startelf[from.slot] = holder;
-    startelf[to.slot] = pupil;
+    if (holder !== null && from.in === "bench") bench.push(holder);
+    if (holder !== null && from.in === "slot") spots[from.slot] = holder;
+    spots[to.slot] = pupil;
   }
-  if (to.in === "bank") {
-    if (holder !== null && from.in === "bank") bank.push(holder);
-    bank.push(pupil);
+  if (to.in === "bench") {
+    if (holder !== null && from.in === "bench") bench.push(holder);
+    bench.push(pupil);
   }
-  return { ...value, startelf, bank: bank.sort() };
+  return { ...value, spots, bench: bench.sort() };
 }
 
 /** `holder` out of the line-up, into „Nicht aufgestellt“. */
 const removed = (value: AufstellungValue, holder: string): AufstellungValue => ({
   ...value,
-  startelf: value.startelf.map((id) => (id === holder ? FREE : id)),
-  bank: value.bank.filter((id) => id !== holder),
+  spots: value.spots.map((id) => (id === holder ? FREE : id)),
+  bench: value.bench.filter((id) => id !== holder),
 });
 
 /** How many start: the spots `value` fills and the nameless entries that started, as the write counts them. */
 export const aufstellungStarters = (value: AufstellungValue, nameless: ReadonlyArray<NamelessEntry>) =>
-  value.startelf.filter((id) => id !== FREE).length + nameless.filter((entry) => entry.starts).length;
+  value.spots.filter((id) => id !== FREE).length + nameless.filter((entry) => entry.starts).length;
 
 /**
  * How many pupils stand elsewhere in the draft than in the stored line-up, and the formation where it changed: the
@@ -277,7 +277,7 @@ export function Aufstellung({
   const isDesktop = useDesktop();
   const isOpen = !readOnly;
   // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
-  const [kept, setKept] = useState<{ formation: FLAufstellungFormation; startelf: ReadonlyArray<string> } | null>(null);
+  const [kept, setKept] = useState<{ formation: FLAufstellungFormation; spots: ReadonlyArray<string> } | null>(null);
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = formations.find((choice) => choice.id === value.formation)?.lines ?? null;
@@ -286,9 +286,9 @@ export function Aufstellung({
   const rest = spieler.filter((pupil) => pupil.gone === undefined && !inLineUp.has(pupil.id)).sort(byNummer);
   const hasKader = spieler.some((pupil) => pupil.gone === undefined);
   const namelessAt = new Map(nameless.flatMap((entry) => (entry.starts && entry.slot !== null ? [[entry.slot, entry] as const] : [])));
-  const namelessOnBank = nameless.filter((entry) => !entry.starts);
+  const namelessOnBench = nameless.filter((entry) => !entry.starts);
   const startCount = aufstellungStarters(value, nameless);
-  const benchIds = value.bank;
+  const benchIds = value.bench;
 
   // The nominees' gap: an entry naming nobody holds no squad row, so nothing says it was nominated late, and the write
   // counts it regular.
@@ -318,12 +318,12 @@ export function Aufstellung({
    * those left take the spots left in order. A nameless starter keeps his spot.
    */
   const seated = (formation: FLAufstellungFormation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue => {
-    const left = pupilsOf(value.startelf.filter((one) => one !== FREE && !keep.has(one)));
-    const startelf = value.startelf.map((one) => (keep.has(one) ? one : FREE));
-    const free = startelf.flatMap((one, slot) => (one !== FREE || namelessAt.has(slot) ? [] : [slot]));
+    const left = pupilsOf(value.spots.filter((one) => one !== FREE && !keep.has(one)));
+    const spots = value.spots.map((one) => (keep.has(one) ? one : FREE));
+    const free = spots.flatMap((one, slot) => (one !== FREE || namelessAt.has(slot) ? [] : [slot]));
     const take = (slot: number, pupil: AufstellungSpieler | undefined) => {
       if (pupil === undefined) return;
-      startelf[slot] = pupil.id;
+      spots[slot] = pupil.id;
       left.splice(left.indexOf(pupil), 1);
     };
     for (const slot of free)
@@ -331,8 +331,8 @@ export function Aufstellung({
         slot,
         left.find((pupil) => playsOn(pupil, lineOf(slot, drawn))),
       );
-    for (const slot of free) if (startelf[slot] === FREE) take(slot, left[0]);
-    return { ...value, formation, startelf };
+    for (const slot of free) if (spots[slot] === FREE) take(slot, left[0]);
+    return { ...value, formation, spots };
   };
   /**
    * The select's choice: from a formation drawing lines to none its spots are kept, and back to that same formation each
@@ -341,13 +341,13 @@ export function Aufstellung({
   const chooseFormation = (chosen: string | null) => {
     const choice = formations.find((one) => one.id === chosen);
     if (choice === undefined) return;
-    if (lines !== null && choice.lines === null) setKept({ formation: value.formation, startelf: value.startelf });
+    if (lines !== null && choice.lines === null) setKept({ formation: value.formation, spots: value.spots });
     if (lines !== null || choice.lines === null) {
       onChange({ ...value, formation: choice.id });
       return;
     }
-    const back = kept?.formation === choice.id ? kept.startelf : [];
-    onChange(seated(choice.id, choice.lines, new Set(value.startelf.filter((one, slot) => one !== FREE && back[slot] === one))));
+    const back = kept?.formation === choice.id ? kept.spots : [];
+    onChange(seated(choice.id, choice.lines, new Set(value.spots.filter((one, slot) => one !== FREE && back[slot] === one))));
   };
 
   /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
@@ -373,10 +373,10 @@ export function Aufstellung({
    */
   const groupsFor = (to: Place, holder: string | null): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
     const slot = to.in === "slot" && lines !== null ? to.slot : null;
-    const starters = { head: words.startelf, pupils: pupilsOf(value.startelf.filter((one) => one !== FREE && one !== holder)) };
+    const starters = { head: words.startelf, pupils: pupilsOf(value.spots.filter((one) => one !== FREE && one !== holder)) };
     const parts = [
       { head: words.rest, pupils: rest },
-      to.in === "bank" ? starters : { head: words.bank, pupils: pupilsOf(benchIds.filter((one) => one !== holder)) },
+      to.in === "bench" ? starters : { head: words.bank, pupils: pupilsOf(benchIds.filter((one) => one !== holder)) },
       ...(slot === null ? [] : [starters]),
     ];
     const remove: MenuEntry = { kind: "action", label: words.remove, onAction: () => holder !== null && onChange(removed(value, holder)) };
@@ -435,7 +435,7 @@ export function Aufstellung({
     const groups = groupsFor(to, pupil?.id ?? null);
     // Read-only, or a „+“ with nobody left to name: the mark alone, a free one an empty circle the bench leaves out.
     if (!isOpen || groups.length === 0) {
-      if (pupil === undefined && to.in === "bank") return null;
+      if (pupil === undefined && to.in === "bench") return null;
       return (
         <span
           aria-hidden={pupil === undefined}
@@ -481,14 +481,14 @@ export function Aufstellung({
 
   /** What stands on a spot: its pupil, an entry naming nobody, or nobody. */
   const spotOf = (slot: number, ground: "pitch" | "card") => {
-    const holder = value.startelf[slot] ?? FREE;
+    const holder = value.spots[slot] ?? FREE;
     const pupil = byId.get(holder);
     if (pupil !== undefined) return controlOf({ in: "slot", slot }, ground, pupil);
     return namelessAt.has(slot) ? namelessMark(ground) : controlOf({ in: "slot", slot }, ground);
   };
 
   /** The first spot neither a pupil nor an entry naming nobody holds. */
-  const firstFree = value.startelf.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
+  const firstFree = value.spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
   // The last line-up's starters on their spots, in its formation, and its bench in place of the bench as it stands: a
   // pupil the squad no longer holds is left out, and so is a nominee the gap has no room for, judged as a spot's list
@@ -511,20 +511,20 @@ export function Aufstellung({
       spots.push({ id: entry.id, slot });
     }
     const onPitch = new Set(spots.map((spot) => spot.id));
-    const bench = taken.bank.filter((pupil) => inKader(pupil) && !onPitch.has(pupil)).map((pupil) => ({ id: pupil, slot: null }));
+    const bench = taken.bench.filter((pupil) => inKader(pupil) && !onPitch.has(pupil)).map((pupil) => ({ id: pupil, slot: null }));
     const regularFirst = [...spots, ...bench].sort(
       (one, other) => Number(byId.get(one.id)?.nominee === true) - Number(byId.get(other.id)?.nominee === true),
     );
     let next: AufstellungValue = {
       formation: taken.formation,
-      startelf: Array.from({ length: startersMax }, () => FREE),
-      bank: [],
+      spots: Array.from({ length: startersMax }, () => FREE),
+      bench: [],
     };
     for (const { id: pupil, slot } of regularFirst) {
       const tried =
         slot === null
-          ? { ...next, bank: [...next.bank, pupil].sort() }
-          : { ...next, startelf: next.startelf.map((one, index) => (index === slot ? pupil : one)) };
+          ? { ...next, bench: [...next.bench, pupil].sort() }
+          : { ...next, spots: next.spots.map((one, index) => (index === slot ? pupil : one)) };
       if (byId.get(pupil)?.nominee !== true || fits(tried)) next = tried;
     }
     setKept(null);
@@ -532,10 +532,10 @@ export function Aufstellung({
   };
 
   const s = aufstellung();
-  const startelfRow = markRow();
+  const spotsRow = markRow();
   const benchRow = markRow({ beside: true });
   const namedCount = named(value).length + nameless.length;
-  const benchPlus = controlOf({ in: "bank" }, "card");
+  const benchPlus = controlOf({ in: "bench" }, "card");
 
   const pitchOrRow =
     lines === null ? (
@@ -544,26 +544,26 @@ export function Aufstellung({
           <span>{words.startelf}</span>
           <span className="font-numeric">{startCount}</span>
         </h3>
-        <div className={startelfRow.root()}>
-          {value.startelf.flatMap((holder, slot) =>
+        <div className={spotsRow.root()}>
+          {value.spots.flatMap((holder, slot) =>
             holder === FREE && !namelessAt.has(slot)
               ? []
               : [
                   <div
                     key={slot}
-                    className={startelfRow.cell()}>
+                    className={spotsRow.cell()}>
                     {spotOf(slot, "card")}
                   </div>,
                 ],
           )}
-          {isOpen && firstFree >= 0 && <div className={startelfRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
+          {isOpen && firstFree >= 0 && <div className={spotsRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
         </div>
       </>
     ) : (
       <Pitch
         lines={lines}
         lineNames={lineNames}
-        spots={value.startelf.map((_, slot) => spotOf(slot, "pitch"))}
+        spots={value.spots.map((_, slot) => spotOf(slot, "pitch"))}
       />
     );
 
@@ -594,17 +594,17 @@ export function Aufstellung({
                 <div className={s.side()}>
                   <h3 className={aufstellung({ parted: lines === null }).subhead()}>
                     <span>{words.bank}</span>
-                    <span className="font-numeric">{benchIds.length + namelessOnBank.length}</span>
+                    <span className="font-numeric">{benchIds.length + namelessOnBench.length}</span>
                   </h3>
                   <div className={benchRow.root()}>
                     {pupilsOf(benchIds).map((pupil) => (
                       <div
                         key={pupil.id}
                         className={benchRow.cell()}>
-                        {controlOf({ in: "bank" }, "card", pupil)}
+                        {controlOf({ in: "bench" }, "card", pupil)}
                       </div>
                     ))}
-                    {namelessOnBank.map((_, place) => (
+                    {namelessOnBench.map((_, place) => (
                       <div
                         key={`nameless-${String(place)}`}
                         className={benchRow.cell()}>

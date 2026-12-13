@@ -569,6 +569,6 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
     assert home.last == FLAufstellungLast(
         formation="4-3-3",
         spieler=[FLAufstellungLastEntry(spieler_id=OLE, slot=0), FLAufstellungLastEntry(spieler_id=MIA, slot=9)],
-        bank=[LINA],
+        bench=[LINA],
     )
     assert away.last is None

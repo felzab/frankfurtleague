@@ -2317,12 +2317,12 @@
       "FLAufstellungLast": {
         "description": "The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench.",
         "properties": {
-          "bank": {
+          "bench": {
             "items": {
               "pattern": "^[0-9a-fA-F]{24}$",
               "type": "string"
             },
-            "title": "Bank",
+            "title": "Bench",
             "type": "array"
           },
           "formation": {
@@ -2339,7 +2339,7 @@
         "required": [
           "formation",
           "spieler",
-          "bank"
+          "bench"
         ],
         "title": "FLAufstellungLast",
         "type": "object"

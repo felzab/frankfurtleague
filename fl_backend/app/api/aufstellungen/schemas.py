@@ -136,7 +136,7 @@ class FLAufstellungLast(BaseModel):
     formation: FLAufstellungFormation
     spieler: list[FLAufstellungLastEntry]
     # The pupils it named on the bench, the nameless ones left out.
-    bank: list[CustomObjectId]
+    bench: list[CustomObjectId]
 
 
 class FLAufstellungResponse(BaseReadModel):

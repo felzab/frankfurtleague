@@ -62,15 +62,15 @@ export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, sa
         nameless={nameless}
         onChange={(next) => {
           set("formation", next.formation);
-          set("startelf", next.startelf);
-          set("bank", next.bank);
+          set("spots", next.spots);
+          set("bench", next.bench);
         }}
         formations={FORMATIONS}
         lineNames={LINE_NAMES}
         last={
           last === null
             ? null
-            : { formation: last.formation, spieler: last.spieler.map(({ spieler_id, slot }) => ({ id: spieler_id, slot })), bank: last.bank }
+            : { formation: last.formation, spieler: last.spieler.map(({ spieler_id, slot }) => ({ id: spieler_id, slot })), bench: last.bench }
         }
         startersMax={STARTERS_MAX}
         words={words}

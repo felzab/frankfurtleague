@@ -27,16 +27,16 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
     taken.add(next);
     return next;
   };
-  const startelf: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
-  const bank: string[] = [];
+  const spots: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
+  const bench: string[] = [];
   const nameless: NamelessEntry[] = [];
   for (const { spieler_id, starts, slot } of stored.spieler) {
     const spot = starts ? spotOf(slot) : null;
     if (spieler_id === null) nameless.push({ starts, slot: spot });
-    else if (spot === null) bank.push(spieler_id);
-    else startelf[spot] = spieler_id;
+    else if (spot === null) bench.push(spieler_id);
+    else spots[spot] = spieler_id;
   }
-  return { drafted: { formation: stored.formation ?? FIRST_FORMATION, startelf, bank: bank.sort() }, nameless };
+  return { drafted: { formation: stored.formation ?? FIRST_FORMATION, spots, bench: bench.sort() }, nameless };
 }
 
 /**
@@ -49,12 +49,12 @@ export function payloadOf(
   version: number | null,
 ): FLAufstellungPayload {
   const { drafted, nameless } = draftOf(stored);
-  const { formation, startelf, bank } = { ...drafted, ...changes };
+  const { formation, spots, bench } = { ...drafted, ...changes };
   const drawn = formation !== FLAufstellungFormation.ohne;
   const nummer = new Map([...stored.kader, ...stored.named].map((spieler) => [spieler.spieler_id, spieler.nummer]));
   const named = [
-    ...startelf.flatMap((spieler_id, slot) => (spieler_id === FREE ? [] : [{ spieler_id, starts: true, slot: drawn ? slot : null }])),
-    ...bank.map((spieler_id) => ({ spieler_id, starts: false, slot: null })),
+    ...spots.flatMap((spieler_id, slot) => (spieler_id === FREE ? [] : [{ spieler_id, starts: true, slot: drawn ? slot : null }])),
+    ...bench.map((spieler_id) => ({ spieler_id, starts: false, slot: null })),
   ];
   const spieler = [
     ...named

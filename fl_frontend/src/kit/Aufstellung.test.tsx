@@ -61,10 +61,10 @@ const nominee = (nummer: number): AufstellungSpieler => ({
 });
 
 /** A line-up of `formation`: each pupil by number on the spot given, the rest free, and the bench. */
-const lineUp = (spots: Record<number, number>, bank: number[] = [], formation: FLAufstellungFormation = "4-4-2"): AufstellungValue => ({
+const lineUp = (spots: Record<number, number>, bench: number[] = [], formation: FLAufstellungFormation = "4-4-2"): AufstellungValue => ({
   formation,
-  startelf: Array.from({ length: MAX }, (_, slot) => (spots[slot] === undefined ? "" : idOf(spots[slot]))),
-  bank: bank.map(idOf).sort(),
+  spots: Array.from({ length: MAX }, (_, slot) => (spots[slot] === undefined ? "" : idOf(spots[slot]))),
+  bench: bench.map(idOf).sort(),
 });
 
 /** The block over a value held as its page's editor holds it, `seen` taking each value it raises. */
@@ -317,7 +317,7 @@ describe("a line-up's spots", () => {
             { id: idOf(2), slot: 4 },
             { id: idOf(3), slot: 5 },
           ],
-          bank: [idOf(4), idOf(5), idOf(6)],
+          bench: [idOf(4), idOf(5), idOf(6)],
         }}
       />,
       AT_ADDRESS,
@@ -347,7 +347,7 @@ describe("a line-up's spots", () => {
         last={{
           formation: "ohne",
           spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })),
-          bank: [],
+          bench: [],
         }}
       />,
       AT_ADDRESS,

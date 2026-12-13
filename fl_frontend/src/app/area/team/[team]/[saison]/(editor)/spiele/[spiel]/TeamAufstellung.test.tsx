@@ -98,7 +98,7 @@ describe("the line-up's editor at the team's address", () => {
       team_id: TEAM,
       id: SPIEL,
       version: 3,
-      changes: { startelf: ["p1", "p2", "", "p3", "", "", "", "", "", "", ""], bank: [] },
+      changes: { spots: ["p1", "p2", "", "p3", "", "", "", "", "", "", ""], bench: [] },
     });
   });
 });

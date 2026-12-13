@@ -84,7 +84,7 @@ describe("the league's save of a line-up", () => {
       team_id: TEAM,
       id: SPIEL,
       version: 3,
-      changes: { formation: "4-4-2", startelf: spots({ 0: ONE }), bank: [TWO] },
+      changes: { formation: "4-4-2", spots: spots({ 0: ONE }), bench: [TWO] },
     });
 
     expect(calls.map(({ path, method, body }) => ({ endpoint: path, method, body: body ?? null }))).toStrictEqual([
@@ -114,7 +114,7 @@ describe("the league's save of a line-up", () => {
     reading.stored = { ...STORED, spieler: [{ spieler_id: null, starts: true, slot: null }, ...STORED.spieler] };
 
     await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-4-2" } });
-    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
+    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
 
     const [, drawn, , none] = calls;
     expect(drawn?.body).toStrictEqual({
@@ -146,7 +146,7 @@ describe("the league's save of a line-up", () => {
       refusal("spieler_not_in_kader", {
         fields: [{ kind: "spieler_not_in_kader", path: ["spieler", 0, "spieler_id"], ctx: {}, in: "body" }],
       });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
 
     expect(answer).toStrictEqual({
       ok: false,
@@ -162,7 +162,7 @@ describe("the league's save of a line-up", () => {
       refusal("aufstellung_nominee_without_shortage", {
         fields: [{ kind: "aufstellung_nominee_without_shortage", path: ["spieler"], ctx: { max: 9 }, in: "body" }],
       });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
 
     expect(answer).toStrictEqual({
       ok: false,

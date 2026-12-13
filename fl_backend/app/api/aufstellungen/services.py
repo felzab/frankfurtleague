@@ -266,7 +266,7 @@ def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLas
     return FLAufstellungLast(
         formation=last["formation"],
         spieler=[FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"]) for entry in named if entry["starts"]],
-        bank=[entry["spieler_id"] for entry in named if not entry["starts"]],
+        bench=[entry["spieler_id"] for entry in named if not entry["starts"]],
     )
 
 

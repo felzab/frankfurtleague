@@ -27,11 +27,11 @@ const SaveAufstellung = z.object({
   changes: z
     .object({
       formation: AufstellungenPutAufstellungSelfBody.shape.formation,
-      startelf: z
+      spots: z
         .array(ids.or(z.literal(FREE)))
         .length(STARTERS_MAX)
         .readonly(),
-      bank: z.array(ids).readonly(),
+      bench: z.array(ids).readonly(),
     })
     .partial(),
 });
