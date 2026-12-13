@@ -1936,7 +1936,7 @@ export const SchiedsrichterPatchSchiedsrichterParams = zod.object({
   schiedsrichter_id: zod.string().regex(schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp),
 });
 
-export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin = 0;
+export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentOneMin = 0;
 
 export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax = 80;
@@ -1957,7 +1957,7 @@ export const schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp = new RegExp("
 export const schiedsrichterPatchSchiedsrichterBodyVersionMin = 0;
 
 export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
-  default_payment: zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin),
+  default_payment: zod.union([zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentOneMin), zod.null()]),
   first_name: zod.union([
     zod
       .string()

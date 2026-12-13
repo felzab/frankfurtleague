@@ -95,7 +95,7 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # The address where the entry holds no name yet, as the administration's list names it.
     name: CustomNonEmptyString
-    # Null for a club's entry no administrator has saved yet, which holds no licence the league saw and so a `refusal`.
+    # Null while the league has set no fee, which leaves the editor's fee box for the booking's own payment.
     default_payment: Annotated[int, Field(ge=0)] | None
     # Why the save would refuse to book them on the fixture as it stands, null where it books them.
     refusal: Annotated[FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires, Field(discriminator="reason")] | None

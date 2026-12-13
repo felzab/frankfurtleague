@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { action, blankIsNull, fault, numberBox, PAGE_HOLDER } from "@/core/action";
+import { action, blankIsNull, numberBox, PAGE_HOLDER } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPatchSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPatchSchiedsrichterBody, SchiedsrichterPatchSchiedsrichterParams } from "@/core/generated/zod/inputs";
@@ -63,10 +63,6 @@ export const saveSchiedsrichter = action({
       default_payment: typed,
       schein_expires_on: scheinExpiresOn,
     } = changes;
-    // The stored figure where the fee was left alone, never the text the editor shows it as; a club's entry holds none
-    // until this save sets it.
-    const payment = typed ?? stored.default_payment;
-    if (payment === null) return { ok: false, faults: [fault("changes.default_payment", "required")] };
     const written = await schiedsrichterPatchSchiedsrichter(
       id,
       {
@@ -75,7 +71,8 @@ export const saveSchiedsrichter = action({
         team_id: teamId === undefined ? stored.team_id : teamId,
         schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
         kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
-        default_payment: payment,
+        // The stored figure where the box is blank, never the text the editor shows it as.
+        default_payment: typed ?? stored.default_payment,
         version,
       },
       { dry_run: dryRun },

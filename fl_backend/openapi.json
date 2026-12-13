@@ -7507,9 +7507,16 @@
         "additionalProperties": false,
         "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "first_name": {
             "anyOf": [

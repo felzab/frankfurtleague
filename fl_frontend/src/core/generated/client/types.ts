@@ -3653,8 +3653,7 @@ export interface FLPatchSaisonPayload {
 }
 
 export interface FLPatchSchiedsrichterPayload {
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
   first_name: string | null;
   kontakt: FLKontaktPayload;
   last_name: string | null;

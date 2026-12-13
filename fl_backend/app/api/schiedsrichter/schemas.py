@@ -54,9 +54,8 @@ class FLPatchSchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
     last_name: CustomKontaktName | None
     # Tightened here for the same reason.
     kontakt: FLKontaktPayload
-    # Never null on the save: the licence is looked at on this save alone, and a referee booked takes a looked-at licence,
-    # so every referee a booking can name has a fee.
-    default_payment: int = Field(ge=0)
+    # Null while the league has set no fee: each booking stores and requires its own payment, which this only prefills.
+    default_payment: Annotated[int, Field(ge=0)] | None
     # The `version` the editor was served, required: a save checked against nothing overwrites a rival's unseen.
     version: CustomVersion
 
@@ -71,7 +70,7 @@ class FLSchiedsrichterMint(BaseModel):
 
 class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    # Null only for a club's entry before an administrator's first save, which the save requires.
+    # Null while the league has set no fee, as a club's entry holds none.
     default_payment: Annotated[int, Field(ge=0)] | None
     # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and the referees' pass
     # clears who looked once that day has passed.
