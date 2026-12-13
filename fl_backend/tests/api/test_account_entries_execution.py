@@ -173,7 +173,7 @@ async def _seed(database: AsyncDatabase) -> None:
             _schiedsrichter(SCHIEDSRICHTER_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
             _schiedsrichter(SCHIEDSRICHTER_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
             _schiedsrichter(SCHIEDSRICHTER_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
-            _schiedsrichter(SCHIEDSRICHTER_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
+            _schiedsrichter(SCHIEDSRICHTER_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller", team_id=TEAMS[3]),
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_many(
@@ -276,3 +276,16 @@ async def test_the_account_page_serves_a_registrierung_as_its_pupil_stored_it(se
     }
     assert set(entry["evidence_state"]) == {"scope", "media"}
     assert all(isinstance(value, str) for value in entry["evidence_state"].values())
+
+
+@pytest.mark.db
+async def test_the_account_page_names_a_referees_club_by_its_name_today(seeded_league: str):
+    """A referee's box names their club as it is called today, and a referee tied to no club reads none."""
+
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+        tied = await http.get(ACCOUNT_PATH, headers=_person(KAETHE))
+        untied = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
+
+    assert tied.status_code == untied.status_code == 200, (tied.text, untied.text)
+    assert [entry["team_name"] for entry in tied.json()["schiedsrichter"]] == ["Schule3"]
+    assert {entry["team_name"] for entry in untied.json()["schiedsrichter"]} == {None}

@@ -46,7 +46,7 @@ describe("a referee's save", () => {
     const answer = await saveSchiedsrichter({
       id: SCHIEDSRICHTER_ID,
       version: EDITOR_VERSION,
-      changes: { last_name: "Neu" },
+      changes: { last_name: "Neu", schein_expires_on: "2027-06-30" },
       holder: ADMIN_EMAIL,
     });
 
@@ -59,7 +59,7 @@ describe("a referee's save", () => {
           first_name: "Erika",
           last_name: "Neu",
           team_id: "64b000000000000000000031",
-          schein_expires_on: "2027-03-31",
+          schein_expires_on: "2027-06-30",
           kontakt: { email: "erika@example.net", phone: "069 90009123" },
           default_payment: 25,
           version: EDITOR_VERSION,

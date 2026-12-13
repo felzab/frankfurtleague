@@ -38,6 +38,8 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
 
     # Null for a club's entry no administrator has saved yet.
     default_payment: int | None
+    # The club's own name, today; null where `team_id` is, or where the club's document is gone.
+    team_name: str | None
     einwilligung: FLAccountEinwilligung
     evidence_state: FLEinwilligungState
     # Whether the record admits a grant.

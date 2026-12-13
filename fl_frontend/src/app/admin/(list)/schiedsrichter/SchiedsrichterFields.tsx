@@ -1,15 +1,15 @@
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { FieldGroup } from "@/kit/FieldGroup";
 import { TextField } from "@/kit/TextField";
 
-/**
- * The fields stand in the order of the editor's boxes, as a new venue's follow its editor's. No name or telephone
- * number: the referee gives both on their confirmation.
- */
+/** The address first, as the one thing the referee confirms at: they give their name and telephone number there. */
 export function SchiedsrichterFields() {
   return (
     <>
+      <TextField
+        label={COPY.shared.emailAddress}
+        name="email"
+        kind="email"
+      />
       <TextField
         label={COPY.shared.payment}
         name="default_payment"
@@ -17,13 +17,6 @@ export function SchiedsrichterFields() {
         kind="digits"
         unit={COPY.shared.unit.euro}
       />
-      <FieldGroup name={ADMIN_COPY.schiedsrichter.kontaktData}>
-        <TextField
-          label={COPY.shared.emailAddress}
-          name="email"
-          kind="email"
-        />
-      </FieldGroup>
     </>
   );
 }

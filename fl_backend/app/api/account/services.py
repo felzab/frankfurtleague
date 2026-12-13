@@ -543,7 +543,7 @@ async def _record(withdrawal: _Withdrawal, *, collection: AsyncCollection, teams
 
 
 def context_teams_lookup(local_field: str) -> Mapping[str, Any]:
-    """The clubs a record's `local_field` names, read today as `teams`: the name a registration's entry shows."""
+    """The clubs a record's `local_field` names, read today as `teams`: the name a registration's or a referee's entry shows."""
 
     return {
         "$lookup": {
@@ -630,6 +630,7 @@ def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
             }
         },
         {"$sort": SELF_SCHIEDSRICHTER_ORDER},
+        context_teams_lookup("team_id"),
     ]
 
 
@@ -639,6 +640,7 @@ def compose_schiedsrichter_account(row: Mapping[str, Any], *, givable: bool) -> 
     return {
         **_compose_schiedsrichter_person(row),
         "default_payment": row["default_payment"],
+        "team_name": next((team["name"] for team in row["teams"]), None),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
         "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
         "givable": givable,

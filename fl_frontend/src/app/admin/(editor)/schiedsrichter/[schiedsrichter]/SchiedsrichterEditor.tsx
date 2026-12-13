@@ -3,6 +3,7 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { CardActRow } from "@/kit/Card";
+import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
@@ -36,7 +37,7 @@ const OBJECT = COPY.shared.schiedsrichter;
  */
 type Address = "fixed" | "asks";
 
-/** The person, their fee and how to reach them save together from the editor's bar, behind the passkey touch. */
+/** The person, their fee, their licence and how to reach them save together from the editor's bar, behind the passkey touch. */
 export function SchiedsrichterEditor({
   title,
   chip,
@@ -44,6 +45,7 @@ export function SchiedsrichterEditor({
   record,
   rules,
   address,
+  seen,
   confirmation,
   asking,
   bookings,
@@ -57,6 +59,8 @@ export function SchiedsrichterEditor({
   record: EditorRecord<SchiedsrichterValues>;
   rules: BoxRules;
   address: Address;
+  /** Who saw the licence and when, after a look; empty before one. */
+  seen: readonly Fact[];
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
@@ -153,6 +157,22 @@ export function SchiedsrichterEditor({
                 value={draft.default_payment}
                 onChange={(default_payment) => set("default_payment", default_payment)}
               />
+            </>
+          ),
+        },
+        {
+          id: "schein",
+          title: WORDS.schein,
+          fields: (
+            <>
+              <DateField
+                label={WORDS.scheinValidUntil}
+                name="schein_expires_on"
+                description={WORDS.scheinSeenLive}
+                value={draft.schein_expires_on}
+                onChange={(day) => set("schein_expires_on", day)}
+              />
+              {seen.length > 0 && <Facts facts={seen} />}
             </>
           ),
         },
