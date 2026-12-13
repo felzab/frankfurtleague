@@ -57,11 +57,10 @@ async def get_confirmation_view(
     teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterConfirmationViewResponse:
-    """What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
+    """What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.
 
-    A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
-    link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
-    entry, so its link opens nothing.
+    A confirmed or an expired link is served in that state rather than refused, and the club is null for the league's
+    entry; an objection erased the entry, so its link opens nothing.
     """
 
     # A POST that reads, so the token travels in a body and never in a URL.

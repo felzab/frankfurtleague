@@ -31,11 +31,10 @@ async def sweep_schiedsrichter(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> FLSchiedsrichterSweepResponse:
-    """Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.
+    """Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.
 
     Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
-    `failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever
-    looked at a licence goes once that licence's last day has passed, the day of the look staying.
+    `failed` and stays due for the next pass, as do those the call's deadline leaves.
     """
 
     async def forget_the_lookers(session: AsyncClientSession) -> None:

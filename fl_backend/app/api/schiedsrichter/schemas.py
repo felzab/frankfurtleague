@@ -73,8 +73,8 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Null only for a club's entry before an administrator's first save, which the save requires.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and nulls both with it.
-    # Who is the administrator's address, as the log's `by` holds it, until the next look or an erasure of that address.
+    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and the referees' pass
+    # clears who looked once that day has passed.
     schein_seen_by: str | None
     schein_seen_at: datetime | None
     # On no payload: the club whose seat typed the address, null for the league's entry and once an administrator moves it.
