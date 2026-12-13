@@ -21,10 +21,9 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   of, so one dying partway is repaired by running it again. Each is proven on a throwaway database
   of production's version and shape. The runbook's read-back after the files judges them by its exit
   code, so a change hands its writing files alone, save one case. A file that computes a new value
-  from stored ones comes with a read-only file counting each stored value it would stop on, which
-  the owner runs at a sitting before the outage, and the throwaway database holds a document of each
-  kind that count counts. No snapshot is restored for it, since the owner's database plan has no
-  cluster to restore one onto.
+  from stored ones comes with a read-only file counting each stored value it would stop on, whose
+  report lists each case by its `_id`, never by a person, and the throwaway database holds a
+  document of each kind that count counts.
 - Rename a stored name by a file that counts the documents still holding the old name, renames, and
   counts again, each update filtered on the old name's `$exists`, so a moved document is skipped
   when the file runs again. `$rename` is atomic per document but refuses a whole document where a
