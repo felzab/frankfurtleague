@@ -53,7 +53,7 @@ export const answerSchiedsrichter = action({
   name: "answerSchiedsrichter",
   input: Answer,
   exempt: "mailedLink",
-  // The write judges the age on its own day, which may no longer be the day the page was drawn.
+  // Each is judged again by the write, the names and number by their patterns and the age on the write's own day.
   boxes: ["first_name", "last_name", "phone", "birth_date"],
   run: async (answer): Promise<{ ok: true; value: EndState }> => {
     let end: DoneEnd = answer.act === "secondary" ? "objected" : "confirmed";

@@ -52,8 +52,8 @@ export type StatusCardProps = {
   tone: StatusTone;
   title: Copy;
   /**
-   * One line under the title, only where the end leaves standing what the person may believe changed: a confirmation
-   * pressed again, whose earlier choices stand.
+   * One line under the title, only where the end leaves the person a step the title does not name: a confirmation
+   * pressed again, whose earlier choices stand, or a dead link a newer mail replaced.
    */
   sentence?: Copy;
   next: WayOn | Retry;

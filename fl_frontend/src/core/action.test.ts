@@ -730,6 +730,27 @@ describe("a malformed value the browser's check let through", () => {
   });
 });
 
+// A set narrower than the backend's judges a bound on text the backend stores shorter, and a wider one changes text
+// the backend keeps, and nothing shows either.
+describe("a posted text's ends", () => {
+  const save = action({
+    lane: "admin",
+    name: "saveName",
+    input: z.object({ name: z.string() }),
+    run: async (input) => {
+      ran.push(input.name);
+      return { ok: true, value: undefined };
+    },
+  });
+
+  it("strips the backend's set from both ends, U+001C to U+001F included, and keeps what lies between and U+FEFF", async () => {
+    await save({ name: "\x1c\x1d\u00a0 Nord\u3000 Süd\t\u2028\x1e\x1f" });
+    await save({ name: "\uFEFFNord\u200B" });
+
+    expect(ran).toStrictEqual(["Nord\u3000 Süd", "\uFEFFNord\u200B"]);
+  });
+});
+
 // An empty box read as 0 would store a fee or a price nobody typed, which a page that only reads it back shows as a
 // plausible figure.
 describe("a box's reading", () => {

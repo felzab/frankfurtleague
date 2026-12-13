@@ -112,7 +112,7 @@ describe("the share once the fee is settled", () => {
     const block = mail.block;
 
     expect(mail.subjectLine).toBe(WORDS.kostenbeitragSubject(dayOf(ansetzung.date)));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.paymentSettled(paarung(ansetzung))]]);
+    expect(mail.paragraphs).toStrictEqual([[WORDS.shareSettled(paarung(ansetzung))]]);
     expect(block !== undefined && "facts" in block ? block.facts.slice(-3) : []).toStrictEqual([
       { label: WORDS.kostenbeitrag.mietpreis, value: "42,50\u00A0€" },
       { label: WORDS.kostenbeitrag.payment, value: "10,00\u00A0€" },

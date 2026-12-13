@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { action, blankIsNull, numberBox, PAGE_HOLDER } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPostSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostSchiedsrichterBody } from "@/core/generated/zod/inputs";
 
@@ -34,6 +34,6 @@ export const createSchiedsrichter = action({
     // A passing dry run answers 204, which the client reads as no body: nothing was created to name.
     if (!created) return { ok: true, value: undefined };
     // The mailbox as the backend stores and mails it, so the note spells it as the editor later shows it.
-    return { ok: true, value: undefined, note: ADMIN_COPY.sentTo(created.confirmation.email) };
+    return { ok: true, value: undefined, note: COPY.shared.toast.sentTo(created.confirmation.email) };
   },
 });

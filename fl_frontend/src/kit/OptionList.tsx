@@ -50,7 +50,8 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
               id={option.id}
               textValue={textOf(option.label)}
               isDisabled={option.isDisabled}
-              className={`${menuItem()} ${entryMark({ mark: "chosen" })}`}>
+              // An entry with a note keeps the room a one-line entry's height leaves, so the note sits nearer its own name.
+              className={`${menuItem({ class: option.note === undefined ? undefined : "py-1.5 pointer-coarse:py-2" })} ${entryMark({ mark: "chosen" })}`}>
               {({ isSelected }) => (
                 <>
                   <span className="flex min-w-0 items-center gap-2">
