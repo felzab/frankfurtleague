@@ -12,6 +12,7 @@ import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
@@ -23,6 +24,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
 import { DeclineDialog } from "./DeclineDialog";
+import { SchiedsrichterDialog } from "./SchiedsrichterDialog";
 
 import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -30,6 +32,7 @@ import type {
   FLSpielbestaetigungViewAnsetzung,
   FLTeamPanelAufstellung,
   FLTeamPanelRegistrierung,
+  FLTeamPanelSchiedsrichter,
   FLTeamPanelSpielbestaetigung,
   FLTeamSeat,
 } from "@/core/generated/client/types";
@@ -49,6 +52,7 @@ const TITLES = {
   spielbestaetigungen: WORDS.card.dates,
   aufstellungen: COPY.aufstellung.plural,
   registrierungen: COPY.page.registrierungen,
+  schiedsrichter: COPY.shared.schiedsrichter,
   seats: COPY.team.kontakte,
 } as const;
 
@@ -146,6 +150,13 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   };
 }
 
+/** The club's referees are live ones alone, so none is retired. */
+const schiedsrichterRow = (row: FLTeamPanelSchiedsrichter) => ({
+  id: row.schiedsrichter_id,
+  name: { record: row.name },
+  chip: schiedsrichterChip({ ...row, inactive_since: null }),
+});
+
 /** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
   const held = COPY.team.seatLine(seat.seats, null, null);
@@ -185,6 +196,17 @@ async function readOverview(params: Props["params"]) {
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
+    roster: {
+      title: TITLES.schiedsrichter,
+      rows: read.schiedsrichter.map(schiedsrichterRow),
+      empty: COPY.shared.empty.none(COPY.shared.schiedsrichter),
+      act: (
+        <SchiedsrichterDialog
+          team={team}
+          saison={saison}
+        />
+      ),
+    },
     seats: { title: TITLES.seats, rows: read.seats.map(seatRow), foot: { title: trouble.title, text: trouble.text } },
   };
 }
