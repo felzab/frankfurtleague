@@ -374,9 +374,9 @@ export const SERVER_COPY = catalogue({
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
-        /** The site knows no payment, so a request asking again says that one made counts. */
+        /** The site knows no payment, so a request asking again, and a share settled or moved, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
-        /** The league's account, from the host's settings: the request mails name whom to pay. */
+        /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
       },
