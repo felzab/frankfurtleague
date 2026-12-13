@@ -9,7 +9,7 @@ import { signedInRequest } from "@/test-support/session";
 import { captureLog } from "@/test-support/stdoutCapture";
 
 import { COPY } from "./copy/shared";
-import { dayOf } from "./format";
+import { dayOf, formatDateLong } from "./format";
 import { SchiedsrichterPatchSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
 import { SERVER_COPY } from "./serverCopy";
 
@@ -470,6 +470,17 @@ describe("a refusal naming several faults", () => {
       ok: false,
       errorCode: "spiel_double_booked",
       reason: SERVER_COPY.refusalLine.spiel_double_booked.schiedsrichter,
+    });
+  });
+
+  // The bound's key is an open mapping no type holds, so a sentence reading a key the backend no longer sends is silent.
+  it("says a fault's sentence from the bound the backend sends", async () => {
+    const expires = at("booking_schein_expires", ["schiedsrichter"], { latest: "2026-12-20" });
+
+    expect(await save([], "booking_schein_expires", [expires])(SENT)).toStrictEqual({
+      ok: false,
+      errorCode: "booking_schein_expires",
+      reason: expect.stringContaining(formatDateLong(dayOf("2026-12-20"))) as unknown,
     });
   });
 

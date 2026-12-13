@@ -188,9 +188,9 @@ export const SERVER_COPY = catalogue({
     },
     /** The kept referee a save moving the match judges again, on a screen with no referee box such as the adoption. */
     booking_without_schein: `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person ist nicht geprüft.`,
-    booking_schein_expires: ({ valid_until: validUntil }: FLRefusedField["ctx"]) =>
-      typeof validUntil === "string"
-        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDate(dayOf(validUntil))}.`
+    booking_schein_expires: ({ latest }: FLRefusedField["ctx"]) =>
+      typeof latest === "string"
+        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDateLong(dayOf(latest))}.`
         : undefined,
     booking_own_team: "Das Team der eingeteilten Person spielt in diesem Spiel.",
     spiel_double_booked: DOUBLE_BOOKED,
