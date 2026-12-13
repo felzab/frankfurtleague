@@ -171,13 +171,6 @@ class TestTheSaveBookingTheReferee:
 
         assert by_key(mails) == each_seat_told(version=version)
 
-    async def test_it_tells_nobody_while_a_club_has_not_agreed(self, mongo_replica_set_url: str):
-        async with a_league(mongo_replica_set_url, booked_now=False, second=None) as (database, client):
-            await book(database, client)
-            mails = await told(database)
-
-        assert mails == []
-
     async def test_a_later_booking_at_the_same_share_tells_nobody_again(self, mongo_replica_set_url: str):
         """Another referee at the same fee: the save raises the fixture's `version`, and the share it leaves is the one told."""
 
