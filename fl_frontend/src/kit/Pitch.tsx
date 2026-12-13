@@ -95,8 +95,8 @@ function FieldLines() {
 }
 
 /**
- * One club's starters on a whole pitch, the keeper at the foot. Each line is a group named by its squad position, so a
- * screen reader tells the keeper's spot from a striker's, which the eye reads from the pitch.
+ * One club's starters on a whole pitch, the keeper at the foot, each line a group named by its squad position so a
+ * screen reader tells the keeper's spot from a striker's.
  */
 export function Pitch({
   lines,
@@ -146,7 +146,7 @@ export function Pitch({
   );
 }
 
-/** A spot's or a mark's box: its circle over its name, as wide as its cell, never below a touch's 44 px. */
+/** A spot's or a mark's box: its circle over its name, as wide as its cell. */
 export const markLook = tv({
   base: "grid min-h-16 w-full min-w-0 content-center justify-items-center gap-1 rounded-lg py-0.5",
   variants: {

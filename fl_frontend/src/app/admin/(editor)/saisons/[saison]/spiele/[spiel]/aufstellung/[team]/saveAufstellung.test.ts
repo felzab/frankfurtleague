@@ -76,9 +76,8 @@ const calls = backend.sent;
 const { saveAufstellung } = await import("./saveAufstellung");
 
 describe("the league's save of a line-up", () => {
-  // The write takes the line-up whole: sent for another match or club it would write that line-up, the half the editor
-  // did not change left out would empty it, and a spot sent other than shown puts a pupil where the club did not, each
-  // answered „Gespeichert“.
+  // The harm, each answered „Gespeichert“: another match's or club's line-up written, the half left alone emptied, or a
+  // pupil put on a spot the editor did not show him on.
   it("writes the line-up of the match and the club it names, whole, in its formation, each starter on his spot", async () => {
     const answer = await saveAufstellung({
       team_id: TEAM,
@@ -106,9 +105,8 @@ describe("the league's save of a line-up", () => {
     expect(answer).toStrictEqual({ ok: true, value: 4 });
   });
 
-  // The harm: the write keeps an entry naming nobody only where it is sent, so a save leaving it out takes a played
-  // match's record of a pupil who played out of it for good; and a nameless starter sent without a spot under a
-  // formation, or with one under none, has the save of that played match refused.
+  // The harm: a save leaving out an entry naming nobody takes an erased pupil out of a played match for good, and one
+  // sent with a spot against its formation, or on a spot his rank gave him, is refused or says whose it is.
   it("sends the stored entries naming nobody back after the pupils, a nameless starter on a spot after every named one's", async () => {
     // Stored without a formation, in shirt-number order, the nameless starter between ONE's 10 and TWO's 20: a spot by
     // that order would say whose it is.

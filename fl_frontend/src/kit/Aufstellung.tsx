@@ -51,9 +51,8 @@ const aufstellung = tv({
 });
 
 /**
- * Three of `useEditor`'s values: the formation, the eleven spots by their `slot` with an empty id where a spot is free,
- * and the bench in one sorted order, since the editor compares arrays place by place and a pupil named and taken out
- * again must leave the draft as it was stored.
+ * The formation, the eleven spots by `slot` with an empty id where free, and the bench sorted, since the editor
+ * compares arrays place by place.
  */
 export type AufstellungValue = {
   formation: FLAufstellungFormation;
@@ -206,9 +205,8 @@ function useStackRoom() {
 }
 
 /**
- * „Nicht aufgestellt“ as one row of overlapping circles, a display taking no press and hidden from a screen reader: the
- * card's count says how many, and every one of them is listed in a spot's list, where a row read in part would sound
- * whole.
+ * „Nicht aufgestellt“ as one row of overlapping circles, hidden from a screen reader, since a spot's list names each of
+ * them and a row read in part would sound whole.
  */
 function Stack({ rest }: { rest: ReadonlyArray<AufstellungSpieler> }) {
   const { row, holds } = useStackRoom();
@@ -315,9 +313,8 @@ export function Aufstellung({
     return [...pupils.filter((pupil) => playsOn(pupil, line)), ...pupils.filter((pupil) => !playsOn(pupil, line))];
   };
   /**
-   * The starters on the spots of `drawn`, coming from a formation drawing no lines, which holds them in list order: those
-   * in `keep` stay on their spots, each line's spots left take the others of its position in shirt-number order, and
-   * those left take the spots left in order. A nameless starter keeps his spot.
+   * Starters held in list order, seated on the spots of `drawn`: those in `keep` stay, each line's free spots take its
+   * position's starters by shirt number, and the rest fill the spots left.
    */
   const seated = (formation: FLAufstellungFormation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue => {
     const left = pupilsOf(value.spots.filter((one) => one !== FREE && !keep.has(one)));
@@ -494,9 +491,8 @@ export function Aufstellung({
   /** The first spot neither a pupil nor an entry naming nobody holds. */
   const firstFree = value.spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
-  // The last line-up's starters on their spots, in its formation, and its bench in place of the bench as it stands: a
-  // pupil the squad no longer holds is left out, and so is a nominee the gap has no room for, judged as a spot's list
-  // judges him, the regular pupils first.
+  // The last line-up in place of the draft, leaving out a pupil the squad no longer holds and a nominee the gap has no
+  // room for once the regular pupils are placed.
   const adopt = (taken: LastAufstellung) => {
     const held = new Set(namelessAt.keys());
     const inKader = (pupil: string) => byId.has(pupil) && byId.get(pupil)?.gone === undefined;
