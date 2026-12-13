@@ -134,10 +134,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     entered the referee, is how they learn of their entry (Art. 14(3)).
   - Recipients: administrators; the contact seats of the referee's club, who see on the team's
     overview the referee's name and the state of their entry and licence, and the address of a
-    referee their club entered until that referee confirms; a club's contact seat entering an
-    address, which learns whether a live referee holds it; a fixture's two teams' confirmed contact
-    seats, mailed half of the fee; the public, as section 4 says; Meta, of the name and the media on
-    Instagram (section 7).
+    referee their club entered until that referee confirms; the contact seats of a club entering an
+    address, which learn from its refusal („Schon vergeben“) that a live referee holds it; a
+    fixture's two teams' confirmed contact seats, mailed half of the fee; the public, as section 4
+    says; Meta, of the name and the media on Instagram (section 7).
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
