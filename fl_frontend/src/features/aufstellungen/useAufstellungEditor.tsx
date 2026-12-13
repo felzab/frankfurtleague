@@ -69,7 +69,9 @@ export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, sa
         formations={FORMATIONS}
         lineNames={LINE_NAMES}
         last={
-          last === null ? null : { formation: last.formation, spieler: last.spieler.map(({ spieler_id, slot }) => ({ id: spieler_id, slot })) }
+          last === null
+            ? null
+            : { formation: last.formation, spieler: last.spieler.map(({ spieler_id, slot }) => ({ id: spieler_id, slot })), bank: last.bank }
         }
         startersMax={STARTERS_MAX}
         words={words}

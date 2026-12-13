@@ -1033,9 +1033,11 @@ export interface FLAufstellungLastEntry {
 }
 
 /**
- * The club's latest earlier line-up of the season that names a starter: its formation and its named starters' spots.
+ * The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench.
  */
 export interface FLAufstellungLast {
+  /** @items.pattern ^[0-9a-fA-F]{24}$ */
+  bank: string[];
   formation: FLAufstellungFormation;
   spieler: FLAufstellungLastEntry[];
 }

@@ -258,18 +258,16 @@ def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_
 
 
 def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLast | None:
-    """The last line-up's formation and its named starters' spots, its nameless entries and its bench left out."""
+    """The last line-up's formation, its named starters' spots and its named bench, its nameless entries left out."""
 
     if last is None:
         return None
 
+    named = [entry for entry in last["spieler"] if entry["spieler_id"] is not None]
     return FLAufstellungLast(
         formation=last["formation"],
-        spieler=[
-            FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"])
-            for entry in last["spieler"]
-            if entry["starts"] and entry["spieler_id"] is not None
-        ],
+        spieler=[FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"]) for entry in named if entry["starts"]],
+        bank=[entry["spieler_id"] for entry in named if not entry["starts"]],
     )
 
 

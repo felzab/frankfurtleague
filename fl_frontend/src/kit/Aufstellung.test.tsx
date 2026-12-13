@@ -302,11 +302,11 @@ describe("a line-up's spots", () => {
 
   // The harm: „Letzte Aufstellung übernehmen“ pressed and nothing taken over, which a library's update could bring
   // about without a word.
-  it("take over the last line-up from the formation's act, its formation and its starters on their spots", async () => {
+  it("take over the last line-up from the formation's act, its formation, its starters on their spots and its bench", async () => {
     const seen = vi.fn();
     renderUnderNext(
       <Held
-        spieler={[pupil(1, TOR), pupil(2), pupil(3)]}
+        spieler={[pupil(1, TOR), pupil(2), pupil(3), pupil(4), { ...pupil(5), gone: COPY.kader.deregistered }]}
         start={lineUp({}, [3])}
         seen={seen}
         last={{
@@ -316,6 +316,7 @@ describe("a line-up's spots", () => {
             { id: idOf(2), slot: 4 },
             { id: idOf(3), slot: 5 },
           ],
+          bank: [idOf(4), idOf(5), idOf(6)],
         }}
       />,
       AT_ADDRESS,
@@ -323,7 +324,66 @@ describe("a line-up's spots", () => {
 
     await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
     await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
-    // The pupil on the bench stays there, his spot left free.
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2 }, [3], "4-3-3"));
+    // The bench as it stood gives way, and the pupils the squad no longer holds stay out.
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2, 5: 3 }, [4], "4-3-3"));
+  });
+
+  // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
+  // taking it over puts a defender in goal and the keepers in midfield, which a coach saving unawares publishes.
+  it("seat the starters of a line-up without a formation by their position once a formation is chosen", async () => {
+    const seen = vi.fn();
+    const squad = [
+      ...[1, 12].map((nummer) => pupil(nummer, TOR)),
+      ...[2, 3, 4].map((nummer) => pupil(nummer, ABWEHR)),
+      ...[6, 7, 8, 9].map((nummer) => pupil(nummer, MITTELFELD)),
+      ...[10, 11].map((nummer) => pupil(nummer, ANGRIFF)),
+    ];
+    renderUnderNext(
+      <Held
+        spieler={squad}
+        start={lineUp({})}
+        seen={seen}
+        last={{
+          formation: "ohne",
+          spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })),
+          bank: [],
+        }}
+      />,
+      AT_ADDRESS,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-4-2"] }));
+    // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
+  });
+
+  // The harm: a coach's own placing, a defender in midfield, undone by a detour through „Ohne Formation“ and back.
+  it("keep each starter's spot on a return from no formation to the one he stood in, and seat by position otherwise", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR), pupil(2, ABWEHR), pupil(6, MITTELFELD), pupil(10, ANGRIFF)]}
+        start={lineUp({ 0: 1, 1: 6, 5: 2 })}
+        seen={seen}
+      />,
+      AT_ADDRESS,
+    );
+    const formation = async (name: string) => {
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+      await userEvent.click(screen.getByRole("option", { name }));
+    };
+
+    await formation(COPY.aufstellung.formations.ohne);
+    // The Startelf's „+“: a starter named without a formation, who holds no kept spot.
+    await choose(await open(screen, WORDS.lineUp), 10);
+    await formation(COPY.aufstellung.formations["4-4-2"]);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 6, 5: 2, 9: 10 }));
+
+    await formation(COPY.aufstellung.formations.ohne);
+    await formation(COPY.aufstellung.formations["4-3-3"]);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 5: 6, 8: 10 }, [], "4-3-3"));
   });
 });
