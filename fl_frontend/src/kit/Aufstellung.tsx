@@ -136,6 +136,9 @@ const samePlace = (one: Place, other: Place) => one.in === other.in && (one.in !
 
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
+/** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
+const controlKey = (place: number) => `control-${String(place)}`;
+
 /**
  * `pupil` to `to`, and whoever held `to` to where `pupil` stood: a pupil chosen for a held spot changes places with its
  * holder, so one taken from „Nicht aufgestellt“ sends the holder there, and nobody is ever placed twice or lost.
@@ -408,8 +411,8 @@ export function Aufstellung({
   };
 
   /**
-   * A spot, a bench mark or a „+“, held by `pupil` or by nobody, one control either way, so the button a choice or a
-   * removal closes the list on stays the one React Aria hands the focus back to.
+   * A spot, a bench mark or a „+“, held by `pupil` or by nobody, one control either way, so the button a list closes on
+   * stays mounted for React Aria to hand the focus back to, a row's keyed by its place among the row's controls.
    */
   const controlOf = (to: Place, ground: "pitch" | "card", pupil?: AufstellungSpieler) => {
     const note = pupil === undefined ? undefined : noteOf(pupil);
@@ -537,6 +540,10 @@ export function Aufstellung({
   const benchRow = markRow({ beside: true });
   const namedCount = named(value).length + nameless.length;
   const benchPlus = controlOf({ in: "bench" }, "card");
+  const benchPupils = pupilsOf(benchIds);
+  // The row's spots a pupil or a nameless entry holds, in spot order, and the pupils' among them.
+  const rowSlots = value.spots.flatMap((holder, slot) => (byId.has(holder) || namelessAt.has(slot) ? [slot] : []));
+  const rowControls = rowSlots.filter((slot) => byId.has(value.spots[slot] ?? FREE));
 
   const pitchOrRow =
     lines === null ? (
@@ -546,18 +553,24 @@ export function Aufstellung({
           <span className="font-numeric">{startCount}</span>
         </h3>
         <div className={spotsRow.root()}>
-          {value.spots.flatMap((holder, slot) =>
-            holder === FREE && !namelessAt.has(slot)
-              ? []
-              : [
+          {[
+            ...rowSlots.map((slot) => (
+              <div
+                key={rowControls.includes(slot) ? controlKey(rowControls.indexOf(slot)) : `nameless-${String(slot)}`}
+                className={spotsRow.cell()}>
+                {spotOf(slot, "card")}
+              </div>
+            )),
+            ...(!readOnly && firstFree >= 0
+              ? [
                   <div
-                    key={slot}
+                    key={controlKey(rowControls.length)}
                     className={spotsRow.cell()}>
-                    {spotOf(slot, "card")}
+                    {controlOf({ in: "slot", slot: firstFree }, "card")}
                   </div>,
-                ],
-          )}
-          {!readOnly && firstFree >= 0 && <div className={spotsRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
+                ]
+              : []),
+          ]}
         </div>
       </>
     ) : (
@@ -598,21 +611,31 @@ export function Aufstellung({
                     <span className="font-numeric">{benchIds.length + namelessOnBench.length}</span>
                   </h3>
                   <div className={benchRow.root()}>
-                    {pupilsOf(benchIds).map((pupil) => (
-                      <div
-                        key={pupil.id}
-                        className={benchRow.cell()}>
-                        {controlOf({ in: "bench" }, "card", pupil)}
-                      </div>
-                    ))}
-                    {namelessOnBench.map((_, place) => (
-                      <div
-                        key={`nameless-${String(place)}`}
-                        className={benchRow.cell()}>
-                        {namelessMark("card")}
-                      </div>
-                    ))}
-                    {benchPlus !== null && <div className={benchRow.cell()}>{benchPlus}</div>}
+                    {[
+                      ...benchPupils.map((pupil, place) => (
+                        <div
+                          key={controlKey(place)}
+                          className={benchRow.cell()}>
+                          {controlOf({ in: "bench" }, "card", pupil)}
+                        </div>
+                      )),
+                      ...namelessOnBench.map((_, place) => (
+                        <div
+                          key={`nameless-${String(place)}`}
+                          className={benchRow.cell()}>
+                          {namelessMark("card")}
+                        </div>
+                      )),
+                      ...(benchPlus === null
+                        ? []
+                        : [
+                            <div
+                              key={controlKey(benchPupils.length)}
+                              className={benchRow.cell()}>
+                              {benchPlus}
+                            </div>,
+                          ]),
+                    ]}
                   </div>
                 </div>
               </div>

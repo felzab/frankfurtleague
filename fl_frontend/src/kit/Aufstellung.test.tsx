@@ -234,11 +234,11 @@ describe("a line-up's spots", () => {
   });
 
   // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up.
-  it("hand the focus back to the spot a choice filled", async () => {
+  it("hand the focus back to the spot a choice filled, and to the bench's place a removal emptied", async () => {
     renderUnderNext(
       <Held
-        spieler={[pupil(1, TOR)]}
-        start={lineUp({})}
+        spieler={[pupil(1, TOR), pupil(2)]}
+        start={lineUp({}, [2])}
       />,
       AT_ADDRESS,
     );
@@ -247,6 +247,12 @@ describe("a line-up's spots", () => {
     await userEvent.keyboard("{Enter}");
     await choose(within(screen.getByRole("menu")), 1);
     await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: nameOf(1) })));
+
+    // The bench's mark taken out, its place now the bench's „+“, the last control of the block.
+    screen.getByRole("button", { name: nameOf(2) }).focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: WORDS.remove }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1)));
   });
 
   // The harm: a coach sees a ringed mark and no reason, a refused pupil's or that of a nominee the regular pupils leave
