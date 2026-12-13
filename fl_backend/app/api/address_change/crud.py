@@ -531,8 +531,12 @@ async def move_the_address_in_session(
                 now=now,
                 session=session,
             )
+            # An act of its own, since the pass's „Nach Frist gelöscht“ would send a reader looking for a link that lapsed.
             await record_act(
-                collection=collections.schiedsrichter_collection, action="retention.schiedsrichter", by=ACT_BY_SYSTEM, count=1, session=session
+                collection=collections.schiedsrichter_collection,
+                action="schiedsrichter.erased_by_address_change",
+                by=ACT_BY_SYSTEM,
+                session=session,
             )
 
     for row in holdings.schiedsrichter:

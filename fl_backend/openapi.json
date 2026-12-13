@@ -1092,6 +1092,7 @@
           "schiedsrichter.reactivated",
           "schiedsrichter.objected",
           "schiedsrichter.einwilligung_withdrawn",
+          "schiedsrichter.erased_by_address_change",
           "spielort.created",
           "spielort.changed",
           "spielort.retired",
@@ -16343,7 +16344,7 @@
         "type": "object"
       },
       "FLTeamEntryTeam": {
-        "description": "A club the entry's picker offers: one still in the league that holds no row of the season.",
+        "description": "A club a picker offers: the entry's, one still in the league holding no row of the season; a referee's, every live one and their own.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",

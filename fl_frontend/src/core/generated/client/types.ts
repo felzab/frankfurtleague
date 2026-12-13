@@ -554,6 +554,7 @@ export const FLAction = {
   schiedsrichterreactivated: "schiedsrichter.reactivated",
   schiedsrichterobjected: "schiedsrichter.objected",
   schiedsrichtereinwilligung_withdrawn: "schiedsrichter.einwilligung_withdrawn",
+  schiedsrichtererased_by_address_change: "schiedsrichter.erased_by_address_change",
   spielortcreated: "spielort.created",
   spielortchanged: "spielort.changed",
   spielortretired: "spielort.retired",
@@ -4617,7 +4618,7 @@ export interface FLSchiedsrichterConfirmationViewValid {
 }
 
 /**
- * A club the entry's picker offers: one still in the league that holds no row of the season.
+ * A club a picker offers: the entry's, one still in the league holding no row of the season; a referee's, every live one and their own.
  */
 export interface FLTeamEntryTeam {
   /** @pattern ^[0-9a-fA-F]{24}$ */

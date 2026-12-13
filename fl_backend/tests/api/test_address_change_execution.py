@@ -38,6 +38,7 @@ from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.tokens import hash_token
 from tests import documents
+from tests.acts import deletions_of
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS
 from tests.handles import wired
@@ -1010,11 +1011,12 @@ class TestAHoldersOwnChange:
             passed = await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             address = (await the_row(database, Collection.GRANTS, grant))["address"]
             referees = [row["_id"] async for row in database[Collection.SCHIEDSRICHTER].find({"kontakt.email": NEW_EMAIL}, {"_id": 1})]
+            erased = await deletions_of(database, "schiedsrichter.erased_by_address_change")
 
         assert (passed.effective, passed.discarded, address) == ((1, 0, NEW_EMAIL) if moves else (0, 1, EMAIL))
         if what == "an-unconfirmed-referee":
-            # The entry nobody confirmed is gone, and the mover's own row stands at the address alone.
-            assert referees == [SCHIEDSRICHTER_OID]
+            # The entry nobody confirmed is gone under an act of its own, and the mover's own row stands at the address alone.
+            assert (referees, erased) == ([SCHIEDSRICHTER_OID], [("system", None, None, None)])
 
     async def test_an_entry_nobody_confirmed_still_ends_a_non_holder_s_change_at_the_pass(self, mongo_replica_set_url: str):
         """Only a holder's change has the owner as its one stop: a pupil's moved onto a stranger's seat would join two people."""
