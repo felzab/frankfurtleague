@@ -558,17 +558,21 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
     return {"$set": {"answer": {"kind": "agreed", "at": today, "by": {"kind": "admin"}, "vorschlag": None, "reason": reason}}}
 
 
-def find_stand_in_refusal(*, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None) -> APIError | None:
-    """The league enters a Zusage only for a booked referee no row asks and no pass will, `request_on` null, on a whole slot.
+def find_stand_in_refusal(
+    *, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None, saison_status: str
+) -> APIError | None:
+    """The league enters a Zusage only for a booked referee no row asks and no pass will, on a whole slot with its ground.
 
-    `request_on` is the match editor's, so the page offers the act exactly where this passes; the slot is whole since the
-    row stores it as its Ansetzung.
+    `request_on` is the match editor's, so the page offers the act exactly where this passes. It is null too where a pass
+    will still ask once the season runs or the ground is set, which `request_is_due` needs, so this asks both; the slot is
+    whole since the row stores it as its Ansetzung.
     """
 
     schiedsrichter_id = _schiedsrichter_id(spiel)
     holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
+    asked_later = saison_status != "active" or spiel.get("spielort") is None
 
-    if schiedsrichter_id is None or holds_a_row or request_on is not None or not _a_whole_slot(spiel):
+    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or not _a_whole_slot(spiel):
         return not_actionable_refusal()
 
     return None

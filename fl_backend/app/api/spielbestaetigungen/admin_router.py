@@ -169,7 +169,7 @@ async def enter_stand_in_zusage(
             session=session,
         )
         request_on = request_day_of(spiel_raw=spiel, rows=rows, saison_status=saison["status"], now=germany_now)
-        refuse(find_stand_in_refusal(spiel=spiel, rows=rows, request_on=request_on))
+        refuse(find_stand_in_refusal(spiel=spiel, rows=rows, request_on=request_on, saison_status=str(saison["status"])))
 
         row = compose_stand_in_zusage(row_id=ObjectId(), saison_id=saison_id, spiel=spiel, reason=enter_data.reason, today=today)
         # Ahead of the insert: a save moving the fixture or booking another referee, a pass minting the referee's row, and

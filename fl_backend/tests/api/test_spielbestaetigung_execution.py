@@ -460,6 +460,30 @@ class TestTheStandInsZusage:
 
         assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
 
+    @pytest.mark.parametrize(
+        "later",
+        [
+            pytest.param(
+                lambda database: database[Collection.SAISONS].replace_one({"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future")),
+                id="the-season-not-yet-running",
+            ),
+            pytest.param(
+                lambda database: database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"spielort": None}}), id="no-ground-yet"
+            ),
+        ],
+    )
+    async def test_it_is_refused_where_a_pass_will_ask_them_later(
+        self, mongo_replica_set_url: str, later: Callable[[AsyncDatabase], Awaitable[Any]]
+    ):
+        """`request_on` is null here too, yet the pass asks them once the season runs or the ground is set."""
+
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+            await later(database)
+            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
+            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
+
+        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
+
     async def test_it_is_refused_where_the_referee_holds_a_row(self, mongo_replica_set_url: str):
         """Their own row is the one the league's Zusage goes on, and a second would stand beside it."""
 
