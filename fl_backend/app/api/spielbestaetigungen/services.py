@@ -39,7 +39,6 @@ from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLSpiel,
     FLSpielElfmeterschiessenPayload,
-    FLSpielJoinedAdmin,
     FLSpielortFieldPayload,
     FLSpielortFieldPublic,
     FLSpielSchiedsrichterFieldPayload,
@@ -682,29 +681,34 @@ class Kostenbeitrag(NamedTuple):
     due_on: str
 
 
+def _halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
+    """One team's half of the rent and of the fee, the fee's null while no referee is booked."""
+
+    schiedsrichter = spiel.get("schiedsrichter")
+
+    return spiel["spielort"]["mietpreis"] / 2, None if schiedsrichter is None else schiedsrichter["payment"] / 2
+
+
 def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
     """Off a fixture holding its day and its ground, as every one a team is asked about does."""
 
-    schiedsrichter = spiel.get("schiedsrichter")
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
     if due_on <= asked_on:
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
+    mietpreis, payment = _halves_of(spiel)
 
-    return Kostenbeitrag(
-        mietpreis=spiel["spielort"]["mietpreis"] / 2,
-        payment=None if schiedsrichter is None else schiedsrichter["payment"] / 2,
-        due_on=due_on,
-    )
+    return Kostenbeitrag(mietpreis=mietpreis, payment=payment, due_on=due_on)
 
 
-def settled_share_of(spiel: FLSpielJoinedAdmin) -> float | None:
-    """A club's share, half the rent and half the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
+def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
+    """A club's share, its half of the rent and of the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
 
     # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
-    if spiel.ansetzung_confirmed is not True or spiel.schiedsrichter is None or spiel.spielort is None:
+    if spiel.get("ansetzung_confirmed") is not True or spiel.get("schiedsrichter") is None or spiel.get("spielort") is None:
         return None
 
-    return (spiel.spielort.mietpreis + spiel.schiedsrichter.payment) / 2
+    mietpreis, payment = _halves_of(spiel)
+    return None if payment is None else mietpreis + payment
 
 
 def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], today: str) -> FLSpielKostenbeitragData:
