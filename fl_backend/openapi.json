@@ -5775,6 +5775,10 @@
         "title": "FLKontaktpersonAdmin",
         "type": "object"
       },
+      "FLKostenbeitragCapEuros": {
+        "const": 120,
+        "type": "integer"
+      },
       "FLLandingBeforeStart": {
         "description": "Before its start date: its opening match, the earliest dated group match, null while none is.",
         "properties": {

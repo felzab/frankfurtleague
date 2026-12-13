@@ -69,6 +69,7 @@ from app.shared.schemas.bounds import (
     FLAufstellungStartersMax,
     FLBanDurationSaisons,
     FLKontaktEmailMaxLength,
+    FLKostenbeitragCapEuros,
     FLTeamShorthandLength,
 )
 from app.shared.schemas.einwilligung import FLEinwilligungTextVersion
@@ -160,6 +161,7 @@ MIRRORED_CONSTANTS: Final = (
     FLErasedActorMarker,
     FLFetchTimeoutMs,
     FLKontaktEmailMaxLength,
+    FLKostenbeitragCapEuros,
     FLMailTimeoutMs,
     FLOutboxRetentionDays,
     FLPassFetchTimeoutMs,
