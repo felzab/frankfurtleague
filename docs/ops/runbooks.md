@@ -216,6 +216,11 @@ refused. Only the migration's own counts prove that a rename ran.
 runs in, so a run there reads the old shape clean. After the migration it runs in the new image:
 from its published image before the deploy (step 4 below), and as above after it.
 
+**A file that computes new values from stored ones comes with a read-only count**, which the owner
+runs at an earlier sitting while the site still serves, settling each case it names until it ends
+with exit 0, then once more before step 1. The migration file stops before its first write on the
+same cases, so a case left unsettled stops the outage with nothing written.
+
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
 name, so a rename run beside it breaks every read of the field. A new release booted first reads the
