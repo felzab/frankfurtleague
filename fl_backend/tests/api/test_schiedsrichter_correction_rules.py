@@ -1,4 +1,4 @@
-"""An administrator's save of an unanswered referee as the editor composes it: who typed the address the row holds."""
+"""An administrator's save of an unanswered referee as the editor composes it: which club the row says entered them."""
 
 from typing import Any
 
@@ -19,8 +19,8 @@ def club_entry(*, inactive_since: str | None) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("inactive_since", [None, "2026-03-01"], ids=["live", "retired"])
-def test_a_corrected_address_is_the_leagues_entry_and_a_kept_one_stays_the_clubs(inactive_since: str | None):
-    """The club's card shows an unanswered referee's address only where the club typed it, so the league's typing takes it off."""
+def test_a_corrected_or_kept_address_stays_the_clubs_entry(inactive_since: str | None):
+    """The club stays the one that entered the referee, so their mail still names it and its card keeps them."""
 
     stored = club_entry(inactive_since=inactive_since)
 
@@ -30,5 +30,5 @@ def test_a_corrected_address_is_the_leagues_entry_and_a_kept_one_stays_the_clubs
         )
         return update["$set"]
 
-    assert saved("erika.m@example.com")["entered_by_team_id"] is None
+    assert "entered_by_team_id" not in saved("erika.m@example.com")
     assert "entered_by_team_id" not in saved(TYPED)

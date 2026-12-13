@@ -324,17 +324,14 @@ def compose_correction_update(
     if not save_moves_the_link(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
-    # The address is the league's typing now, so no club's card shows it before its referee answers.
-    moved = {**payload, "entered_by_team_id": None}
-
     # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link
     # goes, its mailbox replaced; the reactivation is what asks them.
     if stored.get("inactive_since") is not None:
-        return {"$set": {**moved, TOKEN_HASHES_PATH: []}}, False
+        return {"$set": {**payload, TOKEN_HASHES_PATH: []}}, False
 
     # An unconfirmed referee's old link went to a mailbox nobody reads, and leaving it live is a
     # credential in the wrong inbox.
-    return {"$set": {**moved, **compose_mint_update(today=today)}}, True
+    return {"$set": {**payload, **compose_mint_update(today=today)}}, True
 
 
 def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
@@ -363,15 +360,9 @@ INVITE_FIELDS: Mapping[str, int] = {
 
 
 def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:
-    """The live referees tied to this club whom its card lists: each confirmed one, and each it entered itself before then."""
+    """The live referees tied to this club, whom its card lists, answered or not and whoever entered them."""
 
-    # A row the league tied to the club before its referee answered holds only an address the club was never given, so
-    # it waits for the answer.
-    return {
-        "team_id": team_id,
-        "inactive_since": None,
-        "$or": [{f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$ne": None}}, {"entered_by_team_id": team_id}],
-    }
+    return {"team_id": team_id, "inactive_since": None}
 
 
 def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
@@ -379,7 +370,7 @@ def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
 
     return [
         {"$match": build_club_schiedsrichter_filter(team_id)},
-        # The address stands in for the name only on a row the filter admits unanswered, which the club entered itself.
+        # The address stands in for the name until the referee answers, which the notice lists among what the club's seats see.
         ADMIN_NAME_STAGE,
         {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
         ADMIN_NAME_ORDER,

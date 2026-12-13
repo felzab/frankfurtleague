@@ -77,7 +77,7 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     # clears who looked once that day has passed.
     schein_seen_by: str | None
     schein_seen_at: datetime | None
-    # On no payload: the club whose seat typed the address, null for the league's entry and once an administrator moves it.
+    # On no payload: the club whose seat entered the referee, null for the league's entry; a correction keeps it.
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString

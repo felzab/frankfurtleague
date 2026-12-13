@@ -3945,13 +3945,6 @@ export interface FLPostClubSchiedsrichterPayload {
 }
 
 /**
- * What a club's entry did: a new referee entered, or the link of its own unanswered one sent again.
- */
-export interface FLPostClubSchiedsrichterResponse {
-  sent_again: boolean;
-}
-
-/**
  * One pupil registering through a team's link.
  *
  * The team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.
@@ -4007,7 +4000,7 @@ export interface FLPostSchiedsrichterPayload {
 }
 
 /**
- * The link the create owed the referee, which every create owes.
+ * The link an entry owed the referee, the league's or a club's, which every entry owes.
  */
 export interface FLPostSchiedsrichterResponse {
   confirmation: FLSchiedsrichterMint;
@@ -5746,7 +5739,7 @@ export interface FLTeamPanelRegistrierung {
 }
 
 /**
- * One live referee tied to the team, as its card lists them: never an address the team was not given.
+ * One live referee tied to the team, as its card lists them.
  */
 export interface FLTeamPanelSchiedsrichter {
   /** @minLength 1 */
