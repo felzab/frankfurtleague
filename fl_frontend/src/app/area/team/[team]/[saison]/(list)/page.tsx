@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { dayAfter } from "@/core/dayArithmetic";
 import { dayIn, dayOf } from "@/core/format";
 import { logRefused } from "@/core/refused";
 import { rolesOf } from "@/core/roles";
@@ -157,6 +158,15 @@ const schiedsrichterRow = (row: FLTeamPanelSchiedsrichter) => ({
   chip: schiedsrichterChip({ ...row, inactive_since: null }),
 });
 
+/**
+ * From which day a pupil's entry is a Nachnominierung, while that day is still to come, judged as the backend judges an
+ * entry late: on the league's calendar day, past the registration's last day.
+ */
+function nomineeLine(endsOn: string | null, today: CalendarDay): Words | undefined {
+  const end = dayOf(endsOn);
+  return end === null || today > end ? undefined : COPY.shared.nomineeFrom(dayAfter(end));
+}
+
 /** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
   const held = COPY.team.seatLine(seat.seats, null, null);
@@ -174,8 +184,9 @@ async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
   const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
-  // The league's calendar day, which the backend judges a deadline and a proposal's day by.
+  // The league's calendar day, which the backend judges a deadline, a proposal's day and a late entry by.
   const today = dayIn(now());
+  const nominees = nomineeLine(read.registrierung_ends_on, today);
   return {
     team: {
       logo: read.logo_id,
@@ -193,6 +204,7 @@ async function readOverview(params: Props["params"]) {
         id: "registrierungen",
         title: TITLES.registrierungen,
         href: ROUTES.teamRegistrierungen.path(team, saison),
+        ...(nominees === undefined ? {} : { line: nominees }),
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
