@@ -540,15 +540,15 @@ tree its fixtures are drawn as.\
 
 ## The website's words
 
-| Term                        | Actually                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `slice`                     | A folder per entity or concern, `fl_frontend/src/features/<slice>/` and `fl_backend/app/api/<slice>/`   |
-| `surface`                   | A documentation term: frontend, backend, or ops, each with its folder under `docs/`                     |
-| `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization) |
-| `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))           |
-| `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                     |
-| `Anpfiff`                   | Kick-off, on screen the opening match's label, and the countdown's target (`FLLandingOpeningSpiel`)     |
-| `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)               |
+| Term                        | Actually                                                                                                                                |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `slice`                     | A folder per entity or concern, `fl_frontend/src/features/<slice>/` and `fl_backend/app/api/<slice>/`                                   |
+| `surface`                   | A documentation term: frontend, backend, or ops, each with its folder under `docs/`                                                     |
+| `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization)                                 |
+| `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))                                           |
+| `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                                                     |
+| `Anpfiff`                   | Kick-off, on screen the opening match's label; in code `anpfiff_at`, the countdown's target where it is timed (`FLLandingOpeningSpiel`) |
+| `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)                                               |
 
 ### `Aktion` · `action_log_entry`
 
