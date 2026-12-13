@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -274,7 +274,7 @@ class TestAConfirmationLandingBeforeTheSave:
     """
 
     UNCONFIRMED = block(trainer={**stored_person("Ida"), "birth_date": None})
-    LINKED = {
+    LINKED: ClassVar[dict[str, Any]] = {
         "trainer": {**link_entry(), "token_hashes": [hash_token(LINK)], "deadline": "2026-04-15"},
         "ansprechperson": None,
         "stellvertretung": None,

@@ -246,9 +246,7 @@ class TestTheKaderRead:
 # Each operation on team A's own row, asked by a seat granting it nothing: team B's, and team A's holder in a season
 # where they hold no seat or hold it on a `past` season.
 NOT_HELD = [
-    pytest.param(
-        B_ANSPRECH, TEAM_A, ACTIVE_SAISON, "GET", lambda team_id, saison_id: kader_url(team_id, saison_id), None, id="another team-GET"
-    ),
+    pytest.param(B_ANSPRECH, TEAM_A, ACTIVE_SAISON, "GET", kader_url, None, id="another team-GET"),
     pytest.param(
         ANSPRECH,
         TEAM_A,

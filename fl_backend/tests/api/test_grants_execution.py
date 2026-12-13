@@ -678,7 +678,7 @@ class TestTheMountedRouteReadsTheGrants:
     ):
         """A passkey session a minute old: a waiting row must admit nobody, or the wait stops nothing it was written to stop."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.GRANTS].insert_one(
                 grant_document(NORA, "administration", effective_from=at_most(effective_in_s), _id=NORA_ID)
             )
@@ -719,7 +719,7 @@ class TestTheMountedRouteReadsTheGrants:
         ]
 
     async def test_a_removed_administrator_is_refused_on_the_very_next_request(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url):
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
                 headers = StampedHeaders(BERND, ADMIN_KEY)
                 before = await http.get("/api/grants", headers=headers)
@@ -733,7 +733,7 @@ class TestTheMountedRouteReadsTheGrants:
     async def test_an_addition_over_http_is_attributed_to_the_token_s_administrator_everywhere(self, mongo_replica_set_url: str):
         """The only grant case reaching `ActorEmail`: a mixed-case identity is stored folded in the log."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
                 response = await http.post("/api/grants", headers=StampedHeaders(OWNER.upper(), ADMIN_KEY), json={"email": NORA_TYPED})
 

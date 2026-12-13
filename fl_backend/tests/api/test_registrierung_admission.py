@@ -1081,7 +1081,7 @@ class TestThePendingReadServesNoAddress:
     async def test_no_key_or_value_of_an_address_birthdate_or_einwilligung_at_any_depth(self, mongo_replica_set_url: str):
         """Over the serialised body, so a nested block cannot smuggle one in."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             # A match, a confirmed row resolving to nobody and an unconfirmed row, each with an address and birthdate to find.
             await database[Collection.SPIELER].insert_one(a_stored_person(ObjectId(), first_name="Thessa"))
             await seed(database, registrierung_document())

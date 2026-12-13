@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -405,7 +405,7 @@ class TestWhatASpielStillLacks:
 class TestAnUndrawnSaison:
     """A season with no fixture yet: what its draw still waits on, which nothing else in the administration lists."""
 
-    RULES: Any = {"number_of_gruppen": 3, "teams_per_gruppe": 4}
+    RULES: ClassVar[Any] = {"number_of_gruppen": 3, "teams_per_gruppe": 4}
 
     def test_its_spielplan_is_missing(self):
         full = [{"_id": gruppe, "teams": 4} for gruppe in "ABC"]
