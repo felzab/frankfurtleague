@@ -86,8 +86,8 @@ class FLTeamOverviewResponse(BaseReadModel):
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung]
     aufstellungen: list[FLTeamPanelAufstellung]
     registrierungen: list[FLTeamPanelRegistrierung]
-    # The last day of the season's ordinary registration, after which a pupil's entry is a Nachnominierung; null for a
-    # season holding no registration window.
+    # The last day of the season's ordinary registration, after which a pupil's entry is a Nachnominierung; null while
+    # the season takes no registration.
     registrierung_ends_on: CustomDateString | None
     # One per person, an empty seat answered with no name: three, or two where the Trainer holds a second seat.
     seats: list[FLTeamSeat]

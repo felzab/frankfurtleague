@@ -21,6 +21,7 @@ from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
+from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
 from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_listed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
@@ -384,9 +385,15 @@ async def get_team_overview(
         registrierungen_collection=registrierungen_collection, saison_id=saison_id, team_id=team_id, session=session
     )
     saison = await pull_one_from_db(
-        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["registrierung.end"], session=session
+        collection=saisons_collection,
+        db_filter={"_id": saison_id},
+        projection=["status", "registrierung.end", "registrierung.open"],
+        session=session,
     )
-    registrierung = saison.get("registrierung")
+    window = saison.get("registrierung")
+    # The day only while a pupil can still register, so no line names a day of a season or link that takes nobody.
+    takes_registrierungen = saison_takes_registrierungen(saison_status=saison["status"], registrierung=window)
+    registrierung_ends_on = window["end"] if window is not None and takes_registrierungen else None
     schiedsrichter = await aggregate_many_from_db(
         collection=schiedsrichter_collection,
         pipeline=build_club_schiedsrichter_pipeline(team_id),
@@ -447,11 +454,11 @@ async def get_team_overview(
             )
             for registrierung in pending
         ],
-        registrierung_ends_on=None if registrierung is None else registrierung["end"],
+        registrierung_ends_on=registrierung_ends_on,
         seats=_seats_of(kontakte),
         schiedsrichter=[
-            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(row, today=today), "schiedsrichter_id": row["_id"]})
-            for row in schiedsrichter
+            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(referee, today=today), "schiedsrichter_id": referee["_id"]})
+            for referee in schiedsrichter
         ],
     )
 
