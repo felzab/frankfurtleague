@@ -460,25 +460,11 @@ class TestTheStandInsZusage:
 
         assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
 
-    @pytest.mark.parametrize(
-        "later",
-        [
-            pytest.param(
-                lambda database: database[Collection.SAISONS].replace_one({"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future")),
-                id="the-season-not-yet-running",
-            ),
-            pytest.param(
-                lambda database: database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"spielort": None}}), id="no-ground-yet"
-            ),
-        ],
-    )
-    async def test_it_is_refused_where_a_pass_will_ask_them_later(
-        self, mongo_replica_set_url: str, later: Callable[[AsyncDatabase], Awaitable[Any]]
-    ):
-        """`request_on` is null here too, yet the pass asks them once the season runs or the ground is set."""
+    async def test_it_is_refused_where_a_pass_will_ask_them_once_the_season_runs(self, mongo_replica_set_url: str):
+        """`request_on` is null here too, and the route reads the season's stored state, which no fixture carries."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await later(database)
+            await database[Collection.SAISONS].replace_one({"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future"))
             outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
             stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
 

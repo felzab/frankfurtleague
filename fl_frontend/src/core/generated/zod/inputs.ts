@@ -1755,7 +1755,7 @@ export const SaisonsGetTorschuetzenParams = zod.object({
  * create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
-export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
+export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin = 0;
 
 export const schiedsrichterPostSchiedsrichterBodyEmailMin = 1;
 export const schiedsrichterPostSchiedsrichterBodyEmailMax = 254;
@@ -1764,7 +1764,7 @@ export const schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^
 
 export const SchiedsrichterPostSchiedsrichterBody = zod
   .object({
-    default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
+    default_payment: zod.union([zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin), zod.null()]),
     email: zod.string().min(schiedsrichterPostSchiedsrichterBodyEmailMin).max(schiedsrichterPostSchiedsrichterBodyEmailMax),
     team_id: zod.union([zod.string().regex(schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
   })
@@ -3292,8 +3292,8 @@ export const TeamsResendKontaktConfirmationParams = zod.object({
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee
- * tied to the team, to the team's seats, until the referee confirms and their name takes its place.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverviewPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

@@ -60,7 +60,6 @@ export function SchiedsrichterEditor({
   /** What the last confirmation mail met, after the state's chip where one stands. */
   flag?: ChipProps;
   record: EditorRecord<SchiedsrichterValues>;
-  /** „Keines“, then every club still in the league and the referee's own retired one. */
   teams: readonly Option[];
   rules: BoxRules;
   address: Address;

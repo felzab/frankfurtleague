@@ -22,16 +22,16 @@ from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterSingleResponse,
 )
 from app.api.schiedsrichter.services import (
-    ADMIN_NAME_ORDER,
-    ADMIN_NAME_STAGE,
     ADMIN_ROW_FIELDS,
     EINWILLIGUNG_FIELD,
     INVITE_FIELDS,
+    LISTED_NAME_ORDER,
+    LISTED_NAME_STAGE,
     build_held_address_filter,
     build_unplayed_assignment_filter,
-    compose_admin,
     compose_correction_update,
     compose_entry,
+    compose_listed,
     compose_look_update,
     compose_mint_update,
     find_already_answered_refusal,
@@ -82,8 +82,8 @@ from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
 
-# Admin-guarded, not base: a referee's contact details and club are admin-tier, as every person's are, and so is the
-# fee, which is money.
+# Admin-guarded, not base: what this router serves and writes of a referee, their contact details, club and fee, is the
+# administration's.
 router = APIRouter(
     prefix="/schiedsrichter",
     dependencies=ADMIN_TIER,
@@ -104,14 +104,14 @@ async def get_schiedsrichter(
     schiedsrichter_raw, teams = await concurrently(
         aggregate_many_from_db(
             collection=schiedsrichter_collection,
-            pipeline=[ADMIN_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, ADMIN_NAME_ORDER],
+            pipeline=[LISTED_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, LISTED_NAME_ORDER],
             collation=GERMAN_COLLATION,
         ),
         pull_team_offer(teams_collection=teams_collection, own_team_id=None),
     )
 
     return FLSchiedsrichterListResponse(
-        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_admin(row, today=today)) for row in schiedsrichter_raw],
+        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_listed(row, today=today)) for row in schiedsrichter_raw],
         teams=teams,
     )
 
@@ -135,7 +135,7 @@ async def get_schiedsrichter_by_id(
     """
 
     found = await aggregate_many_from_db(
-        collection=schiedsrichter_collection, pipeline=[{"$match": {"_id": schiedsrichter_id}}, ADMIN_NAME_STAGE], limit=1
+        collection=schiedsrichter_collection, pipeline=[{"$match": {"_id": schiedsrichter_id}}, LISTED_NAME_STAGE], limit=1
     )
     if not found:
         raise DocumentNotFoundError()
@@ -154,7 +154,7 @@ async def get_schiedsrichter_by_id(
     )
 
     return FLSchiedsrichterSingleResponse(
-        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
+        schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_listed(schiedsrichter_raw, today=today)),
         delivery=delivery,
         bookings=[FLSpielJoinedAdmin.model_validate(row) for row in bookings],
         teams=teams,

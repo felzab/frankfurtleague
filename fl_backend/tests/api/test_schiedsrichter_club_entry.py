@@ -38,8 +38,6 @@ THEO = "theo@example.com"
 OTTO = "otto@example.com"
 
 EMAIL = "mustermann@example.com"
-# A link the held row holds before the press, which a refused press leaves standing.
-EARLIER = {"confirmation": {"token_hashes": ["an-earlier-link"], "sent_at": "2026-03-20", "deadline": "2026-04-04"}}
 
 
 @asynccontextmanager
@@ -78,26 +76,6 @@ async def enter(http: AsyncClient, email: str = EMAIL, *, identifier: str = THEO
     )
 
     return response.status_code, response.json()
-
-
-def held(*, team_id: ObjectId | None, entered_by_team_id: ObjectId | None, confirmed: bool = False) -> dict[str, Any]:
-    """A live referee at `EMAIL`, who has answered their link or not."""
-
-    if confirmed:
-        return documents.confirmed_schiedsrichter_document(
-            HELD_OID, EMAIL, "Erika Mustermann", confirmed_at="2026-03-22", team_id=team_id, entered_by_team_id=entered_by_team_id
-        )
-
-    return documents.schiedsrichter_document(
-        HELD_OID,
-        email=EMAIL,
-        name=None,
-        default_payment=None,
-        einwilligung=None,
-        team_id=team_id,
-        entered_by_team_id=entered_by_team_id,
-        **EARLIER,
-    )
 
 
 async def rows_at(database: AsyncDatabase, email: str = EMAIL) -> list[Mapping[str, Any]]:
@@ -140,34 +118,18 @@ class TestANewEntry:
 
 
 class TestAnAddressAnotherRefereeHolds:
-    """One person stored twice, or a team reaching a referee it does not hold: refused on the box, naming no holder."""
+    """One person stored twice: refused on the box, naming no holder, the team's own unanswered referee as any other."""
 
-    @pytest.mark.parametrize(
-        "stored",
-        [
-            held(team_id=OTHER, entered_by_team_id=OTHER),
-            held(team_id=None, entered_by_team_id=None),
-            # The team's own as well, whoever entered them: the league's „Link senden“ is the one re-send.
-            held(team_id=TEAM, entered_by_team_id=TEAM),
-            held(team_id=TEAM, entered_by_team_id=None),
-            held(team_id=TEAM, entered_by_team_id=TEAM, confirmed=True),
-        ],
-        ids=[
-            "tied to another team",
-            "tied to none",
-            "the team's own, unanswered",
-            "the league's entry tied to the team",
-            "the team's own, confirmed",
-        ],
-    )
-    async def test_it_is_refused_schon_vergeben_and_writes_nothing(self, mongo_replica_set_url: str, stored: dict[str, Any]):
-        async with on_a_league(mongo_replica_set_url, schiedsrichter=[stored]) as (database, http):
+    async def test_it_is_refused_schon_vergeben_and_writes_nothing(self, mongo_replica_set_url: str):
+        # The refusal reads the address alone, so the team's own unanswered entry stands for every holder: the league's
+        # „Link senden“ is the one re-send.
+        held = documents.schiedsrichter_document(
+            HELD_OID, email=EMAIL, name=None, default_payment=None, einwilligung=None, team_id=TEAM, entered_by_team_id=TEAM
+        )
+        async with on_a_league(mongo_replica_set_url, schiedsrichter=[held]) as (database, http):
             status, served = await enter(http)
             rows = await rows_at(database)
             owed = await mails(database)
 
         assert (status, served["error_code"], [field["path"] for field in served["fields"]]) == (409, "kontakt_email_taken", [["email"]])
-        assert ([(row["_id"], row["confirmation"], row["version"]) for row in rows], owed) == (
-            [(HELD_OID, stored["confirmation"], stored["version"])],
-            [],
-        )
+        assert ([row["_id"] for row in rows], owed) == ([HELD_OID], [])

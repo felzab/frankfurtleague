@@ -198,7 +198,7 @@ describe("each form's posted names meet its lane's keys", () => {
         minimumAge={16}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
-        schein={{ label: words.scheinHeld, line: words.scheinShow }}
+        schiedsrichter={{ label: words.scheinHeld, line: words.scheinShow }}
       />,
     );
     const person = { first_name: "Erika", last_name: "Muster", phone: "069 90009123" };

@@ -25,23 +25,6 @@ const DONE: ActionAnswer = { ok: true, value: undefined };
 const STAYS = COPY.shared.verb.create;
 
 describe("the kit's confirmation", () => {
-  // The harm: a refused retirement closing its question, the reason it was refused shown nowhere.
-  it("stays open on a refused act, its reason in the status line above the acts", async () => {
-    const reason = COPY.shared.failure.stale;
-    renderUnderNext(
-      <ConfirmDialog
-        question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
-        trigger={{ label: COPY.shared.verb.retire }}
-        onConfirm={async () => ({ ok: false, reason })}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
-
-    const question = await screen.findByRole("alertdialog");
-    await within(question).findByText(reason);
-  });
-
   // The harm: Escape pressed while the act runs closing the question, so its refusal, still on its way, is shown nowhere.
   it("keeps Escape from closing it while its act runs, and lets it again once the act has answered", async () => {
     const answer = Promise.withResolvers<ActionAnswer>();

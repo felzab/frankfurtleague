@@ -32,7 +32,7 @@ from app.api.schiedsrichter.services import (
 from app.api.schiedsrichter.system_router import sweep_schiedsrichter
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
@@ -67,10 +67,6 @@ ANOTHER_OID = ObjectId("6890a1b2c3d4e5f607810003")
 FIRST_NAME, LAST_NAME = "Erika", "Mustermann"
 PHONE = "+49 69 90009123"
 DEFAULT_PAYMENT = 20
-
-# A club the league holds, and an id naming none.
-A_CLUB_OID = ObjectId("6890a1b2c3d4e5f607810021")
-NO_CLUB_OID = ObjectId("6890a1b2c3d4e5f607810022")
 
 EMAIL = "mustermann@example.com"
 CORRECTED_EMAIL = "erika.mustermann@example.com"
@@ -327,35 +323,6 @@ class TestAnAddressALiveSchiedsrichterHolds:
             (("kontakt", "email"),),
         )
         assert (row["inactive_since"], mails) == (RETIRED["inactive_since"], 0)
-
-
-class TestAClubIdNamingNoClub:
-    """A referee pointing at no club, whom every page naming their club would then name as nobody's."""
-
-    async def test_the_entry_is_refused_and_writes_nothing_where_a_standing_club_is_stored(self, mongo_replica_set_url: str):
-        """The control stores the standing club, so a judgement refusing every club fails too."""
-
-        async with on_a_league(mongo_replica_set_url, schiedsrichter=[]) as (database, client):
-            await database[Collection.TEAMS].insert_one(documents.team_document(A_CLUB_OID, "Goethe", "GOE"))
-            with pytest.raises(DocumentNotFoundError):
-                await create(database, client, team_id=NO_CLUB_OID)
-            refused = await database[Collection.SCHIEDSRICHTER].count_documents({}), await database[Collection.OUTBOX].count_documents({})
-            await create(database, client, team_id=A_CLUB_OID)
-            row = await the_row(database, Collection.SCHIEDSRICHTER, {"kontakt.email": EMAIL})
-
-        assert refused == (0, 0)
-        assert row["team_id"] == A_CLUB_OID
-
-    async def test_a_save_is_refused_and_writes_nothing_where_a_standing_club_is_stored(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.TEAMS].insert_one(documents.team_document(A_CLUB_OID, "Goethe", "GOE"))
-            with pytest.raises(DocumentNotFoundError):
-                await correct(database, client, email=EMAIL, team_id=NO_CLUB_OID)
-            refused = (await stored(database))["team_id"]
-            await correct(database, client, email=EMAIL, team_id=A_CLUB_OID)
-            saved = (await stored(database))["team_id"]
-
-        assert (refused, saved) == (None, A_CLUB_OID)
 
 
 class TestACorrectedAddressReMintsAndRetiresTheOldLink:

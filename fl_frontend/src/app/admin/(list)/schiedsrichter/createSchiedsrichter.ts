@@ -9,10 +9,10 @@ import { SchiedsrichterPostSchiedsrichterBody } from "@/core/generated/zod/input
 
 const { shape } = SchiedsrichterPostSchiedsrichterBody;
 
-/** The address, the club and the fee: the referee gives their name and telephone number on their confirmation. */
+/** The league's entry: the address, the club and the fee. */
 const SchiedsrichterForm = z.object({
   email: blankIsNull(shape.email),
-  // „Keines“ is the empty choice, a referee of no club.
+  // The empty choice is a referee of no club.
   team_id: blankIsNull(shape.team_id),
   default_payment: numberBox(shape.default_payment),
   ...PAGE_HOLDER,

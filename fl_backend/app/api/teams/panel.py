@@ -62,11 +62,11 @@ class FLTeamPanelRegistrierung(BaseModel):
 
 
 class FLTeamPanelSchiedsrichter(BaseModel):
-    """One live referee tied to the team, as its card lists them."""
+    """One live referee tied to the team, as its card lists them: never an address the team did not enter."""
 
     schiedsrichter_id: CustomObjectId
-    # The two names joined once the referee has confirmed; before then their address, the one address the card shows,
-    # whoever entered or corrected it.
+    # The two names joined once the referee has confirmed; before then the address of the team's own entry, the one
+    # address the card shows, as a referee the league tied to the team waits off the card for their answer.
     name: CustomNonEmptyString
     state: FLConfirmationState
     # Judged on the read at the server's Berlin date, so no page compares the licence's day to a clock of its own.
@@ -86,12 +86,12 @@ class FLTeamOverviewResponse(BaseReadModel):
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung]
     aufstellungen: list[FLTeamPanelAufstellung]
     registrierungen: list[FLTeamPanelRegistrierung]
-    # The last day of the season's ordinary registration, after which a pupil's entry is a Nachnominierung; null for a
-    # season holding no registration window.
+    # The last day of the season's ordinary registration, after which a pupil's entry is a Nachnominierung; null while
+    # the season takes no registration.
     registrierung_ends_on: CustomDateString | None
     # One per person, an empty seat answered with no name: three, or two where the Trainer holds a second seat.
     seats: list[FLTeamSeat]
-    # Every one the card shows, uncapped, in the administration's name order.
+    # Every one the card shows, uncapped, in their listed name's order.
     schiedsrichter: list[FLTeamPanelSchiedsrichter]
 
 

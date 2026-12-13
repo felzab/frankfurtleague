@@ -92,7 +92,7 @@ type Roster = {
   act: ReactElement;
 };
 
-// Under the rows a line apart from them; alone, the empty line's own row, as a seat nobody holds stands.
+// Ruled off from the rows above it, or, with no rows, unruled as the empty line's own row, as an empty seat stands.
 const rosterFoot = tv({
   base: "grid justify-items-start gap-2 px-4 py-3",
   variants: { alone: { false: "border-t border-border" } },

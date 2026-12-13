@@ -3511,8 +3511,8 @@ export const getTeamsGetTeamOverviewUrl = (teamId: string, saisonId: string) => 
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee
- * tied to the team, to the team's seats, until the referee confirms and their name takes its place.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverview = async (

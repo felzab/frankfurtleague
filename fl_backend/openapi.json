@@ -837,18 +837,6 @@
             "title": "Schiedsrichter Id",
             "type": "string"
           },
-          "team_id": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9a-fA-F]{24}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Team Id"
-          },
           "team_name": {
             "anyOf": [
               {
@@ -864,7 +852,6 @@
         "required": [
           "schiedsrichter_id",
           "name",
-          "team_id",
           "schein_expires_on",
           "kontakt",
           "birth_date",
@@ -8508,9 +8495,16 @@
         "description": "The league's entry: the address the referee confirms at, who gives the rest of their details themselves.",
         "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "email": {
             "maxLength": 254,
@@ -17032,7 +17026,7 @@
         "type": "object"
       },
       "FLTeamPanelSchiedsrichter": {
-        "description": "One live referee tied to the team, as its card lists them.",
+        "description": "One live referee tied to the team, as its card lists them: never an address the team did not enter.",
         "properties": {
           "name": {
             "minLength": 1,
@@ -25085,7 +25079,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/overview": {
       "get": {
-        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee\ntied to the team, to the team's seats, until the referee confirms and their name takes its place.",
+        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the\nteam's own seat entered, to the team's seats, until the referee confirms and their name takes its place.",
         "operationId": "teams_get_team_overview",
         "parameters": [
           {

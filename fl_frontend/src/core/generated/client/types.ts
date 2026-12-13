@@ -383,7 +383,6 @@ export interface FLAccountSchiedsrichterEinwilligung {
   schein_expires_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   schiedsrichter_id: string;
-  team_id: string | null;
   team_name: string | null;
 }
 
@@ -3988,8 +3987,7 @@ export interface FLPostSaisonPayload {
  * The league's entry: the address the referee confirms at, who gives the rest of their details themselves.
  */
 export interface FLPostSchiedsrichterPayload {
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
   /**
    * @minLength 1
    * @maxLength 254
@@ -5738,7 +5736,7 @@ export interface FLTeamPanelRegistrierung {
 }
 
 /**
- * One live referee tied to the team, as its card lists them.
+ * One live referee tied to the team, as its card lists them: never an address the team did not enter.
  */
 export interface FLTeamPanelSchiedsrichter {
   /** @minLength 1 */

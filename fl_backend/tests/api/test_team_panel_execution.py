@@ -110,13 +110,10 @@ ROWS = [
 
 REGISTRIERUNG_END = "2025-12-15"
 
-# The two addresses the Übersicht serves: the team's unanswered referees, one its own seat entered and one the league
-# tied to it.
+# The one address the Übersicht serves: a referee the team's own seat entered, who has not answered yet.
 CLUB_ENTRY = "kai.pfeife@example.com"
-LEAGUE_ENTRY = "lea.liga@example.com"
 RITA = ObjectId("6890a1b2c3d4e5f6079900d1")
 KAI = ObjectId("6890a1b2c3d4e5f6079900d2")
-LEA = ObjectId("6890a1b2c3d4e5f6079900d3")
 
 
 def schiedsrichter(oid: ObjectId, email: str, name: str | None, **fields: Any) -> dict[str, Any]:
@@ -135,8 +132,8 @@ SCHIEDSRICHTER = [
     schiedsrichter(KAI, CLUB_ENTRY, None, team_id=TEAM, entered_by_team_id=TEAM),
     # Retired: off the card.
     schiedsrichter(ObjectId(), "ina@example.com", "Ina Ruhe", team_id=TEAM, inactive_since="2026-03-01"),
-    # Tied to the team by the league before answering: listed by its address, as the team's own entry is.
-    schiedsrichter(LEA, LEAGUE_ENTRY, None, team_id=TEAM),
+    # Tied to the team by the league before answering: an address the team was never given, so off the card.
+    schiedsrichter(ObjectId(), "lea.liga@example.com", None, team_id=TEAM),
     # Another club's.
     schiedsrichter(ObjectId(), "olaf@example.com", "Olaf Anders", team_id=OTHER, entered_by_team_id=OTHER),
 ]
@@ -267,14 +264,11 @@ class TestEachReadAnswersTheTeamsSeatHoldersAlone:
 
         assert (status, served["error_code"]) == (403, "role_not_held")
 
-    @pytest.mark.parametrize(("what", "addresses"), [("overview", [CLUB_ENTRY, LEAGUE_ENTRY]), ("spiele", [])])
+    @pytest.mark.parametrize(("what", "addresses"), [("overview", [CLUB_ENTRY]), ("spiele", [])])
     async def test_no_address_telephone_birthdate_or_other_teams_reason_at_any_depth(
         self, mongo_replica_set_url: str, what: str, addresses: list[str]
     ):
-        """Over the serialised body, keys and values both, so a nested block cannot smuggle one in.
-
-        The only addresses served are those of the team's own referees still unanswered.
-        """
+        """Over the serialised body, keys and values both, so a nested block cannot smuggle one in."""
 
         status, served = await read(mongo_replica_set_url, what)
 
@@ -326,17 +320,13 @@ class TestTheOverview:
         assert served["registrierung_ends_on"] == REGISTRIERUNG_END
 
     async def test_it_lists_the_teams_referees_by_what_the_team_may_see(self, mongo_replica_set_url: str):
-        """A confirmed referee by name, and each unanswered one by its address, whoever entered them.
-
-        A retired referee and another club's stay off the card.
-        """
+        """A confirmed referee by name and the team's own unanswered entry by its address, the rest off the card."""
 
         status, served = await read(mongo_replica_set_url, "overview")
 
         assert status == 200
         assert served["schiedsrichter"] == [
             {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "schein_state": "missing"},
-            {"schiedsrichter_id": str(LEA), "name": LEAGUE_ENTRY, "state": "valid", "schein_state": "missing"},
             {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "schein_state": "valid"},
         ]
 

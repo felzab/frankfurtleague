@@ -25,25 +25,22 @@ export function ConfirmationFields({
   minimumAge,
   earliestBirth,
   latestBirth,
-  schein,
+  schiedsrichter,
 }: {
   einwilligung: Einwilligung;
   media: SwitchWording;
   minimumAge: number;
   earliestBirth: CalendarDay;
   latestBirth: CalendarDay;
-  /**
-   * A referee's confirmation, which alone asks the person's names and number, since only an address entered them, and
-   * closes on the licence they declare.
-   */
-  schein?: Schein;
+  /** A referee's confirmation: their names and number, which only an address entered, and the licence they declare. */
+  schiedsrichter?: Schein;
 }) {
   const einwilligungLine = useId();
   const mediaLine = useId();
 
   return (
     <>
-      {schein !== undefined && (
+      {schiedsrichter !== undefined && (
         <>
           <TextField
             label={COPY.shared.firstName}
@@ -103,10 +100,10 @@ export function ConfirmationFields({
         line={media.line}
       />
       {/* Below both consents, which stay together, and the last field before the press. */}
-      {schein !== undefined && (
+      {schiedsrichter !== undefined && (
         <Checkbox
-          label={schein.label}
-          description={schein.line}
+          label={schiedsrichter.label}
+          description={schiedsrichter.line}
           name="schein_held"
         />
       )}

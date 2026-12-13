@@ -68,4 +68,17 @@ describe("a referee's save", () => {
     ]);
     expect(answer).toStrictEqual({ ok: true, value: WRITTEN.version });
   });
+
+  // The harm: the emptied fee is saved back as the stored one under „Gespeichert“, and every later booking of the
+  // referee fills it in.
+  it("clears the fee its box was emptied of", async () => {
+    await saveSchiedsrichter({
+      id: SCHIEDSRICHTER_ID,
+      version: EDITOR_VERSION,
+      changes: { default_payment: "" },
+      holder: ADMIN_EMAIL,
+    });
+
+    expect(backend.sent.find(({ method }) => method === "PATCH")?.body).toMatchObject({ default_payment: null });
+  });
 });

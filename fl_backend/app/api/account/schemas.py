@@ -38,7 +38,7 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
 
     # Null while the league has set no fee.
     default_payment: int | None
-    # The club's own name, today; null where `team_id` is, or where the club's document is gone.
+    # The club's own name, today; null for a referee of no club.
     team_name: str | None
     einwilligung: FLAccountEinwilligung
     evidence_state: FLEinwilligungState

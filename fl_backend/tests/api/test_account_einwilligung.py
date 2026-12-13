@@ -426,9 +426,9 @@ class TestTheAccountPagesRead:
         body = response.json()
         assert body["spieler"]["spieler_id"] == str(PUPIL_OID)
         assert [
-            (record["schiedsrichter_id"], record["name"], record["team_id"], record["schein_expires_on"], record["birth_date"])
+            (record["schiedsrichter_id"], record["name"], record["schein_expires_on"], record["birth_date"])
             for record in body["schiedsrichter"]
-        ] == [(str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", str(SCHIEDSRICHTER_TEAM_OID), SCHEIN_EXPIRES_ON, ADULT_BIRTHDATE)]
+        ] == [(str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHEIN_EXPIRES_ON, ADULT_BIRTHDATE)]
         assert [(seat["team_name"], seat["saison_id"], sorted(seat["seats"]), seat["media"], seat["givable"]) for seat in body["seats"]] == [
             (ROW_NAME_B, ACTIVE_SAISON, ["stellvertretung"], True, True),
             (ROW_NAME_A_PAST, PAST_SAISON, ["ansprechperson", "trainer"], True, False),

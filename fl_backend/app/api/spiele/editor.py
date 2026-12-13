@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
-from app.api.schiedsrichter.services import ADMIN_NAME, ADMIN_NAME_ORDER, ADMIN_NAME_STAGE
+from app.api.schiedsrichter.services import LISTED_NAME, LISTED_NAME_ORDER, LISTED_NAME_STAGE
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
     FLSpielberichtCard,
@@ -408,7 +408,7 @@ async def _without_einwilligung(
         pull_whole_from_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
-            projection={"name": ADMIN_NAME},
+            projection={"name": LISTED_NAME},
         ),
     )
     spieler = await pull_whole_from_db(
@@ -523,8 +523,8 @@ async def read_spiel_editor(
             collection=schiedsrichter_collection,
             pipeline=[
                 {"$match": _offered(booked_schiedsrichter)},
-                ADMIN_NAME_STAGE,
-                ADMIN_NAME_ORDER,
+                LISTED_NAME_STAGE,
+                LISTED_NAME_ORDER,
                 {"$limit": LIST_LIMIT_DEFAULT},
                 {"$project": {"name": 1, "default_payment": 1, **dict.fromkeys(BOOKED_SCHIEDSRICHTER_FIELDS, 1)}},
             ],
