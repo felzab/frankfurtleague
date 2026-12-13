@@ -3,82 +3,90 @@ import { useState } from "react";
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { Aufstellung, aufstellungValue } from "./Aufstellung";
+import { Aufstellung } from "./Aufstellung";
 import { HeldForm } from "./HeldForm";
 
-import type { Copy } from "@/core/copy";
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { AufstellungSpieler, AufstellungValue, AufstellungWords, NamelessEntry } from "./Aufstellung";
+import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice, NamelessEntry } from "./Aufstellung";
 
 const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1", params: {} };
 
 const MAX = 11;
 const WORDS: AufstellungWords = {
   picked: COPY.shared.spieler,
-  rest: COPY.shared.kader,
-  name: COPY.shared.name,
-  nummer: COPY.kader.nummer,
-  position: COPY.kader.position,
-  starts: COPY.shared.startelf,
-  pick: COPY.shared.verb.create,
+  rest: COPY.aufstellung.rest,
+  startelf: COPY.shared.startelf,
+  bank: COPY.shared.bank,
+  formation: COPY.aufstellung.formation,
+  last: COPY.aufstellung.last,
+  lineUp: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
+  more: COPY.aufstellung.more,
   none: { kind: "none", plural: COPY.shared.spieler },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
-  startersFull: COPY.shared.field.max(MAX),
   nomineeLocked: COPY.template.draftUnsaved,
   anonymous: COPY.shared.anonymous,
 };
 
-/** A pupil's box as the editor names it. */
-const boxOf = (id: string) => `picked.${id}`;
+const FORMATIONS: FormationChoice<string>[] = [
+  { id: "4-4-2", label: COPY.aufstellung.formations["4-4-2"], lines: [1, 4, 4, 2] },
+  { id: "4-3-3", label: COPY.aufstellung.formations["4-3-3"], lines: [1, 4, 3, 3] },
+  { id: "ohne", label: COPY.aufstellung.formations.ohne, lines: null },
+];
+const [TOR, ABWEHR, MITTELFELD, ANGRIFF] = ["Tor", "Abwehr", "Mittelfeld", "Angriff"] as const;
+const LINE_NAMES = [{ record: TOR }, { record: ABWEHR }, { record: MITTELFELD }, { record: ANGRIFF }] as const;
 
 const nameOf = (nummer: number) => `Spieler ${String(nummer)}`;
+const idOf = (nummer: number) => `p${String(nummer)}`;
 
-/** `count` regular pupils numbered from 1, each id sorting the other way round, so the lists' order is the numbers' alone. */
-const kader = (count: number): AufstellungSpieler[] =>
-  Array.from({ length: count }, (_, index) => ({ id: `p${String(99 - index)}`, name: { record: nameOf(index + 1) }, nummer: index + 1 }));
-
-const idOf = (nummer: number) => `p${String(100 - nummer)}`;
+/** A regular pupil of the squad, numbered, at a position. */
+const pupil = (nummer: number, position: string = ABWEHR): AufstellungSpieler => ({
+  id: idOf(nummer),
+  name: { record: nameOf(nummer) },
+  short: { record: `S. ${String(nummer)}` },
+  nummer,
+  position: { record: position },
+});
 
 const nominee = (nummer: number): AufstellungSpieler => ({
-  id: `n${String(nummer)}`,
-  name: { record: nameOf(nummer) },
-  nummer,
+  ...pupil(nummer),
   nominee: true,
   chip: { tone: "info", label: COPY.shared.state.nominee },
+});
+
+/** A line-up of `formation`: each pupil by number on the spot given, the rest free, and the bench. */
+const lineUp = (spots: Record<number, number>, bank: number[] = [], formation = "4-4-2"): AufstellungValue => ({
+  formation,
+  startelf: Array.from({ length: MAX }, (_, slot) => (spots[slot] === undefined ? "" : idOf(spots[slot]))),
+  bank: bank.map(idOf).sort(),
 });
 
 /** The block over a value held as its page's editor holds it, `seen` taking each value it raises. */
 function Held({
   spieler,
-  start = aufstellungValue([], []),
+  start,
   seen,
-  refusals,
   nameless = [],
 }: {
   spieler: AufstellungSpieler[];
-  start?: AufstellungValue;
+  start: AufstellungValue;
   seen?: (value: AufstellungValue) => void;
-  refusals?: Record<string, Copy>;
   nameless?: ReadonlyArray<NamelessEntry>;
 }) {
   const [value, setValue] = useState(start);
   return (
-    // In its editor's form, which holds the save's refusals by each pupil's box.
     <HeldForm
       rules={{}}
-      fieldErrors={
-        refusals === undefined ? undefined : Object.fromEntries(Object.entries(refusals).map(([pupil, text]) => [boxOf(pupil), text]))
-      }
+      fieldErrors={undefined}
       isBusy={false}
       onSend={() => undefined}>
       <Aufstellung
-        boxOf={boxOf}
+        boxOf={(id) => `spieler.${id}`}
         spieler={spieler}
         value={value}
         nameless={nameless}
@@ -86,6 +94,9 @@ function Held({
           setValue(next);
           seen?.(next);
         }}
+        formations={FORMATIONS}
+        lineNames={LINE_NAMES}
+        last={null}
         startersMax={MAX}
         words={WORDS}
       />
@@ -93,152 +104,161 @@ function Held({
   );
 }
 
-/** A pupil's name at the start of what names its row, with whatever follows it there. */
-const named = (nummer: number) => new RegExp(`^${nameOf(nummer)}(?!\\d)`);
-const rowOf = (nummer: number) => screen.getByRole("row", { name: named(nummer) });
-// Found in its row: every row's word and cross have the same name.
-const pick = (nummer: number) => userEvent.click(within(rowOf(nummer)).getByRole("button", { name: WORDS.pick }));
-const tickOf = (nummer: number) => screen.getByRole<HTMLInputElement>("checkbox", { name: `${WORDS.starts} ${nameOf(nummer)}` });
-/** The box a tick draws beside its hidden input, which a person sees. */
-const drawnBoxOf = (nummer: number) => tickOf(nummer).closest("label")?.querySelector('[data-kit-focus="box"]');
-const crossOf = (nummer: number) => within(rowOf(nummer)).getByRole("button", { name: WORDS.remove });
+beforeEach(() => {
+  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
+  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
+  // jsdom lays nothing out, so „Nicht aufgestellt“'s row measures nothing.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = () => undefined;
+      unobserve = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
+});
 
-/** The names a list shows, in its rows' order. */
-const namesIn = (list: Copy) =>
-  within(screen.getByRole("table", { name: list }))
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+/** The page, a line or a list, by the two queries the cases ask of it. */
+type Scope = Pick<typeof screen, "getByRole" | "getAllByRole">;
 
-const ids = (...nummern: number[]) => nummern.map(idOf).sort();
+/** The line of the pitch a screen reader hears by its position. */
+const line = (name: string) => within(screen.getByRole("group", { name }));
+/** Opens the list of the spot or mark `control` names, in `scope`, and answers the list. */
+async function open(scope: Scope, control: string) {
+  // The first such control, which a line or the page holds.
+  await userEvent.click(scope.getAllByRole("button", { name: control })[0] as HTMLElement);
+  return within(screen.getByRole("menu"));
+}
+/** The names a list's group under `head` holds, in its order. */
+const namesUnder = (menu: Scope, head: string) =>
+  within(menu.getByRole("group", { name: head }))
+    .getAllByRole("menuitem")
+    .map((item) => /Spieler \d+/.exec(item.textContent)?.[0]);
+const choose = (menu: Scope, nummer: number) => userEvent.click(menu.getByRole("menuitem", { name: new RegExp(`\\b${nameOf(nummer)}\\b`) }));
 
-describe("a line-up", () => {
-  // The harm: a twelfth starter the save then refuses with nothing on the row saying which, a pupil taken out who still
-  // starts, or lists in the order of the presses.
-  it("names pupils into one list in shirt-number order, lets eleven start, refuses a twelfth on its row, and takes a row out", async () => {
+describe("a line-up's spots", () => {
+  // The harm: a pupil placed twice, or lost: a pupil chosen for a spot still standing where he stood, or the spot's
+  // holder vanishing from the line-up.
+  it("place the pupil chosen and take him out of where he stood, the holder taking his place", async () => {
     const seen = vi.fn();
     renderUnderNext(
       <Held
-        spieler={kader(13)}
+        spieler={[pupil(1, TOR), pupil(12, TOR), pupil(13)]}
+        start={lineUp({}, [12])}
         seen={seen}
       />,
       AT_ADDRESS,
     );
-    expect(screen.getByText(COPY.shared.empty.none(COPY.shared.spieler))).toBeTruthy();
 
-    // Named from the highest number down, twelve of the thirteen.
-    for (let nummer = 12; nummer >= 1; nummer -= 1) await pick(nummer);
-    expect(namesIn(WORDS.picked)).toStrictEqual(Array.from({ length: 12 }, (_, index) => nameOf(index + 1)));
-    expect(namesIn(WORDS.rest)).toStrictEqual([nameOf(13)]);
+    await choose(await open(line(TOR), WORDS.lineUp), 1);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1 }, [12]));
 
-    for (let nummer = 1; nummer <= MAX; nummer += 1) await userEvent.click(tickOf(nummer));
-    const full = { picked: ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), starters: ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) };
-    expect(seen).toHaveBeenLastCalledWith(full);
-
-    // The twelfth: refused on its own row by the press.
-    expect(within(rowOf(12)).queryByText(WORDS.startersFull)).toBeNull();
-    const raised = seen.mock.calls.length;
-    await userEvent.click(tickOf(12));
-    expect(tickOf(12).checked).toBe(false);
-    expect(seen).toHaveBeenCalledTimes(raised);
-    expect(within(rowOf(12)).getByText(WORDS.startersFull)).toBeTruthy();
-
-    // A starter less makes room, and the refusal goes with the change.
-    await userEvent.click(tickOf(3));
-    expect(screen.queryByText(WORDS.startersFull)).toBeNull();
-    await userEvent.click(tickOf(12));
-    expect(seen).toHaveBeenLastCalledWith({ ...full, starters: ids(1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12) });
-
-    // Taken out, a starter starts no longer, and stands among the others again at its number's place.
-    await userEvent.click(crossOf(5));
-    expect(seen).toHaveBeenLastCalledWith({
-      picked: ids(1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12),
-      starters: ids(1, 2, 4, 6, 7, 8, 9, 10, 11, 12),
-    });
-    expect(namesIn(WORDS.rest)).toStrictEqual([nameOf(5), nameOf(13)]);
-  });
-});
-
-describe("a line-up's states", () => {
-  // The harm: a pupil the squad lost offered again once taken out, or a refused entry with no row saying which.
-  it("says a refused pupil's reason and a departed pupil's state on their own rows, and offers a departed one no more", async () => {
-    const gone: AufstellungSpieler = { id: "g1", name: { record: nameOf(40) }, nummer: 40, gone: COPY.kader.deregistered };
-    renderUnderNext(
-      <Held
-        spieler={[...kader(2), gone]}
-        start={aufstellungValue([idOf(1), "g1"], [])}
-        refusals={{ [idOf(1)]: COPY.shared.failure.stale }}
-      />,
-      AT_ADDRESS,
-    );
-
-    expect(within(rowOf(1)).getByText(COPY.shared.failure.stale)).toBeTruthy();
-    expect(within(rowOf(40)).getByText(COPY.kader.deregistered)).toBeTruthy();
-    expect(tickOf(40).disabled).toBe(true);
-
-    await userEvent.click(crossOf(40));
-    expect(namesIn(WORDS.rest)).toStrictEqual([nameOf(2)]);
+    // The keeper's own spot, given to the pupil on the bench: the two change places.
+    await choose(await open(line(TOR), nameOf(1)), 12);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 12 }, [1]));
   });
 
-  // The harm: a screen reader left where the save's press left it, finding the refused pupil by itself.
-  it("marks a refused pupil's tick and hands it the focus once the refusal commits", () => {
-    const start = aufstellungValue([idOf(1), idOf(2)], []);
-    const { rerender } = renderUnderNext(
-      <Held
-        spieler={kader(2)}
-        start={start}
-      />,
-      AT_ADDRESS,
-    );
-
-    rerender(
-      <Held
-        spieler={kader(2)}
-        start={start}
-        refusals={{ [idOf(2)]: COPY.shared.failure.stale }}
-      />,
-    );
-
-    expect(document.activeElement).toBe(tickOf(2));
-    expect(tickOf(2).getAttribute("aria-invalid")).toBe("true");
-    expect(tickOf(1).hasAttribute("aria-invalid")).toBe(false);
-    // The drawn box's red edge, which the kit draws from React Aria's invalid state.
-    expect(drawnBoxOf(2)?.classList.contains("border-danger")).toBe(true);
-    expect(drawnBoxOf(1)?.classList.contains("border-danger")).toBe(false);
-  });
-});
-
-// The harm: the start of an entry naming nobody left out of the count, so the page lets a twelfth start and the write
-// refuses it; or such an entry let into the draft, where a press could take it out or tick it.
-describe("a line-up keeping entries naming nobody", () => {
-  it("draws them read-only, counts them as named, starting and regular, and keeps them out of the value", async () => {
+  // The harm: a nominee named past the gap, which the save refuses with nothing on the spot saying why, and which only a
+  // contact who counts the regular pupils sees coming.
+  it("lock a nominee the regular pupils leave no gap for, with the reason, and name him while they leave one", async () => {
     const seen = vi.fn();
-    renderUnderNext(
+    const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
+    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    const { unmount } = renderUnderNext(
       <Held
-        spieler={[...kader(11), nominee(20)]}
-        start={aufstellungValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))}
-        nameless={[{ starts: true }]}
+        spieler={[...regulars, nominee(20)]}
+        start={lineUp(tenStart, [11])}
         seen={seen}
       />,
       AT_ADDRESS,
     );
-    const picked = within(screen.getByRole("table", { name: WORDS.picked }));
-    const kept = picked.getByRole("checkbox", { name: `${WORDS.starts} ${COPY.shared.anonymous}` });
 
-    expect(kept).toHaveProperty("checked", true);
-    expect(kept).toHaveProperty("disabled", true);
-    expect(picked.getAllByRole("button", { name: WORDS.remove })).toHaveLength(10);
-    // The count beside the list's heading, which no figure of the card's ten numbered rows repeats.
-    const card = screen.getByRole("heading", { name: WORDS.picked }).closest("section") as HTMLElement;
-    expect(within(card).getByText("11")).toBeTruthy();
+    // Eleven regular pupils named: the nominee's entry stands locked, and a press names nobody.
+    const locked = await open(line(ANGRIFF), WORDS.lineUp);
+    const entry = locked.getByRole("menuitem", { name: new RegExp(nameOf(20)) });
+    expect(entry.getAttribute("aria-describedby")).not.toBeNull();
+    expect(within(entry).getByText(WORDS.nomineeLocked)).toBeTruthy();
+    await userEvent.click(entry);
+    expect(seen).not.toHaveBeenCalled();
+    unmount();
 
-    // Ten named and the kept start make eleven: an eleventh named regular leaves a nominee no gap, and no twelfth starts.
-    await pick(11);
-    expect(within(rowOf(20)).getByRole("button", { name: WORDS.pick }).getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(tickOf(11));
-    expect(tickOf(11).checked).toBe(false);
-    expect(seen.mock.calls.at(-1)?.[0]).toStrictEqual(
-      aufstellungValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+    // Ten named leave him the eleventh place.
+    renderUnderNext(
+      <Held
+        spieler={[...regulars, nominee(20)]}
+        start={lineUp(tenStart)}
+        seen={seen}
+      />,
+      AT_ADDRESS,
     );
+    await choose(await open(line(ANGRIFF), WORDS.lineUp), 20);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ ...tenStart, 10: 20 }));
+  });
+
+  // The harm: a played match's erased starter moved or overwritten, which the write refuses as a spot held twice, or
+  // which records another pupil where he played.
+  it("keep a nameless starter on his spot, read-only, which no choice takes", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(2), pupil(3)]}
+        start={lineUp({})}
+        nameless={[{ starts: true, slot: 0 }]}
+        seen={seen}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(line(TOR).getByText(COPY.shared.anonymous)).toBeTruthy();
+    expect(line(TOR).queryByRole("button")).toBeNull();
+
+    // Without a formation a pupil added takes the first spot the nameless starter leaves.
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations.ohne }));
+    // The Startelf's „+“, which stands before the bench's.
+    await choose(await open(screen, WORDS.lineUp), 2);
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 2 }, [], "ohne"));
+  });
+
+  // The harm: a pupil lost or placed twice in a swap between two starters, or a starter moved to a free spot still
+  // holding his old one.
+  it("change two starters' places from a held spot's „Startelf“, and move one to a free spot, freeing his old one", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(2), pupil(3)]}
+        start={lineUp({ 1: 2, 2: 3 })}
+        seen={seen}
+      />,
+      AT_ADDRESS,
+    );
+
+    const held = await open(line(ABWEHR), nameOf(2));
+    await userEvent.click(within(held.getByRole("group", { name: WORDS.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }));
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 3, 2: 2 }));
+
+    const free = await open(line(MITTELFELD), WORDS.lineUp);
+    await userEvent.click(within(free.getByRole("group", { name: WORDS.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }));
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
+  });
+
+  // The harm: a coach filling the keeper's spot scrolls past every outfield pupil to find the keepers.
+  it("list the pupils of the spot's own line first in each group, each part in shirt-number order", async () => {
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, ABWEHR), pupil(2, TOR), pupil(3, ANGRIFF), pupil(4, TOR), pupil(5, ANGRIFF), pupil(6, TOR)]}
+        start={lineUp({ 1: 1, 9: 5 }, [6])}
+      />,
+      AT_ADDRESS,
+    );
+
+    const keeper = await open(line(TOR), WORDS.lineUp);
+    expect(namesUnder(keeper, WORDS.rest)).toStrictEqual([nameOf(2), nameOf(4), nameOf(3)]);
+    expect(namesUnder(keeper, WORDS.startelf)).toStrictEqual([nameOf(1), nameOf(5)]);
+    await userEvent.keyboard("{Escape}");
+
+    const striker = await open(line(ANGRIFF), WORDS.lineUp);
+    expect(namesUnder(striker, WORDS.rest)).toStrictEqual([nameOf(3), nameOf(2), nameOf(4)]);
+    expect(namesUnder(striker, WORDS.startelf)).toStrictEqual([nameOf(5), nameOf(1)]);
   });
 });

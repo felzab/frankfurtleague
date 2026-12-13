@@ -820,10 +820,10 @@ const DESIGN_BANS = [
     {
       regex: kitModule("Tooltip"),
       message:
-        "The kit's `Tooltip` names an icon-only `Button`, a glyph segment of `GlyphChoices`, a link of the collapsed rail or `Link`'s icon-only placement, or says a locked act's reason, and nothing else.",
+        "The kit's `Tooltip` names an icon-only `Button`, a pitch spot's or „Bank“'s „+“, a glyph segment of `GlyphChoices`, a link of the collapsed rail or `Link`'s icon-only placement, or says a locked act's reason, and nothing else.",
     },
     PRODUCTION,
-    { allow: ["src/kit/Button.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
+    { allow: ["src/kit/Button.tsx", "src/kit/Aufstellung.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
   ),
   importBan(
     {
@@ -841,6 +841,7 @@ const DESIGN_BANS = [
         "src/kit/TabelleTable.tsx",
         "src/kit/Card.tsx",
         "src/kit/Aufstellung.tsx",
+        "src/kit/Menu.tsx",
         "src/kit/SpielRow.tsx",
         "src/kit/SpielHead.tsx",
         "src/kit/StageFold.tsx",

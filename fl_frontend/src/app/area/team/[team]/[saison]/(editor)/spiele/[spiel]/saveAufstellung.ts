@@ -8,7 +8,7 @@ import { aufstellungenPutAufstellungSelf } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungSelfBody, AufstellungenPutAufstellungSelfParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { entriesOf, FORMATION, refusedRows } from "@/features/aufstellungen/payload";
+import { FREE, payloadOf, refusedPupils } from "@/features/aufstellungen/payload";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 
 import type { LaneAnswer } from "@/core/action";
@@ -22,7 +22,17 @@ const SaveAufstellung = z.object({
   team_id: AufstellungenPutAufstellungSelfParams.shape.team_id,
   id: AufstellungenPutAufstellungSelfParams.shape.spiel_id,
   version: AufstellungenPutAufstellungSelfBody.shape.version,
-  changes: z.object({ picked: z.array(ids).readonly(), starters: z.array(ids).readonly() }).partial(),
+  // The eleven spots by their slot, a free one empty, and the bench.
+  changes: z
+    .object({
+      formation: AufstellungenPutAufstellungSelfBody.shape.formation,
+      startelf: z
+        .array(ids.or(z.literal(FREE)))
+        .length(STARTERS_MAX)
+        .readonly(),
+      bank: z.array(ids).readonly(),
+    })
+    .partial(),
 });
 
 /** The write takes the line-up whole, so the half the editor left alone is read again here and sent as stored. */
@@ -36,17 +46,17 @@ export const saveAufstellung = action({
     const stored = await getAufstellungSelf(id, team_id);
     if (stored === null) return { ok: false, reason: COPY.shared.failure.stale };
 
-    const spieler = entriesOf(stored, changes);
+    const payload = payloadOf(stored, changes, version);
     let written;
     try {
-      written = await aufstellungenPutAufstellungSelf(id, team_id, { formation: FORMATION, spieler, version });
+      written = await aufstellungenPutAufstellungSelf(id, team_id, payload);
     } catch (error) {
-      // A pupil refused by entry is marked on their row; every other refusal the action words.
-      const rows = refusedRows(error, spieler);
-      if (rows === undefined) throw error;
-      return rows;
+      // A pupil refused by entry is marked on their mark; every other refusal the action words.
+      const pupils = refusedPupils(error, payload.spieler);
+      if (pupils === undefined) throw error;
+      return pupils;
     }
-    const short = shortfallsOf(spieler);
+    const short = shortfallsOf(payload.spieler);
     return short === null
       ? { ok: true, value: written.version }
       : { ok: true, value: written.version, note: SERVER_COPY.aufstellung.savedShort(short) };

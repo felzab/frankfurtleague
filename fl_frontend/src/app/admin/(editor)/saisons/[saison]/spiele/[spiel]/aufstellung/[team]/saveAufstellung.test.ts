@@ -48,6 +48,9 @@ const STORED: FLAufstellungResponse = {
   last: null,
 };
 
+/** The eleven spots as the editor sends them, each pupil on the slot given, the others free. */
+const spots = (held: Record<number, string>) => Array.from({ length: 11 }, (_, slot) => held[slot] ?? "");
+
 const refusing: { write: (() => Response) | null } = { write: null };
 const reading = { stored: STORED };
 
@@ -73,10 +76,16 @@ const calls = backend.sent;
 const { saveAufstellung } = await import("./saveAufstellung");
 
 describe("the league's save of a line-up", () => {
-  // The write takes the line-up whole: sent for another match or club it would write that line-up, and the half the
-  // editor did not change left out would empty it, each answered „Gespeichert“.
-  it("writes the line-up of the match and the club it names, whole, the starters it changed over the pupils as stored", async () => {
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { starters: [ONE] } });
+  // The write takes the line-up whole: sent for another match or club it would write that line-up, the half the editor
+  // did not change left out would empty it, and a spot sent other than shown puts a pupil where the club did not, each
+  // answered „Gespeichert“.
+  it("writes the line-up of the match and the club it names, whole, in its formation, each starter on his spot", async () => {
+    const answer = await saveAufstellung({
+      team_id: TEAM,
+      id: SPIEL,
+      version: 3,
+      changes: { formation: "4-4-2", startelf: spots({ 0: ONE }), bank: [TWO] },
+    });
 
     expect(calls.map(({ path, method, body }) => ({ endpoint: path, method, body: body ?? null }))).toStrictEqual([
       { endpoint: `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`, method: "GET", body: null },
@@ -85,9 +94,9 @@ describe("the league's save of a line-up", () => {
         method: "PUT",
         // In shirt-number order, on the version the editor read.
         body: {
-          formation: "ohne",
+          formation: "4-4-2",
           spieler: [
-            { spieler_id: ONE, starts: true, slot: null },
+            { spieler_id: ONE, starts: true, slot: 0 },
             { spieler_id: TWO, starts: false, slot: null },
           ],
           version: 3,
@@ -98,18 +107,31 @@ describe("the league's save of a line-up", () => {
   });
 
   // The harm: the write keeps an entry naming nobody only where it is sent, so a save leaving it out takes a played
-  // match's record of a pupil who played out of it for good.
-  it("sends the stored entries naming nobody back after the pupils, as stored", async () => {
+  // match's record of a pupil who played out of it for good; and a nameless starter sent without a spot under a
+  // formation, or with one under none, has the save of that played match refused.
+  it("sends the stored entries naming nobody back after the pupils, a nameless starter on the first spot free", async () => {
+    // Stored without a formation, so no starter holds a spot: in stored order the nameless starter takes the first.
     reading.stored = { ...STORED, spieler: [{ spieler_id: null, starts: true, slot: null }, ...STORED.spieler] };
 
-    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { starters: [ONE] } });
+    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-4-2" } });
+    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
 
-    const [, write] = calls;
-    expect(write?.body).toStrictEqual({
+    const [, drawn, , none] = calls;
+    expect(drawn?.body).toStrictEqual({
+      formation: "4-4-2",
+      spieler: [
+        { spieler_id: ONE, starts: false, slot: null },
+        { spieler_id: TWO, starts: true, slot: 1 },
+        { spieler_id: null, starts: true, slot: 0 },
+      ],
+      version: 3,
+    });
+    expect(none?.body).toStrictEqual({
       formation: "ohne",
       spieler: [
-        { spieler_id: ONE, starts: true, slot: null },
-        { spieler_id: TWO, starts: false, slot: null },
+        { spieler_id: THREE, starts: false, slot: null },
+        { spieler_id: ONE, starts: false, slot: null },
+        { spieler_id: TWO, starts: true, slot: null },
         { spieler_id: null, starts: true, slot: null },
       ],
       version: 3,
@@ -117,20 +139,20 @@ describe("the league's save of a line-up", () => {
   });
 
   // The harm: the write names a refused pupil by the entry's index in the order it was sent, which the editor never
-  // showed, so read by the editor's own order the mark lands on another pupil's row.
-  it("marks a pupil the write refuses on that pupil's own row", async () => {
+  // showed, so read by the editor's own order the mark lands on another pupil's mark.
+  it("marks a pupil the write refuses on that pupil's own mark", async () => {
     // Sent in shirt-number order as THREE, ONE, TWO: the write refuses the first entry, THREE, newly named.
     refusing.write = () =>
       refusal("spieler_not_in_kader", {
         fields: [{ kind: "spieler_not_in_kader", path: ["spieler", 0, "spieler_id"], ctx: {}, in: "body" }],
       });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { picked: [TWO, ONE, THREE] } });
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
 
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spieler_not_in_kader",
-      fieldErrors: { [`changes.picked.${THREE}`]: COPY.kader.deregistered },
-      kinds: { [`changes.picked.${THREE}`]: "spieler_not_in_kader" },
+      fieldErrors: { [`changes.spieler.${THREE}`]: COPY.kader.deregistered },
+      kinds: { [`changes.spieler.${THREE}`]: "spieler_not_in_kader" },
     });
   });
 
@@ -140,7 +162,7 @@ describe("the league's save of a line-up", () => {
       refusal("aufstellung_nominee_without_shortage", {
         fields: [{ kind: "aufstellung_nominee_without_shortage", path: ["spieler"], ctx: { max: 9 }, in: "body" }],
       });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { picked: [ONE, TWO, THREE] } });
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bank: [ONE, THREE].sort() } });
 
     expect(answer).toStrictEqual({
       ok: false,

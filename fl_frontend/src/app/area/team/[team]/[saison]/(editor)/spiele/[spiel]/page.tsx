@@ -108,12 +108,12 @@ export default async function AufstellungPage({ params }: Props) {
       title={title}
       {...(chip === undefined ? {} : { chip })}
       lead={leadOf(found)}
-      aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
+      aufstellung={{ id: found.spiel.spiel_id, version: found.version, formation: found.formation, spieler: found.spieler, last: found.last }}
       spieler={spielerOf(found)}
       words={AUFSTELLUNG_WORDS}
       callout={callout}
-      // The league still changes a locked line-up, so its acts stay drawn and locked, the lock line saying why.
-      {...(closed === undefined ? {} : { closed, acts: "locked" })}
+      // Past the lock only the league changes the line-up, so it stands read-only, the lock line saying why.
+      {...(closed === undefined ? {} : { closed, readOnly: true })}
     />
   );
 }

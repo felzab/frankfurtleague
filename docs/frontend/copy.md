@@ -130,10 +130,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
 `fl_frontend/src/kit/EditorBar.tsx`, `fl_frontend/src/kit/StatusCard.tsx`).
 
 - **A field message** is one of `field`'s patterns, whether the form's own check or the backend's
-  rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
-  box), with no full stop, no leading article and no field name. A new pattern joins `field` only
-  where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
-  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
+  rule refused the value, filled with the bounds the rule names („Höchstens 4“ under „Qualifikanten
+  pro Gruppe“), with no full stop, no leading article and no field name. A new pattern joins `field`
+  only where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form.
+  Where the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
   „Ausgetragen“ do, the box shows that entry, so one state reads one way on every screen, the
   administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“ among them. Every
   code the backend raises on a box has its phrase in

@@ -5,6 +5,7 @@ import { NOMINEE_CHIP } from "@/kit/stateChips";
 
 import { STARTERS_MAX } from "./constants";
 
+import type { Words } from "@/core/copy";
 import type { FLAufstellungResponse, FLAufstellungSpieler } from "@/core/generated/client/types";
 import type { AufstellungSpieler, AufstellungWords } from "@/kit/Aufstellung";
 import type { ChipProps } from "@/kit/Chip";
@@ -12,15 +13,15 @@ import type { ChipProps } from "@/kit/Chip";
 export const AUFSTELLUNG_WORDS: AufstellungWords = {
   picked: SERVER_COPY.saison.spiel.aufstellung,
   rest: COPY.aufstellung.rest,
-  name: COPY.shared.name,
-  nummer: SERVER_COPY.saison.column.nummer,
-  position: COPY.kader.position,
-  starts: COPY.shared.startelf,
-  pick: COPY.shared.verb.lineUp,
+  startelf: COPY.shared.startelf,
+  bank: COPY.shared.bank,
+  formation: COPY.aufstellung.formation,
+  last: COPY.shared.withObject(COPY.aufstellung.last, "adopt"),
+  lineUp: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
+  more: COPY.aufstellung.more,
   none: { kind: "none", plural: SERVER_COPY.saison.spiel.aufstellung },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
-  startersFull: COPY.shared.field.max(STARTERS_MAX),
   nomineeLocked: COPY.aufstellung.nomineeLocked(STARTERS_MAX),
   anonymous: COPY.shared.anonymous,
 };
@@ -39,12 +40,20 @@ function chipOf({ is_nachnominiert }: Pick<FLAufstellungSpieler, "is_nachnominie
   return is_nachnominiert ? NOMINEE_CHIP : undefined;
 }
 
+/** The name under a pupil's mark: the first name and the surname's initial, which a spot's width holds. */
+function shortName({ first_name, last_name }: Pick<FLAufstellungSpieler, "first_name" | "last_name">): Words {
+  if (first_name === null) return COPY.shared.anonymous;
+  const initial = last_name?.charAt(0);
+  return { record: initial === undefined || initial === "" ? first_name : `${first_name} ${initial}.` };
+}
+
 function aufstellungSpielerOf(spieler: FLAufstellungSpieler, gone: boolean): AufstellungSpieler {
   const mark = rolleMarkOf(spieler.rolle);
   const chip = chipOf(spieler);
   return {
     id: spieler.spieler_id,
     name: spielerName(spieler),
+    short: shortName(spieler),
     nummer: shirtNumber(spieler.nummer),
     ...(spieler.position === null ? {} : { position: { record: spieler.position } }),
     ...(mark === undefined ? {} : { mark }),
