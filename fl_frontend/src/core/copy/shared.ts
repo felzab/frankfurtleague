@@ -9,13 +9,13 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KEINES,
   KONTAKT_SEAT_LONG_FORM,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
   NIEDERLAGE,
   NOMINEE_FROM,
+  NONE,
   OWNER_TIER,
   PRIVACY_NOTICE,
   REGISTRIERUNGEN,
@@ -538,7 +538,7 @@ export const COPY = catalogue({
 
     sonderereignis: {
       label: "Sonderereignis",
-      none: KEINES,
+      none: NONE,
       ausgefallen: "Ausgefallen",
       nichtantreten: (team: Words) => `${textOf(team)} nicht angetreten`,
       /** A no-show's chip in a match row, whose struck side names the club. */
