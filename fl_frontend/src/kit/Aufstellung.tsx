@@ -223,6 +223,7 @@ function Stack({ rest }: { rest: ReadonlyArray<AufstellungSpieler> }) {
           <MarkDisc
             key={pupil.id}
             nummer={pupil.nummer}
+            name={pupil.name}
           />
         ))}
         {rest.length > shown && <span className={s.more()}>{COPY.aufstellung.more(rest.length - shown)}</span>}

@@ -329,6 +329,26 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
   });
 
+  // The harm: pupils without a shirt number stand in „Nicht aufgestellt“ as identical grey figures nobody tells apart.
+  it("mark a pupil without a shirt number by his initials in the row of the pupils not lined up", () => {
+    const unnumbered = (id: string, name: string): AufstellungSpieler => ({
+      id,
+      name: { record: name },
+      short: { record: name },
+      nummer: null,
+    });
+    renderUnderNext(
+      <Held
+        spieler={[unnumbered("lb", "Lea Bauer"), unnumbered("mr", "Max Roth")]}
+        start={lineUp({})}
+      />,
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByText("LB")).toBeTruthy();
+    expect(screen.getByText("MR")).toBeTruthy();
+  });
+
   // The harm: a keyboard user stepping the closed „Formation“ select past its last choice replaces the whole unsaved draft
   // with the last line-up, while the select still reads the formation it read.
   it("take over the last line-up from the act's own button alone, never by a key stepping through the formations", async () => {

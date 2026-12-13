@@ -3,6 +3,7 @@ import { formatNumber } from "@/core/format";
 
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
+import { initials } from "./initials";
 import { Picture } from "./Picture";
 import { PicturePress } from "./PictureViewer";
 import { tv } from "./tv";
@@ -241,21 +242,16 @@ type FaceProps = {
 /** A mark as a visitor reads it: a pupil, or an entry naming nobody. */
 export type ReadFace = PupilFace | NamelessFace;
 
-/** A pupil's circle alone, as a row of overlapping circles shows it: no name, no armband, nothing a screen reader hears. */
-export function MarkDisc({ nummer }: { nummer: number | null }) {
+/**
+ * A pupil's circle alone, as a row of overlapping circles shows it, nothing a screen reader hears: the shirt number, or
+ * the initials of a pupil with none, since no name stands under it to tell two such pupils apart.
+ */
+export function MarkDisc({ nummer, name }: { nummer: number | null; name: Words }) {
   return (
     <span
       aria-hidden
       className={face({ ground: "card", stacked: true }).disc()}>
-      {nummer === null ? (
-        <Picture
-          id={null}
-          kind="spieler"
-          size={40}
-        />
-      ) : (
-        formatNumber(nummer)
-      )}
+      {nummer === null ? initials(textOf(name)) : formatNumber(nummer)}
     </span>
   );
 }
