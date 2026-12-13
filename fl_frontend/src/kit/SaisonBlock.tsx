@@ -13,7 +13,6 @@ import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
 import type { Copy, RecordText } from "@/core/copy";
-import type { CalendarDay } from "@/core/format";
 import type { Route } from "next";
 import type { ChipProps } from "./Chip";
 import type { Platz } from "./Podium";
@@ -25,11 +24,10 @@ type Shown = SpielRowProps & { id: string };
 type OpeningSide = RecordText | null;
 
 /**
- * The season's first match as the countdown names it: its day and time as its row shows them, its matchday's
- * label and its two sides' plaques, a side whose slot is empty in the dashed open one holding the dash.
+ * The season's first match as the countdown names it under its label: its matchday's label and its two sides' plaques,
+ * a side whose slot is empty in the dashed open one holding the dash.
  */
 type Opening = {
-  when: Copy;
   spieltag: Copy;
   team1: OpeningSide;
   team2: OpeningSide;
@@ -62,11 +60,14 @@ function OpeningPlaque({ side }: { side: OpeningSide }) {
 type SaisonState =
   | {
       kind: "countdown";
-      /** The season's start, as an instant. */
-      start: string;
+      /** The instant the figures count to: the opening match's kick-off where it is timed, else the season's start. */
+      target: string;
+      /** What the figures count to, in words naming that one instant. */
+      label: Copy;
       opening?: Opening;
     }
-  | { kind: "window"; until: CalendarDay; apply: Route }
+  /** An open application window, whose dates stand once: on the stage card's head, or on the landing's band. */
+  | { kind: "window"; apply: Route }
   /** A state said in one sentence, such as a closed application window. */
   | { kind: "closed"; sentence: Copy }
   | { kind: "running"; last: readonly Shown[]; next: readonly Shown[] }
@@ -93,6 +94,10 @@ const block = tv({
     opening: "flex items-center gap-2 text-sm",
     openingLabel: "text-fg-muted",
   },
+  variants: {
+    // A stage card's words read at its head's size.
+    stage: { true: { padded: "text-sm" } },
+  },
 });
 
 /**
@@ -100,34 +105,31 @@ const block = tv({
  * „1. Spieltag“, which no line inside then names again.
  */
 export function SaisonBody({ state, stage = false }: { state: SaisonState; stage?: boolean }) {
-  const slots = block();
+  const slots = block({ stage });
   switch (state.kind) {
     case "countdown":
       return (
         <div className={slots.padded()}>
           {/* The server's instant seeds the count, so the markup it sends is the markup the page hydrates. */}
           <Countdown
-            start={state.start}
+            target={state.target}
             seed={now().getTime()}
           />
+          <p className={slots.line()}>{state.label}</p>
           {state.opening !== undefined && (
-            <>
-              <p className={slots.line()}>{SERVER_COPY.landing.saison.opening(state.opening.when)}</p>
-              <p className={slots.opening()}>
-                {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
-                <OpeningPlaque side={state.opening.team1} />
-                <span aria-hidden>{COPY.shared.versus}</span>
-                <OpeningPlaque side={state.opening.team2} />
-                {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
-              </p>
-            </>
+            <p className={slots.opening()}>
+              {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
+              <OpeningPlaque side={state.opening.team1} />
+              <span aria-hidden>{COPY.shared.versus}</span>
+              <OpeningPlaque side={state.opening.team2} />
+              {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
+            </p>
           )}
         </div>
       );
     case "window":
       return (
         <div className={slots.padded()}>
-          <p>{stage ? COPY.shared.until(state.until) : SERVER_COPY.landing.saison.windowUntil(state.until)}</p>
           <Link
             href={state.apply}
             placement="button"

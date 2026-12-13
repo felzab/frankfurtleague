@@ -7,7 +7,6 @@ import { tv } from "./tv";
 import type { Copy, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactNode } from "react";
-import type { ChipProps } from "./Chip";
 
 export type Stage = {
   id: string;
@@ -15,10 +14,9 @@ export type Stage = {
   title: Copy;
   /** Its dates. */
   detail?: Words;
+  /** Its state in a word, which a screen reader hears in place of the point it is hidden from. */
+  status?: Copy;
   card: {
-    chip?: ChipProps;
-    /** The body states the stage's dates, so the open card's head leaves them out. */
-    dated?: true;
     body: ReactNode;
     /** The pages showing the stage in full, at the card's foot. */
     links?: ReadonlyArray<{ href: Route; label: Copy }>;
@@ -29,13 +27,13 @@ const line = tv({
   extend: checkpoint,
   slots: {
     list: "max-w-160 lg:mx-auto lg:w-full lg:max-w-5xl",
-    stage:
-      "group/stage grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 pb-2 last:pb-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-6 lg:pb-3",
-    // The point stands in the middle of a closed stage's 40-px row, and the line runs from under it to the next point.
+    stage: "group/stage grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 pb-2 last:pb-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:pb-3",
+    // The point stands in the middle of a stage's 40-px row, and the line runs from under it to the next point.
     line: "relative pt-2 before:top-8 before:-bottom-4 before:left-[calc(50%-1px)] group-last/stage:before:hidden lg:col-start-2 lg:row-start-1 lg:before:-bottom-5",
     body: "grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-start-3 lg:row-start-1 lg:group-odd/stage:col-start-1",
     dot: "size-2 rounded-full bg-bg",
-    foot: "flex flex-wrap gap-2 border-t border-border px-4 py-3 first:border-t-0",
+    // Each link fills the line's 40 px, so the whole line answers a finger.
+    foot: "flex flex-wrap gap-x-4 border-t border-border px-4 text-sm *:flex *:min-h-10 *:items-center first:border-t-0",
   },
   variants: {
     state: {
@@ -60,7 +58,7 @@ export function StageLine({ label, stages, open }: { label: Copy; stages: readon
       <ol
         aria-label={label}
         className={line().list()}>
-        {stages.map(({ id, state, title, detail, card }) => {
+        {stages.map(({ id, state, title, detail, status, card }) => {
           const slots = line({ state });
           return (
             <li
@@ -83,8 +81,7 @@ export function StageLine({ label, stages, open }: { label: Copy; stages: readon
                   id={id}
                   title={title}
                   detail={detail}
-                  chip={card.chip}
-                  dated={card.dated}
+                  status={status}
                   coming={state === "coming"}>
                   {card.body}
                   {card.links !== undefined && (
@@ -93,8 +90,7 @@ export function StageLine({ label, stages, open }: { label: Copy; stages: readon
                         <Link
                           key={link.href}
                           href={link.href}
-                          placement="button"
-                          look="secondary"
+                          placement="standalone"
                           label={link.label}
                         />
                       ))}

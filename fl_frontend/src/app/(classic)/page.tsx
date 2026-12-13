@@ -28,8 +28,8 @@ import type { LandingSaison } from "./landing";
 
 const words = SERVER_COPY.landing;
 
-/** The band words a window that takes no application today as the form's page does, so the two say one thing. */
-const FORM_END = SERVER_COPY.bewerbung.end;
+/** The band words a window that takes no application today as the season's Bewerbung card does, in a sentence. */
+const STAGE = SERVER_COPY.saison.stage;
 
 export const metadata = pageMetadata(ROUTES.home, { description: SERVER_COPY.description.home });
 
@@ -63,7 +63,7 @@ function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null)
     ) : (
       <SaisonBlock
         title={COPY.shared.saisonName(window.saison_id)}
-        state={{ kind: "window", until: dayOf(window.end), apply: ROUTES.bewerbungRoot.path() }}
+        state={{ kind: "window", apply: ROUTES.bewerbungRoot.path() }}
       />
     );
   }
@@ -93,8 +93,8 @@ async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof S
       act: { label: words.toBewerbung, href: ROUTES.bewerbungRoot.path() },
     };
   }
-  if (opensOn !== null) return { open: false, sentence: FORM_END.opensOn(dayOf(opensOn)), act: ABOUT };
-  return { open: false, sentence: FORM_END.closed, act: ABOUT };
+  if (opensOn !== null) return { open: false, sentence: STAGE.bewerbungOpensOn(dayOf(opensOn)), act: ABOUT };
+  return { open: false, sentence: STAGE.bewerbungClosed, act: ABOUT };
 }
 
 async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {

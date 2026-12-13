@@ -2,8 +2,8 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
-import { sonderereignisChipOf, spielRowOf, whenOf } from "@/features/spiele/blocks";
+import { countdownOf, EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
+import { spielRowOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { austrittChip } from "@/features/teams/team";
 import { CardActRow } from "@/kit/Card";
@@ -16,14 +16,12 @@ import type {
   FLLandingSide,
   FLSaisonStagesResponse,
   FLSaisonTeamEntry,
-  FLSpielJoined,
   FLSpielplanSpieltag,
   FLStagesSpieltag,
 } from "@/core/generated/client/types";
 import type { SaisonStage } from "@/features/saisons/stages";
 import type { Platz } from "@/kit/Podium";
 import type { Stage } from "@/kit/StageLine";
-import type { ComponentProps } from "react";
 
 type Card = Stage["card"];
 
@@ -32,38 +30,48 @@ type Saison = {
   stages: FLSaisonStagesResponse;
   /** Empty for a season not yet activated, whose draw is withheld. */
   spieltage: readonly FLSpielplanSpieltag[];
-  teams: readonly FLSaisonTeamEntry[];
-  started: boolean;
+  /** `null` for a season not yet activated, whose clubs are withheld. */
+  teams: readonly FLSaisonTeamEntry[] | null;
+  /** The countdown's instant has passed: the opening match's kick-off where it is timed, else the season's start. */
+  underway: boolean;
 };
 
 const platzOf = (side: FLLandingSide | null): Platz =>
   side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 
-const sentence = (words: Copy): Omit<Card, "chip"> => ({ body: <SaisonBody state={{ kind: "closed", sentence: words }} /> });
+const sentence = (words: Copy): Card => ({
+  body: (
+    <SaisonBody
+      state={{ kind: "closed", sentence: words }}
+      stage
+    />
+  ),
+});
+
+const STAGE = SERVER_COPY.saison.stage;
 
 /** A paused window says so, since its dates alone would read as open. */
-function bewerbungCard(state: SaisonStage["state"], { id, stages: { bewerbung } }: Saison): Omit<Card, "chip"> {
-  if (state === "done") return sentence(SERVER_COPY.bewerbung.end.closed);
+function bewerbungCard(state: SaisonStage["state"], { id, stages: { bewerbung } }: Saison): Card {
+  if (state === "done") return sentence(STAGE.bewerbungClosed);
   switch (bewerbung?.state) {
     case "running":
       return {
-        dated: true,
         body: (
           <SaisonBody
-            state={{ kind: "window", until: dayOf(bewerbung.end), apply: ROUTES.bewerbung.path(id) }}
+            state={{ kind: "window", apply: ROUTES.bewerbung.path(id) }}
             stage
           />
         ),
       };
     case "upcoming":
-      return { dated: true, ...sentence(SERVER_COPY.bewerbung.end.opensOn(dayOf(bewerbung.start))) };
+      return sentence(STAGE.bewerbungOpensOn(dayOf(bewerbung.start)));
     default:
-      return sentence(SERVER_COPY.bewerbung.end.closed);
+      return sentence(STAGE.bewerbungClosed);
   }
 }
 
-function teamsCard(saison: Saison): Omit<Card, "chip"> {
-  const { id, teams } = saison;
+function teamsCard({ id, teams }: Saison): Card {
+  if (teams === null) return sentence(STAGE.teamsWithSpielplan);
   if (teams.length === 0) return sentence(COPY.shared.empty.none(COPY.page.teams));
   return {
     body: teams
@@ -81,47 +89,24 @@ function teamsCard(saison: Saison): Omit<Card, "chip"> {
   };
 }
 
-type Opening = Extract<ComponentProps<typeof SaisonBody>["state"], { kind: "countdown" }>["opening"];
+/** The countdown to the season's first kick-off, from the opening match the stages read serves. */
+const countdownCard = ({ stages }: Saison): Card => ({
+  body: (
+    <SaisonBody
+      state={countdownOf(stages.starts_at, stages.opening_spiel)}
+      stage
+    />
+  ),
+});
 
-function openingOf(spiele: readonly FLSpielJoined[], title: SaisonStage["title"]): Opening {
-  const spiel = spiele.toSorted(byAnpfiff)[0];
-  if (spiel === undefined || spiel.date === null) return undefined;
-  const { team1, team2, sonderereignis } = spiel;
-  return {
-    when: whenOf(spiel),
-    spieltag: title,
-    team1: team1 === null ? null : { record: team1.shorthand },
-    team2: team2 === null ? null : { record: team2.shorthand },
-    ...(sonderereignis === null ? {} : { sonderereignis: sonderereignisChipOf(sonderereignis, team1?.name ?? null, team2?.name ?? null) }),
-  };
-}
-
-function spieltagBody(
-  spieltag: FLStagesSpieltag,
-  title: SaisonStage["title"],
-  { stages, spieltage, started }: Saison,
-): Omit<Card, "chip" | "links"> | undefined {
+function spieltagBody(spieltag: FLStagesSpieltag, saison: Saison): Omit<Card, "links"> | undefined {
+  const { stages, spieltage, underway } = saison;
   const spiele = spieltage.find(({ id }) => id === spieltag.id)?.spiele ?? [];
   if (spiele.length === 0) return undefined;
+  if (!underway && spieltag.state !== "done" && spieltag === stages.spieltage[0]) return countdownCard(saison);
 
-  if (!started && spieltag.state !== "done" && spieltag === stages.spieltage[0]) {
-    const opening = openingOf(spiele, title);
-    return {
-      ...(opening === undefined ? {} : { dated: true }),
-      body: (
-        <SaisonBody
-          state={{ kind: "countdown", start: stages.starts_at, opening }}
-          stage
-        />
-      ),
-    };
-  }
-
-  // The rows of a one-day matchday state its day, and those of a longer one only days inside its dates.
-  const dated = spieltag.start === spieltag.end && spiele.some(({ date }) => date !== null && date === spieltag.start);
   const { last, next } = splitByErgebnis(spiele);
   return {
-    ...(dated ? { dated: true } : {}),
     body:
       spieltag.state === "now" ? (
         <SaisonBody state={{ kind: "running", last: last.map(spielRowOf), next: next.map(spielRowOf) }} />
@@ -134,7 +119,7 @@ function spieltagBody(
   };
 }
 
-function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], saison: Saison): Omit<Card, "chip"> {
+function spieltagCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
   const { id, stages } = saison;
   const tabelle = { href: ROUTES.tabelle.path(id), label: ROUTES.tabelle.title };
   const kORunde = { href: ROUTES.kORunde.path(id), label: ROUTES.kORunde.title };
@@ -146,7 +131,7 @@ function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], s
     };
   }
 
-  const card = spieltagBody(spieltag, title, saison) ?? sentence(COPY.shared.empty.none(COPY.page.spiele));
+  const card = spieltagBody(spieltag, saison) ?? sentence(COPY.shared.empty.none(COPY.page.spiele));
   return {
     ...card,
     links: [
@@ -156,8 +141,8 @@ function spieltagCard(spieltag: FLStagesSpieltag, title: SaisonStage["title"], s
   };
 }
 
-function cardOf({ id, state, title, spieltag }: SaisonStage, saison: Saison): Omit<Card, "chip"> {
-  if (spieltag !== undefined) return spieltagCard(spieltag, title, saison);
+function cardOf({ id, state, spieltag }: SaisonStage, saison: Saison): Card {
+  if (spieltag !== undefined) return spieltagCard(spieltag, saison);
   switch (id) {
     case "bewerbung":
       return bewerbungCard(state, saison);
@@ -168,19 +153,11 @@ function cardOf({ id, state, title, spieltag }: SaisonStage, saison: Saison): Om
         ? { body: null, links: [{ href: ROUTES.spielplan.path(saison.id), label: COPY.page.spielplan }] }
         : sentence(COPY.shared.empty.noneOne(COPY.page.spielplan));
     case "registrierung":
+      if (state === "coming") return sentence(STAGE.registrierungOpens);
       // A team's link takes late players until the season ends.
-      return sentence(saison.stages.now === null ? SERVER_COPY.registrierung.end.closed : SERVER_COPY.registrierung.linkFromTeam);
+      return sentence(saison.stages.now === null ? STAGE.registrierungClosed : SERVER_COPY.registrierung.linkFromTeam);
     case "gruppenphase":
-      return saison.started
-        ? sentence(COPY.shared.empty.none(COPY.page.spiele))
-        : {
-            body: (
-              <SaisonBody
-                state={{ kind: "countdown", start: saison.stages.starts_at }}
-                stage
-              />
-            ),
-          };
+      return saison.underway ? sentence(COPY.shared.empty.none(COPY.page.spiele)) : countdownCard(saison);
     default:
       return sentence(COPY.shared.empty.none(COPY.page.spiele));
   }
@@ -196,8 +173,8 @@ export function lineOf(saison: Saison): { stages: Stage[]; open: string | undefi
   const waits = now > 0 && now < EARLY.length;
   return {
     stages: stages.map((stage) => {
-      const { id, state, title, detail, chip } = stage;
-      return { id, state, title, detail, card: { ...cardOf(stage, saison), chip } };
+      const { id, state, title, detail, status } = stage;
+      return { id, state, title, detail, status, card: cardOf(stage, saison) };
     }),
     open: stages.at(waits ? EARLY.length : now)?.id,
   };

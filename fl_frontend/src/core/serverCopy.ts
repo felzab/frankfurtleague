@@ -1,12 +1,24 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SCHIEDSRICHTERSCHEIN, SIEG, spieleNamed, textOf, waitWords } from "./copy";
+import {
+  boundBy,
+  catalogue,
+  GRANT,
+  lineOf,
+  LOCK,
+  NIEDERLAGE,
+  runsText,
+  SCHIEDSRICHTERSCHEIN,
+  SIEG,
+  spieleNamed,
+  textOf,
+  waitWords,
+} from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import {
   dayOf,
-  formatDate,
   formatDateLong,
   formatDayAndTime,
   formatErgebnis,
@@ -70,8 +82,13 @@ const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMET
 const SPIELBETRIEB = "Spielbetrieb";
 // The points a forfeit leaves the side that stayed away, „null Punkten“ for none as the league's rules have always read.
 const punkteWith = (points: number) => (points === 0 ? "null Punkten" : boundBy(formatNumber(points), points === 1 ? "Punkt" : "Punkten"));
-// The open window's last day.
-const windowUntil = (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`;
+// The status cards' titles, which a season's stage card and the landing's band say as sentences with their stop.
+const BEWERBUNG_CLOSED = "Das Bewerbungsfenster ist geschlossen";
+const bewerbungOpensOn = (day: CalendarDay) => `Das Bewerbungsfenster öffnet am ${formatDateLong(day)}`;
+const REGISTRIERUNG_CLOSED = "Die Registrierung ist geschlossen";
+// The landing band's two sentences while a window is open.
+const windowOpenUntil = (until: CalendarDay) => `Das Bewerbungsfenster ist bis ${formatDateLong(until)} offen.`;
+const startsOn = (start: Date) => `Die Saison beginnt am ${formatDateLong(start)}.`;
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
@@ -1030,10 +1047,12 @@ export const SERVER_COPY = catalogue({
     schools: { eyebrow: "Wer dabei ist", title: (saison: string) => `Schulen der ${COPY.shared.saisonName(saison)}` },
 
     saison: {
-      opening: (when: Copy) => `Anpfiff ${when}`,
-      windowUntil,
-      /** The join band's sentence: the open window's last day and the season's start. */
-      window: (until: CalendarDay, start: Date) => `${windowUntil(until)}, ${COPY.shared.start} am ${formatDate(start)}`,
+      /** The countdown's label, by the opening match's kick-off its figures count to. */
+      opening: (when: Copy) => `bis Anpfiff ${when}`,
+      /** The same while no kick-off is timed, the figures counting to the season's start. */
+      untilStart: LOCK.untilStart,
+      /** The join band's sentences: the open window's last day and the season's start. */
+      window: (until: CalendarDay, start: Date) => `${windowOpenUntil(until)} ${startsOn(start)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
       platz: platzName,
@@ -1085,6 +1104,16 @@ export const SERVER_COPY = catalogue({
     standing: (platz: number | null, gruppe: string) => lineOf([platz === null ? null : platzName(platz), gruppeName(gruppe)]),
     /** The clubs of a group matchday on none of its matches, under its list, each by its name in the season. */
     byes: (teams: readonly string[]) => `Spielfrei: ${formatList(teams)}`,
+
+    /** A stage card's sentence on the season's Übersicht, which the landing's band reads too where it says the same. */
+    stage: {
+      /** A planned season, whose clubs the public reads from its activation, on its Teams page too. */
+      teamsWithSpielplan: "Die Teams werden mit dem Spielplan benannt.",
+      registrierungOpens: "Die Registrierung öffnet mit dem Spielplan.",
+      bewerbungClosed: `${BEWERBUNG_CLOSED}.`,
+      bewerbungOpensOn: (day: CalendarDay) => `${bewerbungOpensOn(day)}.`,
+      registrierungClosed: `${REGISTRIERUNG_CLOSED}.`,
+    },
 
     /** The Tabelle's and the club page's column heads: the short forms on every width. */
     column: {
@@ -1419,10 +1448,9 @@ export const SERVER_COPY = catalogue({
 
   bewerbung: {
     end: {
-      /** The landing's band alike, so the two pages say one thing of an upcoming window. */
-      opensOn: (day: CalendarDay) => `Das Bewerbungsfenster öffnet am ${formatDateLong(day)}`,
-      /** A paused window alike, the visitor being able to do nothing about either, and the landing's band, as `opensOn`. */
-      closed: "Das Bewerbungsfenster ist geschlossen",
+      opensOn: bewerbungOpensOn,
+      /** A paused window alike, the visitor being able to do nothing about either. */
+      closed: BEWERBUNG_CLOSED,
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
       /** The outcome replacing the form, a replayed press alike. */
@@ -1443,7 +1471,7 @@ export const SERVER_COPY = catalogue({
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link; an ended season's reads `bewerbung.end.over`. */
-      closed: "Die Registrierung ist geschlossen",
+      closed: REGISTRIERUNG_CLOSED,
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },

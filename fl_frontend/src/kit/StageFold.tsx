@@ -1,76 +1,90 @@
 "use client";
 
-import { useRef } from "react";
+import { createContext, use, useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Disclosure, DisclosurePanel, Heading } from "react-aria-components/Disclosure";
 import { DisclosureGroup } from "react-aria-components/DisclosureGroup";
 
 import { textOf } from "@/core/copy";
 
-import { card } from "./cardStyles";
-import { Chip } from "./Chip";
+import { card, cardSurface, headGround } from "./cardStyles";
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
-import type { ReactNode } from "react";
-import type { ChipProps } from "./Chip";
+import type { ReactNode, RefObject } from "react";
+import type { Key } from "react-aria-components/DisclosureGroup";
 
 const fold = card({ fold: true });
 
+// One shape open and closed, so a press moves none of the head's words: only the box's border and ground follow it.
 const stage = tv({
   slots: {
-    root: "",
-    head: "",
-    words: "flex min-w-0 flex-wrap items-baseline gap-x-2",
-    title: "min-w-0 font-semibold break-words",
+    root: "group/fold grid min-w-0 content-start overflow-hidden rounded-lg border text-fg lg:w-full lg:max-w-card lg:group-odd/stage:justify-self-end",
+    // 38 px and the box's two border lines make the 40-px row the line's points stand beside.
+    head: `flex min-h-9.5 w-full cursor-pointer items-center gap-2 px-4 py-1 text-left lg:group-odd/stage:justify-end ${hoverLook({ host: "aria" })}`,
+    words: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 lg:flex-initial lg:group-odd/stage:justify-end",
+    title: "min-w-0 text-sm font-semibold break-words",
     detail: "font-numeric text-xs text-fg-muted",
-    end: "flex shrink-0 items-center gap-2",
   },
   variants: {
     open: {
-      true: {
-        root: fold.root({ class: "mb-2 lg:w-full lg:max-w-card lg:group-odd/stage:justify-self-end" }),
-        head: fold.head(),
-        title: "text-base",
-        end: fold.end(),
-      },
-      // Beside the middle line the hover band fits its words and reaches towards the line alone, so it never leaves the block.
-      false: {
-        root: "group/fold -mx-2 lg:mx-0 lg:group-odd/stage:-me-2 lg:group-even/stage:-ms-2",
-        head: `flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-fg lg:w-fit lg:group-odd/stage:ms-auto ${hoverLook({ host: "aria" })}`,
-        words: "max-lg:flex-1 lg:group-odd/stage:justify-end",
-        title: "text-sm",
-      },
+      true: { root: cardSurface(), head: headGround() },
+      // Beside the middle line the hover band fits its words and reaches towards the line alone, so it never leaves the box.
+      false: { root: "border-transparent", head: "rounded-[calc(var(--radius-lg)-1px)] lg:w-fit lg:group-odd/stage:ms-auto" },
     },
-    coming: { true: "" },
+    coming: { true: { title: "font-medium" } },
   },
-  compoundVariants: [{ open: false, coming: true, class: { title: "font-medium text-fg-muted" } }],
+  compoundVariants: [{ open: false, coming: true, class: { title: "text-fg-muted" } }],
 });
+
+/** The pressed head and its top in the window before the press, which the commit after it keeps there. */
+type Pressed = { head: HTMLElement; top: number };
+
+const PressedHead = createContext<RefObject<Pressed | null> | null>(null);
 
 /** The stages' folds, of which one at most is open. */
 export function StageFolds({ open, children }: { open: string | undefined; children: ReactNode }) {
-  return <DisclosureGroup defaultExpandedKeys={open === undefined ? [] : [open]}>{children}</DisclosureGroup>;
+  const [expanded, setExpanded] = useState<Set<Key>>(() => new Set(open === undefined ? [] : [open]));
+  const pressed = useRef<Pressed | null>(null);
+  // A card closing above the pressed one would pull its head up the window, so the page scrolls by the head's move before
+  // paint; the browser's own search opens a stage with no press, and scrolls to its hit.
+  useLayoutEffect(() => {
+    const press = pressed.current;
+    pressed.current = null;
+    if (press === null) return;
+    const moved = press.head.getBoundingClientRect().top - press.top;
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+  }, [expanded]);
+  return (
+    <PressedHead value={pressed}>
+      <DisclosureGroup
+        expandedKeys={expanded}
+        onExpandedChange={setExpanded}>
+        {children}
+      </DisclosureGroup>
+    </PressedHead>
+  );
 }
 
 export function StageFold({
   id,
   title,
   detail,
-  chip,
-  dated = false,
+  status,
   coming,
   children,
 }: {
   id: string;
   title: Copy;
   detail?: Words;
-  chip?: ChipProps;
-  dated?: boolean;
+  /** The stage's state in a word, for a screen reader alone. */
+  status?: Copy;
   coming: boolean;
   children: ReactNode;
 }) {
+  const pressed = use(PressedHead);
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Disclosure
@@ -85,23 +99,23 @@ export function StageFold({
               level={2}>
               <Button
                 slot="trigger"
-                // The card closing above can pull the pressed head out of the window; the browser's own search opens a
-                // stage with no press, and scrolls to its hit.
-                onPress={() => requestAnimationFrame(() => heading.current?.scrollIntoView({ block: "nearest" }))}
+                onPress={() => {
+                  if (pressed !== null && heading.current !== null) {
+                    pressed.current = { head: heading.current, top: heading.current.getBoundingClientRect().top };
+                  }
+                }}
                 data-kit-focus="inset"
                 className={slots.head()}>
                 <span className={slots.words()}>
                   <span className={slots.title()}>{title}</span>
-                  {detail !== undefined && !(isExpanded && dated) && <span className={slots.detail()}>{textOf(detail)}</span>}
+                  {detail !== undefined && <span className={slots.detail()}>{textOf(detail)}</span>}
                 </span>
-                <span className={slots.end()}>
-                  {isExpanded && chip !== undefined && <Chip {...chip} />}
-                  <span className={fold.chevron()}>
-                    <Icon
-                      glyph="forward"
-                      size={16}
-                    />
-                  </span>
+                {status !== undefined && <span className="sr-only">{status}</span>}
+                <span className={fold.chevron()}>
+                  <Icon
+                    glyph="forward"
+                    size={16}
+                  />
                 </span>
               </Button>
             </Heading>

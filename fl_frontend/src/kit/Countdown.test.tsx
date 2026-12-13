@@ -22,7 +22,7 @@ const { days, hours, minutes } = PUBLIC_COPY.landing.saison;
 const countIn = (root: HTMLElement) => within(root).getByRole("timer").textContent;
 
 /** The count's reading of these days, hours and minutes, each figure before its unit. */
-const reading = (d: number, h: number, m: number) => `${String(d)}${days}${String(h)}${hours}${String(m)}${minutes}`;
+const reading = (d: number, h: number, m: number) => `${String(d)}${days(d)}${String(h)}${hours(h)}${String(m)}${minutes(m)}`;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -36,7 +36,7 @@ describe("the countdown", () => {
   it("hydrates the server's markup without a mismatch, then counts from the visitor's clock", async () => {
     const markup = renderToString(
       <Countdown
-        start={START}
+        target={START}
         seed={SEED}
       />,
     );
@@ -52,7 +52,7 @@ describe("the countdown", () => {
       hydrateRoot(
         container,
         <Countdown
-          start={START}
+          target={START}
           seed={SEED}
         />,
         { onRecoverableError: (error) => mismatches.push(error) },
