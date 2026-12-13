@@ -60,7 +60,6 @@ TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 7)]
 PUPIL = ObjectId("6890a1b2c3d4e5f607860101")
 SCHIEDSRICHTER_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
 SCHIEDSRICHTER_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
-SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
 SCHIEDSRICHTER_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
 SCHIEDSRICHTER_RETIRED_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860115")
 
@@ -171,7 +170,6 @@ async def _seed(database: AsyncDatabase) -> None:
         [
             _schiedsrichter(SCHIEDSRICHTER_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
             _schiedsrichter(SCHIEDSRICHTER_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
-            _schiedsrichter(SCHIEDSRICHTER_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
             _schiedsrichter(SCHIEDSRICHTER_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
             _schiedsrichter(SCHIEDSRICHTER_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller", team_id=TEAMS[3]),
         ]

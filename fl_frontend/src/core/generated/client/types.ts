@@ -2839,6 +2839,7 @@ export interface FLSchiedsrichterConfirmationData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kind: "schiedsrichter_confirmation";
+  team: string | null;
 }
 
 export type FLSpielRequestDataKind = (typeof FLSpielRequestDataKind)[keyof typeof FLSpielRequestDataKind];
@@ -3920,6 +3921,24 @@ export interface FLPostBewerbungPayload {
 }
 
 /**
+ * A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.
+ */
+export interface FLPostClubSchiedsrichterPayload {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  email: string;
+}
+
+/**
+ * What a club's entry did: a new referee entered, or the link of its own unanswered one sent again.
+ */
+export interface FLPostClubSchiedsrichterResponse {
+  sent_again: boolean;
+}
+
+/**
  * One pupil registering through a team's link.
  *
  * The team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.
@@ -4594,10 +4613,21 @@ export interface FLSchiedsrichterConfirmationViewValid {
   maximum_age: number;
   minimum_age: number;
   state: "valid";
+  team: string | null;
+}
+
+/**
+ * A club the entry's picker offers: one still in the league that holds no row of the season.
+ */
+export interface FLTeamEntryTeam {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  name: string;
 }
 
 export interface FLSchiedsrichterListResponse {
   schiedsrichter: FLSchiedsrichterAdminRow[];
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSchiedsrichterMinAgeYears = 16;
@@ -4610,6 +4640,7 @@ export interface FLSchiedsrichterSingleResponse {
   bookings: FLSpielJoinedAdmin[];
   delivery: FLOutboxStatus | null;
   schiedsrichter: FLSchiedsrichterAdmin;
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSpielbestaetigungSchiedsrichterState =
@@ -5634,15 +5665,6 @@ export interface FLTeamGruppeOffer {
 }
 
 /**
- * A club the entry's picker offers: one still in the league that holds no row of the season.
- */
-export interface FLTeamEntryTeam {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-  name: string;
-}
-
-/**
  * What the list's entry dialog offers, and why the entry would be refused now.
  */
 export interface FLTeamEntryOffer {
@@ -5710,6 +5732,18 @@ export interface FLTeamPanelRegistrierung {
 }
 
 /**
+ * One live referee tied to the team, as its card lists them: never an address the team was not given.
+ */
+export interface FLTeamPanelSchiedsrichter {
+  /** @minLength 1 */
+  name: string;
+  schein_state: FLScheinState;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  schiedsrichter_id: string;
+  state: FLConfirmationState;
+}
+
+/**
  * One person on the team's seats as the people beside them see it: who, which seats, and whether they answered their link.
  *
  * A Trainer holding a second seat is one entry naming both, and no address, telephone number or birthdate is served,
@@ -5751,16 +5785,18 @@ export interface FLTeamPanelSpielbestaetigung {
 }
 
 /**
- * A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
+ * A team's Übersicht in one read: the team's head, the work open for it, its three seats and its referees.
  *
- * The three lists are open work alone and carry no totals.
+ * The three lists of work are open work alone and carry no totals.
  */
 export interface FLTeamOverviewResponse {
   aufstellungen: FLTeamPanelAufstellung[];
   /** @minLength 1 */
   full_name: string;
   logo_id: string | null;
+  registrierung_ends_on: string | null;
   registrierungen: FLTeamPanelRegistrierung[];
+  schiedsrichter: FLTeamPanelSchiedsrichter[];
   seats: FLTeamSeat[];
   /** @minLength 1 */
   shorthand: string;

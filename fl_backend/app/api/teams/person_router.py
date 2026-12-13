@@ -22,6 +22,7 @@ from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
+from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_admin
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
 from app.api.spielbestaetigungen.services import (
@@ -42,22 +43,32 @@ from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
     FLTeamPanelRegistrierung,
+    FLTeamPanelSchiedsrichter,
     FLTeamPanelSpiel,
     FLTeamPanelSpielbestaetigung,
     FLTeamSpieleResponse,
 )
 from app.api.teams.schemas import FLTeamSeat
 from app.api.teams.services import build_team_spiele_filter
-from app.core.clock import utc_stamp
+from app.core.clock import german_day, utc_stamp
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, pull_one_from_db, pull_whole_from_db, refuse
+from app.core.crud import (
+    GERMAN_COLLATION,
+    aggregate_many_from_db,
+    patch_past_the_version_in_db,
+    pull_one_from_db,
+    pull_whole_from_db,
+    refuse,
+)
 from app.core.dependencies import (
     DBClient,
     GermanyNow,
     PicturesReadCollection,
     RegistrierungenReadCollection,
+    SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
+    SchiedsrichterReadCollection,
     SnapshotSession,
     SpieleReadCollection,
     TeamsReadCollection,
@@ -334,13 +345,16 @@ async def get_team_overview(
     spiele_collection: SpieleReadCollection,
     registrierungen_collection: RegistrierungenReadCollection,
     pictures_collection: PicturesReadCollection,
+    saisons_collection: SaisonsReadCollection,
+    schiedsrichter_collection: SchiedsrichterReadCollection,
     records: SubjectLookup,
     session: SnapshotSession,
     germany_now: GermanyNow,
 ) -> FLTeamOverviewResponse:
     """Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
 
-    No address, telephone number, birthdate or consent record of anybody is served.
+    No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+    team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
     """
 
     # A snapshot rather than a transaction: the read writes nothing, and one point in time keeps the seat and every row
@@ -369,6 +383,17 @@ async def get_team_overview(
     pending = await pull_open_registrierungen(
         registrierungen_collection=registrierungen_collection, saison_id=saison_id, team_id=team_id, session=session
     )
+    saison = await pull_one_from_db(
+        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["registrierung.end"], session=session
+    )
+    registrierung = saison.get("registrierung")
+    schiedsrichter = await aggregate_many_from_db(
+        collection=schiedsrichter_collection,
+        pipeline=build_club_schiedsrichter_pipeline(team_id),
+        collation=GERMAN_COLLATION,
+        session=session,
+    )
+    today = german_day(germany_now)
 
     spielbestaetigungen: list[FLTeamPanelSpielbestaetigung] = []
     aufstellungen: list[FLTeamPanelAufstellung] = []
@@ -422,7 +447,12 @@ async def get_team_overview(
             )
             for registrierung in pending
         ],
+        registrierung_ends_on=None if registrierung is None else registrierung["end"],
         seats=_seats_of(kontakte),
+        schiedsrichter=[
+            FLTeamPanelSchiedsrichter.model_validate({**compose_admin(row, today=today), "schiedsrichter_id": row["_id"]})
+            for row in schiedsrichter
+        ],
     )
 
 

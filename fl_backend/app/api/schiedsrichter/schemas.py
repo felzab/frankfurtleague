@@ -8,6 +8,7 @@ from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichterState
 from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.api.spieler.schemas import FLEinwilligung
+from app.api.teams.schemas import FLTeamEntryTeam
 from app.core.crud import Anchored
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
@@ -183,6 +184,8 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
 
 class FLSchiedsrichterListResponse(BaseReadModel):
     schiedsrichter: list[FLSchiedsrichterAdminRow]
+    # What the create dialog's „Team“ picker offers: every club still in the league, in name order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLPatchSchiedsrichterResponse(BaseReadModel):
@@ -212,6 +215,20 @@ class FLPostSchiedsrichterResponse(BaseReadModel):
     confirmation: FLSchiedsrichterMint
 
 
+class FLPostClubSchiedsrichterPayload(BasePayload):
+    """A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set."""
+
+    email: CustomEmail
+
+
+class FLPostClubSchiedsrichterResponse(BaseReadModel):
+    """What a club's entry did: a new referee entered, or the link of its own unanswered one sent again."""
+
+    # True where the address belonged to an unanswered referee tied to the club already, whose link the press sends again;
+    # said the same way where the mailbox's bound mails nothing, so the answer tells nobody what that mailbox holds.
+    sent_again: bool
+
+
 class FLSchiedsrichterConfirmationViewValid(BaseReadModel):
     """A standing link: the question's day and the age bounds its answer is judged by."""
 
@@ -220,6 +237,8 @@ class FLSchiedsrichterConfirmationViewValid(BaseReadModel):
     # Served, so the page bounds the birthdate by the limits the write judges, never a copy.
     maximum_age: int = Field(gt=0)
     deadline: CustomDateString
+    # The name of the club whose contact person entered the referee, which the page opens on; null for the league's entry.
+    team: str | None
 
 
 class FLSchiedsrichterConfirmationViewConfirmed(BaseReadModel):
@@ -260,6 +279,9 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
     delivery: FLOutboxStatus | None
     # The fixtures still to be played that book the referee, by season and number, the ones the retirement refuses for.
     bookings: list[FLSpielJoinedAdmin]
+    # What the editor's „Team“ picker offers: every club still in the league, and the referee's own retired one, in name
+    # order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):

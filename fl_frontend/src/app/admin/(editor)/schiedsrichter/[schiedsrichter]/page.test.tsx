@@ -35,6 +35,7 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
   },
   delivery,
   bookings: [],
+  teams: [],
 });
 
 /** The same entry once its person confirmed through the link and the league saw their licence. */

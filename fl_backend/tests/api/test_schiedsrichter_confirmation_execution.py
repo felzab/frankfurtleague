@@ -61,6 +61,8 @@ DEADLINE = "2026-04-15"
 LAPSED_AT = datetime(2026, 4, 15, 22, tzinfo=UTC)
 
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607810001")
+# A second person's row, which holds the address a case moves the first towards.
+ANOTHER_OID = ObjectId("6890a1b2c3d4e5f607810003")
 # The names and the number the referee gives on their confirmation.
 FIRST_NAME, LAST_NAME = "Erika", "Mustermann"
 PHONE = "+49 69 90009123"
@@ -291,6 +293,40 @@ class TestAnAddressALiveSchiedsrichterHolds:
 
         assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.KONTAKT_EMAIL_TAKEN, (("email",),))
         assert (rows, mails) == (1, 0)
+
+    async def test_a_correction_to_an_address_another_live_schiedsrichter_holds_is_refused_on_its_box(self, mongo_replica_set_url: str):
+        """On the editor's address box, and the row keeps its address and its link."""
+
+        holder = schiedsrichter_document(_id=ANOTHER_OID, email=CORRECTED_EMAIL)
+        async with on_a_league(mongo_replica_set_url, schiedsrichter=[schiedsrichter_document(), holder]) as (database, client):
+            with pytest.raises(APIError) as refused:
+                await correct(database, client, email=CORRECTED_EMAIL)
+
+            row = await stored(database)
+            mails = await database[Collection.OUTBOX].count_documents({})
+
+        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (
+            Code.KONTAKT_EMAIL_TAKEN,
+            (("kontakt", "email"),),
+        )
+        assert (row["kontakt"]["email"], row["version"], mails) == (EMAIL, 0, 0)
+
+    async def test_bringing_back_a_schiedsrichter_whose_address_a_live_one_holds_since_is_refused(self, mongo_replica_set_url: str):
+        """Under the path the press's sentence is keyed by, as the editor shows the retired row no address box to act on."""
+
+        seeded = [schiedsrichter_document(**RETIRED), schiedsrichter_document(_id=ANOTHER_OID)]
+        async with on_a_league(mongo_replica_set_url, schiedsrichter=seeded) as (database, client):
+            with pytest.raises(APIError) as refused:
+                await reactivate(database, client)
+
+            row = await stored(database)
+            mails = await database[Collection.OUTBOX].count_documents({})
+
+        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (
+            Code.KONTAKT_EMAIL_TAKEN,
+            (("kontakt", "email"),),
+        )
+        assert (row["inactive_since"], mails) == (RETIRED["inactive_since"], 0)
 
 
 class TestAClubIdNamingNoClub:

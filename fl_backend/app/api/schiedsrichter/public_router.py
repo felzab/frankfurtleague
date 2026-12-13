@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
+from app.api.schiedsrichter.crud import entering_club_name, erase_schiedsrichter_in_session
 from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationPayload,
     FLSchiedsrichterConfirmationViewResponse,
@@ -26,6 +26,7 @@ from app.core.dependencies import (
     SchiedsrichterReadCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
+    TeamsReadCollection,
 )
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
@@ -53,22 +54,28 @@ router = APIRouter(
 async def get_confirmation_view(
     view_data: FLTokenPayload,
     schiedsrichter_collection: SchiedsrichterReadCollection,
+    teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterConfirmationViewResponse:
     """What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
 
-    A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
-    an objection erased the entry, so its link opens nothing.
+    A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
+    link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
+    entry, so its link opens nothing.
     """
 
     # A POST that reads, so the token travels in a body and never in a URL.
     token_hash = hash_token(view_data.token)
 
     raw = await pull_by_token(
-        collection=schiedsrichter_collection, db_filter=build_token_filter(token_hash=token_hash), projection=CONFIRMATION_FIELDS
+        collection=schiedsrichter_collection,
+        db_filter=build_token_filter(token_hash=token_hash),
+        projection={**CONFIRMATION_FIELDS, "entered_by_team_id": 1},
     )
+    # No snapshot: the entering club never changes, and a club is retired rather than deleted, so its name stands.
+    team = await entering_club_name(teams_collection=teams_collection, entered_by_team_id=raw.get("entered_by_team_id"), session=None)
 
-    return confirmation_view(einwilligung=raw.get(EINWILLIGUNG_FIELD), confirmation=raw[CONFIRMATION_FIELD], today=today)
+    return confirmation_view(einwilligung=raw.get(EINWILLIGUNG_FIELD), confirmation=raw[CONFIRMATION_FIELD], team=team, today=today)
 
 
 @router.post(

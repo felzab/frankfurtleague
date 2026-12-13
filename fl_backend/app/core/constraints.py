@@ -37,6 +37,14 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
             ["saison_id", "team_id"], name="uniq_invitation_live", unique=True, partialFilterExpression={"revoked_at": {"$type": "null"}}
         ),
     ),
+    # One live referee per address, so one person is one row, one link and one place in the booking picker; a retired
+    # row holds no place, and its reactivation is refused where a live row took the address since.
+    (
+        Collection.SCHIEDSRICHTER,
+        IndexModel(
+            ["kontakt.email"], name="uniq_schiedsrichter_live_email", unique=True, partialFilterExpression={"inactive_since": {"$type": "null"}}
+        ),
+    ),
     (Collection.BEWERBUNGEN, IndexModel(["idempotency_key"], name="uniq_bewerbung_idempotency_key", unique=True)),
     (Collection.REGISTRIERUNGEN, IndexModel(["idempotency_key"], name="uniq_registrierung_idempotency_key", unique=True)),
     # Fires where two admissions for one new address race; an equality read carries the `$type` term, or it scans.
@@ -214,7 +222,7 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
         (Collection.BEWERBUNGEN, IndexModel([(f"kontakte.{seat}.email", ASCENDING)], name=f"bewerbungen_kontakte_{seat}_email"))
         for seat in KONTAKT_SEATS
     ),
-    # Not a unique one: one address may hold several referee rows.
+    # Every row at an address, the retired ones the unique index leaves out included, as a person's own reads reach them.
     (Collection.SCHIEDSRICHTER, IndexModel([("kontakt.email", ASCENDING)], name="schiedsrichter_kontakt_email")),
     # Name order under the German collation, which the unique name key lacks: each read takes most of its collection.
     (Collection.TEAMS, IndexModel([("name", ASCENDING)], name="teams_name_de", collation=GERMAN_COLLATION)),

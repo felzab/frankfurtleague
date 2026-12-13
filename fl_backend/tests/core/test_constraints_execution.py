@@ -217,6 +217,11 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
         valid_documents()[Collection.INVITATIONS],
         valid_document(Collection.INVITATIONS, _id=TEAM_OID, token_hashes=["c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80910000"]),
     ),
+    # Two live referees differing in their name and sharing an address: the index refuses on the address alone.
+    "uniq_schiedsrichter_live_email": (
+        valid_documents()[Collection.SCHIEDSRICHTER],
+        valid_document(Collection.SCHIEDSRICHTER, _id=TEAM_OID, first_name="B.", last_name="Referee"),
+    ),
     "uniq_bewerbung_idempotency_key": (
         valid_document(Collection.BEWERBUNGEN, idempotency_key=IDEMPOTENCY_KEY),
         valid_document(Collection.BEWERBUNGEN, _id=TEAM_OID, idempotency_key=IDEMPOTENCY_KEY),
@@ -313,6 +318,19 @@ async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_
         kept = await database[Collection.ADDRESS_CHANGES].count_documents({})
 
     assert kept == 2
+
+
+async def test_a_retired_schiedsrichter_holds_no_place_at_their_address(mongo_replica_set_url: str):
+    """Two retired rows and a live one at one address all stand, so a person who left can be entered again."""
+
+    async with on_the_shipped_schema(mongo_replica_set_url) as database:
+        for row_id, inactive_since in ((SCHIEDSRICHTER_OID, "2025-06-30"), (TEAM_OID, "2026-01-31"), (SPIELER_OID, None)):
+            await database[Collection.SCHIEDSRICHTER].insert_one(
+                valid_document(Collection.SCHIEDSRICHTER, _id=row_id, inactive_since=inactive_since)
+            )
+        kept = await database[Collection.SCHIEDSRICHTER].count_documents({})
+
+    assert kept == 3
 
 
 async def test_only_an_open_spielbestaetigung_meets_the_rule(mongo_replica_set_url: str):

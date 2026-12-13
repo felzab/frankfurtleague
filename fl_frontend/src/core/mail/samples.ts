@@ -213,7 +213,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   schiedsrichter_confirmation: {
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
-    cases: [{ ...LINKED, key: "default", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE } }],
+    // The league's own entry, and a club's, whose mail opens on the club's name.
+    cases: [
+      { ...LINKED, key: "default", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE, team: null } },
+      { ...LINKED, key: "team", data: { kind: "schiedsrichter_confirmation", deadline: DEADLINE, team: TEAM } },
+    ],
   },
 
   bewerbung_confirmation: {

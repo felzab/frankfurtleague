@@ -8377,6 +8377,37 @@
         "title": "FLPostBewerbungPayload",
         "type": "object"
       },
+      "FLPostClubSchiedsrichterPayload": {
+        "additionalProperties": false,
+        "description": "A club's entry of its own referee: the address alone, the club being the seat's own and the fee the league's to set.",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FLPostClubSchiedsrichterPayload",
+        "type": "object"
+      },
+      "FLPostClubSchiedsrichterResponse": {
+        "description": "What a club's entry did: a new referee entered, or the link of its own unanswered one sent again.",
+        "properties": {
+          "sent_again": {
+            "title": "Sent Again",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent_again"
+        ],
+        "title": "FLPostClubSchiedsrichterResponse",
+        "type": "object"
+      },
       "FLPostRegistrierungPayload": {
         "additionalProperties": false,
         "description": "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -10749,11 +10780,23 @@
             "const": "schiedsrichter_confirmation",
             "title": "Kind",
             "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
           }
         },
         "required": [
           "kind",
-          "deadline"
+          "deadline",
+          "team"
         ],
         "title": "FLSchiedsrichterConfirmationData",
         "type": "object"
@@ -10858,13 +10901,25 @@
             "const": "valid",
             "title": "State",
             "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
           }
         },
         "required": [
           "state",
           "minimum_age",
           "maximum_age",
-          "deadline"
+          "deadline",
+          "team"
         ],
         "title": "FLSchiedsrichterConfirmationViewValid",
         "type": "object"
@@ -10903,10 +10958,18 @@
             },
             "title": "Schiedsrichter",
             "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
-          "schiedsrichter"
+          "schiedsrichter",
+          "teams"
         ],
         "title": "FLSchiedsrichterListResponse",
         "type": "object"
@@ -10970,12 +11033,20 @@
           },
           "schiedsrichter": {
             "$ref": "#/components/schemas/FLSchiedsrichterAdmin"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
           "schiedsrichter",
           "delivery",
-          "bookings"
+          "bookings",
+          "teams"
         ],
         "title": "FLSchiedsrichterSingleResponse",
         "type": "object"
@@ -16427,7 +16498,7 @@
         "type": "object"
       },
       "FLTeamOverviewResponse": {
-        "description": "A team's Übersicht in one read: the team's head, the work open for it, and its three seats.\n\nThe three lists are open work alone and carry no totals.",
+        "description": "A team's Übersicht in one read: the team's head, the work open for it, its three seats and its referees.\n\nThe three lists of work are open work alone and carry no totals.",
         "properties": {
           "aufstellungen": {
             "items": {
@@ -16453,11 +16524,30 @@
             ],
             "title": "Logo Id"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "registrierungen": {
             "items": {
               "$ref": "#/components/schemas/FLTeamPanelRegistrierung"
             },
             "title": "Registrierungen",
+            "type": "array"
+          },
+          "schiedsrichter": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamPanelSchiedsrichter"
+            },
+            "title": "Schiedsrichter",
             "type": "array"
           },
           "seats": {
@@ -16487,7 +16577,9 @@
           "spielbestaetigungen",
           "aufstellungen",
           "registrierungen",
-          "seats"
+          "registrierung_ends_on",
+          "seats",
+          "schiedsrichter"
         ],
         "title": "FLTeamOverviewResponse",
         "type": "object"
@@ -16900,6 +16992,35 @@
           "admissible"
         ],
         "title": "FLTeamPanelRegistrierung",
+        "type": "object"
+      },
+      "FLTeamPanelSchiedsrichter": {
+        "description": "One live referee tied to the team, as its card lists them: never an address the team was not given.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
+          },
+          "schiedsrichter_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Schiedsrichter Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FLConfirmationState"
+          }
+        },
+        "required": [
+          "schiedsrichter_id",
+          "name",
+          "state",
+          "schein_state"
+        ],
+        "title": "FLTeamPanelSchiedsrichter",
         "type": "object"
       },
       "FLTeamPanelSpiel": {
@@ -22068,7 +22189,7 @@
     },
     "/api/schiedsrichter": {
       "get": {
-        "description": "Every referee in name order, retired ones included, each with where their entry stands today.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
+        "description": "Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
         "operationId": "schiedsrichter_get_schiedsrichter",
         "responses": {
           "200": {
@@ -22224,7 +22345,7 @@
     },
     "/api/schiedsrichter/confirmation/view": {
       "post": {
-        "description": "What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.\n\nA confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;\nan objection erased the entry, so its link opens nothing.",
+        "description": "What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.\n\nA standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired\nlink is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the\nentry, so its link opens nothing.",
         "operationId": "schiedsrichter_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -22358,7 +22479,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
+        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever\nlooked at a licence goes once that licence's last day has passed, the day of the look staying.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -22381,11 +22502,73 @@
             "SystemKey": []
           }
         ],
-        "summary": "Erase the referee entries whose link lapsed unanswered",
+        "summary": "Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence",
         "tags": [
           "schiedsrichter"
         ],
         "x-pass": true
+      }
+    },
+    "/api/schiedsrichter/teams/{team_id}/saisons/{saison_id}": {
+      "post": {
+        "description": "Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.\n\nAn address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent\nagain rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the\nrow is kept or written and nothing is mailed, refusing nobody.",
+        "operationId": "schiedsrichter_post_club_schiedsrichter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLPostClubSchiedsrichterPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostClubSchiedsrichterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Enter a team's own Schiedsrichter as its seat holder, or send their link again",
+        "tags": [
+          "schiedsrichter"
+        ]
       }
     },
     "/api/schiedsrichter/{schiedsrichter_id}": {
@@ -22424,7 +22607,7 @@
         ]
       },
       "get": {
-        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail. An erased referee's id answers 404.",
+        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id\nanswers 404.",
         "operationId": "schiedsrichter_get_schiedsrichter_by_id",
         "parameters": [
           {
@@ -22465,7 +22648,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change, and an address another live referee holds is\nrefused; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {
@@ -22616,7 +22799,7 @@
     },
     "/api/schiedsrichter/{schiedsrichter_id}/reactivate": {
       "post": {
-        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none.",
+        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee\nholds since is refused.",
         "operationId": "schiedsrichter_reactivate_schiedsrichter",
         "parameters": [
           {
@@ -24865,7 +25048,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/overview": {
       "get": {
-        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo address, telephone number, birthdate or consent record of anybody is served.",
+        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the\nteam's own seat entered, to the team's seats, until the referee confirms and their name takes its place.",
         "operationId": "teams_get_team_overview",
         "parameters": [
           {

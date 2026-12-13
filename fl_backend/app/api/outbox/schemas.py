@@ -145,6 +145,8 @@ class FLSchiedsrichterConfirmationData(BaseReadModel):
     kind: Literal["schiedsrichter_confirmation"]
     # The link's last day, the one date the mail states.
     deadline: CustomDateString
+    # The name of the club whose contact person entered the referee, which the mail opens on; null for the league's entry.
+    team: str | None
 
 
 class FLSpielMailAppointment(BaseReadModel):

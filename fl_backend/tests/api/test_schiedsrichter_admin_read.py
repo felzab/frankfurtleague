@@ -21,6 +21,7 @@ from tests.documents import (
     saison_team_document,
     schiedsrichter_document,
     spiel_document,
+    team_document,
 )
 from tests.handles import wired
 from tests.worker import worker_database
@@ -65,6 +66,7 @@ ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
 BEN_OID = ObjectId("6890a1b2c3d4e5f608510002")
 CARL_OID = ObjectId("6890a1b2c3d4e5f608510003")
 HOME_OID, AWAY_OID = ObjectId("6890a1b2c3d4e5f608510011"), ObjectId("6890a1b2c3d4e5f608510012")
+BIRKE_OID = ObjectId("6890a1b2c3d4e5f608510013")
 SAISON_ID = "2026"
 
 
@@ -148,3 +150,23 @@ class TestTheAdministrationsReads:
             editor = await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
 
         assert [spiel.spiel_nr for spiel in editor.bookings] == [2]
+
+    async def test_the_team_picker_offers_every_live_club_and_the_editors_own_retired_one(self, mongo_replica_set_url: str):
+        """A club the picker misses is one the box shows empty, and the editor's next save would clear it from the referee."""
+
+        retired = {"inactive_since": "2026-08-01"}
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.TEAMS].insert_many(
+                [
+                    team_document(HOME_OID, "Zeder", "ZED"),
+                    team_document(AWAY_OID, "Ahorn", "AHO"),
+                    team_document(BIRKE_OID, "Birke", "BIR", **retired),
+                    team_document(ObjectId(), "Eiche", "EIC", **retired),
+                ]
+            )
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": BEN_OID}, {"$set": {"team_id": BIRKE_OID}})
+            listed = await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)
+            editor = await get_schiedsrichter_by_id(schiedsrichter_id=BEN_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
+
+        assert [team.name for team in listed.teams] == ["Ahorn", "Zeder"]
+        assert [(team.id, team.name) for team in editor.teams] == [(AWAY_OID, "Ahorn"), (BIRKE_OID, "Birke"), (HOME_OID, "Zeder")]

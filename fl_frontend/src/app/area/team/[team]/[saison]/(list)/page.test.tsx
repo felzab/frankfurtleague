@@ -82,7 +82,9 @@ async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetig
     spielbestaetigungen: [],
     aufstellungen: [],
     registrierungen: [],
+    registrierung_ends_on: null,
     seats: [],
+    schiedsrichter: [],
     ...held,
   } satisfies FLTeamOverviewResponse;
   const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<

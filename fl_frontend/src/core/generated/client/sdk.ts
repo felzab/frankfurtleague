@@ -95,6 +95,8 @@ import type {
   FLPostBanListEntryPayload,
   FLPostBanListEntryResponse,
   FLPostBewerbungPayload,
+  FLPostClubSchiedsrichterPayload,
+  FLPostClubSchiedsrichterResponse,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
   FLPostSchiedsrichterPayload,
@@ -2182,7 +2184,7 @@ export const getSchiedsrichterGetSchiedsrichterUrl = () => {
 };
 
 /**
- * Every referee in name order, retired ones included, each with where their entry stands today.
+ * Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
  *
  * The list is the one way into a retired referee's page, and a played match still names them.
  * @summary List Schiedsrichter
@@ -2275,8 +2277,9 @@ export const getSchiedsrichterGetConfirmationViewUrl = () => {
 /**
  * What this token opens: the link's state, a standing link's deadline and age bounds, and a confirmed one's day.
  *
- * A confirmed or an expired link is served in that state rather than refused, so a reopened link shows what became of it;
- * an objection erased the entry, so its link opens nothing.
+ * A standing link also names the club that entered the referee, null for the league's entry. A confirmed or an expired
+ * link is served in that state rather than refused, so a reopened link shows what became of it; an objection erased the
+ * entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
 export const schiedsrichterGetConfirmationView = async (
@@ -2337,8 +2340,9 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
  * Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
- * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referee entries whose link lapsed unanswered
+ * `failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever
+ * looked at a licence goes once that licence's last day has passed, the day of the look staying.
+ * @summary Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -2346,6 +2350,32 @@ export const schiedsrichterSweepSchiedsrichter = async (
   return systemKeyPassTransport<FLSchiedsrichterSweepResponse>(getSchiedsrichterSweepSchiedsrichterUrl(), {
     ...options,
     method: "POST",
+  });
+};
+
+export const getSchiedsrichterPostClubSchiedsrichterUrl = (teamId: string, saisonId: string) => {
+  return `/api/schiedsrichter/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
+};
+
+/**
+ * Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
+ *
+ * An address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent
+ * again rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the
+ * row is kept or written and nothing is mailed, refusing nobody.
+ * @summary Enter a team's own Schiedsrichter as its seat holder, or send their link again
+ */
+export const schiedsrichterPostClubSchiedsrichter = async (
+  teamId: string,
+  saisonId: string,
+  fLPostClubSchiedsrichterPayload: FLPostClubSchiedsrichterPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<FLPostClubSchiedsrichterResponse> => {
+  return adminKeyTransport<FLPostClubSchiedsrichterResponse>(getSchiedsrichterPostClubSchiedsrichterUrl(teamId, saisonId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLPostClubSchiedsrichterPayload),
   });
 };
 
@@ -2376,7 +2406,8 @@ export const getSchiedsrichterGetSchiedsrichterByIdUrl = (schiedsrichterId: stri
 /**
  * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+ * answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterById = async (
@@ -2401,7 +2432,8 @@ export const getSchiedsrichterPatchSchiedsrichterUrl = (schiedsrichterId: string
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change; the names are the referee's own, so a save holds
+ * confirmed referee's address moves only through an address change, and an address another live referee holds is
+ * refused; the names are the referee's own, so a save holds
  * none before their confirmation and both after it. A save moving the licence's day records who looked and when, and a
  * `team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes
  * nothing where it would land.
@@ -2473,7 +2505,8 @@ export const getSchiedsrichterReactivateSchiedsrichterUrl = (schiedsrichterId: s
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
  *
  * One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
- * one who has answered, holds no address a link can go to, or is back already, is owed none.
+ * one who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee
+ * holds since is refused.
  * @summary Bring a deactivated Schiedsrichter back
  */
 export const schiedsrichterReactivateSchiedsrichter = async (
@@ -3486,7 +3519,8 @@ export const getTeamsGetTeamOverviewUrl = (teamId: string, saisonId: string) => 
 /**
  * Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
  *
- * No address, telephone number, birthdate or consent record of anybody is served.
+ * No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+ * team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
  * @summary A team's Übersicht in one season
  */
 export const teamsGetTeamOverview = async (
