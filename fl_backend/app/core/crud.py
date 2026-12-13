@@ -276,7 +276,7 @@ async def patch_past_the_version_in_db(
     it on a read inside `session`, so a second press finds it moved: the count is not what holds a press.
 
     Never for a field a form saves: a save read before such a write would then put the old value back unrefused. A
-    job or a fan-out changing what a form shows goes through `patch_one_in_db` or `patch_many_in_db`, which raise the
+    job or a fan-out changing a field a form saves goes through `patch_one_in_db` or `patch_many_in_db`, which raise the
     count.
     """
 

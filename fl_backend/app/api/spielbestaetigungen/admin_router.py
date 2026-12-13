@@ -136,8 +136,8 @@ async def enter_spielbestaetigung(
     await transact(db, settle_for_the_party)
 
 
-# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, the season and both sides' exits,
-# which the day the pass first asks reads.
+# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, and the season and both sides'
+# exits that the day of the first request is read from.
 STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, "team1.austritt": 1, "team2.austritt": 1}
 
 

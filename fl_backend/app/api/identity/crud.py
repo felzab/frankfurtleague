@@ -405,7 +405,7 @@ async def take_the_address_off_licence_looks_in_session(
         session=session,
     )
     if rows:
-        # Past the count: the save stamps who looked, and no form saves it, so an editor open on the referee still saves.
+        # Past the count: no form saves the field, and an editor open on the referee must still save.
         await patch_past_the_version_in_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": {"$in": [row["_id"] for row in rows]}},
