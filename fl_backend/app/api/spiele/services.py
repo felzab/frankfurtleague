@@ -313,7 +313,10 @@ def _joined_spielort() -> Mapping[str, Any]:
 
 
 def _einsatz_confirmed() -> Mapping[str, Any]:
-    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands."""
+    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands.
+
+    A latest answer the pass closed agrees as the close judged it, against the Ansetzung as it stood then.
+    """
 
     own_rows = {
         "$filter": {
@@ -330,8 +333,15 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
     answered = {"$filter": {"input": "$$own_rows", "cond": {"$ne": [{"$ifNull": ["$$this.answer.kind", None]}, None]}}}
 
     def agreed(row: str) -> Mapping[str, Any]:
-        # `$ifNull` on both: no latest answer leaves `$$latest` missing, which must read as not agreed, never as null.
-        return {"$and": [{"$ifNull": [f"{row}.{_CURRENT}", False]}, {"$eq": [{"$ifNull": [f"{row}.answer.kind", None]}, "agreed"]}]}
+        # A closed row by the match the pass's close stored, so a correction of the fixture since re-judges none of them, as
+        # `state_of` reads it; any other by `current`. `$ifNull` on both: no latest answer leaves `$$latest` missing, which
+        # must read as not agreed, never as null.
+        return {
+            "$and": [
+                {"$ifNull": [f"{row}.closed.matched", f"{row}.{_CURRENT}", False]},
+                {"$eq": [{"$ifNull": [f"{row}.answer.kind", None]}, "agreed"]},
+            ]
+        }
 
     # Open rows first, being newer, and two-valued: a `None` for a booking the pass has not reached would publish its referee.
     judged = {
