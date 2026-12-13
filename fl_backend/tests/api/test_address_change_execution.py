@@ -988,6 +988,7 @@ class TestAHoldersOwnChange:
                 for what in (
                     "an-unconfirmed-seat",
                     "an-application-seat",
+                    # Entered again under the address their own live row moves to, and erased by the move.
                     "an-unconfirmed-referee",
                     "an-unconfirmed-registration",
                     "an-unconfirmed-pupil",
@@ -1008,8 +1009,12 @@ class TestAHoldersOwnChange:
             await held_by_another(database, what)
             passed = await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             address = (await the_row(database, Collection.GRANTS, grant))["address"]
+            referees = [row["_id"] async for row in database[Collection.SCHIEDSRICHTER].find({"kontakt.email": NEW_EMAIL}, {"_id": 1})]
 
         assert (passed.effective, passed.discarded, address) == ((1, 0, NEW_EMAIL) if moves else (0, 1, EMAIL))
+        if what == "an-unconfirmed-referee":
+            # The entry nobody confirmed is gone, and the mover's own row stands at the address alone.
+            assert referees == [SCHIEDSRICHTER_OID]
 
     async def test_an_entry_nobody_confirmed_still_ends_a_non_holder_s_change_at_the_pass(self, mongo_replica_set_url: str):
         """Only a holder's change has the owner as its one stop: a pupil's moved onto a stranger's seat would join two people."""

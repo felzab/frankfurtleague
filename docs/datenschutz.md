@@ -409,7 +409,9 @@ bound's conditions follow the table.
 - **An admitted registration** takes every other pending registration of its address that season
   with it, in the admission's own transaction.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
-  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
+  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat. So
+  does an address change that moves a confirmed referee's own entry to its address, since one
+  address holds one person's entry.
 - **An administrator's address beside a licence** goes with the referees' first hourly pass after
   the licence's last day, and the day of the look stays.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
