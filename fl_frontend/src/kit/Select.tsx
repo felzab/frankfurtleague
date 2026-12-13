@@ -27,6 +27,7 @@ export function Select({
   value,
   defaultValue,
   onChange,
+  act,
 }: {
   label: Words;
   /** Whether the label names the field to a screen reader alone, the title of a section holding this one field. */
@@ -42,6 +43,11 @@ export function Select({
   value?: string | null;
   defaultValue?: string | null;
   onChange?: (id: string | null) => void;
+  /**
+   * An entry under a rule that acts rather than chooses, such as taking over the last line-up, for a select whose
+   * `value` its caller holds, which the act leaves as it was.
+   */
+  act?: { label: Copy; onAction: () => void };
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
   const frame = {
@@ -73,8 +79,13 @@ export function Select({
       name={name}
       value={value}
       defaultValue={defaultValue}
-      // Every option's id is a string, so the key handed back is one.
-      onChange={onChange && ((key) => onChange(key === null ? null : String(key)))}
+      // Every option's id is a string, so the key handed back is one. React Aria's select hands a press on the act's entry
+      // to its selection whenever a value stands, an entry's own action only while none does, so a key no option holds is
+      // the act's.
+      onChange={(key) => {
+        if (key !== null && !options.some((option) => option.id === key)) act?.onAction();
+        else onChange?.(key === null ? null : String(key));
+      }}
       isRequired={lock.isRequired}
       // Nothing while none is chosen, as an empty text field shows nothing: no field has a placeholder,
       // and React Aria's own, „Element wählen“, is words outside the catalogue.
@@ -99,7 +110,11 @@ export function Select({
         description={description}
         consequence={consequence}
       />
-      <OptionList options={options} />
+      <OptionList
+        options={options}
+        // A select filters nothing by typing, so the entry holds no typed text.
+        act={act && { ...act, typed: "" }}
+      />
     </AriaSelect>
   );
 }
