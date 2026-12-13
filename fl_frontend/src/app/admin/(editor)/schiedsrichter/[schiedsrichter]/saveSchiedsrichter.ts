@@ -14,17 +14,21 @@ import type { LaneAnswer } from "@/core/action";
 const { shape } = SchiedsrichterPatchSchiedsrichterBody;
 const kontakt = shape.kontakt.shape;
 
-/** An empty box is no value; the names are the referee's own, which the save refuses before their confirmation. */
+/**
+ * An empty box is no value but a name's: the editor shows the names only once the referee gave them, and an empty
+ * licence day is a licence nobody has seen.
+ */
 const SaveSchiedsrichter = z.object({
   id: SchiedsrichterPatchSchiedsrichterParams.shape.schiedsrichter_id,
   version: shape.version,
   changes: z
     .object({
-      first_name: blankIsNull(shape.first_name),
-      last_name: blankIsNull(shape.last_name),
+      first_name: shape.first_name.options[0],
+      last_name: shape.last_name.options[0],
       email: blankIsNull(kontakt.email),
       phone: blankIsNull(kontakt.phone),
       default_payment: numberBox(shape.default_payment),
+      schein_expires_on: shape.schein_expires_on,
     })
     .partial(),
   ...PAGE_HOLDER,
@@ -32,7 +36,7 @@ const SaveSchiedsrichter = z.object({
 
 /**
  * Behind the passkey touch, since a save can hand the referee area to the address it stores; every field left alone is
- * read again and sent as stored, since the write replaces the whole record, the club and the licence's day among them.
+ * read again and sent as stored, since the write replaces the whole record.
  */
 export const saveSchiedsrichter = action({
   lane: "admin",
@@ -49,7 +53,7 @@ export const saveSchiedsrichter = action({
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const stored = read.schiedsrichter;
-    const { first_name: firstName, last_name: lastName, email, phone, default_payment: typed } = changes;
+    const { first_name: firstName, last_name: lastName, email, phone, default_payment: typed, schein_expires_on: scheinExpiresOn } = changes;
     // The stored figure where the fee was left alone, never the text the editor shows it as; a club's entry holds none
     // until this save sets it.
     const payment = typed ?? stored.default_payment;
@@ -57,10 +61,11 @@ export const saveSchiedsrichter = action({
     const written = await schiedsrichterPatchSchiedsrichter(
       id,
       {
-        first_name: firstName === undefined ? stored.first_name : firstName,
-        last_name: lastName === undefined ? stored.last_name : lastName,
+        first_name: firstName ?? stored.first_name,
+        last_name: lastName ?? stored.last_name,
+        // The editor offers no club box, so the club stands as stored.
         team_id: stored.team_id,
-        schein_expires_on: stored.schein_expires_on,
+        schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
         kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
         default_payment: payment,
         version,

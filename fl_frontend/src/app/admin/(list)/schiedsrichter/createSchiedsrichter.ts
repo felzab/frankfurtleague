@@ -28,7 +28,7 @@ export const createSchiedsrichter = action({
   input: SchiedsrichterForm,
   boxes: ["email"],
   run: async ({ email, default_payment }, { dryRun }) => {
-    // No club yet: the league's entry names one once the editor offers it.
+    // No club: the dialog offers no box for one.
     const created = await schiedsrichterPostSchiedsrichter({ email, team_id: null, default_payment }, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was created to name.
     if (!created) return { ok: true, value: undefined };
