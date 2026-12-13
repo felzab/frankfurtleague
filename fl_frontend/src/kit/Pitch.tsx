@@ -179,15 +179,21 @@ const face = tv({
     armband:
       "absolute -end-1 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm px-0.5 font-numeric text-2xs leading-none font-bold",
     name: "block max-w-full px-0.5 text-xs",
+    note: "block max-w-full truncate px-0.5 text-xs",
   },
   variants: {
-    // On the pitch the circle takes the page's ground and the name the pitch's green, which hides a marking behind it.
+    // On the pitch the circle takes the page's ground and the words the pitch's green, which hides a marking behind them.
     ground: {
-      pitch: { disc: "bg-bg text-fg", armband: "bg-on-brand text-brand-solid", name: "rounded-sm bg-brand-solid" },
+      pitch: {
+        disc: "bg-bg text-fg",
+        armband: "bg-on-brand text-brand-solid",
+        name: "rounded-sm bg-brand-solid",
+        note: "rounded-sm bg-brand-solid",
+      },
       card: { disc: "bg-bg-muted text-fg", armband: "bg-brand-solid text-on-brand" },
     },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
-    // A note in the name's place: why the save refuses the pupil, ringed, or that the squad no longer holds them.
+    // A note under the name: why the save refuses the pupil, ringed, or that the squad no longer holds them.
     note: { danger: { disc: "border-2 border-danger" }, muted: {} },
     // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before.
     stacked: { true: { disc: "border-2 border-bg-card not-first:-ms-1.5" } },
@@ -197,9 +203,9 @@ const face = tv({
   compoundVariants: [
     { free: true, ground: "pitch", class: { disc: "border-on-brand/60 bg-brand-solid text-on-brand" } },
     { free: true, ground: "card", class: { disc: "border-border-control bg-transparent text-fg-muted" } },
-    { note: "danger", ground: "pitch", class: { name: "bg-danger-solid" } },
-    { note: "danger", ground: "card", class: { name: "text-danger" } },
-    { note: "muted", ground: "card", class: { name: "text-fg-muted" } },
+    { note: "danger", ground: "pitch", class: { note: "bg-danger-solid" } },
+    { note: "danger", ground: "card", class: { note: "text-danger" } },
+    { note: "muted", ground: "card", class: { note: "text-fg-muted" } },
   ],
 });
 
@@ -224,7 +230,7 @@ type FaceProps = {
   wraps?: boolean;
 } & (
   | (PupilFace & {
-      /** Shown in the name's place, its id describing the mark's control. */
+      /** Shown under the name, its id describing the mark's control. */
       note?: { id: string; text: Copy; tone: "danger" | "muted" };
     })
   | NamelessFace
@@ -317,13 +323,20 @@ export function MarkFace(props: FaceProps) {
           {disc}
         </PicturePress>
       )}
-      {/* Hidden from the control's name, the note still describes it through its id. */}
       <span
         aria-hidden
-        {...(note === undefined ? {} : { id: note.id })}
         className={s.name()}>
-        {note === undefined ? textOf(props.name) : note.text}
+        {textOf(props.name)}
       </span>
+      {note !== undefined && (
+        // Hidden from the control's name, the note still describes it through its id.
+        <span
+          aria-hidden
+          id={note.id}
+          className={s.note()}>
+          {note.text}
+        </span>
+      )}
       <span className="sr-only">
         {textOf(props.spoken)}
         {/* A word space, so a screen reader hears the role as a word of its own. */}

@@ -392,7 +392,7 @@ export function Aufstellung({
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
   /**
-   * What a mark says in its name's place: the save's refusal of the pupil, a named nominee the regular pupils leave no
+   * What a mark says under its name: the save's refusal of the pupil, a named nominee the regular pupils leave no
    * gap for, or that the squad no longer holds them.
    */
   const noteOf = (pupil: AufstellungSpieler): { text: Copy; tone: "danger" | "muted" } | undefined => {

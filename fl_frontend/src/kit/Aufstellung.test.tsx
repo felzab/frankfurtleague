@@ -256,8 +256,8 @@ describe("a line-up's spots", () => {
   });
 
   // The harm: a coach sees a ringed mark and no reason, a refused pupil's or that of a nominee the regular pupils leave
-  // no gap for, and learns whom to take out only from a refused save.
-  it("say on a mark why its pupil cannot stand there, in his name's place, describing its control", async () => {
+  // no gap for, or the reason and not whose mark it is, and learns whom to take out only from a refused save.
+  it("say on a mark why its pupil cannot stand there, under his name, describing its control", async () => {
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
     renderUnderNext(
@@ -269,12 +269,13 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    const said = (button: HTMLElement, note: string) => {
+    const said = (button: HTMLElement, nummer: number, note: string) => {
+      expect(within(button).getByText(`S. ${String(nummer)}`)).toBeTruthy();
       expect(within(button).getByText(note)).toBeTruthy();
       expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(note);
     };
-    said(line(ANGRIFF).getByRole("button", { name: nameOf(20) }), WORDS.nomineeLocked);
-    said(line(ABWEHR).getByRole("button", { name: nameOf(2) }), COPY.kader.deregistered);
+    said(line(ANGRIFF).getByRole("button", { name: nameOf(20) }), 20, WORDS.nomineeLocked);
+    said(line(ABWEHR).getByRole("button", { name: nameOf(2) }), 2, COPY.kader.deregistered);
     expect(
       line(ABWEHR)
         .getByRole("button", { name: nameOf(3) })
