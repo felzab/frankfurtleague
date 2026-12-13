@@ -5885,7 +5885,7 @@
         "type": "integer"
       },
       "FLLandingBeforeStart": {
-        "description": "Before its start date: its opening match, the earliest dated group match, null while none is.",
+        "description": "Until the countdown's instant: its opening match, the earliest dated group match, null while none is.\n\nThat instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.",
         "properties": {
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
@@ -6064,6 +6064,20 @@
       "FLLandingOpeningSpiel": {
         "description": "The season's opening match: when it is set to start, in Berlin wall time, its two sides and its Spieltag's `position`.\n\nA side is null while its slot is empty, as a match's own sides are.",
         "properties": {
+          "anpfiff_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its kick-off as an instant, the one the countdown counts to; null where it holds no time, which leaves the season's start.",
+            "readOnly": true,
+            "title": "Anpfiff At"
+          },
           "date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Date",
@@ -6123,7 +6137,8 @@
           "spieltag_position",
           "team1",
           "team2",
-          "sonderereignis"
+          "sonderereignis",
+          "anpfiff_at"
         ],
         "title": "FLLandingOpeningSpiel",
         "type": "object"
@@ -6196,7 +6211,7 @@
         "type": "object"
       },
       "FLLandingRunning": {
-        "description": "From its start date: two matches where the season has two, each side nearest first.\n\nA latest result and a next match where both exist, else two of the side that has them.",
+        "description": "From the countdown's instant: two matches where the season has two, each side nearest first.\n\nA latest result and a next match where both exist, else two of the side that has them.",
         "properties": {
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
@@ -10210,7 +10225,7 @@
         "type": "object"
       },
       "FLSaisonStagesResponse": {
-        "description": "One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.\n\n`now` is null once nothing is left to play, and `podium` until all four places are in.",
+        "description": "One season as its stages, with no match but its opening one, and until its activation with none of its draw.\n\n`opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as\n`drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places\nare in.",
         "properties": {
           "bewerbung": {
             "anyOf": [
@@ -10238,6 +10253,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FLStageNow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_spiel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLLandingOpeningSpiel"
               },
               {
                 "type": "null"
@@ -10329,6 +10354,7 @@
           "drawn_on",
           "registrierung_ends_on",
           "starts_at",
+          "opening_spiel",
           "spieltage",
           "now",
           "podium"

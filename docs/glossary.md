@@ -547,7 +547,7 @@ tree its fixtures are drawn as.\
 | `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization) |
 | `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))           |
 | `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                     |
-| `Anpfiff`                   | Kick-off, on screen the label of the season's opening match (`FLLandingOpeningSpiel`)                   |
+| `Anpfiff`                   | Kick-off, on screen the opening match's label, and the countdown's target (`FLLandingOpeningSpiel`)     |
 | `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)               |
 
 ### `Aktion` · `action_log_entry`

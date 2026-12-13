@@ -1,9 +1,10 @@
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from bson import ObjectId
 
-from app.api.saisons.schemas import FLLandingSide, FLPodium, FLSaisonRecord, FLSaisonStagesResponse
+from app.api.saisons.schemas import FLLandingOpeningSpiel, FLLandingSide, FLPodium, FLSaisonRecord, FLSaisonStagesResponse
 from app.api.saisons.services import compose_stages
 from app.api.spieltage.schemas import FLSpieltag
 from app.api.spieltage.services import build_spielplan, next_spieltag_id
@@ -45,7 +46,13 @@ PAUSED = {"bewerbung": {**WINDOWS["bewerbung"], "open": False}, "registrierung":
 
 
 def stages(
-    status: str, today: str, *, unplayed: tuple[ObjectId, ...] = (FIRST, SECOND, FINALE), podium: FLPodium | None = None, **fields: Any
+    status: str,
+    today: str,
+    *,
+    unplayed: tuple[ObjectId, ...] = (FIRST, SECOND, FINALE),
+    opening_spiel: FLLandingOpeningSpiel | None = None,
+    podium: FLPodium | None = None,
+    **fields: Any,
 ) -> FLSaisonStagesResponse:
     """A drawn season on `today`, its matchdays in `unplayed` each holding a match still to be played, which has no day."""
 
@@ -55,9 +62,28 @@ def stages(
         saison=FLSaisonRecord.model_validate(saison),
         spieltage=SPIELTAGE,
         unplayed=[(spieltag_id, None) for spieltag_id in unplayed],
+        opening_spiel=opening_spiel,
         podium=podium,
         today=today,
     )
+
+
+@pytest.mark.parametrize(
+    ("status", "time", "served"),
+    [
+        # 18:30 on a winter day in Berlin, which a day and time read as UTC would place an hour late.
+        pytest.param("active", "18:30:00", {"time": "18:30:00", "anpfiff_at": datetime(2027, 3, 20, 17, 30, tzinfo=UTC)}, id="a-timed-opening"),
+        pytest.param("active", None, {"time": None, "anpfiff_at": None}, id="an-untimed-opening"),
+        pytest.param("future", "18:30:00", None, id="a-planned-saison-withholds-it"),
+    ],
+)
+def test_the_opening_spiel_is_served_with_its_kick_off_once_the_draw_is_shown(status: str, time: str | None, served: dict[str, Any] | None):
+    """The kick-off is what the countdown counts to, and a planned season's opening day would tell a visitor of its draw."""
+
+    opening = FLLandingOpeningSpiel(date="2027-03-20", time=time, spieltag_position=1, team1=None, team2=None, sonderereignis=None)
+    answer = stages(status, "2027-03-01", opening_spiel=opening).model_dump()["opening_spiel"]
+
+    assert (answer and {key: answer[key] for key in ("time", "anpfiff_at")}) == served
 
 
 @pytest.mark.parametrize(
@@ -166,6 +192,7 @@ def test_the_stage_and_the_spielplan_stand_on_the_next_match_s_matchday(
         saison=FLSaisonRecord.model_validate(saison_document(SAISON, "active", **WINDOWS)),
         spieltage=[FLSpieltag.model_validate(row) for row in rows],
         unplayed=unplayed,
+        opening_spiel=None,
         podium=None,
         today=today,
     )
@@ -191,6 +218,7 @@ def test_a_drawn_planned_saison_answers_as_an_undrawn_one():
         saison=FLSaisonRecord.model_validate(saison_document(SAISON, "future", **WINDOWS)),
         spieltage=[],
         unplayed=[],
+        opening_spiel=None,
         podium=None,
         today="2027-02-10",
     )

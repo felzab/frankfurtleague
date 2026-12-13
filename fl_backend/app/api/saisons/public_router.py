@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any, Final
 
 from fastapi import APIRouter
@@ -52,6 +53,7 @@ from app.api.teams.schemas import (
     FLTeamPageTeam,
 )
 from app.api.teams.services import build_team_pipeline, counting_spiele_match
+from app.core import clock
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
@@ -132,6 +134,14 @@ def _opening_spiel_pipeline(saison_id: str) -> list[Mapping[str, Any]]:
     ]
 
 
+async def _opening_spiel(*, spiele_collection: ReadCollection, saison_id: str) -> FLLandingOpeningSpiel | None:
+    """The season's opening match, the one match its landing and its stages both name, null while no group match is dated."""
+
+    rows = await aggregate_many_from_db(collection=spiele_collection, pipeline=_opening_spiel_pipeline(saison_id), limit=1)
+
+    return FLLandingOpeningSpiel.model_validate(rows[0]) if rows else None
+
+
 async def _no_rows() -> list[Mapping[str, Any]]:
     """What a read the landing's state cannot serve answers, without the round trip."""
 
@@ -199,7 +209,7 @@ async def _landing_saison(
     saisons_collection: ReadCollection,
     spiele_collection: ReadCollection,
     teams_collection: ReadCollection,
-    today: str,
+    now: datetime,
 ) -> FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | None:
     """The season the site is on in its state, null for a league that has none."""
 
@@ -211,11 +221,12 @@ async def _landing_saison(
     saison_id = str(saison_raw["_id"])
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
     in_saison = {"saison_id": saison_id}
-    # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant,
-    # known before any match is read so only the reads its state can serve are sent.
+    today = clock.german_day(now)
+    # The start every start lock reads, known before any match is read so a season before it sends no read of its
+    # results; the opening match is read in every state, since from the start its kick-off decides.
     started = has_started(start_date=saison_raw["start_date"], today=today)
-    first_raw, recent_raw, upcoming_raw, finale_by_saison, teams = await concurrently(
-        _no_rows() if started else aggregate_many_from_db(collection=spiele_collection, pipeline=_opening_spiel_pipeline(saison_id), limit=1),
+    opening_spiel, recent_raw, upcoming_raw, finale_by_saison, teams = await concurrently(
+        _opening_spiel(spiele_collection=spiele_collection, saison_id=saison_id),
         aggregate_many_from_db(
             collection=spiele_collection,
             pipeline=build_spiele_pipeline(
@@ -249,7 +260,10 @@ async def _landing_saison(
         return FLLandingDecided(
             id=saison_id, state="decided", starts_at=start, podium=podium, teams=teams, points=points, forfeit_ergebnis=forfeit_ergebnis
         )
-    if started:
+    # Running from the instant the countdown counts to, so the countdown never leaves the card with time left: the opening
+    # match's kick-off where it holds one, else the start.
+    anpfiff_at = None if opening_spiel is None else opening_spiel.anpfiff_at
+    if started and (anpfiff_at is None or anpfiff_at <= now):
         if recent_raw and upcoming_raw:
             recent_raw, upcoming_raw = recent_raw[:1], upcoming_raw[:1]
         return FLLandingRunning(
@@ -267,7 +281,7 @@ async def _landing_saison(
         id=saison_id,
         state="before_start",
         starts_at=start,
-        opening_spiel=FLLandingOpeningSpiel.model_validate(first_raw[0]) if first_raw else None,
+        opening_spiel=opening_spiel,
         teams=teams,
         points=points,
         forfeit_ergebnis=forfeit_ergebnis,
@@ -291,7 +305,7 @@ async def get_landing(
     spiele_collection: SpieleReadCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
     teams_collection: TeamsReadCollection,
-    today: GermanDay,
+    germany_now: GermanyNow,
 ) -> FLLandingResponse:
     """The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.
 
@@ -301,9 +315,12 @@ async def get_landing(
     # The windows and the figures beside the season's two steps rather than after them, so they add no step to the read.
     saison, windows, counts = await concurrently(
         _landing_saison(
-            saisons_collection=saisons_collection, spiele_collection=spiele_collection, teams_collection=teams_collection, today=today
+            saisons_collection=saisons_collection,
+            spiele_collection=spiele_collection,
+            teams_collection=teams_collection,
+            now=germany_now,
         ),
-        pull_landing_windows(saisons_collection=saisons_collection, today=today),
+        pull_landing_windows(saisons_collection=saisons_collection, today=clock.german_day(germany_now)),
         _league_counts(
             saisons_collection=saisons_collection, spiele_collection=spiele_collection, saison_teams_collection=saison_teams_collection
         ),
@@ -331,11 +348,12 @@ async def get_stages(
     """
 
     in_saison = {"saison_id": saison_id}
-    saison_raw, spieltage_raw, unplayed_raw, finale_by_saison = await concurrently(
-        # By its id alone: `compose_stages` withholds a planned season's draw.
+    saison_raw, spieltage_raw, unplayed_raw, opening_spiel, finale_by_saison = await concurrently(
+        # By its id alone: `compose_stages` withholds a planned season's draw, its opening match included.
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}),
         pull_whole_from_db(collection=spieltage_collection, db_filter=in_saison),
         pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id", "date"]),
+        _opening_spiel(spiele_collection=spiele_collection, saison_id=saison_id),
         pull_finale_by_saison(spiele_collection=spiele_collection, saison_ids=[saison_id]),
     )
 
@@ -343,6 +361,7 @@ async def get_stages(
         saison=FLSaisonRecord.model_validate(saison_raw),
         spieltage=[FLSpieltag.model_validate(raw) for raw in spieltage_raw],
         unplayed=[(raw["spieltag_id"], raw["date"]) for raw in unplayed_raw],
+        opening_spiel=opening_spiel,
         podium=public_podium(finale_by_saison.get(saison_id, [])),
         today=today,
     )

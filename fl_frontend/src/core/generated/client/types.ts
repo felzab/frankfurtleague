@@ -2610,6 +2610,8 @@ export interface FLLandingSide {
  * A side is null while its slot is empty, as a match's own sides are.
  */
 export interface FLLandingOpeningSpiel {
+  /** Its kick-off as an instant, the one the countdown counts to; null where it holds no time, which leaves the season's start. */
+  readonly anpfiff_at: string | null;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   date: string;
   sonderereignis: FLSonderereignis | null;
@@ -2681,7 +2683,9 @@ export interface FLSaisonTeamEntry {
 }
 
 /**
- * Before its start date: its opening match, the earliest dated group match, null while none is.
+ * Until the countdown's instant: its opening match, the earliest dated group match, null while none is.
+ *
+ * That instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.
  */
 export interface FLLandingBeforeStart {
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
@@ -2729,7 +2733,7 @@ export interface FLLandingDecided {
 }
 
 /**
- * From its start date: two matches where the season has two, each side nearest first.
+ * From the countdown's instant: two matches where the season has two, each side nearest first.
  *
  * A latest result and a next match where both exist, else two of the side that has them.
  */
@@ -4463,14 +4467,17 @@ export interface FLStagesSpieltag {
 }
 
 /**
- * One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
+ * One season as its stages, with no match but its opening one, and until its activation with none of its draw.
  *
- * `now` is null once nothing is left to play, and `podium` until all four places are in.
+ * `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
+ * `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
+ * are in.
  */
 export interface FLSaisonStagesResponse {
   bewerbung: FLStagesBewerbung | null;
   drawn_on: string | null;
   now: FLStageNow | null;
+  opening_spiel: FLLandingOpeningSpiel | null;
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
   registrierung_ends_on: string | null;
   spieltage: FLStagesSpieltag[];
