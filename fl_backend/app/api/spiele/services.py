@@ -19,6 +19,7 @@ from app.api.outbox.schemas import (
 )
 from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
+from app.api.schiedsrichter.schemas import schein_state_of
 from app.api.spielbestaetigungen.services import (
     ANSETZUNG_QUELLEN,
     build_closable_filter,
@@ -63,7 +64,7 @@ from app.api.spiele.schemas import (
 from app.api.teams.services import LOGO_ID, build_logo_lookup, offered_gruppen
 from app.api.teams.tabelle import DecidedTabelle, in_the_saison_when_decided
 from app.core.clock import days_after
-from app.core.codes import Code
+from app.core.codes import Code, FieldCode
 from app.core.collections import Collection
 from app.core.exceptions import APIError, Bound, FieldFault, FieldPath, faults_of
 from app.shared.einwilligung import NAME_IS_PUBLIC
@@ -313,7 +314,10 @@ def _joined_spielort() -> Mapping[str, Any]:
 
 
 def _einsatz_confirmed() -> Mapping[str, Any]:
-    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands."""
+    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands.
+
+    A latest answer the pass closed agrees as the close judged it, against the Ansetzung as it stood then.
+    """
 
     own_rows = {
         "$filter": {
@@ -330,8 +334,15 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
     answered = {"$filter": {"input": "$$own_rows", "cond": {"$ne": [{"$ifNull": ["$$this.answer.kind", None]}, None]}}}
 
     def agreed(row: str) -> Mapping[str, Any]:
-        # `$ifNull` on both: no latest answer leaves `$$latest` missing, which must read as not agreed, never as null.
-        return {"$and": [{"$ifNull": [f"{row}.{_CURRENT}", False]}, {"$eq": [{"$ifNull": [f"{row}.answer.kind", None]}, "agreed"]}]}
+        # A closed row by the match the pass's close stored, so a correction of the fixture since re-judges none of them, as
+        # `state_of` reads it; any other by `current`. `$ifNull` on both: no latest answer leaves `$$latest` missing, which
+        # must read as not agreed, never as null.
+        return {
+            "$and": [
+                {"$ifNull": [f"{row}.closed.matched", f"{row}.{_CURRENT}", False]},
+                {"$eq": [{"$ifNull": [f"{row}.answer.kind", None]}, "agreed"]},
+            ]
+        }
 
     # Open rows first, being newer, and two-valued: a `None` for a booking the pass has not reached would publish its referee.
     judged = {
@@ -814,11 +825,62 @@ class BookedSpielort:
 
 @dataclass(frozen=True)
 class BookedSchiedsrichter:
-    """The `schiedsrichter` row a fixture's referee reference names."""
+    """The `schiedsrichter` row a fixture's referee reference names, as the booking judges it."""
 
     inactive_since: str | None
     #: Whether the referee's own confirmation stands on the record; no write takes one back.
     confirmed: bool
+    #: The club the referee belongs to, whose matches they are never booked onto.
+    team_id: CustomObjectId | None
+    #: The last day of the licence the league saw live, null until it has.
+    schein_expires_on: str | None
+
+
+# Why a referee cannot be booked onto a fixture, in the order they are judged.
+type FLBookingRefusalReason = Literal["retired", "unconfirmed", "without_schein", "schein_expires", "own_team"]
+
+BOOKING_REFUSAL_CODES: Final[Mapping[FLBookingRefusalReason, FieldCode]] = {
+    "retired": Code.BOOKING_UNKNOWN_RESOURCE,
+    "unconfirmed": Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER,
+    "without_schein": Code.BOOKING_WITHOUT_SCHEIN,
+    "schein_expires": Code.BOOKING_SCHEIN_EXPIRES,
+    "own_team": Code.BOOKING_OWN_TEAM,
+}
+
+
+@dataclass(frozen=True)
+class BookingRefusal:
+    """Why a referee cannot be booked onto a fixture, and for a licence ending before its day, that last day."""
+
+    reason: FLBookingRefusalReason
+    schein_expires_on: str | None = None
+
+
+def judge_schiedsrichter_booking(
+    schiedsrichter: BookedSchiedsrichter, *, date: str | None, team_ids: Iterable[CustomObjectId | None], today: str
+) -> BookingRefusal | None:
+    """Why this referee cannot be booked onto a fixture dated `date` fielding `team_ids`, or `None`, asked by the save and the picker.
+
+    An undated fixture, or a side not yet known, judges only what it holds.
+    """
+
+    if schiedsrichter.inactive_since is not None:
+        return BookingRefusal("retired")
+
+    if not schiedsrichter.confirmed:
+        return BookingRefusal("unconfirmed")
+
+    expires_on = schiedsrichter.schein_expires_on
+    if expires_on is None or schein_state_of(expires_on=expires_on, today=today) == "missing":
+        return BookingRefusal("without_schein")
+
+    if date is not None and expires_on < date:
+        return BookingRefusal("schein_expires", schein_expires_on=expires_on)
+
+    if schiedsrichter.team_id is not None and schiedsrichter.team_id in set(team_ids):
+        return BookingRefusal("own_team")
+
+    return None
 
 
 @dataclass(frozen=True)
@@ -1112,19 +1174,42 @@ def _chosen_references(spiel: BookedSpiel | FLPatchSpielDataPayload | FLSpielSlo
     )
 
 
+def _side_ids(spiel: FLSpiel | FLPatchSpielDataPayload) -> tuple[CustomObjectId | None, CustomObjectId | None]:
+    """The clubs a fixture fields, by id alone, an unresolved slot as `None`."""
+
+    return (
+        spiel.team1.team_id if spiel.team1 is not None else None,
+        spiel.team2.team_id if spiel.team2 is not None else None,
+    )
+
+
 def find_new_bookings(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> BookedReferences:
-    """Which references `booking_unknown_resource` judges: each one this payload moves, and each one it keeps on a fixture it reopens."""
+    """Which references the booking rules judge: each one it moves or keeps on a fixture it reopens, and a kept referee's moved match.
+
+    The kept referee is judged again where the save moves the day or a side of a fixture it leaves to be played.
+
+    Two changes that can break a booking are judged by no save, and the match editor's read serves the booked referee's
+    reason in their place. The bracket's own fill of a knockout side, which `advance_bracket_winners` writes inside a
+    result's save: refusing it would refuse a result about another fixture. And a change on the referee's own record, a
+    club set or the licence's day moved earlier: the referee editor's save would then be refused over fixtures it does not
+    show.
+    """
 
     chosen = _chosen_references(payload)
     held = _chosen_references(stored)
+    ergebnis = compose_ergebnis(payload, rules).ergebnis
 
     # A retirement passes a played or called-off fixture by and leaves its booking, so the save
     # putting it back among those still to be played is the booking nothing judged.
-    reopened = reopens(stored, ergebnis=compose_ergebnis(payload, rules).ergebnis, sonderereignis=payload.sonderereignis)
+    reopened = reopens(stored, ergebnis=ergebnis, sonderereignis=payload.sonderereignis)
+    # A match to be played alone: correcting the day of one played, or called off, books nobody for it.
+    moved = is_unplayed(ergebnis=ergebnis, sonderereignis=payload.sonderereignis) and (
+        payload.date != stored.date or _side_ids(payload) != _side_ids(stored)
+    )
 
     return BookedReferences(
         spielort_id=chosen.spielort_id if reopened or chosen.spielort_id != held.spielort_id else None,
-        schiedsrichter_id=chosen.schiedsrichter_id if reopened or chosen.schiedsrichter_id != held.schiedsrichter_id else None,
+        schiedsrichter_id=chosen.schiedsrichter_id if reopened or moved or chosen.schiedsrichter_id != held.schiedsrichter_id else None,
     )
 
 
@@ -1141,13 +1226,15 @@ def find_booking_refusal(
     saison: Sequence[FLSpiel],
     resolved: ResolvedReferences,
     rules: FLSaisonRules,
+    *,
+    today: str,
 ) -> tuple[FieldFault, ...]:
     """Why this patch's venue and referee must be refused, each on its own box, judging only a reference `find_new_bookings` names."""
 
     stored = stored_in_slice(spiel_id, saison)
     new = find_new_bookings(stored, payload, rules)
 
-    def unknown(path: FieldPath, chosen: CustomObjectId | None, row: BookedSpielort | BookedSchiedsrichter | None) -> FieldFault | None:
+    def unknown(path: FieldPath, chosen: CustomObjectId | None, row: BookedSpielort | None) -> FieldFault | None:
         if chosen is None or (row is not None and row.inactive_since is None):
             return None
 
@@ -1163,14 +1250,20 @@ def find_booking_refusal(
         ):
             return FieldFault(path=path, code=Code.BOOKING_UNKNOWN_RESOURCE, status=HTTPStatus.CONFLICT)
 
-        # After the retirement, so a retired referee meets the retirement first.
-        if (retired := unknown(path, new.schiedsrichter_id, resolved.schiedsrichter)) is not None:
-            return retired
+        if new.schiedsrichter_id is None:
+            return None
 
-        if new.schiedsrichter_id is not None and resolved.schiedsrichter is not None and not resolved.schiedsrichter.confirmed:
-            return FieldFault(path=path, code=Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER, status=HTTPStatus.CONFLICT)
+        # An id naming no row reads as a retired one.
+        if resolved.schiedsrichter is None:
+            return FieldFault(path=path, code=Code.BOOKING_UNKNOWN_RESOURCE, status=HTTPStatus.CONFLICT)
 
-        return None
+        # The fixture as the save leaves it.
+        refusal = judge_schiedsrichter_booking(resolved.schiedsrichter, date=payload.date, team_ids=_side_ids(payload), today=today)
+        if refusal is None:
+            return None
+
+        bounds: dict[str, Bound] = {} if refusal.schein_expires_on is None else {"valid_until": refusal.schein_expires_on}
+        return FieldFault(path=path, code=BOOKING_REFUSAL_CODES[refusal.reason], status=HTTPStatus.CONFLICT, bounds=bounds)
 
     return faults_of((unknown(RESOURCE_PATHS["Spielort"], new.spielort_id, resolved.spielort), schiedsrichter()))
 

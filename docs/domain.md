@@ -147,20 +147,22 @@ another club, and the row survives both.
 **Retirement everywhere else is a date and never a delete, and it never cascades.** `inactive_since`
 retires a row and clearing it revives one. A new club or venue whose shorthand or name a retired row
 holds is refused `duplicate_key`, a club's name compared with its capitals aside, so that a school
-returning in other capitals is no second club. Referees may share a name; the league's entry of a
-referee is refused `kontakt_email_taken` at an address a live referee row holds, since that person
-stands in the league already, and a retired row's person returns by its reactivation. An application
-whose new school bears a retired club's name revives that club instead, with its history, its name
-and its code, and the club takes the application's full name, `schulform` and address, and its
-website where it gives one. A registration's admission rewrites its person's retired squad row of
-that season. What a retired row loses is new work. A retired club is entered into no season
-(`team_retired`). A retired venue or referee is assigned to no fixture that does not already hold
-it, nor kept on one a save makes unplayed again (`booking_unknown_resource`). Both judge the
-reference being made rather than one merely stored, and reopening a fixture makes its references
-again. That is what lets a venue retire while played or called-off fixtures still name it. A bracket
-resolution, or a side emptied for a Spieltag clash, reopening such a fixture is no save and refuses
-nothing: the retired row stays booked and is reported. `retire_blocked`, `spielort_still_booked` and
-`schiedsrichter_still_assigned` are every refusal a retirement meets.
+returning in other capitals is no second club. Referees may share a name; a write giving a live
+referee row an address another live row holds is refused `kontakt_email_taken`, the league's entry,
+a club's entry, the editor's correction and a reactivation alike, since that person stands in the
+league already. A retired row holds no place, and its person returns by its reactivation unless they
+were entered again since. An application whose new school bears a retired club's name revives that
+club instead, with its history, its name and its code, and the club takes the application's full
+name, `schulform` and address, and its website where it gives one. A registration's admission
+rewrites its person's retired squad row of that season. What a retired row loses is new work. A
+retired club is entered into no season (`team_retired`). A retired venue or referee is assigned to
+no fixture that does not already hold it, nor kept on one a save makes unplayed again
+(`booking_unknown_resource`). Both judge the reference being made rather than one merely stored, and
+reopening a fixture makes its references again. That is what lets a venue retire while played or
+called-off fixtures still name it. A bracket resolution, or a side emptied for a Spieltag clash,
+reopening such a fixture is no save and refuses nothing: the retired row stays booked and is
+reported. `retire_blocked`, `spielort_still_booked` and `schiedsrichter_still_assigned` are every
+refusal a retirement meets.
 
 **Where a document really is removed, the removal is what the operation is for.** An undraw takes a
 season's matchdays and fixtures away and writes nothing back, and what it is for is
@@ -355,6 +357,15 @@ The pages narrow the offer and name what they cannot narrow; they never replace 
 entry form disables a group it can see is full, and the endpoint still judges the entry, because a
 stale form and a direct request each reach it; on a public page the direct request is anyone's.
 
+A referee is booked onto a match only once confirmed, with a licence the league has seen live that
+runs through the match's day, and never onto a match their own club plays. One function judges a
+retired referee (`booking_unknown_resource`), an unconfirmed one
+(`booking_unconfirmed_schiedsrichter`), a licence never seen or ended (`booking_without_schein`),
+one ending before the day (`booking_schein_expires`, naming its last day) and the referee's club as
+a side (`booking_own_team`), for the save and for the match editor's picker alike, which greys each
+referee the save would refuse with the reason. The save judges a referee it books, one a fixture it
+reopens keeps, and one kept on a match still to be played whose day or side it moves.
+
 Every refusal reaches a client as a code and never as a message, since the frontend writes every
 word a person reads ([the failure body](backend/overview.md#errors)).
 
@@ -389,6 +400,11 @@ and never stored, so no later feature can come to depend on a flag.
   `booking_unknown_resource` judges what a save books, and a bracket resolution reopening a fixture
   books nothing; refusing it would refuse the correction upstream. The booking is reported as a
   fault.
+- **A referee booked onto a match their club now plays, or past their licence's last day.** The
+  bracket filling a knockout side inside a result's save, and a change on the referee's own record,
+  their club set or their licence's day moved earlier, are judged by no save: the first would refuse
+  a result about another fixture, the second the referee editor's save over matches it does not
+  show. The match editor names the booked referee's reason beside them.
 - **One venue or referee claimed by two fixtures under four hours apart.** `spiel_double_booked`
   refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
   which fixture moves is a competition call.

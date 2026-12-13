@@ -17,6 +17,7 @@ from app.api.spielbestaetigungen.admin_router import (
     adopt_spielbestaetigung,
     discard_spielbestaetigung,
     enter_spielbestaetigung,
+    enter_stand_in_zusage,
 )
 from app.api.spielbestaetigungen.person_router import post_schiedsrichter_answer, post_team_answer
 from app.api.spielbestaetigungen.schemas import (
@@ -41,7 +42,7 @@ from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
 from tests.records import record_collections
-from tests.spiel_saves import call_patch, payload_for, save_collections
+from tests.spiel_saves import SCHEIN_VALID_UNTIL, call_patch, payload_for, save_collections
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -147,7 +148,7 @@ def spielbestaetigung(row_id: ObjectId, team_id: ObjectId, **fields: Any) -> dic
 
 @asynccontextmanager
 async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The running season, its two clubs with three seats each, the fixture, its ground and referee, and one open row per club."""
+    """The running season, its two clubs with three seats each, the fixture, its ground and its bookable referee, and one open row per club."""
 
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
@@ -158,7 +159,12 @@ async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> A
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
-                SCHIEDSRICHTER, email="otto@example.com", name=SCHIEDSRICHTER_NAME, default_payment=20, einwilligung=None
+                SCHIEDSRICHTER,
+                email="otto@example.com",
+                name=SCHIEDSRICHTER_NAME,
+                default_payment=20,
+                einwilligung=confirmed_einwilligung(),
+                schein_expires_on=SCHEIN_VALID_UNTIL,
             )
         )
         await database[Collection.SPIELE].insert_one(spiel())
@@ -406,6 +412,62 @@ class TestTheAdministratorsZusage:
             row = await row_now(database, ROW1)
 
         assert (outcome, row["answer"]) == (Code.ANSETZUNG_NOT_ACTIONABLE, None)
+
+
+async def enter_for_the_stand_in(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime) -> None:
+    return await enter_stand_in_zusage(
+        spiel_id=SPIEL,
+        enter_data=FLSpielbestaetigungEnterPayload(reason=SETTLE_REASON),
+        **wired(enter_stand_in_zusage, database),
+        db=client,
+        today=clock.german_day(now),
+        germany_now=now,
+    )
+
+
+# The match's own day, before its kick-off: no pass asks about a fixture on the day it is played.
+ON_THE_DAY = noon(DATE)
+
+
+class TestTheStandInsZusage:
+    """A referee booked where no pass will ask them, a match-day stand-in, has their agreement entered by the league."""
+
+    async def test_it_stores_their_agreement_about_the_ansetzung_as_it_stands_and_mails_nobody(self, mongo_replica_set_url: str):
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+            await enter_for_the_stand_in(database, client, now=ON_THE_DAY)
+            rows = await database[Collection.SPIELBESTAETIGUNGEN].find({"party.kind": "schiedsrichter"}).to_list()
+            owed = await database[Collection.OUTBOX].count_documents({})
+            acts = await acts_of(database)
+
+        (row,) = rows
+        assert (row["party"], row["ansetzung"]["date"], row["ansetzung"]["time"], row["asked_at"], row["closed"]) == (
+            {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
+            DATE,
+            TIME,
+            None,
+            None,
+        )
+        assert row["answer"] == {"kind": "agreed", "at": DATE, "by": {"kind": "admin"}, "vorschlag": None, "reason": SETTLE_REASON}
+        assert owed == 0
+        assert [(action, record_id) for action, _, _, record_id in acts] == [("spielbestaetigung.entered", row["_id"])]
+
+    async def test_it_is_refused_where_the_pass_will_ask_them(self, mongo_replica_set_url: str):
+        """Two weeks out the pass asks the referee itself, which the editor's `request_on` names, so no Zusage is entered for them."""
+
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=NOW))
+            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
+
+        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
+
+    async def test_it_is_refused_where_the_referee_holds_a_row(self, mongo_replica_set_url: str):
+        """Their own row is the one the league's Zusage goes on, and a second would stand beside it."""
+
+        async with on_a_spiel(mongo_replica_set_url, rows=[schiedsrichter_row()]) as (database, client):
+            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
+            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
+
+        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 1)
 
 
 # The same day an hour later: a move the save takes.
@@ -683,16 +745,20 @@ def schiedsrichter_row(row_id: ObjectId = SCHIEDSRICHTER_ROW, *, schiedsrichter_
 
 @asynccontextmanager
 async def on_a_refereed_spiel(url: str, *, spiele: Sequence[dict[str, Any]] = ()) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """`on_a_spiel` with its referee confirmed, Ute confirmed and booked nowhere, and the referee's row beside the clubs'."""
+    """`on_a_spiel` with Ute confirmed and booked nowhere, and the referee's row beside the clubs'."""
 
     async with on_a_spiel(url, rows=[spielbestaetigung(ROW1, TEAM1), spielbestaetigung(ROW2, TEAM2), schiedsrichter_row()]) as (
         database,
         client,
     ):
-        await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": confirmed_einwilligung()}})
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
-                UTE, email=UTE_ADDRESS, name="Ute Lang", default_payment=20, einwilligung=confirmed_einwilligung()
+                UTE,
+                email=UTE_ADDRESS,
+                name="Ute Lang",
+                default_payment=20,
+                einwilligung=confirmed_einwilligung(),
+                schein_expires_on=SCHEIN_VALID_UNTIL,
             )
         )
         if spiele:

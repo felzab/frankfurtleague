@@ -558,6 +558,31 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
     return {"$set": {"answer": {"kind": "agreed", "at": today, "by": {"kind": "admin"}, "vorschlag": None, "reason": reason}}}
 
 
+def find_stand_in_refusal(*, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None) -> APIError | None:
+    """The league enters a Zusage only for a booked referee no row asks and no pass will, `request_on` null, on a whole slot.
+
+    `request_on` is the match editor's, so the page offers the act exactly where this passes; the slot is whole since the
+    row stores it as its Ansetzung.
+    """
+
+    schiedsrichter_id = _schiedsrichter_id(spiel)
+    holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
+
+    if schiedsrichter_id is None or holds_a_row or request_on is not None or not _a_whole_slot(spiel):
+        return not_actionable_refusal()
+
+    return None
+
+
+def compose_stand_in_zusage(*, row_id: Any, saison_id: str, spiel: Mapping[str, Any], reason: str, today: str) -> dict[str, Any]:
+    """The booked referee's row about the Ansetzung as it stands, answered as the league enters a Zusage: never asked, so mailed nothing."""
+
+    party = {"kind": "schiedsrichter", "schiedsrichter_id": _schiedsrichter_id(spiel)}
+    row = compose_spielbestaetigung(row_id=row_id, saison_id=saison_id, spiel=spiel, party=party, today=today, asked=False)
+
+    return {**row, **compose_enter_update(reason=reason, today=today)["$set"]}
+
+
 def build_discardable_filter() -> dict[str, Any]:
     """An open team decline carrying a proposal: the one row a discard closes."""
 

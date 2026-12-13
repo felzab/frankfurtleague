@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, NoReturn, cast
 
@@ -217,10 +218,13 @@ A_DIFFERENT_SCHIEDSRICHTER = {"schiedsrichter_id": ANOTHER_SCHIEDSRICHTER, "paym
 
 LIVE_SPIELORT = BookedSpielort(inactive_since=None)
 RETIRED_SPIELORT = BookedSpielort(inactive_since="2026-02-01")
-LIVE_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=True)
-RETIRED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since="2026-02-01", confirmed=True)
+# The day each booking is judged on, before the fixtures' own, and a licence the league saw that runs past them.
+TODAY = "2026-03-01"
+SCHEIN_VALID = "2027-06-30"
+LIVE_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=True, team_id=None, schein_expires_on=SCHEIN_VALID)
+RETIRED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since="2026-02-01", confirmed=True, team_id=None, schein_expires_on=SCHEIN_VALID)
 # A referee an administrator entered whose own confirmation has not come in.
-UNCONFIRMED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=False)
+UNCONFIRMED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=False, team_id=None, schein_expires_on=None)
 
 # An hour after the season's fixtures kick off, at 18:00 in Berlin.
 AFTER_ANPFIFF = datetime(2026, 3, 15, 19, tzinfo=clock.GERMANY)
@@ -406,6 +410,7 @@ def booking_refusal(saison_docs: list[dict[str, Any]], nr: int, resolved: Resolv
         FLSpielListAdapter.validate_python(saison_docs),
         resolved,
         RULES,
+        today=TODAY,
     )
 
 
@@ -527,6 +532,24 @@ class TestAnUnconfirmedSchiedsrichterIsNeverBooked:
             Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER,
             (SCHIEDSRICHTER_PATH,),
         )
+
+
+class TestASaveMovingTheSpielJudgesTheSchiedsrichterItKeeps:
+    """A save moving a match's day or a side judges its referee again, so the move cannot outrun the licence or field their club."""
+
+    def test_a_save_moving_the_date_past_the_licence_is_refused_naming_its_last_day(self, saison):
+        resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, schein_expires_on="2026-03-20"))
+
+        refusal = booking_refusal(saison, 1, resolved, date="2026-03-21")
+
+        assert [(fault.code, fault.path, dict(fault.bounds)) for fault in refusal] == [
+            (Code.BOOKING_SCHEIN_EXPIRES, SCHIEDSRICHTER_PATH, {"valid_until": "2026-03-20"})
+        ]
+
+    def test_a_save_setting_a_side_to_the_schiedsrichters_team_is_refused(self, saison):
+        resolved = references(schiedsrichter=replace(LIVE_SCHIEDSRICHTER, team_id=ObjectId(CRONBERG)))
+
+        assert booking_refusal_for(saison, 30, resolved, team1=team(CRONBERG, "Cronberg")) == (Code.BOOKING_OWN_TEAM, (SCHIEDSRICHTER_PATH,))
 
 
 # As an erasure leaves a played fixture's booking: its fee, and nobody named.
@@ -1451,6 +1474,7 @@ class TestARetiredBookingOnAReopenedSpiel:
             FLSpielListAdapter.validate_python([reopened_document]),
             resolved,
             RULES,
+            today=TODAY,
         )
         newly_booked = find_booking_refusal(
             ObjectId(SPIEL_ID.format(SLOT_NR)),
@@ -1458,6 +1482,7 @@ class TestARetiredBookingOnAReopenedSpiel:
             FLSpielListAdapter.validate_python([unbooked_document]),
             resolved,
             RULES,
+            today=TODAY,
         )
 
         assert kept == ()

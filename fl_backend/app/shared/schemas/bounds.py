@@ -114,6 +114,12 @@ SPIEL_REQUEST_LEAD_TIME_DAYS: Final = 14
 # The one reminder falls this many days before a team row's deadline.
 SPIEL_REMINDER_DAYS: Final = 3
 
+# The most a club's share of one match's rent and fee may come to without its consent in text form, as the league's
+# contract sets it. No backend rule reads it: published as a schema of its own, the one home of the figure the match
+# editor warns at, so a frontend constant moved alone fails its type check.
+type FLKostenbeitragCapEuros = Literal[120]
+KOSTENBEITRAG_CAP_EUROS: Final[FLKostenbeitragCapEuros] = 120
+
 # A line-up's three marks counted back from the kick-off, the reminder, the overdue mark and the lock: the first two in
 # days at the kick-off's Berlin clock time, so a team reads the same hour all year, and the lock in real hours.
 AUFSTELLUNG_REMINDER_DAYS: Final = 2
