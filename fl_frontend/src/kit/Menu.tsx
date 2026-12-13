@@ -410,8 +410,7 @@ function Group({
               textValue={entry.label}
               shouldCloseOnSelect={false}
               data-kit-focus="option"
-              // Grows past the one line's height by its reason, and shows no pointing hand: it does nothing.
-              className={item({ size, class: "h-auto cursor-default text-fg-muted" })}>
+              className={item({ size, grows: true, locked: true })}>
               <Entry
                 label={entry.label}
                 detail={entry.reason}
