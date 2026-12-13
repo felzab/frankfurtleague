@@ -30,7 +30,13 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
   const spots: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
   const bench: string[] = [];
   const nameless: NamelessEntry[] = [];
-  for (const { spieler_id, starts, slot } of stored.spieler) {
+  // The named first, so a nameless starter's spot follows how many start, never his place in the stored order, which is
+  // the shirt numbers' and would say whose it is.
+  const entries = [
+    ...stored.spieler.filter((entry) => entry.spieler_id !== null),
+    ...stored.spieler.filter((entry) => entry.spieler_id === null),
+  ];
+  for (const { spieler_id, starts, slot } of entries) {
     const spot = starts ? spotOf(slot) : null;
     if (spieler_id === null) nameless.push({ starts, slot: spot });
     else if (spot === null) bench.push(spieler_id);

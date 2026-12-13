@@ -109,20 +109,28 @@ describe("the league's save of a line-up", () => {
   // The harm: the write keeps an entry naming nobody only where it is sent, so a save leaving it out takes a played
   // match's record of a pupil who played out of it for good; and a nameless starter sent without a spot under a
   // formation, or with one under none, has the save of that played match refused.
-  it("sends the stored entries naming nobody back after the pupils, a nameless starter on the first spot free", async () => {
-    // Stored without a formation, so no starter holds a spot: in stored order the nameless starter takes the first.
-    reading.stored = { ...STORED, spieler: [{ spieler_id: null, starts: true, slot: null }, ...STORED.spieler] };
+  it("sends the stored entries naming nobody back after the pupils, a nameless starter on a spot after every named one's", async () => {
+    // Stored without a formation, in shirt-number order, the nameless starter between ONE's 10 and TWO's 20: a spot by
+    // that order would say whose it is.
+    reading.stored = {
+      ...STORED,
+      spieler: [
+        { spieler_id: ONE, starts: true, slot: null },
+        { spieler_id: null, starts: true, slot: null },
+        { spieler_id: TWO, starts: true, slot: null },
+      ],
+    };
 
     await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-4-2" } });
-    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
+    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [THREE] } });
 
     const [, drawn, , none] = calls;
     expect(drawn?.body).toStrictEqual({
       formation: "4-4-2",
       spieler: [
-        { spieler_id: ONE, starts: false, slot: null },
+        { spieler_id: ONE, starts: true, slot: 0 },
         { spieler_id: TWO, starts: true, slot: 1 },
-        { spieler_id: null, starts: true, slot: 0 },
+        { spieler_id: null, starts: true, slot: 2 },
       ],
       version: 3,
     });
@@ -130,7 +138,7 @@ describe("the league's save of a line-up", () => {
       formation: "ohne",
       spieler: [
         { spieler_id: THREE, starts: false, slot: null },
-        { spieler_id: ONE, starts: false, slot: null },
+        { spieler_id: ONE, starts: true, slot: null },
         { spieler_id: TWO, starts: true, slot: null },
         { spieler_id: null, starts: true, slot: null },
       ],
