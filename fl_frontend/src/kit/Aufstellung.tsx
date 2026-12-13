@@ -498,13 +498,15 @@ export function Aufstellung({
     const inKader = (pupil: string) => byId.has(pupil) && byId.get(pupil)?.gone === undefined;
     const kept = taken.spieler.filter((entry) => inKader(entry.id));
     const spots: Array<{ id: string; slot: number }> = [];
+    // A starter whose spot a nameless one holds takes a free spot, as one with none does.
+    const unplaced: typeof kept = [];
     for (const entry of kept) {
       if (entry.slot !== null && !held.has(entry.slot)) {
         held.add(entry.slot);
         spots.push({ id: entry.id, slot: entry.slot });
-      }
+      } else unplaced.push(entry);
     }
-    for (const entry of kept.filter((one) => one.slot === null)) {
+    for (const entry of unplaced) {
       const slot = Array.from({ length: startersMax }, (_, index) => index).find((index) => !held.has(index));
       if (slot === undefined) break;
       held.add(slot);
