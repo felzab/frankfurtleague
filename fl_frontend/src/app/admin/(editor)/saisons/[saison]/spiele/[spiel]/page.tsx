@@ -354,6 +354,14 @@ export default async function SpielEditorPage({ params }: Props) {
   // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
   const begun = view.saison_begun;
   const bothSides = saved.team1 !== null && saved.team2 !== null;
+  // The booked referee's note, on a match still to be played alone, as the save judges a kept booking: on one played, the
+  // served reason can name a licence lapsed since, which no save judges any more.
+  const booked = view.schiedsrichter.find((person) => person.id === saved.schiedsrichter?.schiedsrichter_id);
+  const bookedRefusal =
+    booked !== undefined && booked.refusal !== null && saved.ergebnis === null && !takesNoErgebnis(saved.sonderereignis)
+      ? refusalNote(booked.refusal)
+      : undefined;
+
   const sonderereignisse: Option[] = [
     { id: "", label: COPY.spielplan.sonderereignis.none },
     ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
@@ -410,6 +418,7 @@ export default async function SpielEditorPage({ params }: Props) {
           price: person.default_payment,
         })),
       ]}
+      {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}

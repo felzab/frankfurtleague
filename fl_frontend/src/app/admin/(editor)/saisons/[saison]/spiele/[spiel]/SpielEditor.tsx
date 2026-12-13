@@ -95,6 +95,7 @@ export function SpielEditor({
   teams,
   spielorte,
   schiedsrichter,
+  bookedRefusal,
   sonderereignisse,
   rules,
   spielbericht,
@@ -125,6 +126,8 @@ export function SpielEditor({
   teams: readonly Team[] | null;
   spielorte: readonly Booking[];
   schiedsrichter: ReadonlyArray<Booking<number | null>>;
+  /** Why the save would refuse the stored booking on the next save moving the match's day or sides, the picker's note. */
+  bookedRefusal?: Copy;
   sonderereignisse: readonly Option[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
@@ -400,6 +403,10 @@ export function SpielEditor({
                   const chosen = schiedsrichter.find((each) => each.option.id === id);
                   if (chosen !== undefined && chosen.price !== null) set("payment", String(chosen.price));
                 }}
+                // Only while the box holds the stored booking, which a referee picked since replaces.
+                {...(bookedRefusal !== undefined && draft.schiedsrichter === record.values.schiedsrichter
+                  ? { consequence: bookedRefusal }
+                  : {})}
               />
               {draft.schiedsrichter !== null && (
                 <TextField

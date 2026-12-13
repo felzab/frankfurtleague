@@ -279,6 +279,31 @@ describe("the match editor before its season's start", () => {
   });
 });
 
+describe("the booked referee", () => {
+  const schiedsrichterId = "64b000000000000000000005";
+  const booked: FLSpieleAdminSingleResponse = {
+    ...VIEW,
+    spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+    schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: { reason: "without_schein" } }],
+  };
+
+  // The harm: a booking the next save moving the match's day would refuse stays unseen until then; or a played match is
+  // flagged for a licence lapsed since, which no save judges any more.
+  it("carries the picker's note on a match still to be played, an abandoned one without a result included, and none once played", async () => {
+    const notes = [];
+    for (const spiel of [
+      booked.spiel,
+      { ...booked.spiel, sonderereignis: "abgebrochen" as const },
+      { ...booked.spiel, ergebnis: "1:0" },
+      { ...booked.spiel, sonderereignis: "ausgefallen" as const },
+    ]) {
+      notes.push((await editorOver({ ...booked, spiel })).props.bookedRefusal);
+    }
+
+    expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
+  });
+});
+
 describe("the match editor's answers", () => {
   const ansetzung = { date: "2026-11-14", time: "16:00:00" };
   const row = (
