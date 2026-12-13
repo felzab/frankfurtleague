@@ -20,6 +20,12 @@ if (typeof window !== "undefined") {
   // Nor does it hit-test a point: the sign-in code field asks what stands at its right edge, looking for a password
   // manager's badge to make room for, and here nothing ever does.
   (Document.prototype as Partial<Document>).elementFromPoint ??= () => null;
+  // Nor does it size a box, so an observer of one, as a row measuring how much it holds, never hears a change.
+  (globalThis as Partial<typeof globalThis>).ResizeObserver ??= class {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+  };
   // Nor does it evaluate a media query, which the editors' rails read as they mount, so every query answers unmatched
   // and never changes, as a page without a viewport renders the narrow layout.
   (window as Partial<Window>).matchMedia ??= (media: string): MediaQueryList =>

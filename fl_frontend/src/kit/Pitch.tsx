@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { Picture } from "./Picture";
 import { tv } from "./tv";
 
-import type { Words } from "@/core/copy";
+import type { Copy, Words } from "@/core/copy";
 import type { ReactNode } from "react";
 import type { RolleMarkProps } from "./RolleMark";
 
@@ -182,7 +182,8 @@ const face = tv({
       card: { disc: "bg-bg-muted text-fg", armband: "bg-brand-solid text-on-brand" },
     },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
-    refused: { true: { disc: "border-2 border-danger" } },
+    // A note in the name's place: why the save refuses the pupil, ringed, or that the squad no longer holds them.
+    note: { danger: { disc: "border-2 border-danger" }, muted: {} },
     // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before.
     stacked: { true: { disc: "border-2 border-bg-card not-first:-ms-1.5" } },
     // One line cut with „…“, or on the read-only pitch a second line before it is cut.
@@ -191,6 +192,9 @@ const face = tv({
   compoundVariants: [
     { free: true, ground: "pitch", class: { disc: "border-on-brand/60 bg-brand-solid text-on-brand" } },
     { free: true, ground: "card", class: { disc: "border-border-control bg-transparent text-fg-muted" } },
+    { note: "danger", ground: "pitch", class: { name: "bg-danger-solid" } },
+    { note: "danger", ground: "card", class: { name: "text-danger" } },
+    { note: "muted", ground: "card", class: { name: "text-fg-muted" } },
   ],
 });
 
@@ -207,8 +211,8 @@ type FaceProps = {
       /** The whole name, which a screen reader hears in the shown one's place. */
       spoken: Words;
       mark?: RolleMarkProps;
-      /** The save refused the pupil, which the status line says. */
-      refused?: boolean;
+      /** Shown in the name's place, its id describing the mark's control. */
+      note?: { id: string; text: Copy; tone: "danger" | "muted" };
     }
   /** An entry naming nobody: the grey figure, named by `name`. */
   | { kind: "nameless"; name: Words }
@@ -238,7 +242,8 @@ export function MarkDisc({ nummer }: { nummer: number | null }) {
 /** What a spot or a mark shows: the circle with the shirt number, the captain's armband on it, and the name under it. */
 export function MarkFace(props: FaceProps) {
   const { ground, wraps = false } = props;
-  const s = face({ ground, wraps, free: props.kind === "free", refused: props.kind === "pupil" && props.refused === true });
+  const note = props.kind === "pupil" ? props.note : undefined;
+  const s = face({ ground, wraps, free: props.kind === "free", ...(note === undefined ? {} : { note: note.tone }) });
   if (props.kind === "free") {
     return (
       <>
@@ -283,10 +288,12 @@ export function MarkFace(props: FaceProps) {
         )}
         {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
       </span>
+      {/* Hidden from the control's name, the note still describes it through its id. */}
       <span
         aria-hidden
+        {...(note === undefined ? {} : { id: note.id })}
         className={s.name()}>
-        {textOf(props.name)}
+        {note === undefined ? textOf(props.name) : note.text}
       </span>
       <span className="sr-only">
         {textOf(props.spoken)}

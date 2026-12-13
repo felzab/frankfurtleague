@@ -48,14 +48,13 @@ const aufstellung = tv({
   },
 });
 
-/** A free spot of `AufstellungValue.startelf`. */
+/** A free spot of `AufstellungValue.startelf`, as `features/aufstellungen/payload.ts :: FREE`, which the kit may not import. */
 const FREE = "";
 
 /**
  * Three of `useEditor`'s values: the formation, the eleven spots by their `slot` with an empty id where a spot is free,
  * and the bench in one sorted order, since the editor compares arrays place by place and a pupil named and taken out
- * again must leave the draft as it was stored. The spots stand under „Ohne Formation“ too, so a switch back restores
- * the shape.
+ * again must leave the draft as it was stored.
  */
 export type AufstellungValue<Formation extends string = string> = {
   formation: Formation;
@@ -353,8 +352,16 @@ export function Aufstellung<Formation extends string>({
   };
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
-  /** What a mark's control is described by: the save's refusal of the pupil, or that the squad no longer holds them. */
-  const noteOf = (pupil: AufstellungSpieler): Copy | undefined => faults?.[boxOf(pupil.id)] ?? pupil.gone;
+  /**
+   * What a mark says in its name's place: the save's refusal of the pupil, a named nominee the regular pupils leave no
+   * gap for, or that the squad no longer holds them.
+   */
+  const noteOf = (pupil: AufstellungSpieler): { text: Copy; tone: "danger" | "muted" } | undefined => {
+    const refusal = faults?.[boxOf(pupil.id)];
+    if (refusal !== undefined) return { text: refusal, tone: "danger" };
+    if (pupil.nominee === true && placeOf(value, pupil.id).in !== "rest" && !fits(value)) return { text: words.nomineeLocked, tone: "danger" };
+    return pupil.gone === undefined ? undefined : { text: pupil.gone, tone: "muted" };
+  };
 
   // On a phone the list rises as a sheet from the foot, so the pressed spot moves to the top of what the sheet leaves,
   // under the page's band, which the page's scroll padding keeps clear.
@@ -362,67 +369,39 @@ export function Aufstellung<Formation extends string>({
     if (!isDesktop) target.scrollIntoView({ block: "start" });
   };
 
-  /** A pupil's mark: a press opens the list changing them, or, read-only, the mark alone. */
-  const markOf = (pupil: AufstellungSpieler, to: Place, ground: "pitch" | "card") => {
-    const note = noteOf(pupil);
-    const refused = faults?.[boxOf(pupil.id)] !== undefined;
-    const face = (
-      <MarkFace
-        kind="pupil"
-        ground={ground}
-        nummer={pupil.nummer}
-        name={pupil.short}
-        spoken={pupil.name}
-        {...(pupil.mark === undefined ? {} : { mark: pupil.mark })}
-        refused={refused}
-      />
-    );
-    const look = { ground, muted: pupil.gone !== undefined };
-    if (!isOpen) return <span className={markLook(look)}>{face}</span>;
-    return (
-      <>
-        <Menu
-          label={words.lineUp}
-          trigger={
-            <AriaButton
-              data-kit-focus="ring"
-              aria-describedby={note === undefined ? undefined : describedBy(pupil)}
-              onPress={reveal}
-              className={markLook({ ...look, pressable: true })}>
-              {face}
-            </AriaButton>
-          }
-          groups={groupsFor(to, pupil.id)}
-          placement="below"
-          align="center"
-        />
-        {note !== undefined && (
-          <span
-            id={describedBy(pupil)}
-            hidden>
-            {note}
-          </span>
-        )}
-      </>
-    );
-  };
-
   /**
-   * A spot or a place nobody holds: a „+“ opening the list, or, read-only or with nobody left to name, an empty circle,
-   * which the bench leaves out.
+   * A spot, a bench mark or a „+“, held by `pupil` or by nobody, one control either way, so the button a choice or a
+   * removal closes the list on stays the one React Aria hands the focus back to.
    */
-  const freeOf = (to: Place, ground: "pitch" | "card") => {
-    const groups = groupsFor(to, null);
+  const controlOf = (to: Place, ground: "pitch" | "card", pupil?: AufstellungSpieler) => {
+    const note = pupil === undefined ? undefined : noteOf(pupil);
+    const face =
+      pupil === undefined ? (
+        <MarkFace
+          kind="free"
+          ground={ground}
+        />
+      ) : (
+        <MarkFace
+          kind="pupil"
+          ground={ground}
+          nummer={pupil.nummer}
+          name={pupil.short}
+          spoken={pupil.name}
+          {...(pupil.mark === undefined ? {} : { mark: pupil.mark })}
+          {...(note === undefined ? {} : { note: { ...note, id: describedBy(pupil) } })}
+        />
+      );
+    const look = { ground, muted: pupil?.gone !== undefined };
+    const groups = groupsFor(to, pupil?.id ?? null);
+    // Read-only, or a „+“ with nobody left to name: the mark alone, a free one an empty circle the bench leaves out.
     if (!isOpen || groups.length === 0) {
-      if (to.in === "bank") return null;
+      if (pupil === undefined && to.in === "bank") return null;
       return (
         <span
-          aria-hidden
-          className={markLook({ ground })}>
-          <MarkFace
-            kind="free"
-            ground={ground}
-          />
+          aria-hidden={pupil === undefined}
+          className={markLook(look)}>
+          {face}
         </span>
       );
     }
@@ -430,16 +409,16 @@ export function Aufstellung<Formation extends string>({
       <Menu
         label={words.lineUp}
         trigger={
-          <Tooltip label={words.lineUp}>
+          <Tooltip
+            label={words.lineUp}
+            isDisabled={pupil !== undefined}>
             <AriaButton
               data-kit-focus="ring"
-              aria-label={words.lineUp}
+              aria-label={pupil === undefined ? words.lineUp : undefined}
+              aria-describedby={note === undefined || pupil === undefined ? undefined : describedBy(pupil)}
               onPress={reveal}
-              className={markLook({ ground, pressable: true })}>
-              <MarkFace
-                kind="free"
-                ground={ground}
-              />
+              className={markLook({ ...look, pressable: true })}>
+              {face}
             </AriaButton>
           </Tooltip>
         }
@@ -464,8 +443,8 @@ export function Aufstellung<Formation extends string>({
   const spotOf = (slot: number, ground: "pitch" | "card") => {
     const holder = value.startelf[slot] ?? FREE;
     const pupil = byId.get(holder);
-    if (pupil !== undefined) return markOf(pupil, { in: "slot", slot }, ground);
-    return namelessAt.has(slot) ? namelessMark(ground) : freeOf({ in: "slot", slot }, ground);
+    if (pupil !== undefined) return controlOf({ in: "slot", slot }, ground, pupil);
+    return namelessAt.has(slot) ? namelessMark(ground) : controlOf({ in: "slot", slot }, ground);
   };
 
   /** The first spot neither a pupil nor an entry naming nobody holds. */
@@ -509,7 +488,7 @@ export function Aufstellung<Formation extends string>({
   const startelfRow = markRow();
   const benchRow = markRow({ beside: true });
   const namedCount = named(value).length + nameless.length;
-  const benchPlus = freeOf({ in: "bank" }, "card");
+  const benchPlus = controlOf({ in: "bank" }, "card");
 
   const pitchOrRow =
     lines === null ? (
@@ -530,7 +509,7 @@ export function Aufstellung<Formation extends string>({
                   </div>,
                 ],
           )}
-          {isOpen && firstFree >= 0 && <div className={startelfRow.cell()}>{freeOf({ in: "slot", slot: firstFree }, "card")}</div>}
+          {isOpen && firstFree >= 0 && <div className={startelfRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
         </div>
       </>
     ) : (
@@ -578,7 +557,7 @@ export function Aufstellung<Formation extends string>({
                       <div
                         key={pupil.id}
                         className={benchRow.cell()}>
-                        {markOf(pupil, { in: "bank" }, "card")}
+                        {controlOf({ in: "bank" }, "card", pupil)}
                       </div>
                     ))}
                     {namelessOnBank.map((_, place) => (

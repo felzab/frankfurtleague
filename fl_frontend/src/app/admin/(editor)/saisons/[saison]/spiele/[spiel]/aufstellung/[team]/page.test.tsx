@@ -57,15 +57,6 @@ signedInRequest();
 beforeEach(() => {
   // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-  // jsdom lays nothing out, so „Nicht aufgestellt“'s row measures nothing.
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = () => undefined;
-      unobserve = () => undefined;
-      disconnect = () => undefined;
-    },
-  );
 });
 
 const { default: AdminAufstellungPage } = await import("./page");

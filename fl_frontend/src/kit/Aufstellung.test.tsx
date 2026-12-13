@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,8 @@ import { Aufstellung } from "./Aufstellung";
 import { HeldForm } from "./HeldForm";
 
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice, NamelessEntry } from "./Aufstellung";
+import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice, LastAufstellung, NamelessEntry } from "./Aufstellung";
+import type { FieldFaults } from "./HeldForm";
 
 const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1", params: {} };
 
@@ -71,17 +72,21 @@ function Held({
   start,
   seen,
   nameless = [],
+  last = null,
+  faults,
 }: {
   spieler: AufstellungSpieler[];
   start: AufstellungValue;
   seen?: (value: AufstellungValue) => void;
   nameless?: ReadonlyArray<NamelessEntry>;
+  last?: LastAufstellung<string> | null;
+  faults?: FieldFaults;
 }) {
   const [value, setValue] = useState(start);
   return (
     <HeldForm
       rules={{}}
-      fieldErrors={undefined}
+      fieldErrors={faults}
       isBusy={false}
       onSend={() => undefined}>
       <Aufstellung
@@ -95,7 +100,7 @@ function Held({
         }}
         formations={FORMATIONS}
         lineNames={LINE_NAMES}
-        last={null}
+        last={last}
         startersMax={MAX}
         words={WORDS}
       />
@@ -106,15 +111,6 @@ function Held({
 beforeEach(() => {
   // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-  // jsdom lays nothing out, so „Nicht aufgestellt“'s row measures nothing.
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = () => undefined;
-      unobserve = () => undefined;
-      disconnect = () => undefined;
-    },
-  );
 });
 
 /** The page, a line or a list, by the two queries the cases ask of it. */
@@ -259,5 +255,75 @@ describe("a line-up's spots", () => {
     const striker = await open(line(ANGRIFF), WORDS.lineUp);
     expect(namesUnder(striker, WORDS.rest)).toStrictEqual([nameOf(3), nameOf(2), nameOf(4)]);
     expect(namesUnder(striker, WORDS.startelf)).toStrictEqual([nameOf(5), nameOf(1)]);
+  });
+
+  // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up.
+  it("hand the focus back to the spot a choice filled", async () => {
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR)]}
+        start={lineUp({})}
+      />,
+      AT_ADDRESS,
+    );
+
+    line(TOR).getByRole("button", { name: WORDS.lineUp }).focus();
+    await userEvent.keyboard("{Enter}");
+    await choose(within(screen.getByRole("menu")), 1);
+    await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: nameOf(1) })));
+  });
+
+  // The harm: a coach sees a ringed mark and no reason, a refused pupil's or that of a nominee the regular pupils leave
+  // no gap for, and learns whom to take out only from a refused save.
+  it("say on a mark why its pupil cannot stand there, in his name's place, describing its control", async () => {
+    const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
+    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    renderUnderNext(
+      <Held
+        spieler={[...regulars, nominee(20)]}
+        start={lineUp({ ...tenStart, 10: 20 }, [11])}
+        faults={{ [`spieler.${idOf(2)}`]: COPY.kader.deregistered }}
+      />,
+      AT_ADDRESS,
+    );
+
+    const said = (button: HTMLElement, note: string) => {
+      expect(within(button).getByText(note)).toBeTruthy();
+      expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(note);
+    };
+    said(line(ANGRIFF).getByRole("button", { name: nameOf(20) }), WORDS.nomineeLocked);
+    said(line(ABWEHR).getByRole("button", { name: nameOf(2) }), COPY.kader.deregistered);
+    expect(
+      line(ABWEHR)
+        .getByRole("button", { name: nameOf(3) })
+        .getAttribute("aria-describedby"),
+    ).toBeNull();
+  });
+
+  // The harm: „Letzte Aufstellung übernehmen“ pressed and nothing taken over, which a library's update could bring
+  // about without a word.
+  it("take over the last line-up from the formation's act, its formation and its starters on their spots", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR), pupil(2), pupil(3)]}
+        start={lineUp({}, [3])}
+        seen={seen}
+        last={{
+          formation: "4-3-3",
+          spieler: [
+            { id: idOf(1), slot: 0 },
+            { id: idOf(2), slot: 4 },
+            { id: idOf(3), slot: 5 },
+          ],
+        }}
+      />,
+      AT_ADDRESS,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
+    // The pupil on the bench stays there, his spot left free.
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2 }, [3], "4-3-3"));
   });
 });
