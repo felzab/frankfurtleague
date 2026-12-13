@@ -202,15 +202,15 @@ def state_of(*, einwilligung: Any, confirmation: Mapping[str, Any], today: str) 
     return "expired" if deadline_passed(deadline=confirmation["deadline"], today=today) else "valid"
 
 
-# A referee as the administration names them: the two names joined, else the address, which is all an entry holds
-# before its confirmation, so a nameless entry stands in its list by its own letters.
-ADMIN_NAME: Final[Mapping[str, Any]] = {"$ifNull": [SCHIEDSRICHTER_NAME, f"${ADDRESS_PATH}"]}
+# A referee as a list names them: the two names joined, else the address, which is all an entry holds before its
+# confirmation, so a nameless entry stands in its list by its own letters.
+LISTED_NAME: Final[Mapping[str, Any]] = {"$ifNull": [SCHIEDSRICHTER_NAME, f"${ADDRESS_PATH}"]}
 
-# Set on every administration read before its sort, which the German collation orders as it orders a name.
-ADMIN_NAME_STAGE: Final[Mapping[str, Any]] = {"$set": {"name": ADMIN_NAME}}
+# Set on every listing read before its sort, which the German collation orders as it orders a name.
+LISTED_NAME_STAGE: Final[Mapping[str, Any]] = {"$set": {"name": LISTED_NAME}}
 
 # Ties broken by the row, since names may repeat and a page should not reorder between two reads.
-ADMIN_NAME_ORDER: Final[Mapping[str, Any]] = {"$sort": {"name": 1, "_id": 1}}
+LISTED_NAME_ORDER: Final[Mapping[str, Any]] = {"$sort": {"name": 1, "_id": 1}}
 
 # What the administration's list reads of each referee: its row's fields, and what `state_of` and `schein_state_of` judge.
 ADMIN_ROW_FIELDS: Mapping[str, int] = {
@@ -223,8 +223,8 @@ ADMIN_ROW_FIELDS: Mapping[str, int] = {
 }
 
 
-def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
-    """A referee's row, `ADMIN_NAME_STAGE` set on it, with where the entry and the licence stand."""
+def compose_listed(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
+    """A referee's row, `LISTED_NAME_STAGE` set on it, with where the entry and the licence stand."""
 
     state = state_of(einwilligung=schiedsrichter_raw.get(EINWILLIGUNG_FIELD), confirmation=schiedsrichter_raw[CONFIRMATION_FIELD], today=today)
 
@@ -372,14 +372,14 @@ def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:
 
 
 def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
-    """Run on `schiedsrichter`: the club's card's referees in the administration's name order, each with what its row shows."""
+    """Run on `schiedsrichter`: the club's card's referees in their listed name's order, each with what its row shows."""
 
     return [
         {"$match": build_club_schiedsrichter_filter(team_id)},
         # The address stands in for the name only on a row the filter admits unanswered, which the club entered itself.
-        ADMIN_NAME_STAGE,
+        LISTED_NAME_STAGE,
         {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
-        ADMIN_NAME_ORDER,
+        LISTED_NAME_ORDER,
     ]
 
 

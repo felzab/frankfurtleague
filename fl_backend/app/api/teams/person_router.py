@@ -22,7 +22,7 @@ from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
-from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_admin
+from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_listed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
 from app.api.spielbestaetigungen.services import (
@@ -450,7 +450,7 @@ async def get_team_overview(
         registrierung_ends_on=None if registrierung is None else registrierung["end"],
         seats=_seats_of(kontakte),
         schiedsrichter=[
-            FLTeamPanelSchiedsrichter.model_validate({**compose_admin(row, today=today), "schiedsrichter_id": row["_id"]})
+            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(row, today=today), "schiedsrichter_id": row["_id"]})
             for row in schiedsrichter
         ],
     )

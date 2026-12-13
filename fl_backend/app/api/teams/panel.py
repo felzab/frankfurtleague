@@ -91,7 +91,7 @@ class FLTeamOverviewResponse(BaseReadModel):
     registrierung_ends_on: CustomDateString | None
     # One per person, an empty seat answered with no name: three, or two where the Trainer holds a second seat.
     seats: list[FLTeamSeat]
-    # Every one the card shows, uncapped, in the administration's name order.
+    # Every one the card shows, uncapped, in their listed name's order.
     schiedsrichter: list[FLTeamPanelSchiedsrichter]
 
 
