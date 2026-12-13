@@ -5,6 +5,7 @@ import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SCHIEDSRICHTER
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import {
+  dayOf,
   formatDate,
   formatDateLong,
   formatDayAndTime,
@@ -178,13 +179,20 @@ export const SERVER_COPY = catalogue({
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
     ergebnis_before_saison_start: "Die Saison hat noch nicht begonnen.",
     /**
-     * A retired venue or referee a fixture keeps where its save reopens it, which the editor shows marked: a deleted one
-     * is a page read before the deletion, which the same sentence sends to the same box.
+     * A retired venue or referee a fixture keeps where its save reopens or moves it, which the editor shows marked: a
+     * deleted one is a page read before the deletion, which the same sentence sends to the same box.
      */
     booking_unknown_resource: {
       spielort: "Der Spielort ist stillgelegt.",
       schiedsrichter: "Die eingeteilte Person ist stillgelegt.",
     },
+    /** The kept referee a save moving the match judges again, on a screen with no referee box such as the adoption. */
+    booking_without_schein: `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person ist nicht geprüft.`,
+    booking_schein_expires: ({ valid_until: validUntil }: FLRefusedField["ctx"]) =>
+      typeof validUntil === "string"
+        ? `Der ${SCHIEDSRICHTERSCHEIN} der eingeteilten Person gilt nur bis ${formatDate(dayOf(validUntil))}.`
+        : undefined,
+    booking_own_team: "Das Team der eingeteilten Person spielt in diesem Spiel.",
     spiel_double_booked: DOUBLE_BOOKED,
     /**
      * The reactivation of a retired referee whose address a live one holds now, on a screen with no address box; a
@@ -359,9 +367,9 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
-      /** A club's share once a referee is booked after both clubs answered, or once a later booking moves it. */
+      /** A club's share once a referee is booked and both clubs agreed, whichever comes last, and again when a save moves it. */
       kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
-      paymentSettled: (spiel: Words) => `Für ${textOf(spiel)} steht jetzt das Honorar fest.`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /** Both answers named before the press, as the page offers both. */
@@ -762,7 +770,10 @@ export const SERVER_COPY = catalogue({
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
-      spiel_kostenbeitrag: { name: MAIL_NAME.kostenbeitrag, occasion: "Erste Einteilung nach den Antworten beider Teams" },
+      spiel_kostenbeitrag: {
+        name: MAIL_NAME.kostenbeitrag,
+        occasion: "Sobald beide Teams zugesagt haben und das Honorar feststeht, nach einer Änderung erneut",
+      },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
       spiel_cancelled: { name: "Ausgefallen oder annulliert" },
@@ -1211,7 +1222,8 @@ export const SERVER_COPY = catalogue({
           "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
           // The address a club typed for its own unconfirmed referee goes back to that club alone, before the referee meets this notice.
-          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags;",
+          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags und deines Schiedsrichterscheins;",
+          "trägt ein Team deine Adresse als Schiedsrichterin oder Schiedsrichter ein, seine Kontaktpersonen: dass sie schon vergeben ist;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
           "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",

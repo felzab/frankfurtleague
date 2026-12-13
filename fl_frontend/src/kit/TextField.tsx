@@ -81,9 +81,8 @@ type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: ne
 type TextFieldProps = Shared & (Short | Standard | Paragraph);
 
 /**
- * A website takes `off`, and an address or a phone number too unless the caller says the field asks the person's own,
- * since most the site asks for are somebody else's, though a browser's address profile may still pass over the hint
- * and offer the person's own number.
+ * Each kind that may hold somebody else's value takes `off` unless the caller names the person's own token, though an
+ * address profile may still offer the person's number.
  */
 const KINDS = {
   text: { type: "text", inputMode: undefined, autoComplete: undefined },

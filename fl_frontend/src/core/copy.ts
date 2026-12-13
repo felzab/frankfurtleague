@@ -170,7 +170,7 @@ export const ADDRESS_CHANGES = "Adressänderungen";
 export const EFFECTIVE_FROM = "Gilt ab";
 export const VALID_UNTIL = "Gültig bis";
 export const NOMINEE_FROM = "Nachnominierung ab";
-export const KEINES = "Keines";
+export const NONE = "Keines";
 export const AFTER = "Neu";
 export const ACCOUNT_ERASED = "Konto gelöscht";
 

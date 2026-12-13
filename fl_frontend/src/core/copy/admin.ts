@@ -10,13 +10,13 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KEINES,
   KONTAKT_SEAT_LONG_FORM,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
   NIEDERLAGE,
   NOMINEE_FROM,
+  NONE,
   OWNER_TIER,
   REGISTRIERUNGEN,
   saisonNameBound,
@@ -128,8 +128,6 @@ export const ADMIN_COPY = catalogue({
   confirmations: CONFIRMATIONS,
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
-  /** A save's note where it mailed a person their link. */
-  sentTo: (address: string) => `An ${address} gesendet`,
   onlyPlanned: "Nur in einer geplanten Saison",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
@@ -144,7 +142,7 @@ export const ADMIN_COPY = catalogue({
     confirmation: "Bestätigung",
     confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
     teamDescription: "Das Team, das die Person stellt",
-    noTeam: KEINES,
+    noTeam: NONE,
     schein: SCHIEDSRICHTERSCHEIN,
     scheinValidUntil: VALID_UNTIL,
     /** Why the day is typed rather than a picture uploaded: only the app's live view proves the licence. */
@@ -267,7 +265,7 @@ export const ADMIN_COPY = catalogue({
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
-    /** A club's share past the contract's cap, which the save still allows, since the clubs may agree to it in writing. */
+    /** A club's share past the contract's cap. */
     kostenbeitragOverCap: (share: number, cap: number) =>
       `Kostenbeitrag je Team ${formatEuro(share)}, über ${formatEuro(cap)} nur mit Zustimmung in Textform`,
   },
