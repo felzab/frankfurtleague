@@ -7,17 +7,19 @@ import { Separator } from "react-aria-components/Separator";
 
 import { textOf } from "@/core/copy";
 
+import { AddressWords, addressWords, isAddress } from "./AddressWords";
 import { menuItem, messageLine } from "./fieldStyles";
 import { Icon } from "./Icon";
 import { entryMark, menuPopover } from "./menuStyles";
 
 import type { Copy, Words } from "@/core/copy";
+import type { AddressText } from "./AddressWords";
 
 /**
  * One choice of a select or a combo box, one that cannot be made staying in the list disabled, and a colour's `swatch`
  * standing before its label, so the colour never carries the meaning alone.
  */
-export type Option = { id: string; label: Words; swatch?: `#${string}` } & (
+export type Option = { id: string; label: Words | AddressText; swatch?: `#${string}` } & (
   { isDisabled?: false; note?: never } | { isDisabled: true; note?: Copy }
 );
 
@@ -44,41 +46,54 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
               )
         }>
         <Collection items={options}>
-          {(option) => (
-            <ListBoxItem
-              data-kit-focus="option"
-              id={option.id}
-              textValue={textOf(option.label)}
-              isDisabled={option.isDisabled}
-              // An entry with a note keeps the room a one-line entry's height leaves, so the note sits nearer its own name.
-              className={`${menuItem({ class: option.note === undefined ? undefined : "py-1.5 pointer-coarse:py-2" })} ${entryMark({ mark: "chosen" })}`}>
-              {({ isSelected }) => (
-                <>
-                  <span className="flex min-w-0 items-center gap-2">
-                    {option.swatch !== undefined && (
-                      <span
-                        aria-hidden
-                        // The colour is the record's data, one of many, so it is painted inline rather than named as a
-                        // class; the ring gives a white swatch its edge on the light ground and a black one on the dark.
-                        className="size-4 shrink-0 rounded-full inset-ring inset-ring-border-control"
-                        style={{ backgroundColor: option.swatch }}
+          {(option) => {
+            const address = isAddress(option.label);
+            return (
+              <ListBoxItem
+                data-kit-focus="option"
+                id={option.id}
+                textValue={textOf(option.label)}
+                isDisabled={option.isDisabled}
+                // An entry that can take a second line, a note or a wrapped address, keeps the room a one-line entry's height
+                // leaves, so its lines sit nearer one another than the next entry.
+                className={`${menuItem({ class: option.note === undefined && !address ? undefined : "py-1.5 pointer-coarse:py-2" })} ${entryMark({ mark: "chosen" })}`}>
+                {({ isSelected }) => (
+                  <>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {option.swatch !== undefined && (
+                        <span
+                          aria-hidden
+                          // The colour is the record's data, one of many, so it is painted inline rather than named as a
+                          // class; the ring gives a white swatch its edge on the light ground and a black one on the dark.
+                          className="size-4 shrink-0 rounded-full inset-ring inset-ring-border-control"
+                          style={{ backgroundColor: option.swatch }}
+                        />
+                      )}
+                      <span className="flex min-w-0 flex-col">
+                        {/* An address wraps by its parts rather than being cut, as a card's and a table's name draw one. */}
+                        {address ? (
+                          <span className={addressWords()}>
+                            <AddressWords address={textOf(option.label)} />
+                          </span>
+                        ) : (
+                          <span className="truncate">{textOf(option.label)}</span>
+                        )}
+                        {option.note !== undefined && (
+                          <span className={messageLine({ tone: "description", width: "words" })}>{option.note}</span>
+                        )}
+                      </span>
+                    </span>
+                    {isSelected && (
+                      <Icon
+                        glyph="check"
+                        size={16}
                       />
                     )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{textOf(option.label)}</span>
-                      {option.note !== undefined && <span className={messageLine({ tone: "description", width: "words" })}>{option.note}</span>}
-                    </span>
-                  </span>
-                  {isSelected && (
-                    <Icon
-                      glyph="check"
-                      size={16}
-                    />
-                  )}
-                </>
-              )}
-            </ListBoxItem>
-          )}
+                  </>
+                )}
+              </ListBoxItem>
+            );
+          }}
         </Collection>
         {act !== undefined && (
           <>

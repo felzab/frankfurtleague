@@ -423,7 +423,13 @@ export default async function SpielEditorPage({ params }: Props) {
           option:
             person.refusal === null
               ? { id: person.id, label: { record: person.name } }
-              : { id: person.id, label: { record: person.name }, isDisabled: true, note: refusalNote(person.refusal) },
+              : {
+                  id: person.id,
+                  // An unconfirmed entry holds no names yet, so the read names it by its address.
+                  label: person.refusal.reason === "unconfirmed" ? { record: person.name, address: true } : { record: person.name },
+                  isDisabled: true,
+                  note: refusalNote(person.refusal),
+                },
           price: person.default_payment,
         })),
       ]}
