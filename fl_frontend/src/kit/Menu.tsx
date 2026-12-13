@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   Menu as AriaMenu,
+  Header,
   MenuContext,
   MenuItem,
   MenuSection,
@@ -16,10 +17,14 @@ import { Text } from "react-aria-components/Text";
 
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
+import { formatNumber } from "@/core/format";
 
+import { smallCaps } from "./cardStyles";
+import { Chip } from "./Chip";
 import { Icon } from "./Icon";
 import { menuEntry } from "./Link";
 import { entryMark, menuPopover } from "./menuStyles";
+import { RolleMark } from "./RolleMark";
 import { SheetFrame } from "./Sheet";
 import { tv } from "./tv";
 import { useDesktop } from "./useDesktop";
@@ -29,6 +34,8 @@ import { NavigationLink, usePressed } from "./WholePage";
 import type { Copy, RecordText, Words } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
+import type { ChipProps } from "./Chip";
+import type { RolleMarkProps } from "./RolleMark";
 
 /**
  * A link in a menu, `isCurrent` marking the one in force, with a second line saying more of where it leads, as the
@@ -59,7 +66,28 @@ export type MenuEntry =
    */
   | { kind: "locked"; label: Copy; reason: Copy }
   /** A second list, beside the menu on desktop and as a second sheet with „Zurück“ on a phone. */
-  | { kind: "submenu"; label: Copy; links: ReadonlyArray<MenuLink> };
+  | { kind: "submenu"; label: Copy; links: ReadonlyArray<MenuLink> }
+  /**
+   * A record to choose, such as a pupil for a line-up's spot: its figure before its name, the marks the name carries, a
+   * fact at its end. `locked` keeps it in the keys' reach with the reason under its name, as a locked action's.
+   */
+  | {
+      kind: "record";
+      id: string;
+      label: Words;
+      figure?: number | null;
+      mark?: RolleMarkProps;
+      chip?: ChipProps;
+      end?: Words;
+      locked?: Copy;
+      onAction: () => void;
+    };
+
+/** Entries under a head of their own, such as the pupils a spot's menu lists by where each stands. */
+export type MenuGroup = { head: Copy; entries: ReadonlyArray<MenuEntry> };
+
+/** A group's entries, whether it stands under a head or not. */
+const entriesIn = (group: ReadonlyArray<MenuEntry> | MenuGroup) => ("head" in group ? group.entries : group);
 
 type MenuProps = {
   label: Copy;
@@ -70,15 +98,15 @@ type MenuProps = {
    * detail shown whole and wrapping.
    */
   head?: { name?: RecordText; line?: Copy; detail: Words };
-  /** The entries, a separator between two groups. */
-  groups: ReadonlyArray<ReadonlyArray<MenuEntry>>;
+  /** The entries, a separator after a group without a head, where a head parts two groups by itself. */
+  groups: ReadonlyArray<ReadonlyArray<MenuEntry> | MenuGroup>;
   /** Where the menu opens on desktop: under its trigger, or above it for a trigger at the rail's foot. */
   placement: "below" | "above";
   /**
    * The trigger's edge the menu lines up with on desktop, the end for a trigger at a row's end, so the menu opens into
-   * the row rather than past the viewport's edge.
+   * the row rather than past the viewport's edge; its centre for a trigger amid others, as a spot on a pitch.
    */
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
   /**
    * On desktop, the menu opens at its trigger's end instead, as a collapsed rail entry's tooltip does, and as
    * wide as its entries: its top level with the trigger's where it would open below, its foot where above.
@@ -100,7 +128,15 @@ const item = tv({
   variants: {
     // A destroying action's words, in the hue its button's take.
     tone: { danger: "text-danger" },
+    // A record's entry, which grows past the one line's height by its reason.
+    grows: { true: "h-auto" },
+    // An entry that does nothing shows no pointing hand.
+    locked: { true: "cursor-default text-fg-muted" },
   },
+  compoundVariants: [
+    { grows: true, size: "desktop", class: "min-h-8" },
+    { grows: true, size: "phone", class: "min-h-10" },
+  ],
 });
 
 const foot = tv({
@@ -265,15 +301,80 @@ function LinkList({ label, links, size, onBack }: { label: Copy; links: Readonly
   );
 }
 
-function Group({ entries, size, onOpenSubmenu }: { entries: ReadonlyArray<MenuEntry>; size: Size; onOpenSubmenu: (entry: number) => void }) {
+/**
+ * A record's entry: the figure in a column of its own, then the label slot naming the entry, the name with its marks
+ * and the fact at the end, and the reason under them where it is locked.
+ */
+function RecordEntry({ entry }: { entry: Extract<MenuEntry, { kind: "record" }> }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
+      <span className="w-6 shrink-0 text-end font-numeric font-normal text-fg-muted">
+        {entry.figure !== undefined && entry.figure !== null && formatNumber(entry.figure)}
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <Text
+          slot="label"
+          className="flex min-w-0 items-center gap-2">
+          {/* Word spaces between the parts, which the flex row draws nothing of, so the name reads them as words. */}
+          <span className="truncate">{textOf(entry.label)}</span>
+          {entry.mark !== undefined && " "}
+          {entry.mark !== undefined && <RolleMark {...entry.mark} />}
+          {entry.chip !== undefined && " "}
+          {entry.chip !== undefined && <Chip {...entry.chip} />}
+          {entry.end !== undefined && " "}
+          {entry.end !== undefined && <span className="ms-auto shrink-0 ps-3 font-normal text-fg-muted">{textOf(entry.end)}</span>}
+        </Text>
+        {entry.locked !== undefined && (
+          <Text
+            slot="description"
+            className="text-xs font-normal text-fg-muted">
+            {entry.locked}
+          </Text>
+        )}
+      </span>
+    </span>
+  );
+}
+
+function Group({
+  label,
+  group,
+  size,
+  onOpenSubmenu,
+}: {
+  label: Copy;
+  group: ReadonlyArray<MenuEntry> | MenuGroup;
+  size: Size;
+  onOpenSubmenu: (entry: number) => void;
+}) {
+  const entries = entriesIn(group);
+  const head = "head" in group ? group.head : undefined;
   const key = useCurrent(entries.flatMap((entry) => (entry.kind === "link" ? [entry] : [])));
 
   return (
     <MenuSection
+      // A section without a head is named by the menu's own label, as React Aria asks of every section without one.
+      aria-label={head === undefined ? label : undefined}
       className="grid gap-1"
       selectionMode={key === null ? "none" : "single"}
       selectedKeys={key === null ? [] : [key]}>
+      {head !== undefined && <Header className={smallCaps({ class: "flex h-8 items-center px-3" })}>{head}</Header>}
       {entries.map((entry, index) => {
+        if (entry.kind === "record") {
+          const isLocked = entry.locked !== undefined;
+          return (
+            <MenuItem
+              key={entry.id}
+              id={entry.id}
+              textValue={textOf(entry.label)}
+              shouldCloseOnSelect={!isLocked}
+              onAction={isLocked ? undefined : entry.onAction}
+              data-kit-focus="option"
+              className={item({ size, grows: true, locked: isLocked })}>
+              <RecordEntry entry={entry} />
+            </MenuItem>
+          );
+        }
         if (entry.kind === "link") {
           return (
             <LinkItem
@@ -376,22 +477,26 @@ function Entries({
       aria-label={label}
       data-kit-focus
       className="grid gap-1">
-      {groups.flatMap((entries, group) => [
-        ...(group > 0
-          ? [
-              <Separator
-                key={`separator-${group}`}
-                className="my-1 border-t border-border"
-              />,
-            ]
-          : []),
-        <Group
-          key={`group-${group}`}
-          entries={entries}
-          size={size}
-          onOpenSubmenu={(entry) => onOpenSubmenu(group, entry)}
-        />,
-      ])}
+      {groups.flatMap((entries, group) => {
+        const before = groups[group - 1];
+        return [
+          ...(before !== undefined && !("head" in before && "head" in entries)
+            ? [
+                <Separator
+                  key={`separator-${group}`}
+                  className="my-1 border-t border-border"
+                />,
+              ]
+            : []),
+          <Group
+            key={`group-${group}`}
+            label={label}
+            group={entries}
+            size={size}
+            onOpenSubmenu={(entry) => onOpenSubmenu(group, entry)}
+          />,
+        ];
+      })}
     </AriaMenu>
   );
 }
@@ -416,7 +521,8 @@ export function Menu({ label, trigger, head, groups, placement, align = "start",
   const [submenu, setSubmenu] = useState<{ group: number; entry: number } | null>(null);
   const [isSubmenuOpen, setSubmenuOpen] = useState(false);
   const isDesktop = useDesktop();
-  const shown = submenu === null ? undefined : groups[submenu.group]?.[submenu.entry];
+  const opened = submenu === null ? undefined : groups[submenu.group];
+  const shown = submenu === null || opened === undefined ? undefined : entriesIn(opened)[submenu.entry];
 
   return (
     <MenuTrigger
@@ -428,7 +534,17 @@ export function Menu({ label, trigger, head, groups, placement, align = "start",
       {trigger}
       {isDesktop ? (
         <Popover
-          placement={beside ? (placement === "above" ? "end bottom" : "end top") : `${placement === "above" ? "top" : "bottom"} ${align}`}
+          placement={
+            beside
+              ? placement === "above"
+                ? "end bottom"
+                : "end top"
+              : align === "center"
+                ? placement === "above"
+                  ? "top"
+                  : "bottom"
+                : `${placement === "above" ? "top" : "bottom"} ${align}`
+          }
           // 4 px from its trigger; beside a rail part, 4 px beyond the rail's 12-px inset and its edge, as the tooltip.
           offset={beside ? 16 : 4}
           data-kit-focus
