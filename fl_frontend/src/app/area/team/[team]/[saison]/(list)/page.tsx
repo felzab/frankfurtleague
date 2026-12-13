@@ -211,7 +211,6 @@ async function readOverview(params: Props["params"]) {
     roster: {
       title: TITLES.schiedsrichter,
       rows: read.schiedsrichter.map(schiedsrichterRow),
-      empty: COPY.shared.empty.none(COPY.shared.schiedsrichter),
       act: (
         <SchiedsrichterDialog
           team={team}
