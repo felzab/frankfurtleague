@@ -1222,7 +1222,8 @@ export const SERVER_COPY = catalogue({
           "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
           // The address a club typed for its own unconfirmed referee goes back to that club alone, before the referee meets this notice.
-          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags;",
+          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags und deines Schiedsrichterscheins;",
+          "trägt ein Team deine Adresse als Schiedsrichterin oder Schiedsrichter ein, seine Kontaktpersonen: dass sie schon vergeben ist;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
           "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
