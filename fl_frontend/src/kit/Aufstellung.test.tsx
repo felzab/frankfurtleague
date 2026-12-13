@@ -322,10 +322,36 @@ describe("a line-up's spots", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
-    await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
+    await userEvent.click(screen.getByRole("button", { name: WORDS.last }));
     await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
     await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-4-2"] }));
     // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
+  });
+
+  // The harm: a keyboard user stepping the closed „Formation“ select past its last choice replaces the whole unsaved draft
+  // with the last line-up, while the select still reads the formation it read.
+  it("take over the last line-up from the act's own button alone, never by a key stepping through the formations", async () => {
+    const seen = vi.fn();
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR), pupil(2)]}
+        start={lineUp({ 0: 1 }, [], "ohne")}
+        seen={seen}
+        last={{ formation: "4-4-2", spieler: [{ id: idOf(2), slot: 0 }], bench: [] }}
+      />,
+      AT_ADDRESS,
+    );
+
+    screen.getByRole("button", { name: new RegExp(WORDS.formation) }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(seen).not.toHaveBeenCalled();
+
+    // Opened by the keys, the act is the stop after the list.
+    await userEvent.keyboard("{Enter}");
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: WORDS.last }));
+    await userEvent.keyboard("{Enter}");
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 2 }));
   });
 });
