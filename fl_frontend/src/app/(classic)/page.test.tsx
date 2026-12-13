@@ -70,3 +70,11 @@ describe("the landing's season card before the start", () => {
     expect(page.textContent).toContain("Fr., 08.09.");
   });
 });
+
+// From the start day a season's matches may still be undated, which left its card a title and a chip over nothing.
+describe("the landing's season card once running", () => {
+  it("says that no match is dated yet where it has none to list", async () => {
+    const page = await rendered(null, null, { ...SAISON, state: "running", recent: [], upcoming: [] });
+    expect(paragraphs(page)).toContain("Noch keine Termine.");
+  });
+});

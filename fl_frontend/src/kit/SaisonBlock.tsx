@@ -1,4 +1,5 @@
 import { now } from "@/core/clock";
+import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
@@ -150,6 +151,14 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
         </div>
       );
     case "running":
+      // From the start day a season whose matches are still undated has neither a result nor a match ahead to list.
+      if (state.last.length === 0 && state.next.length === 0) {
+        return (
+          <div className={slots.padded()}>
+            <p>{COPY.shared.empty.none(PUBLIC_COPY.landing.saison.termine)}</p>
+          </div>
+        );
+      }
       return (
         <>
           {state.last.length > 0 && (
