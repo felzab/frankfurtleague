@@ -845,6 +845,17 @@
               }
             ],
             "title": "Team Id"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
           }
         },
         "required": [
@@ -855,6 +866,7 @@
           "kontakt",
           "birth_date",
           "default_payment",
+          "team_name",
           "einwilligung",
           "evidence_state",
           "givable"
