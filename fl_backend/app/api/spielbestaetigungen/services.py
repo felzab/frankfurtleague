@@ -35,6 +35,7 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY,
+    SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_NO_SHOW,
     FLPatchSpielDataPayload,
     FLSpiel,
@@ -562,14 +563,16 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
 def find_stand_in_refusal(
     *, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None, saison_status: str
 ) -> APIError | None:
-    """The league enters a Zusage only for a booked referee no row asks and no pass ever will, on a fixture no event decided."""
+    """The league enters a Zusage only for a booked referee no row asks and no pass ever will, on a fixture that kept its slot."""
 
     schiedsrichter_id = _schiedsrichter_id(spiel)
     holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
     # A pass asks once the season runs and the fixture holds what a request names, so either missing means later, not never.
     asked_later = saison_status != "active" or not _names_a_request(spiel)
+    # An abandoned match and one declared lost were refereed before their event, where every other event records a non-event.
+    a_non_event = spiel.get("sonderereignis") not in SONDEREREIGNIS_KEEPING_ITS_SLOT
 
-    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or spiel.get("sonderereignis") is not None:
+    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or a_non_event:
         return not_actionable_refusal()
 
     return None

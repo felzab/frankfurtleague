@@ -449,12 +449,13 @@ class TestTheAdministratorSettlesAnOpenRowAlone:
 
 
 class TestTheLeagueEntersAStandInsZusageWhereNoPassEverAsks:
-    """Entered on any other fixture, the row would be about a slot no notice can name, or a match an event decided."""
+    """Entered on any other fixture, the row would be about a slot no notice can name, or a match nobody refereed."""
 
     @pytest.mark.parametrize(
         ("overrides", "refused"),
         [
             pytest.param({}, False, id="a whole slot no pass asks about"),
+            pytest.param({"sonderereignis": "abgebrochen"}, False, id="an abandoned match"),
             pytest.param({"sonderereignis": "ausgefallen"}, True, id="a call-off"),
             pytest.param({"date": None}, True, id="no day"),
             pytest.param({"time": None}, True, id="no hour"),
