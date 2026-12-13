@@ -11,6 +11,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 import { Aufstellung } from "./Aufstellung";
 import { HeldForm } from "./HeldForm";
 
+import type { FLAufstellungFormation } from "@/core/generated/client/types";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice, LastAufstellung, NamelessEntry } from "./Aufstellung";
 import type { FieldFaults } from "./HeldForm";
@@ -33,7 +34,7 @@ const WORDS: AufstellungWords = {
   anonymous: COPY.shared.anonymous,
 };
 
-const FORMATIONS: FormationChoice<string>[] = [
+const FORMATIONS: FormationChoice[] = [
   { id: "4-4-2", label: COPY.aufstellung.formations["4-4-2"], lines: [1, 4, 4, 2] },
   { id: "4-3-3", label: COPY.aufstellung.formations["4-3-3"], lines: [1, 4, 3, 3] },
   { id: "ohne", label: COPY.aufstellung.formations.ohne, lines: null },
@@ -60,7 +61,7 @@ const nominee = (nummer: number): AufstellungSpieler => ({
 });
 
 /** A line-up of `formation`: each pupil by number on the spot given, the rest free, and the bench. */
-const lineUp = (spots: Record<number, number>, bank: number[] = [], formation = "4-4-2"): AufstellungValue => ({
+const lineUp = (spots: Record<number, number>, bank: number[] = [], formation: FLAufstellungFormation = "4-4-2"): AufstellungValue => ({
   formation,
   startelf: Array.from({ length: MAX }, (_, slot) => (spots[slot] === undefined ? "" : idOf(spots[slot]))),
   bank: bank.map(idOf).sort(),
@@ -79,7 +80,7 @@ function Held({
   start: AufstellungValue;
   seen?: (value: AufstellungValue) => void;
   nameless?: ReadonlyArray<NamelessEntry>;
-  last?: LastAufstellung<string> | null;
+  last?: LastAufstellung | null;
   faults?: FieldFaults;
 }) {
   const [value, setValue] = useState(start);

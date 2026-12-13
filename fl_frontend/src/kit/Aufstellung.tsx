@@ -19,6 +19,7 @@ import { tv } from "./tv";
 import { useDesktop } from "./useDesktop";
 
 import type { Copy, Words } from "@/core/copy";
+import type { FLAufstellungFormation } from "@/core/generated/client/types";
 import type { PressEvent } from "react-aria-components/Button";
 import type { ChipProps } from "./Chip";
 import type { EmptyStateProps } from "./EmptyState";
@@ -54,8 +55,8 @@ const aufstellung = tv({
  * and the bench in one sorted order, since the editor compares arrays place by place and a pupil named and taken out
  * again must leave the draft as it was stored.
  */
-export type AufstellungValue<Formation extends string = string> = {
-  formation: Formation;
+export type AufstellungValue = {
+  formation: FLAufstellungFormation;
   startelf: ReadonlyArray<string>;
   bank: ReadonlyArray<string>;
 };
@@ -113,11 +114,11 @@ export type AufstellungWords = {
 export type NamelessEntry = { starts: boolean; slot: number | null };
 
 /** A formation to choose: its label, and its lines on the pitch, `null` for the choice drawing none. */
-export type FormationChoice<Formation extends string> = { id: Formation; label: Copy; lines: PitchLines | null };
+export type FormationChoice = { id: FLAufstellungFormation; label: Copy; lines: PitchLines | null };
 
 /** The club's last line-up: its formation, each named starter on the spot he held, and the pupils it named on the bench. */
-export type LastAufstellung<Formation extends string> = {
-  formation: Formation;
+export type LastAufstellung = {
+  formation: FLAufstellungFormation;
   spieler: ReadonlyArray<{ id: string; slot: number | null }>;
   bank: ReadonlyArray<string>;
 };
@@ -139,12 +140,7 @@ const named = (value: AufstellungValue) => [...value.startelf.filter((id) => id 
  * `pupil` to `to`, and whoever held `to` to where `pupil` stood: a pupil chosen for a held spot changes places with its
  * holder, so one taken from „Nicht aufgestellt“ sends the holder there, and nobody is ever placed twice or lost.
  */
-function moved<Formation extends string>(
-  value: AufstellungValue<Formation>,
-  pupil: string,
-  to: Place,
-  holder: string | null,
-): AufstellungValue<Formation> {
+function moved(value: AufstellungValue, pupil: string, to: Place, holder: string | null): AufstellungValue {
   const from = placeOf(value, pupil);
   const startelf = [...value.startelf];
   const bank = value.bank.filter((id) => id !== pupil && id !== holder);
@@ -162,7 +158,7 @@ function moved<Formation extends string>(
 }
 
 /** `holder` out of the line-up, into „Nicht aufgestellt“. */
-const removed = <Formation extends string>(value: AufstellungValue<Formation>, holder: string): AufstellungValue<Formation> => ({
+const removed = (value: AufstellungValue, holder: string): AufstellungValue => ({
   ...value,
   startelf: value.startelf.map((id) => (id === holder ? FREE : id)),
   bank: value.bank.filter((id) => id !== holder),
@@ -234,22 +230,22 @@ function Stack({ rest }: { rest: ReadonlyArray<AufstellungSpieler> }) {
   );
 }
 
-type AufstellungProps<Formation extends string> = {
+type AufstellungProps = {
   /** The squad, and every pupil `value` names: a named one the squad no longer holds carries `gone`. */
   spieler: ReadonlyArray<AufstellungSpieler>;
-  value: AufstellungValue<Formation>;
+  value: AufstellungValue;
   /**
    * The stored entries naming nobody, which the club fielded: each stands read-only on its spot or the bench and counts
    * as the write counts it, and `value` never holds one, since every save keeps them as stored.
    */
   nameless: ReadonlyArray<NamelessEntry>;
-  onChange: (value: AufstellungValue<Formation>) => void;
+  onChange: (value: AufstellungValue) => void;
   /** The select's choices in its order, `value.formation` among them. */
-  formations: ReadonlyArray<FormationChoice<Formation>>;
+  formations: ReadonlyArray<FormationChoice>;
   /** Each line's name, the keeper's first, in the squad's position words, which a pupil's `position` matches. */
   lineNames: readonly [Words, Words, Words, Words];
   /** The club's last line-up, which the select's act takes over; `null` where the club has none. */
-  last: LastAufstellung<Formation> | null;
+  last: LastAufstellung | null;
   /** How many start at the most, which is also how many regular pupils leave no place for a nominee. */
   startersMax: number;
   words: AufstellungWords;
@@ -263,7 +259,7 @@ type AufstellungProps<Formation extends string> = {
  * A match's line-up as the pitch a formation draws, the bench and the squad's other pupils: a spot's list names a pupil
  * there, a nominee only while the regular pupils leave a gap.
  */
-export function Aufstellung<Formation extends string>({
+export function Aufstellung({
   spieler,
   value,
   nameless,
@@ -275,13 +271,13 @@ export function Aufstellung<Formation extends string>({
   words,
   readOnly = false,
   boxOf,
-}: AufstellungProps<Formation>) {
+}: AufstellungProps) {
   const id = useId();
   const faults = useFieldFaults();
   const isDesktop = useDesktop();
   const isOpen = !readOnly;
   // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
-  const [kept, setKept] = useState<{ formation: Formation; startelf: ReadonlyArray<string> } | null>(null);
+  const [kept, setKept] = useState<{ formation: FLAufstellungFormation; startelf: ReadonlyArray<string> } | null>(null);
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = formations.find((choice) => choice.id === value.formation)?.lines ?? null;
@@ -296,7 +292,7 @@ export function Aufstellung<Formation extends string>({
 
   // The nominees' gap: an entry naming nobody holds no squad row, so nothing says it was nominated late, and the write
   // counts it regular.
-  const fits = (next: AufstellungValue<Formation>) => {
+  const fits = (next: AufstellungValue) => {
     const pupils = named(next).map((one) => byId.get(one));
     const nominees = pupils.filter((pupil) => pupil?.nominee === true).length;
     return nominees <= Math.max(0, startersMax - (pupils.length - nominees + nameless.length));
@@ -321,7 +317,7 @@ export function Aufstellung<Formation extends string>({
    * in `keep` stay on their spots, each line's spots left take the others of its position in shirt-number order, and
    * those left take the spots left in order. A nameless starter keeps his spot.
    */
-  const seated = (formation: Formation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue<Formation> => {
+  const seated = (formation: FLAufstellungFormation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue => {
     const left = pupilsOf(value.startelf.filter((one) => one !== FREE && !keep.has(one)));
     const startelf = value.startelf.map((one) => (keep.has(one) ? one : FREE));
     const free = startelf.flatMap((one, slot) => (one !== FREE || namelessAt.has(slot) ? [] : [slot]));
@@ -497,7 +493,7 @@ export function Aufstellung<Formation extends string>({
   // The last line-up's starters on their spots, in its formation, and its bench in place of the bench as it stands: a
   // pupil the squad no longer holds is left out, and so is a nominee the gap has no room for, judged as a spot's list
   // judges him, the regular pupils first.
-  const adopt = (taken: LastAufstellung<Formation>) => {
+  const adopt = (taken: LastAufstellung) => {
     const held = new Set(namelessAt.keys());
     const inKader = (pupil: string) => byId.has(pupil) && byId.get(pupil)?.gone === undefined;
     const kept = taken.spieler.filter((entry) => inKader(entry.id));
@@ -519,7 +515,7 @@ export function Aufstellung<Formation extends string>({
     const regularFirst = [...spots, ...bench].sort(
       (one, other) => Number(byId.get(one.id)?.nominee === true) - Number(byId.get(other.id)?.nominee === true),
     );
-    let next: AufstellungValue<Formation> = {
+    let next: AufstellungValue = {
       formation: taken.formation,
       startelf: Array.from({ length: startersMax }, () => FREE),
       bank: [],

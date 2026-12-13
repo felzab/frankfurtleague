@@ -11,15 +11,12 @@ import type { Fault, Faulted } from "@/core/action";
 import type { FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
 import type { AufstellungValue, NamelessEntry } from "@/kit/Aufstellung";
 
-/** A line-up as the editor holds it, in a formation the backend serves. */
-export type Drafted = AufstellungValue<FLAufstellungFormation>;
-
 /** The formation a line-up the club has not stored yet opens on, every spot free. */
 const FIRST_FORMATION = FLAufstellungFormation["4-4-2"];
 
 /** The stored line-up as the editor starts from it, which the save reads again to merge the editor's changes onto. */
 export function draftOf(stored: { readonly formation: FLAufstellungFormation | null; readonly spieler: ReadonlyArray<FLAufstellungEntry> }): {
-  drafted: Drafted;
+  drafted: AufstellungValue;
   nameless: NamelessEntry[];
 } {
   const taken = new Set(stored.spieler.flatMap(({ starts, slot }) => (starts && slot !== null ? [slot] : [])));
@@ -48,7 +45,7 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
  */
 export function payloadOf(
   stored: Pick<FLAufstellungResponse, "formation" | "spieler" | "kader" | "named">,
-  changes: Partial<Drafted>,
+  changes: Partial<AufstellungValue>,
   version: number | null,
 ): FLAufstellungPayload {
   const { drafted, nameless } = draftOf(stored);

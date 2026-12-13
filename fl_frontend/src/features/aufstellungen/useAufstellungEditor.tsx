@@ -10,14 +10,13 @@ import { draftOf, REFUSED_PUPIL } from "./payload";
 
 import type { ActionAnswer } from "@/core/action";
 import type { FLAufstellungEntry, FLAufstellungLast } from "@/core/generated/client/types";
-import type { AufstellungSpieler, AufstellungWords, FormationChoice } from "@/kit/Aufstellung";
+import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice } from "@/kit/Aufstellung";
 import type { EditorSave } from "@/kit/useEditor";
-import type { Drafted } from "./payload";
 
-type AufstellungSave = EditorSave<Drafted, number | null>;
+type AufstellungSave = EditorSave<AufstellungValue, number | null>;
 
 /** Every formation the backend serves, in its order, the choice of none last. */
-const FORMATIONS: ReadonlyArray<FormationChoice<FLAufstellungFormation>> = Object.values(FLAufstellungFormation).map((id) => ({
+const FORMATIONS: ReadonlyArray<FormationChoice> = Object.values(FLAufstellungFormation).map((id) => ({
   id,
   label: COPY.aufstellung.formations[id],
   lines: linesOf(id),
@@ -47,7 +46,7 @@ export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, sa
   // The draft the save builds its entries from too, so a spot the editor shows is the spot the write receives.
   const { drafted, nameless } = draftOf(aufstellung);
   const record = { id: aufstellung.id, version: aufstellung.version, values: drafted };
-  const editor = useEditor<Drafted, number | null>(record, save, { countOf: aufstellungMoves });
+  const editor = useEditor<AufstellungValue, number | null>(record, save, { countOf: aufstellungMoves });
   const { draft, set } = editor;
   const { last } = aufstellung;
 
