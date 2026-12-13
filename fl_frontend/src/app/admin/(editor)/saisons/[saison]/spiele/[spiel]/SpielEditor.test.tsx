@@ -66,16 +66,22 @@ const SONDEREREIGNISSE = [
   { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
 ];
 
+type EditorProps = Parameters<typeof SpielEditor>[0];
+
 function Editor({
   values = STORED,
   adoption = ADOPTION,
   setAside = null,
+  schiedsrichter = [],
+  bookedRefusal,
   closed,
 }: {
   values?: SpielValues;
   adoption?: Adoption | null;
   setAside?: Copy | null;
-  closed?: Parameters<typeof SpielEditor>[0]["closed"];
+  schiedsrichter?: EditorProps["schiedsrichter"];
+  bookedRefusal?: Copy;
+  closed?: EditorProps["closed"];
 }) {
   return (
     <SpielEditor
@@ -93,7 +99,8 @@ function Editor({
       quellen={{ team1: null, team2: null }}
       teams={null}
       spielorte={[]}
-      schiedsrichter={[]}
+      schiedsrichter={schiedsrichter}
+      {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
       sonderereignisse={SONDEREREIGNISSE}
       rules={{}}
       spielbericht={{
@@ -240,6 +247,34 @@ describe("the Kostenbeitrag's cap", () => {
       normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
     });
     expect(line !== null).toBe(warned);
+  });
+});
+
+// The harm: a booking no save judges any more, such as one whose referee's club the bracket fielded since, standing
+// unseen until match day.
+describe("the booked referee's note", () => {
+  it("stands under the box while it holds the stored booking, and goes once another referee is picked", async () => {
+    const stored = "64b000000000000000000006";
+    const schiedsrichter = [
+      { option: { id: stored, label: { record: "Kiefer" } }, price: 25 },
+      { option: { id: "64b000000000000000000007", label: { record: "Linde" } }, price: 25 },
+    ];
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, schiedsrichter: stored, payment: "25" }}
+        schiedsrichter={schiedsrichter}
+        bookedRefusal={COPY.shared.state.withoutSchein}
+      />,
+      AT_ADDRESS,
+    );
+    expect(screen.queryByText(COPY.shared.state.withoutSchein)).not.toBeNull();
+
+    const box = screen.getByRole("combobox", { name: new RegExp(COPY.shared.schiedsrichter) });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Linde");
+    await userEvent.click(screen.getByRole("option", { name: /Linde/ }));
+
+    expect(screen.queryByText(COPY.shared.state.withoutSchein)).toBeNull();
   });
 });
 
