@@ -49,6 +49,8 @@ export function countdownOf(startsAt: string, opening: FLLandingOpeningSpiel | n
       : {
           opening: {
             spieltag: COPY.shared.spieltag(opening.spieltag_position),
+            // A timed kick-off's day stands in the label; an untimed one's label names the start, so the line names its day.
+            ...(opening.anpfiff_at === null ? { when: COPY.spielplan.when(dayOf(opening.date), null) } : {}),
             team1: plaqueOf(opening.team1),
             team2: plaqueOf(opening.team2),
             ...(opening.sonderereignis === null

@@ -54,8 +54,12 @@ export function StageFolds({ open, children }: { open: string | undefined; child
     const press = pressed.current;
     pressed.current = null;
     if (press === null) return;
-    const moved = press.head.getBoundingClientRect().top - press.top;
-    if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+    // React Aria hides a closing panel in a microtask queued by its layout effect, a child's and so run before this one,
+    // so the head's move is read after that hide and still before paint.
+    queueMicrotask(() => {
+      const moved = press.head.getBoundingClientRect().top - press.top;
+      if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+    });
   }, [expanded]);
   return (
     <PressedHead value={pressed}>
@@ -84,8 +88,13 @@ export function StageFold({
   coming: boolean;
   children: ReactNode;
 }) {
-  const pressed = use(PressedHead);
+  const pressedRef = use(PressedHead);
   const heading = useRef<HTMLHeadingElement>(null);
+  const record = () => {
+    if (pressedRef !== null && heading.current !== null) {
+      pressedRef.current = { head: heading.current, top: heading.current.getBoundingClientRect().top };
+    }
+  };
   return (
     <Disclosure
       id={id}
@@ -99,10 +108,13 @@ export function StageFold({
               level={2}>
               <Button
                 slot="trigger"
-                onPress={() => {
-                  if (pressed !== null && heading.current !== null) {
-                    pressed.current = { head: heading.current, top: heading.current.getBoundingClientRect().top };
-                  }
+                // Recorded where React Aria toggles: a key at its press's start, a pointer at its end, so a press
+                // cancelled after its start leaves no record a later toggle would take for its own.
+                onPressStart={(event) => {
+                  if (event.pointerType === "keyboard") record();
+                }}
+                onPress={(event) => {
+                  if (event.pointerType !== "keyboard") record();
                 }}
                 data-kit-focus="inset"
                 className={slots.head()}>

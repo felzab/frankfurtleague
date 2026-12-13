@@ -601,7 +601,7 @@ const OFF_SCALE = (except) =>
 /** The one spacing class off the scale, and its one file: a toggle's drawn box or track sits 1 px down. */
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
-const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx", "src/kit/Aufstellung.tsx"] };
+const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx"] };
 const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
@@ -768,12 +768,7 @@ const DESIGN_BANS = [
   ),
   // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be built from.
   ...[
-    [
-      ["Tooltip", "TooltipTrigger", "OverlayArrow"],
-      "Tooltip",
-      ["src/kit/Tooltip.tsx"],
-      "A tooltip is the kit's `Tooltip`, which an icon-only `Button`, a locked act's reason and a glyph segment render.",
-    ],
+    [["Tooltip", "TooltipTrigger", "OverlayArrow"], "Tooltip", ["src/kit/Tooltip.tsx"], "A tooltip is the kit's `Tooltip`."],
     [
       ["Popover"],
       "Popover",
@@ -819,8 +814,7 @@ const DESIGN_BANS = [
   importBan(
     {
       regex: kitModule("Tooltip"),
-      message:
-        "The kit's `Tooltip` names an icon-only `Button`, a pitch spot's or „Bank“'s „+“, a glyph segment of `GlyphChoices`, a link of the collapsed rail or `Link`'s icon-only placement, or says a locked act's reason, and nothing else.",
+      message: "The kit's `Tooltip` names an icon-only control or says a locked act's reason, and nothing else.",
     },
     PRODUCTION,
     { allow: ["src/kit/Button.tsx", "src/kit/Aufstellung.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
@@ -840,13 +834,9 @@ const DESIGN_BANS = [
         "src/kit/Table.tsx",
         "src/kit/TabelleTable.tsx",
         "src/kit/Card.tsx",
-        "src/kit/Aufstellung.tsx",
         "src/kit/Menu.tsx",
         "src/kit/SpielRow.tsx",
         "src/kit/SpielHead.tsx",
-        "src/kit/StageFold.tsx",
-        "src/kit/Facts.tsx",
-        "src/kit/PictureGrid.tsx",
         "src/kit/RailFrame.tsx",
         "src/kit/TileGrid.tsx",
         "src/kit/StatTiles.tsx",
@@ -1216,8 +1206,9 @@ const eslintConfig = defineConfig([
     files: JS_FILES,
     plugins: { regexp },
     rules: {
-      // A pattern rescanning a long run from each of its places is quadratic, and on request input it stalls the server
-      // for every visitor; the plugin's other rules are style.
+      // A pattern backtracking within one attempt, or rescanning a long run from each of its places, is super-linear, and
+      // on request input it stalls the server for every visitor.
+      "regexp/no-super-linear-backtracking": "error",
       "regexp/no-super-linear-move": "error",
 
       // Bans `dangerouslySetInnerHTML`. It is the compensating control for the CSP keeping
