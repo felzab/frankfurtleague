@@ -2126,6 +2126,36 @@ export const SpielberichtePutSpielberichtBerichtBody = zod
   .describe("The whole `bericht` block, written wholesale by the referee's PUT.");
 
 /**
+ * Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
+ *
+ * The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed:
+ * the referee agreed already. Their booking met the save's rules as any booking does, the licence among them.
+ * @summary Record the booked referee's Zusage where no request asks them
+ */
+export const spielbestaetigungenEnterStandInZusagePathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SpielbestaetigungenEnterStandInZusageParams = zod.object({
+  spiel_id: zod.string().regex(spielbestaetigungenEnterStandInZusagePathSpielIdRegExp),
+});
+
+export const spielbestaetigungenEnterStandInZusageBodyReasonMin = 1;
+export const spielbestaetigungenEnterStandInZusageBodyReasonMax = 500;
+
+export const spielbestaetigungenEnterStandInZusageBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
+
+export const SpielbestaetigungenEnterStandInZusageBody = zod
+  .object({
+    reason: zod
+      .string()
+      .min(spielbestaetigungenEnterStandInZusageBodyReasonMin)
+      .max(spielbestaetigungenEnterStandInZusageBodyReasonMax)
+      .regex(spielbestaetigungenEnterStandInZusageBodyReasonRegExp),
+  })
+  .describe(
+    "The administrator's Zusage for a party that answered elsewhere, and how it was given.\n\nNo way to choose: the one press records a Zusage, and a decline without a proposal would sit in no queue.",
+  );
+
+/**
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the

@@ -427,7 +427,7 @@ async def _without_einwilligung(
 SPIELTAG_SPAN_AS: Final = "spieltag_span"
 
 
-def _request_day(
+def request_day_of(
     *, spiel_raw: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], saison_status: FLSaisonStatus, now: datetime
 ) -> str | None:
     """The first day `request_is_due` holds for the fixture as it stands, read as the pass reads it, or `None`."""
@@ -582,7 +582,7 @@ async def read_spiel_editor(
         spiel=spiel,
         spieltag_start=span["start"],
         spieltag_end=span["end"],
-        request_on=_request_day(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now),
+        request_on=request_day_of(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now),
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
         elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["points"]["kind"] == "elfmeterschiessen",

@@ -22735,6 +22735,52 @@
         ]
       }
     },
+    "/api/spielbestaetigungen/spiele/{spiel_id}/enter": {
+      "post": {
+        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed:\nthe referee agreed already. Their booking met the save's rules as any booking does, the licence among them.",
+        "operationId": "spielbestaetigungen_enter_stand_in_zusage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spiel_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spiel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLSpielbestaetigungEnterPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Record the booked referee's Zusage where no request asks them",
+        "tags": [
+          "spielbestaetigungen"
+        ]
+      }
+    },
     "/api/spielbestaetigungen/sweep": {
       "post": {
         "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.",

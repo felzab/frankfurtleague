@@ -2530,6 +2530,30 @@ export const spielberichtePutSpielberichtBericht = async (
   });
 };
 
+export const getSpielbestaetigungenEnterStandInZusageUrl = (spielId: string) => {
+  return `/api/spielbestaetigungen/spiele/${encodeURIComponent(String(spielId))}/enter`;
+};
+
+/**
+ * Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
+ *
+ * The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed:
+ * the referee agreed already. Their booking met the save's rules as any booking does, the licence among them.
+ * @summary Record the booked referee's Zusage where no request asks them
+ */
+export const spielbestaetigungenEnterStandInZusage = async (
+  spielId: string,
+  fLSpielbestaetigungEnterPayload: FLSpielbestaetigungEnterPayload,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getSpielbestaetigungenEnterStandInZusageUrl(spielId), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLSpielbestaetigungEnterPayload),
+  });
+};
+
 export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
   return `/api/spielbestaetigungen/sweep`;
 };
