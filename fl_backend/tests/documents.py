@@ -711,7 +711,7 @@ def schiedsrichter_document(
 ) -> dict[str, Any]:
     """One referee row, `einwilligung=None` the row before the person's confirmation and `name=None` one holding no name.
 
-    `name` is split at its last run of whitespace into the two stored names, as the move to two names split each stored one.
+    `name` is split at its last run of whitespace into the two stored names.
     """
 
     first_name, last_name = (None, None) if name is None else name.rsplit(maxsplit=1)

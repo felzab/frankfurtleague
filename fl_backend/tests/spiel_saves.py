@@ -184,7 +184,8 @@ def schiedsrichter_documents() -> list[dict[str, Any]]:
     return [
         documents.schiedsrichter_document(
             schiedsrichter_id,
-            # Every referee record holds an address: an administrator enters each, and it is how the person learns of it.
+            # Every referee record holds an address: an administrator or a club's contact person enters each, and it is how the
+            # person learns of it.
             email=f"schiedsrichter.{schiedsrichter_id}@example.com",
             name=name,
             default_payment=DEFAULT_PAYMENT,
