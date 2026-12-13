@@ -108,13 +108,7 @@ describe("each form's posted names meet its lane's keys", () => {
     const { createSchiedsrichter } = await import("@/app/admin/(list)/schiedsrichter/createSchiedsrichter");
     const { SchiedsrichterFields } = await import("@/app/admin/(list)/schiedsrichter/SchiedsrichterFields");
     const names = namesIn(<SchiedsrichterFields />);
-    const typed = {
-      name: "Erika Muster",
-      email: "erika@example.org",
-      phone: "069 90009123",
-      schule: "Goethe-Gymnasium",
-      default_payment: "25",
-    };
+    const typed = { email: "erika@example.org", default_payment: "25" };
     everyBoxTyped(names, typed);
     takes(["POST", "/schiedsrichter", { confirmation: { email: "erika@example.org" } }]);
 
@@ -126,17 +120,7 @@ describe("each form's posted names meet its lane's keys", () => {
       value: undefined,
       note: expect.stringContaining("erika@example.org") as unknown,
     });
-    expect(requestsSent()).toStrictEqual([
-      [
-        "POST /schiedsrichter",
-        {
-          name: "Erika Muster",
-          kontakt: { email: "erika@example.org", phone: "069 90009123" },
-          schule: "Goethe-Gymnasium",
-          default_payment: 25,
-        },
-      ],
-    ]);
+    expect(requestsSent()).toStrictEqual([["POST /schiedsrichter", { email: "erika@example.org", team_id: null, default_payment: 25 }]]);
   });
 
   it("loses no box of the venue create dialog", async () => {
@@ -200,7 +184,9 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /teams", { ...team, description: "", address }]]);
   });
 
-  it("loses no box of the referee's confirmation", async () => {
+  // The page offers no box yet for the names and the number the write now takes from the referee, so its press is
+  // refused before it leaves, sending nothing, until the page's boxes land.
+  it("refuses the referee's confirmation its page cannot yet fill", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
     const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/einwilligungWordings");
@@ -216,17 +202,11 @@ describe("each form's posted names meet its lane's keys", () => {
     const typed = { birth_date: "1990-05-01", scope: "kader_public", media: "on" };
     everyBoxTyped(names, typed);
     await arriveAs(null);
-    takes(["POST", "/schiedsrichter/confirmation", new Response(null, { status: 204 })]);
 
-    // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
-    await thrownRedirect(answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) })));
+    const answer = await answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) }));
 
-    expect(requestsSent()).toStrictEqual([
-      [
-        "POST /schiedsrichter/confirmation",
-        { token: "link-token", birth_date: "1990-05-01", scope: "kader_public", media: true, text_versions: SCHIEDSRICHTER_TEXT_VERSIONS },
-      ],
-    ]);
+    expect(answer).toMatchObject({ ok: false });
+    expect(requestsSent()).toStrictEqual([]);
   });
 
   // A consent box whose name meets no key parses as no consent.

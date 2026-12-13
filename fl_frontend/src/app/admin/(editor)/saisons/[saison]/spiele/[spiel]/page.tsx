@@ -383,14 +383,18 @@ export default async function SpielEditorPage({ params }: Props) {
           : []),
         ...view.schiedsrichter.map((person): { option: Option; price: number } => ({
           // A referee who has not confirmed their entry is listed, so they read as waiting and never as missing, and is
-          // not to be chosen; the match's own retired referee stays listed as its retired venue does.
+          // not to be chosen; the match's own retired referee stays listed as its retired venue does. One holding no fee
+          // yet, which an administrator's save sets, is not to be chosen either, since choosing fills in the fee; its
+          // price is then never read.
           option:
             person.inactive_since !== null
               ? { id: person.id, label: { record: person.name }, isDisabled: true, note: COPY.shared.retired }
-              : person.confirmed
-                ? { id: person.id, label: { record: person.name } }
-                : { id: person.id, label: { record: person.name }, isDisabled: true, note: COPY.shared.state.unconfirmed },
-          price: person.default_payment,
+              : !person.confirmed
+                ? { id: person.id, label: { record: person.name }, isDisabled: true, note: COPY.shared.state.unconfirmed }
+                : person.default_payment === null
+                  ? { id: person.id, label: { record: person.name }, isDisabled: true }
+                  : { id: person.id, label: { record: person.name } },
+          price: person.default_payment ?? 0,
         })),
       ]}
       sonderereignisse={sonderereignisse}

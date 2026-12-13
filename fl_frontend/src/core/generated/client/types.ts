@@ -370,16 +370,17 @@ export interface FLKontakt {
  */
 export interface FLAccountSchiedsrichterEinwilligung {
   birth_date: string | null;
-  default_payment: number;
+  default_payment: number | null;
   einwilligung: FLAccountEinwilligung;
   evidence_state: FLEinwilligungState;
   givable: boolean;
   kontakt: FLKontakt;
   /** @minLength 1 */
   name: string;
+  schein_expires_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   schiedsrichter_id: string;
-  schule: string | null;
+  team_id: string | null;
 }
 
 /**
@@ -457,7 +458,7 @@ export interface FLAccountErasureRegistrierung {
 }
 
 export interface FLAccountErasureSchiedsrichter {
-  name: string;
+  name: string | null;
 }
 
 /**
@@ -3634,14 +3635,11 @@ export interface FLPatchSaisonPayload {
 export interface FLPatchSchiedsrichterPayload {
   /** @minimum 0 */
   default_payment: number;
+  first_name: string | null;
   kontakt: FLKontaktPayload;
-  /**
-   * @minLength 1
-   * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
-   */
-  name: string;
-  schule: string | null;
+  last_name: string | null;
+  schein_expires_on: string | null;
+  team_id: string | null;
   /** @minimum 0 */
   version: number;
 }
@@ -3956,17 +3954,18 @@ export interface FLPostSaisonPayload {
   start_date: string;
 }
 
+/**
+ * The league's entry: the address the referee confirms at, who gives the rest of their details themselves.
+ */
 export interface FLPostSchiedsrichterPayload {
   /** @minimum 0 */
   default_payment: number;
-  kontakt: FLKontaktPayload;
   /**
    * @minLength 1
-   * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @maxLength 254
    */
-  name: string;
-  schule: string | null;
+  email: string;
+  team_id: string | null;
 }
 
 /**
@@ -4459,6 +4458,13 @@ export interface FLSaisonsAdminListResponse {
   saisons: FLSaisonAdminListed[];
 }
 
+export type FLScheinState = (typeof FLScheinState)[keyof typeof FLScheinState];
+
+export const FLScheinState = {
+  valid: "valid",
+  missing: "missing",
+} as const;
+
 /**
  * A referee's two wordings: the name and the media switch.
  */
@@ -4502,16 +4508,22 @@ export interface FLSchiedsrichterKontakt {
  */
 export interface FLSchiedsrichterAdmin {
   confirmation: FLConfirmation;
-  default_payment: number;
+  default_payment: number | null;
   einwilligung: FLSchiedsrichterAnswer | null;
+  first_name: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   inactive_since: string | null;
   kontakt: FLSchiedsrichterKontakt;
+  last_name: string | null;
   /** @minLength 1 */
   name: string;
-  schule: string | null;
+  schein_expires_on: string | null;
+  schein_seen_at: string | null;
+  schein_seen_by: string | null;
+  schein_state: FLScheinState;
   state: FLConfirmationState;
+  team_id: string | null;
   version: number;
 }
 
@@ -4525,13 +4537,28 @@ export interface FLSchiedsrichterAdminRow {
   kontakt: FLSchiedsrichterKontakt;
   /** @minLength 1 */
   name: string;
+  schein_state: FLScheinState;
   state: FLConfirmationState;
 }
 
 export interface FLSchiedsrichterConfirmationPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   * @pattern ^\p{L}[\p{L}\-' ]*$
+   */
+  first_name: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   * @pattern ^\p{L}[\p{L}\-' ]*$
+   */
+  last_name: string;
   media: boolean;
+  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  phone: string;
   scope: FLEinwilligungScope;
   text_versions: FLSchiedsrichterTextVersions;
   /**
@@ -4783,8 +4810,7 @@ export interface FLSpielEditorBericht {
  */
 export interface FLSpielEditorSchiedsrichter {
   confirmed: boolean;
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   inactive_since: string | null;

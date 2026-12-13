@@ -142,8 +142,8 @@ async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]], j
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Sportpark"))
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            schiedsrichter(SCHIEDSRICHTER, SCHIEDSRICHTER_EMAIL, "Pfiff"),
-            schiedsrichter(OTHER_SCHIEDSRICHTER, OTHER_SCHIEDSRICHTER_EMAIL, "Flagge"),
+            schiedsrichter(SCHIEDSRICHTER, SCHIEDSRICHTER_EMAIL, "Paula Pfiff"),
+            schiedsrichter(OTHER_SCHIEDSRICHTER, OTHER_SCHIEDSRICHTER_EMAIL, "Fritz Flagge"),
         ]
     )
     if spiele:

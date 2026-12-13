@@ -1251,7 +1251,7 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Schiedsrichter",
-            content: "Name, Kontaktdaten, Geburtsdatum, Schule, Honorar, Einwilligungen",
+            content: "Name, Kontaktdaten, Geburtsdatum, Team, Honorar, Schiedsrichterschein, Einwilligungen",
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder wir den Eintrag beenden`,
           },

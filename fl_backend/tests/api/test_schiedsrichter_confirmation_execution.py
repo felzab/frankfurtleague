@@ -32,7 +32,7 @@ from app.api.schiedsrichter.services import (
 from app.api.schiedsrichter.system_router import sweep_schiedsrichter
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
+from app.core.exceptions import APIError, DocumentNotFoundError
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
@@ -61,13 +61,20 @@ DEADLINE = "2026-04-15"
 LAPSED_AT = datetime(2026, 4, 15, 22, tzinfo=UTC)
 
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607810001")
-NAME = "Erika Mustermann"
-SCHULE = "Carl-Schurz-Schule"
+# The names and the number the referee gives on their confirmation.
+FIRST_NAME, LAST_NAME = "Erika", "Mustermann"
+PHONE = "+49 69 90009123"
 DEFAULT_PAYMENT = 20
+
+# A club the league holds, and an id naming none.
+A_CLUB_OID = ObjectId("6890a1b2c3d4e5f607810021")
+NO_CLUB_OID = ObjectId("6890a1b2c3d4e5f607810022")
 
 EMAIL = "mustermann@example.com"
 CORRECTED_EMAIL = "erika.mustermann@example.com"
-PHONE = "+49 69 90009123"
+
+# The administrator whose save this suite's corrections are, and who looks at a licence there.
+OPERATOR = "admin@example.com"
 
 AN_ADULTS_BIRTHDATE = "1984-05-09"
 A_CHILDS_BIRTHDATE = "2018-01-01"
@@ -83,20 +90,37 @@ def saison_document() -> dict[str, Any]:
 
 
 def schiedsrichter_document(*, email: str = EMAIL, **overrides: Any) -> dict[str, Any]:
-    """A referee entered before this flow: their create's link block owed far ahead, no record, no birthdate."""
+    """A referee entered before this flow: the address alone, their create's link block owed far ahead, no record, no birthdate."""
 
     return documents.schiedsrichter_document(
         overrides.pop("_id", SCHIEDSRICHTER_OID),
         email=email,
-        name=overrides.pop("name", NAME),
+        name=None,
         default_payment=DEFAULT_PAYMENT,
         einwilligung=None,
-        **{"schule": SCHULE, "kontakt": {"phone": PHONE, "email": email}, **overrides},
+        **{"kontakt": {"phone": None, "email": email}, **overrides},
     )
 
 
+def create_body(*, email: str | None = EMAIL, team_id: ObjectId | None = None) -> dict[str, Any]:
+    return {"email": email, "team_id": team_id, "default_payment": DEFAULT_PAYMENT}
+
+
 def payload_body(*, email: str | None = EMAIL) -> dict[str, Any]:
-    return {"name": NAME, "schule": SCHULE, "default_payment": DEFAULT_PAYMENT, "kontakt": {"phone": PHONE, "email": email}}
+    """The editor's save of an entry not yet confirmed, which holds no name to send."""
+
+    return {
+        "first_name": None,
+        "last_name": None,
+        "team_id": None,
+        "schein_expires_on": None,
+        "default_payment": DEFAULT_PAYMENT,
+        "kontakt": {"phone": None, "email": email},
+    }
+
+
+# What the editor of a confirmed referee sends back of their own answer.
+CONFIRMED_NAMES: Mapping[str, Any] = {"first_name": FIRST_NAME, "last_name": LAST_NAME}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -132,10 +156,12 @@ async def on_a_league(
         yield database, client
 
 
-async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None = EMAIL, today: str = TODAY) -> Mailed:
+async def create(
+    database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None = EMAIL, today: str = TODAY, team_id: ObjectId | None = None
+) -> Mailed:
     async with client.start_session(snapshot=True) as session:
         answer = await post_schiedsrichter(
-            schiedsrichter_data=FLPostSchiedsrichterPayload.model_validate(payload_body(email=email)),
+            schiedsrichter_data=FLPostSchiedsrichterPayload.model_validate(create_body(email=email, team_id=team_id)),
             **wired(post_schiedsrichter, database),
             db=client,
             today=today,
@@ -147,7 +173,14 @@ async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: st
 
 
 async def correct(
-    database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY, version: int | None = None, **changes: Any
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    *,
+    email: str | None,
+    today: str = TODAY,
+    now: datetime = MAIL_NOW,
+    version: int | None = None,
+    **changes: Any,
 ) -> Mailed:
     # The version an editor opened now would be served unless the case names an earlier one, as the save sends it back.
     sent = (await stored(database))["version"] if version is None else version
@@ -158,7 +191,8 @@ async def correct(
             **wired(patch_schiedsrichter, database),
             db=client,
             today=today,
-            germany_now=MAIL_NOW,
+            germany_now=now,
+            operator=OPERATOR,
             session=session,
         )
 
@@ -184,6 +218,9 @@ async def read_view(database: AsyncDatabase, token: str | None, *, today: str = 
 async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str | None, *, today: str = TODAY, **overrides: Any) -> Any:
     body = {
         "token": token,
+        "first_name": FIRST_NAME,
+        "last_name": LAST_NAME,
+        "phone": PHONE,
         "birth_date": AN_ADULTS_BIRTHDATE,
         "scope": "kader_public",
         "media": True,
@@ -222,8 +259,7 @@ class TestTheCreateIsTheInvitation:
 
         async with on_a_league(mongo_replica_set_url, schiedsrichter=[]) as (database, client):
             response = await create(database, client)
-            # By the name, which no two referees share.
-            row = await the_row(database, Collection.SCHIEDSRICHTER, {"name": NAME})
+            row = await the_row(database, Collection.SCHIEDSRICHTER, {"kontakt.email": EMAIL})
 
         assert response.to == EMAIL
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(response.token))]
@@ -240,23 +276,50 @@ class TestTheCreateIsTheInvitation:
         assert (response.to, response.answer.confirmation.email) == (EMAIL, EMAIL)
 
 
-class TestANameAnotherSchiedsrichterHolds:
-    @pytest.mark.parametrize("act", ["an entry", "a correction"])
-    async def test_it_is_refused_on_its_box_a_retired_schiedsrichter_s_included(self, mongo_replica_set_url: str, act: str):
-        """Left to the unique index, the refusal names no box and reaches the shared failure line, which sends the administrator to a retry."""
+class TestAnAddressALiveSchiedsrichterHolds:
+    """One person stored twice: two rows the booking, the mail and the erasure each reach on their own."""
 
-        holders = [
-            schiedsrichter_document(name="Max Mustermann", email=CORRECTED_EMAIL),
-            schiedsrichter_document(_id=ObjectId(), email="alte.pfeife@example.com", inactive_since="2026-01-01"),
-        ]
+    async def test_a_second_entry_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
+        """Refused on the address's box, so the dialog names it rather than a retry, and nothing is mailed."""
 
-        async with on_a_league(mongo_replica_set_url, schiedsrichter=holders) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             with pytest.raises(APIError) as refused:
-                await (create(database, client) if act == "an entry" else correct(database, client, email=EMAIL))
+                await create(database, client)
 
+            rows = await database[Collection.SCHIEDSRICHTER].count_documents({"kontakt.email": EMAIL})
             mails = await database[Collection.OUTBOX].count_documents({})
 
-        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults), mails) == (Code.DUPLICATE_KEY, (("name",),), 0)
+        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.KONTAKT_EMAIL_TAKEN, (("email",),))
+        assert (rows, mails) == (1, 0)
+
+
+class TestAClubIdNamingNoClub:
+    """A referee pointing at no club, whom every page naming their club would then name as nobody's."""
+
+    async def test_the_entry_is_refused_and_writes_nothing_where_a_standing_club_is_stored(self, mongo_replica_set_url: str):
+        """The control stores the standing club, so a judgement refusing every club fails too."""
+
+        async with on_a_league(mongo_replica_set_url, schiedsrichter=[]) as (database, client):
+            await database[Collection.TEAMS].insert_one(documents.team_document(A_CLUB_OID, "Goethe", "GOE"))
+            with pytest.raises(DocumentNotFoundError):
+                await create(database, client, team_id=NO_CLUB_OID)
+            refused = await database[Collection.SCHIEDSRICHTER].count_documents({}), await database[Collection.OUTBOX].count_documents({})
+            await create(database, client, team_id=A_CLUB_OID)
+            row = await the_row(database, Collection.SCHIEDSRICHTER, {"kontakt.email": EMAIL})
+
+        assert refused == (0, 0)
+        assert row["team_id"] == A_CLUB_OID
+
+    async def test_a_save_is_refused_and_writes_nothing_where_a_standing_club_is_stored(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.TEAMS].insert_one(documents.team_document(A_CLUB_OID, "Goethe", "GOE"))
+            with pytest.raises(DocumentNotFoundError):
+                await correct(database, client, email=EMAIL, team_id=NO_CLUB_OID)
+            refused = (await stored(database))["team_id"]
+            await correct(database, client, email=EMAIL, team_id=A_CLUB_OID)
+            saved = (await stored(database))["team_id"]
+
+        assert (refused, saved) == (None, A_CLUB_OID)
 
 
 class TestACorrectedAddressReMintsAndRetiresTheOldLink:
@@ -309,7 +372,7 @@ class TestTheSaveOnAConfirmedSchiedsrichter:
 
             # A changed payment beside the address, so a save that lands the rest shows as a moved payment, not a moved version alone.
             with pytest.raises(APIError) as refused:
-                await correct(database, client, email=CORRECTED_EMAIL, default_payment=DEFAULT_PAYMENT + 5)
+                await correct(database, client, email=CORRECTED_EMAIL, default_payment=DEFAULT_PAYMENT + 5, **CONFIRMED_NAMES)
 
             row = await stored(database)
 
@@ -450,7 +513,12 @@ class TestTheConfirmation:
 
             row = await stored(database)
 
-        assert row["birth_date"] == AN_ADULTS_BIRTHDATE
+        assert (row["first_name"], row["last_name"], row["kontakt"]["phone"], row["birth_date"]) == (
+            FIRST_NAME,
+            LAST_NAME,
+            PHONE,
+            AN_ADULTS_BIRTHDATE,
+        )
         # Each choice evidenced by the confirmation, its instant in UTC: `NOW` is half past noon in
         # Frankfurt's summer time.
         assert row[EINWILLIGUNG_FIELD] == {
@@ -507,22 +575,55 @@ class TestTheConfirmation:
         assert refused.value.error_code == Code.CONFIRMATION_AGE
         assert row.get("birth_date") is None
 
-    async def test_an_editors_save_on_the_version_read_before_it_lands_beside_it(self, mongo_replica_set_url: str):
-        """The answer moves fields the editor never saves, so it is no edit of the record: refused, the save asks a reload for nothing."""
+    async def test_an_editors_save_on_the_version_read_before_it_is_refused(self, mongo_replica_set_url: str):
+        """The answer writes the names and the number the editor saves: landing, an editor opened before it would put its empty boxes back."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)
             served = (await stored(database))["version"]
             await confirm(database, client, minted.token)
-            await correct(database, client, email=EMAIL, schule="Goethe-Gymnasium", version=served)
+
+            with pytest.raises(APIError) as refused:
+                await correct(database, client, email=EMAIL, default_payment=DEFAULT_PAYMENT + 5, version=served)
 
             row = await stored(database)
 
-        assert row["schule"] == "Goethe-Gymnasium"
-        assert (row["birth_date"], row[EINWILLIGUNG_FIELD]["confirmed_at"], row[EINWILLIGUNG_FIELD]["media"]) == (
-            AN_ADULTS_BIRTHDATE,
-            TODAY,
-            True,
+        assert refused.value.error_code == Code.VERSION_STALE
+        assert (row["first_name"], row["last_name"], row["kontakt"]["phone"], row["default_payment"]) == (
+            FIRST_NAME,
+            LAST_NAME,
+            PHONE,
+            DEFAULT_PAYMENT,
+        )
+
+
+A_LICENCES_LAST_DAY = "2027-03-31"
+# A later save's instant, so a stamp it moved reads apart from the first look's.
+LATER = MAIL_NOW + timedelta(days=3)
+
+
+class TestTheLicenceLook:
+    """Who saw a licence and when: the save's log row says only that the referee changed, and keeps it a year."""
+
+    async def test_a_save_moving_the_day_stamps_who_looked_and_one_leaving_it_stamps_nothing(self, mongo_replica_set_url: str):
+        """A licence's day stamped on every save, or on none, is a day nobody can trace to the look that set it."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY)
+            looked = await stored(database)
+            # Another administrator's save of the fee alone, days later.
+            await correct(database, client, email=EMAIL, now=LATER, schein_expires_on=A_LICENCES_LAST_DAY, default_payment=DEFAULT_PAYMENT + 5)
+            kept = await stored(database)
+
+        assert (looked["schein_expires_on"], looked["schein_seen_by"], looked["schein_seen_at"]) == (
+            A_LICENCES_LAST_DAY,
+            OPERATOR,
+            MAIL_NOW,
+        )
+        assert (kept["default_payment"], kept["schein_seen_by"], kept["schein_seen_at"]) == (
+            DEFAULT_PAYMENT + 5,
+            OPERATOR,
+            MAIL_NOW,
         )
 
 
@@ -552,7 +653,7 @@ class TestTheClock:
     async def test_a_lapsed_entry_goes_and_a_confirmed_one_stays(self, mongo_replica_set_url: str):
         """An unconfirmed entry goes after the fourteen days the privacy notice gives it and not before, and a confirmed one never."""
 
-        schiedsrichter = [schiedsrichter_document(), schiedsrichter_document(_id=CONFIRMED_OID, name="Lieschen Müller", email=CONFIRMED_EMAIL)]
+        schiedsrichter = [schiedsrichter_document(), schiedsrichter_document(_id=CONFIRMED_OID, email=CONFIRMED_EMAIL)]
 
         async with on_a_league(mongo_replica_set_url, schiedsrichter=schiedsrichter) as (database, client):
             await resend(database, client)

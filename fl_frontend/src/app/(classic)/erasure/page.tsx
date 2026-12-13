@@ -90,7 +90,8 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
   const add = (label: Copy, record: Words) => records.set(label, [...(records.get(label) ?? []), record]);
 
   if (spieler !== null) add(ENTRIES.spieler, { record: personName(spieler) });
-  for (const { name } of schiedsrichter) add(ENTRIES.schiedsrichter, { record: name });
+  // An entry the person never confirmed holds no name, and is the address being erased.
+  for (const { name } of schiedsrichter) add(ENTRIES.schiedsrichter, { record: name ?? email });
   for (const { seat, team_name, saison_id } of seats) {
     add(ENTRIES.seats([seat]), ENTRIES.teamSaison({ record: team_name }, COPY.shared.saisonName(saison_id)));
   }

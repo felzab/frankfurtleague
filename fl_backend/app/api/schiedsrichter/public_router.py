@@ -17,7 +17,7 @@ from app.api.schiedsrichter.services import (
 )
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
-from app.core.crud import patch_past_the_version_in_db, pull_by_token, refuse, refuse_faults
+from app.core.crud import patch_one_in_db, pull_by_token, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
     GermanDay,
@@ -83,7 +83,7 @@ async def post_confirmation(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.
+    """Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.
 
     The caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as
     long as that entry lives.
@@ -107,12 +107,18 @@ async def post_confirmation(
         refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
         refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS))
 
-        # The person's own press, on fields the referee editor never saves, so an editor's save read before it still
-        # lands; no fixture is written, since the fixture list joins the scope at read time.
-        await patch_past_the_version_in_db(
+        # Counted: the press writes the names and the telephone number the referee editor saves, so an editor opened
+        # before it is refused rather than saving its empty boxes over them; no fixture is written, since the fixture
+        # list joins the name and the scope at read time.
+        await patch_one_in_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": raw["_id"]},
+            expected_version=None,
+            return_document=False,
             update=compose_confirmation_update(
+                first_name=answer_data.first_name,
+                last_name=answer_data.last_name,
+                phone=answer_data.phone,
                 birth_date=answer_data.birth_date,
                 scope=answer_data.scope,
                 media=answer_data.media,

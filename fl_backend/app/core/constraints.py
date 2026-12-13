@@ -23,8 +23,6 @@ UNIQUE_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     (Collection.TEAMS, IndexModel(["name"], name="uniq_team_name_de", unique=True, collation=GERMAN_CASELESS_COLLATION)),
     # Retired rows included, and refused at the create, since nothing merges two venues of one name.
     (Collection.SPIELORTE, IndexModel(["name"], name="uniq_spielort_name", unique=True)),
-    # Every row: an erasure deletes the referee rather than nulling the name, so the index meets no null.
-    (Collection.SCHIEDSRICHTER, IndexModel(["name"], name="uniq_schiedsrichter_name", unique=True)),
     # The phase is a key, not a filter: positions restart at 1 in each phase.
     (
         Collection.SPIELTAGE,
@@ -218,8 +216,7 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     ),
     # Not a unique one: one address may hold several referee rows.
     (Collection.SCHIEDSRICHTER, IndexModel([("kontakt.email", ASCENDING)], name="schiedsrichter_kontakt_email")),
-    # Name order under the German collation, which the unique name keys lack: each read takes most of its collection.
-    (Collection.SCHIEDSRICHTER, IndexModel([("name", ASCENDING)], name="schiedsrichter_name_de", collation=GERMAN_COLLATION)),
+    # Name order under the German collation, which the unique name key lacks: each read takes most of its collection.
     (Collection.TEAMS, IndexModel([("name", ASCENDING)], name="teams_name_de", collation=GERMAN_COLLATION)),
     # Compound, so the sign-in's `status` term is read off the index.
     (Collection.REGISTRIERUNGEN, IndexModel([("email", ASCENDING), ("status", ASCENDING)], name="registrierungen_email_status")),

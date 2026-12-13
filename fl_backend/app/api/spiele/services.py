@@ -262,6 +262,11 @@ NAME_IS_PUBLIC_KEY = "name_is_public"
 EINSATZ_CONFIRMED = "einsatz_confirmed"
 
 
+# A referee's two names as every read that only shows them serves one: null while either is, as `$concat` answers for a
+# null or missing part, so an entry its person has not confirmed is served nameless and never by its address.
+SCHIEDSRICHTER_NAME: Final[Mapping[str, Any]] = {"$concat": ["$first_name", " ", "$last_name"]}
+
+
 def _schiedsrichter_lookup() -> Mapping[str, Any]:
     """The booked referee's current name and consent verdict alone: no address, nothing the admin tier does not serve already."""
 
@@ -273,7 +278,7 @@ def _schiedsrichter_lookup() -> Mapping[str, Any]:
             "pipeline": [
                 {"$match": {"$expr": {"$eq": ["$_id", "$$schiedsrichter_id"]}}},
                 # The pupils' predicate itself, never a third spelling of it.
-                {"$project": {"_id": 0, "name": 1, NAME_IS_PUBLIC_KEY: NAME_IS_PUBLIC}},
+                {"$project": {"_id": 0, "name": SCHIEDSRICHTER_NAME, NAME_IS_PUBLIC_KEY: NAME_IS_PUBLIC}},
             ],
             "as": SCHIEDSRICHTER_AS_NAME,
         }

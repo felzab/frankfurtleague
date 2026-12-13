@@ -701,18 +701,34 @@ def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str,
 
 
 def schiedsrichter_document(
-    schiedsrichter_id: Any, *, email: str, name: str, default_payment: int, einwilligung: Mapping[str, Any] | None, **fields: Any
+    schiedsrichter_id: Any,
+    *,
+    email: str,
+    name: str | None,
+    default_payment: int | None,
+    einwilligung: Mapping[str, Any] | None,
+    **fields: Any,
 ) -> dict[str, Any]:
-    """One referee row, `name` unique across the collection, `einwilligung=None` the row before the person's confirmation."""
+    """One referee row, `einwilligung=None` the row before the person's confirmation and `name=None` one holding no name.
+
+    `name` is split at its last run of whitespace into the two stored names, as the move to two names split each stored one.
+    """
+
+    first_name, last_name = (None, None) if name is None else name.rsplit(maxsplit=1)
 
     return read_back_document(
         Collection.SCHIEDSRICHTER,
         {
             "_id": schiedsrichter_id,
-            "name": name,
-            "schule": None,
+            "first_name": first_name,
+            "last_name": last_name,
+            "team_id": None,
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": email},
+            "schein_expires_on": None,
+            "schein_seen_by": None,
+            "schein_seen_at": None,
+            "entered_by_team_id": None,
             "inactive_since": None,
             # The create's link block, owed so far ahead that no clock runs, unless `fields` names another.
             **compose_mint_update(today="2199-01-01"),
