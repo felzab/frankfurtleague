@@ -1,10 +1,13 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
+import { underNext } from "@/test-support/nextContexts";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
+import { drawnOnServer } from "@/test-support/server";
 
 import type { FLAddressChangeViewEnded, FLAddressChangeViewNew, FLAddressChangeViewPrevious } from "@/core/generated/client/types";
 import type { MailedState } from "@/kit/MailedPage";
@@ -35,6 +38,12 @@ async function stateFor(served: View): Promise<MailedState> {
   return page.props.page;
 }
 
+async function drawnFor(served: View): Promise<HTMLElement> {
+  view = served;
+  arriveWith({ cookie: "mailed_link=tok" });
+  return drawnOnServer(underNext(<AddressChangeConfirmationPage />));
+}
+
 const live = { valid_until: "2026-11-05T10:00:00Z", effective_from: null, way: "account", email: null } as const;
 const ended = { state: "ended", ended_on: DAY, way: "account", released_on: null, confirmed_on: null } as const;
 
@@ -56,7 +65,11 @@ describe("the person's own change, on a link opened again", () => {
     expect(await stateFor({ ...ended, side: "previous", kind: "declined", released_on: "2026-11-03" })).toMatchObject({
       title: COPY.shared.end.doneOn(WORDS.previous.confirmed, "2026-11-03"),
     });
-    expect(await stateFor({ ...ended, side: "new", kind: "expired" })).toMatchObject({ state: "end", title: COPY.template.linkInvalid });
+    // Drawn, since the end's line names the newer mail, the one way on from the older of two, and a page dropping it fails
+    // nothing that reads the state.
+    const dead = await drawnFor({ ...ended, side: "new", kind: "expired" });
+    expect(dead.querySelector("h1")?.textContent).toBe(COPY.template.linkInvalid);
+    expect([...dead.querySelectorAll("p")].map((line) => line.textContent)).toContain(COPY.template.newerMail);
   });
 });
 

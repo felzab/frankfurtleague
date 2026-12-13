@@ -81,6 +81,7 @@ async function MailedBody({ page }: { page: Promise<MailedState> }) {
         <ClassicStatusPage
           tone={props.tone}
           title={props.title}
+          sentence={props.sentence}
           next={props.next}
           quiet={props.quiet}
         />
