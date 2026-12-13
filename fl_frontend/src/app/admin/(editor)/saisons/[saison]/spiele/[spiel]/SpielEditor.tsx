@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { KOSTENBEITRAG_CAP_EUROS } from "@/core/bounds";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
@@ -224,6 +225,10 @@ export function SpielEditor({
             : { team1: Number(record.values.elfmeterschiessen1), team2: Number(record.values.elfmeterschiessen2) },
         )
       : null;
+  // A team's Kostenbeitrag as the boxes stand, half the rent and half the fee, a hidden box adding nothing, since the
+  // save then sends no booking for it.
+  const euros = (shown: boolean, typed: string) => (shown && typed !== "" ? Number(typed) : 0);
+  const kostenbeitrag = (euros(draft.spielort !== null, draft.mietpreis) + euros(draft.schiedsrichter !== null, draft.payment)) / 2;
 
   const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
     if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
@@ -404,6 +409,10 @@ export function SpielEditor({
                   unit={COPY.shared.unit.euro}
                   value={draft.payment}
                   onChange={(payment) => set("payment", payment)}
+                  // A warning alone: the teams may agree to more in text form, so the save still takes it.
+                  {...(kostenbeitrag > KOSTENBEITRAG_CAP_EUROS
+                    ? { consequence: WORDS.kostenbeitragOverCap(kostenbeitrag, KOSTENBEITRAG_CAP_EUROS) }
+                    : {})}
                 />
               )}
               <Dialog
