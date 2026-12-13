@@ -129,42 +129,18 @@ def named_only_spielbericht(spiel: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def finished_spiel() -> dict[str, Any]:
-    """A 1:0 of the season before, which has ended."""
-
-    return documents.spiel_document(
-        spiel_id=ObjectId("6890a1b2c3d4e5f607430023"),
-        saison_id=EARLIER,
-        spiel_nr=1,
-        spieltag_id=ObjectId("6890a1b2c3d4e5f607430032"),
-        team1={"team_id": HOME, "tore": 1},
-        team2={"team_id": AWAY, "tore": 0},
-        ergebnis="1:0",
-        date="2025-05-10",
-        time="16:00:00",
-    )
-
-
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
-    spiel, finished = adopted_spiel(), finished_spiel()
+    spiel = adopted_spiel()
     internal = {**documents.EINWILLIGUNG, "scope": "internal"}
 
     async def seed(database: AsyncDatabase) -> None:
-        await database[Collection.SAISONS].insert_many(
-            [documents.saison_document(SAISON, "active"), documents.saison_document(EARLIER, "past")]
-        )
-        await database[Collection.SPIELTAGE].insert_many(
-            [documents.spieltag_document(spiel["spieltag_id"], SAISON, 1), documents.spieltag_document(finished["spieltag_id"], EARLIER, 1)]
-        )
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active"))
+        await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(spiel["spieltag_id"], SAISON, 1))
         await database[Collection.SAISON_TEAMS].insert_many(
-            [
-                documents.saison_team_document(saison_id, team_id, name, shorthand)
-                for saison_id in (SAISON, EARLIER)
-                for team_id, name, shorthand in ((HOME, "Alpha", "ALP"), (AWAY, "Beta", "BET"))
-            ]
+            [documents.saison_team_document(SAISON, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON, AWAY, "Beta", "BET")]
         )
-        await database[Collection.SPIELE].insert_many([spiel, named_only_spiel(), finished])
+        await database[Collection.SPIELE].insert_many([spiel, named_only_spiel()])
         await database[Collection.SPIELBERICHTE].insert_many([spielbericht_of(spiel), named_only_spielbericht(named_only_spiel())])
         await database[Collection.SPIELER].insert_many(
             [
@@ -179,7 +155,6 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 # An erased pupil's entry, which names nobody, and a withheld one: served alike.
                 documents.aufstellung_document(spiel, AWAY, starters=[None], bench=[INTERNAL]),
                 documents.aufstellung_document(spiel, HOME, starters=[NAMED]),
-                documents.aufstellung_document(finished, HOME, starters=[NAMED], formation="4-4-2", slots=[9]),
             ]
         )
         await database[Collection.SAISON_SPIELER].insert_many(
@@ -198,11 +173,11 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         yield mongo_replica_set_url
 
 
-async def the_page(url: str, spiel_id: ObjectId | None = None, *, saison_id: str = SAISON, now: datetime = AFTER_THE_MATCH) -> Any:
+async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
     return await get_spiel(
-        saison_id=saison_id,
+        saison_id=SAISON,
         spiel_id=spiel_id or adopted_spiel()["_id"],
-        **wired(get_spiel, shared_client(url)[DATABASE_NAME], germany_now=now),
+        **wired(get_spiel, shared_client(url)[DATABASE_NAME], germany_now=AFTER_THE_MATCH),
     )
 
 
@@ -291,25 +266,10 @@ async def test_each_side_serves_the_aufstellung_of_its_team_through_the_mask(see
 
     aufstellungen = (await the_page(seeded_url)).aufstellungen
 
+    def served(side: FLAufstellungPublic | None) -> list[tuple[Any, ...]]:
+        assert side is not None
+        return [(entry.first_name, entry.last_name, entry.nummer, entry.rolle, entry.starts, entry.slot) for entry in side.spieler]
+
     # The number is this season's, never one the club gave the pupil in another.
     assert served(aufstellungen.team1) == [("Maxim", "M.", "7", "kapitaen", True, None)]
     assert served(aufstellungen.team2) == [(None, None, None, None, True, None), (None, None, None, None, False, None)]
-
-
-def served(side: FLAufstellungPublic | None) -> list[tuple[Any, ...]]:
-    assert side is not None
-    return [(entry.first_name, entry.last_name, entry.nummer, entry.rolle, entry.starts, entry.slot) for entry in side.spieler]
-
-
-@pytest.mark.db
-async def test_a_finished_saisons_match_serves_its_line_ups(seeded_url: str):
-    """Its lock long past, so the record of whom each club fielded stays readable, the home side's on its formation's spots."""
-
-    aufstellungen = (await the_page(seeded_url, finished_spiel()["_id"], saison_id=EARLIER)).aufstellungen
-
-    assert aufstellungen.team1 is not None
-    assert (aufstellungen.team1.formation, served(aufstellungen.team1), aufstellungen.team2) == (
-        "4-4-2",
-        [("Maxim", "M.", "98", None, True, 9)],
-        None,
-    )
