@@ -7,10 +7,7 @@ import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPostClubSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostClubSchiedsrichterBody, SchiedsrichterPostClubSchiedsrichterParams } from "@/core/generated/zod/inputs";
 
-/**
- * The backend judges the seat on the club and the address in its transaction: an address another live referee holds is
- * refused on its box, and one the club's own unanswered referee holds has that referee's link sent again.
- */
+/** The address alone: a refusal of it lands on its box, and a link sent again gets its own toast. */
 export const enterSchiedsrichter = action({
   lane: "person",
   claim: "record",

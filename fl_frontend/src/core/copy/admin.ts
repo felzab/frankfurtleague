@@ -265,7 +265,7 @@ export const ADMIN_COPY = catalogue({
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
-    /** A club's share past the contract's cap, which the save still allows, since the clubs may agree to it in writing. */
+    /** A club's share past the contract's cap. */
     kostenbeitragOverCap: (share: number, cap: number) =>
       `Kostenbeitrag je Team ${formatEuro(share)}, über ${formatEuro(cap)} nur mit Zustimmung in Textform`,
   },
