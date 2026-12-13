@@ -128,8 +128,6 @@ export const ADMIN_COPY = catalogue({
   confirmations: CONFIRMATIONS,
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
-  /** A save's note where it mailed a person their link. */
-  sentTo: (address: string) => `An ${address} gesendet`,
   onlyPlanned: "Nur in einer geplanten Saison",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */

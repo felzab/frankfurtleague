@@ -227,6 +227,8 @@ export const COPY = catalogue({
     toast: {
       copied: "Kopiert",
       linkSent: "Link gesendet",
+      /** A save's note where it mailed a person their link. */
+      sentTo: (address: string) => `An ${address} gesendet`,
       othersSignedOut: "Alle anderen abgemeldet",
       /** A done act, by its verb, where its answer brings no note of its own. */
       done: {

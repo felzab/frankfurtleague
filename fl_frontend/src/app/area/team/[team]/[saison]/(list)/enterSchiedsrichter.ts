@@ -23,6 +23,8 @@ export const enterSchiedsrichter = action({
   run: async ({ team_id, saison_id, email }) => {
     const { sent_again } = await schiedsrichterPostClubSchiedsrichter(team_id, saison_id, { email });
     // A link sent again entered nobody, so its toast says what the press did instead.
-    return sent_again ? { ok: true, value: undefined, done: COPY.shared.toast.linkSent } : { ok: true, value: undefined };
+    return sent_again
+      ? { ok: true, value: undefined, done: COPY.shared.toast.linkSent }
+      : { ok: true, value: undefined, note: COPY.shared.toast.sentTo(email) };
   },
 });
