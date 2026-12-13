@@ -9,9 +9,7 @@ import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
 import { TextField } from "@/kit/TextField";
 
-import { enterStandInZusage } from "./enterStandInZusage";
-import { enterZusage } from "./enterZusage";
-
+import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Words } from "@/core/copy";
 
@@ -19,21 +17,21 @@ const WORDS = ADMIN_COPY.overview;
 const ACT = { verb: "enter", object: WORDS.zusage } as const;
 const TITLE = COPY.shared.withObject(ACT.object, ACT.verb);
 
-/** One party still to answer: its confirmation row, by the party's name. */
+/** One party still to answer, by the `id` its action takes and the party's name. */
 export type OpenParty = { id: string; name: Words };
 
 /**
- * „Zusage eintragen“ from a fixture's row or one party's: which party still to answer agreed, posted as its row's `id`,
- * and how the agreement reached the league, which the write requires as its reason.
+ * „Zusage eintragen“ from a fixture's row or one party's: which party still to answer agreed, posted as its `id`, and
+ * how the agreement reached the league, which the write requires as its reason.
  */
 export function ZusageDialog({
   parties,
-  standIn = false,
+  run,
   rules,
 }: {
   parties: readonly [OpenParty, ...OpenParty[]];
-  /** The booked referee no pass will ask, who holds no row: the one party, posted as the fixture's `id`. */
-  standIn?: boolean;
+  /** The write entering the Zusage, which reads the chosen party's `id`. */
+  run: (formData: FormData) => Promise<ActionAnswer>;
   /** What the Zusage's lane asks of its boxes, read on the server. */
   rules: BoxRules;
 }) {
@@ -48,7 +46,7 @@ export function ZusageDialog({
     <Dialog
       title={TITLE}
       act={ACT}
-      run={standIn ? enterStandInZusage : enterZusage}
+      run={run}
       rules={rules}
       trigger={{ label: TITLE, ...(locked === undefined ? {} : { locked }) }}>
       <Segmented

@@ -72,6 +72,7 @@ serveBackend(({ method, path }) => (method === "GET" && path === `/spiele/${SPIE
 signedInRequest();
 
 const { default: SpielEditorPage } = await import("./page");
+const { enterStandInZusage } = await import("./enterStandInZusage");
 
 async function editorOver(view: FLSpieleAdminSingleResponse) {
   served = view;
@@ -304,23 +305,17 @@ describe("the booked referee", () => {
     expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
   });
 
-  const spielort = { spielort_id: "64b000000000000000000006", name: "Sportpark Nord", maps_query: "Sportpark Nord, Frankfurt", mietpreis: 60 };
-  const standIn: FLSpieleAdminSingleResponse = { ...booked, spiel: { ...booked.spiel, spielort } };
-
   // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
   // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
-  it.each([
-    { reads: "on a whole slot no pass will ask about", view: standIn, offered: true },
-    { reads: "without a venue", view: booked, offered: false },
-    { reads: "in a planned season", view: { ...standIn, saison_status: "future" as const }, offered: false },
-    { reads: "with a request day", view: { ...standIn, request_on: "2026-11-07" }, offered: false },
-  ])("is offered „Zusage eintragen“ without a request $reads: $offered", async ({ view, offered }) => {
-    const row = (await editorOver(view)).props.answers.find(({ id }) => id === "schiedsrichter");
+  it.each([true, false])("is offered „Zusage eintragen“ without a request where the read serves it so: %s", async (enterable) => {
+    const row = (await editorOver({ ...booked, stand_in_enterable: enterable })).props.answers.find(({ id }) => id === "schiedsrichter");
 
-    const act = row?.acts?.props as { parties?: { id: string }[]; standIn?: boolean } | undefined;
-    expect([row?.line === SERVER_COPY.overview.withoutRequest, act?.standIn === true, act?.parties?.map(({ id }) => id)]).toStrictEqual(
-      offered ? [true, true, [SPIEL_ID]] : [false, false, undefined],
-    );
+    const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
+    expect([
+      row?.line === SERVER_COPY.overview.withoutRequest,
+      act?.run === enterStandInZusage,
+      act?.parties?.map(({ id }) => id),
+    ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
   });
 });
 
