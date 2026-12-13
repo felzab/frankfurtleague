@@ -100,8 +100,8 @@ def schiedsrichter_document(*, email: str = EMAIL, **overrides: Any) -> dict[str
     )
 
 
-def create_body(*, email: str | None = EMAIL, team_id: ObjectId | None = None) -> dict[str, Any]:
-    return {"email": email, "team_id": team_id, "default_payment": DEFAULT_PAYMENT}
+def create_body(*, email: str | None = EMAIL) -> dict[str, Any]:
+    return {"email": email, "team_id": None, "default_payment": DEFAULT_PAYMENT}
 
 
 def payload_body(*, email: str | None = EMAIL) -> dict[str, Any]:
@@ -154,12 +154,10 @@ async def on_a_league(
         yield database, client
 
 
-async def create(
-    database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None = EMAIL, today: str = TODAY, team_id: ObjectId | None = None
-) -> Mailed:
+async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None = EMAIL, today: str = TODAY) -> Mailed:
     async with client.start_session(snapshot=True) as session:
         answer = await post_schiedsrichter(
-            schiedsrichter_data=FLPostSchiedsrichterPayload.model_validate(create_body(email=email, team_id=team_id)),
+            schiedsrichter_data=FLPostSchiedsrichterPayload.model_validate(create_body(email=email)),
             **wired(post_schiedsrichter, database),
             db=client,
             today=today,

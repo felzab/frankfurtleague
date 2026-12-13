@@ -17026,7 +17026,7 @@
         "type": "object"
       },
       "FLTeamPanelSchiedsrichter": {
-        "description": "One live referee tied to the team, as its card lists them: never an address the team did not enter.",
+        "description": "One live referee tied to the team, as its card lists them.",
         "properties": {
           "name": {
             "minLength": 1,

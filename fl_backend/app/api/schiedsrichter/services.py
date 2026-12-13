@@ -376,7 +376,6 @@ def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
 
     return [
         {"$match": build_club_schiedsrichter_filter(team_id)},
-        # The address stands in for the name only on a row the filter admits unanswered, which the club entered itself.
         LISTED_NAME_STAGE,
         {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
         LISTED_NAME_ORDER,

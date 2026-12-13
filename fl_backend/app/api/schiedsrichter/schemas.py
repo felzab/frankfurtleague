@@ -45,7 +45,7 @@ class FLPostSchiedsrichterPayload(BasePayload):
 
     email: CustomEmail
     team_id: CustomObjectId | None
-    # Null where no fee is agreed yet, as the editor's save takes one.
+    # Null where no fee is agreed yet.
     default_payment: Annotated[int, Field(ge=0)] | None
 
 
@@ -77,8 +77,7 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     # clears who looked once that day has passed.
     schein_seen_by: str | None
     schein_seen_at: datetime | None
-    # On no payload: the club whose seat entered the referee, whose card lists them unanswered, null for the league's
-    # entry; a correction keeps it.
+    # On no payload: the club whose seat entered the referee, null for the league's entry; a correction keeps it.
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString

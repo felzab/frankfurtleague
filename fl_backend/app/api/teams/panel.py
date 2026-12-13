@@ -62,11 +62,10 @@ class FLTeamPanelRegistrierung(BaseModel):
 
 
 class FLTeamPanelSchiedsrichter(BaseModel):
-    """One live referee tied to the team, as its card lists them: never an address the team did not enter."""
+    """One live referee tied to the team, as its card lists them."""
 
     schiedsrichter_id: CustomObjectId
-    # The two names joined once the referee has confirmed; before then the address of the team's own entry, the one
-    # address the card shows, as a referee the league tied to the team waits off the card for their answer.
+    # The two names joined once the referee has confirmed; before then the address of the team's own entry.
     name: CustomNonEmptyString
     state: FLConfirmationState
     # Judged on the read at the server's Berlin date, so no page compares the licence's day to a clock of its own.
