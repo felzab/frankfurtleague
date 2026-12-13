@@ -220,15 +220,14 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
 _KICK_OFF_AS = "kick_off"
 
 
-def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
-    """The club's latest other line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
+def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
+    """The club's latest line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
 
     return [
         {
             "$match": {
                 "saison_id": saison_id,
                 "team_id": team_id,
-                "spiel_id": {"$ne": spiel_id},
                 "spieler": {"$elemMatch": {"starts": True, "spieler_id": {"$ne": None}}},
             }
         },
