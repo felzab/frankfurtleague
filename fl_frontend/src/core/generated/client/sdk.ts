@@ -2184,7 +2184,7 @@ export const getSchiedsrichterGetSchiedsrichterUrl = () => {
 };
 
 /**
- * Every referee in name order, retired ones included, each with where their entry stands today.
+ * Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
  *
  * The list is the one way into a retired referee's page, and a played match still names them.
  * @summary List Schiedsrichter
@@ -2405,7 +2405,8 @@ export const getSchiedsrichterGetSchiedsrichterByIdUrl = (schiedsrichterId: stri
 /**
  * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+ * answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterById = async (

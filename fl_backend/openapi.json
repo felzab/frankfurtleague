@@ -10951,10 +10951,18 @@
             },
             "title": "Schiedsrichter",
             "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
-          "schiedsrichter"
+          "schiedsrichter",
+          "teams"
         ],
         "title": "FLSchiedsrichterListResponse",
         "type": "object"
@@ -11018,12 +11026,20 @@
           },
           "schiedsrichter": {
             "$ref": "#/components/schemas/FLSchiedsrichterAdmin"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/FLTeamEntryTeam"
+            },
+            "title": "Teams",
+            "type": "array"
           }
         },
         "required": [
           "schiedsrichter",
           "delivery",
-          "bookings"
+          "bookings",
+          "teams"
         ],
         "title": "FLSchiedsrichterSingleResponse",
         "type": "object"
@@ -22111,7 +22127,7 @@
     },
     "/api/schiedsrichter": {
       "get": {
-        "description": "Every referee in name order, retired ones included, each with where their entry stands today.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
+        "description": "Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.\n\nThe list is the one way into a retired referee's page, and a played match still names them.",
         "operationId": "schiedsrichter_get_schiedsrichter",
         "responses": {
           "200": {
@@ -22529,7 +22545,7 @@
         ]
       },
       "get": {
-        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail. An erased referee's id answers 404.",
+        "description": "One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.\n\nBeside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id\nanswers 404.",
         "operationId": "schiedsrichter_get_schiedsrichter_by_id",
         "parameters": [
           {

@@ -9,8 +9,16 @@ from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.schiedsrichter.services import ADDRESS_PATH, TOKEN_HASHES_PATH, build_assignment_filter
 from app.api.spielbestaetigungen.services import build_schiedsrichter_rows_filter
 from app.api.spiele.schemas import is_played
+from app.api.teams.schemas import FLTeamEntryTeam
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, pull_one_from_db
+from app.core.crud import (
+    GERMAN_COLLATION,
+    aggregate_many_from_db,
+    delete_many_from_db,
+    patch_many_in_db,
+    pull_one_from_db,
+    pull_whole_from_db,
+)
 from app.core.readonly import ReadCollection
 from app.shared.schemas.custom import CustomObjectId
 
@@ -20,6 +28,22 @@ async def judge_the_club(*, teams_collection: AsyncCollection, team_id: Any, ses
 
     if team_id is not None:
         await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection={"_id": 1}, session=session)
+
+
+async def pull_team_offer(*, teams_collection: ReadCollection, own_team_id: Any) -> list[FLTeamEntryTeam]:
+    """The clubs a referee's „Team“ picker offers, by the name each is stored under: every live one, and the referee's own however it stands.
+
+    No season: a referee belongs to a club, not to a season's row of it.
+    """
+
+    # The own club even retired, or the editor's box would show it empty and its next save would clear it.
+    live = {"inactive_since": None}
+    db_filter = live if own_team_id is None else {"$or": [live, {"_id": own_team_id}]}
+    teams = await pull_whole_from_db(
+        collection=teams_collection, db_filter=db_filter, projection=["name"], sort_by=[("name", 1)], collation=GERMAN_COLLATION
+    )
+
+    return [FLTeamEntryTeam.model_validate(team) for team in teams]
 
 
 async def entering_club_name(*, teams_collection: ReadCollection, entered_by_team_id: Any, session: AsyncClientSession | None) -> str | None:

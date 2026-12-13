@@ -1914,7 +1914,8 @@ export const SchiedsrichterDeleteSchiedsrichterParams = zod.object({
 /**
  * One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
  *
- * Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+ * Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+ * answers 404.
  * @summary One Schiedsrichter
  */
 export const schiedsrichterGetSchiedsrichterByIdPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

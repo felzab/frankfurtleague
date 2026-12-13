@@ -8,7 +8,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.crud import delivery_of
 from app.api.outbox.schemas import FLOutboxReference
-from app.api.schiedsrichter.crud import judge_the_club, owe_the_confirmation
+from app.api.schiedsrichter.crud import judge_the_club, owe_the_confirmation, pull_team_offer
 from app.api.schiedsrichter.schemas import (
     FLPatchSchiedsrichterPayload,
     FLPatchSchiedsrichterResponse,
@@ -74,6 +74,7 @@ from app.core.dependencies import (
     SpieleCollection,
     SpieleReadCollection,
     TeamsCollection,
+    TeamsReadCollection,
 )
 from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
@@ -95,21 +96,26 @@ router = APIRouter(
 @router.get("", summary="List Schiedsrichter")
 async def get_schiedsrichter(
     schiedsrichter_collection: SchiedsrichterReadCollection,
+    teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterListResponse:
-    """Every referee in name order, retired ones included, each with where their entry stands today.
+    """Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
 
     The list is the one way into a retired referee's page, and a played match still names them.
     """
 
-    schiedsrichter_raw = await aggregate_many_from_db(
-        collection=schiedsrichter_collection,
-        pipeline=[ADMIN_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, ADMIN_NAME_ORDER],
-        collation=GERMAN_COLLATION,
+    schiedsrichter_raw, teams = await concurrently(
+        aggregate_many_from_db(
+            collection=schiedsrichter_collection,
+            pipeline=[ADMIN_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, ADMIN_NAME_ORDER],
+            collation=GERMAN_COLLATION,
+        ),
+        pull_team_offer(teams_collection=teams_collection, own_team_id=None),
     )
 
     return FLSchiedsrichterListResponse(
-        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_admin(row, today=today)) for row in schiedsrichter_raw]
+        schiedsrichter=[FLSchiedsrichterAdminRow.model_validate(compose_admin(row, today=today)) for row in schiedsrichter_raw],
+        teams=teams,
     )
 
 
@@ -122,11 +128,13 @@ async def get_schiedsrichter_by_id(
     schiedsrichter_collection: SchiedsrichterReadCollection,
     outbox_collection: OutboxReadCollection,
     spiele_collection: SpieleReadCollection,
+    teams_collection: TeamsReadCollection,
     today: GermanDay,
 ) -> FLSchiedsrichterSingleResponse:
     """One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
 
-    Beside them, what became of their last confirmation mail. An erased referee's id answers 404.
+    Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
+    answers 404.
     """
 
     found = await aggregate_many_from_db(
@@ -135,7 +143,7 @@ async def get_schiedsrichter_by_id(
     if not found:
         raise DocumentNotFoundError()
     [schiedsrichter_raw] = found
-    delivery, bookings = await concurrently(
+    delivery, bookings, teams = await concurrently(
         delivery_of(
             outbox_collection=outbox_collection,
             reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),
@@ -145,12 +153,14 @@ async def get_schiedsrichter_by_id(
             collection=spiele_collection,
             pipeline=build_spiele_pipeline(build_unplayed_assignment_filter(schiedsrichter_id), sort_by=[("saison_id", 1), ("spiel_nr", 1)]),
         ),
+        pull_team_offer(teams_collection=teams_collection, own_team_id=schiedsrichter_raw.get("team_id")),
     )
 
     return FLSchiedsrichterSingleResponse(
         schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
         delivery=delivery,
         bookings=[FLSpielJoinedAdmin.model_validate(row) for row in bookings],
+        teams=teams,
     )
 
 

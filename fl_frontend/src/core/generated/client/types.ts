@@ -4611,8 +4611,18 @@ export interface FLSchiedsrichterConfirmationViewValid {
   team: string | null;
 }
 
+/**
+ * A club the entry's picker offers: one still in the league that holds no row of the season.
+ */
+export interface FLTeamEntryTeam {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  name: string;
+}
+
 export interface FLSchiedsrichterListResponse {
   schiedsrichter: FLSchiedsrichterAdminRow[];
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSchiedsrichterMinAgeYears = 16;
@@ -4625,6 +4635,7 @@ export interface FLSchiedsrichterSingleResponse {
   bookings: FLSpielJoinedAdmin[];
   delivery: FLOutboxStatus | null;
   schiedsrichter: FLSchiedsrichterAdmin;
+  teams: FLTeamEntryTeam[];
 }
 
 export type FLSpielbestaetigungSchiedsrichterState =
@@ -5622,15 +5633,6 @@ export interface FLTabelleResponse {
 export interface FLTeamGruppeOffer {
   full: boolean;
   gruppe: FLGruppenNames;
-}
-
-/**
- * A club the entry's picker offers: one still in the league that holds no row of the season.
- */
-export interface FLTeamEntryTeam {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-  name: string;
 }
 
 /**

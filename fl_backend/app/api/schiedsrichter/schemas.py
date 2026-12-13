@@ -8,6 +8,7 @@ from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichterState
 from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.api.spieler.schemas import FLEinwilligung
+from app.api.teams.schemas import FLTeamEntryTeam
 from app.core.crud import Anchored
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
@@ -183,6 +184,8 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
 
 class FLSchiedsrichterListResponse(BaseReadModel):
     schiedsrichter: list[FLSchiedsrichterAdminRow]
+    # What the create dialog's „Team“ picker offers: every club still in the league, in name order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLPatchSchiedsrichterResponse(BaseReadModel):
@@ -276,6 +279,9 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
     delivery: FLOutboxStatus | None
     # The fixtures still to be played that book the referee, by season and number, the ones the retirement refuses for.
     bookings: list[FLSpielJoinedAdmin]
+    # What the editor's „Team“ picker offers: every club still in the league, and the referee's own retired one, in name
+    # order.
+    teams: list[FLTeamEntryTeam]
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):
