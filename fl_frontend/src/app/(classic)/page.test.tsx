@@ -36,13 +36,14 @@ describe("the landing's ways to apply", () => {
   });
 });
 
-// A window about to open or closed reads on the band as the form's page reads it, so the two say one thing.
+// A window about to open or closed reads on the band as on the season's Bewerbung card, a sentence with its stop, where
+// the form's page heads its status card with the same words and none.
 describe("the landing's band while no window is open", () => {
   it("names the day the next one opens", async () => {
-    expect(paragraphs(await rendered(null, "2028-01-01"))).toContain(SERVER_COPY.bewerbung.end.opensOn(dayOf("2028-01-01")));
+    expect(paragraphs(await rendered(null, "2028-01-01"))).toContain(SERVER_COPY.saison.stage.bewerbungOpensOn(dayOf("2028-01-01")));
   });
 
-  it("reads the form's closed sentence", async () => {
-    expect(paragraphs(await rendered(null, null))).toContain(SERVER_COPY.bewerbung.end.closed);
+  it("says that the window is closed", async () => {
+    expect(paragraphs(await rendered(null, null))).toContain(SERVER_COPY.saison.stage.bewerbungClosed);
   });
 });

@@ -7,6 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonTeams, getSpielplan, getStages } from "@/features/saisons/queries";
 import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
+import { countdownTarget } from "@/features/saisons/stages";
 import { ListPage } from "@/kit/ListPage";
 import { StageLine } from "@/kit/StageLine";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -46,8 +47,9 @@ async function readLine(params: Props["params"]) {
         id,
         stages,
         spieltage: spielplan?.spieltage ?? [],
-        teams: teams?.teams ?? [],
-        started: Date.parse(stages.starts_at) <= now().getTime(),
+        // A planned season answers its clubs' read as missing, which the stage line says as such.
+        teams: teams?.teams ?? null,
+        underway: Date.parse(countdownTarget(stages.starts_at, stages.opening_spiel)) <= now().getTime(),
       })}
     />
   );
