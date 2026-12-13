@@ -12,7 +12,7 @@ import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
 import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
 import { Facts } from "./Facts";
-import { FormFooter } from "./FormFooter";
+import { StatusLine } from "./FieldParts";
 import { toastAnswer } from "./Toast";
 import { answering, answerLine } from "./useFormAction";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
@@ -215,20 +215,28 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
         )}
         {/* In a box of its own, so the group adds no margin to the question's one gap. */}
         {words.mail !== undefined && <div>{words.mail}</div>}
-        <FormFooter status={refusal}>
-          <Button
-            variant="secondary"
-            label={COPY.shared.back}
-            isDisabled={isBusy}
-            onPress={() => setOpen(false)}
+        {/* The refusal stands above the acts at every width, since beside them the question's narrow box wraps it to a
+            word a line. */}
+        <div className="grid gap-3">
+          <StatusLine
+            status={refusal}
+            placement="column"
           />
-          <Button
-            variant={words.tone}
-            label={COPY.shared.verb[words.verb]}
-            isBusy={isBusy}
-            onPress={() => confirm(words.verb)}
-          />
-        </FormFooter>
+          <div className="flex justify-end gap-3 max-lg:flex-col-reverse">
+            <Button
+              variant="secondary"
+              label={COPY.shared.back}
+              isDisabled={isBusy}
+              onPress={() => setOpen(false)}
+            />
+            <Button
+              variant={words.tone}
+              label={COPY.shared.verb[words.verb]}
+              isBusy={isBusy}
+              onPress={() => confirm(words.verb)}
+            />
+          </div>
+        </div>
       </AriaDialog>
     </DialogOverlay>
   );
