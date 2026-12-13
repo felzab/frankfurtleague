@@ -1199,14 +1199,14 @@ export const SERVER_COPY = catalogue({
         heading: "Website und Browser",
         browser: "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest.",
         turnstile:
-          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt.",
+          "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt, und nutzt diese Merkmale auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
           "Auf der Website stehen Kader, Aufstellungen, Tore, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
@@ -1215,25 +1215,21 @@ export const SERVER_COPY = catalogue({
         heading: "Empfänger",
         lead: "Außer uns erhalten deine Daten:",
         items: [
-          "die Kontaktpersonen deines Teams: deine Angaben für den Kader, ohne E-Mail-Adresse, Geburtsdatum und Einwilligungen;",
-          // An objection's mail names the seat it emptied, never its holder.
-          "bist du Kontaktperson, die anderen Kontaktpersonen deines Teams: dein Name, dein Sitz und ob du bestätigt hast; widersprichst du in einer Bewerbung, die Ansprechperson: dein Sitz;",
-          "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
-          "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
-          // The club's card names an unconfirmed referee by their address, whoever entered or corrected it.
-          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name, bis zu deiner Bestätigung deine Adresse, und der Stand deines Eintrags und deines Schiedsrichterscheins;",
-          "trägt ein Team deine Adresse als Schiedsrichterin oder Schiedsrichter ein, seine Kontaktpersonen: dass sie schon vergeben ist;",
-          "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
-          "Hetzner Online GmbH, Nürnberg: unser Server;",
-          "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
-          "MongoDB, Inc.: die Datenbank und ihre Sicherungskopien, in Frankfurt am Main;",
-          "Resend (Plus Five Five, Inc.): unsere E-Mails;",
-          "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
-          "die Anbieter privater Postfächer der Verwaltung und des Vereins: E-Mails an die Liga und Mitteilungen zum Zugang zur Verwaltung und zum Ende deiner Einwilligungen;",
-          "WhatsApp Ireland Limited: Telefonnummern und Nachrichten auf WhatsApp;",
-          "die anderen Mitglieder unserer WhatsApp-Gruppen, nur wenn du es erlaubst: dein Name, deine Telefonnummer und deine Nachrichten dort;",
-          "Meta (Instagram, Threads), selbst verantwortlich: was du uns dort zu zeigen erlaubst, und Nachrichten an die Liga;",
-          "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode und die Programmpakete der Website und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto.",
+          "die Kontaktpersonen deines Teams;",
+          "widersprichst du in einer Bewerbung, die Ansprechperson;",
+          "wer ein Spiel deines Teams pfeift;",
+          "pfeifst du, die Kontaktpersonen der Teams, die dich stellen, deine Adresse eintragen oder deren Spiel du pfeifst;",
+          "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht;",
+          "Hetzner Online GmbH, Nürnberg;",
+          "Cloudflare, Inc.;",
+          "MongoDB, Inc.;",
+          "Resend (Plus Five Five, Inc.);",
+          "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits);",
+          "die Anbieter privater Postfächer der Verwaltung und des Vereins;",
+          "WhatsApp Ireland Limited;",
+          "die anderen Mitglieder unserer WhatsApp-Gruppen, nur wenn du es erlaubst;",
+          "Meta (Instagram, Threads);",
+          "GitHub, Inc.",
         ],
         transfers:
           "In die Vereinigten Staaten übermitteln wir Daten auf Grundlage des Angemessenheitsbeschlusses zum EU-US Data Privacy Framework (Art.\u00A045 DSGVO), in andere Länder ohne Angemessenheitsbeschluss auf Grundlage der Standardvertragsklauseln der Europäischen Kommission (Art.\u00A046 Abs.\u00A02 lit.\u00A0c DSGVO). Eine Kopie der Klauseln schicken wir dir auf Anfrage. Nur für private Postfächer in solchen Ländern gibt es keine geeigneten Garantien.",
@@ -1365,13 +1361,13 @@ export const SERVER_COPY = catalogue({
       },
       erasure: {
         heading: ERASURE,
-        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen. Verlangst du die Löschung, entfernen wir auch deinen Namen auf Instagram, Fotos, Videos und Interviews von dir und dich aus WhatsApp-Gruppen.",
+        text: "Löschen wir deine Daten, bleiben bis zu ihrer Frist Sicherungskopien, E-Mails, Nachrichten, Protokolle, Hashwerte, eine Sperre deiner Adresse und freie Texte. Ohne deinen Namen bleiben Spiele, Tore, Karten und der Tag deiner Antwort auf einen Link. Was andere schon erhalten haben, bleibt bei ihnen.",
       },
       rights: {
         heading: "Deine Rechte",
         text: (mail: TextLink<Words>) =>
           [
-            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine formlose E-Mail an ",
+            "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art.\u00A015 bis 18 und 20 DSGVO). Eine Einwilligung widerrufst du jederzeit, in deinem Konto oder per E-Mail. Was bis dahin geschah, bleibt rechtmäßig. Für alles genügt eine E-Mail an ",
             mail,
             ".",
           ] as const,
@@ -1380,8 +1376,7 @@ export const SERVER_COPY = catalogue({
           title: "Recht auf Widerspruch",
           text: objectionRight(KONTAKT_EMAIL).join(""),
         },
-        closing:
-          "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde, etwa beim Hessischen Beauftragten für Datenschutz und Informationsfreiheit.",
+        closing: "Beschweren kannst du dich bei einer Datenschutzaufsichtsbehörde.",
       },
     },
 

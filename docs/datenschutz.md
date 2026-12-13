@@ -132,9 +132,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     contact person, so it is taken from a third party (Art. 14). It is required, since the link,
     which names the club that entered the referee, is how they learn of their entry (Art. 14(3)).
   - Recipients: administrators; the contact seats of the referee's club, who see on the team's
-    overview the referee's name and the state of their entry and licence, and the referee's address
-    until they confirm; the contact seats of a club entering an address, which learn from its
-    refusal („Schon vergeben“) that a live referee holds it; a fixture's two teams' confirmed
+    overview a confirmed referee's name and the state of their entry and licence, and, for an
+    unconfirmed referee the club entered, that state and the address as stored, a correction
+    included, until they confirm; the contact seats of a club entering an address, which learn from
+    its refusal („Schon vergeben“) that a live referee holds it; a fixture's two teams' confirmed
     contact seats, mailed half of the fee; the public, as section 4 says; Meta, of the name and the
     media on Instagram (section 7).
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
@@ -311,7 +312,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     no address;
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
-- **What outlives an erasure**, in the notice's four groups:
+- **What outlives an erasure**, in four groups, the notice naming all but the third:
   - Until its period:
     - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
       since its snapshot again, found by the ids its lines name
