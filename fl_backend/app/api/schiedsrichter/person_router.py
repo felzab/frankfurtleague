@@ -1,10 +1,5 @@
-from datetime import datetime
-from typing import Any
-
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import find_own_entry_refusal, press_own_einwilligung
 from app.api.identity.crud import refuse_without_a_seat, roles_of
@@ -14,31 +9,24 @@ from app.api.saisons.schemas import FLOwnSaisonsResponse
 from app.api.schiedsrichter.crud import owe_the_confirmation
 from app.api.schiedsrichter.schemas import (
     FLPostClubSchiedsrichterPayload,
-    FLPostClubSchiedsrichterResponse,
+    FLPostSchiedsrichterResponse,
+    FLSchiedsrichterMint,
     FLSchiedsrichterSpieleResponse,
 )
 from app.api.schiedsrichter.services import (
-    CONFIRMATION_FIELD,
     EINWILLIGUNG_FIELD,
-    HELD_ROW_FIELDS,
     build_held_address_filter,
-    build_open_link_filter,
     build_self_saisons_pipeline,
     build_self_schiedsrichter_filter,
     build_self_spiele_pipeline,
     compose_entry,
-    compose_resend_update,
     compose_self_spiel,
     find_held_address_refusal,
-    takes_the_clubs_resend,
 )
 from app.core.collections import Collection
 from app.core.crud import (
-    VERSION_FIELD,
     aggregate_many_from_db,
-    anchor_mailboxes_in_db,
     insert_live,
-    patch_one_in_db,
     patch_past_the_version_in_db,
     refuse,
     refuse_faults,
@@ -47,7 +35,6 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
-    MailboxAnchorsCollection,
     OutboxCollection,
     SchiedsrichterCollection,
     SnapshotSession,
@@ -58,7 +45,6 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
-from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSchiedsrichterAccountEinwilligungPayload
 
@@ -109,7 +95,8 @@ async def patch_einwilligung(
 
 @router.post(
     f"/teams{by_id('team_id')}/saisons/{{saison_id}}",
-    summary="Enter a team's own Schiedsrichter as its seat holder, or send their link again",
+    status_code=status.HTTP_201_CREATED,
+    summary="Enter a team's own Schiedsrichter as its seat holder",
 )
 async def post_club_schiedsrichter(
     team_id: CustomObjectId,
@@ -119,53 +106,25 @@ async def post_club_schiedsrichter(
     records: SubjectLookup,
     schiedsrichter_collection: SchiedsrichterCollection,
     outbox_collection: OutboxCollection,
-    mailbox_anchors_collection: MailboxAnchorsCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-) -> FLPostClubSchiedsrichterResponse:
-    """Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
+) -> FLPostSchiedsrichterResponse:
+    """Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.
 
-    An address the team's own unanswered referee holds has their link sent again, at most once a day and within the
-    mailbox's bound of open links, and one another live referee holds is refused.
+    Any contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,
+    as the league's entry refuses it.
     """
 
     email = schiedsrichter_data.email
 
-    async def enter_or_resend(session: AsyncClientSession) -> bool:
+    async def judge_and_enter(session: AsyncClientSession) -> None:
         await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
 
-        held = await schiedsrichter_collection.find_one(build_held_address_filter(email), dict(HELD_ROW_FIELDS), session=session)
-        if held is not None:
-            refuse_faults(find_held_address_refusal(held=not takes_the_clubs_resend(held, team_id=team_id), path=("email",)))
-
-        # A mailbox already holding its most open links is mailed nothing and nothing refuses the press, so the answer
-        # tells nobody what that mailbox holds.
-        waiting = await schiedsrichter_collection.count_documents(
-            build_open_link_filter(address=email, excluding_id=None if held is None else held["_id"]),
-            limit=OPEN_LINKS_PER_MAILBOX,
-            session=session,
-        )
-        mailed = waiting < OPEN_LINKS_PER_MAILBOX
-        # On every press, mailed or not, so two presses on one mailbox meet in one write set and the later is retried on
-        # the count the first raised; one live row per address is the index's to hold.
-        await anchor_mailboxes_in_db(
-            collection=mailbox_anchors_collection, ids=mailbox_anchor_ids(addresses=[email]), at=germany_now, session=session
-        )
-
-        if held is not None:
-            # Past the bound, or sent today already, the row keeps its standing link: a fresh one unmailed would end it.
-            if mailed and held[CONFIRMATION_FIELD]["sent_at"] < today:
-                await _send_again(
-                    schiedsrichter_collection=schiedsrichter_collection,
-                    outbox_collection=outbox_collection,
-                    schiedsrichter_id=held["_id"],
-                    email=email,
-                    today=today,
-                    now=germany_now,
-                    session=session,
-                )
-            return True
+        # Two entries of one address meet at `uniq_schiedsrichter_live_email` as a write conflict, and the retried one is
+        # refused here.
+        held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
 
         created = await insert_live(
             collection=schiedsrichter_collection,
@@ -180,53 +139,21 @@ async def post_club_schiedsrichter(
             record_id=created.inserted_id,
             session=session,
         )
-        if mailed:
-            await owe_the_confirmation(
-                outbox_collection=outbox_collection,
-                schiedsrichter_id=created.inserted_id,
-                email=email,
-                deadline=confirmation_deadline_from(today=today),
-                version=0,
-                now=germany_now,
-                session=session,
-            )
-
-        return False
+        await owe_the_confirmation(
+            outbox_collection=outbox_collection,
+            schiedsrichter_id=created.inserted_id,
+            email=email,
+            deadline=confirmation_deadline_from(today=today),
+            version=0,
+            now=germany_now,
+            session=session,
+        )
 
     # One transaction over the seat, the judgement, the row and the mail: a seat ended or an address taken between the
     # read and the write conflicts rather than landing.
-    sent_again = await transact(db, enter_or_resend)
+    await transact(db, judge_and_enter)
 
-    return FLPostClubSchiedsrichterResponse(sent_again=sent_again)
-
-
-async def _send_again(
-    *,
-    schiedsrichter_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    schiedsrichter_id: Any,
-    email: str,
-    today: str,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
-    updated = await patch_one_in_db(
-        collection=schiedsrichter_collection,
-        db_filter={"_id": schiedsrichter_id},
-        update={"$set": compose_resend_update(today=today)},
-        session=session,
-        expected_version=None,
-        return_document=ReturnDocument.AFTER,
-    )
-    await owe_the_confirmation(
-        outbox_collection=outbox_collection,
-        schiedsrichter_id=schiedsrichter_id,
-        email=email,
-        deadline=updated[CONFIRMATION_FIELD]["deadline"],
-        version=updated[VERSION_FIELD],
-        now=now,
-        session=session,
-    )
+    return FLPostSchiedsrichterResponse(confirmation=FLSchiedsrichterMint(email=email))
 
 
 @router.get(

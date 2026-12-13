@@ -1221,8 +1221,8 @@ export const SERVER_COPY = catalogue({
           "bist du Kontaktperson, die anderen Kontaktpersonen deines Teams: dein Name, dein Sitz und ob du bestätigt hast; widersprichst du in einer Bewerbung, die Ansprechperson: dein Sitz;",
           "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
-          // The address a club typed for its own unconfirmed referee goes back to that club alone, before the referee meets this notice.
-          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags und deines Schiedsrichterscheins;",
+          // The club's card names an unconfirmed referee by their address, whoever entered or corrected it.
+          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name, bis zu deiner Bestätigung deine Adresse, und der Stand deines Eintrags und deines Schiedsrichterscheins;",
           "trägt ein Team deine Adresse als Schiedsrichterin oder Schiedsrichter ein, seine Kontaktpersonen: dass sie schon vergeben ist;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",

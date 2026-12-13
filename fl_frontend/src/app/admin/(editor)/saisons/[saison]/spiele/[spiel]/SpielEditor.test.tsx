@@ -278,6 +278,34 @@ describe("the booked referee's note", () => {
   });
 });
 
+// The harm: a referee with no fee of their own booked at the fee of the one picked before them, which the save accepts
+// and mails half of to each club.
+describe("the referee's fee box", () => {
+  it("empties once a referee with no fee is picked, so the save asks for one", async () => {
+    const stored = "64b000000000000000000006";
+    const schiedsrichter = [
+      { option: { id: stored, label: { record: "Kiefer" } }, price: 25 },
+      { option: { id: "64b000000000000000000007", label: { record: "Linde" } }, price: null },
+    ];
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, schiedsrichter: stored, payment: "25" }}
+        schiedsrichter={schiedsrichter}
+      />,
+      AT_ADDRESS,
+    );
+    const fee = () => document.querySelector<HTMLInputElement>('input[name="payment"]')?.value;
+    expect(fee()).toBe("25");
+
+    const box = screen.getByRole("combobox", { name: new RegExp(COPY.shared.schiedsrichter) });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Linde");
+    await userEvent.click(screen.getByRole("option", { name: /Linde/ }));
+
+    expect(fee()).toBe("");
+  });
+});
+
 // The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
 describe("the Sonderereignis select", () => {
   it("takes „Keines“ back as chosen after an event, posting and saving it as the empty entry", async () => {

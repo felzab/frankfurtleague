@@ -399,9 +399,10 @@ export function SpielEditor({
                 value={draft.schiedsrichter}
                 onChange={(id) => {
                   set("schiedsrichter", id);
-                  // A referee chosen brings their own fee, which the person may still change for this match.
+                  // A referee chosen brings their own fee, which the person may still change for this match; one with none
+                  // empties the box, so no earlier referee's fee is booked onto them unseen.
                   const chosen = schiedsrichter.find((each) => each.option.id === id);
-                  if (chosen !== undefined && chosen.price !== null) set("payment", String(chosen.price));
+                  if (chosen !== undefined) set("payment", chosen.price === null ? "" : String(chosen.price));
                 }}
                 // Only while the box holds the stored booking, which a referee picked since replaces.
                 {...(bookedRefusal !== undefined && draft.schiedsrichter === record.values.schiedsrichter

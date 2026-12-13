@@ -124,20 +124,19 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     media on consent.
   - People and data: referees from 16. An administrator enters the address, the club the referee
     belongs to and the fee. A contact person of a club may instead enter the address alone, the club
-    being their own, and the row keeps which club entered it. An administrator's correction of the
-    address before the referee confirms makes the entry the league's own. An administrator later
-    enters the licence's last day, as seen live in the DFBnet app, and when they looked, beside
-    their address until that day has passed. The referee's own confirmation types their first and
-    last name, telephone number and birthdate. Beside these, the consent record with its evidence
-    and the link. The address comes from the administrator or the club's contact person, so it is
-    taken from a third party (Art. 14). It is required, since the link, which names the club that
-    entered the referee, is how they learn of their entry (Art. 14(3)).
+    being their own, and the row keeps which club entered it, through any correction of the address.
+    An administrator later enters the licence's last day, as seen live in the DFBnet app, and when
+    they looked, beside their address until that day has passed. The referee's own confirmation
+    types their first and last name, telephone number and birthdate. Beside these, the consent
+    record with its evidence and the link. The address comes from the administrator or the club's
+    contact person, so it is taken from a third party (Art. 14). It is required, since the link,
+    which names the club that entered the referee, is how they learn of their entry (Art. 14(3)).
   - Recipients: administrators; the contact seats of the referee's club, who see on the team's
-    overview the referee's name and the state of their entry and licence, and the address of a
-    referee their club entered until that referee confirms; the contact seats of a club entering an
-    address, which learn from its refusal („Schon vergeben“) that a live referee holds it; a
-    fixture's two teams' confirmed contact seats, mailed half of the fee; the public, as section 4
-    says; Meta, of the name and the media on Instagram (section 7).
+    overview the referee's name and the state of their entry and licence, and the referee's address
+    until they confirm; the contact seats of a club entering an address, which learn from its
+    refusal („Schon vergeben“) that a live referee holds it; a fixture's two teams' confirmed
+    contact seats, mailed half of the fee; the public, as section 4 says; Meta, of the name and the
+    media on Instagram (section 7).
 - **Fixtures, their confirmations, their line-ups and their reports** (`spiele`,
   `spielbestaetigungen`, `aufstellungen`, `spielberichte`).
   - Purpose and basis: scheduling, confirming and recording matches; Art. 6(1)(f).
@@ -411,9 +410,7 @@ bound's conditions follow the table.
 - **An admitted registration** takes every other pending registration of its address that season
   with it, in the admission's own transaction.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
-  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat. A
-  club's re-send mails the link again and keeps the stored deadline, so its press keeps the address
-  no day longer.
+  referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
 - **An administrator's address beside a licence** goes with the referees' first hourly pass after
   the licence's last day, and the day of the look stays.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
@@ -440,8 +437,7 @@ bound's conditions follow the table.
   deletes its copy (section 7).
 - **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
-  with room to mail it, or from a club's referee entry's last press, which anchors whether or not it
-  mails.
+  with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
   edge's access and error lines, the application logs and the privacy lines. It is the server's only
   log of them, since it forwards nothing to syslog. Its age limit is the server's own setting, which

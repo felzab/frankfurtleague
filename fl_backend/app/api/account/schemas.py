@@ -36,7 +36,7 @@ class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
 class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     """One of the signed-in person's referee records: its stored data, its fee and its consent."""
 
-    # Null for a club's entry no administrator has saved yet.
+    # Null while the league has set no fee.
     default_payment: int | None
     # The club's own name, today; null where `team_id` is, or where the club's document is gone.
     team_name: str | None

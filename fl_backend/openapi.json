@@ -7507,9 +7507,16 @@
         "additionalProperties": false,
         "properties": {
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "first_name": {
             "anyOf": [
@@ -8398,20 +8405,6 @@
         "title": "FLPostClubSchiedsrichterPayload",
         "type": "object"
       },
-      "FLPostClubSchiedsrichterResponse": {
-        "description": "What a club's entry did: a new referee entered, or the link of its own unanswered one sent again.",
-        "properties": {
-          "sent_again": {
-            "title": "Sent Again",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sent_again"
-        ],
-        "title": "FLPostClubSchiedsrichterResponse",
-        "type": "object"
-      },
       "FLPostRegistrierungPayload": {
         "additionalProperties": false,
         "description": "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -8547,7 +8540,7 @@
         "type": "object"
       },
       "FLPostSchiedsrichterResponse": {
-        "description": "The link the create owed the referee, which every create owes.",
+        "description": "The link an entry owed the referee, the league's or a club's, which every entry owes.",
         "properties": {
           "confirmation": {
             "$ref": "#/components/schemas/FLSchiedsrichterMint"
@@ -17039,7 +17032,7 @@
         "type": "object"
       },
       "FLTeamPanelSchiedsrichter": {
-        "description": "One live referee tied to the team, as its card lists them: never an address the team was not given.",
+        "description": "One live referee tied to the team, as its card lists them.",
         "properties": {
           "name": {
             "minLength": 1,
@@ -22555,7 +22548,7 @@
     },
     "/api/schiedsrichter/teams/{team_id}/saisons/{saison_id}": {
       "post": {
-        "description": "Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.\n\nAn address the team's own unanswered referee holds has their link sent again, at most once a day and within the\nmailbox's bound of open links, and one another live referee holds is refused.",
+        "description": "Enter a referee of the team by their address and owe them their confirmation link, answering the address it goes to.\n\nAny contact seat of the team may; an address a live referee holds is refused, the team's own unanswered one included,\nas the league's entry refuses it.",
         "operationId": "schiedsrichter_post_club_schiedsrichter",
         "parameters": [
           {
@@ -22589,11 +22582,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLPostClubSchiedsrichterResponse"
+                  "$ref": "#/components/schemas/FLPostSchiedsrichterResponse"
                 }
               }
             },
@@ -22609,7 +22602,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Enter a team's own Schiedsrichter as its seat holder, or send their link again",
+        "summary": "Enter a team's own Schiedsrichter as its seat holder",
         "tags": [
           "schiedsrichter"
         ]
@@ -25092,7 +25085,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/overview": {
       "get": {
-        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the\nteam's own seat entered, to the team's seats, until the referee confirms and their name takes its place.",
+        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee\ntied to the team, to the team's seats, until the referee confirms and their name takes its place.",
         "operationId": "teams_get_team_overview",
         "parameters": [
           {
