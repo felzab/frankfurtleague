@@ -228,9 +228,9 @@ async def test_the_editor_offers_the_live_rows_and_the_ones_the_spiel_books(seed
     answer = (await answered(seeded_url, ADMIN_PATH, ADMIN_AUTH)).json()
 
     assert [(row["name"], row["inactive_since"]) for row in answer["spielorte"]] == [("Halle Nord", None), ("Sportplatz Ost", "2026-04-01")]
-    assert [(row["name"], row["confirmed"], row["inactive_since"]) for row in answer["schiedsrichter"]] == [
-        ("Ada Kern", True, "2026-04-01"),
-        ("Bo Lenz", False, None),
+    assert [(row["name"], row["refusal"]) for row in answer["schiedsrichter"]] == [
+        ("Ada Kern", {"reason": "retired"}),
+        ("Bo Lenz", {"reason": "unconfirmed"}),
     ]
     assert (answer["spielbericht"], answer["spielbestaetigungen"]) == (None, [])
 
