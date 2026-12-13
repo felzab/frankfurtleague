@@ -6,19 +6,22 @@ import { textOf } from "@/core/copy";
 
 import { MessageLine, useFieldLock, useFieldWait } from "./FieldParts";
 import { toggleBox, toggleField, toggleLine, toggleRow } from "./fieldStyles";
+import { useBoxRule } from "./HeldForm";
 import { Icon } from "./Icon";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { CheckboxFieldProps } from "react-aria-components/Checkbox";
 
-function BoxField(field: Omit<CheckboxFieldProps, "isReadOnly">) {
-  const lock = useFieldLock(false);
+/** Required where its lane's rule says so: a box only a tick meets, such as a declaration, never a yes or no. */
+function BoxField(field: Omit<CheckboxFieldProps, "isReadOnly" | "isRequired">) {
+  const lock = useFieldLock(false, useBoxRule(field.name).required);
   return (
     <CheckboxField
       inert={useFieldWait()}
       {...field}
       isReadOnly={lock.isReadOnly}
+      isRequired={lock.isRequired}
     />
   );
 }
@@ -102,7 +105,7 @@ export function Tick({
   );
 }
 
-/** A saved yes or no, such as a consent. */
+/** A saved yes or no, such as a consent, or a declaration its form requires ticked. */
 export function Checkbox({
   label,
   description,
