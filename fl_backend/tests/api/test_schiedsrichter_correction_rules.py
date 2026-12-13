@@ -20,7 +20,7 @@ def club_entry(*, inactive_since: str | None) -> dict[str, Any]:
 
 @pytest.mark.parametrize("inactive_since", [None, "2026-03-01"], ids=["live", "retired"])
 def test_a_corrected_or_kept_address_stays_the_clubs_entry(inactive_since: str | None):
-    """The club stays the one that entered the referee, so their mail still names it and its card keeps them."""
+    """The club stays the one that entered the referee, the tie that keeps them on its card unanswered and names it in their mail."""
 
     stored = club_entry(inactive_since=inactive_since)
 

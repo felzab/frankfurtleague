@@ -17032,7 +17032,7 @@
         "type": "object"
       },
       "FLTeamPanelSchiedsrichter": {
-        "description": "One live referee tied to the team, as its card lists them.",
+        "description": "One live referee tied to the team, as its card lists them: never an address the team did not enter.",
         "properties": {
           "name": {
             "minLength": 1,
@@ -25085,7 +25085,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/overview": {
       "get": {
-        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee\ntied to the team, to the team's seats, until the referee confirms and their name takes its place.",
+        "description": "Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.\n\nNo telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the\nteam's own seat entered, to the team's seats, until the referee confirms and their name takes its place.",
         "operationId": "teams_get_team_overview",
         "parameters": [
           {

@@ -360,9 +360,15 @@ INVITE_FIELDS: Mapping[str, int] = {
 
 
 def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:
-    """The live referees tied to this club, whom its card lists, answered or not and whoever entered them."""
+    """The live referees tied to this club whom its card lists: each confirmed one, and each it entered itself before then."""
 
-    return {"team_id": team_id, "inactive_since": None}
+    # A row the league tied to the club before its referee answered holds only an address the club was never given, so
+    # it waits for the answer.
+    return {
+        "team_id": team_id,
+        "inactive_since": None,
+        "$or": [{f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$ne": None}}, {"entered_by_team_id": team_id}],
+    }
 
 
 def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
@@ -370,7 +376,7 @@ def build_club_schiedsrichter_pipeline(team_id: Any) -> list[Mapping[str, Any]]:
 
     return [
         {"$match": build_club_schiedsrichter_filter(team_id)},
-        # The address stands in for the name until the referee answers, which the notice lists among what the club's seats see.
+        # The address stands in for the name only on a row the filter admits unanswered, which the club entered itself.
         ADMIN_NAME_STAGE,
         {"$project": {"name": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1, f"{CONFIRMATION_FIELD}.deadline": 1, "schein_expires_on": 1}},
         ADMIN_NAME_ORDER,

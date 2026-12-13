@@ -5738,7 +5738,7 @@ export interface FLTeamPanelRegistrierung {
 }
 
 /**
- * One live referee tied to the team, as its card lists them.
+ * One live referee tied to the team, as its card lists them: never an address the team did not enter.
  */
 export interface FLTeamPanelSchiedsrichter {
   /** @minLength 1 */

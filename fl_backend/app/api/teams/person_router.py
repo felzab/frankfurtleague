@@ -353,8 +353,8 @@ async def get_team_overview(
 ) -> FLTeamOverviewResponse:
     """Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
 
-    No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee
-    tied to the team, to the team's seats, until the referee confirms and their name takes its place.
+    No telephone number, birthdate or consent record of anybody is served, and one address alone: that of a referee the
+    team's own seat entered, to the team's seats, until the referee confirms and their name takes its place.
     """
 
     # A snapshot rather than a transaction: the read writes nothing, and one point in time keeps the seat and every row
