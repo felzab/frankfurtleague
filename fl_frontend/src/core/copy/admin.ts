@@ -496,7 +496,6 @@ export const ADMIN_COPY = catalogue({
       "schiedsrichter.reactivated": "Schiedsrichter reaktiviert",
       "schiedsrichter.objected": ENTRY_OBJECTED,
       "schiedsrichter.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
-      "schiedsrichter.erased_by_address_change": "Schiedsrichter nach Adressänderung gelöscht",
       "spielort.created": "Spielort angelegt",
       "spielort.changed": "Spielort geändert",
       "spielort.retired": "Spielort stillgelegt",
