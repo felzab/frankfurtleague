@@ -33,6 +33,8 @@ const Answer = z.preprocess(
       scope: shape.scope,
       media: ticked,
       text_versions: shape.text_versions,
+      // A declaration nothing stores, so the press needs it ticked and the write is sent nothing of it.
+      schein_held: z.literal("on"),
     }),
     z.object({ act: z.literal("secondary"), token: shape.token }),
   ]),

@@ -184,12 +184,13 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([["POST /teams", { ...team, description: "", address }]]);
   });
 
-  // The page offers no box yet for the names and the number the write now takes from the referee, so its press is
-  // refused before it leaves, sending nothing, until the page's boxes land.
-  it("refuses the referee's confirmation its page cannot yet fill", async () => {
+  // The referee's names and number reach the record through these boxes alone, and the licence box is declared, never sent.
+  it("loses no box of a referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
     const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/einwilligungWordings");
+    const { SERVER_COPY } = await import("@/core/serverCopy");
+    const words = SERVER_COPY.schiedsrichterConfirmation;
     const names = namesIn(
       <ConfirmationFields
         einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
@@ -197,16 +198,31 @@ describe("each form's posted names meet its lane's keys", () => {
         minimumAge={16}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
+        schein={{ label: words.scheinHeld, line: words.scheinShow }}
       />,
     );
-    const typed = { birth_date: "1990-05-01", scope: "kader_public", media: "on" };
+    const person = { first_name: "Erika", last_name: "Muster", phone: "069 90009123" };
+    const typed = { ...person, birth_date: "1990-05-01", scope: "kader_public", media: "on", schein_held: "on" };
     everyBoxTyped(names, typed);
     await arriveAs(null);
+    takes(["POST", "/schiedsrichter/confirmation", new Response(null, { status: 204 })]);
 
-    const answer = await answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) }));
+    // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
+    await thrownRedirect(answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) })));
 
-    expect(answer).toMatchObject({ ok: false });
-    expect(requestsSent()).toStrictEqual([]);
+    expect(requestsSent()).toStrictEqual([
+      [
+        "POST /schiedsrichter/confirmation",
+        {
+          token: "link-token",
+          ...person,
+          birth_date: "1990-05-01",
+          scope: "kader_public",
+          media: true,
+          text_versions: SCHIEDSRICHTER_TEXT_VERSIONS,
+        },
+      ],
+    ]);
   });
 
   // A consent box whose name meets no key parses as no consent.

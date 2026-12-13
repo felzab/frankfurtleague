@@ -28,7 +28,7 @@ const DONE = ROUTES.schiedsrichterConfirmationDone.path();
 
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-const confirmation = (media?: "on") =>
+const confirmation = (media?: "on", { schein = true } = {}) =>
   posted({
     act: "primary",
     token: TOKEN,
@@ -40,6 +40,7 @@ const confirmation = (media?: "on") =>
     "text_versions.scope": SCHIEDSRICHTER_TEXT_VERSIONS.scope,
     "text_versions.media": SCHIEDSRICHTER_TEXT_VERSIONS.media,
     ...(media === undefined ? {} : { media }),
+    ...(schein ? { schein_held: "on" } : {}),
   });
 
 describe("the referee's answer", () => {
@@ -66,6 +67,15 @@ describe("the referee's answer", () => {
     );
     // The next person at a shared browser opening the plain address meets no earlier link.
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.schiedsrichterConfirmation.path() }]);
+  });
+
+  // The harm: a referee confirmed who never declared a licence, which the league asks of every referee before booking.
+  it("sends nothing for a confirmation whose licence box is left empty, marking the box", async () => {
+    expect(await answerSchiedsrichter(confirmation("on", { schein: false }))).toStrictEqual({
+      ok: false,
+      fieldErrors: { schein_held: COPY.shared.field.required },
+    });
+    expect(backend.sent).toStrictEqual([]);
   });
 
   // The harm: an objection handing over a birthdate or a consent the person filled in before deciding against it.
