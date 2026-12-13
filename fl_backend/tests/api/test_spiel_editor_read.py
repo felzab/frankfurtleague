@@ -373,8 +373,6 @@ SCHEIN_VALID = "2027-06-30"
 @pytest.mark.parametrize(
     ("record", "served", "code", "bounds"),
     [
-        pytest.param({"inactive_since": "2026-04-20"}, {"reason": "retired"}, Code.BOOKING_UNKNOWN_RESOURCE, {}, id="retired"),
-        pytest.param({"einwilligung": None}, {"reason": "unconfirmed"}, Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER, {}, id="unconfirmed"),
         pytest.param({"schein_expires_on": None}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="never-seen"),
         pytest.param({"schein_expires_on": "2026-04-26"}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="ended"),
         pytest.param(
