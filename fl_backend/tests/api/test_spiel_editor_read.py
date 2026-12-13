@@ -381,7 +381,7 @@ SCHEIN_VALID = "2027-06-30"
             {"schein_expires_on": "2026-05-01"},
             {"reason": "schein_expires", "schein_expires_on": "2026-05-01"},
             Code.BOOKING_SCHEIN_EXPIRES,
-            {"valid_until": "2026-05-01"},
+            {"latest": "2026-05-01"},
             id="ends-before-the-day",
         ),
         pytest.param({"team_id": HOME}, {"reason": "own_team"}, Code.BOOKING_OWN_TEAM, {}, id="own-team"),

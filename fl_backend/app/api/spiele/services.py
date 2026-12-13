@@ -1262,7 +1262,7 @@ def find_booking_refusal(
         if refusal is None:
             return None
 
-        bounds: dict[str, Bound] = {} if refusal.schein_expires_on is None else {"valid_until": refusal.schein_expires_on}
+        bounds: dict[str, Bound] = {} if refusal.schein_expires_on is None else {"latest": refusal.schein_expires_on}
         return FieldFault(path=path, code=BOOKING_REFUSAL_CODES[refusal.reason], status=HTTPStatus.CONFLICT, bounds=bounds)
 
     return faults_of((unknown(RESOURCE_PATHS["Spielort"], new.spielort_id, resolved.spielort), schiedsrichter()))

@@ -543,7 +543,7 @@ class TestASaveMovingTheSpielJudgesTheSchiedsrichterItKeeps:
         refusal = booking_refusal(saison, 1, resolved, date="2026-03-21")
 
         assert [(fault.code, fault.path, dict(fault.bounds)) for fault in refusal] == [
-            (Code.BOOKING_SCHEIN_EXPIRES, SCHIEDSRICHTER_PATH, {"valid_until": "2026-03-20"})
+            (Code.BOOKING_SCHEIN_EXPIRES, SCHIEDSRICHTER_PATH, {"latest": "2026-03-20"})
         ]
 
     def test_a_save_setting_a_side_to_the_schiedsrichters_team_is_refused(self, saison):
