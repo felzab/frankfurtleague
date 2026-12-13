@@ -11,6 +11,13 @@ from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.overview import (
+    AUFSTELLUNGEN_AS,
+    BEWERBUNGEN_AS,
+    BEWERBUNGEN_SAISON_AS,
+    GRUPPEN_AS,
+    PICKED_TEAM_AS,
+    QUEUE_ROWS_AS,
+    SPIELBERICHTE_AS,
     SPIELE_AS,
     FLOverviewBewerbungRow,
     _gaps,
@@ -335,25 +342,22 @@ async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications
     )
 
 
-@pytest.mark.db
-async def test_a_finished_saisons_uebersicht_keeps_its_applications_alone(mongo_replica_set_url: str):
+def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
     # A finished season's fixtures take no act any more, so a gap left on one would stand on its Übersicht for good.
 
-    async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
-        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "past"))
-        await database[Collection.TEAMS].insert_many(
-            [documents.team_document(HOME, "Lessing", "LES"), documents.team_document(AWAY, "Goethe", "GOE")]
-        )
-        await database[Collection.SAISON_TEAMS].insert_many(
-            [documents.saison_team_document(SAISON, team_id, name, name[:3].upper()) for team_id, name in ((HOME, "Lessing"), (AWAY, "Goethe"))]
-        )
-        await database[Collection.SPIELE].insert_one(SPIELE[UNDATED])
-        await database[Collection.BEWERBUNGEN].insert_one(
-            bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg"))
-        )
-        (read,) = await aggregate_many_from_db(
-            collection=database[Collection.SAISONS], pipeline=build_overview_pipeline(saison_id=SAISON, today=TODAY)
-        )
+    read = {
+        SPIELE_AS: [documents.joined_spiel_document(SPIELE[UNDATED])],
+        AUFSTELLUNGEN_AS: [],
+        QUEUE_ROWS_AS: [],
+        SPIELBERICHTE_AS: [],
+        "rules": {},
+        GRUPPEN_AS: [],
+        BEWERBUNGEN_AS: [
+            {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
+        ],
+        "status": "past",
+        BEWERBUNGEN_SAISON_AS: SAISON,
+    }
 
     overview = overview_of(read=read, spiele=FLSpielJoinedInternalListAdapter.validate_python(read[SPIELE_AS]), faults=[], now=NOW)
 
