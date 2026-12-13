@@ -5,7 +5,8 @@ from typing import Final
 
 # A form's unanswered links of one season a mailbox may hold before a press naming it mails it nothing, refusing nobody:
 # a refusal would be a lock a stranger can aim at a real school.
-# A press with room anchors the mailbox's document after the count, never before it, so a rival is a write conflict.
+# A press with room anchors the mailbox's document after the count, never before it, so a rival is a write conflict and a
+# flood past the bound writes nothing to contend on.
 OPEN_LINKS_PER_MAILBOX: Final = 3
 
 
