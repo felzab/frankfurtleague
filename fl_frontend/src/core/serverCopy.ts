@@ -762,6 +762,7 @@ export const SERVER_COPY = catalogue({
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
+      spiel_kostenbeitrag: { name: MAIL_NAME.kostenbeitrag, occasion: "Erste Einteilung nach den Antworten beider Teams" },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
       spiel_cancelled: { name: "Ausgefallen oder annulliert" },

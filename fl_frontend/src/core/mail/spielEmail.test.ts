@@ -93,6 +93,36 @@ describe("the fixture request", () => {
   });
 });
 
+/* Built off the request's block with the fee's half read as open, or with an answer's button, a club told its share
+   would read that the fee is still unknown, or be sent to answer a fixture it already agreed to. */
+describe("the share once the fee is settled", () => {
+  it("states both halves and the day due in the request's block, says what was paid counts, and carries no button", () => {
+    const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: "Halle Nord" };
+    const mail = mailFor(
+      "spiel_kostenbeitrag",
+      {
+        kind: "spiel_kostenbeitrag",
+        ansetzung,
+        kostenbeitrag_mietpreis: 42.5,
+        kostenbeitrag_payment: 10,
+        kostenbeitrag_due_on: "2026-11-13",
+      },
+      { token: null, secret: null, origin: ORIGIN },
+    );
+    const block = mail.block;
+
+    expect(mail.subjectLine).toBe(WORDS.kostenbeitragSubject(dayOf(ansetzung.date)));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.paymentSettled(paarung(ansetzung))]]);
+    expect(block !== undefined && "facts" in block ? block.facts.slice(-3) : []).toStrictEqual([
+      { label: WORDS.kostenbeitrag.mietpreis, value: "42,50\u00A0€" },
+      { label: WORDS.kostenbeitrag.payment, value: "10,00\u00A0€" },
+      { label: WORDS.kostenbeitrag.dueOn, value: "13. November 2026" },
+    ]);
+    expect(mail.afterBlock).toStrictEqual([[WORDS.kostenbeitrag.paidCounts]]);
+    expect(mail.button).toBeUndefined();
+  });
+});
+
 /* Told a void request in place of a move, or the reverse, a staying referee reads that they no longer referee, or a
    club waits at the slot it left. */
 describe("the notice of a move", () => {

@@ -188,6 +188,17 @@ class FLSpielRequestData(BaseReadModel):
     asked_again: bool
 
 
+class FLSpielKostenbeitragData(BaseReadModel):
+    """A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it."""
+
+    kind: Literal["spiel_kostenbeitrag"]
+    ansetzung: FLSpielMailAnsetzung
+    # The request's three facts, named as there, the fee's half settled here.
+    kostenbeitrag_mietpreis: float
+    kostenbeitrag_payment: float
+    kostenbeitrag_due_on: CustomDateString
+
+
 class FLSpielEinteilungData(BaseReadModel):
     """A referee's word that they are booked onto a fixture, which they answer on their own panel."""
 
@@ -483,6 +494,7 @@ FLOutboxData = Annotated[
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
+    | FLSpielKostenbeitragData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -526,6 +538,7 @@ type FLOutboxKind = Literal[
     "schiedsrichter_confirmation",
     "spiel_request",
     "spiel_reminder",
+    "spiel_kostenbeitrag",
     "spiel_einteilung",
     "spiel_moved",
     "spiel_cancelled",

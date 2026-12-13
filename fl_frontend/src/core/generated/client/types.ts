@@ -2882,6 +2882,18 @@ export interface FLSpielRequestData {
 }
 
 /**
+ * A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.
+ */
+export interface FLSpielKostenbeitragData {
+  ansetzung: FLSpielMailAnsetzung;
+  kind: "spiel_kostenbeitrag";
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  kostenbeitrag_due_on: string;
+  kostenbeitrag_mietpreis: number;
+  kostenbeitrag_payment: number;
+}
+
+/**
  * A referee's word that they are booked onto a fixture, which they answer on their own panel.
  */
 export interface FLSpielEinteilungData {
@@ -3083,6 +3095,7 @@ export interface FLOutboxHandout {
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
+    | FLSpielKostenbeitragData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
