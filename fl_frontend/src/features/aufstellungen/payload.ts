@@ -1,6 +1,7 @@
 import { asRefusal } from "@/core/errors";
 import { FLAufstellungFormation } from "@/core/generated/client/types";
 import { byShirtNumber } from "@/features/spieler/spielerName";
+import { FREE } from "@/kit/freeSpot";
 
 import { STARTERS_MAX } from "./constants";
 
@@ -10,38 +11,37 @@ import type { Fault, Faulted } from "@/core/action";
 import type { FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
 import type { AufstellungValue, NamelessEntry } from "@/kit/Aufstellung";
 
-/** A line-up as the editor holds it, in a formation the backend serves. */
-export type Drafted = AufstellungValue<FLAufstellungFormation>;
-
-/** A free spot of `Drafted.startelf`, which the save's input takes beside a pupil's id. */
-export const FREE = "";
-
 /** The formation a line-up the club has not stored yet opens on, every spot free. */
 const FIRST_FORMATION = FLAufstellungFormation["4-4-2"];
 
 /** The stored line-up as the editor starts from it, which the save reads again to merge the editor's changes onto. */
 export function draftOf(stored: { readonly formation: FLAufstellungFormation | null; readonly spieler: ReadonlyArray<FLAufstellungEntry> }): {
-  drafted: Drafted;
+  drafted: AufstellungValue;
   nameless: NamelessEntry[];
 } {
-  const taken = new Set(stored.spieler.flatMap(({ starts, slot }) => (starts && slot !== null ? [slot] : [])));
+  // A line-up's save stores a spot for every starter or for none, so one stored without takes the next from the first.
   let next = 0;
   const spotOf = (slot: number | null) => {
     if (slot !== null) return slot;
-    while (taken.has(next)) next += 1;
-    taken.add(next);
-    return next;
+    next += 1;
+    return next - 1;
   };
-  const startelf: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
-  const bank: string[] = [];
+  const spots: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
+  const bench: string[] = [];
   const nameless: NamelessEntry[] = [];
-  for (const { spieler_id, starts, slot } of stored.spieler) {
+  // The named first, so a nameless starter's spot follows how many start, never his place in the stored order, which is
+  // the shirt numbers' and would say whose it is.
+  const entries = [
+    ...stored.spieler.filter((entry) => entry.spieler_id !== null),
+    ...stored.spieler.filter((entry) => entry.spieler_id === null),
+  ];
+  for (const { spieler_id, starts, slot } of entries) {
     const spot = starts ? spotOf(slot) : null;
     if (spieler_id === null) nameless.push({ starts, slot: spot });
-    else if (spot === null) bank.push(spieler_id);
-    else startelf[spot] = spieler_id;
+    else if (spot === null) bench.push(spieler_id);
+    else spots[spot] = spieler_id;
   }
-  return { drafted: { formation: stored.formation ?? FIRST_FORMATION, startelf, bank: bank.sort() }, nameless };
+  return { drafted: { formation: stored.formation ?? FIRST_FORMATION, spots, bench: bench.sort() }, nameless };
 }
 
 /**
@@ -50,16 +50,16 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
  */
 export function payloadOf(
   stored: Pick<FLAufstellungResponse, "formation" | "spieler" | "kader" | "named">,
-  changes: Partial<Drafted>,
+  changes: Partial<AufstellungValue>,
   version: number | null,
 ): FLAufstellungPayload {
   const { drafted, nameless } = draftOf(stored);
-  const { formation, startelf, bank } = { ...drafted, ...changes };
+  const { formation, spots, bench } = { ...drafted, ...changes };
   const drawn = formation !== FLAufstellungFormation.ohne;
   const nummer = new Map([...stored.kader, ...stored.named].map((spieler) => [spieler.spieler_id, spieler.nummer]));
   const named = [
-    ...startelf.flatMap((spieler_id, slot) => (spieler_id === FREE ? [] : [{ spieler_id, starts: true, slot: drawn ? slot : null }])),
-    ...bank.map((spieler_id) => ({ spieler_id, starts: false, slot: null })),
+    ...spots.flatMap((spieler_id, slot) => (spieler_id === FREE ? [] : [{ spieler_id, starts: true, slot: drawn ? slot : null }])),
+    ...bench.map((spieler_id) => ({ spieler_id, starts: false, slot: null })),
   ];
   const spieler = [
     ...named

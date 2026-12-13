@@ -536,7 +536,7 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
     """Its named starters on their spots and its bench; a later fixture's, another season's or one naming no starter is the wrong one."""
 
     earlier, latest, nameless, after, elsewhere = (ObjectId() for _ in range(5))
-    kick_offs = {
+    anpfiffe = {
         earlier: ("2026-10-31", "16:00:00"),
         latest: ("2026-11-14", "10:00:00"),
         # Each of these three kicks off after `latest`, so a read taking it would offer it in `latest`'s place.
@@ -546,7 +546,7 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
     }
 
     def fixture(spiel_id: ObjectId, spiel_nr: int, saison_id: str = SAISON_ID) -> dict[str, Any]:
-        date, time = kick_offs[spiel_id]
+        date, time = anpfiffe[spiel_id]
         return {**_spiel(spiel_id, spiel_nr, date=date, time=time), "saison_id": saison_id}
 
     fixtures = [fixture(earlier, 3), fixture(latest, 4), fixture(nameless, 5), fixture(after, 6), fixture(elsewhere, 1, LATER_SAISON_ID)]
@@ -569,6 +569,6 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
     assert home.last == FLAufstellungLast(
         formation="4-3-3",
         spieler=[FLAufstellungLastEntry(spieler_id=OLE, slot=0), FLAufstellungLastEntry(spieler_id=MIA, slot=9)],
-        bank=[LINA],
+        bench=[LINA],
     )
     assert away.last is None

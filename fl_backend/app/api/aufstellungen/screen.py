@@ -206,7 +206,7 @@ async def _pull_last(
 
     found = await aggregate_many_from_db(
         collection=aufstellungen_collection,
-        pipeline=build_last_aufstellung_pipeline(saison_id=spiel["saison_id"], team_id=team_id, spiel_id=spiel["_id"], date=date, time=time),
+        pipeline=build_last_aufstellung_pipeline(saison_id=spiel["saison_id"], team_id=team_id, date=date, time=time),
         limit=1,
         session=session,
     )

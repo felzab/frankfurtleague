@@ -1,7 +1,5 @@
 "use client";
 
-import { useId } from "react";
-
 import { Select as AriaSelect, Button, SelectValue } from "react-aria-components/Select";
 
 import { textOf } from "@/core/copy";
@@ -46,13 +44,12 @@ export function Select({
   defaultValue?: string | null;
   onChange?: (id: string | null) => void;
   /**
-   * An entry under a rule that acts rather than chooses, such as taking over the last line-up, for a select whose
+   * A button under the choices that acts rather than chooses, such as taking over the last line-up, for a select whose
    * `value` its caller holds, which the act leaves as it was.
    */
   act?: { label: Copy; onAction: () => void };
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
-  const actId = useId();
   const frame = {
     width: holds === undefined ? "standard" : "short",
     holds,
@@ -82,11 +79,8 @@ export function Select({
       name={name}
       value={value}
       defaultValue={defaultValue}
-      // Every option's id is a string, so the key handed back is one; the act's entry is a choice of its own id.
-      onChange={(key) => {
-        if (act !== undefined && key === actId) act.onAction();
-        else onChange?.(key === null ? null : String(key));
-      }}
+      // Every option's id is a string, so the key handed back is one.
+      onChange={(key) => onChange?.(key === null ? null : String(key))}
       isRequired={lock.isRequired}
       // Nothing while none is chosen, as an empty text field shows nothing: no field has a placeholder,
       // and React Aria's own, „Element wählen“, is words outside the catalogue.
@@ -113,7 +107,7 @@ export function Select({
       />
       <OptionList
         options={options}
-        {...(act === undefined ? {} : { act: { id: actId, label: act.label } })}
+        {...(act === undefined ? {} : { act })}
       />
     </AriaSelect>
   );

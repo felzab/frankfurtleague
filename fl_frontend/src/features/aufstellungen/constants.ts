@@ -17,7 +17,9 @@ export const AUFSTELLUNG_CHIP = {
 /** A formation's lines on the pitch from its name, the keeper's first: „4-4-2“ is four, four and two before him. */
 export function linesOf(formation: FLAufstellungFormation): PitchLines | null {
   if (formation === FLAufstellungFormation.ohne) return null;
-  const [defence = 0, midfield = 0, attack = 0] = formation.split("-").map(Number);
+  // Three lines by type, so a served formation of four, such as „4-2-3-1“, fails the type check rather than drop one.
+  const drawn: `${number}-${number}-${number}` = formation;
+  const [defence = 0, midfield = 0, attack = 0] = drawn.split("-").map(Number);
   return [1, defence, midfield, attack];
 }
 

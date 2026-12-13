@@ -86,7 +86,7 @@ describe("a line-up's save", () => {
       team_id: TEAM,
       id: SPIEL,
       version: 3,
-      changes: { startelf: Array.from({ length: 11 }, () => ""), bank: PUPILS.slice(0, 9) },
+      changes: { spots: Array.from({ length: 11 }, () => ""), bench: PUPILS.slice(0, 9) },
     });
 
     expect(answer).toStrictEqual({

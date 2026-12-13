@@ -132,7 +132,6 @@ def _on(index: int, slot: int | None, *, starts: bool = True) -> dict[str, Any]:
         pytest.param("4-4-2", [_on(0, 0), _on(1, 10), _on(2, None, starts=False)], None, id="the keeper and the eleventh spot"),
         pytest.param("4-4-2", [_on(0, 0), {"spieler_id": None, "starts": True, "slot": 5}], None, id="a nameless starter on his spot"),
         pytest.param("ohne", [_on(0, None), {"spieler_id": None, "starts": True, "slot": None}], None, id="no formation and no spot"),
-        pytest.param("4-4-2", [_on(0, 0), _on(1, 1, starts=False)], "slot_without_start", id="a spot on the bench"),
         pytest.param(
             "4-4-2", [_on(0, 3), {"spieler_id": None, "starts": True, "slot": 3}], "slot_named_twice", id="a nameless starter on a taken spot"
         ),

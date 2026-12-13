@@ -7,8 +7,9 @@ import { COPY } from "@/core/copy/shared";
 import { aufstellungenPutAufstellung } from "@/core/generated/client/sdk";
 import { AufstellungenPutAufstellungBody, AufstellungenPutAufstellungParams } from "@/core/generated/zod/inputs";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
-import { FREE, payloadOf, refusedPupils } from "@/features/aufstellungen/payload";
+import { payloadOf, refusedPupils } from "@/features/aufstellungen/payload";
 import { getAufstellung } from "@/features/aufstellungen/queries";
+import { FREE } from "@/kit/freeSpot";
 
 import type { LaneAnswer } from "@/core/action";
 
@@ -23,11 +24,11 @@ const SaveAufstellung = z.object({
   changes: z
     .object({
       formation: AufstellungenPutAufstellungBody.shape.formation,
-      startelf: z
+      spots: z
         .array(ids.or(z.literal(FREE)))
         .length(STARTERS_MAX)
         .readonly(),
-      bank: z.array(ids).readonly(),
+      bench: z.array(ids).readonly(),
     })
     .partial(),
 });

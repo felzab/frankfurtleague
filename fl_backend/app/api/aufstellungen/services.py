@@ -217,18 +217,17 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
     ]
 
 
-_KICK_OFF_AS = "kick_off"
+_ANPFIFF_AS = "anpfiff"
 
 
-def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
-    """The club's latest other line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
+def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
+    """The club's latest line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
 
     return [
         {
             "$match": {
                 "saison_id": saison_id,
                 "team_id": team_id,
-                "spiel_id": {"$ne": spiel_id},
                 "spieler": {"$elemMatch": {"starts": True, "spieler_id": {"$ne": None}}},
             }
         },
@@ -238,20 +237,20 @@ def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, spiel_
                 "localField": "spiel_id",
                 "foreignField": "_id",
                 "pipeline": [{"$project": {"_id": 0, "date": 1, "time": 1}}],
-                "as": _KICK_OFF_AS,
+                "as": _ANPFIFF_AS,
             }
         },
-        {"$unwind": f"${_KICK_OFF_AS}"},
+        {"$unwind": f"${_ANPFIFF_AS}"},
         # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
         {
             "$match": {
                 "$or": [
-                    {f"{_KICK_OFF_AS}.date": {"$lt": date}},
-                    {f"{_KICK_OFF_AS}.date": date, f"{_KICK_OFF_AS}.time": {"$lt": time}},
+                    {f"{_ANPFIFF_AS}.date": {"$lt": date}},
+                    {f"{_ANPFIFF_AS}.date": date, f"{_ANPFIFF_AS}.time": {"$lt": time}},
                 ]
             }
         },
-        {"$sort": {f"{_KICK_OFF_AS}.date": -1, f"{_KICK_OFF_AS}.time": -1, "_id": -1}},
+        {"$sort": {f"{_ANPFIFF_AS}.date": -1, f"{_ANPFIFF_AS}.time": -1, "_id": -1}},
         {"$limit": 1},
         {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
     ]
@@ -267,7 +266,7 @@ def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLas
     return FLAufstellungLast(
         formation=last["formation"],
         spieler=[FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"]) for entry in named if entry["starts"]],
-        bank=[entry["spieler_id"] for entry in named if not entry["starts"]],
+        bench=[entry["spieler_id"] for entry in named if not entry["starts"]],
     )
 
 

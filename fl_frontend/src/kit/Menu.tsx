@@ -68,8 +68,8 @@ export type MenuEntry =
   /** A second list, beside the menu on desktop and as a second sheet with „Zurück“ on a phone. */
   | { kind: "submenu"; label: Copy; links: ReadonlyArray<MenuLink> }
   /**
-   * A record to choose, such as a pupil for a line-up's spot: its figure before its name, the marks the name carries, a
-   * fact at its end. `locked` keeps it in the keys' reach with the reason under its name, as a locked action's.
+   * A record to choose, such as a pupil for a line-up's spot: its figure, its name with its marks and a fact at its end,
+   * and where `locked` the reason under its name, still in the keys' reach as a locked action is.
    */
   | {
       kind: "record";
@@ -130,7 +130,7 @@ const item = tv({
   variants: {
     // A destroying action's words, in the hue its button's take.
     tone: { danger: "text-danger" },
-    // A record's entry, which grows past the one line's height by its reason.
+    // An entry that grows past the one line's height by its reason.
     grows: { true: "h-auto" },
     // An entry that does nothing shows no pointing hand.
     locked: { true: "cursor-default text-fg-muted" },
@@ -360,7 +360,7 @@ function Group({
 
   return (
     <MenuSection
-      // A section without a head is named by the menu's own label, as React Aria asks of every section without one.
+      // A section with no head and no name is announced as an unnamed group, so one without a head takes the menu's label.
       aria-label={head === undefined ? label : undefined}
       className="grid gap-1"
       selectionMode={key === null ? "none" : "single"}
@@ -410,8 +410,7 @@ function Group({
               textValue={entry.label}
               shouldCloseOnSelect={false}
               data-kit-focus="option"
-              // Grows past the one line's height by its reason, and shows no pointing hand: it does nothing.
-              className={item({ size, class: "h-auto cursor-default text-fg-muted" })}>
+              className={item({ size, grows: true, locked: true })}>
               <Entry
                 label={entry.label}
                 detail={entry.reason}

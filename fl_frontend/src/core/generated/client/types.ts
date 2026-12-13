@@ -1037,7 +1037,7 @@ export interface FLAufstellungLastEntry {
  */
 export interface FLAufstellungLast {
   /** @items.pattern ^[0-9a-fA-F]{24}$ */
-  bank: string[];
+  bench: string[];
   formation: FLAufstellungFormation;
   spieler: FLAufstellungLastEntry[];
 }
@@ -6176,7 +6176,6 @@ export const Rule = {
   saison_ends_before_start: "saison_ends_before_start",
   slot_against_formation: "slot_against_formation",
   slot_named_twice: "slot_named_twice",
-  slot_without_start: "slot_without_start",
   spieler_named_twice: "spieler_named_twice",
   spieltag_ends_before_start: "spieltag_ends_before_start",
   starters_exceed_eleven: "starters_exceed_eleven",

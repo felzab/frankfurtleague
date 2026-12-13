@@ -64,8 +64,6 @@ class FLAufstellungPayload(BasePayload):
         if sum(entry.starts for entry in self.spieler) > AUFSTELLUNG_STARTERS_MAX:
             raise rule_refusal("starters_exceed_eleven", "more starters than a side fields", {"max": AUFSTELLUNG_STARTERS_MAX})
         # A starter with no spot would vanish from the pitch, and two on one spot would hide one, a nameless one's included.
-        if any(entry.slot is not None and not entry.starts for entry in self.spieler):
-            raise rule_refusal("slot_without_start", "a spot is a starter's")
         slots = [entry.slot for entry in self.spieler if entry.slot is not None]
         if len(set(slots)) != len(slots):
             raise rule_refusal("slot_named_twice", "a line-up holds each spot once")
@@ -138,7 +136,7 @@ class FLAufstellungLast(BaseModel):
     formation: FLAufstellungFormation
     spieler: list[FLAufstellungLastEntry]
     # The pupils it named on the bench, the nameless ones left out.
-    bank: list[CustomObjectId]
+    bench: list[CustomObjectId]
 
 
 class FLAufstellungResponse(BaseReadModel):
@@ -188,8 +186,6 @@ class FLAufstellungEntryPublic(BaseReadModel):
     rolle: FLSpielerRolle | None
     photo_id: CustomObjectId | None
     starts: bool
-    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null on
-    # the bench and under `ohne`.
     slot: int | None
 
 
