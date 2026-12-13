@@ -1752,8 +1752,8 @@ export const SaisonsGetTorschuetzenParams = zod.object({
  * Create a referee by their address and owe them their confirmation link, answering the address it goes to.
  *
  * Entering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and
- * telephone number by answering it; an address a live referee holds is refused. A `dry_run` is refused as the create
- * would be, and answers 204 and writes nothing where it would land.
+ * telephone number by answering it; an address a live referee holds is refused, and a `team_id` naming no club answers
+ * 404. A `dry_run` is refused as the create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
@@ -1903,8 +1903,9 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
  * confirmed referee's address moves only through an address change; the names are the referee's own, so a save holds
- * none before their confirmation and both after it. A save moving the licence's day records who looked and when. A
- * `dry_run` is refused as the update would be, and answers 204 and writes nothing where it would land.
+ * none before their confirmation and both after it. A save moving the licence's day records who looked and when, and a
+ * `team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes
+ * nothing where it would land.
  * @summary Update a Schiedsrichter
  */
 export const schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

@@ -22023,7 +22023,7 @@
         ]
       },
       "post": {
-        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and\ntelephone number by answering it; an address a live referee holds is refused. A `dry_run` is refused as the create\nwould be, and answers 204 and writes nothing where it would land.",
+        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and\ntelephone number by answering it; an address a live referee holds is refused, and a `team_id` naming no club answers\n404. A `dry_run` is refused as the create would be, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_post_schiedsrichter",
         "parameters": [
           {
@@ -22391,7 +22391,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when. A\n`dry_run` is refused as the update would be, and answers 204 and writes nothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {

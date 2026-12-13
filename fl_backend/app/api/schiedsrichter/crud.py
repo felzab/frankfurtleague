@@ -14,6 +14,13 @@ from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_man
 from app.shared.schemas.custom import CustomObjectId
 
 
+async def judge_the_club(*, teams_collection: AsyncCollection, team_id: Any, session: AsyncClientSession) -> None:
+    """The club a referee is said to belong to, which must stand: an id naming no club 404s, as a club's season entry does."""
+
+    if team_id is not None:
+        await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection={"_id": 1}, session=session)
+
+
 async def owe_the_confirmation(
     *,
     outbox_collection: AsyncCollection,
