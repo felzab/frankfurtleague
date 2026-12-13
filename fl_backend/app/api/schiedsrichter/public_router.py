@@ -71,7 +71,7 @@ async def get_confirmation_view(
         db_filter=build_token_filter(token_hash=token_hash),
         projection={**CONFIRMATION_FIELDS, "entered_by_team_id": 1},
     )
-    # No snapshot: the entering club never changes, and a club is retired rather than deleted, so its name stands.
+    # No snapshot: a club is retired rather than deleted, so its name stands.
     team = await entering_club_name(teams_collection=teams_collection, entered_by_team_id=raw.get("entered_by_team_id"), session=None)
 
     return confirmation_view(einwilligung=raw.get(EINWILLIGUNG_FIELD), confirmation=raw[CONFIRMATION_FIELD], team=team, today=today)

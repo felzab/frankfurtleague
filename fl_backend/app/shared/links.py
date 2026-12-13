@@ -11,7 +11,7 @@ from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, CONFIRMATION_DEA
 
 
 def confirmation_deadline_from(*, today: str) -> str:
-    """The day a link mailed on `today` stops working: a re-send restarts it."""
+    """The day a link mailed on `today` stops working."""
 
     return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
 
