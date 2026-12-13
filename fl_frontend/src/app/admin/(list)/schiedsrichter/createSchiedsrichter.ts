@@ -9,9 +9,11 @@ import { SchiedsrichterPostSchiedsrichterBody } from "@/core/generated/zod/input
 
 const { shape } = SchiedsrichterPostSchiedsrichterBody;
 
-/** The address and the fee: the referee gives their name and telephone number on their confirmation. */
+/** The address, the club and the fee: the referee gives their name and telephone number on their confirmation. */
 const SchiedsrichterForm = z.object({
   email: blankIsNull(shape.email),
+  // „Keines“ is the empty choice, a referee of no club.
+  team_id: blankIsNull(shape.team_id),
   default_payment: numberBox(shape.default_payment),
   ...PAGE_HOLDER,
 });
@@ -27,9 +29,8 @@ export const createSchiedsrichter = action({
   name: "createSchiedsrichter",
   input: SchiedsrichterForm,
   boxes: ["email"],
-  run: async ({ email, default_payment }, { dryRun }) => {
-    // No club: the dialog offers no box for one.
-    const created = await schiedsrichterPostSchiedsrichter({ email, team_id: null, default_payment }, { dry_run: dryRun });
+  run: async ({ email, team_id, default_payment }, { dryRun }) => {
+    const created = await schiedsrichterPostSchiedsrichter({ email, team_id, default_payment }, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was created to name.
     if (!created) return { ok: true, value: undefined };
     // The mailbox as the backend stores and mails it, so the note spells it as the editor later shows it.

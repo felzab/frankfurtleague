@@ -3,7 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import { FLSchulform } from "@/core/generated/client/types";
 import { trikotFarbeOptions } from "@/core/trikotFarben";
 
-import type { FLGruppenNames, FLTeamGruppeOffer } from "@/core/generated/client/types";
+import type { FLGruppenNames, FLTeamEntryTeam, FLTeamGruppeOffer } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
 
 /** The empty box's entry: a club need name neither, and a value the record lacks stays choosable again. */
@@ -29,3 +29,12 @@ export const gruppeOptions = (offers: readonly FLTeamGruppeOffer[], own: FLGrupp
  * without a colour takes none.
  */
 export const trikotOptions = (taken: readonly string[]): readonly Option[] => [NONE, ...trikotFarbeOptions(taken)];
+
+/**
+ * A referee's „Team“ box: „Keines“ first, since a referee may belong to no club, then each club the referee read
+ * serves, its own retired club among them, so a stored club always stands in the box.
+ */
+export const schiedsrichterTeamOptions = (teams: readonly FLTeamEntryTeam[]): readonly Option[] => [
+  { id: "", label: ADMIN_COPY.schiedsrichter.noTeam },
+  ...teams.map((team) => ({ id: team.id, label: { record: team.name } })),
+];

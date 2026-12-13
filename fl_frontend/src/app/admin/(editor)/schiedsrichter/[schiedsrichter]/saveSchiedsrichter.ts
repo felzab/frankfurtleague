@@ -27,6 +27,8 @@ const SaveSchiedsrichter = z.object({
       last_name: shape.last_name.options[0],
       email: blankIsNull(kontakt.email),
       phone: blankIsNull(kontakt.phone),
+      // „Keines“ is the empty choice, a referee of no club.
+      team_id: blankIsNull(shape.team_id),
       default_payment: numberBox(shape.default_payment),
       schein_expires_on: shape.schein_expires_on,
     })
@@ -53,7 +55,15 @@ export const saveSchiedsrichter = action({
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const stored = read.schiedsrichter;
-    const { first_name: firstName, last_name: lastName, email, phone, default_payment: typed, schein_expires_on: scheinExpiresOn } = changes;
+    const {
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      phone,
+      team_id: teamId,
+      default_payment: typed,
+      schein_expires_on: scheinExpiresOn,
+    } = changes;
     // The stored figure where the fee was left alone, never the text the editor shows it as; a club's entry holds none
     // until this save sets it.
     const payment = typed ?? stored.default_payment;
@@ -63,8 +73,7 @@ export const saveSchiedsrichter = action({
       {
         first_name: firstName ?? stored.first_name,
         last_name: lastName ?? stored.last_name,
-        // The editor offers no club box, so the club stands as stored.
-        team_id: stored.team_id,
+        team_id: teamId === undefined ? stored.team_id : teamId,
         schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
         kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
         default_payment: payment,

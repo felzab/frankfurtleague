@@ -9,6 +9,8 @@ export type SchiedsrichterValues = {
   last_name: string;
   email: string;
   phone: string;
+  /** The club's id, or an empty string for „Keines“. */
+  team_id: string;
   default_payment: string;
   schein_expires_on: CalendarDay | null;
 };
@@ -19,6 +21,7 @@ export function valuesOf(schiedsrichter: FLSchiedsrichterAdmin): SchiedsrichterV
     last_name: schiedsrichter.last_name ?? "",
     email: schiedsrichter.kontakt.email,
     phone: schiedsrichter.kontakt.phone ?? "",
+    team_id: schiedsrichter.team_id ?? "",
     default_payment: schiedsrichter.default_payment === null ? "" : String(schiedsrichter.default_payment),
     schein_expires_on: dayOf(schiedsrichter.schein_expires_on),
   };

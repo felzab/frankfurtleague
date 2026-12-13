@@ -9,6 +9,7 @@ import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
 import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
+import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 import { usePasskeyTouch } from "@/kit/usePasskeyTouch";
@@ -22,6 +23,7 @@ import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
+import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { EditorRecord, EditorSave } from "@/kit/useEditor";
 import type { SchiedsrichterValues } from "./schiedsrichterValues";
@@ -43,6 +45,7 @@ export function SchiedsrichterEditor({
   chip,
   flag,
   record,
+  teams,
   rules,
   address,
   seen,
@@ -57,6 +60,8 @@ export function SchiedsrichterEditor({
   /** What the last confirmation mail met, after the state's chip where one stands. */
   flag?: ChipProps;
   record: EditorRecord<SchiedsrichterValues>;
+  /** „Keines“, then every club still in the league and the referee's own retired one. */
+  teams: readonly Option[];
   rules: BoxRules;
   address: Address;
   /** Who saw the licence and when, after a look; empty before one. */
@@ -148,6 +153,14 @@ export function SchiedsrichterEditor({
                   />
                 </>
               )}
+              <Select
+                label={FACTS.team}
+                name="team_id"
+                description={WORDS.teamDescription}
+                options={teams}
+                value={draft.team_id}
+                onChange={(teamId) => set("team_id", teamId ?? "")}
+              />
               <TextField
                 label={COPY.shared.payment}
                 name="default_payment"

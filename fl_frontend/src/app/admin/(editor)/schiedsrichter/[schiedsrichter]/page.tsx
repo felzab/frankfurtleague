@@ -11,6 +11,7 @@ import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminSpielName, whenOf } from "@/features/spiele/blocks";
+import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -111,6 +112,7 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       title={{ record: schiedsrichter.name }}
       {...chipsOf(found)}
       record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
+      teams={schiedsrichterTeamOptions(found.teams)}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}

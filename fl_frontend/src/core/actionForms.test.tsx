@@ -107,8 +107,8 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of the referee create dialog", async () => {
     const { createSchiedsrichter } = await import("@/app/admin/(list)/schiedsrichter/createSchiedsrichter");
     const { SchiedsrichterFields } = await import("@/app/admin/(list)/schiedsrichter/SchiedsrichterFields");
-    const names = namesIn(<SchiedsrichterFields />);
-    const typed = { email: "erika@example.org", default_payment: "25" };
+    const names = namesIn(<SchiedsrichterFields teams={[]} />);
+    const typed = { email: "erika@example.org", team_id: TEAM, default_payment: "25" };
     everyBoxTyped(names, typed);
     takes(["POST", "/schiedsrichter", { confirmation: { email: "erika@example.org" } }]);
 
@@ -120,7 +120,7 @@ describe("each form's posted names meet its lane's keys", () => {
       value: undefined,
       note: expect.stringContaining("erika@example.org") as unknown,
     });
-    expect(requestsSent()).toStrictEqual([["POST /schiedsrichter", { email: "erika@example.org", team_id: null, default_payment: 25 }]]);
+    expect(requestsSent()).toStrictEqual([["POST /schiedsrichter", { email: "erika@example.org", team_id: TEAM, default_payment: 25 }]]);
   });
 
   it("loses no box of the venue create dialog", async () => {
