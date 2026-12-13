@@ -9,6 +9,7 @@ import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
 import { TextField } from "@/kit/TextField";
 
+import { enterStandInZusage } from "./enterStandInZusage";
 import { enterZusage } from "./enterZusage";
 
 import type { BoxRules } from "@/core/boxRules";
@@ -27,9 +28,12 @@ export type OpenParty = { id: string; name: Words };
  */
 export function ZusageDialog({
   parties,
+  standIn = false,
   rules,
 }: {
   parties: readonly [OpenParty, ...OpenParty[]];
+  /** The booked referee no pass will ask, who holds no row: the one party, posted as the fixture's `id`. */
+  standIn?: boolean;
   /** What the Zusage's lane asks of its boxes, read on the server. */
   rules: BoxRules;
 }) {
@@ -44,7 +48,7 @@ export function ZusageDialog({
     <Dialog
       title={TITLE}
       act={ACT}
-      run={enterZusage}
+      run={standIn ? enterStandInZusage : enterZusage}
       rules={rules}
       trigger={{ label: TITLE, ...(locked === undefined ? {} : { locked }) }}>
       <Segmented

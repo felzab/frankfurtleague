@@ -5,10 +5,12 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
 
+import { enterStandInZusage } from "./enterStandInZusage";
 import { enterZusage } from "./enterZusage";
 import { VorschlagActs } from "./VorschlagActs";
 import { ZusageDialog } from "./ZusageDialog";
 
+import type { Words } from "@/core/copy";
 import type { FLSpielbestaetigungAppointment } from "@/core/generated/client/types";
 import type { OpenParty } from "./ZusageDialog";
 
@@ -22,6 +24,17 @@ export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
     <ZusageDialog
       parties={parties}
       rules={boxRulesOf(enterZusage)}
+    />
+  );
+}
+
+/** „Zusage eintragen“ for the referee booked on fixture `spielId` whom no pass will ask, a match-day stand-in. */
+export function standInZusageAct(spielId: string, name: Words) {
+  return (
+    <ZusageDialog
+      parties={[{ id: spielId, name }]}
+      standIn
+      rules={boxRulesOf(enterStandInZusage)}
     />
   );
 }
