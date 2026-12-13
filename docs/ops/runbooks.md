@@ -218,9 +218,10 @@ runs in, so a run there reads the old shape clean. After the migration it runs i
 from its published image before the deploy (step 4 below), and as above after it.
 
 **A file that computes new values from stored ones comes with a read-only count**, which the owner
-runs at an earlier sitting while the site still serves, settling each case it names until it ends
-with exit 0, then once more before step 1. The migration file stops before its first write on the
-same cases, so a case left unsettled stops the outage with nothing written.
+runs at an earlier [sitting](#23-a-sitting-against-the-cluster) while the site still serves,
+settling each case it lists as the instructions handed with it say, until it ends with exit 0, then
+once more before step 1. The migration file stops before its first write on the same cases, so a
+case left unsettled stops the outage with nothing written.
 
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
@@ -471,6 +472,10 @@ Where each role's data is read:
   - The grants: their own in `grants`, and each notice naming them still owed in `outbox`
     (`data.address`). A read-only query on those fields finds them, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
+  - Their address on each referee row whose licence they looked at
+    (`schiedsrichter.schein_seen_by`), until that licence has run out. The referee editor's
+    „Gesehen“ shows it, and a read-only query on that field finds them all, run with
+    `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
 - **Anyone else.**
   - The `auth` database's `verification` collection, which holds the address of whoever typed it
     into the sign-in form until the retention index removes the row (§14).
@@ -575,8 +580,11 @@ registration and grant the address holds, so one sign-in stays whole.
   each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
   left to move ends it, and so do another pupil signing in on the new address where a pupil row
   moves, a grant of the new address, an entry a person confirmed and an account still owed its
-  carry. The tool starts a holder's change for the owner alone; the owner discards it there, the
-  holder withdraws it on Konto, and the old address's stop link ends it too.
+  carry. Where the holder keeps a live referee row and an unconfirmed referee entry stands at the
+  new address, every pass fails to move it and logs it as passed over
+  ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that entry's link lapses or an
+  administrator retires the entry. The tool starts a holder's change for the owner alone; the owner
+  discards it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
@@ -1137,9 +1145,10 @@ took a sign-in account alone, which goes with the account sweep's first pass aft
 needs nothing. A restored row does not look erased, and each role's guard reads something the
 restore took away:
 
-- **A referee.** The whole row is back, with its name, school and contact members. Every booking the
-  erasure had left naming nobody or taken off names them again, so nothing reads as erased and they
-  are editable and bookable. The erasure does all of it again.
+- **A referee.** The whole row is back, with its names, its club, its licence and who looked at it,
+  and its contact members. Every booking the erasure had left naming nobody or taken off names them
+  again, so nothing reads as erased and they are editable and bookable. The erasure does all of it
+  again.
 - **A pupil.** The person, their photo and their squad rows are back and standing, and every line-up
   entry, goal and card the erasure had left naming nobody names them again. The erasure takes them
   and clears the entries again, asking no retirement first.
@@ -1876,11 +1885,11 @@ acts on and the one place on the site acting on it, and no figure.
    in the agreement and the place the row names, and note every clause where the two say different
    things. Note too every clause the site acts on that the map lacks, and every row whose clause the
    new version moved or dropped.
-3. **Decide each difference on one side.** Where the site is to follow, the change is an edit merged
-   into `main` through a pull request, then deployed as
+3. **The owner decides each difference on one side.** Where the site is to follow, the change is an
+   edit merged into `main` through a pull request, then deployed as
    [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says. Where the agreement is
    to follow, its new wording goes into the Doc before signing opens; once a school has signed, a
    change needs the agreement of both sides in text form (§ 9(1)). A difference kept on purpose goes
    below the map, as the costs answer's „Generalversammlung“ stands there.
-4. **Bring the map up to date in the same pull request as any site change**, a clause renumbered or
-   a home moved included, so the next comparison starts from what is true.
+4. **Bring the map up to date in a pull request**, the site change's where there is one, a clause
+   renumbered or a home moved included, so the next comparison starts from what is true.
