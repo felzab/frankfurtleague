@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SIEG, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, NIEDERLAGE, runsText, SCHIEDSRICHTERSCHEIN, SIEG, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import {
@@ -1209,6 +1209,8 @@ export const SERVER_COPY = catalogue({
           "bist du Kontaktperson, die anderen Kontaktpersonen deines Teams: dein Name, dein Sitz und ob du bestätigt hast; widersprichst du in einer Bewerbung, die Ansprechperson: dein Sitz;",
           "wer ein Spiel deines Teams pfeift: dein Vor- und Nachname und deine Trikotnummer;",
           "pfeifst du, die Kontaktpersonen beider Teams: die Hälfte deines Honorars;",
+          // The address a club typed for its own unconfirmed referee goes back to that club alone, before the referee meets this notice.
+          "stellt dich ein Team als Schiedsrichterin oder Schiedsrichter, seine Kontaktpersonen: dein Name und der Stand deines Eintrags;",
           "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht: jede Änderung daran, mit der Adresse;",
           "Hetzner Online GmbH, Nürnberg: unser Server;",
           "Cloudflare, Inc.: jede Anfrage; die Merkmale aus Turnstile, auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen;",
@@ -1311,6 +1313,8 @@ export const SERVER_COPY = catalogue({
             content: "Wer was wann geändert hat, ohne Inhalte; die Adresse der Verwaltung und, beim Zugang, der genannten Person",
             period: (bound: RetentionBounds) => boundBy(monthsOf(bound.actionLogYears), "Monate"),
           },
+          // Who looked at a referee's licence goes with the hourly pass once its last day has passed; the day of the look stays.
+          { name: SCHIEDSRICHTERSCHEIN, content: "Adresse der Person aus der Verwaltung, die ihn gesehen hat", period: "bis er abläuft" },
           // The erasure journal is written as the server's own journald lines, kept nine days.
           {
             name: "Protokolle des Servers",

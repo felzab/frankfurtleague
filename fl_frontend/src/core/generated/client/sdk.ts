@@ -2340,8 +2340,9 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
  * Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
- * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referee entries whose link lapsed unanswered
+ * `failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever
+ * looked at a licence goes once that licence's last day has passed, the day of the look staying.
+ * @summary Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],

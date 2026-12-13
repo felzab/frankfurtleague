@@ -130,6 +130,13 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
+def build_lapsed_look_filter(*, today: str) -> Mapping[str, Any]:
+    """Every row still naming who looked at a licence whose last day is behind `today`: the look vouches for nothing now."""
+
+    # A null day is no licence, and `$lt` on a string matches no null.
+    return {"schein_expires_on": {"$lt": today}, "schein_seen_by": {"$ne": None}}
+
+
 def compose_confirmation(*, today: str) -> dict[str, Any]:
     """The bookkeeping every owed link writes: no hash until the hand-out mints one, owed today."""
 

@@ -22417,7 +22417,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
+        "description": "Erase every referee entry nobody confirmed once the midnight after its link's last day has passed.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves. First, the address of whoever\nlooked at a licence goes once that licence's last day has passed, the day of the look staying.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -22440,7 +22440,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Erase the referee entries whose link lapsed unanswered",
+        "summary": "Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence",
         "tags": [
           "schiedsrichter"
         ],
