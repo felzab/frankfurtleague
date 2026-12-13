@@ -5,19 +5,21 @@ import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { PictureView, SpielPictures } from "@/features/reports/PictureView";
+import { LINE_NAMES, linesOf, STARTERS_MAX } from "@/features/aufstellungen/constants";
+import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
-import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
+import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
+import { Pitch, ReadMark, ReadMarkRow } from "@/kit/Pitch";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { ReadPage } from "@/kit/ReadPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
 
-import type { Copy } from "@/core/copy";
+import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type {
   FLAufstellungEntryPublic,
@@ -28,10 +30,10 @@ import type {
   FLSpielJoined,
   FLSpielPageResponse,
 } from "@/core/generated/client/types";
+import type { PitchLines, ReadFace } from "@/kit/Pitch";
 import type { FoldedCard } from "@/kit/ReadFolds";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { StatTile } from "@/kit/StatTiles";
-import type { TableProps } from "@/kit/Table";
 import type { Checkpoint } from "@/kit/Timeline";
 import type { Metadata } from "next";
 
@@ -95,10 +97,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               // Unfolded while neither side holds one: both folds would open on nothing but the sentence.
               folds: aufstellungHeld ? (
                 <ReadFolds
-                  cards={[
-                    { title: team1.name, ...aufstellungOf(aufstellungen.team1, empty) },
-                    { title: team2.name, ...aufstellungOf(aufstellungen.team2, empty) },
-                  ]}
+                  cards={[aufstellungOf(team1.name, aufstellungen.team1, empty), aufstellungOf(team2.name, aufstellungen.team2, empty)]}
                 />
               ) : null,
               empty: { kind: empty, plural: words.aufstellung },
@@ -170,40 +169,67 @@ function dateTileOf(day: CalendarDay | null): StatTile {
 /** How an empty list of the match reads: still to come, or never recorded once its season is over. */
 type Empty = "none" | "unrecorded";
 
-function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
-  const { column, spiel } = SERVER_COPY.saison;
-  // A line-up serves no position, since where a pupil stands is the formation's to show.
-  const { nameLabel, columns } = publicPupilHead(column.nummer);
+/**
+ * A pupil's mark: the photo, opening in the viewer with its „Melden“, or the shirt number over the published name; the
+ * grey figure over „anonym“ for an entry naming nobody, which carries nothing that would say who it is.
+ */
+function faceOf(entry: FLAufstellungEntryPublic): ReadFace {
+  const name = spielerName(entry);
+  if (entry.first_name === null) return { kind: "nameless", name };
+  const mark = rolleMarkOf(entry.rolle);
   return {
-    label,
-    nameLabel,
-    columns: columns.filter(({ key }) => key !== "position"),
-    rows: spieler.map((entry, index) => ({
-      id: String(index),
-      ...publicPupilRow({ ...entry, position: null }),
-      picture: (
-        <PictureView
-          kind="spieler"
-          id={entry.photo_id}
-          name={spielerName(entry)}
-        />
-      ),
-    })),
-    empty: { kind: empty, plural: spiel.aufstellung },
+    kind: "pupil",
+    nummer: shirtNumber(entry.nummer),
+    name,
+    spoken: name,
+    ...(entry.photo_id === null ? {} : { photo: viewedPicture("spieler", entry.photo_id, name) }),
+    ...(mark === undefined ? {} : { mark }),
   };
 }
 
-function aufstellungOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
-  const none = { tables: [tableOf(SERVER_COPY.saison.spiel.aufstellung, [], empty)] } as const;
-  if (aufstellung === null || aufstellung.spieler.length === 0) return none;
+const rowOf = (entries: readonly FLAufstellungEntryPublic[]) => <ReadMarkRow faces={entries.map(faceOf)} />;
+
+/** The starters on the formation's pitch, each on the spot the write holds them to, a spot nobody started on left empty. */
+function pitchOf(lines: PitchLines, starters: readonly FLAufstellungEntryPublic[]) {
+  const spots = Array.from({ length: STARTERS_MAX }, (_, slot) => {
+    const entry = starters.find((one) => one.slot === slot);
+    return entry === undefined ? null : (
+      <ReadMark
+        ground="pitch"
+        face={faceOf(entry)}
+      />
+    );
+  });
+  return (
+    <Pitch
+      lines={lines}
+      lineNames={LINE_NAMES}
+      spots={spots}
+      readOnly
+    />
+  );
+}
+
+/**
+ * A side's card: its starters on the formation's pitch, or in a row where it chose none, over its bench's row; the
+ * sentence where it named nobody.
+ */
+function aufstellungOf(title: Words, aufstellung: FLAufstellungPublic | null, empty: Empty): FoldedCard {
+  if (aufstellung === null || aufstellung.spieler.length === 0) {
+    return { title, empty: { kind: empty, plural: SERVER_COPY.saison.spiel.aufstellung } };
+  }
   const { startelf, bank } = COPY.shared;
-  const parts = [
-    { head: startelf, spieler: aufstellung.spieler.filter((entry) => entry.starts) },
-    { head: bank, spieler: aufstellung.spieler.filter((entry) => !entry.starts) },
-  ].filter((part) => part.spieler.length > 0);
+  const starters = aufstellung.spieler.filter((entry) => entry.starts);
+  const bench = aufstellung.spieler.filter((entry) => !entry.starts);
+  const lines = linesOf(aufstellung.formation);
+  const startPart =
+    lines === null
+      ? { head: startelf, content: rowOf(starters) }
+      : { head: SERVER_COPY.saison.labelled(startelf, COPY.aufstellung.formations[aufstellung.formation]), content: pitchOf(lines, starters) };
   return {
+    title,
     count: aufstellung.spieler.length,
-    tables: parts.map((part) => ({ head: part.head, table: tableOf(part.head, part.spieler, empty) })),
+    parts: [...(starters.length > 0 ? [startPart] : []), ...(bench.length > 0 ? [{ head: bank, content: rowOf(bench) }] : [])],
   };
 }
 

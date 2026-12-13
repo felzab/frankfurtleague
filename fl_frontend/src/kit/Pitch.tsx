@@ -4,10 +4,12 @@ import { formatNumber } from "@/core/format";
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { Picture } from "./Picture";
+import { PicturePress } from "./PictureViewer";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { ReactNode } from "react";
+import type { ViewedPicture } from "./PictureViewer";
 import type { RolleMarkProps } from "./RolleMark";
 
 /** A formation's lines, the keeper's first, then each outfield line from the back, by how many spots each holds. */
@@ -165,6 +167,8 @@ export const markRow = tv({
   variants: {
     // In the column beside the pitch, from a 42-rem box.
     beside: { true: { cell: "@2xl:w-1/4" } },
+    // A visitor's row: each mark 76 px wide, its name on up to two lines, the circles of a row level whatever its names.
+    read: { true: { root: "items-start", cell: "w-19" } },
   },
 });
 
@@ -198,27 +202,37 @@ const face = tv({
   ],
 });
 
+type PupilFace = {
+  kind: "pupil";
+  /** In the circle, which shows the grey figure for a pupil without one. */
+  nummer: number | null;
+  /** The pupil's photo, in the circle in the number's place, which a press opens in the viewer. */
+  photo?: ViewedPicture;
+  /** The name under the circle, the first name and the surname's initial. */
+  name: Words;
+  /** The whole name, which a screen reader hears in the shown one's place. */
+  spoken: Words;
+  mark?: RolleMarkProps;
+};
+
+/** An entry naming nobody: the grey figure, named by `name`. */
+type NamelessFace = { kind: "nameless"; name: Words };
+
 type FaceProps = {
   ground: "pitch" | "card";
   wraps?: boolean;
 } & (
-  | {
-      kind: "pupil";
-      /** In the circle, which shows the grey figure for a pupil without one. */
-      nummer: number | null;
-      /** The name under the circle, the first name and the surname's initial. */
-      name: Words;
-      /** The whole name, which a screen reader hears in the shown one's place. */
-      spoken: Words;
-      mark?: RolleMarkProps;
+  | (PupilFace & {
       /** Shown in the name's place, its id describing the mark's control. */
       note?: { id: string; text: Copy; tone: "danger" | "muted" };
-    }
-  /** An entry naming nobody: the grey figure, named by `name`. */
-  | { kind: "nameless"; name: Words }
+    })
+  | NamelessFace
   /** A spot nobody holds, its control naming the act. */
   | { kind: "free" }
 );
+
+/** A mark as a visitor reads it: a pupil, or an entry naming nobody. */
+export type ReadFace = PupilFace | NamelessFace;
 
 /** A pupil's circle alone, as a row of overlapping circles shows it: no name, no armband, nothing a screen reader hears. */
 export function MarkDisc({ nummer }: { nummer: number | null }) {
@@ -239,7 +253,10 @@ export function MarkDisc({ nummer }: { nummer: number | null }) {
   );
 }
 
-/** What a spot or a mark shows: the circle with the shirt number, the captain's armband on it, and the name under it. */
+/**
+ * What a spot or a mark shows: the circle with the photo or the shirt number, the captain's armband on it, and the name
+ * under it.
+ */
 export function MarkFace(props: FaceProps) {
   const { ground, wraps = false } = props;
   const note = props.kind === "pupil" ? props.note : undefined;
@@ -272,22 +289,33 @@ export function MarkFace(props: FaceProps) {
       </>
     );
   }
+  const disc = (
+    <span
+      aria-hidden
+      className={s.disc()}>
+      {props.photo !== undefined || props.nummer === null ? (
+        <Picture
+          id={props.photo?.id ?? null}
+          kind="spieler"
+          size={40}
+        />
+      ) : (
+        formatNumber(props.nummer)
+      )}
+      {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
+    </span>
+  );
   return (
     <>
-      <span
-        aria-hidden
-        className={s.disc()}>
-        {props.nummer === null ? (
-          <Picture
-            id={null}
-            kind="spieler"
-            size={40}
-          />
-        ) : (
-          formatNumber(props.nummer)
-        )}
-        {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
-      </span>
+      {props.photo === undefined ? (
+        disc
+      ) : (
+        <PicturePress
+          kind="spieler"
+          picture={props.photo}>
+          {disc}
+        </PicturePress>
+      )}
       {/* Hidden from the control's name, the note still describes it through its id. */}
       <span
         aria-hidden
@@ -302,5 +330,38 @@ export function MarkFace(props: FaceProps) {
         {props.mark?.spoken}
       </span>
     </>
+  );
+}
+
+/** A visitor's mark, its photo pressed to view, its name on up to two lines, as no list names the pupil in whole. */
+export function ReadMark({ ground, face: read }: { ground: "pitch" | "card"; face: ReadFace }) {
+  return (
+    <span className={markLook({ ground })}>
+      <MarkFace
+        {...read}
+        ground={ground}
+        wraps
+      />
+    </span>
+  );
+}
+
+/** A visitor's wrapping row of marks under a card's subhead, as a line-up's bench. */
+export function ReadMarkRow({ faces }: { faces: ReadonlyArray<ReadFace> }) {
+  const row = markRow({ read: true });
+  return (
+    <div className={row.root()}>
+      {faces.map((read, place) => (
+        <div
+          // A visitor's marks carry no id, and the row never reorders.
+          key={place}
+          className={row.cell()}>
+          <ReadMark
+            ground="card"
+            face={read}
+          />
+        </div>
+      ))}
+    </div>
   );
 }
