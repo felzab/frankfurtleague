@@ -27,6 +27,7 @@ from app.api.spielbestaetigungen.services import (
     austritte_of,
     due_by_of,
     find_enter_refusal,
+    find_stand_in_refusal,
     holds_an_open_vorschlag,
     joined_decision_of,
     lapsed_on,
@@ -96,9 +97,7 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
     name: CustomNonEmptyString
     # Null for a club's entry no administrator has saved yet, which holds no licence the league saw and so a `refusal`.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # Judged by the save's own booking rule on the fixture as it stands, null where it books them: a refused referee is
-    # offered too, so the picker marks them. The booked one is judged alike, since a change on their own record or the
-    # bracket's fill of a side breaks a booking with no save refusing it.
+    # Why the save would refuse to book them on the fixture as it stands, null where it books them.
     refusal: Annotated[FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires, Field(discriminator="reason")] | None
 
 
@@ -196,6 +195,8 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     # The day the hourly pass first asks the fixture's parties it has not asked about it as it stands; null where it asks
     # none, the fixture lacking what a request names, decided, past, or of a season the pass does not run for.
     request_on: CustomOptionalDateString
+    # Whether the league may enter the booked referee's Zusage where no request asks them, as the write judges it.
+    stand_in_enterable: bool
     # On the response rather than on the fixture: the editor alone asks it, to open a finished season's match read-only,
     # which the save refuses, and a fixture carries no season-scoped state.
     saison_status: FLSaisonStatus
@@ -578,11 +579,17 @@ async def read_spiel_editor(
             return None
         return {"reason": refusal.reason, **({} if refusal.schein_expires_on is None else {"schein_expires_on": refusal.schein_expires_on})}
 
+    request_on = request_day_of(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now)
+    stand_in_refusal = find_stand_in_refusal(
+        spiel=spiele_raw[0], rows=spielbestaetigungen_raw, request_on=request_on, saison_status=saison_raw["status"]
+    )
+
     return FLSpieleAdminSingleResponse(
         spiel=spiel,
         spieltag_start=span["start"],
         spieltag_end=span["end"],
-        request_on=request_day_of(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now),
+        request_on=request_on,
+        stand_in_enterable=stand_in_refusal is None,
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
         elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["points"]["kind"] == "elfmeterschiessen",

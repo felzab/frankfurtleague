@@ -79,11 +79,10 @@ async def enter_spielbestaetigung(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.
+    """Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, mailing as its own press would.
 
     The answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason
-    goes at the season's end. Where it is the second club's agreement while a referee is booked, both clubs are told
-    their share.
+    goes at the season's end.
     """
 
     async def settle_for_the_party(session: AsyncClientSession) -> None:
@@ -160,8 +159,7 @@ async def enter_stand_in_zusage(
 ) -> None:
     """Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
 
-    The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed:
-    the referee agreed already. Their booking met the save's rules as any booking does, the licence among them.
+    The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.
     """
 
     async def enter_for_the_stand_in(session: AsyncClientSession) -> None:

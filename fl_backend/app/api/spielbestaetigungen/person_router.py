@@ -194,9 +194,8 @@ async def post_team_answer(
 ) -> None:
     """Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
 
-    It writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the
-    administrator's own save of that date would be. The second club's agreement while a referee is booked mails both
-    clubs their share.
+    It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
+    never on the booked referee, whom the administrator's save of that date judges.
     """
 
     vorschlag = (

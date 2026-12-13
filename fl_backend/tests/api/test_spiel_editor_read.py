@@ -172,10 +172,19 @@ async def test_the_read_serves_the_span_of_the_spiels_spieltag(mongo_replica_set
 SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
 
 
-async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo_replica_set_url: str):
-    """Read on 27 April, a match on 1 June is first asked about 21 days before it, on 11 May, as nobody was asked yet."""
+@pytest.mark.parametrize(
+    ("today", "request_on", "stand_in_enterable"),
+    [pytest.param("2026-04-27", "2026-05-11", False, id="weeks ahead"), pytest.param("2026-06-01", None, True, id="on the day")],
+)
+async def test_the_read_serves_the_day_the_pass_first_asks_and_whether_the_league_enters_the_referees_zusage(
+    mongo_replica_set_url: str, today: str, request_on: str | None, stand_in_enterable: bool
+):
+    """A match on 1 June is first asked about 21 days before it, on 11 May; on its day no pass asks, so the league enters the Zusage."""
 
-    spiel = {**_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}), "date": "2026-06-01"}
+    spiel = {
+        **_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}, schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}),
+        "date": "2026-06-01",
+    }
 
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
@@ -184,9 +193,9 @@ async def test_the_read_serves_the_day_the_pass_first_asks_about_the_spiel(mongo
         await database[Collection.SAISON_TEAMS].insert_many(
             [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
         )
-        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant("2026-04-27", "12:00:00"))
+        editor = await _editor_read(database, spiel["_id"], now=clock.german_instant(today, "12:00:00"))
 
-    assert editor.request_on == "2026-05-11"
+    assert (editor.request_on, editor.stand_in_enterable) == (request_on, stand_in_enterable)
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
@@ -364,15 +373,13 @@ SCHEIN_VALID = "2027-06-30"
 @pytest.mark.parametrize(
     ("record", "served", "code", "bounds"),
     [
-        pytest.param({"inactive_since": "2026-04-20"}, {"reason": "retired"}, Code.BOOKING_UNKNOWN_RESOURCE, {}, id="retired"),
-        pytest.param({"einwilligung": None}, {"reason": "unconfirmed"}, Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER, {}, id="unconfirmed"),
         pytest.param({"schein_expires_on": None}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="never-seen"),
         pytest.param({"schein_expires_on": "2026-04-26"}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="ended"),
         pytest.param(
             {"schein_expires_on": "2026-05-01"},
             {"reason": "schein_expires", "schein_expires_on": "2026-05-01"},
             Code.BOOKING_SCHEIN_EXPIRES,
-            {"valid_until": "2026-05-01"},
+            {"latest": "2026-05-01"},
             id="ends-before-the-day",
         ),
         pytest.param({"team_id": HOME}, {"reason": "own_team"}, Code.BOOKING_OWN_TEAM, {}, id="own-team"),

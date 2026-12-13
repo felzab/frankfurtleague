@@ -107,9 +107,7 @@ class Code(StrEnum):
     # Judged on the same references: a referee booked before confirming would be mailed an Einteilung for a panel that
     # address cannot open.
     BOOKING_UNCONFIRMED_SCHIEDSRICHTER = auto()
-    # Judged on the same references, and on a kept referee whose fixture's day or sides the save moves: a referee is
-    # booked only with a licence the league has seen live that runs on the match day, and never onto their own club's
-    # match. The expiry carries the licence's last day as `valid_until`.
+    # Judged on the same references, and on a kept referee whose match's day or sides the save moves.
     BOOKING_WITHOUT_SCHEIN = auto()
     BOOKING_SCHEIN_EXPIRES = auto()
     BOOKING_OWN_TEAM = auto()

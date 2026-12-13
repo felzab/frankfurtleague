@@ -329,7 +329,7 @@ async def pull_booked_spielort(
     return BookedSpielort(inactive_since=row["inactive_since"])
 
 
-# What the booking judges of a referee's row: the save's read and the match editor's offer project the same.
+# What the booking judges of a referee's row, so every read judging one projects the same.
 BOOKED_SCHIEDSRICHTER_FIELDS: Final = ["inactive_since", "einwilligung.confirmed_at", "team_id", "schein_expires_on"]
 
 
@@ -857,11 +857,11 @@ async def _pull_kostenbeitrag_spiel(
 
 
 async def pull_settled_share(*, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession) -> float | None:
-    """A club's settled share as a write about to change the fixture or its answers finds it, for `owe_the_kostenbeitrag_in_session`."""
+    """A club's settled share as a write about to change the fixture or its answers finds it, the figure a change is told against."""
 
-    _, spiel = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
+    raw, _ = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
 
-    return settled_share_of(spiel)
+    return settled_share_of(raw)
 
 
 async def owe_the_kostenbeitrag_in_session(
@@ -878,7 +878,7 @@ async def owe_the_kostenbeitrag_in_session(
     """Owe both clubs' confirmed seats their share where the write settled it or moved it, keyed by the fixture's `version` after it."""
 
     raw, spiel = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
-    after = settled_share_of(spiel)
+    after = settled_share_of(raw)
     if after is None or after == before:
         return
 

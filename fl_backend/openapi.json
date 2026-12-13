@@ -14620,6 +14620,10 @@
             ],
             "title": "Spieltag Start"
           },
+          "stand_in_enterable": {
+            "title": "Stand In Enterable",
+            "type": "boolean"
+          },
           "teams": {
             "anyOf": [
               {
@@ -14647,6 +14651,7 @@
           "spieltag_start",
           "spieltag_end",
           "request_on",
+          "stand_in_enterable",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -22975,7 +22980,7 @@
     },
     "/api/spielbestaetigungen/spiele/{spiel_id}/enter": {
       "post": {
-        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed:\nthe referee agreed already. Their booking met the save's rules as any booking does, the licence among them.",
+        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.",
         "operationId": "spielbestaetigungen_enter_stand_in_zusage",
         "parameters": [
           {
@@ -23135,7 +23140,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/answer/team": {
       "post": {
-        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture: a decline's proposal is the administrator's to act on, and is refused wherever the\nadministrator's own save of that date would be. The second club's agreement while a referee is booked mails both\nclubs their share.",
+        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,\nnever on the booked referee, whom the administrator's save of that date judges.",
         "operationId": "spielbestaetigungen_post_team_answer",
         "parameters": [
           {
@@ -23217,7 +23222,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/enter": {
       "post": {
-        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, the reason saying how.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end. Where it is the second club's agreement while a referee is booked, both clubs are told\ntheir share.",
+        "description": "Record that the party of an open confirmation agreed to its Ansetzung elsewhere than signed in, mailing as its own press would.\n\nThe answer is the league's record of how a date was agreed and is never rewritten; it names nobody, and its reason\ngoes at the season's end.",
         "operationId": "spielbestaetigungen_enter_spielbestaetigung",
         "parameters": [
           {

@@ -5304,6 +5304,7 @@ export interface FLSpieleAdminSingleResponse {
   spielorte: FLSpielEditorSpielort[];
   spieltag_end: string | null;
   spieltag_start: string | null;
+  stand_in_enterable: boolean;
   teams: FLSpielEditorTeam[] | null;
   without_einwilligung: string[];
 }
