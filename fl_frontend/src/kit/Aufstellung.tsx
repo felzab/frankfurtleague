@@ -132,7 +132,7 @@ const placeOf = (value: AufstellungValue, id: string): Place => {
   return value.bench.includes(id) ? { in: "bench" } : { in: "rest" };
 };
 
-const sameplace = (one: Place, other: Place) => one.in === other.in && (one.in !== "slot" || (other.in === "slot" && one.slot === other.slot));
+const samePlace = (one: Place, other: Place) => one.in === other.in && (one.in !== "slot" || (other.in === "slot" && one.slot === other.slot));
 
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
@@ -173,7 +173,7 @@ export const aufstellungStarters = (value: AufstellungValue, nameless: ReadonlyA
  * changes an editor counts for it, where its changed fields are three at the most however many pupils moved.
  */
 export function aufstellungMoves(stored: AufstellungValue, draft: AufstellungValue): number {
-  const moves = [...new Set([...named(stored), ...named(draft)])].filter((id) => !sameplace(placeOf(stored, id), placeOf(draft, id)));
+  const moves = [...new Set([...named(stored), ...named(draft)])].filter((id) => !samePlace(placeOf(stored, id), placeOf(draft, id)));
   return moves.length + (stored.formation === draft.formation ? 0 : 1);
 }
 
@@ -275,7 +275,6 @@ export function Aufstellung({
   const id = useId();
   const faults = useFieldFaults();
   const isDesktop = useDesktop();
-  const isOpen = !readOnly;
   // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
   const [kept, setKept] = useState<{ formation: FLAufstellungFormation; spots: ReadonlyArray<string> } | null>(null);
 
@@ -299,7 +298,7 @@ export function Aufstellung({
   };
 
   /** The name of the line `drawn` puts the spot on, `undefined` where it draws none. */
-  const lineOf = (slot: number, drawn: PitchLines | null = lines) => {
+  const lineNameOf = (slot: number, drawn: PitchLines | null = lines) => {
     let end = 0;
     return lineNames[drawn?.findIndex((size) => (end += size) > slot) ?? -1];
   };
@@ -308,7 +307,7 @@ export function Aufstellung({
     line !== undefined && pupil.position !== undefined && textOf(pupil.position) === textOf(line);
   /** The pupils whose squad position is the spot's line first, then the rest, each part in shirt-number order. */
   const fitFirst = (pupils: ReadonlyArray<AufstellungSpieler>, slot: number | null) => {
-    const line = slot === null ? undefined : lineOf(slot);
+    const line = slot === null ? undefined : lineNameOf(slot);
     if (line === undefined) return pupils;
     return [...pupils.filter((pupil) => playsOn(pupil, line)), ...pupils.filter((pupil) => !playsOn(pupil, line))];
   };
@@ -329,7 +328,7 @@ export function Aufstellung({
     for (const slot of free)
       take(
         slot,
-        left.find((pupil) => playsOn(pupil, lineOf(slot, drawn))),
+        left.find((pupil) => playsOn(pupil, lineNameOf(slot, drawn))),
       );
     for (const slot of free) if (spots[slot] === FREE) take(slot, left[0]);
     return { ...value, formation, spots };
@@ -434,7 +433,7 @@ export function Aufstellung({
     const look = { ground, muted: pupil?.gone !== undefined };
     const groups = groupsFor(to, pupil?.id ?? null);
     // Read-only, or a „+“ with nobody left to name: the mark alone, a free one an empty circle the bench leaves out.
-    if (!isOpen || groups.length === 0) {
+    if (readOnly || groups.length === 0) {
       if (pupil === undefined && to.in === "bench") return null;
       return (
         <span
@@ -496,11 +495,11 @@ export function Aufstellung({
   const adopt = (taken: LastAufstellung) => {
     const held = new Set(namelessAt.keys());
     const inKader = (pupil: string) => byId.has(pupil) && byId.get(pupil)?.gone === undefined;
-    const kept = taken.spieler.filter((entry) => inKader(entry.id));
+    const inSquad = taken.spieler.filter((entry) => inKader(entry.id));
     const spots: Array<{ id: string; slot: number }> = [];
     // A starter whose spot a nameless one holds takes a free spot, as one with none does.
-    const unplaced: typeof kept = [];
-    for (const entry of kept) {
+    const unplaced: typeof inSquad = [];
+    for (const entry of inSquad) {
       if (entry.slot !== null && !held.has(entry.slot)) {
         held.add(entry.slot);
         spots.push({ id: entry.id, slot: entry.slot });
@@ -558,7 +557,7 @@ export function Aufstellung({
                   </div>,
                 ],
           )}
-          {isOpen && firstFree >= 0 && <div className={spotsRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
+          {!readOnly && firstFree >= 0 && <div className={spotsRow.cell()}>{controlOf({ in: "slot", slot: firstFree }, "card")}</div>}
         </div>
       </>
     ) : (
@@ -577,7 +576,7 @@ export function Aufstellung({
           <span className={s.count()}>{namedCount}</span>
         </div>
         <div className={s.body()}>
-          {!isOpen && namedCount === 0 ? (
+          {readOnly && namedCount === 0 ? (
             <EmptyState {...words.none} />
           ) : (
             <>
@@ -587,8 +586,8 @@ export function Aufstellung({
                   options={formations.map((choice) => ({ id: choice.id, label: choice.label }))}
                   value={value.formation}
                   onChange={chooseFormation}
-                  isLocked={!isOpen}
-                  {...(isOpen && last !== null ? { act: { label: words.last, onAction: () => adopt(last) } } : {})}
+                  isLocked={readOnly}
+                  {...(!readOnly && last !== null ? { act: { label: words.last, onAction: () => adopt(last) } } : {})}
                 />
               </div>
               <div className={s.parts()}>
