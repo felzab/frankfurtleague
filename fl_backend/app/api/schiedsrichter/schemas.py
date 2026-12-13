@@ -77,8 +77,7 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     # Who is the administrator's address, as the log's `by` holds it, until the next look or an erasure of that address.
     schein_seen_by: str | None
     schein_seen_at: datetime | None
-    # On no payload: the club whose seat entered the referee, null for the league's entry. It stays the entering club
-    # whatever `team_id` becomes, so the club's card and the mail's opening name who typed the address.
+    # On no payload: the club whose seat typed the address, null for the league's entry and once an administrator moves it.
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString

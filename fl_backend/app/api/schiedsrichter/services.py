@@ -348,14 +348,17 @@ def compose_correction_update(
     if not save_moves_the_link(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
+    # The address is the league's typing now, so no club's card shows it before its referee answers.
+    moved = {**payload, "entered_by_team_id": None}
+
     # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link
     # goes, its mailbox replaced; the reactivation is what asks them.
     if stored.get("inactive_since") is not None:
-        return {"$set": {**payload, TOKEN_HASHES_PATH: []}}, False
+        return {"$set": {**moved, TOKEN_HASHES_PATH: []}}, False
 
     # An unconfirmed referee's old link went to a mailbox nobody reads, and leaving it live is a
     # credential in the wrong inbox.
-    return {"$set": {**payload, **compose_mint_update(today=today)}}, True
+    return {"$set": {**moved, **compose_mint_update(today=today)}}, True
 
 
 def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
