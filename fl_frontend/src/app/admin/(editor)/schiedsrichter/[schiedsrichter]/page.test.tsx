@@ -37,7 +37,7 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
   bookings: [],
 });
 
-/** The same entry once its person confirmed through the link. */
+/** The same entry once its person confirmed through the link and the league saw their licence. */
 const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResponse => {
   const read = unanswered(delivery);
   return {
@@ -47,6 +47,10 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
       name: "Mia Muster",
       first_name: "Mia",
       last_name: "Muster",
+      schein_expires_on: "2027-06-30",
+      schein_seen_by: "admin@example.org",
+      schein_seen_at: "2026-11-04T10:00:00+00:00",
+      schein_state: "valid",
       state: "confirmed",
       einwilligung: { confirmed_at: "2026-11-03", media: false, scope: "internal" },
     },
