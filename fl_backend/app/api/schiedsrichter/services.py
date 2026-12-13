@@ -165,6 +165,12 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
     return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
 
 
+def compose_resend_update(*, today: str) -> dict[str, Any]:
+    """A club's re-send: every earlier link stops working and the deadline stands, so no press keeps an unanswered address longer."""
+
+    return {TOKEN_HASHES_PATH: [], f"{CONFIRMATION_FIELD}.sent_at": today}
+
+
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
     """The record as the person's own press writes it, given and confirmed in that one press."""
 
@@ -377,7 +383,12 @@ INVITE_FIELDS: Mapping[str, int] = {
 }
 
 # What a club's entry judges a row holding its address on.
-HELD_ROW_FIELDS: Mapping[str, int] = {"team_id": 1, f"{EINWILLIGUNG_FIELD}.confirmed_at": 1}
+HELD_ROW_FIELDS: Mapping[str, int] = {
+    "team_id": 1,
+    f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
+    f"{CONFIRMATION_FIELD}.sent_at": 1,
+    f"{CONFIRMATION_FIELD}.deadline": 1,
+}
 
 
 def build_club_schiedsrichter_filter(team_id: Any) -> Mapping[str, Any]:

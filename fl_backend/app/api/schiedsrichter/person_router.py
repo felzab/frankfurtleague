@@ -18,6 +18,7 @@ from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterSpieleResponse,
 )
 from app.api.schiedsrichter.services import (
+    CONFIRMATION_FIELD,
     EINWILLIGUNG_FIELD,
     HELD_ROW_FIELDS,
     build_held_address_filter,
@@ -26,7 +27,7 @@ from app.api.schiedsrichter.services import (
     build_self_schiedsrichter_filter,
     build_self_spiele_pipeline,
     compose_entry,
-    compose_mint_update,
+    compose_resend_update,
     compose_self_spiel,
     find_held_address_refusal,
     takes_the_clubs_resend,
@@ -125,9 +126,8 @@ async def post_club_schiedsrichter(
 ) -> FLPostClubSchiedsrichterResponse:
     """Enter a referee of the team by their address and owe them their confirmation link, as any contact seat of it may.
 
-    An address an unanswered referee tied to the team holds already, whoever entered them, has that referee's link sent
-    again rather than a second row; one another live referee holds is refused. Past the mailbox's bound of open links the
-    row is kept or written and nothing is mailed, refusing nobody.
+    An address the team's own unanswered referee holds has their link sent again, at most once a day and within the
+    mailbox's bound of open links, and one another live referee holds is refused.
     """
 
     email = schiedsrichter_data.email
@@ -154,13 +154,14 @@ async def post_club_schiedsrichter(
         )
 
         if held is not None:
-            # Past the bound the row keeps its standing link: a fresh one mailed nowhere would end the one it holds.
-            if mailed:
+            # Past the bound, or sent today already, the row keeps its standing link: a fresh one unmailed would end it.
+            if mailed and held[CONFIRMATION_FIELD]["sent_at"] < today:
                 await _send_again(
                     schiedsrichter_collection=schiedsrichter_collection,
                     outbox_collection=outbox_collection,
                     schiedsrichter_id=held["_id"],
                     email=email,
+                    deadline=held[CONFIRMATION_FIELD]["deadline"],
                     today=today,
                     now=germany_now,
                     session=session,
@@ -206,15 +207,16 @@ async def _send_again(
     outbox_collection: AsyncCollection,
     schiedsrichter_id: Any,
     email: str,
+    # The held row's own, which the re-send keeps.
+    deadline: str,
     today: str,
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    # As the administration's re-send mints: every earlier link stops working, and the deadline restarts from today.
     updated = await patch_one_in_db(
         collection=schiedsrichter_collection,
         db_filter={"_id": schiedsrichter_id},
-        update={"$set": compose_mint_update(today=today)},
+        update={"$set": compose_resend_update(today=today)},
         session=session,
         expected_version=None,
         return_document=ReturnDocument.AFTER,
@@ -223,7 +225,7 @@ async def _send_again(
         outbox_collection=outbox_collection,
         schiedsrichter_id=schiedsrichter_id,
         email=email,
-        deadline=confirmation_deadline_from(today=today),
+        deadline=deadline,
         version=updated[VERSION_FIELD],
         now=now,
         session=session,

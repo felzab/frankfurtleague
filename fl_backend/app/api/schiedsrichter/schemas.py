@@ -82,7 +82,7 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString
-    # On no payload: the create owes the first link, and every later one restarts it.
+    # On no payload: the create owes the first link, and every later one restarts it but a club's re-send, which keeps its deadline.
     confirmation: FLConfirmation
     # On no payload, each stored null until it holds a value: the create stores no record or birthdate before
     # confirmation.
@@ -224,8 +224,8 @@ class FLPostClubSchiedsrichterPayload(BasePayload):
 class FLPostClubSchiedsrichterResponse(BaseReadModel):
     """What a club's entry did: a new referee entered, or the link of its own unanswered one sent again."""
 
-    # True where the address belonged to an unanswered referee tied to the club already, whose link the press sends again;
-    # said the same way where the mailbox's bound mails nothing, so the answer tells nobody what that mailbox holds.
+    # True where the address belonged to the club's own unanswered referee, whether or not the press mailed their link, so
+    # the answer tells nobody what that mailbox holds.
     sent_again: bool
 
 
