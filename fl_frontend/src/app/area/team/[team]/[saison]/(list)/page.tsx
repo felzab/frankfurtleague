@@ -13,7 +13,7 @@ import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
-import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { schiedsrichterChip, schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterChip";
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
@@ -154,7 +154,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
 /** The club's referees are live ones alone, so none is retired. */
 const schiedsrichterRow = (row: FLTeamPanelSchiedsrichter) => ({
   id: row.schiedsrichter_id,
-  name: { record: row.name },
+  name: schiedsrichterName(row),
   chip: schiedsrichterChip({ ...row, inactive_since: null }),
 });
 

@@ -4,7 +4,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { getSchiedsrichter } from "@/features/schiedsrichter/queries";
-import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
+import { schiedsrichterChip, schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterChip";
 import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { ListPage } from "@/kit/ListPage";
 import { MailRow } from "@/kit/MailRow";
@@ -24,12 +24,13 @@ export const metadata = pageMetadata(ROUTES.adminSchiedsrichter);
 function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
   return {
     id: schiedsrichter.id,
-    name: { record: schiedsrichter.name },
+    name: schiedsrichterName(schiedsrichter),
     href: ROUTES.adminSchiedsrichterRecord.path(schiedsrichter.id),
     chip: schiedsrichterChip(schiedsrichter),
     muted: schiedsrichter.inactive_since !== null,
     cells: {
-      email: { record: schiedsrichter.kontakt.email },
+      // An unconfirmed referee's name cell is their address already, which the phone shows without this column.
+      email: schiedsrichter.state === "confirmed" ? { record: schiedsrichter.kontakt.email } : COPY.shared.noValue,
       phone: schiedsrichter.kontakt.phone === null ? COPY.shared.noValue : { record: schiedsrichter.kontakt.phone },
     },
   };
