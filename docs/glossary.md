@@ -71,11 +71,9 @@ cap `fl_backend/app/api/spieler/schemas.py :: FLKaderRoom`; the other senses
 gives their `first_name` and `last_name` on their confirmation, both null until then; two referees
 may share a name, and one address holds one live row. The row names the club the referee belongs to
 by `team_id`, null for none, the club whose contact person entered them by `entered_by_team_id`,
-null for the league's entry, and a fee that stays null until an administrator sets it. The club's
-Übersicht lists each live referee of the club by name once they confirm, and by address before then
-where the club entered them. On a match a referee is referenced as `{schiedsrichter_id, payment}`,
-the two names joined beside it at read; a null `schiedsrichter_id` names nobody, a played match's
-referee erased since.\
+null for the league's entry, and a fee that stays null until an administrator sets it. On a match a
+referee is referenced as `{schiedsrichter_id, payment}`, the two names joined beside it at read; a
+null `schiedsrichter_id` names nobody, a played match's referee erased since.\
 **In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichter`; on a match
 `fl_backend/app/api/spiele/schemas.py :: FLSpielSchiedsrichterFieldRecord`.
 
@@ -84,7 +82,7 @@ referee erased since.\
 **Is:** a referee's licence, which an administrator checks live in the DFBnet app and records as its
 last day, `schein_expires_on`, beside who looked and when. The server judges it on its own Berlin
 day as `schein_state`: `valid` through its last day, else `missing`, a licence nobody has seen
-included. The chip on a page shortens it to „Schein“.\
+included. A page's chip reads a `missing` one „Nicht geprüft“ (`COPY.shared.state.withoutSchein`).\
 **In code:** `fl_backend/app/api/schiedsrichter/schemas.py :: schein_state_of`.
 
 ### `Spielort`
@@ -470,10 +468,9 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it. It is also the name of the mail telling both clubs their share once a referee is booked
-and both agreed to the Ansetzung, and again whenever a save moves it. All three name the league's
-account to pay it to where the host sets one, read from the frontend's environment and never
-stored.\
+stores it. It is also the name of the mail telling both clubs their settled share. All three name
+the league's account to pay it to where the host sets one, read from the frontend's environment and
+never stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
 `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
 `fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
@@ -520,8 +517,8 @@ association jointly; content in code, never stored.\
 ### `Disziplinarausschuss`
 
 **Is:** the league's disciplinary committee, which the agreement with the schools sets up and which
-decides the fines it lists, a no-show's among them. The site names it where it says who decides a
-fine, and records nothing of it.\
+decides the fines it lists, a no-show's among them, and an abandoned match's „Spielwertung“. The
+site names it where it says who decides a fine, and records nothing of it.\
 **In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.questions.noShow`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
