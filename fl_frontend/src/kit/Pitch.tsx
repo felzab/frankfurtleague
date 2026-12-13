@@ -253,8 +253,8 @@ export function MarkFace(props: FaceProps) {
             size={16}
           />
         </span>
-        {/* The name's line, empty, so a free spot stands as tall as a filled one. */}
-        <span className={s.name({ class: "h-4" })} />
+        {/* The name's line, empty and unpainted, so a free spot stands as tall as a filled one. */}
+        <span className="block h-4" />
       </>
     );
   }
