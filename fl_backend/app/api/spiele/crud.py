@@ -324,6 +324,21 @@ async def pull_booked_spielort(
     return BookedSpielort(inactive_since=row["inactive_since"])
 
 
+# What the booking judges of a referee's row: the save's read and the match editor's offer project the same.
+BOOKED_SCHIEDSRICHTER_FIELDS: Final = ["inactive_since", "einwilligung.confirmed_at", "team_id", "schein_expires_on"]
+
+
+def booked_schiedsrichter_of(row: Mapping[str, Any]) -> BookedSchiedsrichter:
+    """A referee's row read through `BOOKED_SCHIEDSRICHTER_FIELDS`, as the booking judges it."""
+
+    return BookedSchiedsrichter(
+        inactive_since=row["inactive_since"],
+        confirmed=is_confirmed(row.get("einwilligung")),
+        team_id=row["team_id"],
+        schein_expires_on=row["schein_expires_on"],
+    )
+
+
 async def pull_booked_schiedsrichter(
     schiedsrichter_collection: ReadCollection,
     schiedsrichter_id: CustomObjectId | None,
@@ -334,13 +349,11 @@ async def pull_booked_schiedsrichter(
     if schiedsrichter_id is None:
         return None
 
-    row = await schiedsrichter_collection.find_one(
-        {"_id": schiedsrichter_id}, {"inactive_since": 1, "einwilligung.confirmed_at": 1}, session=session
-    )
+    row = await schiedsrichter_collection.find_one({"_id": schiedsrichter_id}, BOOKED_SCHIEDSRICHTER_FIELDS, session=session)
     if row is None:
         return None
 
-    return BookedSchiedsrichter(inactive_since=row["inactive_since"], confirmed=is_confirmed(row.get("einwilligung")))
+    return booked_schiedsrichter_of(row)
 
 
 async def anchor_a_booked_schiedsrichter(
@@ -676,7 +689,7 @@ async def _judge_spiel_save(
             session=session,
         ),
     )
-    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules)
+    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules, today=clock.german_day(now))
 
     # Read last, before the one rule it feeds: it spans every season's fixtures.
     booked = await pull_booked_slots(

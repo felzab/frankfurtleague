@@ -59,6 +59,9 @@ export const Code = {
   team_entry_bewerbung_open: "team_entry_bewerbung_open",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
+  booking_without_schein: "booking_without_schein",
+  booking_schein_expires: "booking_schein_expires",
+  booking_own_team: "booking_own_team",
   spiel_double_booked: "spiel_double_booked",
   spiel_outside_spieltag: "spiel_outside_spieltag",
   spieltag_outside_saison: "spieltag_outside_saison",
@@ -4805,17 +4808,41 @@ export interface FLSpielEditorBericht {
   version: number;
 }
 
+export type FLSpielEditorBookingRefusedReason = (typeof FLSpielEditorBookingRefusedReason)[keyof typeof FLSpielEditorBookingRefusedReason];
+
+export const FLSpielEditorBookingRefusedReason = {
+  retired: "retired",
+  unconfirmed: "unconfirmed",
+  without_schein: "without_schein",
+  own_team: "own_team",
+} as const;
+
 /**
- * A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.
+ * Why the save refuses to book a referee onto the fixture as it stands.
+ */
+export interface FLSpielEditorBookingRefused {
+  reason: FLSpielEditorBookingRefusedReason;
+}
+
+/**
+ * A referee whose licence ends before the fixture's day, which the save refuses to book onto it.
+ */
+export interface FLSpielEditorBookingScheinExpires {
+  reason: "schein_expires";
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  schein_expires_on: string;
+}
+
+/**
+ * A referee the editor offers: their whole name, the fee they default to, and why the save refuses to book them here.
  */
 export interface FLSpielEditorSchiedsrichter {
-  confirmed: boolean;
   default_payment: number | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  inactive_since: string | null;
   /** @minLength 1 */
   name: string;
+  refusal: FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires | null;
 }
 
 /**
@@ -6007,6 +6034,9 @@ export const FieldCode = {
   ansetzung_vorschlag_unchanged: "ansetzung_vorschlag_unchanged",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
+  booking_without_schein: "booking_without_schein",
+  booking_schein_expires: "booking_schein_expires",
+  booking_own_team: "booking_own_team",
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",

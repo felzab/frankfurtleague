@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import Field
 
@@ -34,7 +34,7 @@ from app.api.spielbestaetigungen.services import (
     request_is_due,
     state_of,
 )
-from app.api.spiele.crud import MEMBERSHIP_FIELDS, membership_of
+from app.api.spiele.crud import BOOKED_SCHIEDSRICHTER_FIELDS, MEMBERSHIP_FIELDS, booked_schiedsrichter_of, membership_of
 from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLSpiel,
@@ -46,6 +46,7 @@ from app.api.spiele.schemas import (
 from app.api.spiele.services import (
     build_spiele_pipeline,
     find_eligibility_refusal,
+    judge_schiedsrichter_booking,
     judge_spieltag_occupancy,
     stored_in_slice,
 )
@@ -55,7 +56,7 @@ from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, VERSION_FIELD, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
-from app.shared.einwilligung import is_confirmed, seat_is_confirmed
+from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -73,17 +74,32 @@ class FLSpielEditorSpielort(BaseReadModel):
     inactive_since: CustomOptionalDateString
 
 
+class FLSpielEditorBookingRefused(BaseReadModel):
+    """Why the save refuses to book a referee onto the fixture as it stands."""
+
+    reason: Literal["retired", "unconfirmed", "without_schein", "own_team"]
+
+
+class FLSpielEditorBookingScheinExpires(BaseReadModel):
+    """A referee whose licence ends before the fixture's day, which the save refuses to book onto it."""
+
+    reason: Literal["schein_expires"]
+    # The licence's last day, which the picker's note names.
+    schein_expires_on: CustomDateString
+
+
 class FLSpielEditorSchiedsrichter(BaseReadModel):
-    """A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired."""
+    """A referee the editor offers: their whole name, the fee they default to, and why the save refuses to book them here."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # The address where the entry holds no name yet, as the administration's list names it.
     name: CustomNonEmptyString
-    # Null for a club's entry no administrator has saved yet, which no booking can name.
+    # Null for a club's entry no administrator has saved yet, which holds no licence the league saw and so a `refusal`.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # Offered unconfirmed too, so the editor marks the one a save refuses.
-    confirmed: bool
-    inactive_since: CustomOptionalDateString
+    # Judged by the save's own booking rule on the fixture as it stands, null where it books them: a refused referee is
+    # offered too, so the picker marks them. The booked one is judged alike, since a change on their own record or the
+    # bracket's fill of a side breaks a booking with no save refusing it.
+    refusal: Annotated[FLSpielEditorBookingRefused | FLSpielEditorBookingScheinExpires, Field(discriminator="reason")] | None
 
 
 class FLSpielEditorTeam(BaseReadModel):
@@ -509,7 +525,7 @@ async def read_spiel_editor(
                 ADMIN_NAME_STAGE,
                 ADMIN_NAME_ORDER,
                 {"$limit": LIST_LIMIT_DEFAULT},
-                {"$project": {"name": 1, "default_payment": 1, "inactive_since": 1, "einwilligung.confirmed_at": 1}},
+                {"$project": {"name": 1, "default_payment": 1, **dict.fromkeys(BOOKED_SCHIEDSRICHTER_FIELDS, 1)}},
             ],
             collation=GERMAN_COLLATION,
         ),
@@ -553,6 +569,15 @@ async def read_spiel_editor(
             }
         )
 
+    sides = [side.team_id for side in (spiel.team1, spiel.team2) if side is not None]
+    today = clock.german_day(now)
+
+    def refusal_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        refusal = judge_schiedsrichter_booking(booked_schiedsrichter_of(row), date=spiel.date, team_ids=sides, today=today)
+        if refusal is None:
+            return None
+        return {"reason": refusal.reason, **({} if refusal.schein_expires_on is None else {"schein_expires_on": refusal.schein_expires_on})}
+
     return FLSpieleAdminSingleResponse(
         spiel=spiel,
         spieltag_start=span["start"],
@@ -562,10 +587,7 @@ async def read_spiel_editor(
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
         elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["points"]["kind"] == "elfmeterschiessen",
         spielorte=[FLSpielEditorSpielort.model_validate(row) for row in spielorte_raw],
-        schiedsrichter=[
-            FLSpielEditorSchiedsrichter.model_validate({**row, "confirmed": is_confirmed(row.get("einwilligung"))})
-            for row in schiedsrichter_raw
-        ],
+        schiedsrichter=[FLSpielEditorSchiedsrichter.model_validate({**row, "refusal": refusal_of(row)}) for row in schiedsrichter_raw],
         teams=teams,
         spielbericht=spielbericht,
         spielbestaetigungen=[editor_row(row) for row in spielbestaetigungen_raw],

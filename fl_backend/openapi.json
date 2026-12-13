@@ -93,6 +93,9 @@
           "team_entry_bewerbung_open",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
+          "booking_without_schein",
+          "booking_schein_expires",
+          "booking_own_team",
           "spiel_double_booked",
           "spiel_outside_spieltag",
           "spieltag_outside_saison",
@@ -11565,13 +11568,50 @@
         "title": "FLSpielEditorBericht",
         "type": "object"
       },
-      "FLSpielEditorSchiedsrichter": {
-        "description": "A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired.",
+      "FLSpielEditorBookingRefused": {
+        "description": "Why the save refuses to book a referee onto the fixture as it stands.",
         "properties": {
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
+          "reason": {
+            "enum": [
+              "retired",
+              "unconfirmed",
+              "without_schein",
+              "own_team"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FLSpielEditorBookingRefused",
+        "type": "object"
+      },
+      "FLSpielEditorBookingScheinExpires": {
+        "description": "A referee whose licence ends before the fixture's day, which the save refuses to book onto it.",
+        "properties": {
+          "reason": {
+            "const": "schein_expires",
+            "title": "Reason",
+            "type": "string"
           },
+          "schein_expires_on": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Schein Expires On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "schein_expires_on"
+        ],
+        "title": "FLSpielEditorBookingScheinExpires",
+        "type": "object"
+      },
+      "FLSpielEditorSchiedsrichter": {
+        "description": "A referee the editor offers: their whole name, the fee they default to, and why the save refuses to book them here.",
+        "properties": {
           "default_payment": {
             "anyOf": [
               {
@@ -11589,30 +11629,45 @@
             "title": "Id",
             "type": "string"
           },
-          "inactive_since": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "refusal": {
             "anyOf": [
               {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
+                "discriminator": {
+                  "mapping": {
+                    "own_team": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "retired": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "schein_expires": "#/components/schemas/FLSpielEditorBookingScheinExpires",
+                    "unconfirmed": "#/components/schemas/FLSpielEditorBookingRefused",
+                    "without_schein": "#/components/schemas/FLSpielEditorBookingRefused"
+                  },
+                  "propertyName": "reason"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FLSpielEditorBookingRefused"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FLSpielEditorBookingScheinExpires"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Inactive Since"
-          },
-          "name": {
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
+            "title": "Refusal"
           }
         },
         "required": [
           "id",
           "name",
           "default_payment",
-          "confirmed",
-          "inactive_since"
+          "refusal"
         ],
         "title": "FLSpielEditorSchiedsrichter",
         "type": "object"
@@ -17880,6 +17935,9 @@
           "ansetzung_vorschlag_unchanged",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
+          "booking_without_schein",
+          "booking_schein_expires",
+          "booking_own_team",
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",

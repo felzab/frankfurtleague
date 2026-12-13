@@ -1,6 +1,6 @@
 """The match editor's confirmation rows, judged as the party's pages judge them, its line-ups, report, pictures and whom they may not show."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -10,14 +10,19 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
+from app.api.spiele.crud import preview_spiel_save
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
-from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
+from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpielJoinedInternalListAdapter
 from app.core import clock
+from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
+from app.core.exceptions import FieldRefusal
 from tests import documents
 from tests.database import a_clean_database
 from tests.handles import wired
+from tests.payloads import spiel_patch_body
+from tests.spiel_saves import save_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -336,6 +341,74 @@ async def test_a_live_schiedsrichter_holding_no_fee_yet_is_offered_without_one(m
     assert [(entry.id, entry.name, entry.default_payment) for entry in editor.schiedsrichter] == [
         (SCHIEDSRICHTER, "neu.eingetragen@example.com", None)
     ]
+
+
+async def _booking_refused(judged: Awaitable[Any]) -> tuple[str, dict[str, Any]] | None:
+    """The code and bounds the save's judgement refuses the referee's box with, or `None` where it passes."""
+
+    try:
+        await judged
+    except FieldRefusal as refusal:
+        (fault,) = (fault for fault in refusal.faults if fault.path == ("schiedsrichter", "schiedsrichter_id"))
+        return fault.code, dict(fault.bounds)
+
+    return None
+
+
+# Read and judged on 27 April, the match on 2 May, which the save below moves to 3 May.
+JUDGED_AT = clock.german_instant("2026-04-27", "12:00:00")
+MOVED_TO = "2026-05-03"
+SCHEIN_VALID = "2027-06-30"
+
+
+@pytest.mark.parametrize(
+    ("record", "served", "code", "bounds"),
+    [
+        pytest.param({"inactive_since": "2026-04-20"}, {"reason": "retired"}, Code.BOOKING_UNKNOWN_RESOURCE, {}, id="retired"),
+        pytest.param({"einwilligung": None}, {"reason": "unconfirmed"}, Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER, {}, id="unconfirmed"),
+        pytest.param({"schein_expires_on": None}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="never-seen"),
+        pytest.param({"schein_expires_on": "2026-04-26"}, {"reason": "without_schein"}, Code.BOOKING_WITHOUT_SCHEIN, {}, id="ended"),
+        pytest.param(
+            {"schein_expires_on": "2026-05-01"},
+            {"reason": "schein_expires", "schein_expires_on": "2026-05-01"},
+            Code.BOOKING_SCHEIN_EXPIRES,
+            {"valid_until": "2026-05-01"},
+            id="ends-before-the-day",
+        ),
+        pytest.param({"team_id": HOME}, {"reason": "own_team"}, Code.BOOKING_OWN_TEAM, {}, id="own-team"),
+        pytest.param({}, None, None, {}, id="bookable"),
+    ],
+)
+async def test_the_picker_serves_the_reason_the_save_refuses_a_booking_for(
+    mongo_replica_set_url: str, record: dict[str, Any], served: dict[str, Any] | None, code: Code | None, bounds: dict[str, Any]
+):
+    """The offer and the refusal read one judgement: a referee the picker offers is one the save books, and a greyed one it refuses."""
+
+    spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
+    schiedsrichter = documents.confirmed_schiedsrichter_document(
+        SCHIEDSRICHTER, "pfiff@example.com", "Rita Pfiff", confirmed_at="2026-03-01", **{"schein_expires_on": SCHEIN_VALID, **record}
+    )
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SCHIEDSRICHTER].insert_one(schiedsrichter)
+        editor = await _editor_read(database, spiel["_id"], now=JUDGED_AT)
+        # The save moving the match a day keeps the referee and judges the booking again, as a fresh booking is judged.
+        payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel, date=MOVED_TO))
+        async with client.start_session(snapshot=True) as session:
+            refused = await _booking_refused(
+                preview_spiel_save(
+                    spiel_id=spiel["_id"], payload=payload, collections=save_collections(database), now=JUDGED_AT, session=session
+                )
+            )
+
+    (offered,) = editor.schiedsrichter
+    assert (None if offered.refusal is None else offered.refusal.model_dump()) == served
+    assert refused == (None if code is None else (code, bounds))
 
 
 async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_replica_set_url: str):

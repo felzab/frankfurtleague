@@ -355,6 +355,15 @@ The pages narrow the offer and name what they cannot narrow; they never replace 
 entry form disables a group it can see is full, and the endpoint still judges the entry, because a
 stale form and a direct request each reach it; on a public page the direct request is anyone's.
 
+A referee is booked onto a match only once confirmed, with a licence the league has seen live that
+runs through the match's day, and never onto a match their own club plays. One function judges a
+retired referee (`booking_unknown_resource`), an unconfirmed one
+(`booking_unconfirmed_schiedsrichter`), a licence never seen or ended (`booking_without_schein`),
+one ending before the day (`booking_schein_expires`, naming its last day) and the referee's club as
+a side (`booking_own_team`), for the save and for the match editor's picker alike, which greys each
+referee the save would refuse with the reason. The save judges a referee it books, one a fixture it
+reopens keeps, and one kept on a match still to be played whose day or side it moves.
+
 Every refusal reaches a client as a code and never as a message, since the frontend writes every
 word a person reads ([the failure body](backend/overview.md#errors)).
 
@@ -389,6 +398,11 @@ and never stored, so no later feature can come to depend on a flag.
   `booking_unknown_resource` judges what a save books, and a bracket resolution reopening a fixture
   books nothing; refusing it would refuse the correction upstream. The booking is reported as a
   fault.
+- **A referee booked onto a match their club now plays, or past their licence's last day.** The
+  bracket filling a knockout side inside a result's save, and a change on the referee's own record,
+  their club set or their licence's day moved earlier, are judged by no save: the first would refuse
+  a result about another fixture, the second the referee editor's save over matches it does not
+  show. The match editor names the booked referee's reason beside them.
 - **One venue or referee claimed by two fixtures under four hours apart.** `spiel_double_booked`
   refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
   which fixture moves is a competition call.

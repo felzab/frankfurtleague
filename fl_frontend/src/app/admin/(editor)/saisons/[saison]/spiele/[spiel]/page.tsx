@@ -31,6 +31,7 @@ import type {
   FLSpielbestaetigungEditorRow,
   FLSpieleAdminSingleResponse,
   FLSpielEditorBericht,
+  FLSpielEditorSchiedsrichter,
   FLSpielJoinedAdmin,
   FLSpielTeamFieldJoined,
 } from "@/core/generated/client/types";
@@ -316,6 +317,22 @@ function aufstellungRows(view: FLSpieleAdminSingleResponse, closed: boolean): Ar
   });
 }
 
+/** A referee's note in the picker, by the reason the save refuses to book them onto the match as it stands. */
+function refusalNote(refusal: NonNullable<FLSpielEditorSchiedsrichter["refusal"]>): Copy {
+  switch (refusal.reason) {
+    case "retired":
+      return COPY.shared.retired;
+    case "unconfirmed":
+      return COPY.shared.state.unconfirmed;
+    case "without_schein":
+      return COPY.shared.state.withoutSchein;
+    case "schein_expires":
+      return COPY.shared.validUntil(dayOf(refusal.schein_expires_on));
+    case "own_team":
+      return WORDS.ownTeamPlays;
+  }
+}
+
 function teamsOf(view: FLSpieleAdminSingleResponse): Team[] | null {
   return (
     view.teams?.map((team) =>
@@ -382,18 +399,14 @@ export default async function SpielEditorPage({ params }: Props) {
           ? [{ option: { id: NOBODY, label: COPY.shared.nobody }, price: saved.schiedsrichter.payment }]
           : []),
         ...view.schiedsrichter.map((person): { option: Option; price: number } => ({
-          // A referee who has not confirmed their entry is listed, so they read as waiting and never as missing, and is
-          // not to be chosen; the match's own retired referee stays listed as its retired venue does. One holding no fee
-          // yet, which an administrator's save sets, is not to be chosen either, since choosing fills in the fee; its
-          // price is then never read.
+          // A referee the save refuses to book here is listed, so they read as unbookable and never as missing, with the
+          // reason the save gives; the match's own retired referee stays listed as its retired venue does. One holding no
+          // fee is refused for the licence nobody has seen, since the save recording the look sets the fee, so its price
+          // is never read.
           option:
-            person.inactive_since !== null
-              ? { id: person.id, label: { record: person.name }, isDisabled: true, note: COPY.shared.retired }
-              : !person.confirmed
-                ? { id: person.id, label: { record: person.name }, isDisabled: true, note: COPY.shared.state.unconfirmed }
-                : person.default_payment === null
-                  ? { id: person.id, label: { record: person.name }, isDisabled: true }
-                  : { id: person.id, label: { record: person.name } },
+            person.refusal === null
+              ? { id: person.id, label: { record: person.name } }
+              : { id: person.id, label: { record: person.name }, isDisabled: true, note: refusalNote(person.refusal) },
           price: person.default_payment ?? 0,
         })),
       ]}

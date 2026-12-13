@@ -41,7 +41,7 @@ from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
 from tests.records import record_collections
-from tests.spiel_saves import call_patch, payload_for, save_collections
+from tests.spiel_saves import SCHEIN_VALID_UNTIL, call_patch, payload_for, save_collections
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -147,7 +147,7 @@ def spielbestaetigung(row_id: ObjectId, team_id: ObjectId, **fields: Any) -> dic
 
 @asynccontextmanager
 async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The running season, its two clubs with three seats each, the fixture, its ground and referee, and one open row per club."""
+    """The running season, its two clubs with three seats each, the fixture, its ground and its bookable referee, and one open row per club."""
 
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
@@ -158,7 +158,12 @@ async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> A
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
-                SCHIEDSRICHTER, email="otto@example.com", name=SCHIEDSRICHTER_NAME, default_payment=20, einwilligung=None
+                SCHIEDSRICHTER,
+                email="otto@example.com",
+                name=SCHIEDSRICHTER_NAME,
+                default_payment=20,
+                einwilligung=confirmed_einwilligung(),
+                schein_expires_on=SCHEIN_VALID_UNTIL,
             )
         )
         await database[Collection.SPIELE].insert_one(spiel())
@@ -683,16 +688,20 @@ def schiedsrichter_row(row_id: ObjectId = SCHIEDSRICHTER_ROW, *, schiedsrichter_
 
 @asynccontextmanager
 async def on_a_refereed_spiel(url: str, *, spiele: Sequence[dict[str, Any]] = ()) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """`on_a_spiel` with its referee confirmed, Ute confirmed and booked nowhere, and the referee's row beside the clubs'."""
+    """`on_a_spiel` with Ute confirmed and booked nowhere, and the referee's row beside the clubs'."""
 
     async with on_a_spiel(url, rows=[spielbestaetigung(ROW1, TEAM1), spielbestaetigung(ROW2, TEAM2), schiedsrichter_row()]) as (
         database,
         client,
     ):
-        await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": confirmed_einwilligung()}})
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
-                UTE, email=UTE_ADDRESS, name="Ute Lang", default_payment=20, einwilligung=confirmed_einwilligung()
+                UTE,
+                email=UTE_ADDRESS,
+                name="Ute Lang",
+                default_payment=20,
+                einwilligung=confirmed_einwilligung(),
+                schein_expires_on=SCHEIN_VALID_UNTIL,
             )
         )
         if spiele:

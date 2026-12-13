@@ -25,6 +25,7 @@ from tests import documents
 from tests.documents import kontaktperson_document
 from tests.handles import wired
 from tests.outbox import drained
+from tests.spiel_saves import SCHEIN_VALID_UNTIL
 
 SAISON_ID = "2026"
 PAST_SAISON_ID = "2025"
@@ -119,7 +120,11 @@ def junction(team_id: ObjectId, *, saison_id: str = SAISON_ID, **fields: Any) ->
 
 
 def schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str) -> dict[str, Any]:
-    return documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=None)
+    """A referee a save books: confirmed and holding a licence the league saw, so a move of their match keeps the booking."""
+
+    return documents.confirmed_schiedsrichter_document(
+        schiedsrichter_id, email, name, confirmed_at="2126-01-20", schein_expires_on=SCHEIN_VALID_UNTIL
+    )
 
 
 async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]], junctions: list[dict[str, Any]] | None = None) -> None:
