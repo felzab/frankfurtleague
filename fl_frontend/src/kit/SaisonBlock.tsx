@@ -29,6 +29,8 @@ type OpeningSide = RecordText | null;
  */
 type Opening = {
   spieltag: Copy;
+  /** Its day, where the label counts to the season's start rather than to its kick-off. */
+  when?: Copy;
   team1: OpeningSide;
   team2: OpeningSide;
   /** What befell the match, drawn after its plaques as every match block draws it. */
@@ -90,9 +92,11 @@ const block = tv({
     // A state worded rather than listed, inside the card's padding.
     padded: "grid gap-4 p-4",
     line: "text-sm text-fg-muted",
-    // The plaques alone, one short line a phone never wraps.
-    opening: "flex items-center gap-2 text-sm",
+    // One short line, which a phone too narrow for it breaks between its parts rather than inside one.
+    opening: "flex flex-wrap items-center gap-2 text-sm",
     openingLabel: "text-fg-muted",
+    // A date as a match's row draws its own.
+    openingWhen: "font-numeric text-fg-muted",
   },
   variants: {
     // A stage card's words read at its head's size.
@@ -119,6 +123,7 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
           {state.opening !== undefined && (
             <p className={slots.opening()}>
               {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
+              {state.opening.when !== undefined && <span className={slots.openingWhen()}>{state.opening.when}</span>}
               <OpeningPlaque side={state.opening.team1} />
               <span aria-hidden>{COPY.shared.versus}</span>
               <OpeningPlaque side={state.opening.team2} />
