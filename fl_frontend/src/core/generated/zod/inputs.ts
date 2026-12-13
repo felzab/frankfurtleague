@@ -1755,7 +1755,7 @@ export const SaisonsGetTorschuetzenParams = zod.object({
  * create would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
-export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
+export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin = 0;
 
 export const schiedsrichterPostSchiedsrichterBodyEmailMin = 1;
 export const schiedsrichterPostSchiedsrichterBodyEmailMax = 254;
@@ -1764,7 +1764,7 @@ export const schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^
 
 export const SchiedsrichterPostSchiedsrichterBody = zod
   .object({
-    default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
+    default_payment: zod.union([zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentOneMin), zod.null()]),
     email: zod.string().min(schiedsrichterPostSchiedsrichterBodyEmailMin).max(schiedsrichterPostSchiedsrichterBodyEmailMax),
     team_id: zod.union([zod.string().regex(schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
   })

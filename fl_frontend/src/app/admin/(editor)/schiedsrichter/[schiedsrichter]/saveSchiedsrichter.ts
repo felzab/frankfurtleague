@@ -71,8 +71,8 @@ export const saveSchiedsrichter = action({
         team_id: teamId === undefined ? stored.team_id : teamId,
         schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
         kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
-        // The stored figure where the box is blank, never the text the editor shows it as.
-        default_payment: typed ?? stored.default_payment,
+        // The stored figure where the fee was left alone, never the text the editor shows it as; an emptied box clears it.
+        default_payment: typed === undefined ? stored.default_payment : typed,
         version,
       },
       { dry_run: dryRun },

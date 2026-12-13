@@ -3988,8 +3988,7 @@ export interface FLPostSaisonPayload {
  * The league's entry: the address the referee confirms at, who gives the rest of their details themselves.
  */
 export interface FLPostSchiedsrichterPayload {
-  /** @minimum 0 */
-  default_payment: number;
+  default_payment: number | null;
   /**
    * @minLength 1
    * @maxLength 254

@@ -45,7 +45,8 @@ class FLPostSchiedsrichterPayload(BasePayload):
 
     email: CustomEmail
     team_id: CustomObjectId | None
-    default_payment: int = Field(ge=0)
+    # Null where no fee is agreed yet, as the editor's save takes one.
+    default_payment: Annotated[int, Field(ge=0)] | None
 
 
 class FLPatchSchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
