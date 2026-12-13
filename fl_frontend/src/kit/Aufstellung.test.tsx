@@ -75,6 +75,7 @@ function Held({
   nameless = [],
   last = null,
   faults,
+  readOnly = false,
 }: {
   spieler: AufstellungSpieler[];
   start: AufstellungValue;
@@ -82,6 +83,7 @@ function Held({
   nameless?: ReadonlyArray<NamelessEntry>;
   last?: LastAufstellung | null;
   faults?: FieldFaults;
+  readOnly?: boolean;
 }) {
   const [value, setValue] = useState(start);
   return (
@@ -104,6 +106,7 @@ function Held({
         last={last}
         startersMax={MAX}
         words={WORDS}
+        readOnly={readOnly}
       />
     </HeldForm>
   );
@@ -260,14 +263,23 @@ describe("a line-up's spots", () => {
   it("say on a mark why its pupil cannot stand there, under his name, describing its control", async () => {
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
-    renderUnderNext(
+    const marked = (readOnly: boolean) => (
       <Held
         spieler={[...regulars, nominee(20)]}
         start={lineUp({ ...tenStart, 10: 20 }, [11])}
         faults={{ [`spieler.${idOf(2)}`]: COPY.kader.deregistered }}
-      />,
-      AT_ADDRESS,
+        readOnly={readOnly}
+      />
     );
+    const { unmount } = renderUnderNext(marked(true), AT_ADDRESS);
+    // A closed line-up's mark is no control, so its note is spoken in it, once.
+    const heard = line(ABWEHR)
+      .getAllByText(COPY.kader.deregistered)
+      .filter((text) => text.closest("[aria-hidden='true']") === null);
+    expect(heard).toHaveLength(1);
+    unmount();
+
+    renderUnderNext(marked(false), AT_ADDRESS);
 
     const said = (button: HTMLElement, nummer: number, note: string) => {
       expect(within(button).getByText(`S. ${String(nummer)}`)).toBeTruthy();

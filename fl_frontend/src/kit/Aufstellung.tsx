@@ -443,6 +443,8 @@ export function Aufstellung({
           aria-hidden={pupil === undefined}
           className={markLook(look)}>
           {face}
+          {/* No control for the note to describe, so it is spoken in the mark. */}
+          {note !== undefined && <span className="sr-only">{note.text}</span>}
         </span>
       );
     }
