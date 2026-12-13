@@ -1219,7 +1219,6 @@ export const SERVER_COPY = catalogue({
           "widersprichst du in einer Bewerbung, die Ansprechperson;",
           "wer ein Spiel deines Teams pfeift;",
           "pfeifst du, die Kontaktpersonen der Teams, die dich stellen, deine Adresse eintragen oder deren Spiel du pfeifst;",
-          "bei einem Zugang zur Verwaltung alle, die einen haben, und die Person, um die es geht;",
           "Hetzner Online GmbH, Nürnberg;",
           "Cloudflare, Inc.;",
           "MongoDB, Inc.;",
