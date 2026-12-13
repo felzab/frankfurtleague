@@ -139,7 +139,7 @@ export const COPY = catalogue({
       confirmed: "Bestätigt",
       unconfirmed: "Unbestätigt",
       /** A confirmed referee whose licence nobody has seen, or whose last day has passed. */
-      withoutSchein: "Ohne Schein",
+      withoutSchein: "Nicht geprüft",
       objected: "Widersprochen",
       erased: DELETED,
       expired: EXPIRED,
