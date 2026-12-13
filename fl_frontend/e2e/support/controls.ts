@@ -121,7 +121,7 @@ export function box(page: Page, title: string): Locator {
  * The label holding a control of `role`, the place to press since React Aria clips the input to nothing; `has` is
  * queried inside each label, so its locator starts at the page, never at `scope`.
  */
-export function labelOf(scope: Locator, role: "radio" | "checkbox", name?: string): Locator {
+export function labelOf(scope: Locator, role: "radio", name?: string): Locator {
   return scope.locator("label").filter({ has: scope.page().getByRole(role, name === undefined ? {} : { name, exact: true }) });
 }
 
