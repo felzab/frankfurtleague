@@ -29,8 +29,7 @@ function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
     chip: schiedsrichterChip(schiedsrichter),
     muted: schiedsrichter.inactive_since !== null,
     cells: {
-      // An unconfirmed referee's name cell is their address already, which the phone shows without this column.
-      email: schiedsrichter.state === "confirmed" ? { record: schiedsrichter.kontakt.email } : COPY.shared.noValue,
+      email: { record: schiedsrichter.kontakt.email },
       phone: schiedsrichter.kontakt.phone === null ? COPY.shared.noValue : { record: schiedsrichter.kontakt.phone },
     },
   };
