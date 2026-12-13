@@ -14,6 +14,7 @@ from app.api.spiele.schemas import (
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
 )
 from app.core.collections import Collection
+from app.shared.folding import name_of
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import SCHIEDSRICHTER_TEXT_VERSIONS, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
@@ -28,7 +29,6 @@ OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607800002")
 
 SCHIEDSRICHTER_NAMES = {SCHIEDSRICHTER_OID: "Anna Körner", OTHER_SCHIEDSRICHTER_OID: "Bernd Kraus"}
 
-SCHULE = "Carl-Schurz-Schule"
 DEFAULT_PAYMENT = 20
 
 KONTAKT = {
@@ -85,7 +85,6 @@ def seeded_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
         name=SCHIEDSRICHTER_NAMES[schiedsrichter_id],
         default_payment=DEFAULT_PAYMENT,
         einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=MINTED_ON, media=True),
-        schule=SCHULE,
         kontakt=dict(KONTAKT[schiedsrichter_id]),
         # Seeded because the erasure adds no `$set` for any of the three: a row carrying none of
         # them would let a nulling write pass every case below.
@@ -191,7 +190,7 @@ async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_spi
     assert set(schiedsrichter) == {OTHER_SCHIEDSRICHTER_OID}
     # The control, without which emptying the whole collection would pass; their contact details too, since a write
     # ignoring its filter can leave the name and still empty the rest.
-    assert schiedsrichter[OTHER_SCHIEDSRICHTER_OID]["name"] == SCHIEDSRICHTER_NAMES[OTHER_SCHIEDSRICHTER_OID]
+    assert name_of(schiedsrichter[OTHER_SCHIEDSRICHTER_OID]) == SCHIEDSRICHTER_NAMES[OTHER_SCHIEDSRICHTER_OID]
     assert schiedsrichter[OTHER_SCHIEDSRICHTER_OID]["kontakt"] == KONTAKT[OTHER_SCHIEDSRICHTER_OID]
     # Kills an erasure reaching the row alone, since a fixture stores its own reference, and one stopping at the first of
     # their fixtures. Each keeps the fee it agreed: an erasure `$set`ting the whole block, or copying one fee everywhere,

@@ -17,8 +17,14 @@ const state = { read: null as unknown };
 const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResponse => ({
   schiedsrichter: {
     id: ID,
-    name: "Mia Muster",
-    schule: null,
+    name: "mia@example.org",
+    first_name: null,
+    last_name: null,
+    team_id: null,
+    schein_expires_on: null,
+    schein_seen_by: null,
+    schein_seen_at: null,
+    schein_state: "missing",
     default_payment: 20,
     kontakt: { email: "mia@example.org", phone: null },
     confirmation: { sent_at: "2026-11-01", deadline: "2026-11-15" },
@@ -38,6 +44,9 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
     ...read,
     schiedsrichter: {
       ...read.schiedsrichter,
+      name: "Mia Muster",
+      first_name: "Mia",
+      last_name: "Muster",
       state: "confirmed",
       einwilligung: { confirmed_at: "2026-11-03", media: false, scope: "internal" },
     },

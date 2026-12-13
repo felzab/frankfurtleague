@@ -239,7 +239,7 @@ class OwnWrite(Protocol):
 # The fields naming the person on each kind of record `press_own_einwilligung` serves, read beside the caller's projection.
 _NAMED_BY: Final[Mapping[DbCollection, tuple[str, ...]]] = {
     DbCollection.SPIELER: ("first_name", "last_name"),
-    DbCollection.SCHIEDSRICHTER: ("name",),
+    DbCollection.SCHIEDSRICHTER: ("first_name", "last_name"),
     DbCollection.REGISTRIERUNGEN: ("first_name", "last_name"),
 }
 
@@ -602,8 +602,9 @@ def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
 def _compose_schiedsrichter_person(row: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "schiedsrichter_id": row["_id"],
-        "name": row["name"],
-        "schule": row.get("schule"),
+        "name": name_of(row),
+        "team_id": row["team_id"],
+        "schein_expires_on": row["schein_expires_on"],
         "kontakt": row["kontakt"],
         "birth_date": row.get("birth_date"),
     }
@@ -615,9 +616,12 @@ def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
     return [
         {"$match": build_self_schiedsrichter_filter(identifier)},
         {
+            # Never who looked at the licence: the referee reads its last day, and the looking is the league's.
             "$project": {
-                "name": 1,
-                "schule": 1,
+                "first_name": 1,
+                "last_name": 1,
+                "team_id": 1,
+                "schein_expires_on": 1,
                 "kontakt": 1,
                 "birth_date": 1,
                 "default_payment": 1,

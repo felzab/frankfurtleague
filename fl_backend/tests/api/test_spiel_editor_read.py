@@ -315,6 +315,29 @@ async def test_a_standing_vorschlag_serves_its_row_as_the_uebersicht_does(mongo_
     }
 
 
+async def test_a_live_schiedsrichter_holding_no_fee_yet_is_offered_without_one(mongo_replica_set_url: str):
+    """A club's entry holds no fee until an administrator's first save; read as a fee, it would stop every fixture's editor opening."""
+
+    spiel = _spiel()
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_one(spiel)
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET")]
+        )
+        await database[Collection.SCHIEDSRICHTER].insert_one(
+            documents.schiedsrichter_document(
+                SCHIEDSRICHTER, email="neu.eingetragen@example.com", name=None, default_payment=None, einwilligung=None
+            )
+        )
+        editor = await _editor_read(database, spiel["_id"], now=clock.now())
+
+    assert [(entry.id, entry.name, entry.default_payment) for entry in editor.schiedsrichter] == [
+        (SCHIEDSRICHTER, "neu.eingetragen@example.com", None)
+    ]
+
+
 async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_replica_set_url: str):
     """A pupil left off this list is shown in public against their word, and only they would notice."""
 

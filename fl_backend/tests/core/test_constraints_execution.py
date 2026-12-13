@@ -201,10 +201,6 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     # The second row differs in its price and its fee: what the index refuses on is the name alone,
     # and a pair differing in nothing else would pass while keyed on anything.
     "uniq_spielort_name": (valid_documents()[Collection.SPIELORTE], valid_document(Collection.SPIELORTE, _id=TEAM_OID, default_mietpreis=90)),
-    "uniq_schiedsrichter_name": (
-        valid_documents()[Collection.SCHIEDSRICHTER],
-        valid_document(Collection.SCHIEDSRICHTER, _id=TEAM_OID, default_payment=25),
-    ),
     "uniq_saison_id_saison_phase_position": (
         valid_documents()[Collection.SPIELTAGE],
         valid_document(Collection.SPIELTAGE, _id=SPIELORT_OID, end="2026-03-22"),

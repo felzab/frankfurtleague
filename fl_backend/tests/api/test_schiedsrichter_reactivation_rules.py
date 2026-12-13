@@ -20,8 +20,10 @@ def sent_address(email: str) -> str:
 
     payload = FLPatchSchiedsrichterPayload.model_validate(
         {
-            "name": "Anna Körner",
-            "schule": "Bettina-Schule",
+            "first_name": "Anna",
+            "last_name": "Körner",
+            "team_id": None,
+            "schein_expires_on": None,
             "default_payment": 25,
             "kontakt": {"phone": "+49 69 90009303", "email": email},
             "version": 0,

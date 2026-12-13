@@ -125,20 +125,25 @@ export function SchiedsrichterEditor({
           title: OBJECT,
           fields: (
             <>
-              <TextField
-                label={COPY.shared.name}
-                name="name"
-                kind="text"
-                value={draft.name}
-                onChange={(name) => set("name", name)}
-              />
-              <TextField
-                label={FACTS.school}
-                name="schule"
-                kind="text"
-                value={draft.schule}
-                onChange={(schule) => set("schule", schule)}
-              />
+              {/* The names are the referee's own, given on their confirmation, which the save refuses before it. */}
+              {address === "fixed" && (
+                <>
+                  <TextField
+                    label={COPY.shared.firstName}
+                    name="first_name"
+                    kind="text"
+                    value={draft.first_name}
+                    onChange={(firstName) => set("first_name", firstName)}
+                  />
+                  <TextField
+                    label={COPY.shared.lastName}
+                    name="last_name"
+                    kind="text"
+                    value={draft.last_name}
+                    onChange={(lastName) => set("last_name", lastName)}
+                  />
+                </>
+              )}
               <TextField
                 label={COPY.shared.payment}
                 name="default_payment"

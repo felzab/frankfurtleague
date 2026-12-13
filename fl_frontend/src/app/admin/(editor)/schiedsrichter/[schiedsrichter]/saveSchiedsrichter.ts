@@ -2,28 +2,26 @@
 
 import { z } from "zod";
 
-import { action, blankIsNull, numberBox, PAGE_HOLDER } from "@/core/action";
+import { action, blankIsNull, fault, numberBox, PAGE_HOLDER } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPatchSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPatchSchiedsrichterBody, SchiedsrichterPatchSchiedsrichterParams } from "@/core/generated/zod/inputs";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 
-import { valuesOf } from "./schiedsrichterValues";
-
 import type { LaneAnswer } from "@/core/action";
 
 const { shape } = SchiedsrichterPatchSchiedsrichterBody;
 const kontakt = shape.kontakt.shape;
 
-/** An empty box but the name's is no value. */
+/** An empty box is no value; the names are the referee's own, which the save refuses before their confirmation. */
 const SaveSchiedsrichter = z.object({
   id: SchiedsrichterPatchSchiedsrichterParams.shape.schiedsrichter_id,
   version: shape.version,
   changes: z
     .object({
-      name: shape.name,
-      schule: blankIsNull(shape.schule),
+      first_name: blankIsNull(shape.first_name),
+      last_name: blankIsNull(shape.last_name),
       email: blankIsNull(kontakt.email),
       phone: blankIsNull(kontakt.phone),
       default_payment: numberBox(shape.default_payment),
@@ -34,7 +32,7 @@ const SaveSchiedsrichter = z.object({
 
 /**
  * Behind the passkey touch, since a save can hand the referee area to the address it stores; every field left alone is
- * read again and sent as stored, since the write replaces the whole record.
+ * read again and sent as stored, since the write replaces the whole record, the club and the licence's day among them.
  */
 export const saveSchiedsrichter = action({
   lane: "admin",
@@ -44,23 +42,27 @@ export const saveSchiedsrichter = action({
   input: SaveSchiedsrichter,
   // The write nests the address under its contact, where the editor's box is the address alone.
   paths: { "kontakt.email": "changes.email" },
-  examples: { "changes.name": COPY.shared.field.exampleName },
+  examples: { "changes.first_name": COPY.shared.field.exampleFirstName, "changes.last_name": COPY.shared.field.exampleLastName },
   // The holder is the touch's to judge, and no field of the referee's body, so the run reads none.
   run: async ({ id, version, changes }, { dryRun }): Promise<LaneAnswer<number>> => {
     const read = await getSchiedsrichterById(id);
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const stored = read.schiedsrichter;
-    const { schule, phone, default_payment, ...text } = changes;
-    const { name, email } = { ...valuesOf(stored), ...text };
+    const { first_name: firstName, last_name: lastName, email, phone, default_payment: typed } = changes;
+    // The stored figure where the fee was left alone, never the text the editor shows it as; a club's entry holds none
+    // until this save sets it.
+    const payment = typed ?? stored.default_payment;
+    if (payment === null) return { ok: false, faults: [fault("changes.default_payment", "required")] };
     const written = await schiedsrichterPatchSchiedsrichter(
       id,
       {
-        name,
-        schule: schule === undefined ? stored.schule : schule,
-        kontakt: { email, phone: phone === undefined ? stored.kontakt.phone : phone },
-        // The stored figure where the fee was left alone, never the text the editor shows it as.
-        default_payment: default_payment ?? stored.default_payment,
+        first_name: firstName === undefined ? stored.first_name : firstName,
+        last_name: lastName === undefined ? stored.last_name : lastName,
+        team_id: stored.team_id,
+        schein_expires_on: stored.schein_expires_on,
+        kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
+        default_payment: payment,
         version,
       },
       { dry_run: dryRun },

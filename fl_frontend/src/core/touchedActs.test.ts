@@ -29,14 +29,7 @@ const TEAM = "64a000000000000000000001";
 const BEWERBUNG = "64b000000000000000000002";
 const SCHIEDSRICHTER = "64b0000000000000000000a1";
 const SEAT_PERSON = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765", version: "3" };
-const SCHIEDSRICHTER_ENTRY = {
-  name: "Erika Neu",
-  email: "erika.neu@example.org",
-  phone: "",
-  schule: "",
-  default_payment: "20",
-  holder: ADMIN_EMAIL,
-};
+const SCHIEDSRICHTER_ENTRY = { email: "erika.neu@example.org", default_payment: "20", holder: ADMIN_EMAIL };
 const SCHIEDSRICHTER_SAVE = { id: SCHIEDSRICHTER, version: 3, changes: { email: "erika.neu@example.org" }, holder: ADMIN_EMAIL };
 
 /** How long ago the administrator's passkey sign-in was: past the touch, well inside the administrator's window. */

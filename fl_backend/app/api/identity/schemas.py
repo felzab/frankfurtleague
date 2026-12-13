@@ -101,7 +101,8 @@ class FLAccountErasureSpieler(BaseModel):
 
 
 class FLAccountErasureSchiedsrichter(BaseModel):
-    name: str
+    # The two names joined; null for an entry its person never confirmed, which holds no name.
+    name: str | None
 
 
 class FLAccountErasureSeat(BaseModel):

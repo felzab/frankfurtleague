@@ -92,10 +92,9 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     facts: [
       fact(COPY.shared.name, row.name),
       birthday(row.birth_date),
-      fact(COPY.shared.facts.school, row.schule),
       fact(COPY.shared.emailAddress, row.kontakt.email),
       fact(COPY.shared.facts.phone, row.kontakt.phone),
-      fact(COPY.shared.payment, formatEuro(row.default_payment)),
+      fact(COPY.shared.payment, row.default_payment === null ? null : formatEuro(row.default_payment)),
     ],
     ...saved({ kind: "schiedsrichter", schiedsrichter_id: row.schiedsrichter_id }, row.evidence_state, SCHIEDSRICHTER_TEXT_VERSIONS),
     scope: row.einwilligung.scope,

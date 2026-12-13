@@ -36,7 +36,8 @@ class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
 class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     """One of the signed-in person's referee records: its stored data, its fee and its consent."""
 
-    default_payment: int
+    # Null for a club's entry no administrator has saved yet.
+    default_payment: int | None
     einwilligung: FLAccountEinwilligung
     evidence_state: FLEinwilligungState
     # Whether the record admits a grant.

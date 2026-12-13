@@ -57,7 +57,7 @@ RECORDS: Final[list[Any]] = [
         FLSchiedsrichterRecord,
         SCHIEDSRICHTER_TEXT_VERSIONS,
         lambda: schiedsrichter_document(
-            ObjectId(), email="rita@example.com", name="Rita", default_payment=20, einwilligung=_own(SCHIEDSRICHTER_TEXT_VERSIONS)
+            ObjectId(), email="rita@example.com", name="Rita Roth", default_payment=20, einwilligung=_own(SCHIEDSRICHTER_TEXT_VERSIONS)
         ),
         lambda document: document["einwilligung"],
         id="a referee",

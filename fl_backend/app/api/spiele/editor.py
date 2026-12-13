@@ -2,13 +2,14 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
 from pydantic import Field
 
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
+from app.api.schiedsrichter.services import ADMIN_NAME, ADMIN_NAME_ORDER, ADMIN_NAME_STAGE
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
     FLSpielberichtCard,
@@ -76,8 +77,10 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
     """A referee the editor offers: their whole name, the fee they default to, whether they confirmed their entry, and the day they retired."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
+    # The address where the entry holds no name yet, as the administration's list names it.
     name: CustomNonEmptyString
-    default_payment: int = Field(ge=0)
+    # Null for a club's entry no administrator has saved yet, which no booking can name.
+    default_payment: Annotated[int, Field(ge=0)] | None
     # Offered unconfirmed too, so the editor marks the one a save refuses.
     confirmed: bool
     inactive_since: CustomOptionalDateString
@@ -388,7 +391,7 @@ async def _without_einwilligung(
         pull_whole_from_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
-            projection=["name"],
+            projection={"name": ADMIN_NAME},
         ),
     )
     spieler = await pull_whole_from_db(
@@ -498,12 +501,16 @@ async def read_spiel_editor(
             projection=["name", "default_mietpreis", "inactive_since"],
             collation=GERMAN_COLLATION,
         ),
-        pull_many_from_db(
+        # Named and ordered as the administration's list is, an entry without its names by its address.
+        aggregate_many_from_db(
             collection=schiedsrichter_collection,
-            db_filter=_offered(booked_schiedsrichter),
-            limit=LIST_LIMIT_DEFAULT,
-            sort_by=[("name", 1)],
-            projection=["name", "default_payment", "inactive_since", "einwilligung.confirmed_at"],
+            pipeline=[
+                {"$match": _offered(booked_schiedsrichter)},
+                ADMIN_NAME_STAGE,
+                ADMIN_NAME_ORDER,
+                {"$limit": LIST_LIMIT_DEFAULT},
+                {"$project": {"name": 1, "default_payment": 1, "inactive_since": 1, "einwilligung.confirmed_at": 1}},
+            ],
             collation=GERMAN_COLLATION,
         ),
         _none()

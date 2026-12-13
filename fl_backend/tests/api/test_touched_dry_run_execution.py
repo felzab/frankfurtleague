@@ -38,7 +38,8 @@ OWNER_GRANT_OID, ADMINISTRATOR_GRANT_OID = (grant["_id"] for grant in grants_for
 
 BARRED = "barred@example.com"
 SCHIEDSRICHTER = "ref.holder@example.com"
-SCHIEDSRICHTER_NAME, OTHER_SCHIEDSRICHTER_NAME = "Ada Kern", "Bo Lindqvist"
+OTHER_SCHIEDSRICHTER = "bo.lindqvist@example.com"
+SCHIEDSRICHTER_NAME = "Ada Kern"
 
 # Inside the range the Bundesnetzagentur keeps for media productions, one number a person.
 PHONE = {"Ida": "+49 171 3920001", "Jonas": "+49 171 3920002", "Lea": "+49 171 3920003"}
@@ -58,8 +59,23 @@ def sent_seat(first_name: str, *, version: int) -> dict[str, Any]:
     }
 
 
-def schiedsrichter_body(name: str, **fields: Any) -> dict[str, Any]:
-    return {"name": name, "schule": None, "default_payment": 20, "kontakt": {"phone": "+49 69 90009202", "email": SCHIEDSRICHTER}, **fields}
+def schiedsrichter_entry(email: str) -> dict[str, Any]:
+    return {"email": email, "team_id": None, "default_payment": 20}
+
+
+def schiedsrichter_body(**fields: Any) -> dict[str, Any]:
+    """The editor's save of the confirmed referee, their own names sent back."""
+
+    first_name, last_name = SCHIEDSRICHTER_NAME.split()
+    return {
+        "first_name": first_name,
+        "last_name": last_name,
+        "team_id": None,
+        "schein_expires_on": None,
+        "default_payment": 20,
+        "kontakt": {"phone": "+49 69 90009202", "email": SCHIEDSRICHTER},
+        **fields,
+    }
 
 
 @pytest.fixture(scope="module")
@@ -86,15 +102,15 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 team_id=TEAM_OID,
             )
         )
-        # Confirmed, so the address holds a record of its own an address change moves; the second holds the name a
-        # create is refused.
+        # Confirmed, so the address holds a record of its own an address change moves; the second, live, holds the
+        # address a create is refused.
         await database[Collection.SCHIEDSRICHTER].insert_many(
             [
                 documents.confirmed_schiedsrichter_document(SCHIEDSRICHTER_OID, SCHIEDSRICHTER, SCHIEDSRICHTER_NAME, confirmed_at="2026-01-20"),
                 documents.schiedsrichter_document(
                     OTHER_SCHIEDSRICHTER_OID,
-                    email="bo.lindqvist@example.com",
-                    name=OTHER_SCHIEDSRICHTER_NAME,
+                    email=OTHER_SCHIEDSRICHTER,
+                    name=None,
                     default_payment=20,
                     einwilligung=None,
                 ),
@@ -190,16 +206,16 @@ WRITES = (
         "referee created",
         "post",
         "/api/schiedsrichter",
-        refused=schiedsrichter_body(OTHER_SCHIEDSRICHTER_NAME),
-        taken=schiedsrichter_body("Cem Arslan"),
-        refusal=(409, Code.DUPLICATE_KEY),
+        refused=schiedsrichter_entry(OTHER_SCHIEDSRICHTER),
+        taken=schiedsrichter_entry("cem.arslan@example.com"),
+        refusal=(409, Code.KONTAKT_EMAIL_TAKEN),
     ),
     Write(
         "referee saved",
         "patch",
         f"/api/schiedsrichter/{SCHIEDSRICHTER_OID}",
-        refused=schiedsrichter_body(SCHIEDSRICHTER_NAME, version=3),
-        taken=schiedsrichter_body(SCHIEDSRICHTER_NAME, version=0),
+        refused=schiedsrichter_body(version=3),
+        taken=schiedsrichter_body(version=0),
         refusal=(409, Code.VERSION_STALE),
     ),
 )

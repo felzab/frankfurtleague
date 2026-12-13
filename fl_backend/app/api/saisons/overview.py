@@ -11,6 +11,7 @@ from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
 )
+from app.api.schiedsrichter.services import ADMIN_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
@@ -302,7 +303,8 @@ def build_party_name_stages(*, saison_id: str) -> list[Mapping[str, Any]]:
                 "from": Collection.SCHIEDSRICHTER,
                 "localField": "party.schiedsrichter_id",
                 "foreignField": "_id",
-                "pipeline": [{"$project": {"_id": 0, "name": 1}}],
+                # As the administration names a referee everywhere, an entry without its names by its address.
+                "pipeline": [{"$project": {"_id": 0, "name": ADMIN_NAME}}],
                 "as": "referee",
             }
         },

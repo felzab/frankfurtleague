@@ -1749,51 +1749,45 @@ export const SaisonsGetTorschuetzenParams = zod.object({
 });
 
 /**
- * Create a referee and owe them their confirmation link, answering the address it goes to.
+ * Create a referee by their address and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
- * be, and answers 204 and writes nothing where it would land.
+ * Entering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and
+ * telephone number by answering it; an address a live referee holds is refused. A `dry_run` is refused as the create
+ * would be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
 
-export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMin = 1;
-export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMax = 254;
+export const schiedsrichterPostSchiedsrichterBodyEmailMin = 1;
+export const schiedsrichterPostSchiedsrichterBodyEmailMax = 254;
 
-export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
-export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
-export const schiedsrichterPostSchiedsrichterBodyNameMin = 1;
-export const schiedsrichterPostSchiedsrichterBodyNameMax = 80;
+export const schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
-export const schiedsrichterPostSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const schiedsrichterPostSchiedsrichterBodySchuleOneMax = 120;
-
-export const SchiedsrichterPostSchiedsrichterBody = zod.object({
-  default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
-  kontakt: zod.object({
-    email: zod.string().min(schiedsrichterPostSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPostSchiedsrichterBodyKontaktEmailMax),
-    phone: zod.union([
-      zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp),
-      zod.null(),
-      zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp),
-    ]),
-  }),
-  name: zod
-    .string()
-    .min(schiedsrichterPostSchiedsrichterBodyNameMin)
-    .max(schiedsrichterPostSchiedsrichterBodyNameMax)
-    .regex(schiedsrichterPostSchiedsrichterBodyNameRegExp),
-  schule: zod.union([zod.string().max(schiedsrichterPostSchiedsrichterBodySchuleOneMax), zod.null()]),
-});
+export const SchiedsrichterPostSchiedsrichterBody = zod
+  .object({
+    default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
+    email: zod.string().min(schiedsrichterPostSchiedsrichterBodyEmailMin).max(schiedsrichterPostSchiedsrichterBodyEmailMax),
+    team_id: zod.union([zod.string().regex(schiedsrichterPostSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
+  })
+  .describe("The league's entry: the address the referee confirms at, who gives the rest of their details themselves.");
 
 /**
- * Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.
+ * Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.
  *
  * The caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as
  * long as that entry lives.
  * @summary Confirm one Schiedsrichter's entry and consent
  */
 export const schiedsrichterPostConfirmationBodyBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const schiedsrichterPostConfirmationBodyFirstNameMin = 1;
+export const schiedsrichterPostConfirmationBodyFirstNameMax = 80;
+
+export const schiedsrichterPostConfirmationBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPostConfirmationBodyLastNameMin = 1;
+export const schiedsrichterPostConfirmationBodyLastNameMax = 80;
+
+export const schiedsrichterPostConfirmationBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPostConfirmationBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPostConfirmationBodyTokenMin = 1;
 export const schiedsrichterPostConfirmationBodyTokenMax = 128;
 
@@ -1801,7 +1795,18 @@ export const schiedsrichterPostConfirmationBodyTokenRegExp = new RegExp("^[^\\x0
 
 export const SchiedsrichterPostConfirmationBody = zod.object({
   birth_date: zod.string().regex(schiedsrichterPostConfirmationBodyBirthDateRegExp),
+  first_name: zod
+    .string()
+    .min(schiedsrichterPostConfirmationBodyFirstNameMin)
+    .max(schiedsrichterPostConfirmationBodyFirstNameMax)
+    .regex(schiedsrichterPostConfirmationBodyFirstNameRegExp),
+  last_name: zod
+    .string()
+    .min(schiedsrichterPostConfirmationBodyLastNameMin)
+    .max(schiedsrichterPostConfirmationBodyLastNameMax)
+    .regex(schiedsrichterPostConfirmationBodyLastNameRegExp),
   media: zod.boolean(),
+  phone: zod.string().regex(schiedsrichterPostConfirmationBodyPhoneRegExp),
   scope: zod.enum(["kader_public", "internal"]),
   text_versions: zod
     .object({
@@ -1897,8 +1902,9 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
- * answers 204 and writes nothing where it would land.
+ * confirmed referee's address moves only through an address change; the names are the referee's own, so a save holds
+ * none before their confirmation and both after it. A save moving the licence's day records who looked and when. A
+ * `dry_run` is refused as the update would be, and answers 204 and writes nothing where it would land.
  * @summary Update a Schiedsrichter
  */
 export const schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1909,21 +1915,34 @@ export const SchiedsrichterPatchSchiedsrichterParams = zod.object({
 
 export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin = 0;
 
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin = 1;
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax = 80;
+
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax = 254;
 
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
-export const schiedsrichterPatchSchiedsrichterBodyNameMin = 1;
-export const schiedsrichterPatchSchiedsrichterBodyNameMax = 80;
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMin = 1;
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMax = 80;
 
-export const schiedsrichterPatchSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const schiedsrichterPatchSchiedsrichterBodySchuleOneMax = 120;
-
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnOneRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnThreeRegExp = new RegExp("^\\s*$");
+export const schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const schiedsrichterPatchSchiedsrichterBodyVersionMin = 0;
 
 export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
   default_payment: zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin),
+  first_name: zod.union([
+    zod
+      .string()
+      .min(schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin)
+      .max(schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax)
+      .regex(schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp),
+    zod.null(),
+  ]),
   kontakt: zod.object({
     email: zod.string().min(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax),
     phone: zod.union([
@@ -1932,12 +1951,20 @@ export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
       zod.string().regex(schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp),
     ]),
   }),
-  name: zod
-    .string()
-    .min(schiedsrichterPatchSchiedsrichterBodyNameMin)
-    .max(schiedsrichterPatchSchiedsrichterBodyNameMax)
-    .regex(schiedsrichterPatchSchiedsrichterBodyNameRegExp),
-  schule: zod.union([zod.string().max(schiedsrichterPatchSchiedsrichterBodySchuleOneMax), zod.null()]),
+  last_name: zod.union([
+    zod
+      .string()
+      .min(schiedsrichterPatchSchiedsrichterBodyLastNameOneMin)
+      .max(schiedsrichterPatchSchiedsrichterBodyLastNameOneMax)
+      .regex(schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp),
+    zod.null(),
+  ]),
+  schein_expires_on: zod.union([
+    zod.string().regex(schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnOneRegExp),
+    zod.null(),
+    zod.string().regex(schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnThreeRegExp),
+  ]),
+  team_id: zod.union([zod.string().regex(schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp), zod.null()]),
   version: zod.int().min(schiedsrichterPatchSchiedsrichterBodyVersionMin),
 });
 

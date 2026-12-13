@@ -557,8 +557,15 @@
       "FLAccountErasureSchiedsrichter": {
         "properties": {
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [
@@ -782,8 +789,15 @@
             "title": "Birth Date"
           },
           "default_payment": {
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "einwilligung": {
             "$ref": "#/components/schemas/FLAccountEinwilligung"
@@ -803,27 +817,41 @@
             "title": "Name",
             "type": "string"
           },
-          "schiedsrichter_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Schiedsrichter Id",
-            "type": "string"
-          },
-          "schule": {
+          "schein_expires_on": {
             "anyOf": [
               {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Schein Expires On"
+          },
+          "schiedsrichter_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Schiedsrichter Id",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
           }
         },
         "required": [
           "schiedsrichter_id",
           "name",
-          "schule",
+          "team_id",
+          "schein_expires_on",
           "kontakt",
           "birth_date",
           "default_payment",
@@ -7460,27 +7488,64 @@
             "title": "Default Payment",
             "type": "integer"
           },
-          "kontakt": {
-            "$ref": "#/components/schemas/FLKontaktPayload"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
-            "title": "Name",
-            "type": "string"
-          },
-          "schule": {
+          "first_name": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "First Name"
+          },
+          "kontakt": {
+            "$ref": "#/components/schemas/FLKontaktPayload"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "schein_expires_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "pattern": "^\\s*$",
+                "type": "string"
+              }
+            ],
+            "title": "Schein Expires On"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
           },
           "version": {
             "minimum": 0.0,
@@ -7490,8 +7555,10 @@
         },
         "required": [
           "kontakt",
-          "name",
-          "schule",
+          "first_name",
+          "last_name",
+          "team_id",
+          "schein_expires_on",
           "default_payment",
           "version"
         ],
@@ -8391,39 +8458,35 @@
       },
       "FLPostSchiedsrichterPayload": {
         "additionalProperties": false,
+        "description": "The league's entry: the address the referee confirms at, who gives the rest of their details themselves.",
         "properties": {
           "default_payment": {
             "minimum": 0.0,
             "title": "Default Payment",
             "type": "integer"
           },
-          "kontakt": {
-            "$ref": "#/components/schemas/FLKontaktPayload"
-          },
-          "name": {
-            "maxLength": 80,
+          "email": {
+            "maxLength": 254,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
-            "title": "Name",
+            "title": "Email",
             "type": "string"
           },
-          "schule": {
+          "team_id": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "pattern": "^[0-9a-fA-F]{24}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Team Id"
           }
         },
         "required": [
-          "kontakt",
-          "name",
-          "schule",
+          "email",
+          "team_id",
           "default_payment"
         ],
         "title": "FLPostSchiedsrichterPayload",
@@ -10398,6 +10461,13 @@
         "title": "FLSaisonsAdminRefusals",
         "type": "object"
       },
+      "FLScheinState": {
+        "enum": [
+          "valid",
+          "missing"
+        ],
+        "type": "string"
+      },
       "FLSchiedsrichterAccountEinwilligungPayload": {
         "additionalProperties": false,
         "description": "A referee's own two choices on their record.",
@@ -10432,8 +10502,15 @@
             "$ref": "#/components/schemas/FLConfirmation"
           },
           "default_payment": {
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "einwilligung": {
             "anyOf": [
@@ -10444,6 +10521,17 @@
                 "type": "null"
               }
             ]
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
           },
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -10465,12 +10553,7 @@
           "kontakt": {
             "$ref": "#/components/schemas/FLSchiedsrichterKontakt"
           },
-          "name": {
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "schule": {
+          "last_name": {
             "anyOf": [
               {
                 "type": "string"
@@ -10479,10 +10562,65 @@
                 "type": "null"
               }
             ],
-            "title": "Schule"
+            "title": "Last Name"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schein_expires_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Expires On"
+          },
+          "schein_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Seen At"
+          },
+          "schein_seen_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schein Seen By"
+          },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
           },
           "state": {
             "$ref": "#/components/schemas/FLConfirmationState"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
           },
           "version": {
             "title": "Version",
@@ -10495,7 +10633,13 @@
           "kontakt",
           "inactive_since",
           "state",
-          "schule",
+          "schein_state",
+          "first_name",
+          "last_name",
+          "team_id",
+          "schein_expires_on",
+          "schein_seen_by",
+          "schein_seen_at",
           "default_payment",
           "version",
           "confirmation",
@@ -10532,6 +10676,9 @@
             "title": "Name",
             "type": "string"
           },
+          "schein_state": {
+            "$ref": "#/components/schemas/FLScheinState"
+          },
           "state": {
             "$ref": "#/components/schemas/FLConfirmationState"
           }
@@ -10541,7 +10688,8 @@
           "name",
           "kontakt",
           "inactive_since",
-          "state"
+          "state",
+          "schein_state"
         ],
         "title": "FLSchiedsrichterAdminRow",
         "type": "object"
@@ -10599,9 +10747,28 @@
             "title": "Birth Date",
             "type": "string"
           },
+          "first_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "title": "Last Name",
+            "type": "string"
+          },
           "media": {
             "title": "Media",
             "type": "boolean"
+          },
+          "phone": {
+            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "title": "Phone",
+            "type": "string"
           },
           "scope": {
             "$ref": "#/components/schemas/FLEinwilligungScope"
@@ -10619,6 +10786,9 @@
         },
         "required": [
           "token",
+          "first_name",
+          "last_name",
+          "phone",
           "birth_date",
           "scope",
           "media",
@@ -11403,9 +11573,16 @@
             "type": "boolean"
           },
           "default_payment": {
-            "minimum": 0.0,
-            "title": "Default Payment",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Payment"
           },
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -21846,7 +22023,7 @@
         ]
       },
       "post": {
-        "description": "Create a referee and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would\nbe, and answers 204 and writes nothing where it would land.",
+        "description": "Create a referee by their address and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked, and the referee gives their name and\ntelephone number by answering it; an address a live referee holds is refused. A `dry_run` is refused as the create\nwould be, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_post_schiedsrichter",
         "parameters": [
           {
@@ -21905,7 +22082,7 @@
     },
     "/api/schiedsrichter/confirmation": {
       "post": {
-        "description": "Record a referee's own answer for the entry their link opens: their date of birth and the consent, in one update.\n\nThe caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as\nlong as that entry lives.",
+        "description": "Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.\n\nThe caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as\nlong as that entry lives.",
         "operationId": "schiedsrichter_post_confirmation",
         "requestBody": {
           "content": {
@@ -22214,7 +22391,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and\nanswers 204 and writes nothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when. A\n`dry_run` is refused as the update would be, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {
