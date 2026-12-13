@@ -186,6 +186,11 @@ export const SERVER_COPY = catalogue({
       schiedsrichter: "Die eingeteilte Person ist stillgelegt.",
     },
     spiel_double_booked: DOUBLE_BOOKED,
+    /**
+     * The reactivation of a retired referee whose address a live one holds now, on a screen with no address box; a
+     * screen showing the box keeps its phrase.
+     */
+    kontakt_email_taken: { kontakt: "Die Adresse ist schon vergeben." },
     /** The owner's own deletion, on `/erasure` and in Konto: the handover frees the account first. */
     owner_erasure: `Mit der ${ownerTier} lässt sich das Konto nicht löschen.`,
     /** An administrator's own address, which only Konto changes or deletes. */

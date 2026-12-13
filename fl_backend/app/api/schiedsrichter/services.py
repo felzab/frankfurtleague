@@ -19,7 +19,7 @@ from app.api.spiele.services import SCHIEDSRICHTER_NAME, build_spiele_pipeline
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, Subject
+from app.core.exceptions import APIError, FieldFault, FieldPath, Subject
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
@@ -42,21 +42,21 @@ def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any
     return {**build_assignment_filter(schiedsrichter_id), **unplayed_filter()}
 
 
-def build_held_address_filter(email: str) -> Mapping[str, Any]:
-    """Every live referee row at this address, which the league's entry is refused for: one person stored twice."""
+def build_held_address_filter(email: str, *, excluding_id: Any = None) -> Mapping[str, Any]:
+    """Every live referee row at this address but the one named, which a write giving a live row the address is refused for."""
 
-    # The fold every row stores, so one string is one mailbox; a retired row holds no place, and its person returns by
-    # its reactivation.
-    return {ADDRESS_PATH: email, "inactive_since": None}
+    # The fold every row stores, so one string is one mailbox; a retired row holds no place, as `uniq_schiedsrichter_live_email`
+    # holds none for it, and its person returns by its reactivation.
+    return {ADDRESS_PATH: email, "inactive_since": None, **({} if excluding_id is None else {"_id": {"$ne": excluding_id}})}
 
 
-def find_held_address_refusal(*, held: bool) -> FieldFault | None:
-    """`kontakt_email_taken` on the address: a live referee row holds it already."""
+def find_held_address_refusal(*, held: bool, path: FieldPath) -> FieldFault | None:
+    """`kontakt_email_taken` on the address's box: a live referee row holds it already, ahead of the index, which answers only a race."""
 
     if not held:
         return None
 
-    return FieldFault(path=("email",), code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT)
+    return FieldFault(path=path, code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT)
 
 
 def takes_the_clubs_resend(held: Mapping[str, Any], *, team_id: Any) -> bool:

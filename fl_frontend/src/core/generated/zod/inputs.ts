@@ -1928,7 +1928,8 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change; the names are the referee's own, so a save holds
+ * confirmed referee's address moves only through an address change, and an address another live referee holds is
+ * refused; the names are the referee's own, so a save holds
  * none before their confirmation and both after it. A save moving the licence's day records who looked and when, and a
  * `team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes
  * nothing where it would land.
@@ -2041,7 +2042,8 @@ export const SchiedsrichterPatchEinwilligungBody = zod
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
  *
  * One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
- * one who has answered, holds no address a link can go to, or is back already, is owed none.
+ * one who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee
+ * holds since is refused.
  * @summary Bring a deactivated Schiedsrichter back
  */
 export const schiedsrichterReactivateSchiedsrichterPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

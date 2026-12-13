@@ -137,7 +137,7 @@ async def post_club_schiedsrichter(
 
         held = await schiedsrichter_collection.find_one(build_held_address_filter(email), dict(HELD_ROW_FIELDS), session=session)
         if held is not None:
-            refuse_faults(find_held_address_refusal(held=not takes_the_clubs_resend(held, team_id=team_id)))
+            refuse_faults(find_held_address_refusal(held=not takes_the_clubs_resend(held, team_id=team_id), path=("email",)))
 
         # A mailbox already holding its most open links is mailed nothing and nothing refuses the press, so the answer
         # tells nobody what that mailbox holds.
@@ -147,8 +147,8 @@ async def post_club_schiedsrichter(
             session=session,
         )
         mailed = waiting < OPEN_LINKS_PER_MAILBOX
-        # On every press, mailed or not: no unique index can hold one live row per address, as a retired row may share it,
-        # so the anchor puts two presses on one mailbox in one write set, and the later is retried and meets the first row.
+        # On every press, mailed or not, so two presses on one mailbox meet in one write set and the later is retried on
+        # the count the first raised; one live row per address is the index's to hold.
         await anchor_mailboxes_in_db(
             collection=mailbox_anchors_collection, ids=mailbox_anchor_ids(addresses=[email]), at=germany_now, session=session
         )

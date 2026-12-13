@@ -51,7 +51,6 @@ from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
     aggregate_many_from_db,
-    anchor_mailboxes_in_db,
     find_stale_save_refusal,
     insert_live,
     patch_one_in_db,
@@ -65,7 +64,6 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
-    MailboxAnchorsCollection,
     OutboxCollection,
     OutboxReadCollection,
     SchiedsrichterCollection,
@@ -82,7 +80,6 @@ from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_p
 from app.core.security import ActorEmail
 from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
-from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.custom import CustomObjectId
 
 # Admin-guarded, not base: a referee's contact details and club are admin-tier, as every person's are, and so is the
@@ -177,7 +174,6 @@ async def post_schiedsrichter(
     schiedsrichter_collection: SchiedsrichterCollection,
     teams_collection: TeamsCollection,
     outbox_collection: OutboxCollection,
-    mailbox_anchors_collection: MailboxAnchorsCollection,
     db: DBClient,
     session: SnapshotSession,
     today: GermanDay,
@@ -196,7 +192,7 @@ async def post_schiedsrichter(
     async def judge(session: AsyncClientSession) -> None:
         # Every refusal of the create, in its transaction or the dry run's snapshot alike.
         held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
-        refuse_faults(find_held_address_refusal(held=held > 0))
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
         await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
 
     if dry_run:
@@ -204,12 +200,9 @@ async def post_schiedsrichter(
         return dry_run_passed()
 
     async def judge_and_create(session: AsyncClientSession) -> None:
+        # Two creates of one address meet at `uniq_schiedsrichter_live_email` as a write conflict, and the retried one is
+        # refused here.
         await judge(session)
-        # No unique index can hold one live row per address, as a retired row may share it: the anchor puts two creates
-        # of one mailbox in one write set, so the later is retried and meets the first row.
-        await anchor_mailboxes_in_db(
-            collection=mailbox_anchors_collection, ids=mailbox_anchor_ids(addresses=[email]), at=germany_now, session=session
-        )
 
         created = await insert_live(
             collection=schiedsrichter_collection,
@@ -262,7 +255,8 @@ async def patch_schiedsrichter(
     """Update a referee on the `version` the editor was served, answering the version stored.
 
     A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
-    confirmed referee's address moves only through an address change; the names are the referee's own, so a save holds
+    confirmed referee's address moves only through an address change, and an address another live referee holds is
+    refused; the names are the referee's own, so a save holds
     none before their confirmation and both after it. A save moving the licence's day records who looked and when, and a
     `team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes
     nothing where it would land.
@@ -283,6 +277,12 @@ async def patch_schiedsrichter(
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=schiedsrichter_data.version))
         refuse(find_confirmed_address_refusal(stored=stored, payload_email=email))
+        # A live row alone: a retired one holds no place, and its reactivation is judged again.
+        if stored.get("inactive_since") is None:
+            held = await schiedsrichter_collection.count_documents(
+                build_held_address_filter(email, excluding_id=schiedsrichter_id), limit=1, session=session
+            )
+            refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
         refuse_faults(find_name_refusals(stored=stored, first_name=schiedsrichter_data.first_name, last_name=schiedsrichter_data.last_name))
         await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
         return stored
@@ -400,7 +400,8 @@ async def reactivate_schiedsrichter(
     """Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
 
     One who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;
-    one who has answered, holds no address a link can go to, or is back already, is owed none.
+    one who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee
+    holds since is refused.
     """
 
     async def reactivate_and_ask(session: AsyncClientSession) -> str | None:
@@ -413,6 +414,12 @@ async def reactivate_schiedsrichter(
         # A second press finds the referee back: nothing moves, so nothing is recorded.
         if stored.get("inactive_since") is None:
             return None
+
+        # The person entered again since the retirement: bringing this row back would store them twice.
+        held = await schiedsrichter_collection.count_documents(
+            build_held_address_filter(stored["kontakt"]["email"], excluding_id=schiedsrichter_id), limit=1, session=session
+        )
+        refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
 
         email = stored["kontakt"]["email"] if owes_reactivation_mint(stored=stored) else None
 

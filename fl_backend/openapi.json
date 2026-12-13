@@ -22586,7 +22586,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change, and an address another live referee holds is\nrefused; the names are the referee's own, so a save holds\nnone before their confirmation and both after it. A save moving the licence's day records who looked and when, and a\n`team_id` naming no club answers 404. A `dry_run` is refused as the update would be, and answers 204 and writes\nnothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {
@@ -22737,7 +22737,7 @@
     },
     "/api/schiedsrichter/{schiedsrichter_id}/reactivate": {
       "post": {
-        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none.",
+        "description": "Bring a retired referee back into the picker and every default read, answering where a fresh link goes.\n\nOne who has not answered is owed a fresh link, named in `confirmation`, since a retired referee's save mails nothing;\none who has answered, holds no address a link can go to, or is back already, is owed none. An address a live referee\nholds since is refused.",
         "operationId": "schiedsrichter_reactivate_schiedsrichter",
         "parameters": [
           {
