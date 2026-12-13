@@ -8,7 +8,6 @@ import { signedInRequest } from "@/test-support/session";
 import type { FLAddressChangeAdminOpen, FLGrantRow } from "@/core/generated/client/types";
 import type { ListCreate } from "@/kit/ListPage";
 import type { FoldedCard } from "@/kit/ReadFolds";
-import type { TableProps } from "@/kit/Table";
 import type { ReactElement } from "react";
 
 const OWNER = "owner@example.org";
@@ -54,7 +53,10 @@ async function read(grants: readonly FLGrantRow[], changes: readonly FLAddressCh
   state.changes = [...changes];
   const { props } = AdministratorsPage() as unknown as Drawn;
   const { cards } = (await props.list.content).props;
-  const tableOf = (title: string) => cards.find((card) => card.title === title)?.tables[0] as TableProps | undefined;
+  const tableOf = (title: string) => {
+    const card = cards.find((one) => one.title === title);
+    return card !== undefined && "tables" in card ? card.tables[0] : undefined;
+  };
   return {
     side: await props.side,
     create: await props.create,

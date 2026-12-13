@@ -1,28 +1,20 @@
 "use client";
 
 import { COPY } from "@/core/copy/shared";
-import { FLAufstellungFormation, FLSpielerPosition } from "@/core/generated/client/types";
+import { FLAufstellungFormation } from "@/core/generated/client/types";
 import { Aufstellung, aufstellungMoves, aufstellungStarters } from "@/kit/Aufstellung";
 import { useEditor } from "@/kit/useEditor";
 
-import { STARTERS_MAX } from "./constants";
+import { LINE_NAMES, linesOf, STARTERS_MAX } from "./constants";
 import { draftOf, REFUSED_PUPIL } from "./payload";
 
 import type { ActionAnswer } from "@/core/action";
 import type { FLAufstellungEntry, FLAufstellungLast } from "@/core/generated/client/types";
 import type { AufstellungSpieler, AufstellungWords, FormationChoice } from "@/kit/Aufstellung";
-import type { PitchLines } from "@/kit/Pitch";
 import type { EditorSave } from "@/kit/useEditor";
 import type { Drafted } from "./payload";
 
 type AufstellungSave = EditorSave<Drafted, number | null>;
-
-/** A formation's lines on the pitch from its name, the keeper's first: „4-4-2“ is four, four and two before him. */
-function linesOf(formation: FLAufstellungFormation): PitchLines | null {
-  if (formation === FLAufstellungFormation.ohne) return null;
-  const [defence = 0, midfield = 0, attack = 0] = formation.split("-").map(Number);
-  return [1, defence, midfield, attack];
-}
 
 /** Every formation the backend serves, in its order, the choice of none last. */
 const FORMATIONS: ReadonlyArray<FormationChoice<FLAufstellungFormation>> = Object.values(FLAufstellungFormation).map((id) => ({
@@ -30,17 +22,6 @@ const FORMATIONS: ReadonlyArray<FormationChoice<FLAufstellungFormation>> = Objec
   label: COPY.aufstellung.formations[id],
   lines: linesOf(id),
 }));
-
-/**
- * The pitch's lines by the squad's positions, which a pupil's own `position` matches: every formation holds three
- * outfield lines, so the keeper's is „Tor“, and the others from the back „Abwehr“, „Mittelfeld“ and „Angriff“.
- */
-const LINE_NAMES = [
-  { record: FLSpielerPosition.Tor },
-  { record: FLSpielerPosition.Abwehr },
-  { record: FLSpielerPosition.Mittelfeld },
-  { record: FLSpielerPosition.Angriff },
-] as const;
 
 export type AufstellungEditing = {
   /**
