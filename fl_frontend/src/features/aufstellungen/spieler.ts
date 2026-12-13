@@ -19,7 +19,6 @@ export const AUFSTELLUNG_WORDS: AufstellungWords = {
   last: COPY.shared.withObject(COPY.aufstellung.last, "adopt"),
   lineUp: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
-  more: COPY.aufstellung.more,
   none: { kind: "none", plural: SERVER_COPY.saison.spiel.aufstellung },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
   nomineeLocked: COPY.aufstellung.nomineeLocked(STARTERS_MAX),

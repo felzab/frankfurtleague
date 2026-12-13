@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button as AriaButton } from "react-aria-components/Button";
 
 import { textOf } from "@/core/copy";
+import { COPY } from "@/core/copy/shared";
 
 import { card, columnHead } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
@@ -101,8 +102,6 @@ export type AufstellungWords = {
   lineUp: Copy;
   /** The entry taking a pupil out of the line-up. */
   remove: Copy;
-  /** The last circle of „Nicht aufgestellt“ where the row has no room for everyone. */
-  more: (count: number) => Copy;
   /** In the line-up's place while it names nobody and nobody may change it. */
   none: EmptyStateProps;
   /** In the other card's place where the team has no squad. */
@@ -214,7 +213,7 @@ function useStackRoom() {
  * card's count says how many, and every one of them is listed in a spot's list, where a row read in part would sound
  * whole.
  */
-function Stack({ rest, more }: { rest: ReadonlyArray<AufstellungSpieler>; more: (count: number) => Copy }) {
+function Stack({ rest }: { rest: ReadonlyArray<AufstellungSpieler> }) {
   const { row, holds } = useStackRoom();
   const shown = rest.length > holds ? holds - 1 : rest.length;
   const s = aufstellung();
@@ -231,7 +230,7 @@ function Stack({ rest, more }: { rest: ReadonlyArray<AufstellungSpieler>; more: 
             nummer={pupil.nummer}
           />
         ))}
-        {rest.length > shown && <span className={s.more()}>{more(rest.length - shown)}</span>}
+        {rest.length > shown && <span className={s.more()}>{COPY.aufstellung.more(rest.length - shown)}</span>}
       </div>
     </div>
   );
@@ -609,10 +608,7 @@ export function Aufstellung<Formation extends string>({
         )}
         {rest.length > 0 && (
           <div className={s.body()}>
-            <Stack
-              rest={rest}
-              more={words.more}
-            />
+            <Stack rest={rest} />
           </div>
         )}
       </section>

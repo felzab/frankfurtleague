@@ -26,7 +26,6 @@ const WORDS: AufstellungWords = {
   last: COPY.aufstellung.last,
   lineUp: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
-  more: COPY.aufstellung.more,
   none: { kind: "none", plural: COPY.shared.spieler },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
   nomineeLocked: COPY.template.draftUnsaved,
