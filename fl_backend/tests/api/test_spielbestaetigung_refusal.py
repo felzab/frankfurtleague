@@ -19,6 +19,7 @@ from app.api.spielbestaetigungen.services import (
     compose_ansetzung,
     due_by_of,
     find_enter_refusal,
+    find_stand_in_refusal,
     find_unanswerable_refusal,
     holds_an_open_vorschlag,
     lapsed_on,
@@ -443,6 +444,25 @@ class TestTheAdministratorSettlesAnOpenRowAlone:
     )
     def test_the_settle(self, fields: dict[str, Any], situation: dict[str, Any], now: datetime, refused: bool):
         refusal = find_enter_refusal(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=now)
+
+        assert (None if refusal is None else refusal.error_code) == (Code.ANSETZUNG_NOT_ACTIONABLE if refused else None)
+
+
+class TestTheLeagueEntersAStandInsZusageWhereNoPassEverAsks:
+    """Entered on any other fixture, the row would be about a slot no notice can name, or a match an event decided."""
+
+    @pytest.mark.parametrize(
+        ("overrides", "refused"),
+        [
+            pytest.param({}, False, id="a whole slot no pass asks about"),
+            pytest.param({"sonderereignis": "ausgefallen"}, True, id="a call-off"),
+            pytest.param({"date": None}, True, id="no day"),
+            pytest.param({"time": None}, True, id="no hour"),
+            pytest.param({"team2": None}, True, id="an open side"),
+        ],
+    )
+    def test_the_stand_in(self, overrides: dict[str, Any], refused: bool):
+        refusal = find_stand_in_refusal(spiel=spiel(**overrides), rows=[], request_on=None, saison_status="active")
 
         assert (None if refusal is None else refusal.error_code) == (Code.ANSETZUNG_NOT_ACTIONABLE if refused else None)
 

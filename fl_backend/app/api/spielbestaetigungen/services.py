@@ -563,18 +563,14 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
 def find_stand_in_refusal(
     *, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None, saison_status: str
 ) -> APIError | None:
-    """The league enters a Zusage only for a booked referee no row asks and no pass will, on a whole slot with its ground.
-
-    `request_on` is the match editor's, so the page offers the act exactly where this passes. It is null too where a pass
-    will still ask once the season runs or the ground is set, which `request_is_due` needs, so this asks both; the slot is
-    whole since the row stores it as its Ansetzung.
-    """
+    """The league enters a Zusage only for a booked referee no row asks and no pass ever will, on a fixture no event decided."""
 
     schiedsrichter_id = _schiedsrichter_id(spiel)
     holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
-    asked_later = saison_status != "active" or spiel.get("spielort") is None
+    # A pass asks once the season runs and the fixture holds what a request names, so either missing means later, not never.
+    asked_later = saison_status != "active" or not _names_a_request(spiel)
 
-    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or not _a_whole_slot(spiel):
+    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or spiel.get("sonderereignis") is not None:
         return not_actionable_refusal()
 
     return None
@@ -823,17 +819,12 @@ def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], no
     """Whether the mint asks about this fixture today: after today, fully set, undecided, in the window unless `asked_before`."""
 
     today = clock.german_day(now)
-    date = spiel.get("date")
     # The floor is a date, as `has_taken_place` reads an unplayed fixture of the past as open, and the day after today, since a
     # request asks ahead of the day, its deadline lying before it.
     asked = (
-        date is not None
-        and today < date
-        and (asked_before or date <= last_request_day(today=today))
-        and spiel.get("time") is not None
-        and spiel.get("spielort") is not None
-        and team_id_of(spiel, "team1") is not None
-        and team_id_of(spiel, "team2") is not None
+        _names_a_request(spiel)
+        and today < spiel["date"]
+        and (asked_before or spiel["date"] <= last_request_day(today=today))
         and spiel.get("ergebnis") is None
         and spiel.get("sonderereignis") is None
     )
@@ -1037,6 +1028,12 @@ def _a_whole_slot(spiel: Mapping[str, Any]) -> bool:
     """Whether a fixture holds its day, its hour and both sides: a slot a notice can name."""
 
     return spiel.get("date") is not None and spiel.get("time") is not None and all(team_id_of(spiel, side) is not None for side in SIDES)
+
+
+def _names_a_request(spiel: Mapping[str, Any]) -> bool:
+    """Whether a fixture holds all a request states: a whole slot and its ground."""
+
+    return _a_whole_slot(spiel) and spiel.get("spielort") is not None
 
 
 def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
