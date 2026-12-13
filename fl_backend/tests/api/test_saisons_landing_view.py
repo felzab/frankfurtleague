@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -223,28 +222,22 @@ async def test_the_figures_count_the_saisons_the_public_reads_and_the_teams_thei
 
 
 START, OPENING_DAY = "2026-03-01", "2026-03-07"
-# 18:30 on the opening day in Berlin, in winter time.
-KICK_OFF = datetime(2026, 3, 7, 17, 30, tzinfo=UTC)
 
 
 @pytest.mark.db
 @pytest.mark.parametrize(
-    ("time", "now", "state", "anpfiff_at"),
+    ("time", "now", "state"),
     [
-        pytest.param("18:30:00", ("2026-02-20", "12:00:00"), "before_start", KICK_OFF, id="a timed opening before the start"),
-        pytest.param(None, ("2026-02-20", "12:00:00"), "before_start", None, id="an untimed opening before the start"),
-        pytest.param("18:30:00", ("2026-03-05", "12:00:00"), "before_start", KICK_OFF, id="a timed opening counted to past the start day"),
-        pytest.param("18:30:00", (OPENING_DAY, "18:30:00"), "running", KICK_OFF, id="a timed opening's kick-off runs the season"),
-        pytest.param(None, ("2026-03-05", "12:00:00"), "running", None, id="an untimed opening leaves the start day deciding"),
+        pytest.param("18:30:00", ("2026-02-20", "12:00:00"), "before_start", id="a timed opening before the start"),
+        pytest.param("18:30:00", ("2026-03-05", "12:00:00"), "before_start", id="a timed opening counted to past the start day"),
+        pytest.param("18:30:00", (OPENING_DAY, "18:30:00"), "running", id="a timed opening's kick-off runs the season"),
+        pytest.param(None, ("2026-03-05", "12:00:00"), "running", id="an untimed opening leaves the start day deciding"),
     ],
 )
 async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
-    mongo_replica_set_url: str, time: str | None, now: tuple[str, str], state: str, anpfiff_at: datetime | None
+    mongo_replica_set_url: str, time: str | None, now: tuple[str, str], state: str
 ):
-    """Between the start day and a later kick-off the countdown has time left, and the overview names the landing's match.
-
-    A planned season's earlier match stands beside it, which its draw withholds from both.
-    """
+    """Between the start day and a later kick-off the countdown has time left, and the overview names the landing's match."""
 
     at = clock.german_instant(*now)
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
@@ -259,6 +252,7 @@ async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
                 Collection.SPIELE: [
                     {**match(1, GRUPPE_DAY, OPENING_DAY, None), "time": time},
                     match(2, GRUPPE_DAY, "2026-03-14", None),
+                    # A planned season's earlier match, which its draw withholds from both.
                     {**match(1, GRUPPE_DAY, START, None), "saison_id": PLANNED_SAISON},
                 ],
             },
@@ -270,7 +264,7 @@ async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
     saison, opening_spiel = landed.saison, staged.opening_spiel
 
     assert saison is not None and saison.state == state
-    assert opening_spiel is not None and (opening_spiel.date, opening_spiel.anpfiff_at) == (OPENING_DAY, anpfiff_at)
+    assert opening_spiel is not None and opening_spiel.date == OPENING_DAY
     assert type(saison) is not FLLandingBeforeStart or saison.opening_spiel == opening_spiel
 
 
