@@ -10,7 +10,7 @@ import { captureLog } from "@/test-support/stdoutCapture";
 
 import { COPY } from "./copy/shared";
 import { dayOf } from "./format";
-import { SchiedsrichterPostSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
+import { SchiedsrichterPatchSchiedsrichterBody, SpielerPatchSpielerSaisonBody } from "./generated/zod/inputs";
 import { SERVER_COPY } from "./serverCopy";
 
 import type { Fault, LaneAnswer } from "./action";
@@ -699,7 +699,7 @@ describe("a dry run a lane declares", () => {
 describe("a malformed value the browser's check let through", () => {
   const { field } = COPY.shared;
   const Kontakt = z.object({
-    phone: SchiedsrichterPostSchiedsrichterBody.shape.kontakt.shape.phone,
+    phone: SchiedsrichterPatchSchiedsrichterBody.shape.kontakt.shape.phone,
     payment: numberBox(z.int().min(0)),
     nummer: SpielerPatchSpielerSaisonBody.shape.nummer,
     // An address refused by a refine, which carries no format of its own, as the sign-in's address schema is.
