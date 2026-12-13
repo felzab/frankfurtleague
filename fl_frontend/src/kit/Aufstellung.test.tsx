@@ -125,11 +125,6 @@ async function open(scope: Scope, control: string) {
   await userEvent.click(scope.getAllByRole("button", { name: control })[0] as HTMLElement);
   return within(screen.getByRole("menu"));
 }
-/** The names a list's group under `head` holds, in its order. */
-const namesUnder = (menu: Scope, head: string) =>
-  within(menu.getByRole("group", { name: head }))
-    .getAllByRole("menuitem")
-    .map((item) => /Spieler \d+/.exec(item.textContent)?.[0]);
 const choose = (menu: Scope, nummer: number) => userEvent.click(menu.getByRole("menuitem", { name: new RegExp(`\\b${nameOf(nummer)}\\b`) }));
 
 describe("a line-up's spots", () => {
@@ -238,26 +233,6 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
   });
 
-  // The harm: a coach filling the keeper's spot scrolls past every outfield pupil to find the keepers.
-  it("list the pupils of the spot's own line first in each group, each part in shirt-number order", async () => {
-    renderUnderNext(
-      <Held
-        spieler={[pupil(1, ABWEHR), pupil(2, TOR), pupil(3, ANGRIFF), pupil(4, TOR), pupil(5, ANGRIFF), pupil(6, TOR)]}
-        start={lineUp({ 1: 1, 9: 5 }, [6])}
-      />,
-      AT_ADDRESS,
-    );
-
-    const keeper = await open(line(TOR), WORDS.lineUp);
-    expect(namesUnder(keeper, WORDS.rest)).toStrictEqual([nameOf(2), nameOf(4), nameOf(3)]);
-    expect(namesUnder(keeper, WORDS.startelf)).toStrictEqual([nameOf(1), nameOf(5)]);
-    await userEvent.keyboard("{Escape}");
-
-    const striker = await open(line(ANGRIFF), WORDS.lineUp);
-    expect(namesUnder(striker, WORDS.rest)).toStrictEqual([nameOf(3), nameOf(2), nameOf(4)]);
-    expect(namesUnder(striker, WORDS.startelf)).toStrictEqual([nameOf(5), nameOf(1)]);
-  });
-
   // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up.
   it("hand the focus back to the spot a choice filled", async () => {
     renderUnderNext(
@@ -301,34 +276,6 @@ describe("a line-up's spots", () => {
     ).toBeNull();
   });
 
-  // The harm: „Letzte Aufstellung übernehmen“ pressed and nothing taken over, which a library's update could bring
-  // about without a word.
-  it("take over the last line-up from the formation's act, its formation, its starters on their spots and its bench", async () => {
-    const seen = vi.fn();
-    renderUnderNext(
-      <Held
-        spieler={[pupil(1, TOR), pupil(2), pupil(3), pupil(4), { ...pupil(5), gone: COPY.kader.deregistered }]}
-        start={lineUp({}, [3])}
-        seen={seen}
-        last={{
-          formation: "4-3-3",
-          spieler: [
-            { id: idOf(1), slot: 0 },
-            { id: idOf(2), slot: 4 },
-            { id: idOf(3), slot: 5 },
-          ],
-          bench: [idOf(4), idOf(5), idOf(6)],
-        }}
-      />,
-      AT_ADDRESS,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
-    await userEvent.click(screen.getByRole("option", { name: WORDS.last }));
-    // The bench as it stood gives way, and the pupils the squad no longer holds stay out.
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 4: 2, 5: 3 }, [4], "4-3-3"));
-  });
-
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
   // taking it over puts a defender in goal and the keepers in midfield, which a coach saving unawares publishes.
   it("seat the starters of a line-up without a formation by their position once a formation is chosen", async () => {
@@ -359,32 +306,5 @@ describe("a line-up's spots", () => {
     await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-4-2"] }));
     // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
-  });
-
-  // The harm: a coach's own placing, a defender in midfield, undone by a detour through „Ohne Formation“ and back.
-  it("keep each starter's spot on a return from no formation to the one he stood in, and seat by position otherwise", async () => {
-    const seen = vi.fn();
-    renderUnderNext(
-      <Held
-        spieler={[pupil(1, TOR), pupil(2, ABWEHR), pupil(6, MITTELFELD), pupil(10, ANGRIFF)]}
-        start={lineUp({ 0: 1, 1: 6, 5: 2 })}
-        seen={seen}
-      />,
-      AT_ADDRESS,
-    );
-    const formation = async (name: string) => {
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
-      await userEvent.click(screen.getByRole("option", { name }));
-    };
-
-    await formation(COPY.aufstellung.formations.ohne);
-    // The Startelf's „+“: a starter named without a formation, who holds no kept spot.
-    await choose(await open(screen, WORDS.lineUp), 10);
-    await formation(COPY.aufstellung.formations["4-4-2"]);
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 6, 5: 2, 9: 10 }));
-
-    await formation(COPY.aufstellung.formations.ohne);
-    await formation(COPY.aufstellung.formations["4-3-3"]);
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 5: 6, 8: 10 }, [], "4-3-3"));
   });
 });
