@@ -72,7 +72,10 @@ export type AufstellungSpieler = {
    * `startersMax` are, and no more of them than that gap leaves.
    */
   nominee?: boolean;
-  /** What a pupil the squad no longer holds is, the reason his mark warns with; once taken out, no list offers him again. */
+  /**
+   * What a pupil the squad no longer holds is: before the lock the reason his mark warns with, and once taken out then, no
+   * list offers him again.
+   */
   gone?: Copy;
 };
 
@@ -104,8 +107,8 @@ const placeOf = (value: AufstellungValue, id: string): Place | null => {
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
 /**
- * `pupil` to `to`, or out of the line-up where it is `null`: he and whoever holds `to` change places, so one taken from
- * „Nicht aufgestellt“ sends the holder there, and nobody is ever placed twice or lost.
+ * `pupil` to `to`, or out of the line-up where it is `null`: he and whoever holds `to` change places, so nobody is
+ * placed twice, and whoever leaves goes to „Nicht aufgestellt“, save before the lock one the squad no longer holds.
  */
 function moved(value: AufstellungValue, pupil: string, to: Place | null, holder: string | null): AufstellungValue {
   const swapped = (id: string) => (id === pupil ? (holder ?? FREE) : id === holder ? pupil : id);
@@ -230,7 +233,7 @@ export function Aufstellung({
   const lines = linesOf(value.formation);
   const pupilsOf = (ids: Iterable<string>) => [...ids].flatMap((one) => byId.get(one) ?? []).sort(byNummer);
   const inLineUp = new Set(named(value));
-  const rest = spieler.filter((pupil) => pupil.gone === undefined && !inLineUp.has(pupil.id)).sort(byNummer);
+  const rest = spieler.filter((pupil) => (pastLock || pupil.gone === undefined) && !inLineUp.has(pupil.id)).sort(byNummer);
   const hasKader = spieler.some((pupil) => pupil.gone === undefined);
   const namelessAt = new Set(nameless.map((entry) => entry.slot));
   const namelessOnBench = nameless.filter((entry) => !entry.starts);
