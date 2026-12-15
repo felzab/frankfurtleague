@@ -251,8 +251,8 @@ export function MarkDisc({ nummer, name }: { nummer: number | null; name: Words 
 }
 
 /**
- * What a spot or a mark shows: the circle with the photo or the shirt number, the captain's armband on it, and the name
- * under it.
+ * What a spot or a mark shows: the circle with the photo or the shirt number, the captain's armband and an issue's
+ * warning on it, and the name under it.
  */
 export function MarkFace(props: FaceProps) {
   const { ground, wraps = false } = props;

@@ -79,12 +79,9 @@ export type AufstellungSpieler = {
    * them than that gap leaves.
    */
   nominee?: boolean;
-  /** What a pupil the squad no longer holds is, said to a screen reader on the muted mark, which leaves and comes back nowhere. */
+  /** What a pupil the squad no longer holds is, the reason his mark warns with; once taken out, no list offers him again. */
   gone?: Copy;
 };
-
-/** What the Trainer must act on for a placed pupil: its reason, said in the spot's list and to a screen reader. */
-type SpotIssue = { reason: Copy };
 
 /** Every word the block shows, the caller's. */
 export type AufstellungWords = {
@@ -137,9 +134,6 @@ const placeOf = (value: AufstellungValue, id: string): Place => {
 const samePlace = (one: Place, other: Place) => one.in === other.in && (one.in !== "slot" || (other.in === "slot" && one.slot === other.slot));
 
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
-
-/** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
-const controlKey = (place: number) => `control-${String(place)}`;
 
 /**
  * `pupil` to `to`, and whoever held `to` to where `pupil` stood: a pupil chosen for a held spot changes places with its
@@ -256,6 +250,8 @@ type AufstellungProps = {
   words: AufstellungWords;
   /** The line-up as it stands, the editor's lock line saying why once: the marks stand and no press opens a list. */
   readOnly?: boolean;
+  /** Past the team's lock, when the line-up is the match's record: a pupil who left the squad since stands in it rightly. */
+  pastLock?: boolean;
   /** A named pupil's own box, by which the save refuses that pupil on the pupil's mark. */
   boxOf: (id: string) => string;
 };
@@ -275,6 +271,7 @@ export function Aufstellung({
   startersMax,
   words,
   readOnly = false,
+  pastLock = false,
   boxOf,
 }: AufstellungProps) {
   const id = useId();
@@ -282,6 +279,11 @@ export function Aufstellung({
   const isDesktop = useDesktop();
   // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
   const [kept, setKept] = useState<{ formation: FLAufstellungFormation; spots: ReadonlyArray<string> } | null>(null);
+
+  // How many adds left a „+“ standing: counted off every key, so the „+“ keeps its own as the row before it grows.
+  const [added, setAdded] = useState(0);
+  /** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
+  const controlKey = (place: number) => `control-${String(place - added)}`;
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = formations.find((choice) => choice.id === value.formation)?.lines ?? null;
@@ -293,6 +295,8 @@ export function Aufstellung({
   const namelessOnBench = nameless.filter((entry) => !entry.starts);
   const startCount = aufstellungStarters(value, nameless);
   const benchIds = value.bench;
+  /** The first spot neither a pupil nor an entry naming nobody holds, -1 where none is left. */
+  const firstFreeIn = ({ spots }: AufstellungValue) => spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
   // The nominees' gap: an entry naming nobody holds no squad row, so nothing says it was nominated late, and the write
   // counts it regular.
@@ -366,7 +370,10 @@ export function Aufstellung({
       ...(pupil.chip === undefined ? {} : { chip: pupil.chip }),
       ...(pupil.position === undefined ? {} : { end: pupil.position }),
       ...(comesIn && !fits(next) ? { locked: words.nomineeLocked } : {}),
-      onAction: () => onChange(next),
+      onAction: () => {
+        if (holder === null && (to.in === "bench" || firstFreeIn(next) >= 0)) setAdded(added + 1);
+        onChange(next);
+      },
     };
   };
 
@@ -377,7 +384,7 @@ export function Aufstellung({
    */
   const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
     const issue = holder === undefined ? undefined : issueOf(holder);
-    const own: MenuEntry[] = holder === undefined || issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue.reason }];
+    const own: MenuEntry[] = holder === undefined || issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue }];
     const remove: MenuEntry = {
       kind: "action",
       label: words.remove,
@@ -401,15 +408,16 @@ export function Aufstellung({
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
   /**
-   * The one place a placed pupil's issue is judged, each case one line: the save's refusal of the pupil, a named
-   * nominee the regular pupils leave no gap for, a pupil the squad no longer holds.
+   * Why someone must act on a placed pupil, the one place it is judged, each case one line: the save's refusal of the
+   * pupil, a named nominee the regular pupils leave no gap for, a pupil the squad no longer holds while the match is
+   * ahead. Nobody can act on a read-only line-up.
    */
-  const issueOf = (pupil: AufstellungSpieler): SpotIssue | undefined => {
-    if (placeOf(value, pupil.id).in === "rest") return undefined;
+  const issueOf = (pupil: AufstellungSpieler): Copy | undefined => {
+    if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
-    if (refusal !== undefined) return { reason: refusal };
-    if (pupil.nominee === true && !fits(value)) return { reason: words.nomineeLocked };
-    return pupil.gone === undefined ? undefined : { reason: pupil.gone };
+    if (refusal !== undefined) return refusal;
+    if (pupil.nominee === true && !fits(value)) return words.nomineeLocked;
+    return pastLock ? undefined : pupil.gone;
   };
 
   // On a phone the list rises as a sheet over at most 70 % of the screen (`SheetFrame`'s `belowTrigger`), so the
@@ -440,7 +448,7 @@ export function Aufstellung({
           name={pupil.short}
           spoken={pupil.name}
           {...(pupil.mark === undefined ? {} : { mark: pupil.mark })}
-          {...(issue === undefined ? {} : { issue: { ...issue, id: describedBy(pupil) } })}
+          {...(issue === undefined ? {} : { issue: { id: describedBy(pupil), reason: issue } })}
         />
       );
     const look = { ground };
@@ -453,8 +461,6 @@ export function Aufstellung({
           aria-hidden={pupil === undefined}
           className={markLook(look)}>
           {face}
-          {/* No control for the reason to describe, so it is spoken in the mark. */}
-          {issue !== undefined && <span className="sr-only">{issue.reason}</span>}
         </span>
       );
     }
@@ -500,9 +506,6 @@ export function Aufstellung({
     if (pupil !== undefined) return controlOf({ in: "slot", slot }, ground, pupil);
     return namelessAt.has(slot) ? namelessMark(ground) : controlOf({ in: "slot", slot }, ground);
   };
-
-  /** The first spot neither a pupil nor an entry naming nobody holds. */
-  const firstFree = value.spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
   // The last line-up in place of the draft, leaving out a pupil the squad no longer holds and a nominee the gap has no
   // room for once the regular pupils are placed.
@@ -550,6 +553,7 @@ export function Aufstellung({
   const spotsRow = markRow();
   const benchRow = markRow({ beside: true });
   const namedCount = named(value).length + nameless.length;
+  const firstFree = firstFreeIn(value);
   const benchPlus = controlOf({ in: "bench" }, "card");
   const benchPupils = pupilsOf(benchIds);
   // The row's spots a pupil or a nameless entry holds, in spot order, and the pupils' among them.

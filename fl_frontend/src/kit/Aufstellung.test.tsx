@@ -238,12 +238,13 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
   });
 
-  // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up.
-  it("hand the focus back to the spot a choice filled, and to the bench's place a removal emptied", async () => {
-    renderUnderNext(
+  // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up, or
+  // lands on another pupil's mark, whose list then takes that pupil off the bench.
+  it("hand the focus back to the spot a choice filled, to a „+“ while it stands, and to the place a removal emptied", async () => {
+    const { unmount } = renderUnderNext(
       <Held
-        spieler={[pupil(1, TOR), pupil(2)]}
-        start={lineUp({}, [2])}
+        spieler={[pupil(1, TOR), pupil(2), pupil(9)]}
+        start={lineUp({}, [9])}
       />,
       AT_ADDRESS,
     );
@@ -253,11 +254,34 @@ describe("a line-up's spots", () => {
     await choose(within(screen.getByRole("menu")), 1);
     await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: markOf(1) })));
 
-    // The bench's mark taken out, its place now the bench's „+“, the last control of the block.
-    screen.getByRole("button", { name: markOf(2) }).focus();
+    // A pupil the bench orders before the one on it, added through its „+“, the last control of the block.
+    const benchPlus = () => screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1);
+    benchPlus()?.focus();
+    await userEvent.keyboard("{Enter}");
+    await choose(within(screen.getByRole("menu")), 2);
+    await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
+
+    // The bench's last mark taken out, its place now the „+“.
+    screen.getByRole("button", { name: markOf(9) }).focus();
     await userEvent.keyboard("{Enter}");
     await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: WORDS.remove }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1)));
+    await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
+    unmount();
+
+    // The eleventh starter of a line-up without a formation, after whom its row holds no „+“.
+    const eleven = Array.from({ length: MAX }, (_, index) => pupil(index + 1));
+    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    renderUnderNext(
+      <Held
+        spieler={eleven}
+        start={lineUp(tenStart, [], "ohne")}
+      />,
+      AT_ADDRESS,
+    );
+    screen.getAllByRole("button", { name: WORDS.lineUp })[0]?.focus();
+    await userEvent.keyboard("{Enter}");
+    await choose(within(screen.getByRole("menu")), 11);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(11) })));
   });
 
   // The harm: a coach sees no sign on a spot whose pupil the save refuses, a refused pupil, a nominee the regular pupils
@@ -276,11 +300,8 @@ describe("a line-up's spots", () => {
       />
     );
     const { unmount } = renderUnderNext(marked(true), AT_ADDRESS);
-    // A closed line-up's mark is no control, so its reason is spoken in it, once.
-    const heard = line(ABWEHR)
-      .getAllByText(COPY.kader.deregistered)
-      .filter((text) => text.closest("[aria-hidden='true'], [hidden]") === null);
-    expect(heard).toHaveLength(1);
+    // Nobody can act on a closed line-up.
+    expect(document.querySelector(".lucide-triangle-alert")).toBeNull();
     unmount();
 
     renderUnderNext(marked(false), AT_ADDRESS);
