@@ -248,19 +248,17 @@ async function foldsOf(access: Promise<Access>) {
           title: COPY.shared.state.active,
           count: read.active.length,
           open: true,
-          tables: [
-            tableOf(
-              ROUTES.adminAdministrators.title,
-              { columns: HEAD.columns, state: HEAD.state, empty: EMPTY },
-              read.active.map((grant) => activeRow(grant, read)),
-            ),
-          ],
+          table: tableOf(
+            ROUTES.adminAdministrators.title,
+            { columns: HEAD.columns, state: HEAD.state, empty: EMPTY },
+            read.active.map((grant) => activeRow(grant, read)),
+          ),
         },
         {
           title: WORDS.pending,
           count: waiting.length,
           ...(waiting.length > 0 ? { open: true } : {}),
-          tables: [tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting)],
+          table: tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting),
         },
       ]}
     />

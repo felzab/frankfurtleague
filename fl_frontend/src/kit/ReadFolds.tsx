@@ -21,7 +21,7 @@ export type FoldedCard = {
   title: Words;
   count?: number;
   open?: true;
-} & ({ tables: readonly [TableProps] } | { parts: ReadonlyArray<{ head: Copy; content: ReactNode }> } | { empty: EmptyStateProps });
+} & ({ table: TableProps } | { parts: ReadonlyArray<{ head: Copy; content: ReactNode }> } | { empty: EmptyStateProps });
 
 // Each card keeps its own height, so one opening leaves its neighbour folded to its head rather than stretched.
 const folds = tv({ base: "grid", variants: { split: { true: "content-start items-start gap-6 @2xl:grid-cols-2" } } });
@@ -50,7 +50,7 @@ function bodyOf(card: FoldedCard): ReactNode {
   }
   return (
     <Table
-      {...card.tables[0]}
+      {...card.table}
       bare
     />
   );
@@ -65,8 +65,8 @@ export function ReadFolds({ cards, column = false }: { cards: ReadonlyArray<Fold
     <CardFold
       key={textOf(card.title)}
       title={card.title}
-      {...(card.count === undefined ? {} : { count: card.count })}
-      {...(card.open === undefined ? {} : { open: card.open })}>
+      count={card.count}
+      open={card.open}>
       {bodyOf(card)}
     </CardFold>
   ));

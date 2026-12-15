@@ -65,9 +65,8 @@ export default function TeamsPage({ params, searchParams }: Props) {
               words: `${team.name} ${team.shorthand}`,
             })),
           empty: {
-            ...(withheld
-              ? { kind: "withheld", sentence: SERVER_COPY.saison.stage.teamsWithSpielplan }
-              : { kind: filter.value === null ? "none" : "filter" }),
+            kind: filter.value === null ? "none" : "filter",
+            sentence: withheld ? SERVER_COPY.saison.stage.teamsWithSpielplan : undefined,
             plural: COPY.page.teams,
             glyph: "teams",
           },

@@ -12,11 +12,10 @@ import type { IconName } from "./Icon";
  * An empty list's cause apart from its wording, so that the catalogue words each cause in the list's own plural and a
  * search can empty any list and still be said.
  */
-export type EmptyStateProps = (
-  | { kind: "search" | "filter" | "none" | "skipped" | "unrecorded" }
-  /** A list a planned season withholds until its activation, said by the sentence naming when it fills. */
-  | { kind: "withheld"; sentence: Copy }
-) & {
+export type EmptyStateProps = {
+  kind: "search" | "filter" | "none" | "skipped" | "unrecorded";
+  /** Said of a list with nothing in it yet in place of its plural's sentence, such as when a planned season's fills. */
+  sentence?: Copy;
   /**
    * The list's own plural: its title's entry where its title is a plural, „Spielorte“, and otherwise the noun the
    * catalogue keeps for its rows, „Sperren“ under the title „Sperrliste“.
@@ -59,7 +58,7 @@ export function sentenceOf(props: EmptyStateProps | Clear): Copy {
     case "clear":
       return COPY.shared.empty.nothingOpen;
     case "none":
-      return props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural);
+      return props.sentence ?? (props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural));
     case "search":
       return COPY.shared.empty.search(props.searchPlural ?? props.plural);
     case "skipped":
@@ -68,8 +67,6 @@ export function sentenceOf(props: EmptyStateProps | Clear): Copy {
       return props.one === true ? COPY.shared.empty.unrecordedOne(props.plural) : COPY.shared.empty.unrecorded(props.plural);
     case "filter":
       return COPY.shared.empty.filter(props.plural);
-    case "withheld":
-      return props.sentence;
   }
 }
 
@@ -78,7 +75,7 @@ export function sentenceOf(props: EmptyStateProps | Clear): Copy {
  * every other emptied list one row.
  */
 export function EmptyState(props: EmptyStateProps | Clear) {
-  if (props.kind === "none" || props.kind === "unrecorded" || props.kind === "withheld") {
+  if (props.kind === "none" || props.kind === "unrecorded") {
     const s = slate();
     return (
       <div className={s.root()}>

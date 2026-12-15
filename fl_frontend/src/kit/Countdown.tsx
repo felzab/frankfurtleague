@@ -7,7 +7,7 @@ import { PUBLIC_COPY } from "@/core/copy/public";
 import { formatNumber } from "@/core/format";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/core/timeUnits";
 
-const UNIT = PUBLIC_COPY.landing.saison;
+const UNITS = ["days", "hours", "minutes"] as const;
 
 function remaining(target: number, at: number) {
   const left = Math.max(0, target - at);
@@ -40,22 +40,17 @@ export function Countdown({ target, seed }: { target: string; seed: number }) {
     };
   }, [instant]);
 
-  const { days, hours, minutes } = remaining(instant, at);
-  const units = [
-    ["days", days, UNIT.days],
-    ["hours", hours, UNIT.hours],
-    ["minutes", minutes, UNIT.minutes],
-  ] as const;
+  const left = remaining(instant, at);
   return (
     <div
       role="timer"
       className="grid grid-cols-3 gap-2">
-      {units.map(([key, figure, unit]) => (
+      {UNITS.map((unit) => (
         <span
-          key={key}
+          key={unit}
           className="grid justify-items-center gap-0.5 rounded-lg bg-bg px-2 py-3">
-          <span className="font-heading text-3xl tracking-display">{formatNumber(figure)}</span>
-          <span className="text-xs text-fg-muted">{unit(figure)}</span>
+          <span className="font-heading text-3xl tracking-display">{formatNumber(left[unit])}</span>
+          <span className="text-xs text-fg-muted">{PUBLIC_COPY.landing.saison[unit](left[unit])}</span>
         </span>
       ))}
     </div>

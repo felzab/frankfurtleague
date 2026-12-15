@@ -12737,7 +12737,7 @@
         "type": "string"
       },
       "FLSpielPageResponse": {
-        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from the moment its club stores one, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order.",
+        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up from one hour before kick-off, what the public may read of its\nreport, null where none is stored, and its pictures' ids in upload order.",
         "properties": {
           "aufstellungen": {
             "$ref": "#/components/schemas/FLAufstellungenPublic"

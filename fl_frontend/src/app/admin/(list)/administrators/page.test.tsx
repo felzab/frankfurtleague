@@ -55,7 +55,7 @@ async function read(grants: readonly FLGrantRow[], changes: readonly FLAddressCh
   const { cards } = (await props.list.content).props;
   const tableOf = (title: string) => {
     const card = cards.find((one) => one.title === title);
-    return card !== undefined && "tables" in card ? card.tables[0] : undefined;
+    return card !== undefined && "table" in card ? card.table : undefined;
   };
   return {
     side: await props.side,

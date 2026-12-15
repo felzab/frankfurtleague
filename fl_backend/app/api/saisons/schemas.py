@@ -439,7 +439,7 @@ class FLSpielPageResponse(BaseReadModel):
     """One match as its page and its pop-up show it.
 
     The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
-    each side stands, each side's line-up from the moment its club stores one, what the public may read of its
+    each side stands, each side's line-up from one hour before kick-off, what the public may read of its
     report, null where none is stored, and its pictures' ids in upload order.
     """
 

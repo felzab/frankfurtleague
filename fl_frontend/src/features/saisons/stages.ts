@@ -1,7 +1,7 @@
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate, formatPeriod, timeOf } from "@/core/format";
+import { dayOf, formatDate, formatPeriod } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { sonderereignisChipOf } from "@/features/spiele/blocks";
+import { sonderereignisChipOf, whenOf } from "@/features/spiele/blocks";
 import { takesNoErgebnis } from "@/features/spiele/spielValues";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { SAISON_CHIP } from "@/kit/saisonChip";
@@ -37,27 +37,24 @@ export const countdownTarget = (startsAt: string, opening: FLLandingOpeningSpiel
 
 /** The countdown of a season still ahead, its label and its figures naming the one instant the served opening gives. */
 export function countdownOf(startsAt: string, opening: FLLandingOpeningSpiel | null): CountdownState {
+  const words = SERVER_COPY.landing.saison;
+  const target = countdownTarget(startsAt, opening);
+  if (opening === null) return { kind: "countdown", target, label: words.untilStart };
+  const { team1, team2, sonderereignis } = opening;
+  const isTimed = opening.anpfiff_at !== null;
+  const when = whenOf(opening);
   return {
     kind: "countdown",
-    target: countdownTarget(startsAt, opening),
-    label:
-      opening === null || opening.anpfiff_at === null
-        ? SERVER_COPY.landing.saison.untilStart
-        : SERVER_COPY.landing.saison.opening(COPY.spielplan.when(dayOf(opening.date), timeOf(opening.time))),
-    ...(opening === null
-      ? {}
-      : {
-          opening: {
-            spieltag: COPY.shared.spieltag(opening.spieltag_position),
-            // A timed kick-off's day stands in the label; an untimed one's label names the start, so the line names its day.
-            ...(opening.anpfiff_at === null ? { when: COPY.spielplan.when(dayOf(opening.date), null) } : {}),
-            team1: plaqueOf(opening.team1),
-            team2: plaqueOf(opening.team2),
-            ...(opening.sonderereignis === null
-              ? {}
-              : { sonderereignis: sonderereignisChipOf(opening.sonderereignis, opening.team1?.name ?? null, opening.team2?.name ?? null) }),
-          },
-        }),
+    target,
+    label: isTimed ? words.opening(when) : words.untilStart,
+    opening: {
+      spieltag: COPY.shared.spieltag(opening.spieltag_position),
+      // A timed kick-off's day stands in the label; an untimed one's label names the start, so the line names its day.
+      when: isTimed ? undefined : when,
+      team1: plaqueOf(team1),
+      team2: plaqueOf(team2),
+      sonderereignis: sonderereignis === null ? undefined : sonderereignisChipOf(sonderereignis, team1?.name ?? null, team2?.name ?? null),
+    },
   };
 }
 
@@ -70,14 +67,11 @@ export function stagesOf({
   spieltage,
 }: FLSaisonStagesResponse): SaisonStage[] {
   // A stage marked now outside its own dates says no state, since it neither runs nor is merely planned.
-  const statusOf = (state: Stage["state"]) =>
-    state === "done"
-      ? SAISON_CHIP.decided.label
-      : state === "coming"
-        ? SAISON_CHIP.planned.label
-        : now?.running === true
-          ? SAISON_CHIP.running.label
-          : undefined;
+  const status = {
+    done: SAISON_CHIP.decided.label,
+    now: now?.running === true ? SAISON_CHIP.running.label : undefined,
+    coming: SAISON_CHIP.planned.label,
+  };
   const reached = now === null || now.stage === "spieltag" ? EARLY.length : EARLY.indexOf(now.stage);
   const early = {
     bewerbung: { title: COPY.shared.bewerbung, ...periodOf(bewerbung) },
@@ -99,12 +93,12 @@ export function stagesOf({
       const state = place < reached ? "done" : place === reached ? "now" : "coming";
       // Once reached, the clubs play on, the Spielplan stands and a team's link takes late players, so none is over.
       const stands = state === "done" && (id === "teams" || id === "spielplan" || (id === "registrierung" && now !== null));
-      return { id, state, status: stands ? undefined : statusOf(state), ...early[id] } as const;
+      return { id, state, status: stands ? undefined : status[state], ...early[id] } as const;
     }),
     ...spieltage.map((spieltag) => ({
       id: spieltag.id,
       state: spieltag.state,
-      status: statusOf(spieltag.state),
+      status: status[spieltag.state],
       title: nameOf(spieltag),
       ...periodOf(spieltag),
       spieltag,

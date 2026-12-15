@@ -1,7 +1,5 @@
 "use client";
 
-import { createContext, use, useLayoutEffect, useRef, useState } from "react";
-
 import { Button, Disclosure, DisclosurePanel, Heading } from "react-aria-components/Disclosure";
 import { DisclosureGroup } from "react-aria-components/DisclosureGroup";
 
@@ -13,8 +11,7 @@ import { Icon } from "./Icon";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
-import type { ReactNode, RefObject } from "react";
-import type { Key } from "react-aria-components/DisclosureGroup";
+import type { ReactNode } from "react";
 
 const fold = card({ fold: true });
 
@@ -39,37 +36,18 @@ const stage = tv({
   compoundVariants: [{ open: false, coming: true, class: { title: "text-fg-muted" } }],
 });
 
-/** The pressed head and its top in the window before the press, which the commit after it keeps there. */
-type Pressed = { head: HTMLElement; top: number };
-
-const PressedHead = createContext<RefObject<Pressed | null> | null>(null);
+/**
+ * Keeps a pressed head where it stands, since a card closing above would pull it up the window: the page scrolls by the
+ * head's move in the next frame, once React Aria has hidden that card and before the browser paints.
+ */
+function holdInWindow(head: Element) {
+  const { top } = head.getBoundingClientRect();
+  requestAnimationFrame(() => window.scrollBy({ top: head.getBoundingClientRect().top - top, behavior: "instant" }));
+}
 
 /** The stages' folds, of which one at most is open. */
 export function StageFolds({ open, children }: { open: string | undefined; children: ReactNode }) {
-  const [expanded, setExpanded] = useState<Set<Key>>(() => new Set(open === undefined ? [] : [open]));
-  const pressed = useRef<Pressed | null>(null);
-  // A card closing above the pressed one would pull its head up the window, so the page scrolls by the head's move before
-  // paint; the browser's own search opens a stage with no press, and scrolls to its hit.
-  useLayoutEffect(() => {
-    const press = pressed.current;
-    pressed.current = null;
-    if (press === null) return;
-    // React Aria hides a closing panel in a microtask queued by its layout effect, a child's and so run before this one,
-    // so the head's move is read after that hide and still before paint.
-    queueMicrotask(() => {
-      const moved = press.head.getBoundingClientRect().top - press.top;
-      if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
-    });
-  }, [expanded]);
-  return (
-    <PressedHead value={pressed}>
-      <DisclosureGroup
-        expandedKeys={expanded}
-        onExpandedChange={setExpanded}>
-        {children}
-      </DisclosureGroup>
-    </PressedHead>
-  );
+  return <DisclosureGroup defaultExpandedKeys={open === undefined ? [] : [open]}>{children}</DisclosureGroup>;
 }
 
 export function StageFold({
@@ -88,13 +66,6 @@ export function StageFold({
   coming: boolean;
   children: ReactNode;
 }) {
-  const pressedRef = use(PressedHead);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const record = () => {
-    if (pressedRef !== null && heading.current !== null) {
-      pressedRef.current = { head: heading.current, top: heading.current.getBoundingClientRect().top };
-    }
-  };
   return (
     <Disclosure
       id={id}
@@ -103,18 +74,15 @@ export function StageFold({
         const slots = stage({ open: isExpanded, coming });
         return (
           <>
-            <Heading
-              ref={heading}
-              level={2}>
+            <Heading level={2}>
               <Button
                 slot="trigger"
-                // Recorded where React Aria toggles: a key at its press's start, a pointer at its end, so a press
-                // cancelled after its start leaves no record a later toggle would take for its own.
-                onPressStart={(event) => {
-                  if (event.pointerType === "keyboard") record();
+                // Held where React Aria toggles: a key at its press's start, a pointer at its end.
+                onPressStart={({ pointerType, target }) => {
+                  if (pointerType === "keyboard") holdInWindow(target);
                 }}
-                onPress={(event) => {
-                  if (event.pointerType !== "keyboard") record();
+                onPress={({ pointerType, target }) => {
+                  if (pointerType !== "keyboard") holdInWindow(target);
                 }}
                 data-kit-focus="inset"
                 className={slots.head()}>

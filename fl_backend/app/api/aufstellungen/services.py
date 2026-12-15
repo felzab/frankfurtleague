@@ -234,20 +234,16 @@ def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: 
                 "from": Collection.SPIELE,
                 "localField": "spiel_id",
                 "foreignField": "_id",
-                "pipeline": [{"$project": {"_id": 0, "date": 1, "time": 1}}],
+                # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
+                "pipeline": [
+                    {"$match": {"$or": [{"date": {"$lt": date}}, {"date": date, "time": {"$lt": time}}]}},
+                    {"$project": {"_id": 0, "date": 1, "time": 1}},
+                ],
                 "as": _ANPFIFF_AS,
             }
         },
+        # A line-up whose fixture is not earlier joined none, and goes here.
         {"$unwind": f"${_ANPFIFF_AS}"},
-        # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
-        {
-            "$match": {
-                "$or": [
-                    {f"{_ANPFIFF_AS}.date": {"$lt": date}},
-                    {f"{_ANPFIFF_AS}.date": date, f"{_ANPFIFF_AS}.time": {"$lt": time}},
-                ]
-            }
-        },
         {"$sort": {f"{_ANPFIFF_AS}.date": -1, f"{_ANPFIFF_AS}.time": -1, "_id": -1}},
         {"$limit": 1},
         {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
@@ -314,26 +310,19 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any], *, now: datetime)
         if row is None or not aufstellung_stands(row):
             return None
 
-        persons = {person["_id"]: person for person in row["persons"]}
-        kader_rows = {kader_row["spieler_id"]: kader_row for kader_row in row["kader_rows"]}
+        # A null forename is the mask's answer for a withheld name, whose entry is then served as one naming nobody.
+        persons = {person["_id"]: person for person in row["persons"] if person["first_name"] is not None}
+        kader_rows = {kader_row["spieler_id"]: kader_row for kader_row in row["kader_rows"] if kader_row["spieler_id"] in persons}
 
         def entry(stored: Mapping[str, Any]) -> dict[str, Any]:
-            # A null forename is the mask's answer for a withheld name, and an entry naming nobody joins no person.
             person = persons.get(stored["spieler_id"], {})
-            if person.get("first_name") is None:
-                return {
-                    **dict.fromkeys(("first_name", "last_name", "nummer", "rolle", "photo_id")),
-                    "starts": stored["starts"],
-                    "slot": stored["slot"],
-                }
-
             kader_row = kader_rows.get(stored["spieler_id"], {})
             return {
-                "first_name": person["first_name"],
+                "first_name": person.get("first_name"),
                 "last_name": person.get("last_name"),
                 "nummer": kader_row.get("nummer"),
                 "rolle": kader_row.get("rolle"),
-                "photo_id": person["photo_id"],
+                "photo_id": person.get("photo_id"),
                 "starts": stored["starts"],
                 "slot": stored["slot"],
             }

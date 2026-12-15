@@ -99,10 +99,10 @@ const countdownCard = ({ stages }: Saison): Card => ({
   ),
 });
 
-function spieltagBody(spieltag: FLStagesSpieltag, saison: Saison): Omit<Card, "links"> | undefined {
+function spieleCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
   const { stages, spieltage, underway } = saison;
   const spiele = spieltage.find(({ id }) => id === spieltag.id)?.spiele ?? [];
-  if (spiele.length === 0) return undefined;
+  if (spiele.length === 0) return sentence(COPY.shared.empty.none(COPY.page.spiele));
   if (!underway && spieltag.state !== "done" && spieltag === stages.spieltage[0]) return countdownCard(saison);
 
   const { last, next } = splitByErgebnis(spiele);
@@ -131,9 +131,8 @@ function spieltagCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
     };
   }
 
-  const card = spieltagBody(spieltag, saison) ?? sentence(COPY.shared.empty.none(COPY.page.spiele));
   return {
-    ...card,
+    ...spieleCard(spieltag, saison),
     links: [
       { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${spieltagTab(spieltag)}`, label: COPY.page.spielplan },
       spieltag.saison_phase === "gruppenphase" ? tabelle : kORunde,
@@ -172,10 +171,7 @@ export function lineOf(saison: Saison): { stages: Stage[]; open: string | undefi
   const now = stages.findIndex(({ state }) => state === "now");
   const waits = now > 0 && now < EARLY.length;
   return {
-    stages: stages.map((stage) => {
-      const { id, state, title, detail, status } = stage;
-      return { id, state, title, detail, status, card: cardOf(stage, saison) };
-    }),
+    stages: stages.map((stage) => ({ ...stage, card: cardOf(stage, saison) })),
     open: stages.at(waits ? EARLY.length : now)?.id,
   };
 }

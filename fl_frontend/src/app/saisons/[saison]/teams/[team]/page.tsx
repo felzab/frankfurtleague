@@ -167,24 +167,22 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
                 {
                   title: COPY.page.teamKader,
                   count: kader.length,
-                  tables: [
-                    {
-                      label: COPY.page.teamKader,
-                      ...publicPupilHead(column.nummer),
-                      rows: kader.map((spieler, index) => ({
-                        id: String(index),
-                        ...publicPupilRow(spieler),
-                        picture: (
-                          <PictureView
-                            kind="spieler"
-                            id={spieler.photo_id}
-                            name={spielerName(spieler)}
-                          />
-                        ),
-                      })),
-                      empty: kaderEmpty(empty),
-                    },
-                  ],
+                  table: {
+                    label: COPY.page.teamKader,
+                    ...publicPupilHead(column.nummer),
+                    rows: kader.map((spieler, index) => ({
+                      id: String(index),
+                      ...publicPupilRow(spieler),
+                      picture: (
+                        <PictureView
+                          kind="spieler"
+                          id={spieler.photo_id}
+                          name={spielerName(spieler)}
+                        />
+                      ),
+                    })),
+                    empty: kaderEmpty(empty),
+                  },
                 },
               ]}
             />
