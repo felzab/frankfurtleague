@@ -50,7 +50,7 @@ def run_bounded(
     """The one way a case runs a process, to its end or to `bound_s`, decoded as utf-8 by name, since `text=True` takes the locale's."""
     # `errors="replace"`: a byte outside utf-8 belongs in the output being asserted on rather than
     # in a decode error that says nothing about the run.
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603 -- each case writes its own command
         tuple(command), capture_output=True, encoding="utf-8", errors="replace", env=env, cwd=cwd, timeout=bound_s, check=False
     )
 
