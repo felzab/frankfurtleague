@@ -532,7 +532,7 @@ async def test_the_other_teams_first_save_for_the_same_spiel_stands_beside_it(mo
 
 
 async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_saison_and_none_where_it_holds_none(mongo_replica_set_url: str):
-    """Its named starters on their spots and its bench; its own, another season's or one naming no starter is the wrong one."""
+    """Its starters and bench still in the squad; its own, another season's or one naming no starter is the wrong one."""
 
     earlier, latest, nameless, elsewhere = (ObjectId() for _ in range(4))
     anpfiffe = {
@@ -555,7 +555,9 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
         await database[Collection.AUFSTELLUNGEN].insert_many(
             [
                 documents.aufstellung_document(of[earlier], HOME, starters=[LINA, OLE], formation="4-4-2", slots=[0, 1]),
-                documents.aufstellung_document(of[latest], HOME, starters=[OLE, None, MIA], bench=[LINA], formation="4-3-3", slots=[0, 4, 9]),
+                documents.aufstellung_document(
+                    of[latest], HOME, starters=[OLE, None, MIA], bench=[LINA, LEAVER], formation="4-3-3", slots=[0, 4, 9]
+                ),
                 documents.aufstellung_document(of[nameless], HOME, starters=[None], bench=[LINA]),
                 documents.aufstellung_document(_spiel(SPIEL, 1), HOME, starters=[LINA], formation="5-4-1", slots=[3]),
                 documents.aufstellung_document(of[elsewhere], HOME, starters=[MIA], formation="3-4-3", slots=[2]),

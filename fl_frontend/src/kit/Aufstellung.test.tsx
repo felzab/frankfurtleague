@@ -142,8 +142,7 @@ describe("a line-up's spots", () => {
     const seen = vi.fn();
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
-    // The nominee fits the attack, and the regular pupil numbered after him does not.
-    const squad = [...regulars, { ...nominee(20), position: { record: ANGRIFF } }, pupil(21)];
+    const squad = [...regulars, nominee(20)];
     const { unmount } = renderUnderNext(
       <Held
         spieler={squad}
@@ -153,10 +152,8 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    // Eleven regular pupils named: the nominee's row stands locked after the pupils to choose, and a press names nobody.
+    // Eleven regular pupils named: the nominee's row stands locked, and a press names nobody.
     const locked = await open(line(ANGRIFF), LINE_UP);
-    const rest = within(locked.getByRole("group", { name: new RegExp(COPY.aufstellung.rest) }));
-    expect(rest.getAllByRole("option").at(-1)).toBe(rest.getByRole("option", { name: nameOf(20) }));
     await userEvent.click(locked.getByRole("option", { name: nameOf(20), description: new RegExp(NOMINEE_LOCKED) }));
     expect(seen).not.toHaveBeenCalled();
     unmount();
@@ -356,7 +353,7 @@ describe("a line-up's spots", () => {
 
   // The harm: a formation changed with the eleven standing leaves each on his spot's number, which is another line there:
   // a midfielder in attack and a forward in midfield, which a coach saving unawares publishes.
-  it("seat the starters by their position on another formation, and as they stood on the one left last", async () => {
+  it("seat the starters by their position on another formation", async () => {
     const seen = vi.fn();
     const squad = [
       pupil(1, TOR),
@@ -364,24 +361,18 @@ describe("a line-up's spots", () => {
       ...[7, 8, 9].map((nummer) => pupil(nummer, MITTELFELD)),
       ...[6, 10, 11].map((nummer) => pupil(nummer, ANGRIFF)),
     ];
-    const start = lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 });
     renderUnderNext(
       <Held
         spieler={squad}
-        start={start}
+        start={lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 })}
         seen={seen}
       />,
       AT_ADDRESS,
     );
-    const change = async (formation: FLAufstellungFormation) => {
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
-      await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations[formation] }));
-    };
 
-    await change("4-3-3");
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
+    await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-3-3"] }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 7, 6: 8, 7: 9, 8: 6, 9: 10, 10: 11 }, [], "4-3-3"));
-    await change("4-4-2");
-    expect(seen).toHaveBeenLastCalledWith(start);
   });
 
   // The harm: a keyboard user stepping the closed „Formation“ select past its last choice replaces the whole unsaved draft

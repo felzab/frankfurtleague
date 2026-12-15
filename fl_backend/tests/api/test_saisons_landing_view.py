@@ -228,7 +228,7 @@ START, OPENING_DAY = "2026-03-01", "2026-03-07"
 @pytest.mark.parametrize(
     ("time", "now", "state"),
     [
-        pytest.param("18:30:00", ("2026-02-20", "12:00:00"), "before_start", id="a timed opening before the start"),
+        pytest.param(None, ("2026-02-20", "12:00:00"), "before_start", id="an untimed opening before the start"),
         pytest.param("18:30:00", ("2026-03-05", "12:00:00"), "before_start", id="a timed opening counted to past the start day"),
         pytest.param("18:30:00", (OPENING_DAY, "18:30:00"), "running", id="a timed opening's kick-off runs the season"),
         pytest.param(None, ("2026-03-05", "12:00:00"), "running", id="an untimed opening leaves the start day deciding"),
