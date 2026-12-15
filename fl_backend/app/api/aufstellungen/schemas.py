@@ -29,8 +29,8 @@ class FLAufstellungEntry(BasePayload):
 
     spieler_id: CustomObjectId | None
     starts: bool
-    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null on
-    # the bench and under `ohne`.
+    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null
+    # under `ohne`, and it counts for a starter alone.
     slot: Annotated[int, Field(ge=0, le=AUFSTELLUNG_STARTERS_MAX - 1)] | None
 
 
