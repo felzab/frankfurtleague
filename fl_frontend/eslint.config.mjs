@@ -772,8 +772,8 @@ const DESIGN_BANS = [
     [
       ["Popover"],
       "Popover",
-      ["src/kit/HelpPopover.tsx", "src/kit/OptionList.tsx", "src/kit/DateField.tsx", "src/kit/Menu.tsx"],
-      "Help opens in `HelpPopover`; a list, a calendar and a menu open in their own control.",
+      ["src/kit/HelpPopover.tsx", "src/kit/OptionList.tsx", "src/kit/DateField.tsx", "src/kit/Menu.tsx", "src/kit/SpotList.tsx"],
+      "Help opens in `HelpPopover`; a list, a calendar, a menu and a line-up's spot open in their own control.",
     ],
     [
       ["Dialog"],
@@ -817,7 +817,7 @@ const DESIGN_BANS = [
       message: "The kit's `Tooltip` names an icon-only control or says a locked act's reason, and nothing else.",
     },
     PRODUCTION,
-    { allow: ["src/kit/Button.tsx", "src/kit/Aufstellung.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
+    { allow: ["src/kit/Button.tsx", "src/kit/SpotList.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
   ),
   importBan(
     {
@@ -834,7 +834,6 @@ const DESIGN_BANS = [
         "src/kit/Table.tsx",
         "src/kit/TabelleTable.tsx",
         "src/kit/Card.tsx",
-        "src/kit/Menu.tsx",
         "src/kit/SpielRow.tsx",
         "src/kit/SpielHead.tsx",
         "src/kit/RailFrame.tsx",

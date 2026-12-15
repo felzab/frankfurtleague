@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { box, enteredDialog, menuEntries, save, saveBar, toast } from "./support/controls";
+import { box, enteredDialog, save, saveBar, spotPupils, toast } from "./support/controls";
 import { test } from "./support/journey";
 import { RUNNING } from "./support/madeUpLeague";
 import { expectLandedAt, signInWithCode } from "./support/signIn";
@@ -90,7 +90,7 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   /** Names a regular pupil through the free spot or the „+“ `place` is: the pupil just admitted is a nominee, locked. */
   const lineUp = async (place: Locator) => {
     await place.click();
-    await (await menuEntries(page)).filter({ hasNotText: "Nachnominiert" }).first().click();
+    await (await spotPupils(page)).filter({ hasNotText: "Nachnominiert" }).first().click();
   };
   // Each spot filled before the next is pressed: a press landing before the choice would open the same spot again.
   for (let count = 1; count <= STARTING; count++) {

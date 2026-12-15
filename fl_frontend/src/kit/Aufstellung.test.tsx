@@ -106,13 +106,13 @@ type Scope = Pick<typeof screen, "getByRole" | "getAllByRole">;
 
 /** The line of the pitch a screen reader hears by its position. */
 const line = (name: string) => within(screen.getByRole("group", { name }));
-/** Opens the list of the spot or mark `control` names, in `scope`, and answers the list. */
+/** Opens the list of the spot or mark `control` names, in `scope`, and answers the pop-over, its head and its list. */
 async function open(scope: Scope, control: string) {
   // The first such control, which a line or the page holds.
   await userEvent.click(scope.getAllByRole("button", { name: control })[0] as HTMLElement);
-  return within(screen.getByRole("menu"));
+  return within(screen.getByRole("dialog"));
 }
-const choose = (menu: Scope, nummer: number) => userEvent.click(menu.getByRole("menuitem", { name: new RegExp(`\\b${nameOf(nummer)}\\b`) }));
+const choose = (list: Scope, nummer: number) => userEvent.click(list.getByRole("option", { name: nameOf(nummer) }));
 
 describe("a line-up's spots", () => {
   // The harm: a pupil placed twice, or lost: a pupil chosen for a spot still standing where he stood, or the spot's
@@ -142,28 +142,29 @@ describe("a line-up's spots", () => {
     const seen = vi.fn();
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    // The nominee fits the attack, and the regular pupil numbered after him does not.
+    const squad = [...regulars, { ...nominee(20), position: { record: ANGRIFF } }, pupil(21)];
     const { unmount } = renderUnderNext(
       <Held
-        spieler={[...regulars, nominee(20)]}
+        spieler={squad}
         start={lineUp(tenStart, [11])}
         seen={seen}
       />,
       AT_ADDRESS,
     );
 
-    // Eleven regular pupils named: the nominee's entry stands locked, and a press names nobody.
+    // Eleven regular pupils named: the nominee's row stands locked after the pupils to choose, and a press names nobody.
     const locked = await open(line(ANGRIFF), LINE_UP);
-    const entry = locked.getByRole("menuitem", { name: new RegExp(nameOf(20)) });
-    expect(entry.getAttribute("aria-describedby")).not.toBeNull();
-    expect(within(entry).getByText(NOMINEE_LOCKED)).toBeTruthy();
-    await userEvent.click(entry);
+    const rest = within(locked.getByRole("group", { name: new RegExp(COPY.aufstellung.rest) }));
+    expect(rest.getAllByRole("option").at(-1)).toBe(rest.getByRole("option", { name: nameOf(20) }));
+    await userEvent.click(locked.getByRole("option", { name: nameOf(20), description: new RegExp(NOMINEE_LOCKED) }));
     expect(seen).not.toHaveBeenCalled();
     unmount();
 
     // Ten named leave him the eleventh place.
     renderUnderNext(
       <Held
-        spieler={[...regulars, nominee(20)]}
+        spieler={squad}
         start={lineUp(tenStart)}
         seen={seen}
       />,
@@ -212,15 +213,11 @@ describe("a line-up's spots", () => {
     );
 
     const held = await open(line(ABWEHR), markOf(2));
-    await userEvent.click(
-      within(held.getByRole("group", { name: COPY.shared.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }),
-    );
+    await userEvent.click(within(held.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: nameOf(3) }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 3, 2: 2 }));
 
     const free = await open(line(MITTELFELD), LINE_UP);
-    await userEvent.click(
-      within(free.getByRole("group", { name: COPY.shared.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }),
-    );
+    await userEvent.click(within(free.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: nameOf(3) }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
   });
 
@@ -237,20 +234,22 @@ describe("a line-up's spots", () => {
 
     line(TOR).getByRole("button", { name: LINE_UP }).focus();
     await userEvent.keyboard("{Enter}");
-    await choose(within(screen.getByRole("menu")), 1);
+    // The list's first row, where the keys choose.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("option")[0]));
+    await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: markOf(1) })));
 
     // A pupil the bench orders before the one on it, added through its „+“, the last control of the block.
     const benchPlus = () => screen.getAllByRole("button", { name: LINE_UP }).at(-1);
     benchPlus()?.focus();
     await userEvent.keyboard("{Enter}");
-    await choose(within(screen.getByRole("menu")), 2);
+    await choose(screen, 2);
     await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
 
     // The bench's last mark taken out, its place now the „+“.
     screen.getByRole("button", { name: markOf(9) }).focus();
     await userEvent.keyboard("{Enter}");
-    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: COPY.shared.verb.remove }));
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.remove }));
     await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
     unmount();
 
@@ -266,7 +265,7 @@ describe("a line-up's spots", () => {
     );
     screen.getAllByRole("button", { name: LINE_UP })[0]?.focus();
     await userEvent.keyboard("{Enter}");
-    await choose(within(screen.getByRole("menu")), 11);
+    await choose(screen, 11);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(11) })));
   });
 
@@ -306,9 +305,11 @@ describe("a line-up's spots", () => {
     expect(plain.getAttribute("aria-describedby")).toBeNull();
     expect(plain.querySelector(".lucide-triangle-alert")).toBeNull();
 
-    // The spot's list names its own pupil first, the reason under his name.
+    // Over the spot's list stands its own pupil with the reason, whom the list does not offer.
     const list = await open(line(ANGRIFF), markOf(20));
-    expect(list.getAllByRole("menuitem")[0]).toBe(list.getByRole("menuitem", { name: new RegExp(nameOf(20)), description: NOMINEE_LOCKED }));
+    expect(list.getByRole("heading", { name: nameOf(20) })).toBeTruthy();
+    expect(list.getByText(NOMINEE_LOCKED)).toBeTruthy();
+    expect(list.queryByRole("option", { name: nameOf(20) })).toBeNull();
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
