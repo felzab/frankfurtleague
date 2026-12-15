@@ -89,8 +89,8 @@ type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsap
 # alphabetical instead.
 type FLSpielerPosition = Literal["Tor", "Abwehr", "Mittelfeld", "Angriff"]
 
-# A line-up's shape on the pitch, the outfield lines from the back, each adding to the ten in front of the keeper;
-# `ohne` is a line-up drawn without one, whose starters hold no spot.
+# The outfield lines from the back, whose figures sum to ten; `ohne` is a line-up drawn without a formation, whose
+# starters hold no spot.
 type FLAufstellungFormation = Literal["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1", "5-3-2", "5-4-1", "ohne"]
 
 # The Hessen Oberstufe, both phases. E2 is offered although no row holds it: a set stopping at what a

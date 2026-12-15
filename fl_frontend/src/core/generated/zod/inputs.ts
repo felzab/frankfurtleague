@@ -1671,8 +1671,7 @@ export const SaisonsGetSaisonOverviewParams = zod.object({
 /**
  * One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.
  *
- * Each side's line-up from one hour before kick-off, the scorers and cards only while the report is adopted and
- * unchanged since, every pupil through the public mask.
+ * The scorers and cards only while the report is adopted and unchanged since, every pupil through the public mask.
  * @summary One Spiel's page
  */
 export const saisonsGetSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
