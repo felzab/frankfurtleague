@@ -148,7 +148,6 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
           return {
             id: spiel.id,
             point: { record: formatNumber(index + 1) },
-            counts: true,
             outcome: outcomeFor(spiel, team.id),
             title: headed.head,
             spiel: headed.spiel,

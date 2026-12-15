@@ -26,7 +26,7 @@ type GroupContent =
   | { kind: "facts"; facts: ReadonlyArray<Fact> }
   /** A record's figures at a glance, each in its tile. */
   | { kind: "tiles"; tiles: ComponentProps<typeof StatTiles> }
-  /** Things in their order along the dotted line, or why there are none yet. */
+  /** A club's matches in their order along the dotted line, or why there are none yet. */
   | { kind: "timeline"; label: Copy; items: readonly Checkpoint[]; empty: EmptyStateProps }
   /** A match's goals and cards under its two clubs, or why there are none yet. */
   | ({ kind: "events"; empty: EmptyStateProps } & ComponentProps<typeof SpielEvents>)
