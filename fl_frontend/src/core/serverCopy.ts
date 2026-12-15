@@ -1055,8 +1055,6 @@ export const SERVER_COPY = catalogue({
       window: (until: CalendarDay, start: Date) => `${windowOpenUntil(until)} ${startsOn(start)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
-      /** What a running season's card lists none of while no match ahead is dated: „Noch keine Termine.“ */
-      termine: "Termine",
       platz: platzName,
       /** A place left vacant, its club having left the season before it was decided, beside the dashed open plaque. */
       vacant: "Nicht vergeben",

@@ -150,11 +150,12 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
         </div>
       );
     case "running":
-      // From the start day a season whose matches are still undated has neither a result nor a match ahead to list.
+      // From the start day a season has neither to list while its matches are undated, or once the first are played with
+      // no result entered and none ahead dated.
       if (state.last.length === 0 && state.next.length === 0) {
         return (
           <div className={slots.padded()}>
-            <p>{COPY.shared.empty.none(SERVER_COPY.landing.saison.termine)}</p>
+            <p>{COPY.shared.empty.none(SERVER_COPY.overview.card.ergebnisse)}</p>
           </div>
         );
       }
