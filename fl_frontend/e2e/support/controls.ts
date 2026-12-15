@@ -74,16 +74,6 @@ export async function comboOptions(page: Page, name?: string): Promise<Locator> 
   return list.getByRole("option", name === undefined ? {} : { name, exact: true });
 }
 
-/**
- * The open menu's entries, those named `name` where it is given, once its dialog has entered: the kit's `Menu` stands
- * in a pop-over on a desktop and in a sheet on a phone, a dialog either way, and its list takes the focus as it mounts.
- */
-async function menuEntries(page: Page, name?: string): Promise<Locator> {
-  const menu = page.getByRole("dialog").filter({ has: page.getByRole("menu") });
-  await entered(menu);
-  return menu.getByRole("menuitem", name === undefined ? {} : { name, exact: true });
-}
-
 /** The pupils the open list of a line-up's spot offers, once it has entered: a pop-over on a desktop and a sheet on a phone, a dialog either way. */
 export async function spotPupils(page: Page): Promise<Locator> {
   const list = page.getByRole("dialog").filter({ has: page.getByRole("listbox") });
@@ -116,7 +106,11 @@ export async function pressRowAct(row: Locator, name: string): Promise<void> {
     return;
   }
   await more.click();
-  await (await menuEntries(row.page(), name)).click();
+  // The menu's dialog: a pop-over on desktop, a sheet on a phone.
+  const page = row.page();
+  const menu = page.getByRole("dialog").filter({ has: page.getByRole("menu") });
+  await entered(menu);
+  await menu.getByRole("menuitem", { name, exact: true }).click();
 }
 
 /** A page's box under `title`: a box carries its title as a heading, and no landmark. */
