@@ -276,11 +276,8 @@ describe("a line-up's spots", () => {
       />
     );
     const { unmount } = renderUnderNext(marked(true), AT_ADDRESS);
-    // A closed line-up's mark is no control, so its reason is spoken in it, once.
-    const heard = line(ABWEHR)
-      .getAllByText(COPY.kader.deregistered)
-      .filter((text) => text.closest("[aria-hidden='true'], [hidden]") === null);
-    expect(heard).toHaveLength(1);
+    // Nobody can act on a closed line-up.
+    expect(document.querySelector(".lucide-triangle-alert")).toBeNull();
     unmount();
 
     renderUnderNext(marked(false), AT_ADDRESS);

@@ -9,7 +9,7 @@ import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLAufstellungResponse } from "@/core/generated/client/types";
+import type { FLAufstellungPhase, FLAufstellungResponse } from "@/core/generated/client/types";
 import type { NextContexts } from "@/test-support/nextContexts";
 
 const TEAM = "6890a1b2c3d4e5f607250012";
@@ -83,6 +83,42 @@ describe("a club's line-up at the league's address", () => {
     await waitFor(() => expect(backend.sent.filter(({ method }) => method === "PUT")).toHaveLength(1));
     const write = backend.sent.find(({ method }) => method === "PUT");
     expect(write?.body).toStrictEqual({ formation: "4-4-2", spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }], version: null });
+  });
+
+  // The harm: a warning on a pupil who played and left the club since has an administrator take him out of the match's
+  // public record, where no save can put him back.
+  it("warns of a pupil who left the squad before the team's lock, and draws him plain once the match is past it", async () => {
+    onTestFinished(() => {
+      answered = AUFSTELLUNG;
+    });
+    const markIn = async (phase: FLAufstellungPhase) => {
+      answered = {
+        ...AUFSTELLUNG,
+        kader: [],
+        named: AUFSTELLUNG.kader,
+        formation: "4-4-2",
+        spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],
+        version: 3,
+        marks: { stored: true, phase, due_at: "2026-11-13T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
+      };
+      const { unmount } = renderUnderNext(
+        await AdminAufstellungPage({
+          params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
+          searchParams: Promise.resolve({}),
+        }),
+        AT_ADDRESS,
+      );
+      const mark = screen.getByRole("button", { name: /Lea Bauer/ });
+      const shown = {
+        reason: document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent,
+        warns: mark.querySelector(".lucide-triangle-alert") !== null,
+      };
+      unmount();
+      return shown;
+    };
+
+    expect(await markIn("overdue")).toStrictEqual({ reason: COPY.kader.deregistered, warns: true });
+    expect(await markIn("locked")).toStrictEqual({ reason: undefined, warns: false });
   });
 
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never

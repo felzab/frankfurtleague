@@ -38,11 +38,13 @@ export type AufstellungEditing = {
   words: AufstellungWords;
   /** The line-up stands read-only while the editor is closed, which its caller alone can tell. */
   readOnly?: boolean;
+  /** The match's clock has passed the team's lock, after which the league alone still changes the line-up. */
+  pastLock?: boolean;
   save: (change: AufstellungSave) => Promise<ActionAnswer<number>>;
 };
 
 /** It knows nothing of whose address it stands at, so the page's own editor places what it returns and hands it the save. */
-export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, save }: AufstellungEditing) {
+export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, pastLock, save }: AufstellungEditing) {
   // The draft the save builds its entries from too, so a spot the editor shows is the spot the write receives.
   const { drafted, nameless } = draftOf(aufstellung);
   const record = { id: aufstellung.id, version: aufstellung.version, values: drafted };
@@ -75,6 +77,7 @@ export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, sa
         startersMax={STARTERS_MAX}
         words={words}
         readOnly={readOnly}
+        pastLock={pastLock}
       />
     ),
   };

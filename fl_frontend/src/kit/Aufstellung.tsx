@@ -83,9 +83,6 @@ export type AufstellungSpieler = {
   gone?: Copy;
 };
 
-/** What the Trainer must act on for a placed pupil: its reason, said in the spot's list and to a screen reader. */
-type SpotIssue = { reason: Copy };
-
 /** Every word the block shows, the caller's. */
 export type AufstellungWords = {
   /** The line-up's card. */
@@ -256,6 +253,8 @@ type AufstellungProps = {
   words: AufstellungWords;
   /** The line-up as it stands, the editor's lock line saying why once: the marks stand and no press opens a list. */
   readOnly?: boolean;
+  /** Past the team's lock, when the line-up is the match's record: a pupil who left the squad since stands in it rightly. */
+  pastLock?: boolean;
   /** A named pupil's own box, by which the save refuses that pupil on the pupil's mark. */
   boxOf: (id: string) => string;
 };
@@ -275,6 +274,7 @@ export function Aufstellung({
   startersMax,
   words,
   readOnly = false,
+  pastLock = false,
   boxOf,
 }: AufstellungProps) {
   const id = useId();
@@ -377,7 +377,7 @@ export function Aufstellung({
    */
   const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
     const issue = holder === undefined ? undefined : issueOf(holder);
-    const own: MenuEntry[] = holder === undefined || issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue.reason }];
+    const own: MenuEntry[] = holder === undefined || issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue }];
     const remove: MenuEntry = {
       kind: "action",
       label: words.remove,
@@ -401,15 +401,16 @@ export function Aufstellung({
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
   /**
-   * The one place a placed pupil's issue is judged, each case one line: the save's refusal of the pupil, a named
-   * nominee the regular pupils leave no gap for, a pupil the squad no longer holds.
+   * Why someone must act on a placed pupil, the one place it is judged, each case one line: the save's refusal of the
+   * pupil, a named nominee the regular pupils leave no gap for, a pupil the squad no longer holds while the match is
+   * ahead. Nobody can act on a read-only line-up.
    */
-  const issueOf = (pupil: AufstellungSpieler): SpotIssue | undefined => {
-    if (placeOf(value, pupil.id).in === "rest") return undefined;
+  const issueOf = (pupil: AufstellungSpieler): Copy | undefined => {
+    if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
-    if (refusal !== undefined) return { reason: refusal };
-    if (pupil.nominee === true && !fits(value)) return { reason: words.nomineeLocked };
-    return pupil.gone === undefined ? undefined : { reason: pupil.gone };
+    if (refusal !== undefined) return refusal;
+    if (pupil.nominee === true && !fits(value)) return words.nomineeLocked;
+    return pastLock ? undefined : pupil.gone;
   };
 
   // On a phone the list rises as a sheet over at most 70 % of the screen (`SheetFrame`'s `belowTrigger`), so the
@@ -440,7 +441,7 @@ export function Aufstellung({
           name={pupil.short}
           spoken={pupil.name}
           {...(pupil.mark === undefined ? {} : { mark: pupil.mark })}
-          {...(issue === undefined ? {} : { issue: { ...issue, id: describedBy(pupil) } })}
+          {...(issue === undefined ? {} : { issue: { id: describedBy(pupil), reason: issue } })}
         />
       );
     const look = { ground };
@@ -453,8 +454,6 @@ export function Aufstellung({
           aria-hidden={pupil === undefined}
           className={markLook(look)}>
           {face}
-          {/* No control for the reason to describe, so it is spoken in the mark. */}
-          {issue !== undefined && <span className="sr-only">{issue.reason}</span>}
         </span>
       );
     }
