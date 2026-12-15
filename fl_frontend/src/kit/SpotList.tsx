@@ -278,11 +278,10 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
           placement={ground === "pitch" ? "end top" : "bottom start"}
           offset={ground === "pitch" ? 8 : 4}
           crossOffset={ground === "pitch" ? -8 : 0}
-          // Less where the window leaves less, the list scrolling inside.
-          maxHeight={520}
           data-kit-focus
           className={menuPopover({ fit: "list" })}>
-          {content}
+          {/* Bounded here, since with its own `maxHeight` React Aria keeps the height it found before the rows stood. */}
+          <div className="flex max-h-130 min-h-0 flex-col">{content}</div>
         </Popover>
       ) : (
         <SheetFrame
