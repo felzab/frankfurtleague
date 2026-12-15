@@ -2315,22 +2315,14 @@
         "type": "string"
       },
       "FLAufstellungLast": {
-        "description": "The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench.",
+        "description": "The club's latest earlier line-up of the season that names a starter: its formation and its entries of the live squad.",
         "properties": {
-          "bench": {
-            "items": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "type": "string"
-            },
-            "title": "Bench",
-            "type": "array"
-          },
           "formation": {
             "$ref": "#/components/schemas/FLAufstellungFormation"
           },
           "spieler": {
             "items": {
-              "$ref": "#/components/schemas/FLAufstellungLastEntry"
+              "$ref": "#/components/schemas/FLAufstellungEntry"
             },
             "title": "Spieler",
             "type": "array"
@@ -2338,37 +2330,9 @@
         },
         "required": [
           "formation",
-          "spieler",
-          "bench"
+          "spieler"
         ],
         "title": "FLAufstellungLast",
-        "type": "object"
-      },
-      "FLAufstellungLastEntry": {
-        "description": "One named starter of the club's last line-up, on the spot it held there.",
-        "properties": {
-          "slot": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Slot"
-          },
-          "spieler_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Spieler Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "spieler_id",
-          "slot"
-        ],
-        "title": "FLAufstellungLastEntry",
         "type": "object"
       },
       "FLAufstellungMarks": {

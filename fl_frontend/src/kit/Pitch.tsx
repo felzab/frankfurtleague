@@ -1,20 +1,39 @@
 import { textOf } from "@/core/copy";
 import { formatNumber } from "@/core/format";
+import { FLAufstellungFormation, FLSpielerPosition } from "@/core/generated/client/types";
 
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { initials } from "./initials";
 import { Picture } from "./Picture";
-import { PicturePress } from "./PictureViewer";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
 import type { ReactNode } from "react";
-import type { ViewedPicture } from "./PictureViewer";
 import type { RolleMarkProps } from "./RolleMark";
 
 /** A formation's lines, the keeper's first, then each outfield line from the back, by how many spots each holds. */
 export type PitchLines = readonly [number, number, number, number];
+
+/** A formation's lines on the pitch from its name, the keeper's first: „4-4-2“ is four, four and two before him. */
+export function linesOf(formation: FLAufstellungFormation): PitchLines | null {
+  if (formation === FLAufstellungFormation.ohne) return null;
+  // Three lines by type, so a served formation of four, such as „4-2-3-1“, fails the type check rather than drop one.
+  const drawn: `${number}-${number}-${number}` = formation;
+  const [defence = 0, midfield = 0, attack = 0] = drawn.split("-").map(Number);
+  return [1, defence, midfield, attack];
+}
+
+/**
+ * The pitch's lines by the squad's positions, which a pupil's own `position` matches: every formation holds three
+ * outfield lines, so the keeper's is „Tor“, and the others from the back „Abwehr“, „Mittelfeld“ and „Angriff“.
+ */
+export const LINE_NAMES = [
+  { record: FLSpielerPosition.Tor },
+  { record: FLSpielerPosition.Abwehr },
+  { record: FLSpielerPosition.Mittelfeld },
+  { record: FLSpielerPosition.Angriff },
+] as const;
 
 const pitch = tv({
   slots: {
@@ -101,13 +120,10 @@ function FieldLines() {
  */
 export function Pitch({
   lines,
-  lineNames,
   spots,
   readOnly = false,
 }: {
   lines: PitchLines;
-  /** Each line's name, the keeper's first: the squad's position word for it. */
-  lineNames: readonly [Words, Words, Words, Words];
   /** What stands on each spot by its `slot`: 0 the keeper, then each line from the back, left to right. */
   spots: ReadonlyArray<ReactNode>;
   /** A visitor's pitch, which nobody changes: a line of four or fewer gives each spot a quarter of its width. */
@@ -116,10 +132,10 @@ export function Pitch({
   const s = pitch();
   const [keeper, defence, midfield, attack] = lines;
   const rows = [
-    { line: "keeper", name: lineNames[0], first: 0, size: keeper },
-    { line: "defence", name: lineNames[1], first: keeper, size: defence },
-    { line: "midfield", name: lineNames[2], first: keeper + defence, size: midfield },
-    { line: "attack", name: lineNames[3], first: keeper + defence + midfield, size: attack },
+    { line: "keeper", name: LINE_NAMES[0], first: 0, size: keeper },
+    { line: "defence", name: LINE_NAMES[1], first: keeper, size: defence },
+    { line: "midfield", name: LINE_NAMES[2], first: keeper + defence, size: midfield },
+    { line: "attack", name: LINE_NAMES[3], first: keeper + defence + midfield, size: attack },
   ] as const;
   return (
     <div className={s.ground()}>
@@ -157,8 +173,7 @@ export const markLook = tv({
   },
 });
 
-/** Wrapping rows of marks under a card's subhead, as the bench, five to a row, four beside a pitch. */
-export const markRow = tv({
+const markRow = tv({
   slots: {
     root: "flex flex-wrap gap-y-2 px-1 py-3",
     cell: "flex w-1/5 min-w-0 justify-center",
@@ -170,6 +185,30 @@ export const markRow = tv({
     read: { true: { root: "items-start", cell: "w-19" } },
   },
 });
+
+/** Wrapping rows of marks under a card's subhead, each by its key, as the bench, five to a row, four beside a pitch. */
+export function MarkRow({
+  marks,
+  beside,
+  read,
+}: {
+  marks: ReadonlyArray<readonly [key: string | number, mark: ReactNode]>;
+  beside?: boolean;
+  read?: boolean;
+}) {
+  const row = markRow({ beside, read });
+  return (
+    <div className={row.root()}>
+      {marks.map(([key, mark]) => (
+        <div
+          key={key}
+          className={row.cell()}>
+          {mark}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const face = tv({
   slots: {
@@ -204,37 +243,17 @@ const face = tv({
   ],
 });
 
-type PupilFace = {
-  kind: "pupil";
-  /** In the circle, which shows the grey figure for a pupil without one. */
+/** A pupil as a mark shows him, or an entry naming nobody: no number, „anonym“ for both names. */
+export type PupilFace = {
+  ground: "pitch" | "card";
+  /** In the circle, which shows the grey figure where there is none. */
   nummer: number | null;
-  /** The pupil's photo, in the circle in the number's place, which a press opens in the viewer. */
-  photo?: ViewedPicture;
   /** The name under the circle, the first name and the surname's initial. */
   name: Words;
   /** The whole name, which a screen reader hears in the shown one's place. */
   spoken: Words;
   mark?: RolleMarkProps;
 };
-
-/** An entry naming nobody: the grey figure, named by `name`. */
-type NamelessFace = { kind: "nameless"; name: Words };
-
-type FaceProps = {
-  ground: "pitch" | "card";
-  wraps?: boolean;
-} & (
-  | (PupilFace & {
-      /** What the Trainer must act on, its reason describing the mark's control by its id. */
-      issue?: { id: string; reason: Copy };
-    })
-  | NamelessFace
-  /** A spot nobody holds, its control naming the act. */
-  | { kind: "free" }
-);
-
-/** A mark as a visitor reads it: a pupil, or an entry naming nobody. */
-export type ReadFace = PupilFace | NamelessFace;
 
 /**
  * A pupil's circle alone, as a row of overlapping circles shows it, nothing a screen reader hears: the shirt number, or
@@ -250,57 +269,46 @@ export function MarkDisc({ nummer, name }: { nummer: number | null; name: Words 
   );
 }
 
-/**
- * What a spot or a mark shows: the circle with the photo or the shirt number, the captain's armband and an issue's
- * warning on it, and the name under it.
- */
-export function MarkFace(props: FaceProps) {
-  const { ground, wraps = false } = props;
-  const issue = props.kind === "pupil" ? props.issue : undefined;
-  const s = face({ ground, wraps, free: props.kind === "free", issue: issue !== undefined });
-  if (props.kind === "free") {
-    return (
-      <>
-        <span className={s.disc()}>
-          <Icon
-            glyph="create"
-            size={16}
-          />
-        </span>
-        {/* The name's line, empty and unpainted, so a free spot stands as tall as a filled one. */}
-        <span className="block h-4" />
-      </>
-    );
-  }
-  if (props.kind === "nameless") {
-    return (
-      <>
-        <span className={s.disc()}>
-          <Picture
-            id={null}
-            kind="spieler"
-            size={40}
-          />
-        </span>
-        <span className={s.name()}>{textOf(props.name)}</span>
-      </>
-    );
-  }
-  const disc = (
+/** A spot nobody holds, its control naming the act. */
+export function FreeFace({ ground }: { ground: "pitch" | "card" }) {
+  return (
+    <>
+      <span className={face({ ground, free: true }).disc()}>
+        <Icon
+          glyph="create"
+          size={16}
+        />
+      </span>
+      {/* The name's line, empty and unpainted, so a free spot stands as tall as a filled one. */}
+      <span className="block h-4" />
+    </>
+  );
+}
+
+/** The circle with the photo or the shirt number, the captain's armband and an issue's warning on it. */
+export function PupilDisc({
+  ground,
+  nummer,
+  mark,
+  photo,
+  issue = false,
+}: Pick<PupilFace, "ground" | "nummer" | "mark"> & { photo?: string; issue?: boolean }) {
+  const s = face({ ground, issue });
+  return (
     <span
       aria-hidden
       className={s.disc()}>
-      {props.photo !== undefined || props.nummer === null ? (
+      {photo === undefined && nummer !== null ? (
+        formatNumber(nummer)
+      ) : (
         <Picture
-          id={props.photo?.id ?? null}
+          id={photo ?? null}
           kind="spieler"
           size={40}
         />
-      ) : (
-        formatNumber(props.nummer)
       )}
-      {props.mark !== undefined && <span className={s.armband()}>{props.mark.label}</span>}
-      {issue !== undefined && (
+      {mark !== undefined && <span className={s.armband()}>{mark.label}</span>}
+      {issue && (
         <span className={s.issue()}>
           <Icon
             glyph="warning"
@@ -310,22 +318,38 @@ export function MarkFace(props: FaceProps) {
       )}
     </span>
   );
+}
+
+/** The name under the circle, and what a screen reader hears in its place. */
+export function PupilName({ ground, wraps = false, nummer, name, spoken, mark }: PupilFace & { wraps?: boolean }) {
   return (
     <>
-      {props.photo === undefined ? (
-        disc
-      ) : (
-        <PicturePress
-          kind="spieler"
-          picture={props.photo}>
-          {disc}
-        </PicturePress>
-      )}
       <span
         aria-hidden
-        className={s.name()}>
-        {textOf(props.name)}
+        className={face({ ground, wraps }).name()}>
+        {textOf(name)}
       </span>
+      <span className="sr-only">
+        {/* The shirt number, which the circle hides from a screen reader, then a word space. */}
+        {nummer !== null && `${formatNumber(nummer)} `}
+        {textOf(spoken)}
+        {/* A word space, so a screen reader hears the role as a word of its own. */}
+        {mark !== undefined && " "}
+        {mark?.spoken}
+      </span>
+    </>
+  );
+}
+
+/** A pupil on a spot or the bench, `issue` what the Trainer must act on, its reason describing the mark's control by its id. */
+export function MarkFace({ issue, ...pupil }: PupilFace & { issue?: { id: string; reason: Copy } }) {
+  return (
+    <>
+      <PupilDisc
+        {...pupil}
+        issue={issue !== undefined}
+      />
+      <PupilName {...pupil} />
       {/* Unseen, since a spot has no room for it, yet a hidden element a description names still describes. */}
       {issue !== undefined && (
         <span
@@ -334,47 +358,6 @@ export function MarkFace(props: FaceProps) {
           {issue.reason}
         </span>
       )}
-      <span className="sr-only">
-        {/* The shirt number, which the circle hides from a screen reader, then a word space. */}
-        {props.nummer !== null && `${formatNumber(props.nummer)} `}
-        {textOf(props.spoken)}
-        {/* A word space, so a screen reader hears the role as a word of its own. */}
-        {props.mark !== undefined && " "}
-        {props.mark?.spoken}
-      </span>
     </>
-  );
-}
-
-/** A visitor's mark, its photo pressed to view, its name on up to two lines, as no list names the pupil in whole. */
-export function ReadMark({ ground, face: read }: { ground: "pitch" | "card"; face: ReadFace }) {
-  return (
-    <span className={markLook({ ground })}>
-      <MarkFace
-        {...read}
-        ground={ground}
-        wraps
-      />
-    </span>
-  );
-}
-
-/** A visitor's wrapping row of marks under a card's subhead, as a line-up's bench. */
-export function ReadMarkRow({ faces }: { faces: ReadonlyArray<ReadFace> }) {
-  const row = markRow({ read: true });
-  return (
-    <div className={row.root()}>
-      {faces.map((read, place) => (
-        <div
-          // A visitor's marks carry no id, and the row never reorders.
-          key={place}
-          className={row.cell()}>
-          <ReadMark
-            ground="card"
-            face={read}
-          />
-        </div>
-      ))}
-    </div>
   );
 }

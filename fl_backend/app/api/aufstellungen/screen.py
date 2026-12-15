@@ -14,6 +14,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.aufstellungen.crud import write_aufstellung
 from app.api.aufstellungen.schemas import (
     FLAufstellungEntry,
+    FLAufstellungLast,
     FLAufstellungPayload,
     FLAufstellungResponse,
     FLAufstellungSpiel,
@@ -24,7 +25,6 @@ from app.api.aufstellungen.services import (
     aufstellung_stands,
     build_aufstellung_kader_pipeline,
     build_last_aufstellung_pipeline,
-    compose_last_aufstellung,
     count_nameless,
     judge_the_anpfiff,
     judge_the_names,
@@ -257,7 +257,9 @@ def _compose(
         spieler=[FLAufstellungEntry.model_validate(entry) for entry in entries],
         version=None if saved is None else saved[VERSION_FIELD],
         marks=aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=aufstellung_stands(saved), now=now),
-        last=compose_last_aufstellung(last),
+        last=None
+        if last is None
+        else FLAufstellungLast.model_validate({**last, "spieler": [entry for entry in last["spieler"] if entry["spieler_id"] in live_ids]}),
     )
 
 

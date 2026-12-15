@@ -13,7 +13,7 @@ import { HeldForm } from "./HeldForm";
 
 import type { FLAufstellungFormation } from "@/core/generated/client/types";
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { AufstellungSpieler, AufstellungValue, AufstellungWords, FormationChoice, LastAufstellung, NamelessEntry } from "./Aufstellung";
+import type { AufstellungSpieler, AufstellungValue, AufstellungWords, NamelessEntry } from "./Aufstellung";
 import type { FieldFaults } from "./HeldForm";
 
 const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1", params: {} };
@@ -21,26 +21,14 @@ const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1
 const MAX = 11;
 const WORDS: AufstellungWords = {
   picked: COPY.shared.spieler,
-  rest: COPY.aufstellung.rest,
-  startelf: COPY.shared.startelf,
-  bank: COPY.shared.bank,
-  formation: COPY.aufstellung.formation,
-  last: COPY.aufstellung.last,
-  lineUp: COPY.shared.verb.lineUp,
-  remove: COPY.shared.verb.remove,
   none: { kind: "none", plural: COPY.shared.spieler },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
-  nomineeLocked: COPY.template.draftUnsaved,
-  anonymous: COPY.shared.anonymous,
 };
+const LINE_UP = COPY.shared.verb.lineUp;
+const LAST = COPY.shared.withObject(COPY.aufstellung.last, "adopt");
+const NOMINEE_LOCKED = COPY.aufstellung.nomineeLocked(MAX);
 
-const FORMATIONS: FormationChoice[] = [
-  { id: "4-4-2", label: COPY.aufstellung.formations["4-4-2"], lines: [1, 4, 4, 2] },
-  { id: "4-3-3", label: COPY.aufstellung.formations["4-3-3"], lines: [1, 4, 3, 3] },
-  { id: "ohne", label: COPY.aufstellung.formations.ohne, lines: null },
-];
 const [TOR, ABWEHR, MITTELFELD, ANGRIFF] = ["Tor", "Abwehr", "Mittelfeld", "Angriff"] as const;
-const LINE_NAMES = [{ record: TOR }, { record: ABWEHR }, { record: MITTELFELD }, { record: ANGRIFF }] as const;
 
 const nameOf = (nummer: number) => `Spieler ${String(nummer)}`;
 const idOf = (nummer: number) => `p${String(nummer)}`;
@@ -56,11 +44,7 @@ const pupil = (nummer: number, position: string = ABWEHR): AufstellungSpieler =>
   position: { record: position },
 });
 
-const nominee = (nummer: number): AufstellungSpieler => ({
-  ...pupil(nummer),
-  nominee: true,
-  chip: { tone: "info", label: COPY.shared.state.nominee },
-});
+const nominee = (nummer: number): AufstellungSpieler => ({ ...pupil(nummer), nominee: true });
 
 /** A line-up of `formation`: each pupil by number on the spot given, the rest free, and the bench. */
 const lineUp = (spots: Record<number, number>, bench: number[] = [], formation: FLAufstellungFormation = "4-4-2"): AufstellungValue => ({
@@ -83,7 +67,7 @@ function Held({
   start: AufstellungValue;
   seen?: (value: AufstellungValue) => void;
   nameless?: ReadonlyArray<NamelessEntry>;
-  last?: LastAufstellung | null;
+  last?: AufstellungValue | null;
   faults?: FieldFaults;
   readOnly?: boolean;
 }) {
@@ -103,8 +87,6 @@ function Held({
           setValue(next);
           seen?.(next);
         }}
-        formations={FORMATIONS}
-        lineNames={LINE_NAMES}
         last={last}
         startersMax={MAX}
         words={WORDS}
@@ -146,7 +128,7 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    await choose(await open(line(TOR), WORDS.lineUp), 1);
+    await choose(await open(line(TOR), LINE_UP), 1);
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1 }, [12]));
 
     // The keeper's own spot, given to the pupil on the bench: the two change places.
@@ -170,10 +152,10 @@ describe("a line-up's spots", () => {
     );
 
     // Eleven regular pupils named: the nominee's entry stands locked, and a press names nobody.
-    const locked = await open(line(ANGRIFF), WORDS.lineUp);
+    const locked = await open(line(ANGRIFF), LINE_UP);
     const entry = locked.getByRole("menuitem", { name: new RegExp(nameOf(20)) });
     expect(entry.getAttribute("aria-describedby")).not.toBeNull();
-    expect(within(entry).getByText(WORDS.nomineeLocked)).toBeTruthy();
+    expect(within(entry).getByText(NOMINEE_LOCKED)).toBeTruthy();
     await userEvent.click(entry);
     expect(seen).not.toHaveBeenCalled();
     unmount();
@@ -187,7 +169,7 @@ describe("a line-up's spots", () => {
       />,
       AT_ADDRESS,
     );
-    await choose(await open(line(ANGRIFF), WORDS.lineUp), 20);
+    await choose(await open(line(ANGRIFF), LINE_UP), 20);
     expect(seen).toHaveBeenLastCalledWith(lineUp({ ...tenStart, 10: 20 }));
   });
 
@@ -205,14 +187,14 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    expect(line(TOR).getByText(COPY.shared.anonymous)).toBeTruthy();
+    expect(line(TOR).getByText(COPY.shared.anonymous, { ignore: "[aria-hidden]" })).toBeTruthy();
     expect(line(TOR).queryByRole("button")).toBeNull();
 
     // Without a formation a pupil added takes the first spot the nameless starter leaves.
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
     await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations.ohne }));
     // The Startelf's „+“, which stands before the bench's.
-    await choose(await open(screen, WORDS.lineUp), 2);
+    await choose(await open(screen, LINE_UP), 2);
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 2 }, [], "ohne"));
   });
 
@@ -230,11 +212,15 @@ describe("a line-up's spots", () => {
     );
 
     const held = await open(line(ABWEHR), markOf(2));
-    await userEvent.click(within(held.getByRole("group", { name: WORDS.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }));
+    await userEvent.click(
+      within(held.getByRole("group", { name: COPY.shared.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }),
+    );
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 3, 2: 2 }));
 
-    const free = await open(line(MITTELFELD), WORDS.lineUp);
-    await userEvent.click(within(free.getByRole("group", { name: WORDS.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }));
+    const free = await open(line(MITTELFELD), LINE_UP);
+    await userEvent.click(
+      within(free.getByRole("group", { name: COPY.shared.startelf })).getByRole("menuitem", { name: new RegExp(nameOf(3)) }),
+    );
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
   });
 
@@ -249,13 +235,13 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
 
-    line(TOR).getByRole("button", { name: WORDS.lineUp }).focus();
+    line(TOR).getByRole("button", { name: LINE_UP }).focus();
     await userEvent.keyboard("{Enter}");
     await choose(within(screen.getByRole("menu")), 1);
     await waitFor(() => expect(document.activeElement).toBe(line(TOR).getByRole("button", { name: markOf(1) })));
 
     // A pupil the bench orders before the one on it, added through its „+“, the last control of the block.
-    const benchPlus = () => screen.getAllByRole("button", { name: WORDS.lineUp }).at(-1);
+    const benchPlus = () => screen.getAllByRole("button", { name: LINE_UP }).at(-1);
     benchPlus()?.focus();
     await userEvent.keyboard("{Enter}");
     await choose(within(screen.getByRole("menu")), 2);
@@ -264,7 +250,7 @@ describe("a line-up's spots", () => {
     // The bench's last mark taken out, its place now the „+“.
     screen.getByRole("button", { name: markOf(9) }).focus();
     await userEvent.keyboard("{Enter}");
-    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: WORDS.remove }));
+    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: COPY.shared.verb.remove }));
     await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
     unmount();
 
@@ -278,7 +264,7 @@ describe("a line-up's spots", () => {
       />,
       AT_ADDRESS,
     );
-    screen.getAllByRole("button", { name: WORDS.lineUp })[0]?.focus();
+    screen.getAllByRole("button", { name: LINE_UP })[0]?.focus();
     await userEvent.keyboard("{Enter}");
     await choose(within(screen.getByRole("menu")), 11);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(11) })));
@@ -313,7 +299,7 @@ describe("a line-up's spots", () => {
       expect(within(button).queryByText(reason, { ignore: "[hidden]" })).toBeNull();
       expect(button.querySelector(".lucide-triangle-alert")).not.toBeNull();
     };
-    warned(line(ANGRIFF), 20, WORDS.nomineeLocked);
+    warned(line(ANGRIFF), 20, NOMINEE_LOCKED);
     warned(line(ABWEHR), 2, COPY.kader.deregistered);
     warned(line(ABWEHR), 3, GONE);
     const plain = line(ABWEHR).getByRole("button", { name: markOf(4) });
@@ -322,9 +308,7 @@ describe("a line-up's spots", () => {
 
     // The spot's list names its own pupil first, the reason under his name.
     const list = await open(line(ANGRIFF), markOf(20));
-    expect(list.getAllByRole("menuitem")[0]).toBe(
-      list.getByRole("menuitem", { name: new RegExp(nameOf(20)), description: WORDS.nomineeLocked }),
-    );
+    expect(list.getAllByRole("menuitem")[0]).toBe(list.getByRole("menuitem", { name: new RegExp(nameOf(20)), description: NOMINEE_LOCKED }));
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after
@@ -342,18 +326,14 @@ describe("a line-up's spots", () => {
         spieler={squad}
         start={lineUp({})}
         seen={seen}
-        last={{
-          formation: "ohne",
-          spieler: [7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8].map((nummer) => ({ id: idOf(nummer), slot: null })),
-          bench: [],
-        }}
+        last={lineUp([7, 12, 10, 2, 9, 1, 11, 3, 6, 4, 8], [], "ohne")}
       />,
       AT_ADDRESS,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
-    await userEvent.click(screen.getByRole("button", { name: WORDS.last }));
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
+    await userEvent.click(screen.getByRole("button", { name: LAST }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
     await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations["4-4-2"] }));
     // Each line by shirt number; the second keeper, whom no line of his position has room for, on the spot left.
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
@@ -379,7 +359,7 @@ describe("a line-up's spots", () => {
       AT_ADDRESS,
     );
     const change = async (formation: FLAufstellungFormation) => {
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
       await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations[formation] }));
     };
 
@@ -418,19 +398,19 @@ describe("a line-up's spots", () => {
         spieler={[pupil(1, TOR), pupil(2)]}
         start={lineUp({ 0: 1 }, [], "ohne")}
         seen={seen}
-        last={{ formation: "4-4-2", spieler: [{ id: idOf(2), slot: 0 }], bench: [] }}
+        last={lineUp({ 0: 2 })}
       />,
       AT_ADDRESS,
     );
 
-    screen.getByRole("button", { name: new RegExp(WORDS.formation) }).focus();
+    screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }).focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(seen).not.toHaveBeenCalled();
 
     // Opened by the keys, the act is the stop after the list.
     await userEvent.keyboard("{Enter}");
     await userEvent.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: WORDS.last }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: LAST }));
     await userEvent.keyboard("{Enter}");
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 2 }));
   });

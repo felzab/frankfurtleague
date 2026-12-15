@@ -19,29 +19,20 @@ export function draftOf(stored: { readonly formation: FLAufstellungFormation | n
   drafted: AufstellungValue;
   nameless: NamelessEntry[];
 } {
-  // A line-up's save stores a spot for every starter or for none, so one stored without takes the next from the first.
-  let next = 0;
-  const spotOf = (slot: number | null) => {
-    if (slot !== null) return slot;
-    next += 1;
-    return next - 1;
-  };
-  const spots: string[] = Array.from({ length: STARTERS_MAX }, () => FREE);
-  const bench: string[] = [];
-  const nameless: NamelessEntry[] = [];
   // The named first, so a nameless starter's spot follows how many start, never his place in the stored order, which is
   // the shirt numbers' and would say whose it is.
-  const entries = [
-    ...stored.spieler.filter((entry) => entry.spieler_id !== null),
-    ...stored.spieler.filter((entry) => entry.spieler_id === null),
-  ];
-  for (const { spieler_id, starts, slot } of entries) {
-    const spot = starts ? spotOf(slot) : null;
-    if (spieler_id === null) nameless.push({ starts, slot: spot });
-    else if (spot === null) bench.push(spieler_id);
-    else spots[spot] = spieler_id;
-  }
-  return { drafted: { formation: stored.formation ?? FIRST_FORMATION, spots, bench: bench.sort() }, nameless };
+  const entries = [...stored.spieler].sort((one, other) => Number(one.spieler_id === null) - Number(other.spieler_id === null));
+  // A line-up's save stores a spot for every starter or for none, and without one each takes the next from the first.
+  const starters = entries.filter((entry) => entry.starts);
+  const placed = entries.map((entry) => ({ ...entry, slot: entry.starts ? (entry.slot ?? starters.indexOf(entry)) : null }));
+  return {
+    drafted: {
+      formation: stored.formation ?? FIRST_FORMATION,
+      spots: Array.from({ length: STARTERS_MAX }, (_, slot) => placed.find((entry) => entry.slot === slot)?.spieler_id ?? FREE),
+      bench: placed.flatMap((entry) => (entry.slot === null ? (entry.spieler_id ?? []) : [])).sort(),
+    },
+    nameless: placed.filter((entry) => entry.spieler_id === null),
+  };
 }
 
 /**

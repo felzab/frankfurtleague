@@ -123,20 +123,11 @@ class FLAufstellungMarks(BaseReadModel):
     locks_at: datetime
 
 
-class FLAufstellungLastEntry(BaseModel):
-    """One named starter of the club's last line-up, on the spot it held there."""
-
-    spieler_id: CustomObjectId
-    slot: int | None
-
-
 class FLAufstellungLast(BaseModel):
-    """The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench."""
+    """The club's latest earlier line-up of the season that names a starter: its formation and its entries of the live squad."""
 
     formation: FLAufstellungFormation
-    spieler: list[FLAufstellungLastEntry]
-    # The pupils it named on the bench, the nameless ones left out.
-    bench: list[CustomObjectId]
+    spieler: list[FLAufstellungEntry]
 
 
 class FLAufstellungResponse(BaseReadModel):

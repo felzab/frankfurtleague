@@ -5,15 +5,16 @@ import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { LINE_NAMES, linesOf, STARTERS_MAX } from "@/features/aufstellungen/constants";
+import { STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
 import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
-import { Pitch, ReadMark, ReadMarkRow } from "@/kit/Pitch";
+import { linesOf, Pitch } from "@/kit/Pitch";
 import { ReadFolds } from "@/kit/ReadFolds";
+import { ReadMark, ReadMarkRow } from "@/kit/ReadMark";
 import { ReadPage } from "@/kit/ReadPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -30,8 +31,9 @@ import type {
   FLSpielJoined,
   FLSpielPageResponse,
 } from "@/core/generated/client/types";
-import type { PitchLines, ReadFace } from "@/kit/Pitch";
+import type { PitchLines } from "@/kit/Pitch";
 import type { FoldedCard } from "@/kit/ReadFolds";
+import type { ReadFace } from "@/kit/ReadMark";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { StatTile } from "@/kit/StatTiles";
 import type { Checkpoint } from "@/kit/Timeline";
@@ -175,10 +177,8 @@ type Empty = "none" | "unrecorded";
  */
 function faceOf(entry: FLAufstellungEntryPublic): ReadFace {
   const name = spielerName(entry);
-  if (entry.first_name === null) return { kind: "nameless", name };
   const mark = rolleMarkOf(entry.rolle);
   return {
-    kind: "pupil",
     nummer: shirtNumber(entry.nummer),
     name,
     spoken: name,
@@ -203,7 +203,6 @@ function pitchOf(lines: PitchLines, starters: readonly FLAufstellungEntryPublic[
   return (
     <Pitch
       lines={lines}
-      lineNames={LINE_NAMES}
       spots={spots}
       readOnly
     />

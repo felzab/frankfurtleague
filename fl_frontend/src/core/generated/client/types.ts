@@ -1024,22 +1024,11 @@ export const FLAufstellungFormation = {
 } as const;
 
 /**
- * One named starter of the club's last line-up, on the spot it held there.
- */
-export interface FLAufstellungLastEntry {
-  slot: number | null;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  spieler_id: string;
-}
-
-/**
- * The club's latest earlier line-up of the season that names a starter: its formation, its named starters' spots and its bench.
+ * The club's latest earlier line-up of the season that names a starter: its formation and its entries of the live squad.
  */
 export interface FLAufstellungLast {
-  /** @items.pattern ^[0-9a-fA-F]{24}$ */
-  bench: string[];
   formation: FLAufstellungFormation;
-  spieler: FLAufstellungLastEntry[];
+  spieler: FLAufstellungEntry[];
 }
 
 export type FLAufstellungPhase = (typeof FLAufstellungPhase)[keyof typeof FLAufstellungPhase];

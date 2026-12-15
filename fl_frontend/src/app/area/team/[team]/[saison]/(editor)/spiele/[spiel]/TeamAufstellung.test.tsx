@@ -71,7 +71,7 @@ const bar = () => screen.getByRole("region", { name: COPY.shared.verb.save });
 /** Puts the pupil on the bench on the defence's first free spot. */
 async function benchToPitch() {
   const defence = within(screen.getByRole("group", { name: "Abwehr" }));
-  await userEvent.click(defence.getAllByRole("button", { name: AUFSTELLUNG_WORDS.lineUp })[0] as HTMLElement);
+  await userEvent.click(defence.getAllByRole("button", { name: COPY.shared.verb.lineUp })[0] as HTMLElement);
   await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Spieler 3/ }));
 }
 

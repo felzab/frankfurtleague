@@ -10,8 +10,6 @@ from bson import ObjectId
 from app.api.aufstellungen.schemas import (
     FLAufstellungenPublic,
     FLAufstellungEntry,
-    FLAufstellungLast,
-    FLAufstellungLastEntry,
     FLAufstellungMarks,
     FLAufstellungPhase,
 )
@@ -254,20 +252,6 @@ def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: 
         {"$limit": 1},
         {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
     ]
-
-
-def compose_last_aufstellung(last: Mapping[str, Any] | None) -> FLAufstellungLast | None:
-    """The last line-up's formation, its named starters' spots and its named bench, its nameless entries left out."""
-
-    if last is None:
-        return None
-
-    named = [entry for entry in last["spieler"] if entry["spieler_id"] is not None]
-    return FLAufstellungLast(
-        formation=last["formation"],
-        spieler=[FLAufstellungLastEntry(spieler_id=entry["spieler_id"], slot=entry["slot"]) for entry in named if entry["starts"]],
-        bench=[entry["spieler_id"] for entry in named if not entry["starts"]],
-    )
 
 
 PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"
