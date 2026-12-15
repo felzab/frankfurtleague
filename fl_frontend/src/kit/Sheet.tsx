@@ -22,7 +22,7 @@ const sheet = tv({
   variants: {
     belowTrigger: {
       // Never waits for the sheet's `data-expanded`, which a fraction of a pixel withholds on a phone's uneven pixel ratio.
-      false: { content: "overflow-auto px-2 pb-[calc(1.5rem+var(--sheet-scroll-padding-y))]" },
+      false: { content: "overflow-auto overscroll-auto px-2 pb-[calc(1.5rem+var(--sheet-scroll-padding-y))]" },
       // A head over a list that scrolls by itself, so the content holds still.
       true: { root: "max-h-[70%]", content: "flex flex-col overflow-hidden" },
     },
