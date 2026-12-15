@@ -532,15 +532,14 @@ async def test_the_other_teams_first_save_for_the_same_spiel_stands_beside_it(mo
 
 
 async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_saison_and_none_where_it_holds_none(mongo_replica_set_url: str):
-    """Its named starters on their spots and its bench; a later fixture's, another season's or one naming no starter is the wrong one."""
+    """Its named starters on their spots and its bench; its own, another season's or one naming no starter is the wrong one."""
 
-    earlier, latest, nameless, after, elsewhere = (ObjectId() for _ in range(5))
+    earlier, latest, nameless, elsewhere = (ObjectId() for _ in range(4))
     anpfiffe = {
         earlier: ("2026-10-31", "16:00:00"),
         latest: ("2026-11-14", "10:00:00"),
-        # Each of these three kicks off after `latest`, so a read taking it would offer it in `latest`'s place.
+        # These two and the screen's own kick off after `latest`, so a read taking one would offer it in `latest`'s place.
         nameless: ("2026-11-14", "14:00:00"),
-        after: ("2026-11-21", "16:00:00"),
         elsewhere: ("2026-11-14", "12:00:00"),
     }
 
@@ -548,7 +547,7 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
         date, time = anpfiffe[spiel_id]
         return {**_spiel(spiel_id, spiel_nr, date=date, time=time), "saison_id": saison_id}
 
-    fixtures = [fixture(earlier, 3), fixture(latest, 4), fixture(nameless, 5), fixture(after, 6), fixture(elsewhere, 1, LATER_SAISON_ID)]
+    fixtures = [fixture(earlier, 3), fixture(latest, 4), fixture(nameless, 5), fixture(elsewhere, 1, LATER_SAISON_ID)]
     of = {spiel["_id"]: spiel for spiel in fixtures}
 
     async with on_a_saison(mongo_replica_set_url) as (database, client):
@@ -558,7 +557,7 @@ async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_sai
                 documents.aufstellung_document(of[earlier], HOME, starters=[LINA, OLE], formation="4-4-2", slots=[0, 1]),
                 documents.aufstellung_document(of[latest], HOME, starters=[OLE, None, MIA], bench=[LINA], formation="4-3-3", slots=[0, 4, 9]),
                 documents.aufstellung_document(of[nameless], HOME, starters=[None], bench=[LINA]),
-                documents.aufstellung_document(of[after], HOME, starters=[LINA], formation="5-4-1", slots=[3]),
+                documents.aufstellung_document(_spiel(SPIEL, 1), HOME, starters=[LINA], formation="5-4-1", slots=[3]),
                 documents.aufstellung_document(of[elsewhere], HOME, starters=[MIA], formation="3-4-3", slots=[2]),
             ]
         )
