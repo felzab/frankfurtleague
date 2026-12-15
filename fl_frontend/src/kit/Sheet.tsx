@@ -17,13 +17,14 @@ import type { ReactElement, ReactNode } from "react";
 const sheet = tv({
   slots: {
     root: "flex max-h-[92%] w-full flex-col overflow-clip rounded-t-xl bg-bg-overlay text-base text-fg shadow-dialog",
-    content: "box-border h-full min-h-0 overflow-hidden",
+    content: "box-border h-full min-h-0",
   },
   variants: {
     belowTrigger: {
-      false: { content: "px-2 pb-[calc(1.5rem+var(--sheet-scroll-padding-y))] group-data-expanded/sheet:overflow-auto" },
+      // Never waits for the sheet's `data-expanded`, which a fraction of a pixel withholds on a phone's uneven pixel ratio.
+      false: { content: "overflow-auto px-2 pb-[calc(1.5rem+var(--sheet-scroll-padding-y))]" },
       // A head over a list that scrolls by itself, so the content holds still.
-      true: { root: "max-h-[70%]", content: "flex flex-col" },
+      true: { root: "max-h-[70%]", content: "flex flex-col overflow-hidden" },
     },
   },
 });
@@ -33,7 +34,7 @@ const BELOW_TRIGGER = { position: "fixed", inset: "max(20%, 8rem) 0 0" } as cons
 
 /**
  * The bottom sheet itself, a column so the content takes what the handle leaves: at the whole height React Aria sets,
- * it never counts as wholly in view, the one state in which it scrolls, so a long list's end could not be reached.
+ * its foot would be cut, and a long list's end with it.
  */
 export function SheetFrame({
   label,
@@ -62,7 +63,7 @@ export function SheetFrame({
       key={hides}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      className="group/sheet z-50">
+      className="z-50">
       <SheetBackdrop
         swipeAnimation="kit-sheet-backdrop"
         style={belowTrigger ? BELOW_TRIGGER : undefined}
