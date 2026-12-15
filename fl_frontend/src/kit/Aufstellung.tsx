@@ -277,7 +277,7 @@ export function Aufstellung({
   const id = useId();
   const faults = useFieldFaults();
   const isDesktop = useDesktop();
-  // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
+  // The last formation left that draws lines, and its spots, which a step back to it seats again.
   const [kept, setKept] = useState<{ formation: FLAufstellungFormation; spots: ReadonlyArray<string> } | null>(null);
 
   // How many adds left a „+“ standing: counted off every key, so the „+“ keeps its own as the row before it grows.
@@ -321,12 +321,15 @@ export function Aufstellung({
     return [...pupils.filter((pupil) => playsOn(pupil, line)), ...pupils.filter((pupil) => !playsOn(pupil, line))];
   };
   /**
-   * Starters held in list order, seated on the spots of `drawn`: those in `keep` stay, each line's free spots take its
+   * The starters seated on the spots of `drawn`: each on the spot `back` gives him, each line's free spots then take its
    * position's starters by shirt number, and the rest fill the spots left.
    */
-  const seated = (formation: FLAufstellungFormation, drawn: PitchLines, keep: ReadonlySet<string>): AufstellungValue => {
-    const left = pupilsOf(value.spots.filter((one) => one !== FREE && !keep.has(one)));
-    const spots = value.spots.map((one) => (keep.has(one) ? one : FREE));
+  const seated = (formation: FLAufstellungFormation, drawn: PitchLines, back: ReadonlyArray<string>): AufstellungValue => {
+    const left = pupilsOf(value.spots.filter((one) => one !== FREE && !back.includes(one)));
+    const spots = value.spots.map((_, slot) => {
+      const one = back[slot] ?? FREE;
+      return value.spots.includes(one) ? one : FREE;
+    });
     const free = spots.flatMap((one, slot) => (one !== FREE || namelessAt.has(slot) ? [] : [slot]));
     const take = (slot: number, pupil: AufstellungSpieler | undefined) => {
       if (pupil === undefined) return;
@@ -342,19 +345,15 @@ export function Aufstellung({
     return { ...value, formation, spots };
   };
   /**
-   * The select's choice: from a formation drawing lines to none its spots are kept, and back to that same formation each
-   * starter still on his kept spot stays there; any other change to a formation drawing lines seats by position.
+   * The select's choice: a formation drawing lines seats the starters by position, since a spot's number is another line
+   * in another formation, and the one left last takes each starter back to his spot; one drawing none keeps their order.
    */
   const chooseFormation = (chosen: string | null) => {
     const choice = formations.find((one) => one.id === chosen);
-    if (choice === undefined) return;
-    if (lines !== null && choice.lines === null) setKept({ formation: value.formation, spots: value.spots });
-    if (lines !== null || choice.lines === null) {
-      onChange({ ...value, formation: choice.id });
-      return;
-    }
+    if (choice === undefined || choice.id === value.formation) return;
+    if (lines !== null) setKept({ formation: value.formation, spots: value.spots });
     const back = kept?.formation === choice.id ? kept.spots : [];
-    onChange(seated(choice.id, choice.lines, new Set(value.spots.filter((one, slot) => one !== FREE && back[slot] === one))));
+    onChange(choice.lines === null ? { ...value, formation: choice.id } : seated(choice.id, choice.lines, back));
   };
 
   /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */

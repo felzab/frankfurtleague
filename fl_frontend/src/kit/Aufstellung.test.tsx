@@ -359,6 +359,36 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 12, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 }));
   });
 
+  // The harm: a formation changed with the eleven standing leaves each on his spot's number, which is another line there:
+  // a midfielder in attack and a forward in midfield, which a coach saving unawares publishes.
+  it("seat the starters by their position on another formation, and as they stood on the one left last", async () => {
+    const seen = vi.fn();
+    const squad = [
+      pupil(1, TOR),
+      ...[2, 3, 4, 5].map((nummer) => pupil(nummer, ABWEHR)),
+      ...[7, 8, 9].map((nummer) => pupil(nummer, MITTELFELD)),
+      ...[6, 10, 11].map((nummer) => pupil(nummer, ANGRIFF)),
+    ];
+    const start = lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11 });
+    renderUnderNext(
+      <Held
+        spieler={squad}
+        start={start}
+        seen={seen}
+      />,
+      AT_ADDRESS,
+    );
+    const change = async (formation: FLAufstellungFormation) => {
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(WORDS.formation) }));
+      await userEvent.click(screen.getByRole("option", { name: COPY.aufstellung.formations[formation] }));
+    };
+
+    await change("4-3-3");
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 7, 6: 8, 7: 9, 8: 6, 9: 10, 10: 11 }, [], "4-3-3"));
+    await change("4-4-2");
+    expect(seen).toHaveBeenLastCalledWith(start);
+  });
+
   // The harm: pupils without a shirt number stand in „Nicht aufgestellt“ as identical grey figures nobody tells apart.
   it("mark a pupil without a shirt number by his initials in the row of the pupils not lined up", () => {
     const unnumbered = (id: string, name: string): AufstellungSpieler => ({
