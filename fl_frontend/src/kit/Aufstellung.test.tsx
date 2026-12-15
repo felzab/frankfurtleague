@@ -142,17 +142,21 @@ describe("a line-up's spots", () => {
     const seen = vi.fn();
     const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
     const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
+    // The nominee fits the attack, and the regular pupil numbered after him does not.
+    const squad = [...regulars, { ...nominee(20), position: { record: ANGRIFF } }, pupil(21)];
     const { unmount } = renderUnderNext(
       <Held
-        spieler={[...regulars, nominee(20)]}
+        spieler={squad}
         start={lineUp(tenStart, [11])}
         seen={seen}
       />,
       AT_ADDRESS,
     );
 
-    // Eleven regular pupils named: the nominee's row stands locked, and a press names nobody.
+    // Eleven regular pupils named: the nominee's row stands locked after the pupils to choose, and a press names nobody.
     const locked = await open(line(ANGRIFF), LINE_UP);
+    const rest = within(locked.getByRole("group", { name: new RegExp(COPY.aufstellung.rest) }));
+    expect(rest.getAllByRole("option").at(-1)).toBe(rest.getByRole("option", { name: nameOf(20) }));
     await userEvent.click(locked.getByRole("option", { name: nameOf(20), description: new RegExp(NOMINEE_LOCKED) }));
     expect(seen).not.toHaveBeenCalled();
     unmount();
@@ -160,7 +164,7 @@ describe("a line-up's spots", () => {
     // Ten named leave him the eleventh place.
     renderUnderNext(
       <Held
-        spieler={[...regulars, nominee(20)]}
+        spieler={squad}
         start={lineUp(tenStart)}
         seen={seen}
       />,

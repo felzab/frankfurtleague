@@ -304,7 +304,10 @@ export function Aufstellung({
     };
   };
 
-  /** The pupils a spot, a bench mark or a „+“ can take, by where they stand, those of the spot's line first in each group. */
+  /**
+   * The pupils a spot, a bench mark or a „+“ can take, by where they stand: in each group those of the spot's line first,
+   * and last a locked one, whom nobody can choose.
+   */
   const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): SpotGroup[] => {
     const line = to === "bench" ? undefined : lineNameOf(to);
     return [
@@ -313,10 +316,12 @@ export function Aufstellung({
       // Without a formation no list changes two starters' places, which nobody sees.
       { head: COPY.shared.startelf, pupils: to !== "bench" && lines === null ? [] : pupilsOf(value.spots) },
     ].flatMap(({ head, pupils }) => {
-      const offered = pupils
+      const rows = pupils
         .filter((pupil) => pupil !== holder)
-        .sort((one, other) => Number(playsOn(other, line)) - Number(playsOn(one, line)));
-      return offered.length === 0 ? [] : [{ head, rows: offered.map((pupil) => rowOf(pupil, to, holder?.id ?? null)) }];
+        .sort((one, other) => Number(playsOn(other, line)) - Number(playsOn(one, line)))
+        .map((pupil) => rowOf(pupil, to, holder?.id ?? null))
+        .sort((one, other) => Number(one.locked) - Number(other.locked));
+      return rows.length === 0 ? [] : [{ head, rows }];
     });
   };
 
