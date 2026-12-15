@@ -71,7 +71,7 @@ export type SpotRow = ListedPupil & { id: string; locked: boolean; onChoose: () 
 export type SpotGroup = { head: Copy; rows: ReadonlyArray<SpotRow> };
 
 /** Who holds the spot: why someone must act on him, and the act that takes him off it. */
-export type SpotHolder = ListedPupil & { issue?: Copy; onRemove: () => void };
+type SpotHolder = ListedPupil & { issue?: Copy; onRemove: () => void };
 
 /**
  * Moves the page until `spot` stands in the middle of the 30 % a phone's sheet leaves above it (`SheetFrame`'s

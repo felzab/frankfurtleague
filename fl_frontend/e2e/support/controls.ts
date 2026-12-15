@@ -78,7 +78,7 @@ export async function comboOptions(page: Page, name?: string): Promise<Locator> 
  * The open menu's entries, those named `name` where it is given, once its dialog has entered: the kit's `Menu` stands
  * in a pop-over on a desktop and in a sheet on a phone, a dialog either way, and its list takes the focus as it mounts.
  */
-export async function menuEntries(page: Page, name?: string): Promise<Locator> {
+async function menuEntries(page: Page, name?: string): Promise<Locator> {
   const menu = page.getByRole("dialog").filter({ has: page.getByRole("menu") });
   await entered(menu);
   return menu.getByRole("menuitem", name === undefined ? {} : { name, exact: true });
