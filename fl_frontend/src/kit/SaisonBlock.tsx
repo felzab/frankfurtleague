@@ -1,5 +1,4 @@
 import { now } from "@/core/clock";
-import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
@@ -155,7 +154,7 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
       if (state.last.length === 0 && state.next.length === 0) {
         return (
           <div className={slots.padded()}>
-            <p>{COPY.shared.empty.none(PUBLIC_COPY.landing.saison.termine)}</p>
+            <p>{COPY.shared.empty.none(SERVER_COPY.landing.saison.termine)}</p>
           </div>
         );
       }

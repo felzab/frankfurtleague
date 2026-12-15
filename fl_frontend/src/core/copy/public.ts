@@ -65,14 +65,12 @@ export const PUBLIC_COPY = catalogue({
     },
   },
 
-  /** The landing's season card: the countdown's units, each by its figure, which a client component reads. */
+  /** The landing's words a client component reads: the countdown's units, each by its figure. */
   landing: {
     saison: {
       days: (count: number) => (count === 1 ? "Tag" : "Tage"),
       hours: (count: number) => (count === 1 ? "Stunde" : "Stunden"),
       minutes: (count: number) => (count === 1 ? "Minute" : "Minuten"),
-      /** What a running season's card lists none of while no match ahead is dated: „Noch keine Termine.“ */
-      termine: "Termine",
     },
   },
 });
