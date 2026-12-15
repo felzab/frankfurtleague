@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
@@ -219,7 +219,6 @@ export function Aufstellung({
   pastLock = false,
   boxOf,
 }: AufstellungProps) {
-  const id = useId();
   const faults = useFieldFaults();
   // The draft as the last formation drawing lines was left, whose spots a step back to it seats again.
   const [kept, setKept] = useState<AufstellungValue | null>(null);
@@ -286,9 +285,15 @@ export function Aufstellung({
     onChange({ ...value, formation, spots: drawn === null ? value.spots : seated(drawn, back) });
   };
 
-  /** What a list says of a pupil under his name, the `reason` he cannot be chosen in his position's place. */
-  const factsOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
-    COPY.shared.line([reason === null ? (pupil.position ?? null) : null, pupil.nominee === true ? COPY.shared.state.nominee : null, reason]);
+  /** A pupil as a list shows him, his facts the squad position, or in its place the `reason` he cannot be chosen. */
+  const listed = (pupil: AufstellungSpieler, reason: Copy | null = null) => ({
+    ...pupil,
+    facts: COPY.shared.line([
+      reason === null ? (pupil.position ?? null) : null,
+      pupil.nominee === true ? COPY.shared.state.nominee : null,
+      reason,
+    ]),
+  });
 
   /** The place of `pupil` among the controls of the row holding `to`, or of the „+“ after them where it is `null`. */
   const controlPlace = (of: AufstellungValue, to: Place, pupil: string | null) => {
@@ -301,11 +306,7 @@ export function Aufstellung({
     const next = moved(value, pupil.id, to, holder);
     const locked = pupil.nominee === true && placeOf(value, pupil.id) === null && !fits(next);
     return {
-      id: pupil.id,
-      name: pupil.name,
-      nummer: pupil.nummer,
-      mark: pupil.mark,
-      facts: factsOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
+      ...listed(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
       locked,
       onChoose: () => {
         // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
@@ -337,7 +338,6 @@ export function Aufstellung({
     });
   };
 
-  const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
   /** Why someone must act on a placed pupil, judged here alone; nobody can act on a read-only line-up. */
   const issueOf = (pupil: AufstellungSpieler): Copy | undefined => {
     if (readOnly) return undefined;
@@ -365,7 +365,7 @@ export function Aufstellung({
           name={pupil.short}
           spoken={pupil.name}
           mark={pupil.mark}
-          issue={issue && { id: describedBy(pupil), reason: issue }}
+          issue={issue !== undefined}
           wraps={readOnly}
         />
       );
@@ -384,19 +384,9 @@ export function Aufstellung({
     return (
       <SpotList
         place={to === "bench" ? COPY.shared.bank : (lineNameOf(to) ?? COPY.shared.startelf)}
-        holder={
-          pupil && {
-            name: pupil.name,
-            nummer: pupil.nummer,
-            mark: pupil.mark,
-            facts: factsOf(pupil),
-            issue,
-            onRemove: () => onChange(moved(value, pupil.id, null, null)),
-          }
-        }
+        holder={pupil && { ...listed(pupil), issue, onRemove: () => onChange(moved(value, pupil.id, null, null)) }}
         groups={groups}
-        ground={ground}
-        describedBy={issue === undefined || pupil === undefined ? undefined : describedBy(pupil)}>
+        ground={ground}>
         {face}
       </SpotList>
     );

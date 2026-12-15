@@ -53,42 +53,6 @@ const events = tv({
 
 const figure = tv({ variants: { moved: { true: "font-bold" } } });
 
-function EventRow({ event }: { event: SpielEvent }) {
-  const slots = events({ side: event.side });
-  return (
-    <div
-      aria-hidden
-      className={slots.row()}>
-      <div className={slots.half()}>
-        <span className={slots.mark()}>
-          {event.colour === undefined ? (
-            <Icon
-              glyph="tor"
-              size={16}
-            />
-          ) : (
-            <CardMark colour={event.colour} />
-          )}
-        </span>
-        <span className={slots.words()}>
-          <span className={slots.name()}>{textOf(event.name)}</span>
-          <span className={slots.kind()}>{event.kind}</span>
-        </span>
-      </div>
-      <div className={slots.middle()}>
-        <span className={slots.minute()}>{event.minute}</span>
-        {event.score !== undefined && (
-          <span className={slots.score()}>
-            <span className={figure({ moved: event.side === "team1" })}>{event.score.team1}</span>
-            {ERGEBNIS_SEPARATOR}
-            <span className={figure({ moved: event.side === "team2" })}>{event.score.team2}</span>
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** A match's goals and cards in the order they fell, each on its side of the minute and the score, as the match's head stands. */
 export function SpielEvents({ label, teams, items }: { label: Copy; teams: Record<FLSpielSide, Words>; items: readonly SpielEvent[] }) {
   const slots = events();
@@ -105,12 +69,41 @@ export function SpielEvents({ label, teams, items }: { label: Copy; teams: Recor
         />
       </div>
       <ol aria-label={label}>
-        {items.map((event, index) => (
+        {items.map(({ side, minute, name, kind, spoken, score, colour }, index) => (
           <li
             key={index}
             className={stacked()}>
-            <span className="sr-only">{event.spoken}</span>
-            <EventRow event={event} />
+            <span className="sr-only">{spoken}</span>
+            <div
+              aria-hidden
+              className={slots.row()}>
+              <div className={slots.half({ side })}>
+                <span className={slots.mark()}>
+                  {colour === undefined ? (
+                    <Icon
+                      glyph="tor"
+                      size={16}
+                    />
+                  ) : (
+                    <CardMark colour={colour} />
+                  )}
+                </span>
+                <span className={slots.words()}>
+                  <span className={slots.name()}>{textOf(name)}</span>
+                  <span className={slots.kind()}>{kind}</span>
+                </span>
+              </div>
+              <div className={slots.middle()}>
+                <span className={slots.minute()}>{minute}</span>
+                {score !== undefined && (
+                  <span className={slots.score()}>
+                    <span className={figure({ moved: side === "team1" })}>{score.team1}</span>
+                    {ERGEBNIS_SEPARATOR}
+                    <span className={figure({ moved: side === "team2" })}>{score.team2}</span>
+                  </span>
+                )}
+              </div>
+            </div>
           </li>
         ))}
       </ol>

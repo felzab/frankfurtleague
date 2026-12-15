@@ -143,15 +143,9 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             }),
         kind: "timeline",
         label: COPY.page.spiele,
-        items: spiele.map((spiel, index) => {
+        items: spiele.map((spiel) => {
           const headed = headedSpielOf(spiel);
-          return {
-            id: spiel.id,
-            point: { record: formatNumber(index + 1) },
-            outcome: outcomeFor(spiel, team.id),
-            title: headed.head,
-            spiel: headed.spiel,
-          };
+          return { title: headed.head, spiel: headed.spiel, outcome: outcomeFor(spiel, team.id) };
         }),
         empty: { kind: empty, plural: COPY.page.spiele, glyph: "spielplan" },
       },

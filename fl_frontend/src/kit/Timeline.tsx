@@ -1,16 +1,13 @@
-import { textOf } from "@/core/copy";
+import { formatNumber } from "@/core/format";
 
 import { SpielList, spielTracks } from "./SpielRow";
 import { tv } from "./tv";
 
-import type { Copy, Words } from "@/core/copy";
+import type { Copy } from "@/core/copy";
 import type { SpielRowProps } from "./SpielRow";
 
 /** One match of a club. */
 export type Checkpoint = {
-  id: string;
-  /** The match's number in the club's season, which a screen reader skips, the ordered list telling each place already. */
-  point: Words;
   title: Copy;
   /** Its row under the title: every checkpoint's row stands on the line's one set of match columns. */
   spiel: SpielRowProps & { id: string };
@@ -57,28 +54,29 @@ const timeline = tv({
   },
 });
 
-/** A club's matches in their order along one dotted line, a checkpoint for each. */
+/** A club's matches in their order along one dotted line, each under a point counting it. */
 export function Timeline({ label, items }: { label: Copy; items: readonly Checkpoint[] }) {
   const slots = timeline();
   return (
     <ol
       aria-label={label}
       className={slots.list()}>
-      {items.map((item) => (
+      {items.map(({ title, spiel, outcome }, index) => (
         <li
-          key={item.id}
+          key={spiel.id}
           className={slots.step()}>
           <div className={slots.line()}>
             <span
+              // The ordered list tells each place already.
               aria-hidden
-              className={slots.point({ outcome: item.outcome })}>
-              {textOf(item.point)}
+              className={slots.point({ outcome })}>
+              {formatNumber(index + 1)}
             </span>
           </div>
           <div className={slots.body()}>
-            <div className={slots.title()}>{item.title}</div>
+            <div className={slots.title()}>{title}</div>
             <SpielList
-              spiele={[item.spiel]}
+              spiele={[spiel]}
               columns="outer"
             />
           </div>

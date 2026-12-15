@@ -8,7 +8,7 @@ import { initials } from "./initials";
 import { Picture } from "./Picture";
 import { tv } from "./tv";
 
-import type { Copy, Words } from "@/core/copy";
+import type { Words } from "@/core/copy";
 import type { ReactNode } from "react";
 import type { RolleMarkProps } from "./RolleMark";
 
@@ -227,11 +227,9 @@ const face = tv({
         armband: "bg-on-brand text-brand-solid",
         name: "rounded-sm bg-brand-solid",
       },
-      card: { disc: "bg-bg-muted text-fg", armband: "bg-brand-solid text-on-brand" },
+      card: { disc: "bg-bg-muted", armband: "bg-brand-solid text-on-brand" },
     },
     size: { 32: { disc: "size-8 text-sm" }, 40: { disc: "size-10 text-base" } },
-    // A pupil a list cannot offer.
-    muted: { true: { disc: "text-fg-muted" } },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
     // A pupil the Trainer must act on: the danger ring beside the warning glyph, so colour never says it alone.
     issue: { true: { disc: "border-2 border-danger" } },
@@ -298,9 +296,8 @@ export function PupilDisc({
   mark,
   photo,
   issue = false,
-  muted = false,
-}: Pick<PupilFace, "ground" | "nummer" | "mark"> & { size?: 32 | 40; photo?: string; issue?: boolean; muted?: boolean }) {
-  const s = face({ ground, size, issue, muted });
+}: Pick<PupilFace, "ground" | "nummer" | "mark"> & { size?: 32 | 40; photo?: string; issue?: boolean }) {
+  const s = face({ ground, size, issue });
   return (
     <span
       aria-hidden
@@ -349,26 +346,12 @@ export function PupilName({ ground, wraps = false, nummer, name, spoken, mark }:
   );
 }
 
-/** A pupil on a spot or the bench, `issue` what the Trainer must act on, its reason describing the mark's control by its id. */
-export function MarkFace({ issue, wraps, ...pupil }: PupilFace & { issue?: { id: string; reason: Copy }; wraps?: boolean }) {
+/** A pupil on a spot or the bench, with the warning where the Trainer must act on him. */
+export function MarkFace(pupil: PupilFace & { issue?: boolean; wraps?: boolean }) {
   return (
     <>
-      <PupilDisc
-        {...pupil}
-        issue={issue !== undefined}
-      />
-      <PupilName
-        {...pupil}
-        wraps={wraps}
-      />
-      {/* Unseen, since a spot has no room for it, yet a hidden element a description names still describes. */}
-      {issue !== undefined && (
-        <span
-          hidden
-          id={issue.id}>
-          {issue.reason}
-        </span>
-      )}
+      <PupilDisc {...pupil} />
+      <PupilName {...pupil} />
     </>
   );
 }

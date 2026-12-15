@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button as AriaButton } from "react-aria-components/Button";
 import { DialogTrigger } from "react-aria-components/Dialog";
@@ -133,8 +133,6 @@ type SpotListProps = {
   groups: ReadonlyArray<SpotGroup>;
   /** Where the spot stands: on the pitch its list opens beside it, so its line stays in view, in a card's row under it. */
   ground: "pitch" | "card";
-  /** The id of the words saying why someone must act on the holder. */
-  describedBy?: string;
   /** The mark on the spot. */
   children: ReactNode;
 };
@@ -143,7 +141,7 @@ type SpotListProps = {
  * A spot of a line-up and the list that names a pupil for it, its button one element whoever holds the spot, so the
  * focus a close hands back finds it.
  */
-export function SpotList({ ground, describedBy, children, ...asked }: SpotListProps) {
+export function SpotList({ ground, children, ...asked }: SpotListProps) {
   const [isOpen, setOpen] = useOpenUntilHidden();
   // The list as it closed, which its exit shows, where the choice would redraw it as it leaves.
   const [left, setLeft] = useState(asked);
@@ -154,8 +152,9 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
   };
   const isDesktop = useDesktop();
   const back = useRef<(() => void) | null>(null);
-  const size = isDesktop ? "desktop" : "phone";
-  const s = spotList({ size });
+  const id = useId();
+  const issue = asked.holder?.issue;
+  const s = spotList({ size: isDesktop ? "desktop" : "phone" });
   const title = holder?.name ?? place;
 
   const content = (
@@ -214,12 +213,11 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
                         }
                   }
                   data-kit-focus="option"
-                  className={spotList({ size, locked: row.locked }).row()}>
+                  className={s.row({ locked: row.locked })}>
                   <PupilDisc
                     ground="card"
                     size={32}
                     nummer={row.nummer}
-                    muted={row.locked}
                   />
                   <span className={s.words()}>
                     <Text
@@ -260,13 +258,21 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
         <AriaButton
           data-kit-focus="ring"
           aria-label={asked.holder === undefined ? COPY.shared.verb.lineUp : undefined}
-          aria-describedby={describedBy}
+          aria-describedby={issue === undefined ? undefined : id}
           // In the press itself, ahead of the sheet, which React Aria places by the page's scroll as it mounts.
           onPress={({ target }: PressEvent) => {
             if (!isDesktop) back.current = lift(target);
           }}
           className={markLook({ ground, pressable: true })}>
           {children}
+          {/* Unseen, since a spot has no room for it, yet a hidden element a description names still describes. */}
+          {issue !== undefined && (
+            <span
+              hidden
+              id={id}>
+              {issue}
+            </span>
+          )}
         </AriaButton>
       </Tooltip>
       {isDesktop ? (
