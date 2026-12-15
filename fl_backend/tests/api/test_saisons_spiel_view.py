@@ -159,13 +159,13 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         )
         await database[Collection.SAISON_SPIELER].insert_many(
             [
-                documents.saison_spieler_document(NAMED, SAISON, HOME, nummer="7", position="Angriff", rolle="kapitaen"),
+                documents.saison_spieler_document(NAMED, SAISON, HOME, nummer="7", rolle="kapitaen"),
                 # A captaincy beside a withheld name would say who the nameless pupil is.
-                documents.saison_spieler_document(INTERNAL, SAISON, AWAY, nummer="4", position="Abwehr", rolle="co_kapitaen"),
+                documents.saison_spieler_document(INTERNAL, SAISON, AWAY, nummer="4", rolle="co_kapitaen"),
                 # The same pupil for the same club the seasons either side, under other numbers, so whichever row a join
                 # without the season term kept last, it would not be this season's.
-                documents.saison_spieler_document(NAMED, EARLIER, HOME, nummer="98", position="Abwehr"),
-                documents.saison_spieler_document(NAMED, LATER, HOME, nummer="99", position="Abwehr"),
+                documents.saison_spieler_document(NAMED, EARLIER, HOME, nummer="98"),
+                documents.saison_spieler_document(NAMED, LATER, HOME, nummer="99"),
             ]
         )
 
@@ -228,7 +228,7 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     ("now", "served"),
     [pytest.param(LOCK - timedelta(minutes=1), False, id="a minute before the lock"), pytest.param(LOCK, True, id="at the lock")],
 )
-def test_a_line_up_is_served_from_the_lock_and_not_a_minute_before(now: datetime, served: bool):
+def test_an_aufstellung_is_served_from_the_lock_and_not_a_minute_before(now: datetime, served: bool):
     """Served earlier, the other club reads a club's shape a day or more before the match, and nothing shows it."""
 
     both = [joined_aufstellung(), {**joined_aufstellung(), "team_id": AWAY}]

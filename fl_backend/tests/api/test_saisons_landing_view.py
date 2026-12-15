@@ -252,7 +252,7 @@ async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
                 Collection.SPIELE: [
                     {**match(1, GRUPPE_DAY, OPENING_DAY, None), "time": time},
                     match(2, GRUPPE_DAY, "2026-03-14", None),
-                    # A planned season's earlier match, which its draw withholds from both.
+                    # Another season's earlier match, which neither read may take for this one's opening.
                     {**match(1, GRUPPE_DAY, START, None), "saison_id": PLANNED_SAISON},
                 ],
             },
