@@ -114,7 +114,7 @@ select = [
     "RUF",
 ]
 # An `assert` stays in force, since nothing runs the code under `python -O`, and pytest's own style
-# is the bare `assert`; each in `app/` narrows a type after a refusal that has already raised.
+# is the bare `assert`.
 ignore = ["S101"]
 # The `G` rules read only a call on a receiver they know to be a logger, and `fl_logger.info(f"…")`
 # passes unread without these names.

@@ -7,12 +7,7 @@ from typing import Any, Final
 
 from bson import ObjectId
 
-from app.api.aufstellungen.schemas import (
-    FLAufstellungenPublic,
-    FLAufstellungEntry,
-    FLAufstellungMarks,
-    FLAufstellungPhase,
-)
+from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
 from app.api.spiele.schemas import team_id_of
 from app.api.spieler.services import PUBLIC_PICTURED_PERSON
 from app.core import clock

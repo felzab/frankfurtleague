@@ -22,7 +22,7 @@ PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx and the connector take and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
 # What it names first where the connector fails without nginx, whose token file no commit carries.
-TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."
+TOKEN_FILE_FIRST: Final = "Check the connector's token file first, as docs/ops/spec.md section 3 says where no tunnel registers."  # noqa: S105 -- a message
 
 # The engine, logging each call with its tag, its `ps` answering as Docker documents it
 # (https://docs.docker.com/reference/cli/docker/compose/ps/), the stopped and one-off containers under `--all` alone.

@@ -2601,7 +2601,11 @@ export interface FLLandingSide {
  * A side is null while its slot is empty, as a match's own sides are.
  */
 export interface FLLandingOpeningSpiel {
-  /** Its kick-off as an instant, the one the countdown counts to; null where it holds no time, which leaves the season's start. */
+  /**
+   * Its kick-off as an instant, which the countdown counts to.
+   *
+   * Null where it holds no time, and the countdown then counts to the season's start.
+   */
   readonly anpfiff_at: string | null;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   date: string;
@@ -5011,8 +5015,8 @@ export interface FLSpielSideStandings {
  * One match as its page and its pop-up show it.
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
- * each side stands, each side's line-up from one hour before kick-off, what the public may read of its
- * report, null where none is stored, and its pictures' ids in upload order.
+ * each side stands, each side's line-up, what the public may read of its report, null where none is stored, and its
+ * pictures' ids in upload order.
  */
 export interface FLSpielPageResponse {
   aufstellungen: FLAufstellungenPublic;

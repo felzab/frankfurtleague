@@ -439,8 +439,8 @@ class FLSpielPageResponse(BaseReadModel):
     """One match as its page and its pop-up show it.
 
     The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
-    each side stands, each side's line-up from one hour before kick-off, what the public may read of its
-    report, null where none is stored, and its pictures' ids in upload order.
+    each side stands, each side's line-up, what the public may read of its report, null where none is stored, and its
+    pictures' ids in upload order.
     """
 
     spiel: FLSpielJoined
@@ -478,7 +478,10 @@ class FLLandingOpeningSpiel(BaseReadModel):
     @computed_field
     @property
     def anpfiff_at(self) -> datetime | None:
-        """Its kick-off as an instant, the one the countdown counts to; null where it holds no time, which leaves the season's start."""
+        """Its kick-off as an instant, which the countdown counts to.
+
+        Null where it holds no time, and the countdown then counts to the season's start.
+        """
 
         return None if self.time is None else clock.german_instant(self.date, self.time)
 

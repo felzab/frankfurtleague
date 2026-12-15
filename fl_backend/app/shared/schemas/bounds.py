@@ -129,8 +129,7 @@ AUFSTELLUNG_LOCK_HOURS: Final = 1
 if not (AUFSTELLUNG_LOCK_HOURS < 24 * AUFSTELLUNG_DUE_DAYS - 1 and AUFSTELLUNG_DUE_DAYS < AUFSTELLUNG_REMINDER_DAYS):
     raise RuntimeError("A line-up's marks nest: the lock inside the due mark, the due mark inside the reminder's.")
 
-# How many of a line-up start, eleven, a nominee named only into the gap below it: published as a schema of its own, so
-# the line-up editor's cap is checked against it.
+# Published as a schema of its own, so the line-up editor's cap is checked against it.
 type FLAufstellungStartersMax = Literal[11]
 AUFSTELLUNG_STARTERS_MAX: Final[FLAufstellungStartersMax] = 11
 
