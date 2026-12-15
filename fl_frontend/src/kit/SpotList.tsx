@@ -83,7 +83,8 @@ function lift(spot: Element): () => void {
   const { top, height } = spot.getBoundingClientRect();
   // The middle of that room, on a short screen just under the frame's band.
   const middle = Math.max(window.innerHeight * 0.15, 96);
-  const to = Math.max(0, from + top + height / 2 - middle);
+  // Whole pixels, or the sheet ends a fraction past its overlay, never counts as fully in view and its list never scrolls.
+  const to = Math.max(0, Math.ceil(from + top + height / 2 - middle));
   body.style.minHeight = `${String(to + window.innerHeight)}px`;
   window.scrollTo({ top: to, behavior: "instant" });
 
