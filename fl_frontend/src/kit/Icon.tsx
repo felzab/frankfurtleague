@@ -16,6 +16,7 @@ import Ellipsis from "lucide-react/icons/ellipsis";
 import EyeOff from "lucide-react/icons/eye-off";
 import FileText from "lucide-react/icons/file-text";
 import Flag from "lucide-react/icons/flag";
+import Football from "lucide-react/icons/football";
 import Goal from "lucide-react/icons/goal";
 import GraduationCap from "lucide-react/icons/graduation-cap";
 import HandCoins from "lucide-react/icons/hand-coins";
@@ -121,6 +122,8 @@ const GLYPHS = {
   // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
   report: Flag,
+  // A goal scored, beside its scorer in a match's events; Lucide names the round ball „football“.
+  tor: Football,
 
   // A frame's menu pages, one glyph each, so no two entries of a rail or a phone bar share a mark.
   overview: LayoutDashboard,
