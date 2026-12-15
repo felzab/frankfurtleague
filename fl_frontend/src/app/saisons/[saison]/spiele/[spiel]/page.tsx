@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime, formatYear, timeOf } from "@/core/format";
+import { dayOf, formatDateWithWeekday, formatOrdinal, formatTime, formatYear, timeOf } from "@/core/format";
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -30,13 +30,14 @@ import type {
   FLSpielberichtScorerPublic,
   FLSpielJoined,
   FLSpielPageResponse,
+  FLSpielSide,
 } from "@/core/generated/client/types";
 import type { PitchLines } from "@/kit/Pitch";
 import type { FoldedCard } from "@/kit/ReadFolds";
 import type { ReadFace } from "@/kit/ReadMark";
 import type { ReadRecord } from "@/kit/ReadPage";
+import type { SpielEvent } from "@/kit/SpielEvents";
 import type { StatTile } from "@/kit/StatTiles";
-import type { Checkpoint } from "@/kit/Timeline";
 import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/spiele/[spiel]">;
@@ -82,7 +83,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // awaiting its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
-  const events = official === null ? [] : eventsOf(spiel, official.tore, official.cards);
+  const teams = { team1: team1.name, team2: team2.name };
+  const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
   // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
@@ -112,8 +114,9 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         ? [
             {
               title: words.toreAndCards,
-              kind: "timeline" as const,
+              kind: "events" as const,
               label: words.toreAndCards,
+              teams,
               items: events,
               empty: { kind: empty, plural: official === null ? words.officialToreAndCards : words.toreAndCards },
             },
@@ -232,32 +235,28 @@ function aufstellungOf(title: Words, aufstellung: FLAufstellungPublic | null, em
   };
 }
 
-function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPublic[], cards: readonly FLSpielberichtCardPublic[]): Checkpoint[] {
+/** The goals and cards in the order they fell, each goal under the side it counts for with the score after it. */
+function eventsOf(
+  teams: Record<FLSpielSide, Words>,
+  tore: readonly FLSpielberichtScorerPublic[],
+  cards: readonly FLSpielberichtCardPublic[],
+): SpielEvent[] {
   const words = SERVER_COPY.saison.spiel;
-  const shorthand = { team1: { record: spiel.team1?.shorthand ?? "" }, team2: { record: spiel.team2?.shorthand ?? "" } };
-  const events = [
-    ...tore.map((tor) => ({ kind: "tor" as const, minute: tor.minute, tor })),
-    ...cards.map((card) => ({ kind: "card" as const, minute: card.minute, card })),
-  ].sort((one, other) => byMinute(one.minute, other.minute));
+  const events = [...tore, ...cards].sort((one, other) => byMinute(one.minute, other.minute));
   const score = { team1: 0, team2: 0 };
-  return events.map((event, index) => {
-    if (event.kind === "card") {
-      const { card } = event;
-      return {
-        id: `k${String(index)}`,
-        point: { record: card.minute },
-        mark: { colour: card.colour },
-        title: words.event(words.card[card.colour], spielerName(card.spieler)),
-        detail: shorthand[card.side],
-      };
+  return events.map((event) => {
+    const { minute, side } = event;
+    const name = spielerName(event.spieler);
+    const club = teams[side];
+    const drawn = { minute: words.minute(minute), name };
+    if ("colour" in event) {
+      const kind = words.card[event.colour];
+      return { ...drawn, side, kind, colour: event.colour, spoken: words.spoken({ minute, kind, name, club, score: null }) };
     }
-    const { tor } = event;
-    score[creditedSide(tor)] += 1;
-    return {
-      id: `t${String(index)}`,
-      point: { record: tor.minute },
-      title: words.event(tor.eigentor ? words.eigentor : COPY.spielplan.goal, spielerName(tor.spieler)),
-      detail: SERVER_COPY.saison.labelled(shorthand[tor.side], { record: formatErgebnis(score) }),
-    };
+    const credited = creditedSide(event);
+    score[credited] += 1;
+    const after = { ...score };
+    const kind = event.eigentor ? words.eigentor : COPY.spielplan.goal;
+    return { ...drawn, side: credited, kind, score: after, spoken: words.spoken({ minute, kind, name, club, score: after }) };
   });
 }

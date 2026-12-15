@@ -5,6 +5,7 @@ import { formColumn, RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { SectionTitle } from "./Section";
 import { SpielCards } from "./SpielCards";
+import { SpielEvents } from "./SpielEvents";
 import { SpielHead } from "./SpielHead";
 import { StatTiles } from "./StatTiles";
 import { Timeline } from "./Timeline";
@@ -27,6 +28,8 @@ type GroupContent =
   | { kind: "tiles"; tiles: ComponentProps<typeof StatTiles> }
   /** Things in their order along the dotted line, or why there are none yet. */
   | { kind: "timeline"; label: Copy; items: readonly Checkpoint[]; empty: EmptyStateProps }
+  /** A match's goals and cards under its two clubs, or why there are none yet. */
+  | ({ kind: "events"; empty: EmptyStateProps } & ComponentProps<typeof SpielEvents>)
   /** Matches each in a card of its own under its head, such as a club's matches under their matchdays. */
   | { kind: "spiele"; spiele: ReadonlyArray<{ head: Copy; spiel: SpielRowProps & { id: string } }>; empty: EmptyStateProps }
   /** A record's seats, each its person and the page's acts on them. */
@@ -97,6 +100,16 @@ function GroupBody({ group }: { group: GroupContent }) {
       ) : (
         <Timeline
           label={group.label}
+          items={group.items}
+        />
+      );
+    case "events":
+      return group.items.length === 0 ? (
+        <EmptyBox {...group.empty} />
+      ) : (
+        <SpielEvents
+          label={group.label}
+          teams={group.teams}
           items={group.items}
         />
       );

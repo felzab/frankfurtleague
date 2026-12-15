@@ -31,7 +31,7 @@ import {
 } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
-import type { CalendarDay, TimeOfDay } from "./format";
+import type { CalendarDay, Pair, TimeOfDay } from "./format";
 import type {
   Code,
   FLBookingResource,
@@ -1177,13 +1177,23 @@ export const SERVER_COPY = catalogue({
       aufstellung: "Aufstellung",
       toreAndCards: "Tore und Karten",
       /**
-       * The plural the match's empty timeline names until its report is adopted, whose goals and cards are not official
+       * The plural the match's empty section names until its report is adopted, whose goals and cards are not official
        * before: „Noch keine offiziellen Tore und Karten.“
        */
       officialToreAndCards: "offiziellen Tore und Karten",
       eigentor: "Eigentor",
       card: { gelb: "Gelbe Karte", gelb_rot: "Gelb-Rote Karte", rot: "Rote Karte" } satisfies Record<FLCardColour, string>,
-      event: (what: Copy, who: Words) => lineOf([what, textOf(who)]),
+      /** A goal's or a card's minute, „23'“ or in stoppage time „45+1'“, as a scoreboard writes it. */
+      minute: (minute: string) => `${minute}'`,
+      /**
+       * A goal or a card as a screen reader hears it, with the player's own club: „23. Minute, Tor, Emma P., Tanne, 1:0“,
+       * and in stoppage time „45. Minute plus 1“, since „45+1'“ holds no ordinal to read out.
+       */
+      spoken: ({ minute, kind, name, club, score }: { minute: string; kind: Copy; name: Words; club: Words; score: Pair | null }) => {
+        const [played, added] = minute.split("+");
+        const when = `${formatOrdinal(Number(played))} ${COPY.spielplan.minute}${added === undefined ? "" : ` plus ${formatNumber(Number(added))}`}`;
+        return [when, kind, textOf(name), textOf(club), ...(score === null ? [] : [formatErgebnis(score)])].join(", ");
+      },
       /**
        * A dated match holding no hour, which takes no line-up until its kick-off is set, as both line-up pages title it:
        * its day as the match's row names it, and that the hour is still to settle.
