@@ -285,7 +285,7 @@ export function Aufstellung({
     onChange({ ...value, formation, spots: drawn === null ? value.spots : seated(drawn, back) });
   };
 
-  /** A pupil as a list shows him, his facts the squad position, or in its place the `reason` he cannot be chosen. */
+  /** A pupil as a list shows him, his facts the squad position, or in its place a `reason`: he cannot be chosen, or has left. */
   const listed = (pupil: AufstellungSpieler, reason: Copy | null = null) => ({
     ...pupil,
     facts: COPY.shared.line([
@@ -306,7 +306,7 @@ export function Aufstellung({
     const next = moved(value, pupil.id, to, holder);
     const locked = pupil.nominee === true && placeOf(value, pupil.id) === null && !fits(next);
     return {
-      ...listed(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
+      ...listed(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : pastLock ? null : (pupil.gone ?? null)),
       locked,
       onChoose: () => {
         // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.

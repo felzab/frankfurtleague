@@ -31,7 +31,8 @@ import type { RolleMarkProps } from "./RolleMark";
 
 const spotList = tv({
   slots: {
-    head: "flex shrink-0 items-center gap-3 border-b border-border px-4",
+    // With enlarged text its button takes a line of its own, so the name never breaks into letters.
+    head: "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4",
     // The keys' way up stops a row below its group's head, which would cover it.
     list: "min-h-0 scroll-pt-8 overflow-y-auto px-2",
     // Kept at the list's top while its rows scroll.
@@ -168,7 +169,7 @@ export function SpotList({ ground, children, ...asked }: SpotListProps) {
               nummer={holder.nummer}
               issue={holder.issue !== undefined}
             />
-            <div className={s.words()}>
+            <div className={s.words({ class: "basis-32" })}>
               <h2 className={s.name()}>
                 <Name {...holder} />
               </h2>

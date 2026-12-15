@@ -88,6 +88,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
   // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
+  // An adopted report is closed, so a list it leaves empty has nothing still to come.
+  const adopted: Empty = "unrecorded";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
@@ -118,7 +120,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               label: words.toreAndCards,
               teams,
               items: events,
-              empty: { kind: empty, plural: official === null ? words.officialToreAndCards : words.toreAndCards },
+              empty: official === null ? { kind: empty, plural: words.officialToreAndCards } : { kind: adopted, plural: words.toreAndCards },
             },
           ]
         : []),
