@@ -224,10 +224,11 @@ export function Aufstellung({
   // The draft as the last formation drawing lines was left, whose spots a step back to it seats again.
   const [kept, setKept] = useState<AufstellungValue | null>(null);
 
-  // How many adds left a „+“ standing: counted off every key, so the „+“ keeps its own as the row before it grows.
-  const [added, setAdded] = useState(0);
-  /** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
-  const controlKey = (place: number) => `control-${String(place - added)}`;
+  // How far the control to take the focus has moved in its row with each choice: counted off every key, so the control
+  // pressed becomes that one.
+  const [shifted, setShifted] = useState(0);
+  /** A row's control by its place among the row's controls, so a removal leaves the next pupil's or the „+“ there. */
+  const controlKey = (place: number) => `control-${String(place - shifted)}`;
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = linesOf(value.formation);
@@ -289,6 +290,12 @@ export function Aufstellung({
   const lineOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
     COPY.shared.line([reason === null ? (pupil.position ?? null) : null, pupil.nominee === true ? COPY.shared.state.nominee : null, reason]);
 
+  /** The place of `pupil` among the controls of the row holding `to`, or of the „+“ after them where it is `null`. */
+  const controlPlace = (of: AufstellungValue, to: Place, pupil: string | null) => {
+    const row = to === "bench" ? pupilsOf(of.bench).map((one) => one.id) : of.spots.filter((one) => byId.has(one));
+    return pupil === null ? row.length : row.indexOf(pupil);
+  };
+
   /** A pupil's row in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
   const rowOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): SpotRow => {
     const next = moved(value, pupil.id, to, holder);
@@ -301,7 +308,9 @@ export function Aufstellung({
       line: lineOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
       locked,
       onChoose: () => {
-        if (holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0)) setAdded(added + 1);
+        // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
+        const plusStands = holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0);
+        setShifted(shifted + controlPlace(next, to, plusStands ? null : pupil.id) - controlPlace(value, to, holder));
         onChange(next);
       },
     };
