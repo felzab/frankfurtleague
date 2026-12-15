@@ -135,9 +135,6 @@ const samePlace = (one: Place, other: Place) => one.in === other.in && (one.in !
 
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
-/** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
-const controlKey = (place: number) => `control-${String(place)}`;
-
 /**
  * `pupil` to `to`, and whoever held `to` to where `pupil` stood: a pupil chosen for a held spot changes places with its
  * holder, so one taken from „Nicht aufgestellt“ sends the holder there, and nobody is ever placed twice or lost.
@@ -283,6 +280,11 @@ export function Aufstellung({
   // The spots a change to a formation drawing no lines left, and the formation they stood in, which it stores none of.
   const [kept, setKept] = useState<{ formation: FLAufstellungFormation; spots: ReadonlyArray<string> } | null>(null);
 
+  // How many adds left a „+“ standing: counted off every key, so the „+“ keeps its own as the row before it grows.
+  const [added, setAdded] = useState(0);
+  /** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
+  const controlKey = (place: number) => `control-${String(place - added)}`;
+
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = formations.find((choice) => choice.id === value.formation)?.lines ?? null;
   const pupilsOf = (ids: Iterable<string>) => [...ids].flatMap((one) => byId.get(one) ?? []).sort(byNummer);
@@ -293,6 +295,8 @@ export function Aufstellung({
   const namelessOnBench = nameless.filter((entry) => !entry.starts);
   const startCount = aufstellungStarters(value, nameless);
   const benchIds = value.bench;
+  /** The first spot neither a pupil nor an entry naming nobody holds, -1 where none is left. */
+  const firstFreeIn = ({ spots }: AufstellungValue) => spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
 
   // The nominees' gap: an entry naming nobody holds no squad row, so nothing says it was nominated late, and the write
   // counts it regular.
@@ -366,7 +370,10 @@ export function Aufstellung({
       ...(pupil.chip === undefined ? {} : { chip: pupil.chip }),
       ...(pupil.position === undefined ? {} : { end: pupil.position }),
       ...(comesIn && !fits(next) ? { locked: words.nomineeLocked } : {}),
-      onAction: () => onChange(next),
+      onAction: () => {
+        if (holder === null && (to.in === "bench" || firstFreeIn(next) >= 0)) setAdded(added + 1);
+        onChange(next);
+      },
     };
   };
 
@@ -500,9 +507,6 @@ export function Aufstellung({
     return namelessAt.has(slot) ? namelessMark(ground) : controlOf({ in: "slot", slot }, ground);
   };
 
-  /** The first spot neither a pupil nor an entry naming nobody holds. */
-  const firstFree = value.spots.findIndex((one, slot) => one === FREE && !namelessAt.has(slot));
-
   // The last line-up in place of the draft, leaving out a pupil the squad no longer holds and a nominee the gap has no
   // room for once the regular pupils are placed.
   const adopt = (taken: LastAufstellung) => {
@@ -549,6 +553,7 @@ export function Aufstellung({
   const spotsRow = markRow();
   const benchRow = markRow({ beside: true });
   const namedCount = named(value).length + nameless.length;
+  const firstFree = firstFreeIn(value);
   const benchPlus = controlOf({ in: "bench" }, "card");
   const benchPupils = pupilsOf(benchIds);
   // The row's spots a pupil or a nameless entry holds, in spot order, and the pupils' among them.
