@@ -79,7 +79,7 @@ export type AufstellungSpieler = {
    * them than that gap leaves.
    */
   nominee?: boolean;
-  /** What a pupil the squad no longer holds is, said to a screen reader on the muted mark, which leaves and comes back nowhere. */
+  /** What a pupil the squad no longer holds is, the reason his mark warns with; once taken out, no list offers him again. */
   gone?: Copy;
 };
 
