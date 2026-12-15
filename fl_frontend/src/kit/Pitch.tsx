@@ -266,7 +266,8 @@ export function MarkDisc({ nummer, name }: { nummer: number | null; name: Words 
   return (
     <span
       aria-hidden
-      className={face({ ground: "card", stacked: true }).disc()}>
+      // Initials a size smaller, since the next circle would cover the edge of two wide letters such as „WÖ“.
+      className={face({ ground: "card", stacked: true }).disc({ class: nummer === null ? "text-sm" : undefined })}>
       {nummer === null ? initials(textOf(name)) : formatNumber(nummer)}
     </span>
   );
