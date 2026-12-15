@@ -168,7 +168,7 @@ export const markLook = tv({
   base: "grid min-h-16 w-full min-w-0 content-center justify-items-center gap-1 rounded-lg py-0.5",
   variants: {
     ground: { pitch: "text-on-brand", card: "text-fg" },
-    // A spot that opens its menu: the pointing hand and the one hover layer, kept while its menu stands.
+    // A spot that opens its list: the pointing hand and the one hover layer, kept while its list stands.
     pressable: { true: `cursor-pointer ${hoverLook({ host: "aria" })}` },
   },
 });
@@ -212,7 +212,7 @@ export function MarkRow({
 
 const face = tv({
   slots: {
-    disc: "relative flex size-10 shrink-0 items-center justify-center rounded-full font-numeric text-base leading-none font-semibold",
+    disc: "relative flex shrink-0 items-center justify-center rounded-full font-numeric leading-none font-semibold",
     armband:
       "absolute -end-1 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm px-0.5 font-numeric text-2xs leading-none font-bold",
     // Opposite the armband, so a captain's issue shows beside it.
@@ -229,6 +229,9 @@ const face = tv({
       },
       card: { disc: "bg-bg-muted text-fg", armband: "bg-brand-solid text-on-brand" },
     },
+    size: { 32: { disc: "size-8 text-sm" }, 40: { disc: "size-10 text-base" } },
+    // A pupil a list cannot offer.
+    muted: { true: { disc: "text-fg-muted" } },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
     // A pupil the Trainer must act on: the danger ring beside the warning glyph, so colour never says it alone.
     issue: { true: { disc: "border-2 border-danger" } },
@@ -242,6 +245,7 @@ const face = tv({
     { free: true, ground: "pitch", class: { disc: "border-on-brand/60 bg-brand-solid text-on-brand" } },
     { free: true, ground: "card", class: { disc: "border-border-control bg-transparent text-fg-muted" } },
   ],
+  defaultVariants: { size: 40 },
 });
 
 /** A pupil as a mark shows him, or an entry naming nobody: no number, „anonym“ for both names. */
@@ -286,15 +290,17 @@ export function FreeFace({ ground }: { ground: "pitch" | "card" }) {
   );
 }
 
-/** The circle with the photo or the shirt number, the captain's armband and an issue's warning on it. */
+/** The circle with the photo or the shirt number, the captain's armband and an issue's warning on it, 32 px in a list's row. */
 export function PupilDisc({
   ground,
+  size = 40,
   nummer,
   mark,
   photo,
   issue = false,
-}: Pick<PupilFace, "ground" | "nummer" | "mark"> & { photo?: string; issue?: boolean }) {
-  const s = face({ ground, issue });
+  muted = false,
+}: Pick<PupilFace, "ground" | "nummer" | "mark"> & { size?: 32 | 40; photo?: string; issue?: boolean; muted?: boolean }) {
+  const s = face({ ground, size, issue, muted });
   return (
     <span
       aria-hidden
@@ -305,7 +311,7 @@ export function PupilDisc({
         <Picture
           id={photo ?? null}
           kind="spieler"
-          size={40}
+          size={size}
           onFill
         />
       )}

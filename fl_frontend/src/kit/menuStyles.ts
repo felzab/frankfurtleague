@@ -10,6 +10,8 @@ export const menuPopover = tv({
       content: "max-w-panel min-w-(--trigger-width)",
       menu: "min-w-56",
       trigger: "w-(--trigger-width) min-w-56",
+      // A head standing still over a list that scrolls inside, wide enough for a pupil's whole name.
+      list: "flex w-90 flex-col overflow-hidden p-0",
     },
   },
 });

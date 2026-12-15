@@ -72,7 +72,7 @@ const bar = () => screen.getByRole("region", { name: COPY.shared.verb.save });
 async function benchToPitch() {
   const defence = within(screen.getByRole("group", { name: "Abwehr" }));
   await userEvent.click(defence.getAllByRole("button", { name: COPY.shared.verb.lineUp })[0] as HTMLElement);
-  await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Spieler 3/ }));
+  await userEvent.click(screen.getByRole("option", { name: /Spieler 3/ }));
 }
 
 describe("the line-up's editor at the team's address", () => {

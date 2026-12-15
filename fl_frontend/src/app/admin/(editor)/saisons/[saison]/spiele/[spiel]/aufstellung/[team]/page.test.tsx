@@ -76,7 +76,7 @@ describe("a club's line-up at the league's address", () => {
     // The squad's one pupil, on the keeper's spot of the formation a new line-up opens on.
     const keeper = within(screen.getByRole("group", { name: "Tor" }));
     await userEvent.click(keeper.getByRole("button", { name: COPY.shared.verb.lineUp }));
-    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Lea Bauer/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Lea Bauer/ }));
     const bar = screen.getByRole("region", { name: COPY.shared.verb.save });
     await userEvent.click(within(bar).getByRole("button", { name: COPY.shared.verb.save }));
 

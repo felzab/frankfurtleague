@@ -2,8 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Button as AriaButton } from "react-aria-components/Button";
-
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { FLAufstellungFormation } from "@/core/generated/client/types";
@@ -12,20 +10,16 @@ import { card, columnHead } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
 import { FREE } from "./freeSpot";
 import { useFieldFaults } from "./HeldForm";
-import { Menu } from "./Menu";
 import { FreeFace, LINE_NAMES, linesOf, MarkDisc, MarkFace, markLook, MarkRow, Pitch } from "./Pitch";
 import { Select } from "./Select";
-import { NOMINEE_CHIP } from "./stateChips";
-import { Tooltip } from "./Tooltip";
+import { SpotList } from "./SpotList";
 import { tv } from "./tv";
-import { useDesktop } from "./useDesktop";
 
 import type { Copy, Words } from "@/core/copy";
-import type { PressEvent } from "react-aria-components/Button";
 import type { EmptyStateProps } from "./EmptyState";
-import type { MenuEntry, MenuGroup } from "./Menu";
 import type { PitchLines } from "./Pitch";
 import type { RolleMarkProps } from "./RolleMark";
+import type { SpotGroup, SpotRow } from "./SpotList";
 
 const aufstellung = tv({
   slots: {
@@ -69,12 +63,12 @@ export type AufstellungSpieler = {
   short: Words;
   /** The shirt number, which orders every list and stands in the circle; a pupil with none stands after the numbered ones. */
   nummer: number | null;
-  /** The squad's position, at the end of the pupil's row in a spot's list, which lists the spot's own line first. */
+  /** The squad's position, under the pupil's name in a spot's list, which lists the spot's own line first. */
   position?: Words;
   /** The role the pupil holds in the squad: the armband on the circle and the boxed letter after the name. */
   mark?: RolleMarkProps;
   /**
-   * Registered after the season began, which a chip says in a spot's list: named only while fewer regular pupils than
+   * Registered after the season began, which a spot's list says under the name: named only while fewer regular pupils than
    * `startersMax` are, and no more of them than that gap leaves.
    */
   nominee?: boolean;
@@ -224,7 +218,6 @@ export function Aufstellung({
 }: AufstellungProps) {
   const id = useId();
   const faults = useFieldFaults();
-  const isDesktop = useDesktop();
   // The draft as the last formation drawing lines was left, whose spots a step back to it seats again.
   const [kept, setKept] = useState<AufstellungValue | null>(null);
 
@@ -289,42 +282,32 @@ export function Aufstellung({
     onChange({ ...value, formation, spots: drawn === null ? value.spots : seated(drawn, back) });
   };
 
-  /** A pupil's entry in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
-  const entryOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): Extract<MenuEntry, { kind: "record" }> => {
+  /** What a list says of a pupil under his name, the `reason` he cannot be chosen in his position's place. */
+  const lineOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
+    COPY.shared.line([reason === null ? (pupil.position ?? null) : null, pupil.nominee === true ? COPY.shared.state.nominee : null, reason]);
+
+  /** A pupil's row in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
+  const rowOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): SpotRow => {
     const next = moved(value, pupil.id, to, holder);
-    const comesIn = pupil.nominee === true && placeOf(value, pupil.id) === null;
+    const locked = pupil.nominee === true && placeOf(value, pupil.id) === null && !fits(next);
     return {
-      kind: "record",
       id: pupil.id,
-      label: pupil.name,
-      figure: pupil.nummer,
+      name: pupil.name,
+      nummer: pupil.nummer,
       mark: pupil.mark,
-      chip: pupil.nominee === true ? NOMINEE_CHIP : undefined,
-      end: pupil.position,
-      locked: comesIn && !fits(next) ? COPY.aufstellung.nomineeLocked(startersMax) : undefined,
-      onAction: () => {
+      line: lineOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
+      locked,
+      onChoose: () => {
         if (holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0)) setAdded(added + 1);
         onChange(next);
       },
     };
   };
 
-  /**
-   * The list a spot, a bench mark or a „+“ opens: „Entfernen“ where it holds a pupil, after the pupil's own entry with
-   * the reason where he has an issue, then the others by where they stand, those of the spot's line first in each group.
-   */
-  const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): Array<ReadonlyArray<MenuEntry> | MenuGroup> => {
-    const issue = holder && issueOf(holder);
-    const own: MenuEntry[][] = holder
-      ? [
-          [
-            ...(issue === undefined ? [] : [{ ...entryOf(holder, to, holder.id), locked: issue }]),
-            { kind: "action", label: COPY.shared.verb.remove, onAction: () => onChange(moved(value, holder.id, null, null)) },
-          ],
-        ]
-      : [];
+  /** The pupils a spot, a bench mark or a „+“ can take, by where they stand, those of the spot's line first in each group. */
+  const groupsFor = (to: Place, holder: AufstellungSpieler | undefined): SpotGroup[] => {
     const line = to === "bench" ? undefined : lineNameOf(to);
-    const others = [
+    return [
       { head: COPY.aufstellung.rest, pupils: rest },
       { head: COPY.shared.bank, pupils: to === "bench" ? [] : pupilsOf(value.bench) },
       // Without a formation no list changes two starters' places, which nobody sees.
@@ -333,9 +316,8 @@ export function Aufstellung({
       const offered = pupils
         .filter((pupil) => pupil !== holder)
         .sort((one, other) => Number(playsOn(other, line)) - Number(playsOn(one, line)));
-      return offered.length === 0 ? [] : [{ head, entries: offered.map((pupil) => entryOf(pupil, to, holder?.id ?? null)) }];
+      return offered.length === 0 ? [] : [{ head, rows: offered.map((pupil) => rowOf(pupil, to, holder?.id ?? null)) }];
     });
-    return [...own, ...others];
   };
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
@@ -350,14 +332,6 @@ export function Aufstellung({
     if (refusal !== undefined) return refusal;
     if (pupil.nominee === true && !fits(value)) return COPY.aufstellung.nomineeLocked(startersMax);
     return pastLock ? undefined : pupil.gone;
-  };
-
-  // On a phone the list rises as a sheet over at most 70 % of the screen (`SheetFrame`'s `belowTrigger`), so the
-  // pressed spot moves to the middle of the 30 % it leaves above.
-  const reveal = ({ target }: PressEvent) => {
-    if (isDesktop) return;
-    const { top, height } = target.getBoundingClientRect();
-    window.scrollBy({ top: top + height / 2 - window.innerHeight * 0.15, behavior: "instant" });
   };
 
   const groundOf = (to: Place) => (to === "bench" || lines === null ? "card" : "pitch");
@@ -383,7 +357,7 @@ export function Aufstellung({
       );
     const groups = groupsFor(to, pupil);
     // Read-only, or a „+“ with nobody left to name: the mark alone, a free one an empty circle the bench leaves out.
-    if (readOnly || groups.length === 0) {
+    if (readOnly || (pupil === undefined && groups.length === 0)) {
       if (pupil === undefined && to === "bench") return null;
       return (
         <span
@@ -394,27 +368,23 @@ export function Aufstellung({
       );
     }
     return (
-      <Menu
-        label={COPY.shared.verb.lineUp}
-        trigger={
-          <Tooltip
-            label={COPY.shared.verb.lineUp}
-            isDisabled={pupil !== undefined}>
-            <AriaButton
-              data-kit-focus="ring"
-              aria-label={pupil === undefined ? COPY.shared.verb.lineUp : undefined}
-              aria-describedby={issue === undefined || pupil === undefined ? undefined : describedBy(pupil)}
-              onPress={reveal}
-              className={markLook({ ground, pressable: true })}>
-              {face}
-            </AriaButton>
-          </Tooltip>
+      <SpotList
+        place={to === "bench" ? COPY.shared.bank : (lineNameOf(to) ?? COPY.shared.startelf)}
+        holder={
+          pupil && {
+            name: pupil.name,
+            nummer: pupil.nummer,
+            mark: pupil.mark,
+            line: lineOf(pupil),
+            issue,
+            onRemove: () => onChange(moved(value, pupil.id, null, null)),
+          }
         }
         groups={groups}
-        placement="below"
-        align="center"
-        belowTrigger
-      />
+        ground={ground}
+        describedBy={issue === undefined || pupil === undefined ? undefined : describedBy(pupil)}>
+        {face}
+      </SpotList>
     );
   };
 
