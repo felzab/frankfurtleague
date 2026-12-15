@@ -40,6 +40,11 @@
     --fg-muted-tint: #e1e1e1;
     --danger-solid: #b71920;
     --danger-solid-hover: #d22e30;
+    /* A booking's card, true to the real one on every ground in both themes: no contrast is asked of it, since the word
+       beside it names the colour. */
+    --karte-gelb: #ffd21f;
+    --karte-rot: #d6202a;
+    --karte-rand: rgba(0, 0, 0, 0.2);
     /* The veil a dialog and a sheet lay over the page, its strength a token of its own because the root's ground mixes
        the same black into the page's colour while the veil stands. */
     --scrim-strength: 10%;
@@ -254,6 +259,9 @@
   --color-fg-muted-tint: var(--fg-muted-tint);
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-karte-gelb: var(--karte-gelb);
+  --color-karte-rot: var(--karte-rot);
+  --color-karte-rand: var(--karte-rand);
   --color-scrim: var(--scrim);
 
   --shadow-*: initial;
