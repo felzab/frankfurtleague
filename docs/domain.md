@@ -205,9 +205,11 @@ One freeze sits outside that one:
 
 - **A started season's scoring and seeding are frozen** (`rules_saison_started`) from its stored
   `start_date` (`fl_backend/app/api/saisons/services.py :: has_started`, the start every start lock
-  reads). The landing's countdown counts to that start, never to the season's opening match. The
-  points, the qualifiers per group and the tie-break order hold: the table is derived from them on
-  every read, and the bracket was seeded from the placings the order decides. The forfeit award
+  reads). The landing's countdown is no lock: it counts to the opening match's kick-off where that
+  match is dated and timed, and to that start otherwise, and the card gives way to the season's
+  matches only at that instant (`fl_backend/app/api/saisons/public_router.py :: _landing_saison`).
+  The points, the qualifiers per group and the tie-break order hold: the table is derived from them
+  on every read, and the bracket was seeded from the placings the order decides. The forfeit award
   holds too: a save composes a forfeit's goals into its fixture, so an award changed mid-season
   would score two forfeits of one season apart. A `past` season stays frozen whatever its start
   date.
@@ -294,6 +296,9 @@ closed.
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
   one shows on the administrators' Übersicht and refuses nothing: the match counts either way.
+- **The same lock opens a club's line-up to the public.** The match's page serves neither side's
+  line-up before it, so no club reads the other's formation while it can still answer it
+  (`fl_backend/app/api/aufstellungen/services.py :: compose_public_aufstellungen`).
 - **A club's answer falls due by the league's contract.** It has a club confirm a fixture seven
   calendar days before it, and „unverzüglich“ where it is set later. The site reads that word as the
   end of the next day, or of the day asked where the next is match day

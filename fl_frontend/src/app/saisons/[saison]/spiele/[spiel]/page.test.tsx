@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { screen, within } from "@testing-library/react";
+import { assert, describe, expect, it, onTestFinished } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { SpielEvents } from "@/kit/SpielEvents";
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLSaisonFrameResponse, FLSpielPageResponse } from "@/core/generated/client/types";
@@ -77,9 +82,49 @@ describe("the match page's server render", () => {
     }>;
     const { groups } = await page.props.record;
 
-    const timeline = groups.find((group) => group.kind === "timeline");
-    expect(timeline?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
-    expect(timeline?.kind === "timeline" ? timeline.items.map(({ point }) => point) : []).toStrictEqual([{ record: "12" }]);
+    const events = groups.find((group) => group.kind === "events");
+    expect(events?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
+    expect(events?.kind === "events" ? events.items : []).toMatchObject([{ side: "team1", colour: "gelb" }]);
+  });
+
+  // The harm: a goal credited to the wrong club, which an ordinary match's page never shows.
+  it("stands an own goal under the side it counts for, the score moved for that side", async () => {
+    const played: FLSpielPageResponse = {
+      ...FORFEIT,
+      spiel: { ...FORFEIT.spiel, sonderereignis: null },
+      bericht: {
+        scorers: [
+          { minute: "45+1", side: "team2", eigentor: true, spieler: { first_name: "Jan", last_name: "O." } },
+          { minute: "23", side: "team2", eigentor: false, spieler: { first_name: "Emma", last_name: "S." } },
+        ],
+        cards: [],
+      },
+    };
+    backend.answerWith(({ method, path }) => {
+      if (method !== "GET") return undefined;
+      if (path === "/saisons/frame") return FRAME;
+      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
+    });
+
+    const page = SpielPage({
+      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
+      searchParams: Promise.resolve({}),
+    }) as ReactElement<{
+      record: Promise<ReadRecord>;
+    }>;
+    const events = (await page.props.record).groups.find((group) => group.kind === "events");
+    assert(events?.kind === "events");
+    expect(events.items).toMatchObject([
+      { side: "team2", score: { team1: 0, team2: 1 } },
+      { side: "team1", score: { team1: 1, team2: 1 } },
+    ]);
+
+    const { unmount } = renderUnderNext(<SpielEvents {...events} />);
+    onTestFinished(unmount);
+    const list = within(screen.getByRole("list", { name: SERVER_COPY.saison.spiel.toreAndCards }));
+    expect(list.getAllByRole("listitem")).toHaveLength(2);
+    list.getByText("23. Minute, Tor, Emma S., Weide, 0:1");
+    list.getByText("45. Minute plus 1, Eigentor, Jan O., Weide, 1:1");
   });
 
   // The harm: a loss the league declared, whose report is never adopted, reading „Noch keine offiziellen Tore und
@@ -105,5 +150,42 @@ describe("the match page's server render", () => {
     const { groups } = await page.props.record;
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
+  });
+
+  // The harm: a photo on the line-up nobody can open or report, which looks the same as one that can.
+  it("opens a line-up mark's photo in the viewer, and a mark without one takes no press", async () => {
+    const played: FLSpielPageResponse = {
+      ...FORFEIT,
+      spiel: { ...FORFEIT.spiel, sonderereignis: null },
+      aufstellungen: {
+        team1: {
+          formation: "ohne",
+          spieler: [
+            { first_name: "Lea", last_name: "B.", nummer: "7", rolle: null, photo_id: "64b000000000000000000005", starts: true, slot: null },
+            { first_name: "Tom", last_name: "K.", nummer: "9", rolle: null, photo_id: null, starts: true, slot: null },
+          ],
+        },
+        team2: null,
+      },
+    };
+    backend.answerWith(({ method, path }) => {
+      if (method !== "GET") return undefined;
+      if (path === "/saisons/frame") return FRAME;
+      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
+    });
+
+    const page = SpielPage({
+      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
+      searchParams: Promise.resolve({}),
+    }) as ReactElement<{
+      record: Promise<ReadRecord>;
+    }>;
+    const folds = (await page.props.record).groups.find((group) => group.kind === "folds");
+    const { unmount } = renderUnderNext(folds?.kind === "folds" ? folds.folds : null);
+    onTestFinished(unmount);
+
+    // Folded, the card's body stands in the document hidden until found; its one other button is the fold's own head.
+    const photos = screen.getAllByRole("button", { hidden: true }).flatMap((button) => button.getAttribute("aria-label") ?? []);
+    expect(photos).toStrictEqual([COPY.shared.photoOf({ record: "Lea B." })]);
   });
 });

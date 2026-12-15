@@ -18,7 +18,9 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) if (close.isConnected) act(() => close.click());
-  act(() => vi.runAllTimers());
+  act(() => {
+    vi.runAllTimers();
+  });
   vi.useRealTimers();
 });
 
@@ -68,7 +70,9 @@ describe("an act's answer as its toast", () => {
       act(() => toastAnswer(answer, done));
       expect(screen.getByText(title)).toBeTruthy();
 
-      act(() => vi.runAllTimers());
+      act(() => {
+        vi.runAllTimers();
+      });
 
       expect(screen.queryByText(title) !== null).toBe(stands);
     },

@@ -13,7 +13,6 @@ import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
 import type { Copy, RecordText } from "@/core/copy";
-import type { CalendarDay } from "@/core/format";
 import type { Route } from "next";
 import type { ChipProps } from "./Chip";
 import type { Platz } from "./Podium";
@@ -25,12 +24,13 @@ type Shown = SpielRowProps & { id: string };
 type OpeningSide = RecordText | null;
 
 /**
- * The season's first match as the countdown names it: its day and time as its row shows them, its matchday's
- * label and its two sides' plaques, a side whose slot is empty in the dashed open one holding the dash.
+ * The season's first match as the countdown names it under its label: its matchday's label and its two sides' plaques,
+ * a side whose slot is empty in the dashed open one holding the dash.
  */
 type Opening = {
-  when: Copy;
   spieltag: Copy;
+  /** Its day, where the label counts to the season's start rather than to its kick-off. */
+  when?: Copy;
   team1: OpeningSide;
   team2: OpeningSide;
   /** What befell the match, drawn after its plaques as every match block draws it. */
@@ -62,11 +62,14 @@ function OpeningPlaque({ side }: { side: OpeningSide }) {
 type SaisonState =
   | {
       kind: "countdown";
-      /** The season's start, as an instant. */
-      start: string;
+      /** The instant the figures count to: the opening match's kick-off where it is timed, else the season's start. */
+      target: string;
+      /** What the figures count to, in words naming that one instant. */
+      label: Copy;
       opening?: Opening;
     }
-  | { kind: "window"; until: CalendarDay; apply: Route }
+  /** An open application window, whose dates stand once: on the stage card's head, or on the landing's band. */
+  | { kind: "window"; apply: Route }
   /** A state said in one sentence, such as a closed application window. */
   | { kind: "closed"; sentence: Copy }
   | { kind: "running"; last: readonly Shown[]; next: readonly Shown[] }
@@ -89,9 +92,15 @@ const block = tv({
     // A state worded rather than listed, inside the card's padding.
     padded: "grid gap-4 p-4",
     line: "text-sm text-fg-muted",
-    // The plaques alone, one short line a phone never wraps.
-    opening: "flex items-center gap-2 text-sm",
+    // One short line, which a phone too narrow for it breaks between its parts rather than inside one.
+    opening: "flex flex-wrap items-center gap-2 text-sm",
     openingLabel: "text-fg-muted",
+    // A date as a match's row draws its own.
+    openingWhen: "font-numeric text-fg-muted",
+  },
+  variants: {
+    // A stage card's words read at its head's size.
+    stage: { true: { padded: "text-sm" } },
   },
 });
 
@@ -100,34 +109,32 @@ const block = tv({
  * „1. Spieltag“, which no line inside then names again.
  */
 export function SaisonBody({ state, stage = false }: { state: SaisonState; stage?: boolean }) {
-  const slots = block();
+  const slots = block({ stage });
   switch (state.kind) {
     case "countdown":
       return (
         <div className={slots.padded()}>
           {/* The server's instant seeds the count, so the markup it sends is the markup the page hydrates. */}
           <Countdown
-            start={state.start}
+            target={state.target}
             seed={now().getTime()}
           />
+          <p className={slots.line()}>{state.label}</p>
           {state.opening !== undefined && (
-            <>
-              <p className={slots.line()}>{SERVER_COPY.landing.saison.opening(state.opening.when)}</p>
-              <p className={slots.opening()}>
-                {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
-                <OpeningPlaque side={state.opening.team1} />
-                <span aria-hidden>{COPY.shared.versus}</span>
-                <OpeningPlaque side={state.opening.team2} />
-                {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
-              </p>
-            </>
+            <p className={slots.opening()}>
+              {!stage && <span className={slots.openingLabel()}>{state.opening.spieltag}</span>}
+              {state.opening.when !== undefined && <span className={slots.openingWhen()}>{state.opening.when}</span>}
+              <OpeningPlaque side={state.opening.team1} />
+              <span aria-hidden>{COPY.shared.versus}</span>
+              <OpeningPlaque side={state.opening.team2} />
+              {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
+            </p>
           )}
         </div>
       );
     case "window":
       return (
         <div className={slots.padded()}>
-          <p>{stage ? COPY.shared.until(state.until) : SERVER_COPY.landing.saison.windowUntil(state.until)}</p>
           <Link
             href={state.apply}
             placement="button"
@@ -143,6 +150,15 @@ export function SaisonBody({ state, stage = false }: { state: SaisonState; stage
         </div>
       );
     case "running":
+      // From the start day a season has neither to list while its matches are undated, or once the first are played with
+      // no result entered and none ahead dated.
+      if (state.last.length === 0 && state.next.length === 0) {
+        return (
+          <div className={slots.padded()}>
+            <p>{COPY.shared.empty.none(SERVER_COPY.overview.card.ergebnisse)}</p>
+          </div>
+        );
+      }
       return (
         <>
           {state.last.length > 0 && (

@@ -1,23 +1,26 @@
 import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDateWithWeekday, formatErgebnis, formatOrdinal, formatTime, formatYear, timeOf } from "@/core/format";
+import { dayOf, formatDateWithWeekday, formatOrdinal, formatTime, formatYear, timeOf } from "@/core/format";
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { PictureView, SpielPictures } from "@/features/reports/PictureView";
+import { STARTERS_MAX } from "@/features/aufstellungen/constants";
+import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
-import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
+import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
+import { linesOf, Pitch } from "@/kit/Pitch";
 import { ReadFolds } from "@/kit/ReadFolds";
+import { ReadMark, ReadMarkRow } from "@/kit/ReadMark";
 import { ReadPage } from "@/kit/ReadPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
 
-import type { Copy } from "@/core/copy";
+import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type {
   FLAufstellungEntryPublic,
@@ -27,12 +30,14 @@ import type {
   FLSpielberichtScorerPublic,
   FLSpielJoined,
   FLSpielPageResponse,
+  FLSpielSide,
 } from "@/core/generated/client/types";
+import type { PitchLines } from "@/kit/Pitch";
 import type { FoldedCard } from "@/kit/ReadFolds";
+import type { ReadFace } from "@/kit/ReadMark";
 import type { ReadRecord } from "@/kit/ReadPage";
+import type { SpielEvent } from "@/kit/SpielEvents";
 import type { StatTile } from "@/kit/StatTiles";
-import type { TableProps } from "@/kit/Table";
-import type { Checkpoint } from "@/kit/Timeline";
 import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/spiele/[spiel]">;
@@ -78,10 +83,13 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // awaiting its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
-  const events = official === null ? [] : eventsOf(spiel, official.tore, official.cards);
+  const teams = { team1: team1.name, team2: team2.name };
+  const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
   // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
+  // An adopted report is closed, so a list it leaves empty has nothing still to come.
+  const adopted: Empty = "unrecorded";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
@@ -95,10 +103,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               // Unfolded while neither side holds one: both folds would open on nothing but the sentence.
               folds: aufstellungHeld ? (
                 <ReadFolds
-                  cards={[
-                    { title: team1.name, ...aufstellungOf(aufstellungen.team1, empty) },
-                    { title: team2.name, ...aufstellungOf(aufstellungen.team2, empty) },
-                  ]}
+                  cards={[aufstellungOf(team1.name, aufstellungen.team1, empty), aufstellungOf(team2.name, aufstellungen.team2, empty)]}
                 />
               ) : null,
               empty: { kind: empty, plural: words.aufstellung },
@@ -111,10 +116,11 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         ? [
             {
               title: words.toreAndCards,
-              kind: "timeline" as const,
+              kind: "events" as const,
               label: words.toreAndCards,
+              teams,
               items: events,
-              empty: { kind: empty, plural: official === null ? words.officialToreAndCards : words.toreAndCards },
+              empty: official === null ? { kind: empty, plural: words.officialToreAndCards } : { kind: adopted, plural: words.toreAndCards },
             },
           ]
         : []),
@@ -170,66 +176,89 @@ function dateTileOf(day: CalendarDay | null): StatTile {
 /** How an empty list of the match reads: still to come, or never recorded once its season is over. */
 type Empty = "none" | "unrecorded";
 
-function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
-  const { column, spiel } = SERVER_COPY.saison;
+/**
+ * A pupil's mark: the photo, opening in the viewer with its „Melden“, or the shirt number over the published name; the
+ * grey figure over „anonym“ for an entry naming nobody, which carries nothing that would say who it is.
+ */
+function faceOf(entry: FLAufstellungEntryPublic): ReadFace {
+  const name = spielerName(entry);
+  const mark = rolleMarkOf(entry.rolle);
   return {
-    label,
-    ...publicPupilHead(column.nummer),
-    rows: spieler.map((entry, index) => ({
-      id: String(index),
-      ...publicPupilRow(entry),
-      picture: (
-        <PictureView
-          kind="spieler"
-          id={entry.photo_id}
-          name={spielerName(entry)}
-        />
-      ),
-    })),
-    empty: { kind: empty, plural: spiel.aufstellung },
+    nummer: shirtNumber(entry.nummer),
+    name,
+    spoken: name,
+    ...(entry.photo_id === null ? {} : { photo: viewedPicture("spieler", entry.photo_id, name) }),
+    ...(mark === undefined ? {} : { mark }),
   };
 }
 
-function aufstellungOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
-  const none = { tables: [tableOf(SERVER_COPY.saison.spiel.aufstellung, [], empty)] } as const;
-  if (aufstellung === null || aufstellung.spieler.length === 0) return none;
+const rowOf = (entries: readonly FLAufstellungEntryPublic[]) => <ReadMarkRow faces={entries.map(faceOf)} />;
+
+/** The starters on the formation's pitch, each on the spot the write holds them to, a spot nobody started on left empty. */
+function pitchOf(lines: PitchLines, starters: readonly FLAufstellungEntryPublic[]) {
+  const spots = Array.from({ length: STARTERS_MAX }, (_, slot) => {
+    const entry = starters.find((one) => one.slot === slot);
+    return entry === undefined ? null : (
+      <ReadMark
+        ground="pitch"
+        face={faceOf(entry)}
+      />
+    );
+  });
+  return (
+    <Pitch
+      lines={lines}
+      spots={spots}
+      readOnly
+    />
+  );
+}
+
+/**
+ * A side's card: its starters on the formation's pitch, or in a row where it chose none, over its bench's row; the
+ * sentence where it named nobody.
+ */
+function aufstellungOf(title: Words, aufstellung: FLAufstellungPublic | null, empty: Empty): FoldedCard {
+  if (aufstellung === null || aufstellung.spieler.length === 0) {
+    return { title, empty: { kind: empty, plural: SERVER_COPY.saison.spiel.aufstellung } };
+  }
   const { startelf, bank } = COPY.shared;
-  const parts = [
-    { head: startelf, spieler: aufstellung.spieler.filter((entry) => entry.starts) },
-    { head: bank, spieler: aufstellung.spieler.filter((entry) => !entry.starts) },
-  ].filter((part) => part.spieler.length > 0);
+  const starters = aufstellung.spieler.filter((entry) => entry.starts);
+  const bench = aufstellung.spieler.filter((entry) => !entry.starts);
+  const lines = linesOf(aufstellung.formation);
+  const startPart =
+    lines === null
+      ? { head: startelf, content: rowOf(starters) }
+      : { head: SERVER_COPY.saison.labelled(startelf, COPY.aufstellung.formations[aufstellung.formation]), content: pitchOf(lines, starters) };
   return {
+    title,
     count: aufstellung.spieler.length,
-    tables: parts.map((part) => ({ head: part.head, table: tableOf(part.head, part.spieler, empty) })),
+    parts: [...(starters.length > 0 ? [startPart] : []), ...(bench.length > 0 ? [{ head: bank, content: rowOf(bench) }] : [])],
   };
 }
 
-function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPublic[], cards: readonly FLSpielberichtCardPublic[]): Checkpoint[] {
+/** The goals and cards in the order they fell, each goal under the side it counts for with the score after it. */
+function eventsOf(
+  teams: Record<FLSpielSide, Words>,
+  tore: readonly FLSpielberichtScorerPublic[],
+  cards: readonly FLSpielberichtCardPublic[],
+): SpielEvent[] {
   const words = SERVER_COPY.saison.spiel;
-  const shorthand = { team1: { record: spiel.team1?.shorthand ?? "" }, team2: { record: spiel.team2?.shorthand ?? "" } };
-  const events = [
-    ...tore.map((tor) => ({ kind: "tor" as const, minute: tor.minute, tor })),
-    ...cards.map((card) => ({ kind: "card" as const, minute: card.minute, card })),
-  ].sort((one, other) => byMinute(one.minute, other.minute));
+  const events = [...tore, ...cards].sort((one, other) => byMinute(one.minute, other.minute));
   const score = { team1: 0, team2: 0 };
-  return events.map((event, index) => {
-    if (event.kind === "card") {
-      const { card } = event;
-      return {
-        id: `k${String(index)}`,
-        point: { record: card.minute },
-        mark: { colour: card.colour },
-        title: words.event(words.card[card.colour], spielerName(card.spieler)),
-        detail: shorthand[card.side],
-      };
+  return events.map((event) => {
+    const { minute, side } = event;
+    const name = spielerName(event.spieler);
+    const club = teams[side];
+    const drawn = { minute: words.minute(minute), name };
+    if ("colour" in event) {
+      const kind = words.card[event.colour];
+      return { ...drawn, side, kind, colour: event.colour, spoken: words.spoken({ minute, kind, name, club, score: null }) };
     }
-    const { tor } = event;
-    score[creditedSide(tor)] += 1;
-    return {
-      id: `t${String(index)}`,
-      point: { record: tor.minute },
-      title: words.event(tor.eigentor ? words.eigentor : COPY.spielplan.goal, spielerName(tor.spieler)),
-      detail: SERVER_COPY.saison.labelled(shorthand[tor.side], { record: formatErgebnis(score) }),
-    };
+    const credited = creditedSide(event);
+    score[credited] += 1;
+    const after = { ...score };
+    const kind = event.eigentor ? words.eigentor : COPY.spielplan.goal;
+    return { ...drawn, side: credited, kind, score: after, spoken: words.spoken({ minute, kind, name, club, score: after }) };
   });
 }

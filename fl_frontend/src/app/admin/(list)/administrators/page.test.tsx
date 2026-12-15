@@ -8,7 +8,6 @@ import { signedInRequest } from "@/test-support/session";
 import type { FLAddressChangeAdminOpen, FLGrantRow } from "@/core/generated/client/types";
 import type { ListCreate } from "@/kit/ListPage";
 import type { FoldedCard } from "@/kit/ReadFolds";
-import type { TableProps } from "@/kit/Table";
 import type { ReactElement } from "react";
 
 const OWNER = "owner@example.org";
@@ -27,15 +26,14 @@ const { arriveAs, store } = signedInRequest({ email: OWNER, admin: true });
 
 const { default: AdministratorsPage } = await import("./page");
 
-const grant = (address: string, overrides: Partial<FLGrantRow> = {}) =>
-  ({
-    id: address,
-    address,
-    admin_tier: "administration",
-    effective_from: PAST,
-    owner_from: null,
-    ...overrides,
-  }) as FLGrantRow;
+const grant = (address: string, overrides: Partial<FLGrantRow> = {}): FLGrantRow => ({
+  id: address,
+  address,
+  admin_tier: "administration",
+  effective_from: PAST,
+  owner_from: null,
+  ...overrides,
+});
 
 const THE_OWNER = grant(OWNER, { admin_tier: "owner" });
 
@@ -55,7 +53,10 @@ async function read(grants: readonly FLGrantRow[], changes: readonly FLAddressCh
   state.changes = [...changes];
   const { props } = AdministratorsPage() as unknown as Drawn;
   const { cards } = (await props.list.content).props;
-  const tableOf = (title: string) => cards.find((card) => card.title === title)?.tables[0] as TableProps | undefined;
+  const tableOf = (title: string) => {
+    const card = cards.find((one) => one.title === title);
+    return card !== undefined && "table" in card ? card.table : undefined;
+  };
   return {
     side: await props.side,
     create: await props.create,

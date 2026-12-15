@@ -30,9 +30,11 @@ const STORED: FLAufstellungResponse = {
   team_id: TEAM,
   kader: [],
   named: [],
-  spieler: PUPILS.map((spieler_id) => ({ spieler_id, starts: true })),
+  formation: "ohne",
+  spieler: PUPILS.map((spieler_id) => ({ spieler_id, starts: true, slot: null })),
   version: 3,
   marks: null,
+  last: null,
 };
 
 // The administration's address of the line-up ends in `/admin`, which this backend leaves unanswered.
@@ -65,9 +67,27 @@ describe("a line-up's save", () => {
     expect(answer).toStrictEqual({ ok: true, value: 4 });
   });
 
+  // The harm: a formation chosen but not sent, or a starter sent on another spot than the pitch showed him on, which the
+  // public pitch then draws where the club did not put him.
+  it("sends the formation chosen and each starter on the spot the editor held for him", async () => {
+    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-3-3" } });
+
+    const write = backend.sent.find(({ method }) => method === "PUT");
+    expect(write?.body).toStrictEqual({
+      formation: "4-3-3",
+      spieler: PUPILS.map((spieler_id, slot) => ({ spieler_id, starts: true, slot })),
+      version: 3,
+    });
+  });
+
   // A short line-up is saved, never refused, so a plain „Gespeichert“ would leave the club unaware before the match day.
   it("names what a short line-up lacks in its note", async () => {
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { picked: PUPILS.slice(0, 9), starters: [] } });
+    const answer = await saveAufstellung({
+      team_id: TEAM,
+      id: SPIEL,
+      version: 3,
+      changes: { spots: Array.from({ length: 11 }, () => ""), bench: PUPILS.slice(0, 9) },
+    });
 
     expect(answer).toStrictEqual({
       ok: true,

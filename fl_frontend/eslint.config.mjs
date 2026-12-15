@@ -10,6 +10,7 @@ import { getDefaultSelectors } from "eslint-plugin-better-tailwindcss/defaults";
 import { MatcherType, SelectorKind } from "eslint-plugin-better-tailwindcss/types";
 import checkFile from "eslint-plugin-check-file";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import regexp from "eslint-plugin-regexp";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 import noOwnModuleDouble from "./eslint-rules/no-own-module-double.mjs";
@@ -600,7 +601,7 @@ const OFF_SCALE = (except) =>
 /** The one spacing class off the scale, and its one file: a toggle's drawn box or track sits 1 px down. */
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
-const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx", "src/kit/Aufstellung.tsx"] };
+const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx"] };
 const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
@@ -767,17 +768,12 @@ const DESIGN_BANS = [
   ),
   // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be built from.
   ...[
-    [
-      ["Tooltip", "TooltipTrigger", "OverlayArrow"],
-      "Tooltip",
-      ["src/kit/Tooltip.tsx"],
-      "A tooltip is the kit's `Tooltip`, which an icon-only `Button`, a locked act's reason and a glyph segment render.",
-    ],
+    [["Tooltip", "TooltipTrigger", "OverlayArrow"], "Tooltip", ["src/kit/Tooltip.tsx"], "A tooltip is the kit's `Tooltip`."],
     [
       ["Popover"],
       "Popover",
-      ["src/kit/HelpPopover.tsx", "src/kit/OptionList.tsx", "src/kit/DateField.tsx", "src/kit/Menu.tsx"],
-      "Help opens in `HelpPopover`; a list, a calendar and a menu open in their own control.",
+      ["src/kit/HelpPopover.tsx", "src/kit/OptionList.tsx", "src/kit/DateField.tsx", "src/kit/Menu.tsx", "src/kit/SpotList.tsx"],
+      "Help opens in `HelpPopover`; a list, a calendar, a menu and a line-up's spot open in their own control.",
     ],
     [
       ["Dialog"],
@@ -818,11 +814,10 @@ const DESIGN_BANS = [
   importBan(
     {
       regex: kitModule("Tooltip"),
-      message:
-        "The kit's `Tooltip` names an icon-only `Button`, a glyph segment of `GlyphChoices`, a link of the collapsed rail or `Link`'s icon-only placement, or says a locked act's reason, and nothing else.",
+      message: "The kit's `Tooltip` names an icon-only control or says a locked act's reason, and nothing else.",
     },
     PRODUCTION,
-    { allow: ["src/kit/Button.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
+    { allow: ["src/kit/Button.tsx", "src/kit/SpotList.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
   ),
   importBan(
     {
@@ -839,12 +834,8 @@ const DESIGN_BANS = [
         "src/kit/Table.tsx",
         "src/kit/TabelleTable.tsx",
         "src/kit/Card.tsx",
-        "src/kit/Aufstellung.tsx",
         "src/kit/SpielRow.tsx",
         "src/kit/SpielHead.tsx",
-        "src/kit/StageFold.tsx",
-        "src/kit/Facts.tsx",
-        "src/kit/PictureGrid.tsx",
         "src/kit/RailFrame.tsx",
         "src/kit/TileGrid.tsx",
         "src/kit/StatTiles.tsx",
@@ -1212,7 +1203,13 @@ const eslintConfig = defineConfig([
   },
   {
     files: JS_FILES,
+    plugins: { regexp },
     rules: {
+      // A pattern backtracking within one attempt, or rescanning a long run from each of its places, is super-linear, and
+      // on request input it stalls the server for every visitor.
+      "regexp/no-super-linear-backtracking": "error",
+      "regexp/no-super-linear-move": "error",
+
       // Bans `dangerouslySetInnerHTML`. It is the compensating control for the CSP keeping
       // 'unsafe-inline' on script-src, so the CSP does not mitigate script injection.
       "react/no-danger": "error",
@@ -1260,6 +1257,25 @@ const eslintConfig = defineConfig([
       // A part its library marks `@deprecated` goes at the library's next major, when the build fails on a markup
       // change nobody has looked at; refused here, it moves to the replacement while the two stand side by side.
       "@typescript-eslint/no-deprecated": "error",
+      // typescript-eslint's `recommended-type-checked` but `require-await`, as Next requires `"use cache"` to be async,
+      // named as its spread would reset options set here: a floating promise or a thrown non-Error fails unseen.
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/no-array-delete": "error",
+      "@typescript-eslint/no-base-to-string": "error",
+      "@typescript-eslint/no-duplicate-type-constituents": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-for-in-array": "error",
+      "@typescript-eslint/no-implied-eval": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/no-redundant-type-constituents": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "@typescript-eslint/no-unsafe-enum-comparison": "error",
+      "@typescript-eslint/no-unsafe-unary-minus": "error",
+      "@typescript-eslint/only-throw-error": "error",
+      "@typescript-eslint/prefer-promise-reject-errors": "error",
+      "@typescript-eslint/restrict-plus-operands": "error",
+      "@typescript-eslint/restrict-template-expressions": "error",
+      "@typescript-eslint/unbound-method": "error",
     },
   },
 

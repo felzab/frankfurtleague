@@ -210,6 +210,41 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
     ]
 
 
+_ANPFIFF_AS = "anpfiff"
+
+
+def build_last_aufstellung_pipeline(*, saison_id: str, team_id: ObjectId, date: str, time: str) -> list[Mapping[str, Any]]:
+    """The club's latest line-up of the season naming a starter, whose fixture kicks off before `date` at `time`."""
+
+    return [
+        {
+            "$match": {
+                "saison_id": saison_id,
+                "team_id": team_id,
+                "spieler": {"$elemMatch": {"starts": True, "spieler_id": {"$ne": None}}},
+            }
+        },
+        {
+            "$lookup": {
+                "from": Collection.SPIELE,
+                "localField": "spiel_id",
+                "foreignField": "_id",
+                # A string bound matches strings alone, so a fixture undated since its line-up was stored never counts as earlier.
+                "pipeline": [
+                    {"$match": {"$or": [{"date": {"$lt": date}}, {"date": date, "time": {"$lt": time}}]}},
+                    {"$project": {"_id": 0, "date": 1, "time": 1}},
+                ],
+                "as": _ANPFIFF_AS,
+            }
+        },
+        # A line-up whose fixture is not earlier joined none, and goes here.
+        {"$unwind": f"${_ANPFIFF_AS}"},
+        {"$sort": {f"{_ANPFIFF_AS}.date": -1, f"{_ANPFIFF_AS}.time": -1, "_id": -1}},
+        {"$limit": 1},
+        {"$project": {"_id": 0, "formation": 1, "spieler": 1}},
+    ]
+
+
 PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"
 
 
@@ -243,20 +278,25 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
                         "let": {"saison_id": "$saison_id", "team_id": "$team_id"},
                         "pipeline": [
                             {"$match": {"$expr": {"$and": [{"$eq": ["$saison_id", "$$saison_id"]}, {"$eq": ["$team_id", "$$team_id"]}]}}},
-                            {"$project": {"_id": 0, "spieler_id": 1, "nummer": 1, "position": 1, "rolle": 1}},
+                            {"$project": {"_id": 0, "spieler_id": 1, "nummer": 1, "rolle": 1}},
                         ],
                         "as": "kader_rows",
                     }
                 },
-                {"$project": {"_id": 0, "team_id": 1, "spieler": 1, "persons": 1, "kader_rows": 1}},
+                {"$project": {"_id": 0, "team_id": 1, "formation": 1, "spieler": 1, "persons": 1, "kader_rows": 1}},
             ],
             "as": PUBLIC_AUFSTELLUNGEN_AS,
         }
     }
 
 
-def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellungenPublic:
-    """Each side's line-up in the order the club entered it, null where none stands."""
+def compose_public_aufstellungen(spiel_raw: Mapping[str, Any], *, now: datetime) -> FLAufstellungenPublic:
+    """Each side's line-up from the lock on, null before it and where none stands."""
+
+    # The phase is the clock's alone; before the lock the club may still change it, and the other club would read its shape.
+    marks = aufstellung_marks(date=spiel_raw.get("date"), time=spiel_raw.get("time"), stored=False, now=now)
+    if marks is None or marks.phase != "locked":
+        return FLAufstellungenPublic(team1=None, team2=None)
 
     by_team = {row["team_id"]: row for row in spiel_raw[PUBLIC_AUFSTELLUNGEN_AS]}
 
@@ -265,32 +305,26 @@ def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellunge
         if row is None or not aufstellung_stands(row):
             return None
 
-        persons = {person["_id"]: person for person in row["persons"]}
-        kader_rows = {kader_row["spieler_id"]: kader_row for kader_row in row["kader_rows"]}
+        # A null forename is the mask's answer for a withheld name, whose entry is then served as one naming nobody.
+        persons = {person["_id"]: person for person in row["persons"] if person["first_name"] is not None}
+        kader_rows = {kader_row["spieler_id"]: kader_row for kader_row in row["kader_rows"] if kader_row["spieler_id"] in persons}
 
         def entry(stored: Mapping[str, Any]) -> dict[str, Any]:
-            # A null forename is the mask's answer for a withheld name, and an entry naming nobody joins no person.
             person = persons.get(stored["spieler_id"], {})
-            if person.get("first_name") is None:
-                return {
-                    **dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle", "photo_id")),
-                    "starts": stored["starts"],
-                }
-
             kader_row = kader_rows.get(stored["spieler_id"], {})
             return {
-                "first_name": person["first_name"],
+                "first_name": person.get("first_name"),
                 "last_name": person.get("last_name"),
                 "nummer": kader_row.get("nummer"),
-                "position": kader_row.get("position"),
                 "rolle": kader_row.get("rolle"),
-                "photo_id": person["photo_id"],
+                "photo_id": person.get("photo_id"),
                 "starts": stored["starts"],
+                "slot": stored["slot"],
             }
 
         entries = [entry(stored) for stored in row["spieler"]]
         # Stable, so the named rows keep the club's order: the stored order is the shirt numbers', so a nameless row left in
         # its place would say whose it is.
-        return {"spieler": sorted(entries, key=lambda served: served["first_name"] is None)}
+        return {"formation": row["formation"], "spieler": sorted(entries, key=lambda served: served["first_name"] is None)}
 
     return FLAufstellungenPublic.model_validate({side: side_of(side) for side in SIDES})

@@ -9,6 +9,7 @@ from app.api.saisons.schemas import (
     FIRST_SAISON_YEAR,
     MAX_TEAMS_PER_GRUPPE,
     MIN_TEAMS_PER_GRUPPE,
+    FLLandingOpeningSpiel,
     FLLandingSide,
     FLPodium,
     FLSaisonRecord,
@@ -100,9 +101,9 @@ def spieltag_of(spiel_raw: Mapping[str, Any]) -> dict[str, int]:
 def has_started(*, start_date: str, today: str) -> bool:
     """Whether a season has started: from its `start_date`, the German day `today` is, onwards.
 
-    The one start every start lock and the landing read, so the countdown reaching 00:00 in Berlin and the locks closing
-    are one instant. A date and never a fixture: the season's own field is what an administrator sets, and a start read
-    off the earliest match moved whenever a match was re-dated.
+    The one start every start lock reads, and the landing where the opening match holds no kick-off. A date and never a
+    fixture: the season's own field is what an administrator sets, and a lock read off the earliest match moved whenever
+    a match was re-dated.
     """
 
     return start_date <= today
@@ -186,6 +187,7 @@ def compose_stages(
     saison: FLSaisonRecord,
     spieltage: Sequence[FLSpieltag],
     unplayed: Sequence[tuple[CustomObjectId, str | None]],
+    opening_spiel: FLLandingOpeningSpiel | None,
     podium: FLPodium | None,
     today: str,
 ) -> FLSaisonStagesResponse:
@@ -215,6 +217,7 @@ def compose_stages(
         drawn_on=None if withheld or saison.spielplan is None else saison.spielplan.generated_at,
         registrierung_ends_on=None if saison.registrierung is None else saison.registrierung.end,
         starts_at=saison_start(saison.start_date),
+        opening_spiel=None if withheld else opening_spiel,
         spieltage=[
             FLStagesSpieltag(
                 id=spieltag.id,

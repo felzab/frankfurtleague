@@ -10,8 +10,10 @@ export function pictureAddress(id: string, { preview = false }: { preview?: bool
 
 /** The mark's frame, which the upload's preview stands in too, so it shows the picture as the site will. */
 export const pictureFrame = tv({
-  base: "relative inline-flex shrink-0 overflow-hidden bg-fg/12 text-fg-muted",
+  base: "relative inline-flex shrink-0 overflow-hidden text-fg-muted",
   variants: {
+    // On a mark that has a fill, which a second one over it would lighten against the marks beside it.
+    onFill: { false: "bg-fg/12" },
     kind: { spieler: "rounded-full", team: "rounded-lg", spiel: "" },
     size: {
       24: "size-6",
@@ -27,6 +29,7 @@ export const pictureFrame = tv({
     { kind: "team", size: [24, 32], class: "rounded-md" },
     { kind: "spiel", size: "report", class: "aspect-4/3 max-w-none" },
   ],
+  defaultVariants: { onFill: false },
 });
 
 const DEFAULTS = {
@@ -56,23 +59,28 @@ type PictureProps = {
   /** `null` draws the silhouette or the shield alone. */
   id: string | null;
 } & (
-  | { kind: "spieler" | "team"; size: 24 | 32 | 40 | 64 }
+  | {
+      kind: "spieler" | "team";
+      size: 24 | 32 | 40 | 64;
+      /** Inside a mark with a fill of its own, such as a line-up's circle. */
+      onFill?: boolean;
+    }
   /** A report's own page, where the picture is what the page is about and so is named. */
-  | { kind: "spieler" | "team" | "spiel"; size: "report" }
+  | { kind: "spieler" | "team" | "spiel"; size: "report"; onFill?: never }
 );
 
 /**
  * A person's or a club's picture, laid as a background over its default, since a background answering 404 draws nothing
  * where an image would draw its broken mark.
  */
-export function Picture({ id, kind, size }: PictureProps) {
+export function Picture({ id, kind, size, onFill }: PictureProps) {
   const named =
     size === "report" ? { role: "img", "aria-label": kind === "team" ? COPY.shared.logo : COPY.shared.photo } : { "aria-hidden": true };
   const address = id === null ? null : pictureAddress(id, { preview: size !== "report" });
   return (
     <span
       {...named}
-      className={pictureFrame({ kind, size })}>
+      className={pictureFrame({ kind, size, onFill })}>
       {DEFAULTS[kind]}
       {address !== null && (
         <span

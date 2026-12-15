@@ -12,13 +12,19 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.aufstellungen.admin_router import get_aufstellung, put_aufstellung
 from app.api.aufstellungen.person_router import get_aufstellung_self, put_aufstellung_self
-from app.api.aufstellungen.schemas import FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLAufstellungSpieler
+from app.api.aufstellungen.schemas import (
+    FLAufstellungEntry,
+    FLAufstellungLast,
+    FLAufstellungPayload,
+    FLAufstellungResponse,
+    FLAufstellungSpieler,
+)
 from app.api.aufstellungen.screen import AufstellungReads, AufstellungSaveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
 from app.core.recording import ACT_BY_KONTAKT
-from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.schemas.literals import KONTAKT_SEATS, FLAufstellungFormation
 from app.shared.schemas.responses import FLVersionResponse
 from tests import documents
 from tests.acts import acting_as, acts_of
@@ -107,9 +113,18 @@ async def on_a_saison(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         yield database, client
 
 
-def _payload(*named: ObjectId, starters: int = 0, version: int | None = None) -> FLAufstellungPayload:
+def _payload(
+    *named: ObjectId, starters: int = 0, version: int | None = None, formation: FLAufstellungFormation = "ohne"
+) -> FLAufstellungPayload:
+    """The first `starters` pupils start, each on the spot of their place in the list where a formation is drawn."""
+
+    def slot(index: int) -> int | None:
+        return index if index < starters and formation != "ohne" else None
+
     return FLAufstellungPayload(
-        spieler=[FLAufstellungEntry(spieler_id=pupil, starts=index < starters) for index, pupil in enumerate(named)], version=version
+        formation=formation,
+        spieler=[FLAufstellungEntry(spieler_id=pupil, starts=index < starters, slot=slot(index)) for index, pupil in enumerate(named)],
+        version=version,
     )
 
 
@@ -217,7 +232,7 @@ async def test_a_seats_first_save_creates_the_aufstellung_the_screen_then_reads(
     """The squad, the matchday by its stored position, each side with its Kürzel, and the act recorded."""
 
     async with on_a_saison(mongo_replica_set_url) as (database, client):
-        written = await seat_saves(database, client, _payload(LINA, OLE, starters=1))
+        written = await seat_saves(database, client, _payload(LINA, OLE, starters=1, formation="4-4-2"))
         stored = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": SPIEL, "team_id": HOME})
         answer = await seat_reads(database, client)
         acts = await acts_of(database)
@@ -240,7 +255,11 @@ async def test_a_seats_first_save_creates_the_aufstellung_the_screen_then_reads(
     assert spiel.team1 is not None and spiel.team2 is not None
     assert (spiel.team1.shorthand, spiel.team2.shorthand) == ("ALP", "BET")
     assert answer.marks is not None and (answer.marks.stored, answer.marks.phase) == (True, "open")
-    assert (answer.version, [(entry.spieler_id, entry.starts) for entry in answer.spieler]) == (0, [(LINA, True), (OLE, False)])
+    assert (answer.version, answer.formation, [(entry.spieler_id, entry.starts, entry.slot) for entry in answer.spieler]) == (
+        0,
+        "4-4-2",
+        [(LINA, True, 0), (OLE, False, None)],
+    )
     assert stored is not None
     assert acts == [("aufstellung.saved", ACT_BY_KONTAKT, "Alpha", stored["_id"])]
     # The act's record is the line-up, so its season and number alone name the fixture in the Protokoll.
@@ -312,7 +331,7 @@ async def test_a_pupil_the_aufstellung_names_outside_the_teams_kader_is_named_of
             documents.aufstellung_document({"_id": SPIEL, "saison_id": SAISON_ID}, HOME, starters=[AWAY_PUPIL])
         )
         read = await admin_reads(database, client)
-        await admin_saves(database, client, FLAufstellungPayload(spieler=read.spieler, version=read.version))
+        await admin_saves(database, client, FLAufstellungPayload(formation="ohne", spieler=read.spieler, version=read.version))
         reread = await admin_reads(database, client)
 
     named = FLAufstellungSpieler(
@@ -371,14 +390,17 @@ class TestAnErasedPupilsEntry:
     """Kept naming nobody where the match was played, removed where it is still to come."""
 
     async def test_two_erased_after_anpfiff_stand_naming_nobody_and_the_aufstellung_saves_as_served(self, mongo_replica_set_url: str):
-        """A played match keeps its shape, and each erasure raises the line-up's count, so a screen read before it is refused."""
+        """A played match keeps its shape, its spots on the pitch included, and each erasure raises the line-up's count."""
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
-            saved = await admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2))
+            saved = await admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2, formation="4-4-2"))
             await erase(database, client, LINA, OLE, now=PLAYED)
             stale = await refusal_of(admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2, version=saved.version), now=PLAYED))
             served = await admin_reads(database, client, now=PLAYED)
-            await admin_saves(database, client, FLAufstellungPayload(spieler=served.spieler, version=served.version), now=PLAYED)
+            assert served.formation is not None
+            await admin_saves(
+                database, client, FLAufstellungPayload(formation=served.formation, spieler=served.spieler, version=served.version), now=PLAYED
+            )
             answer = await admin_reads(database, client, now=PLAYED)
             stored = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": SPIEL, "team_id": HOME})
 
@@ -387,9 +409,9 @@ class TestAnErasedPupilsEntry:
         assert (served.named, answer.spieler) == ([], served.spieler)
         assert stored is not None
         assert stored["spieler"] == [
-            {"spieler_id": None, "starts": True},
-            {"spieler_id": None, "starts": True},
-            {"spieler_id": MIA, "starts": False},
+            {"spieler_id": None, "starts": True, "slot": 0},
+            {"spieler_id": None, "starts": True, "slot": 1},
+            {"spieler_id": MIA, "starts": False, "slot": None},
         ]
 
     async def test_one_erased_once_the_aufstellung_locked_before_anpfiff_leaves_it(self, mongo_replica_set_url: str):
@@ -401,7 +423,7 @@ class TestAnErasedPupilsEntry:
             stored = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": SPIEL, "team_id": HOME})
 
         assert stored is not None
-        assert stored["spieler"] == [{"spieler_id": OLE, "starts": True}]
+        assert stored["spieler"] == [{"spieler_id": OLE, "starts": True, "slot": None}]
 
     async def test_one_naming_only_the_erased_after_anpfiff_stands_as_stored(self, mongo_replica_set_url: str):
         """It is the club's record of whom it fielded: read as none, the club's marks would ask for a line-up it gave."""
@@ -413,7 +435,10 @@ class TestAnErasedPupilsEntry:
 
         marks = screen.marks
         assert marks is not None
-        assert ((marks.stored, marks.phase), screen.spieler) == ((True, "locked"), [FLAufstellungEntry(spieler_id=None, starts=True)])
+        assert ((marks.stored, marks.phase), screen.spieler) == (
+            (True, "locked"),
+            [FLAufstellungEntry(spieler_id=None, starts=True, slot=None)],
+        )
 
 
 async def the_seat_is_handed_on(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -504,3 +529,49 @@ async def test_the_other_teams_first_save_for_the_same_spiel_stands_beside_it(mo
         [AWAY_PUPIL],
         [(HOME, [LINA, OLE], 1), (AWAY, [AWAY_PUPIL], 0)],
     )
+
+
+async def test_the_screen_offers_the_clubs_latest_earlier_aufstellung_of_the_saison_and_none_where_it_holds_none(mongo_replica_set_url: str):
+    """Its starters and bench still in the squad; its own, another season's or one naming no starter is the wrong one."""
+
+    earlier, latest, nameless, elsewhere = (ObjectId() for _ in range(4))
+    anpfiffe = {
+        earlier: ("2026-10-31", "16:00:00"),
+        latest: ("2026-11-14", "10:00:00"),
+        # These two and the screen's own kick off after `latest`, so a read taking one would offer it in `latest`'s place.
+        nameless: ("2026-11-14", "14:00:00"),
+        elsewhere: ("2026-11-14", "12:00:00"),
+    }
+
+    def fixture(spiel_id: ObjectId, spiel_nr: int, saison_id: str = SAISON_ID) -> dict[str, Any]:
+        date, time = anpfiffe[spiel_id]
+        return {**_spiel(spiel_id, spiel_nr, date=date, time=time), "saison_id": saison_id}
+
+    fixtures = [fixture(earlier, 3), fixture(latest, 4), fixture(nameless, 5), fixture(elsewhere, 1, LATER_SAISON_ID)]
+    of = {spiel["_id"]: spiel for spiel in fixtures}
+
+    async with on_a_saison(mongo_replica_set_url) as (database, client):
+        await database[Collection.SPIELE].insert_many(fixtures)
+        await database[Collection.AUFSTELLUNGEN].insert_many(
+            [
+                documents.aufstellung_document(of[earlier], HOME, starters=[LINA, OLE], formation="4-4-2", slots=[0, 1]),
+                documents.aufstellung_document(
+                    of[latest], HOME, starters=[OLE, None, MIA], bench=[LINA, LEAVER], formation="4-3-3", slots=[0, 4, 9]
+                ),
+                documents.aufstellung_document(of[nameless], HOME, starters=[None], bench=[LINA]),
+                documents.aufstellung_document(_spiel(SPIEL, 1), HOME, starters=[LINA], formation="5-4-1", slots=[3]),
+                documents.aufstellung_document(of[elsewhere], HOME, starters=[MIA], formation="3-4-3", slots=[2]),
+            ]
+        )
+        home = await seat_reads(database, client)
+        away = await seat_reads(database, client, seat=AWAY_SEAT, team_id=AWAY)
+
+    assert home.last == FLAufstellungLast(
+        formation="4-3-3",
+        spieler=[
+            FLAufstellungEntry(spieler_id=OLE, starts=True, slot=0),
+            FLAufstellungEntry(spieler_id=MIA, starts=True, slot=9),
+            FLAufstellungEntry(spieler_id=LINA, starts=False, slot=None),
+        ],
+    )
+    assert away.last is None

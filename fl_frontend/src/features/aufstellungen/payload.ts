@@ -1,47 +1,84 @@
 import { asRefusal } from "@/core/errors";
+import { FLAufstellungFormation } from "@/core/generated/client/types";
 import { byShirtNumber } from "@/features/spieler/spielerName";
+import { FREE } from "@/kit/freeSpot";
 
-// Types alone: the editor's client module reads this module's row key, and the builder is the server's.
+import { STARTERS_MAX } from "./constants";
+
+// Types alone from the action's module: the editor's client module reads this module's draft and key, and the builder
+// is the server's.
 import type { Fault, Faulted } from "@/core/action";
-import type { FLAufstellungEntry, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
+import type { FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLRefusedField } from "@/core/generated/client/types";
+import type { AufstellungValue, NamelessEntry } from "@/kit/Aufstellung";
 
-type Drafted = { readonly picked: ReadonlyArray<string>; readonly starters: ReadonlyArray<string> };
+/** The formation a line-up the club has not stored yet opens on, every spot free. */
+const FIRST_FORMATION = FLAufstellungFormation["4-4-2"];
 
-/**
- * The write takes the line-up whole, keeping an entry naming nobody only where it is sent, so the editor's half merges
- * onto the line-up as stored now, and the version the editor sends refuses one stored since.
- */
-export function entriesOf(stored: Pick<FLAufstellungResponse, "spieler" | "kader" | "named">, changes: Partial<Drafted>): FLAufstellungEntry[] {
-  const named = stored.spieler.flatMap(({ spieler_id, starts }) => (spieler_id === null ? [] : [{ spieler_id, starts }]));
-  const picked = changes.picked ?? named.map((entry) => entry.spieler_id);
-  const starters = new Set(changes.starters ?? named.filter((entry) => entry.starts).map((entry) => entry.spieler_id));
-  const nummer = new Map([...stored.kader, ...stored.named].map((spieler) => [spieler.spieler_id, spieler.nummer]));
-  return [
-    ...[...picked]
-      .map((spieler_id) => ({ spieler_id, nummer: nummer.get(spieler_id) ?? null }))
-      .sort(byShirtNumber)
-      .map(({ spieler_id }) => ({ spieler_id, starts: starters.has(spieler_id) })),
-    ...stored.spieler.filter((entry) => entry.spieler_id === null),
-  ];
+/** The stored line-up as the editor starts from it, which the save reads again to merge the editor's changes onto. */
+export function draftOf(stored: { readonly formation: FLAufstellungFormation | null; readonly spieler: ReadonlyArray<FLAufstellungEntry> }): {
+  drafted: AufstellungValue;
+  nameless: NamelessEntry[];
+} {
+  // The named first, so a nameless starter's spot follows how many start, never his place in the stored order, which is
+  // the shirt numbers' and would say whose it is.
+  const entries = [...stored.spieler].sort((one, other) => Number(one.spieler_id === null) - Number(other.spieler_id === null));
+  // A line-up's save stores a spot for every starter or for none, and without one each takes the next from the first.
+  const starters = entries.filter((entry) => entry.starts);
+  const placed = entries.map((entry) => ({ ...entry, slot: entry.starts ? (entry.slot ?? starters.indexOf(entry)) : null }));
+  return {
+    drafted: {
+      formation: stored.formation ?? FIRST_FORMATION,
+      spots: Array.from({ length: STARTERS_MAX }, (_, slot) => placed.find((entry) => entry.slot === slot)?.spieler_id ?? FREE),
+      bench: placed.flatMap((entry) => (entry.slot === null ? (entry.spieler_id ?? []) : [])).sort(),
+    },
+    nameless: placed.filter((entry) => entry.spieler_id === null),
+  };
 }
 
-/** The box a pupil's refusal stands on, by their id: the block's row. */
-export const REFUSED_ROW = "picked.";
+/**
+ * The write takes the line-up whole, keeping an entry naming nobody only where it is sent, so the editor's changes
+ * merge onto the line-up as stored now, and the version the editor sends refuses one stored since.
+ */
+export function payloadOf(
+  stored: Pick<FLAufstellungResponse, "formation" | "spieler" | "kader" | "named">,
+  changes: Partial<AufstellungValue>,
+  version: number | null,
+): FLAufstellungPayload {
+  const { drafted, nameless } = draftOf(stored);
+  const { formation, spots, bench } = { ...drafted, ...changes };
+  const drawn = formation !== FLAufstellungFormation.ohne;
+  const nummer = new Map([...stored.kader, ...stored.named].map((spieler) => [spieler.spieler_id, spieler.nummer]));
+  const named = [
+    ...spots.flatMap((spieler_id, slot) => (spieler_id === FREE ? [] : [{ spieler_id, starts: true, slot: drawn ? slot : null }])),
+    ...bench.map((spieler_id) => ({ spieler_id, starts: false, slot: null })),
+  ];
+  const spieler = [
+    ...named
+      .map((entry) => ({ entry, nummer: nummer.get(entry.spieler_id) ?? null }))
+      .sort(byShirtNumber)
+      .map(({ entry }) => entry),
+    ...nameless.map(({ starts, slot }) => ({ spieler_id: null, starts, slot: drawn ? slot : null })),
+  ];
+  return { formation, spieler, version };
+}
+
+/** The box a pupil's refusal stands on, by their id: the pupil's mark. */
+export const REFUSED_PUPIL = "spieler.";
 
 /**
  * `spieler_not_in_kader` names an entry by its index among those `sent`, an order the editor never showed, so each
- * fault of that kind is read back to its pupil's row.
+ * fault of that kind is read back to its pupil's mark.
  */
-export function refusedRows(error: unknown, sent: readonly FLAufstellungEntry[]): Faulted | undefined {
+export function refusedPupils(error: unknown, sent: readonly FLAufstellungEntry[]): Faulted | undefined {
   const refusal = asRefusal(error);
   if (refusal === null) return undefined;
-  let rows = 0;
+  let pupils = 0;
   const faults = refusal.refusedFields.map((refused): Fault | FLRefusedField => {
     const [list, index] = refused.path;
     const entry = refused.kind === "spieler_not_in_kader" && list === "spieler" && typeof index === "number" ? sent[index] : undefined;
     if (entry?.spieler_id == null) return refused;
-    rows += 1;
-    return { box: `changes.${REFUSED_ROW}${entry.spieler_id}`, kind: "spieler_not_in_kader", ctx: refused.ctx };
+    pupils += 1;
+    return { box: `changes.${REFUSED_PUPIL}${entry.spieler_id}`, kind: "spieler_not_in_kader", ctx: refused.ctx };
   });
-  return rows === 0 ? undefined : { ok: false, errorCode: refusal.serverErrorCode, faults };
+  return pupils === 0 ? undefined : { ok: false, errorCode: refusal.serverErrorCode, faults };
 }

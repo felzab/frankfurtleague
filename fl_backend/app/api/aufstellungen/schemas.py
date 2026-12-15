@@ -9,7 +9,7 @@ from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion
-from app.shared.schemas.literals import FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerPosition
+from app.shared.schemas.literals import FLAufstellungFormation, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerPosition
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # The most pupils one line-up names, far above any squad: the squad itself is the rule a save is judged by, and this
@@ -29,6 +29,9 @@ class FLAufstellungEntry(BasePayload):
 
     spieler_id: CustomObjectId | None
     starts: bool
+    # The starter's spot among the formation's eleven, 0 the keeper, then each line from the back, left to right; null
+    # under `ohne`, and it counts for a starter alone.
+    slot: Annotated[int, Field(ge=0, le=AUFSTELLUNG_STARTERS_MAX - 1)] | None
 
 
 class FLAufstellung(Anchored):
@@ -38,6 +41,7 @@ class FLAufstellung(Anchored):
     saison_id: str
     spiel_id: CustomObjectId
     team_id: CustomObjectId
+    formation: FLAufstellungFormation
     # In the order the save sent them; an emptied line-up is an empty list, never a removed document.
     spieler: list[FLAufstellungEntry]
     version: int
@@ -46,18 +50,26 @@ class FLAufstellung(Anchored):
 class FLAufstellungPayload(BasePayload):
     """A club's whole line-up for one fixture, written wholesale."""
 
+    formation: FLAufstellungFormation
     spieler: Annotated[list[FLAufstellungEntry], Field(max_length=AUFSTELLUNG_ENTRIES_MAX)]
     # The document's `version` the screen was served, null where it showed no line-up: required with no default, since
     # an omitted one would check nothing.
     version: CustomVersion | None
 
     @model_validator(mode="after")
-    def the_list_names_each_pupil_once_and_eleven_starters_at_most(self) -> Self:
+    def the_list_names_each_pupil_and_spot_once_and_eleven_starters_at_most(self) -> Self:
         named = [entry.spieler_id for entry in self.spieler if entry.spieler_id is not None]
         if len(set(named)) != len(named):
             raise rule_refusal("spieler_named_twice", "a line-up names a pupil once")
         if sum(entry.starts for entry in self.spieler) > AUFSTELLUNG_STARTERS_MAX:
             raise rule_refusal("starters_exceed_eleven", "more starters than a side fields", {"max": AUFSTELLUNG_STARTERS_MAX})
+        # A starter with no spot would vanish from the pitch, and two on one spot would hide one, a nameless one's included.
+        slots = [entry.slot for entry in self.spieler if entry.slot is not None]
+        if len(set(slots)) != len(slots):
+            raise rule_refusal("slot_named_twice", "a line-up holds each spot once")
+        drawn = self.formation != "ohne"
+        if any((entry.slot is not None) != drawn for entry in self.spieler if entry.starts):
+            raise rule_refusal("slot_against_formation", "under a formation every starter holds a spot, and under none no starter does")
 
         return self
 
@@ -111,6 +123,13 @@ class FLAufstellungMarks(BaseReadModel):
     locks_at: datetime
 
 
+class FLAufstellungLast(BaseModel):
+    """The club's latest earlier line-up of the season that names a starter: its formation and its entries of the live squad."""
+
+    formation: FLAufstellungFormation
+    spieler: list[FLAufstellungEntry]
+
+
 class FLAufstellungResponse(BaseReadModel):
     """One club's line-up screen for one fixture: the squad to pick from, the stored line-up and what its save sends back.
 
@@ -124,6 +143,8 @@ class FLAufstellungResponse(BaseReadModel):
     kader: list[FLAufstellungSpieler]
     # Every pupil the stored line-up names outside that squad, one ausgetragen since, so a stored entry keeps its row.
     named: list[FLAufstellungSpieler]
+    # The stored line-up's formation, null where none is stored.
+    formation: FLAufstellungFormation | None
     # The stored entries in saved order, the nameless ones a save sends back included; empty where none is stored, which
     # `version` tells apart from an emptied line-up.
     spieler: list[FLAufstellungEntry]
@@ -131,6 +152,8 @@ class FLAufstellungResponse(BaseReadModel):
     version: int | None
     # Null for a fixture holding no day or no hour, which owes no line-up and takes none.
     marks: FLAufstellungMarks | None
+    # Null where the club holds no earlier line-up of the season naming a starter, so the editor offers nothing to copy.
+    last: FLAufstellungLast | None
 
 
 class FLAufstellungSummary(BaseReadModel):
@@ -143,28 +166,32 @@ class FLAufstellungSummary(BaseReadModel):
 class FLAufstellungEntryPublic(BaseReadModel):
     """One pupil of a line-up, as the base tier serves them; no record id.
 
-    Where the entry names nobody, or the name is withheld, every field but `starts` is null: a number, a position or a
-    captaincy beside a nameless row would say who it is.
+    Where the entry names nobody, or the name is withheld, every field but `starts` and `slot` is null: a number or a
+    captaincy beside a nameless row would say who it is, while a spot on the pitch does not.
     """
 
     first_name: str | None
     # The surname as an initial.
     last_name: str | None
     nummer: str | None
-    position: FLSpielerPosition | None
     rolle: FLSpielerRolle | None
     photo_id: CustomObjectId | None
     starts: bool
+    slot: int | None
 
 
 class FLAufstellungPublic(BaseReadModel):
-    """One club's line-up for the match in the order the club entered it, its nameless rows after the named ones."""
+    """One club's line-up for the match and its formation, the named pupils in saved order and the nameless ones after them."""
 
+    formation: FLAufstellungFormation
     spieler: list[FLAufstellungEntryPublic]
 
 
 class FLAufstellungenPublic(BaseReadModel):
-    """Each side's line-up, the one whose club the fixture fields there now; null where none of that club's stands."""
+    """Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
+
+    Null before then, and where none of that club's stands.
+    """
 
     team1: FLAufstellungPublic | None
     team2: FLAufstellungPublic | None

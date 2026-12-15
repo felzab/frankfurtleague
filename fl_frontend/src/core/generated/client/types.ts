@@ -982,18 +982,10 @@ export type FLAdminWindowHours = 24;
  * A null `spieler_id` names nobody: a pupil erased after the match was played, whose place in it stands.
  */
 export interface FLAufstellungEntry {
+  slot: number | null;
   spieler_id: string | null;
   starts: boolean;
 }
-
-export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
-
-export const FLSpielerPosition = {
-  Tor: "Tor",
-  Abwehr: "Abwehr",
-  Mittelfeld: "Mittelfeld",
-  Angriff: "Angriff",
-} as const;
 
 export type FLSpielerRolle = (typeof FLSpielerRolle)[keyof typeof FLSpielerRolle];
 
@@ -1005,17 +997,38 @@ export const FLSpielerRolle = {
 /**
  * One pupil of a line-up, as the base tier serves them; no record id.
  *
- * Where the entry names nobody, or the name is withheld, every field but `starts` is null: a number, a position or a
- * captaincy beside a nameless row would say who it is.
+ * Where the entry names nobody, or the name is withheld, every field but `starts` and `slot` is null: a number or a
+ * captaincy beside a nameless row would say who it is, while a spot on the pitch does not.
  */
 export interface FLAufstellungEntryPublic {
   first_name: string | null;
   last_name: string | null;
   nummer: string | null;
   photo_id: string | null;
-  position: FLSpielerPosition | null;
   rolle: FLSpielerRolle | null;
+  slot: number | null;
   starts: boolean;
+}
+
+export type FLAufstellungFormation = (typeof FLAufstellungFormation)[keyof typeof FLAufstellungFormation];
+
+export const FLAufstellungFormation = {
+  "3-4-3": "3-4-3",
+  "3-5-2": "3-5-2",
+  "4-3-3": "4-3-3",
+  "4-4-2": "4-4-2",
+  "4-5-1": "4-5-1",
+  "5-3-2": "5-3-2",
+  "5-4-1": "5-4-1",
+  ohne: "ohne",
+} as const;
+
+/**
+ * The club's latest earlier line-up of the season that names a starter: its formation and its entries of the live squad.
+ */
+export interface FLAufstellungLast {
+  formation: FLAufstellungFormation;
+  spieler: FLAufstellungEntry[];
 }
 
 export type FLAufstellungPhase = (typeof FLAufstellungPhase)[keyof typeof FLAufstellungPhase];
@@ -1043,15 +1056,17 @@ export interface FLAufstellungMarks {
  * A club's whole line-up for one fixture, written wholesale.
  */
 export interface FLAufstellungPayload {
+  formation: FLAufstellungFormation;
   /** @maxItems 60 */
   spieler: FLAufstellungEntry[];
   version: number | null;
 }
 
 /**
- * One club's line-up for the match in the order the club entered it, its nameless rows after the named ones.
+ * One club's line-up for the match and its formation, the named pupils in saved order and the nameless ones after them.
  */
 export interface FLAufstellungPublic {
+  formation: FLAufstellungFormation;
   spieler: FLAufstellungEntryPublic[];
 }
 
@@ -1080,6 +1095,15 @@ export interface FLAufstellungReminderData {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
 }
+
+export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
+
+export const FLSpielerPosition = {
+  Tor: "Tor",
+  Abwehr: "Abwehr",
+  Mittelfeld: "Mittelfeld",
+  Angriff: "Angriff",
+} as const;
 
 /**
  * A pupil a line-up may name or names, as the club's own people read them: the whole surname, and what their squad row holds.
@@ -1160,7 +1184,9 @@ export interface FLAufstellungSpiel {
  * A finished season's line-up, which `saison_status` marks, is read-only.
  */
 export interface FLAufstellungResponse {
+  formation: FLAufstellungFormation | null;
   kader: FLAufstellungSpieler[];
+  last: FLAufstellungLast | null;
   marks: FLAufstellungMarks | null;
   named: FLAufstellungSpieler[];
   saison_status: FLSaisonStatus;
@@ -1184,7 +1210,9 @@ export interface FLAufstellungSummary {
 }
 
 /**
- * Each side's line-up, the one whose club the fixture fields there now; null where none of that club's stands.
+ * Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
+ *
+ * Null before then, and where none of that club's stands.
  */
 export interface FLAufstellungenPublic {
   team1: FLAufstellungPublic | null;
@@ -2573,6 +2601,12 @@ export interface FLLandingSide {
  * A side is null while its slot is empty, as a match's own sides are.
  */
 export interface FLLandingOpeningSpiel {
+  /**
+   * Its kick-off as an instant, which the countdown counts to.
+   *
+   * Null where it holds no time, and the countdown then counts to the season's start.
+   */
+  readonly anpfiff_at: string | null;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   date: string;
   sonderereignis: FLSonderereignis | null;
@@ -2644,7 +2678,9 @@ export interface FLSaisonTeamEntry {
 }
 
 /**
- * Before its start date: its opening match, the earliest dated group match, null while none is.
+ * Until the countdown's instant: its opening match, the earliest dated group match, null while none is.
+ *
+ * That instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.
  */
 export interface FLLandingBeforeStart {
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
@@ -2692,7 +2728,7 @@ export interface FLLandingDecided {
 }
 
 /**
- * From its start date: two matches where the season has two, each side nearest first.
+ * From the countdown's instant: two matches where the season has two, each side nearest first.
  *
  * A latest result and a next match where both exist, else two of the side that has them.
  */
@@ -4426,14 +4462,17 @@ export interface FLStagesSpieltag {
 }
 
 /**
- * One season as its stages, with no match, and until its activation with no matchday and no `drawn_on`.
+ * One season as its stages, with no match but its opening one, and until its activation with none of its draw.
  *
- * `now` is null once nothing is left to play, and `podium` until all four places are in.
+ * `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
+ * `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
+ * are in.
  */
 export interface FLSaisonStagesResponse {
   bewerbung: FLStagesBewerbung | null;
   drawn_on: string | null;
   now: FLStageNow | null;
+  opening_spiel: FLLandingOpeningSpiel | null;
   podium: [FLLandingSide | null, FLLandingSide | null, FLLandingSide | null, FLLandingSide | null] | null;
   registrierung_ends_on: string | null;
   spieltage: FLStagesSpieltag[];
@@ -4976,8 +5015,8 @@ export interface FLSpielSideStandings {
  * One match as its page and its pop-up show it.
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
- * each side stands, each side's line-up from the moment its club stores one, what the public may read of its
- * report, null where none is stored, and its pictures' ids in upload order.
+ * each side stands, each side's line-up, what the public may read of its report, null where none is stored, and its
+ * pictures' ids in upload order.
  */
 export interface FLSpielPageResponse {
   aufstellungen: FLAufstellungenPublic;
@@ -6128,6 +6167,8 @@ export const Rule = {
   nichtantreten_with_elfmeterschiessen: "nichtantreten_with_elfmeterschiessen",
   nichtantreten_with_scorers: "nichtantreten_with_scorers",
   saison_ends_before_start: "saison_ends_before_start",
+  slot_against_formation: "slot_against_formation",
+  slot_named_twice: "slot_named_twice",
   spieler_named_twice: "spieler_named_twice",
   spieltag_ends_before_start: "spieltag_ends_before_start",
   starters_exceed_eleven: "starters_exceed_eleven",

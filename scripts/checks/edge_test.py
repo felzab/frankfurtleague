@@ -61,7 +61,7 @@ EDGE_NOT_FOUND: Final = ("/api/auth", "/_next/static")
 CLIENT_TRACE: Final = "0af7651916cd43dd8448eb211c80319c"
 
 # A mailed link's token, distinctive enough that a substring test over a whole log is the assertion.
-MAILED_TOKEN: Final = "Rk9VUlRJTUVTQlJPS0VO"
+MAILED_TOKEN: Final = "Rk9VUlRJTUVTQlJPS0VO"  # noqa: S105 -- made up
 LINK_PAGES: Final = ("/confirm/kontakt", "/registrierung", "/erasure")
 # Next's action client asks for `text/x-component` alone, a page load for `text/html` first, and httpx's `*/*` stands for any other fetch.
 ACTION_ACCEPT: Final = {"Accept": "text/x-component"}
@@ -102,7 +102,7 @@ def nginx_service() -> dict[str, Any]:
             shutil.copy(REPO_ROOT / name, staged)
         # The base file refuses to parse without a deploy's tag, and a rendered model runs no image, so any word stands in.
         rendered = subprocess.run(
-            ("docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.local.yml", "config", "--format", "json"),
+            ("docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.local.yml", "config", "--format", "json"),  # noqa: S607 -- docker's path differs by machine
             cwd=staged,
             env=os.environ | {"TAG": "gate"},
             capture_output=True,

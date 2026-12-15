@@ -89,28 +89,44 @@ select = [
     "D210",
     "D212",
     "D419",
-    # A `noqa` that suppresses nothing still reads as a reason the line needs one, and the reason
-    # written beside it is then untrue.
-    "RUF100",
     "TID251",
     # A log message is a constant `<slice>.<event>` with its values in `extra=` fields: G004 refuses
     # a value formatted into the message.
     "G",
-    # A raw control character in a string changes its value unseen in a diff.
-    "PLE2510",
-    "PLE2512",
-    "PLE2513",
-    "PLE2514",
+    # Pylint's errors and warnings, a raw control character in a string among them, which changes its
+    # value unseen in a diff.
+    "PLE",
+    "PLW",
     # A module or package name is snake_case, the one case a Python file's name takes here.
     "N999",
+    # A datetime built or parsed without a zone, which the league's one clock in one zone cannot
+    # compare.
+    "DTZ",
+    # A blocking call inside an `async def`, which stalls the event loop for every request it serves.
+    "ASYNC",
+    # Bandit's security checks: a shell subprocess, an unsafe load, a guessable token, a hardcoded
+    # secret.
+    "S",
+    # A `print`, which writes outside the logging envelope every line of ours goes through.
+    "T20",
+    # Ruff's own rules, an unused unpacked value among them, and a `noqa` that suppresses nothing,
+    # whose reason written beside it is then untrue.
+    "RUF",
 ]
+# An `assert` stays in force, since nothing runs the code under `python -O`, and pytest's own style
+# is the bare `assert`.
+ignore = ["S101"]
 # The `G` rules read only a call on a receiver they know to be a logger, and `fl_logger.info(f"…")`
 # passes unread without these names.
 logger-objects = ["app.core.logging.fl_logger"]
 
 [tool.ruff.lint.per-file-ignores]
-# The bans guard the application, and a test reads the clock and the environment to stage and judge it.
-"tests/**" = ["TID251"]
+# The bans guard the application, and a test reads the clock and the environment to stage and judge it;
+# a test's tokens are made up and reach only a throwaway database.
+"tests/**" = ["TID251", "S105", "S106"]
+# Command-line programs, whose output is their `print`.
+"app/readback.py" = ["T20"]
+"tests/made_up_seed.py" = ["T20"]
 
 # A handler reading the environment's settings ignores those the app was built with, and the ban
 # reaches every spelling of that read.

@@ -27,6 +27,7 @@ export function Select({
   value,
   defaultValue,
   onChange,
+  act,
 }: {
   label: Words;
   /** Whether the label names the field to a screen reader alone, the title of a section holding this one field. */
@@ -42,6 +43,11 @@ export function Select({
   value?: string | null;
   defaultValue?: string | null;
   onChange?: (id: string | null) => void;
+  /**
+   * A button under the choices that acts rather than chooses, such as taking over the last line-up, for a select whose
+   * `value` its caller holds, which the act leaves as it was.
+   */
+  act?: { label: Copy; onAction: () => void };
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
   const frame = {
@@ -99,7 +105,10 @@ export function Select({
         description={description}
         consequence={consequence}
       />
-      <OptionList options={options} />
+      <OptionList
+        options={options}
+        act={act}
+      />
     </AriaSelect>
   );
 }

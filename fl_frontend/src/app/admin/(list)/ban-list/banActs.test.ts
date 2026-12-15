@@ -57,11 +57,11 @@ const maxStamped = (): boolean => store.user.find(({ id }) => id === MAX_ID)?.se
 async function storeFailsOnMax(operation: "findOne" | "update"): Promise<void> {
   const { adapter } = await auth.$context;
   const real = adapter[operation].bind(adapter) as (query: { model: string; where?: { field: string; value: unknown }[] }) => Promise<unknown>;
-  const failing = vi.spyOn(adapter, operation).mockImplementation((async (query: Parameters<typeof real>[0]) => {
+  const failing = vi.spyOn(adapter, operation).mockImplementation(async (query: Parameters<typeof real>[0]) => {
     const onMax = query.model === "user" && (query.where ?? []).some(({ field, value }) => field === "email" && value === ADDRESS);
     if (onMax) throw new Error("the store is away");
     return real(query);
-  }) as never);
+  });
   onTestFinished(() => {
     failing.mockRestore();
   });

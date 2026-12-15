@@ -130,10 +130,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
 `fl_frontend/src/kit/EditorBar.tsx`, `fl_frontend/src/kit/StatusCard.tsx`).
 
 - **A field message** is one of `field`'s patterns, whether the form's own check or the backend's
-  rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
-  box), with no full stop, no leading article and no field name. A new pattern joins `field` only
-  where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form. Where
-  the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
+  rule refused the value, filled with the bounds the rule names („Höchstens 4“ under „Qualifikanten
+  pro Gruppe“), with no full stop, no leading article and no field name. A new pattern joins `field`
+  only where it serves many fields, and the sign-in's code boxes show a phrase in a pattern's form.
+  Where the catalogue already words the state a fault names, as „Stillgelegt“, „Unbestätigt“ or
   „Ausgetragen“ do, the box shows that entry, so one state reads one way on every screen, the
   administration's own „Erst mit beiden Teams“ and „Aus der Saison ausgeschieden“ among them. Every
   code the backend raises on a box has its phrase in
@@ -178,7 +178,10 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   closed record's list holds none and none is to come, such as a finished season's. A list that is
   one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
   noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
-  waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural.
+  waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural. A list a planned
+  season withholds until its activation says the sentence naming when it fills, as its Teams page
+  says `SERVER_COPY.saison.stage.teamsWithSpielplan` (`fl_frontend/src/kit/EmptyState.tsx`,
+  `sentence`).
 - **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
   question does not already say it, carries that verb on its button and `back` as the way back;
   never „Ja“. `back` stays where a way back opened the question, as the discard question an editor's

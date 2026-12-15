@@ -7,7 +7,7 @@ import { serveBackend } from "@/test-support/backend";
 import { doubleNextRequest } from "@/test-support/nextRequest";
 import { drawnOnServer } from "@/test-support/server";
 
-import type { FLLandingResponse } from "@/core/generated/client/types";
+import type { FLLandingBeforeStart, FLLandingResponse } from "@/core/generated/client/types";
 
 const COUNTS: FLLandingResponse["counts"] = { count_saisons: 0, count_schulen: 0, count_spiele: 0, count_tore: 0 };
 
@@ -19,8 +19,21 @@ doubleNextRequest();
 
 const { default: HomePage } = await import("./page");
 
-async function rendered(window: FLLandingResponse["bewerbung_window"], opensOn: FLLandingResponse["bewerbung_opens_on"] = null) {
-  landing = { saison: null, bewerbung_window: window, bewerbung_opens_on: opensOn, counts: COUNTS };
+/** A season's facts the card's every state shares. */
+const SAISON = {
+  id: "2028",
+  starts_at: "2028-08-31T22:00:00Z",
+  forfeit_ergebnis: { sieger_tore: 3, verlierer_tore: 0 },
+  points: { kind: "unentschieden", win_points: 3, draw_points: 1, loss_points: 0 },
+  teams: [],
+} satisfies Omit<FLLandingBeforeStart, "state" | "opening_spiel">;
+
+async function rendered(
+  window: FLLandingResponse["bewerbung_window"],
+  opensOn: FLLandingResponse["bewerbung_opens_on"] = null,
+  saison: FLLandingResponse["saison"] = null,
+) {
+  landing = { saison, bewerbung_window: window, bewerbung_opens_on: opensOn, counts: COUNTS };
   return drawnOnServer(<HomePage />);
 }
 
@@ -36,13 +49,33 @@ describe("the landing's ways to apply", () => {
   });
 });
 
-// A window about to open or closed reads on the band as the form's page reads it, so the two say one thing.
+// A window about to open or closed reads on the band as on the season's Bewerbung card, a sentence with its stop, where
+// the form's page heads its status card with the same words and none.
 describe("the landing's band while no window is open", () => {
   it("names the day the next one opens", async () => {
-    expect(paragraphs(await rendered(null, "2028-01-01"))).toContain(SERVER_COPY.bewerbung.end.opensOn(dayOf("2028-01-01")));
+    expect(paragraphs(await rendered(null, "2028-01-01"))).toContain(SERVER_COPY.saison.stage.bewerbungOpensOn(dayOf("2028-01-01")));
   });
 
-  it("reads the form's closed sentence", async () => {
-    expect(paragraphs(await rendered(null, null))).toContain(SERVER_COPY.bewerbung.end.closed);
+  it("says that the window is closed", async () => {
+    expect(paragraphs(await rendered(null, null))).toContain(SERVER_COPY.saison.stage.bewerbungClosed);
+  });
+});
+
+// An opening match dated but not timed leaves the countdown counting to the season's start, so without its day no line
+// on the page says when the first match is played.
+describe("the landing's season card before the start", () => {
+  it("names the day of an opening match that holds no time", async () => {
+    const opening = { date: "2028-09-08", time: null, anpfiff_at: null, spieltag_position: 1, team1: null, team2: null, sonderereignis: null };
+    const page = await rendered(null, null, { ...SAISON, state: "before_start", opening_spiel: opening });
+    expect(page.textContent).toContain("Fr., 08.09.");
+  });
+});
+
+// From the start day a season may hold no result and no match dated ahead, which without a sentence leaves its card a
+// title and a chip over nothing.
+describe("the landing's season card once running", () => {
+  it("says that no result is in yet where it has no match to list", async () => {
+    const page = await rendered(null, null, { ...SAISON, state: "running", recent: [], upcoming: [] });
+    expect(paragraphs(page)).toContain("Noch keine Ergebnisse.");
   });
 });

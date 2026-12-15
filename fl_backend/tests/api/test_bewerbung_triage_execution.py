@@ -565,7 +565,7 @@ class TestADeclineTouchesNothingElse:
     """What the school wrote stays the record the decision was taken against."""
 
     async def test_it_moves_the_status_and_the_decision_alone_and_writes_no_saison_row(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             before = await stored_bewerbung(database, PICKED_BEWERBUNG)
             await decline(database, PICKED_BEWERBUNG)
             after, rows = await stored_bewerbung(database, PICKED_BEWERBUNG), await junction_rows(database)
@@ -649,7 +649,7 @@ class TestTwoDeclinesAtOnce:
     async def test_a_decline_landing_inside_the_second_refuses_it_and_leaves_the_first_standing(self, mongo_replica_set_url: str):
         """The first decline commits between the second's read and write, so the second conflicts and its retry reads the decision."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             first: list[Any] = []
 
             async def the_first_decline() -> None:
@@ -708,7 +708,7 @@ class TestTheAcceptanceJudgesWhatItReadsInsideTheTransaction:
 
         spy = _ReadSpy()
 
-        async with on_a_league(mongo_replica_set_url) as (database, _client):
+        async with on_a_league(mongo_replica_set_url):
             # A client of this test's own, so the spy sees the endpoint's commands rather than the
             # seeding `on_a_league` did through the fixture's.
             watched = AsyncMongoClient(host=mongo_replica_set_url, **CLIENT_OPTIONS, event_listeners=[spy])
@@ -1044,14 +1044,14 @@ class TestAResend:
             [mail], stored = await drained(database, client), await stored_bewerbung(database, RESEND_BEWERBUNG)
 
         assert isinstance(mail.data, FLBewerbungLinkData) and sorted(mail.data.seats) == ["ansprechperson", "trainer"]
-        assert {seat: stored["confirmations"][seat]["token_hashes"] for seat in ("ansprechperson", "trainer")} == dict.fromkeys(
-            ("ansprechperson", "trainer"), [hash_token(mail.token or "")]
-        )
+        assert {seat: stored["confirmations"][seat]["token_hashes"] for seat in ("ansprechperson", "trainer")} == {
+            seat: [hash_token(mail.token or "")] for seat in ("ansprechperson", "trainer")
+        }
 
     async def test_a_claimed_mirror_that_has_confirmed_refuses_the_resend(self, mongo_replica_set_url: str):
         """The fresh entry is written for the mirror too, so its own answer would be spent on a link nobody asked it for."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await seed_a_pair_whose_seats_diverge(database, RESEND_BEWERBUNG, open_seat="ansprechperson")
             before = await stored_bewerbung(database, RESEND_BEWERBUNG)
             code, after = await refused_code(resend(database, "ansprechperson")), await stored_bewerbung(database, RESEND_BEWERBUNG)

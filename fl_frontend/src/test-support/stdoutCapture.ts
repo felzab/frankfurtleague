@@ -24,8 +24,9 @@ type Write = (chunk: unknown, ...rest: unknown[]) => boolean;
  * one it cannot parse, and every other chunk, whatever its shape, to the stream untouched.
  */
 function beginCapture(read: (raw: string) => void): { restore: () => void; passOn: Write } {
-  const original = process.stdout.write;
-  const passOn = original.bind(process.stdout) as Write;
+  // One copy bound to the stream, which passes a chunk on and goes back in place at the restore.
+  const original = process.stdout.write.bind(process.stdout);
+  const passOn = original as Write;
 
   const write = ((chunk: unknown, ...rest: unknown[]) => {
     if (!writtenByTheLogger(write)) return passOn(chunk, ...rest);

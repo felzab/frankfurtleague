@@ -265,11 +265,23 @@ function LinkList({ label, links, size, onBack }: { label: Copy; links: Readonly
   );
 }
 
-function Group({ entries, size, onOpenSubmenu }: { entries: ReadonlyArray<MenuEntry>; size: Size; onOpenSubmenu: (entry: number) => void }) {
+function Group({
+  label,
+  entries,
+  size,
+  onOpenSubmenu,
+}: {
+  label: Copy;
+  entries: ReadonlyArray<MenuEntry>;
+  size: Size;
+  onOpenSubmenu: (entry: number) => void;
+}) {
   const key = useCurrent(entries.flatMap((entry) => (entry.kind === "link" ? [entry] : [])));
 
   return (
     <MenuSection
+      // A section with no head and no name is announced as an unnamed group, so each takes the menu's label.
+      aria-label={label}
       className="grid gap-1"
       selectionMode={key === null ? "none" : "single"}
       selectedKeys={key === null ? [] : [key]}>
@@ -387,6 +399,7 @@ function Entries({
           : []),
         <Group
           key={`group-${group}`}
+          label={label}
           entries={entries}
           size={size}
           onOpenSubmenu={(entry) => onOpenSubmenu(group, entry)}

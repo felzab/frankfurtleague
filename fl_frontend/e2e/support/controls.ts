@@ -74,6 +74,13 @@ export async function comboOptions(page: Page, name?: string): Promise<Locator> 
   return list.getByRole("option", name === undefined ? {} : { name, exact: true });
 }
 
+/** The pupils the open list of a line-up's spot offers, once it has entered: a pop-over on a desktop and a sheet on a phone, a dialog either way. */
+export async function spotPupils(page: Page): Promise<Locator> {
+  const list = page.getByRole("dialog").filter({ has: page.getByRole("listbox") });
+  await entered(list);
+  return list.getByRole("option");
+}
+
 /**
  * Presses `option` in the select `label` names inside `scope`, as far as its pop-over gone, which covers the page until
  * then; the select's name is its value, then its label, so it starts on the label only while it holds no value.
@@ -115,7 +122,7 @@ export function box(page: Page, title: string): Locator {
  * The label holding a control of `role`, the place to press since React Aria clips the input to nothing; `has` is
  * queried inside each label, so its locator starts at the page, never at `scope`.
  */
-export function labelOf(scope: Locator, role: "radio" | "checkbox", name?: string): Locator {
+export function labelOf(scope: Locator, role: "radio", name?: string): Locator {
   return scope.locator("label").filter({ has: scope.page().getByRole(role, name === undefined ? {} : { name, exact: true }) });
 }
 

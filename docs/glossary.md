@@ -132,10 +132,13 @@ since, or a card's player nobody could name.\
 
 ### `Aufstellung`
 
-**Is:** one club's line-up for one fixture: the pupils it fields and which of them start, one
-document per club per fixture in `aufstellungen`, entered by the club's contact seats until it
-locks. An entry with a null `spieler_id` names nobody, a played match's pupil erased since. It is no
-part of the `Spielbericht`, and not the `Kader` it picks from.\
+**Is:** one club's line-up for one fixture: the pupils it fields, which of them start, the
+`Formation` they start in and each starter's `slot`, one document per club per fixture in
+`aufstellungen`, entered by the club's contact seats until it locks. A `slot` is a spot among the
+formation's eleven, 0 the keeper, then each line from the back, left to right, and null under
+`ohne`; it counts for a starter alone. An entry with a null `spieler_id` names nobody, a played
+match's pupil erased since, and keeps its `slot`. It is no part of the `Spielbericht`, and not the
+`Kader` it picks from.\
 **In code:** `fl_backend/app/api/aufstellungen/schemas.py :: FLAufstellung`, its clocks
 `fl_backend/app/api/aufstellungen/services.py :: aufstellung_marks`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
@@ -211,6 +214,13 @@ shoot-out record and the `sonderereignis`. It is neither the `Aufstellung`, the 
 fields, nor the `Ansetzung`, when and where the fixture is set.\
 **In code:** `fl_backend/app/api/spiele/schemas.py :: FLSpiel`'s `team1`, `team2`,
 `elfmeterschiessen` and `sonderereignis`.
+
+### `Formation`
+
+**Is:** the shape an `Aufstellung`'s starters stand in on the pitch, its outfield lines from the
+back such as `4-4-2`, or `ohne` for a line-up drawn without one. It is „Formation“ on screen and
+`formation` in code, never „Aufstellung“, which is the line-up.\
+**In code:** `fl_backend/app/shared/schemas/literals.py :: FLAufstellungFormation`.
 
 ### `Ansetzung`
 
@@ -530,15 +540,15 @@ tree its fixtures are drawn as.\
 
 ## The website's words
 
-| Term                        | Actually                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `slice`                     | A folder per entity or concern, `fl_frontend/src/features/<slice>/` and `fl_backend/app/api/<slice>/`   |
-| `surface`                   | A documentation term: frontend, backend, or ops, each with its folder under `docs/`                     |
-| `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization) |
-| `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))           |
-| `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                     |
-| `Anpfiff`                   | Kick-off, on screen the label of the season's opening match (`FLLandingOpeningSpiel`)                   |
-| `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)               |
+| Term                        | Actually                                                                                                                                |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `slice`                     | A folder per entity or concern, `fl_frontend/src/features/<slice>/` and `fl_backend/app/api/<slice>/`                                   |
+| `surface`                   | A documentation term: frontend, backend, or ops, each with its folder under `docs/`                                                     |
+| `base` / `system` / `admin` | The three API key tiers, not user roles. See [`backend/overview.md`](backend/overview.md#authorization)                                 |
+| `Widerspruch`               | In code `objection`, the seat's stamp `declined_at` ([its entry](#bestätigung--confirmation))                                           |
+| `austragen`                 | In code `retire`, as `stilllegen` is ([its entry](#inactive_since))                                                                     |
+| `Anpfiff`                   | Kick-off, on screen the opening match's label; in code `anpfiff_at`, the countdown's target where it is timed (`FLLandingOpeningSpiel`) |
+| `Kontakt`                   | On screen the public page of the league's contact channels, `/contact` (`ROUTES.contact`)                                               |
 
 ### `Aktion` · `action_log_entry`
 

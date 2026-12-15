@@ -256,6 +256,9 @@ export const AufstellungenPutAufstellungSelfParams = zod.object({
   team_id: zod.string().regex(aufstellungenPutAufstellungSelfPathTeamIdRegExp),
 });
 
+export const aufstellungenPutAufstellungSelfBodySpielerItemSlotOneMin = 0;
+export const aufstellungenPutAufstellungSelfBodySpielerItemSlotOneMax = 10;
+
 export const aufstellungenPutAufstellungSelfBodySpielerItemSpielerIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const aufstellungenPutAufstellungSelfBodySpielerMax = 60;
 
@@ -263,10 +266,18 @@ export const aufstellungenPutAufstellungSelfBodyVersionOneMin = 0;
 
 export const AufstellungenPutAufstellungSelfBody = zod
   .object({
+    formation: zod.enum(["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1", "5-3-2", "5-4-1", "ohne"]),
     spieler: zod
       .array(
         zod
           .object({
+            slot: zod.union([
+              zod
+                .int()
+                .min(aufstellungenPutAufstellungSelfBodySpielerItemSlotOneMin)
+                .max(aufstellungenPutAufstellungSelfBodySpielerItemSlotOneMax),
+              zod.null(),
+            ]),
             spieler_id: zod.union([zod.string().regex(aufstellungenPutAufstellungSelfBodySpielerItemSpielerIdOneRegExp), zod.null()]),
             starts: zod.boolean(),
           })
@@ -305,6 +316,9 @@ export const AufstellungenPutAufstellungParams = zod.object({
   team_id: zod.string().regex(aufstellungenPutAufstellungPathTeamIdRegExp),
 });
 
+export const aufstellungenPutAufstellungBodySpielerItemSlotOneMin = 0;
+export const aufstellungenPutAufstellungBodySpielerItemSlotOneMax = 10;
+
 export const aufstellungenPutAufstellungBodySpielerItemSpielerIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const aufstellungenPutAufstellungBodySpielerMax = 60;
 
@@ -312,10 +326,15 @@ export const aufstellungenPutAufstellungBodyVersionOneMin = 0;
 
 export const AufstellungenPutAufstellungBody = zod
   .object({
+    formation: zod.enum(["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1", "5-3-2", "5-4-1", "ohne"]),
     spieler: zod
       .array(
         zod
           .object({
+            slot: zod.union([
+              zod.int().min(aufstellungenPutAufstellungBodySpielerItemSlotOneMin).max(aufstellungenPutAufstellungBodySpielerItemSlotOneMax),
+              zod.null(),
+            ]),
             spieler_id: zod.union([zod.string().regex(aufstellungenPutAufstellungBodySpielerItemSpielerIdOneRegExp), zod.null()]),
             starts: zod.boolean(),
           })
@@ -1652,8 +1671,7 @@ export const SaisonsGetSaisonOverviewParams = zod.object({
 /**
  * One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.
  *
- * Each side's line-up from the moment its club stores one, the scorers and cards only while the report is adopted
- * and unchanged since, every pupil through the public mask.
+ * The scorers and cards only while the report is adopted and unchanged since, every pupil through the public mask.
  * @summary One Spiel's page
  */
 export const saisonsGetSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

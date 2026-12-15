@@ -47,6 +47,7 @@ import type { Copy, LockReason, TextLink, Verb, Words } from "../copy";
 import type { CalendarDay, Pair, TimeOfDay } from "../format";
 import type {
   FLActionLogPageSize,
+  FLAufstellungFormation,
   FLAustrittType,
   FLKontaktSeat,
   FLSaisonPhase,
@@ -62,6 +63,7 @@ const ELFMETERSCHIESSEN = "Elfmeterschießen";
 const AFTER_ELFMETERSCHIESSEN = "n.\u00A0E.";
 const SIGN_IN = "Anmeldung";
 const KADER = "Kader";
+const FORMATION = "Formation";
 const ENTRY = "Eintrag";
 const startelfCount = (count: number, max: number) => `Startelf ${formatNumber(count)} von ${formatNumber(max)}`;
 const DELETED = "Gelöscht";
@@ -619,6 +621,22 @@ export const COPY = catalogue({
     startelfCount,
     counts: (picked: number, starting: number, max: number) => lineOf([`${formatNumber(picked)} aufgestellt`, startelfCount(starting, max)]),
     rest: "Nicht aufgestellt",
+    formation: FORMATION,
+    /** Each formation the backend serves, its lines from the back, in their figures' order, and the choice of none. */
+    formations: {
+      "3-4-3": "3-4-3",
+      "3-5-2": "3-5-2",
+      "4-3-3": "4-3-3",
+      "4-4-2": "4-4-2",
+      "4-5-1": "4-5-1",
+      "5-3-2": "5-3-2",
+      "5-4-1": "5-4-1",
+      ohne: `Ohne ${FORMATION}`,
+    } satisfies Record<FLAufstellungFormation, string>,
+    /** The club's last line-up, which the editor's formation select takes over as an act. */
+    last: "Letzte Aufstellung",
+    /** The last circle of a row too narrow for everyone, standing for the rest. */
+    more: (count: number) => `+${formatNumber(count)}`,
     /** By the bound the backend publishes, never a typed figure. */
     nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,

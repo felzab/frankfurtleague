@@ -5,10 +5,10 @@ type Level = "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 
 export type LogMeta = Record<string, unknown>;
 
-// An address anywhere in a line, as the backend's `ADDRESS` matches it: the last label opens with a letter, sparing pnpm's
-// `.pnpm/<name>@<version>/` in a stack frame, and the second branch consumes a run no address ends, keeping the scan linear.
+// An address as the backend's `ADDRESS` matches it, its last label opening with a letter to spare a stack frame's
+// `.pnpm/<name>@<version>/`; sticky, each other run and character a branch, so no scan restarts in a run or stops.
 const ADDRESS =
-  /([\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*)|[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+/gu;
+  /([\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*)|[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+|[^]/guy;
 
 /** An address as `[address]`, and a run that holds none as it stands. */
 function addressScrubbed(run: string, address: string | undefined): string {

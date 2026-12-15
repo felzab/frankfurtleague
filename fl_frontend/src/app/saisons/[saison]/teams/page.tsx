@@ -22,7 +22,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
   const saison = await resolveListedSaisonParam(params);
-  const entered = (await getSaisonTeams(saison))?.teams ?? [];
+  // A planned season answers its clubs' read as missing until its activation.
+  const read = await getSaisonTeams(saison);
+  const entered = read?.teams ?? [];
   const options = [...new Set(entered.map((team) => team.gruppe))]
     .sort()
     .map((gruppe) => ({ id: gruppe, label: SERVER_COPY.saison.gruppe(gruppe) }));
@@ -35,7 +37,7 @@ async function readSaison(params: Props["params"], searchParams: Props["searchPa
     value: filterValue((await searchParams).gruppe, options),
   };
   const teams = [...entered].sort((one, other) => one.name.localeCompare(other.name, "de"));
-  return { saison, teams, filter };
+  return { saison, teams, filter, withheld: read === null };
 }
 
 export default function TeamsPage({ params, searchParams }: Props) {
@@ -47,7 +49,7 @@ export default function TeamsPage({ params, searchParams }: Props) {
       list={{
         kind: "tiles",
         search: { label: COPY.shared.search(COPY.page.teams) },
-        content: read.then(({ saison, teams, filter }) => ({
+        content: read.then(({ saison, teams, filter, withheld }) => ({
           tiles: teams
             .filter((team) => filter.value === null || team.gruppe === filter.value)
             .map((team) => ({
@@ -62,7 +64,12 @@ export default function TeamsPage({ params, searchParams }: Props) {
               },
               words: `${team.name} ${team.shorthand}`,
             })),
-          empty: { kind: filter.value === null ? "none" : "filter", plural: COPY.page.teams, glyph: "teams" },
+          empty: {
+            kind: filter.value === null ? "none" : "filter",
+            sentence: withheld ? SERVER_COPY.saison.stage.teamsWithSpielplan : undefined,
+            plural: COPY.page.teams,
+            glyph: "teams",
+          },
         })),
       }}
     />

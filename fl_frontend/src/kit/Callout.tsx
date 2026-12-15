@@ -9,7 +9,7 @@ import type { ProseText } from "./Link";
 const box = tv({
   slots: {
     // `w-full`: a dialog's or a section's start-aligned grid would hold the box at its words' width, short of the frame.
-    root: "grid w-full gap-1 rounded-lg px-4 py-3 text-sm text-fg",
+    root: "grid w-full gap-1 rounded-lg px-4 py-3 text-sm wrap-anywhere text-fg",
     heading: "text-base font-semibold",
   },
   variants: {

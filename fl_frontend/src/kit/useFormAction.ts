@@ -87,7 +87,7 @@ export function useFormAction<Payload, Value = undefined>(
   // The browser kept the send back for a field's own rule; cleared by the next send.
   const [isBlocked, setBlocked] = useState(false);
   const [answer, dispatch, isPending] = useActionState<ActionAnswer<Value> | null, Step<Payload>>(
-    async (_previous, step) => (step.kind === "reset" ? null : answering(action, router.refresh)(step.payload)),
+    async (_previous, step) => (step.kind === "reset" ? null : answering(action, () => router.refresh())(step.payload)),
     null,
   );
 

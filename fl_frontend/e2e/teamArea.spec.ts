@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { box, enteredDialog, labelOf, save, saveBar, toast } from "./support/controls";
+import { box, enteredDialog, save, saveBar, spotPupils, toast } from "./support/controls";
 import { test } from "./support/journey";
 import { RUNNING } from "./support/madeUpLeague";
 import { expectLandedAt, signInWithCode } from "./support/signIn";
@@ -10,9 +10,9 @@ import type { Locator, Page } from "@playwright/test";
 /** A lone seat's landing, its team's Übersicht, under the team's id, which the seed mints anew on every run. */
 const TEAM_LANDING = new RegExp(`^/area/team/[0-9a-f]{24}/${RUNNING}$`);
 
-/** How many the line-up names, and how many of them start: every place of the Startelf, and two on the bench. */
-const NAMED = 13;
+/** How many of the line-up start, every spot of the pitch, and how many stand on the bench. */
 const STARTING = 11;
+const BENCH = 2;
 
 /** The page's title, which every rail page writes in its strip, and on a phone at the top of its content. */
 const titleOf = (page: Page, name: string): Locator => page.getByRole("main").getByRole("heading", { level: 1, name, exact: true });
@@ -83,29 +83,35 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // The line-up is the club's own, so its title names the club, not the pairing.
   await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 
-  const main = page.getByRole("main");
-  const aufstellung = main.getByRole("table", { name: "Aufstellung" });
-  const named = aufstellung.getByRole("checkbox");
-  const rest = main.getByRole("table", { name: "Nicht aufgestellt" });
-  // The squad's first pupils by shirt number, each moving up into the named list before the next is pressed: a press
-  // landing before the move would name the same pupil twice.
-  for (let count = 1; count <= NAMED; count++) {
-    await rest.getByRole("button", { name: "Aufstellen" }).first().click();
-    await expect(named).toHaveCount(count);
+  // A new line-up opens on a formation, its eleven spots free, each line of the pitch a group named by its position.
+  const aufstellung = box(page, "Aufstellung");
+  const pitch = aufstellung.getByRole("group", { name: /^(Tor|Abwehr|Mittelfeld|Angriff)$/ });
+  const free = aufstellung.getByRole("button", { name: "Aufstellen", exact: true });
+  /** Names a regular pupil through the free spot or the „+“ `place` is: the pupil just admitted is a nominee, locked. */
+  const lineUp = async (place: Locator) => {
+    await place.click();
+    await (await spotPupils(page)).filter({ hasNotText: "Nachnominiert" }).first().click();
+  };
+  // Each spot filled before the next is pressed: a press landing before the choice would open the same spot again.
+  for (let count = 1; count <= STARTING; count++) {
+    await lineUp(pitch.getByRole("button", { name: "Aufstellen", exact: true }).first());
+    await expect(pitch.getByRole("button", { name: "Aufstellen", exact: true })).toHaveCount(STARTING - count);
   }
-  // Each tick on its label, one label to a named pupil's row.
-  for (let index = 0; index < STARTING; index++) {
-    await labelOf(aufstellung, "checkbox").nth(index).click();
-    await expect(named.nth(index)).toBeChecked();
+  // „Bank“'s „+“, the one „Aufstellen“ left once the pitch is full.
+  const bank = aufstellung.getByRole("heading", { name: /^Bank\s*\d+$/ });
+  for (let count = 1; count <= BENCH; count++) {
+    await lineUp(free);
+    await expect(bank).toHaveText(new RegExp(`^Bank\\s*${String(count)}$`));
   }
 
   const bar = saveBar(page);
   await expect(bar.getByText("Startelf 11 von 11", { exact: true })).toBeVisible();
   await save(page);
 
-  // Read back from the server: everyone named, the Startelf ticked.
+  // Read back from the server: every spot held, and two on the bench.
   await page.reload();
-  await expect(named).toHaveCount(NAMED);
-  await expect(aufstellung.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
+  await expect(pitch.getByRole("button")).toHaveCount(STARTING);
+  await expect(pitch.getByRole("button", { name: "Aufstellen", exact: true })).toHaveCount(0);
+  await expect(bank).toHaveText(new RegExp(`^Bank\\s*${String(BENCH)}$`));
   await expect(bar.getByText("Startelf 11 von 11", { exact: true })).toBeVisible();
 });

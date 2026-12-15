@@ -106,7 +106,7 @@ def _stubbed(scratch: Path, environment: dict[str, str]) -> dict[str, str]:
     """`environment` with the stand-in `docker` first on its PATH."""
     stub = write_shell(scratch / "docker", STUB)
     # The execute bit is what puts this ahead of a real daemon on PATH.
-    os.chmod(stub, 0o755)
+    os.chmod(stub, 0o700)
     return {**environment, "PATH": str(scratch) + os.pathsep + environment["PATH"]}
 
 

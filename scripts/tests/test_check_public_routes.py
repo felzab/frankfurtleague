@@ -14,7 +14,7 @@ from conftest import REPO_ROOT, run_bounded
 SOURCE = "fixture.conf"
 HANDLER = "export const POST = () => new Response();\n"
 ZONE = "        limit_req zone=bewerbung burst=2 nodelay;\n"
-PASS = "        proxy_pass http://frontend:3000;\n"
+PASS = "        proxy_pass http://frontend:3000;\n"  # noqa: S105 -- an nginx `proxy_pass` line
 
 
 def write(root: Path, rel: str, text: str) -> None:

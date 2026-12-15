@@ -14,6 +14,8 @@ import type { IconName } from "./Icon";
  */
 export type EmptyStateProps = {
   kind: "search" | "filter" | "none" | "skipped" | "unrecorded";
+  /** Said of a list with nothing in it yet in place of its plural's sentence, such as when a planned season's fills. */
+  sentence?: Copy;
   /**
    * The list's own plural: its title's entry where its title is a plural, „Spielorte“, and otherwise the noun the
    * catalogue keeps for its rows, „Sperren“ under the title „Sperrliste“.
@@ -56,7 +58,7 @@ export function sentenceOf(props: EmptyStateProps | Clear): Copy {
     case "clear":
       return COPY.shared.empty.nothingOpen;
     case "none":
-      return props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural);
+      return props.sentence ?? (props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural));
     case "search":
       return COPY.shared.empty.search(props.searchPlural ?? props.plural);
     case "skipped":

@@ -8,13 +8,14 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { browserClientDouble } from "@/test-support/browserClientDouble";
+import { dryRunAction } from "@/test-support/dryRunAction";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { AccountBox, AccountRows } from "./AccountBox";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 
-import type { ActionAnswer, DryRunAction } from "@/core/action";
+import type { ActionAnswer } from "@/core/action";
 
 const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
 
@@ -90,8 +91,7 @@ describe("a Konto box's act behind the passkey touch, its dry run declared", () 
           title={COPY.shared.emailAddress}
           description={ACCOUNT_COPY.address.description}
           act={{
-            // The mark is the type's alone, which only the action builder gives a server action.
-            run: run as DryRunAction<FormData>,
+            run: dryRunAction(run),
             dryRun: true,
             button: { label: COPY.shared.withObject(COPY.shared.link, "send") },
             done: OWN_WORD,

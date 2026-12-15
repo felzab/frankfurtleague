@@ -155,7 +155,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
   const touchSent = useFocusAfterTouch();
   const act = answering(
     touched(async () => (await onConfirm()) ?? HANDED),
-    router.refresh,
+    () => router.refresh(),
   );
 
   const confirm = (verb: Verb) => {

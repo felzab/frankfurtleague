@@ -309,8 +309,18 @@ def spielbericht_document(spiel: Mapping[str, Any], **fields: Any) -> dict[str, 
     )
 
 
-def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Sequence[Any] = (), bench: Sequence[Any] = ()) -> dict[str, Any]:
-    """One club's line-up for `spiel` as its first save stores it, the starters ahead of the bench."""
+def aufstellung_document(
+    spiel: Mapping[str, Any],
+    team_id: Any,
+    *,
+    starters: Sequence[Any] = (),
+    bench: Sequence[Any] = (),
+    formation: str = "ohne",
+    slots: Sequence[int] | None = None,
+) -> dict[str, Any]:
+    """One club's line-up for `spiel` as its first save stores it, the starters ahead of the bench and on `slots` where given."""
+
+    spots: list[int | None] = [None] * len(starters) if slots is None else list(slots)
 
     return read_back_document(
         Collection.AUFSTELLUNGEN,
@@ -319,8 +329,10 @@ def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Se
             "saison_id": spiel["saison_id"],
             "spiel_id": spiel["_id"],
             "team_id": team_id,
+            "formation": formation,
             "spieler": [
-                {"spieler_id": spieler_id, "starts": starts} for starts, ids in ((True, starters), (False, bench)) for spieler_id in ids
+                *({"spieler_id": spieler_id, "starts": True, "slot": slot} for spieler_id, slot in zip(starters, spots, strict=True)),
+                *({"spieler_id": spieler_id, "starts": False, "slot": None} for spieler_id in bench),
             ],
             "version": 0,
         },

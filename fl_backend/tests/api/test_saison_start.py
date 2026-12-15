@@ -9,7 +9,7 @@ class TestTheSaisonStartsOnItsStartDate:
     """The one start every start lock, the Nachnominierung and the landing read."""
 
     def test_the_start_date_itself_is_started(self):
-        """The day itself, not the day after: the countdown reaches 00:00 of it, and the locks close with it."""
+        """The day itself, not the day after: every start lock closes at 00:00 of it."""
 
         assert has_started(start_date=TODAY, today=TODAY) is True
 

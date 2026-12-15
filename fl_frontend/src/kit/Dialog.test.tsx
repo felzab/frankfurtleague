@@ -7,6 +7,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { browserClientDouble } from "@/test-support/browserClientDouble";
+import { dryRunAction } from "@/test-support/dryRunAction";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
@@ -17,7 +18,7 @@ import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 import { useEditor } from "./useEditor";
 
-import type { ActionAnswer, DryRunAction } from "@/core/action";
+import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactElement } from "react";
 import type { EditorSave } from "./useEditor";
@@ -464,8 +465,7 @@ describe("a touched act its dry run holds back", () => {
         rules={{}}
         title={NAME}
         act={{ verb: "create", object: NAME }}
-        // The mark is the type's alone, which only the action builder gives a server action.
-        run={run as unknown as DryRunAction<FormData>}
+        run={dryRunAction(run)}
         touch={{ holder: "anna@example.com" }}
         trigger={{ label: COPY.shared.verb.create }}>
         <TextField
@@ -525,8 +525,7 @@ function LeavingDialog({ touch = false, locked = false }: { touch?: boolean; loc
         (touch ? (
           <Dialog
             {...form}
-            // The mark is the type's alone, which only the action builder gives a server action.
-            run={run as DryRunAction<FormData>}
+            run={dryRunAction(run)}
             touch={{ holder: "anna@example.com" }}>
             {field}
           </Dialog>

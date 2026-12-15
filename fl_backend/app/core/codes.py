@@ -276,6 +276,8 @@ type Rule = Literal[
     "nichtantreten_with_elfmeterschiessen",
     "nichtantreten_with_scorers",
     "saison_ends_before_start",
+    "slot_against_formation",
+    "slot_named_twice",
     "spieler_named_twice",
     "spieltag_ends_before_start",
     "starters_exceed_eleven",

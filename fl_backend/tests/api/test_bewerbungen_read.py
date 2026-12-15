@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from bson import ObjectId
@@ -202,7 +202,7 @@ class TestTheSaisonsListRead:
 class TestEachSeatServesWhereItStands:
     """The state the triage's page chips and offers a re-send on: a state served wrong there asks an administrator to chase an answered seat."""
 
-    LIVE = {"deadline": "2026-04-20", "declined_at": None}
+    LIVE: ClassVar[dict[str, Any]] = {"deadline": "2026-04-20", "declined_at": None}
 
     def read(self, *, status: str = "submitted", **confirmations: Any) -> dict[str, Any]:
         row = {

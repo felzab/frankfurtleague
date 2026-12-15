@@ -7,3 +7,10 @@ extend = "../fl_backend/pyproject.toml"
 # replaces the parent's whole table.
 [lint.flake8-tidy-imports]
 banned-api = {}
+
+# The backend's own table resolves against `fl_backend/`, so the scripts' paths take this one.
+[lint.per-file-ignores]
+# Command-line programs, whose output is their `print`.
+"checks/check_compose_model.py" = ["T20"]
+"checks/check_public_routes.py" = ["T20"]
+"lib/checker_kernel.py" = ["T20"]

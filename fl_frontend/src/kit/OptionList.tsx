@@ -1,14 +1,19 @@
 "use client";
 
+import { useContext } from "react";
+
+import { Button } from "react-aria-components/Button";
 import { Collection } from "react-aria-components/Collection";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Popover } from "react-aria-components/Popover";
+import { SelectStateContext } from "react-aria-components/Select";
 import { Separator } from "react-aria-components/Separator";
 
 import { textOf } from "@/core/copy";
 
 import { AddressWords, addressWords, isAddress } from "./AddressWords";
 import { menuItem, messageLine } from "./fieldStyles";
+import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { entryMark, menuPopover } from "./menuStyles";
 
@@ -23,8 +28,30 @@ export type Option = { id: string; label: Words | AddressText; swatch?: `#${stri
   { isDisabled?: false; note?: never } | { isDisabled: true; note?: Copy }
 );
 
-/** An entry that acts rather than chooses, such as „Spielort anlegen“, choosing which leaves the field's value as it was. */
-type ActEntry = { label: Copy; typed: string; onAction: () => void };
+/**
+ * An act that leaves the field's value as it was: a combo box's, such as „Spielort anlegen“, an entry of its list; a
+ * select's a button after the list, so no key stepping or typing through a closed select's choices runs it.
+ */
+type ActEntry = { label: Copy; typed: string; onAction: () => void } | { label: Copy; onAction: () => void };
+
+/** A select's act, which closes the select as it runs, as a choice would. */
+function SelectAct({ label, onAction }: { label: Copy; onAction: () => void }) {
+  const state = useContext(SelectStateContext);
+  return (
+    <>
+      <Separator className="my-1 border-t border-border" />
+      <Button
+        data-kit-focus="inset"
+        onPress={() => {
+          state?.close();
+          onAction();
+        }}
+        className={`${menuItem({ class: "w-full" })} ${hoverLook({ host: "aria" })}`}>
+        {label}
+      </Button>
+    </>
+  );
+}
 
 /** The menu of choices under a select or a combo box, as wide as its longest choice and never narrower than its field. */
 export function OptionList({ options, empty, act }: { options: readonly Option[]; empty?: Copy; act?: ActEntry }) {
@@ -94,7 +121,7 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
             );
           }}
         </Collection>
-        {act !== undefined && (
+        {act !== undefined && "typed" in act && (
           <>
             <Separator className="my-1 border-t border-border first:hidden" />
             <ListBoxItem
@@ -109,6 +136,7 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
           </>
         )}
       </ListBox>
+      {act !== undefined && !("typed" in act) && <SelectAct {...act} />}
     </Popover>
   );
 }

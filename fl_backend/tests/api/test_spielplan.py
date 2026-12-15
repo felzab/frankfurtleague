@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
 from typing import Any
 
 import pytest
@@ -393,7 +393,7 @@ class TestASpielIsEitherDrawnOrWired:
             if spiel["saison_phase"] != "gruppenphase":
                 by_phase.setdefault(spiel["saison_phase"], []).append(spiel["spiel_nr"])
 
-        for earlier, later in zip(rounds, rounds[1:], strict=False):
+        for earlier, later in pairwise(rounds):
             feeding = by_phase[earlier]
             wired = [
                 (spiel["team1_quelle"], spiel["team2_quelle"])

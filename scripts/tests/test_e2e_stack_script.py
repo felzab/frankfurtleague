@@ -79,7 +79,7 @@ def stack(
     stubs = engine / "stubs"
     stubs.mkdir(parents=True)
     for name, text in (("docker", DOCKER), ("uname", UNAME)):
-        os.chmod(write_shell(stubs / name, text), 0o755)
+        os.chmod(write_shell(stubs / name, text), 0o700)
     (engine / "states").write_bytes(states.encode())
     for name, code in codes.items():
         (engine / name).write_bytes(str(code).encode())

@@ -65,8 +65,12 @@ export const PUBLIC_COPY = catalogue({
     },
   },
 
-  /** The landing's words a client component reads. */
+  /** The landing's words a client component reads: the countdown's units, each by its figure. */
   landing: {
-    saison: { days: "Tage", hours: "Stunden", minutes: "Minuten" },
+    saison: {
+      days: (count: number) => (count === 1 ? "Tag" : "Tage"),
+      hours: (count: number) => (count === 1 ? "Stunde" : "Stunden"),
+      minutes: (count: number) => (count === 1 ? "Minute" : "Minuten"),
+    },
   },
 });

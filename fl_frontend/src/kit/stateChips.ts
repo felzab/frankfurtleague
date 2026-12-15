@@ -44,7 +44,7 @@ export const KEPT_CHIP: ChipProps = { tone: "success", label: COPY.shared.state.
 /** A final no, such as a declined date or application, red as every answer that ends what it was asked about. */
 export const DECLINED_CHIP: ChipProps = { tone: "danger", label: COPY.shared.state.declined };
 
-/** A squad row registered after the season's window closed, which holds for the season: a squad row, a line-up's player. */
+/** A squad row registered after the season's window closed, which holds for the season. */
 export const NOMINEE_CHIP: ChipProps = { tone: "info", label: COPY.shared.state.nominee };
 
 /**
