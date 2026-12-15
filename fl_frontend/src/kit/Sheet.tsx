@@ -29,7 +29,7 @@ const sheet = tv({
 });
 
 /** The scrim from under the control left in view above the sheet, held to the screen, since the overlay is as long as the page. */
-const BELOW_TRIGGER = { position: "fixed", inset: "20% 0 0" } as const;
+const BELOW_TRIGGER = { position: "fixed", inset: "max(20%, 8rem) 0 0" } as const;
 
 /**
  * The bottom sheet itself, a column so the content takes what the handle leaves: at the whole height React Aria sets,
@@ -47,7 +47,7 @@ export function SheetFrame({
   onOpenChange?: (isOpen: boolean) => void;
   /**
    * Over a control the person still needs to see, such as the pitch's spot it fills: at most 70 % of the screen, the
-   * control in the fifth at its top, which no scrim dims.
+   * control in the fifth at its top or its first 128 px, which no scrim dims.
    */
   belowTrigger?: boolean;
   children: ReactNode;

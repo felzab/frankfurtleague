@@ -32,7 +32,8 @@ import type { RolleMarkProps } from "./RolleMark";
 const spotList = tv({
   slots: {
     head: "flex shrink-0 items-center gap-3 border-b border-border px-4",
-    list: "min-h-0 overflow-y-auto px-2",
+    // The keys' way up stops a row below its group's head, which would cover it.
+    list: "min-h-0 scroll-pt-8 overflow-y-auto px-2",
     // Kept at the list's top while its rows scroll.
     groupHead: smallCaps({ class: "sticky top-0 z-10 flex h-8 items-center justify-between bg-bg-overlay px-2" }),
     row: "flex cursor-pointer items-center gap-3 rounded-md px-2 text-fg",
@@ -45,14 +46,13 @@ const spotList = tv({
     size: {
       desktop: {
         head: "min-h-12 py-2 text-sm",
-        // The keys' way up stops a row short of the group's head, which would cover it.
-        list: "scroll-pt-8 pb-2",
+        list: "pb-2",
         row: "min-h-12 py-1 text-sm",
       },
       phone: {
         head: "min-h-14 pb-2 text-base",
         // Scrolls once the sheet stands whole, and hands a swipe past its top to the sheet, as React Aria's own example does.
-        list: "scroll-pt-8 overflow-hidden overscroll-auto pb-[calc(1rem+var(--sheet-scroll-padding-y))] group-data-expanded/sheet:overflow-y-auto",
+        list: "overflow-hidden overscroll-auto pb-[calc(1rem+var(--sheet-scroll-padding-y))] group-data-expanded/sheet:overflow-y-auto",
         row: "min-h-14 py-1.5 text-base",
       },
     },
@@ -75,7 +75,8 @@ type SpotHolder = ListedPupil & { issue?: Copy; onRemove: () => void };
 
 /**
  * Moves the page until `spot` stands in the middle of the 30 % a phone's sheet leaves above it (`SheetFrame`'s
- * `belowTrigger`), the page made long enough to scroll that far, and answers the way back to where it stood.
+ * `belowTrigger`), on a short screen just under the frame's band, the page made long enough to scroll that far, and
+ * answers the way back to where it stood.
  */
 function lift(spot: Element): () => void {
   const { body, documentElement: root } = document;
@@ -84,7 +85,8 @@ function lift(spot: Element): () => void {
   const from = window.scrollY;
   const end = root.scrollHeight - window.innerHeight;
   const { top, height } = spot.getBoundingClientRect();
-  const to = Math.max(0, from + top + height / 2 - window.innerHeight * 0.15);
+  const middle = Math.max(window.innerHeight * 0.15, 96);
+  const to = Math.max(0, from + top + height / 2 - middle);
   body.style.minHeight = `${String(to + window.innerHeight)}px`;
   window.scrollTo({ top: to, behavior: "instant" });
 
