@@ -51,8 +51,8 @@ const spotList = tv({
       },
       phone: {
         head: "min-h-14 pb-2 text-base",
-        // Scrolls once the sheet stands whole, and hands a swipe past its top to the sheet.
-        list: "overflow-hidden overscroll-auto pb-[calc(1rem+var(--sheet-scroll-padding-y))] group-data-expanded/sheet:overflow-y-auto",
+        // Never waits for the sheet's `data-expanded`, which a fraction of a pixel withholds; a swipe past its top goes to the sheet.
+        list: "overscroll-auto pb-[calc(1rem+var(--sheet-scroll-padding-y))]",
         row: "min-h-14 py-1.5 text-base",
       },
     },
@@ -83,8 +83,7 @@ function lift(spot: Element): () => void {
   const { top, height } = spot.getBoundingClientRect();
   // The middle of that room, on a short screen just under the frame's band.
   const middle = Math.max(window.innerHeight * 0.15, 96);
-  // Whole pixels, or the sheet ends a fraction past its overlay, never counts as fully in view and its list never scrolls.
-  const to = Math.max(0, Math.ceil(from + top + height / 2 - middle));
+  const to = Math.max(0, from + top + height / 2 - middle);
   body.style.minHeight = `${String(to + window.innerHeight)}px`;
   window.scrollTo({ top: to, behavior: "instant" });
 
