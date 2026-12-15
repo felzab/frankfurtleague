@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { Button, Disclosure, DisclosurePanel, Heading } from "react-aria-components/Disclosure";
 import { DisclosureGroup } from "react-aria-components/DisclosureGroup";
 
@@ -18,7 +20,8 @@ const fold = card({ fold: true });
 // One shape open and closed, so a press moves none of the head's words: only the box's border and ground follow it.
 const stage = tv({
   slots: {
-    root: "group/fold grid min-w-0 content-start overflow-hidden rounded-lg border text-fg lg:w-full lg:max-w-card lg:group-odd/stage:justify-self-end",
+    // Scrolled into view with the page's gutter to the frame's bars.
+    root: "group/fold grid min-w-0 scroll-my-4 content-start overflow-hidden rounded-lg border text-fg lg:w-full lg:max-w-card lg:group-odd/stage:justify-self-end",
     // 38 px and the box's two border lines make the 40-px row the line's points stand beside.
     head: `flex min-h-9.5 w-full cursor-pointer items-center gap-2 px-4 py-1 text-left lg:group-odd/stage:justify-end ${hoverLook({ host: "aria" })}`,
     words: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 lg:flex-initial lg:group-odd/stage:justify-end",
@@ -45,9 +48,26 @@ function holdInWindow(head: Element) {
   requestAnimationFrame(() => window.scrollBy({ top: head.getBoundingClientRect().top - top, behavior: "instant" }));
 }
 
-/** The stages' folds, of which one at most is open. */
+/**
+ * The stages' folds, of which one at most is open. The page loads at its top, so a card open below the window's end is
+ * scrolled to, by no more than shows it whole, unless the reader or a way back has scrolled the page already.
+ */
 export function StageFolds({ open, children }: { open: string | undefined; children: ReactNode }) {
-  return <DisclosureGroup defaultExpandedKeys={open === undefined ? [] : [open]}>{children}</DisclosureGroup>;
+  const group = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.scrollY > 0) return;
+    group.current?.querySelector("[data-expanded]")?.scrollIntoView({
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, []);
+  return (
+    <DisclosureGroup
+      ref={group}
+      defaultExpandedKeys={open === undefined ? [] : [open]}>
+      {children}
+    </DisclosureGroup>
+  );
 }
 
 export function StageFold({
