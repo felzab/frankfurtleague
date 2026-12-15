@@ -76,14 +76,12 @@ type SpotHolder = ListedPupil & { issue?: Copy; onRemove: () => void };
 /**
  * Moves the page until `spot` stands in the middle of the 30 % a phone's sheet leaves above it (`SheetFrame`'s
  * `belowTrigger`), on a short screen just under the frame's band, the page made long enough to scroll that far, and
- * answers the way back to where it stood.
+ * answers the way back to where it stood. Both ways are one step: a page still gliding back would carry the next spot
+ * from under the finger, whose press then names nobody.
  */
 function lift(spot: Element): () => void {
-  const { body, documentElement: root } = document;
-  // The room a way back still under way holds.
-  body.style.minHeight = "";
+  const { body } = document;
   const from = window.scrollY;
-  const end = root.scrollHeight - window.innerHeight;
   const { top, height } = spot.getBoundingClientRect();
   const middle = Math.max(window.innerHeight * 0.15, 96);
   const to = Math.max(0, from + top + height / 2 - middle);
@@ -91,21 +89,9 @@ function lift(spot: Element): () => void {
   window.scrollTo({ top: to, behavior: "instant" });
 
   return () => {
-    // The room goes once the page stands where it can stand without it, since a page cut short under its reader jumps.
-    const settle = () => {
-      if (window.scrollY > end + 1) return;
-      body.style.minHeight = "";
-      window.removeEventListener("scroll", settle);
-    };
     // A page left while the sheet stood is hidden, and the scroll is another page's.
-    if (spot.getClientRects().length === 0) {
-      body.style.minHeight = "";
-      return;
-    }
-    window.addEventListener("scroll", settle);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: from, behavior: still ? "instant" : "smooth" });
-    settle();
+    if (spot.getClientRects().length > 0) window.scrollTo({ top: from, behavior: "instant" });
+    body.style.minHeight = "";
   };
 }
 
