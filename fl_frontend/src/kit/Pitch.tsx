@@ -58,7 +58,7 @@ const pitch = tv({
       midfield: { line: "top-[42%]" },
       attack: { line: "top-[calc(15.7%+2.25rem)]" },
     },
-    // A read-only line of four or fewer gives each name a quarter of the width, since a visitor has no list to open.
+    // A read-only line of four or fewer gives each name a quarter of the width, since no list opens to say it whole.
     quarter: { true: { cell: "w-1/4" } },
   },
 });
@@ -126,7 +126,7 @@ export function Pitch({
   lines: PitchLines;
   /** What stands on each spot by its `slot`: 0 the keeper, then each line from the back, left to right. */
   spots: ReadonlyArray<ReactNode>;
-  /** A visitor's pitch, which nobody changes: a line of four or fewer gives each spot a quarter of its width. */
+  /** No spot opens a list: a line of four or fewer gives each spot a quarter of its width. */
   readOnly?: boolean;
 }) {
   const s = pitch();
@@ -181,7 +181,7 @@ const markRow = tv({
   variants: {
     // In the column beside the pitch, from a 42-rem box.
     beside: { true: { cell: "@2xl:w-1/4" } },
-    // A visitor's row: each mark 76 px wide, its name on up to two lines, the circles of a row level whatever its names.
+    // A read-only row: each mark 76 px wide, its name on up to two lines, the circles of a row level whatever its names.
     read: { true: { root: "items-start", cell: "w-19" } },
   },
 });
@@ -238,7 +238,7 @@ const face = tv({
     // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before: the edge
     // outside the 40 px of fill, its margin giving back the room it takes.
     stacked: { true: { disc: "-m-0.5 box-content border-2 border-bg-card not-first:-ms-2" } },
-    // One line cut with „…“, or on the read-only pitch a second line before it is cut.
+    // One line cut with „…“, or on a read-only mark a second line before it is cut.
     wraps: { false: { name: "truncate" }, true: { name: "line-clamp-2 text-center wrap-break-word" } },
   },
   compoundVariants: [
@@ -350,14 +350,17 @@ export function PupilName({ ground, wraps = false, nummer, name, spoken, mark }:
 }
 
 /** A pupil on a spot or the bench, `issue` what the Trainer must act on, its reason describing the mark's control by its id. */
-export function MarkFace({ issue, ...pupil }: PupilFace & { issue?: { id: string; reason: Copy } }) {
+export function MarkFace({ issue, wraps, ...pupil }: PupilFace & { issue?: { id: string; reason: Copy }; wraps?: boolean }) {
   return (
     <>
       <PupilDisc
         {...pupil}
         issue={issue !== undefined}
       />
-      <PupilName {...pupil} />
+      <PupilName
+        {...pupil}
+        wraps={wraps}
+      />
       {/* Unseen, since a spot has no room for it, yet a hidden element a description names still describes. */}
       {issue !== undefined && (
         <span

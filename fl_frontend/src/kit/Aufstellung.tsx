@@ -370,6 +370,7 @@ export function Aufstellung({
           spoken={pupil.name}
           mark={pupil.mark}
           issue={issue && { id: describedBy(pupil), reason: issue }}
+          wraps={readOnly}
         />
       );
     const groups = groupsFor(to, pupil);
@@ -448,6 +449,7 @@ export function Aufstellung({
           <span className="font-numeric">{aufstellungStarters(value, nameless)}</span>
         </h3>
         <MarkRow
+          read={readOnly}
           marks={[
             ...rowSlots.map(
               (slot) =>
@@ -460,6 +462,7 @@ export function Aufstellung({
     ) : (
       <Pitch
         lines={lines}
+        readOnly={readOnly}
         spots={value.spots.map((_, slot) => spotOf(slot))}
       />
     );
@@ -497,6 +500,7 @@ export function Aufstellung({
                   </h3>
                   <MarkRow
                     beside
+                    read={readOnly}
                     marks={[
                       ...benchPupils.map((pupil, place) => [controlKey(place), controlOf("bench", pupil)] as const),
                       ...namelessOnBench.map((_, place) => [`nameless-${String(place)}`, namelessMark("bench")] as const),
