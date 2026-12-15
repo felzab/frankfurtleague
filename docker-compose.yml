@@ -129,7 +129,7 @@ services:
 
   nginx:
     # Tag and digest; the edge test serves the release this names.
-    image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    image: nginx:1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e
     restart: unless-stopped
     # Past the frontend's 30 s request bound, which nginx's graceful stop waits out and the engine's
     # 10 s default falls short of, so a write already made never answers as a dropped connection.
