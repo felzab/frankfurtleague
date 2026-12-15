@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { scrollsSideways } from "../support/controls";
 import { test } from "../support/journey";
-import { RUNNING } from "../support/madeUpLeague";
+import { FINISHED, RUNNING } from "../support/madeUpLeague";
 
 /** Each public page of the seed's running season, and the title it is read by once drawn. */
 const PAGES = [
@@ -28,4 +28,11 @@ test("no public page scrolls sideways at a phone's width", async ({ page }) => {
       expect(await scrollsSideways(page), `${address} scrolls sideways at ${String(width)} px`).toBe(false);
     }
   }
+});
+
+test("a finished season's overview scrolls to its open last stage", async ({ page }) => {
+  await page.goto(`/saisons/${FINISHED}`);
+
+  // The card's last line, which its links draw below a phone's window while the page stands at its top.
+  await expect(page.getByRole("main").getByRole("link", { name: "Tabelle", exact: true })).toBeInViewport({ ratio: 1 });
 });
