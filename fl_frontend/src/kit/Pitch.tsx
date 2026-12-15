@@ -232,8 +232,9 @@ const face = tv({
     free: { true: { disc: "border-[1.5px] border-dashed" } },
     // A pupil the Trainer must act on: the danger ring beside the warning glyph, so colour never says it alone.
     issue: { true: { disc: "border-2 border-danger" } },
-    // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before.
-    stacked: { true: { disc: "border-2 border-bg-card not-first:-ms-1.5" } },
+    // In a row of overlapping circles, edged in the card's ground so each stands clear of the one before: the edge
+    // outside the 40 px of fill, its margin giving back the room it takes.
+    stacked: { true: { disc: "-m-0.5 box-content border-2 border-bg-card not-first:-ms-2" } },
     // One line cut with „…“, or on the read-only pitch a second line before it is cut.
     wraps: { false: { name: "truncate" }, true: { name: "line-clamp-2 text-center wrap-break-word" } },
   },
@@ -305,6 +306,7 @@ export function PupilDisc({
           id={photo ?? null}
           kind="spieler"
           size={40}
+          onFill
         />
       )}
       {mark !== undefined && <span className={s.armband()}>{mark.label}</span>}
