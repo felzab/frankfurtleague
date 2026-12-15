@@ -76,7 +76,7 @@ const calls = backend.sent;
 const { saveAufstellung } = await import("./saveAufstellung");
 
 describe("the league's save of a line-up", () => {
-  // The harm, each answered „Gespeichert“: another match's or club's line-up written, the half left alone emptied, or a
+  // The harm, each answered „Gespeichert“: another match's or club's line-up written, what it left alone emptied, or a
   // pupil put on a spot the editor did not show him on.
   it("writes the line-up of the match and the club it names, whole, in its formation, each starter on his spot", async () => {
     const answer = await saveAufstellung({

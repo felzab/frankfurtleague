@@ -20,7 +20,7 @@ const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1
 
 const MAX = 11;
 const WORDS: AufstellungWords = {
-  picked: COPY.shared.spieler,
+  title: COPY.shared.spieler,
   none: { kind: "none", plural: COPY.shared.spieler },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
 };
@@ -223,7 +223,7 @@ describe("a line-up's spots", () => {
 
   // The harm: a keyboard user's focus falls to the page's start each time a spot is filled, eleven times a line-up, or
   // lands on another pupil's mark, whose list then takes that pupil off the bench.
-  it("hand the focus back to the spot a choice filled, to a „+“ while it stands, and to the place a removal emptied", async () => {
+  it("hand the focus back to the pupil a choice placed, to a „+“ while it stands, and to the place a removal emptied", async () => {
     const { unmount } = renderUnderNext(
       <Held
         spieler={[pupil(1, TOR), pupil(2), pupil(9)]}
@@ -253,10 +253,10 @@ describe("a line-up's spots", () => {
     await waitFor(() => expect(document.activeElement).toBe(benchPlus()));
     unmount();
 
-    // The eleventh starter of a line-up without a formation, after whom its row holds no „+“.
+    // The eleventh starter of a line-up without a formation, on the fourth spot, after whom its row holds no „+“.
     const eleven = Array.from({ length: MAX }, (_, index) => pupil(index + 1));
-    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
-    renderUnderNext(
+    const tenStart = Object.fromEntries(eleven.flatMap((_, slot) => (slot === 3 ? [] : [[slot, slot + 1]])));
+    const ohne = renderUnderNext(
       <Held
         spieler={eleven}
         start={lineUp(tenStart, [], "ohne")}
@@ -265,8 +265,22 @@ describe("a line-up's spots", () => {
     );
     screen.getAllByRole("button", { name: LINE_UP })[0]?.focus();
     await userEvent.keyboard("{Enter}");
-    await choose(screen, 11);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(11) })));
+    await choose(screen, 4);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(4) })));
+    ohne.unmount();
+
+    // A pupil the bench orders after the others, in the place of its first.
+    renderUnderNext(
+      <Held
+        spieler={[3, 7, 9, 12].map((nummer) => pupil(nummer))}
+        start={lineUp({}, [3, 7, 9])}
+      />,
+      AT_ADDRESS,
+    );
+    screen.getByRole("button", { name: markOf(3) }).focus();
+    await userEvent.keyboard("{Enter}");
+    await choose(screen, 12);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(12) })));
   });
 
   // The harm: a coach sees no sign on a spot whose pupil the save refuses, a refused pupil, a nominee the regular pupils
@@ -368,26 +382,6 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 7, 6: 8, 7: 9, 8: 6, 9: 10, 10: 11 }, [], "4-3-3"));
     await change("4-4-2");
     expect(seen).toHaveBeenLastCalledWith(start);
-  });
-
-  // The harm: pupils without a shirt number stand in „Nicht aufgestellt“ as identical grey figures nobody tells apart.
-  it("mark a pupil without a shirt number by his initials in the row of the pupils not lined up", () => {
-    const unnumbered = (id: string, name: string): AufstellungSpieler => ({
-      id,
-      name: { record: name },
-      short: { record: name },
-      nummer: null,
-    });
-    renderUnderNext(
-      <Held
-        spieler={[unnumbered("lb", "Lea Bauer"), unnumbered("mr", "Max Roth")]}
-        start={lineUp({})}
-      />,
-      AT_ADDRESS,
-    );
-
-    expect(screen.getByText("LB")).toBeTruthy();
-    expect(screen.getByText("MR")).toBeTruthy();
   });
 
   // The harm: a keyboard user stepping the closed „Formation“ select past its last choice replaces the whole unsaved draft

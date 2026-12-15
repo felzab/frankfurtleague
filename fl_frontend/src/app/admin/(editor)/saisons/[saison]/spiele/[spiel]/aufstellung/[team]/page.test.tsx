@@ -16,6 +16,7 @@ const TEAM = "6890a1b2c3d4e5f607250012";
 const OTHER_TEAM = "6890a1b2c3d4e5f607250011";
 const SPIEL = "6890a1b2c3d4e5f607250021";
 const PUPIL = "6890a1b2c3d4e5f607250031";
+const OTHER_PUPIL = "6890a1b2c3d4e5f607250032";
 
 const AT_ADDRESS: NextContexts = { pathname: "/admin/saisons/2027/spiele/spiel/aufstellung/team", params: {} };
 
@@ -85,16 +86,16 @@ describe("a club's line-up at the league's address", () => {
     expect(write?.body).toStrictEqual({ formation: "4-4-2", spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }], version: null });
   });
 
-  // The harm: a warning on a pupil who played and left the club since has an administrator take him out of the match's
-  // public record, where no save can put him back.
-  it("warns of a pupil who left the squad before the team's lock, and draws him plain once the match is past it", async () => {
+  // The harm: a pupil who played and left the club since drops out of the match's public record, by a warning that has an
+  // administrator remove him or a choice for his spot that leaves him in no list, and no save can put him back.
+  it("warns of a pupil who left the squad before the team's lock, and past it draws him plain and keeps him in reach", async () => {
     onTestFinished(() => {
       answered = AUFSTELLUNG;
     });
     const markIn = async (phase: FLAufstellungPhase) => {
       answered = {
         ...AUFSTELLUNG,
-        kader: [],
+        kader: AUFSTELLUNG.kader.map((row) => ({ ...row, spieler_id: OTHER_PUPIL, first_name: "Max", last_name: "Roth", nummer: "8" })),
         named: AUFSTELLUNG.kader,
         formation: "4-4-2",
         spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],
@@ -113,12 +114,18 @@ describe("a club's line-up at the league's address", () => {
         reason: document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent,
         warns: mark.querySelector(".lucide-triangle-alert") !== null,
       };
-      unmount();
-      return shown;
+      return { shown, unmount };
     };
 
-    expect(await markIn("overdue")).toStrictEqual({ reason: COPY.kader.deregistered, warns: true });
-    expect(await markIn("locked")).toStrictEqual({ reason: undefined, warns: false });
+    const ahead = await markIn("overdue");
+    expect(ahead.shown).toStrictEqual({ reason: COPY.kader.deregistered, warns: true });
+    ahead.unmount();
+
+    expect((await markIn("locked")).shown).toStrictEqual({ reason: undefined, warns: false });
+    await userEvent.click(screen.getByRole("button", { name: /Lea Bauer/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Max Roth/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Max Roth/ }));
+    expect(screen.getByRole("option", { name: /Lea Bauer/ })).toBeTruthy();
   });
 
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never
@@ -137,6 +144,6 @@ describe("a club's line-up at the league's address", () => {
     );
 
     expect(screen.getByText(COPY.shared.empty.unrecordedOne(COPY.shared.kader))).toBeTruthy();
-    expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.picked))).toBeTruthy();
+    expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.title))).toBeTruthy();
   });
 });

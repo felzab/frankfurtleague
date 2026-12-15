@@ -6,7 +6,6 @@ import {
   catalogue,
   DATE_OPEN,
   EFFECTIVE_FROM,
-  FORMATION,
   GRANT,
   GRUPPE,
   K_O_RUNDE,
@@ -64,6 +63,7 @@ const ELFMETERSCHIESSEN = "Elfmeterschießen";
 const AFTER_ELFMETERSCHIESSEN = "n.\u00A0E.";
 const SIGN_IN = "Anmeldung";
 const KADER = "Kader";
+const FORMATION = "Formation";
 const ENTRY = "Eintrag";
 const startelfCount = (count: number, max: number) => `Startelf ${formatNumber(count)} von ${formatNumber(max)}`;
 const DELETED = "Gelöscht";

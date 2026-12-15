@@ -72,14 +72,17 @@ export type AufstellungSpieler = {
    * `startersMax` are, and no more of them than that gap leaves.
    */
   nominee?: boolean;
-  /** What a pupil the squad no longer holds is, the reason his mark warns with; once taken out, no list offers him again. */
+  /**
+   * What a pupil the squad no longer holds is: before the lock the reason his mark warns with, and once taken out then, no
+   * list offers him again.
+   */
   gone?: Copy;
 };
 
 /** The words the caller's season decides, or the server's catalogue alone holds. */
 export type AufstellungWords = {
-  /** The line-up's card. */
-  picked: Copy;
+  /** The title of the line-up's card. */
+  title: Copy;
   /** In the line-up's place while it names nobody and nobody may change it. */
   none: EmptyStateProps;
   /** In the other card's place where the team has no squad. */
@@ -104,8 +107,8 @@ const placeOf = (value: AufstellungValue, id: string): Place | null => {
 const named = (value: AufstellungValue) => [...value.spots.filter((id) => id !== FREE), ...value.bench];
 
 /**
- * `pupil` to `to`, or out of the line-up where it is `null`: he and whoever holds `to` change places, so one taken from
- * „Nicht aufgestellt“ sends the holder there, and nobody is ever placed twice or lost.
+ * `pupil` to `to`, or out of the line-up where it is `null`: he and whoever holds `to` change places, so nobody is
+ * placed twice, and whoever leaves goes to „Nicht aufgestellt“, save before the lock one the squad no longer holds.
  */
 function moved(value: AufstellungValue, pupil: string, to: Place | null, holder: string | null): AufstellungValue {
   const swapped = (id: string) => (id === pupil ? (holder ?? FREE) : id === holder ? pupil : id);
@@ -221,16 +224,17 @@ export function Aufstellung({
   // The draft as the last formation drawing lines was left, whose spots a step back to it seats again.
   const [kept, setKept] = useState<AufstellungValue | null>(null);
 
-  // How many adds left a „+“ standing: counted off every key, so the „+“ keeps its own as the row before it grows.
-  const [added, setAdded] = useState(0);
-  /** A row's control by its place among the row's controls, so a removal or a swap leaves the next pupil's or the „+“ there. */
-  const controlKey = (place: number) => `control-${String(place - added)}`;
+  // How far the control to take the focus has moved in its row with each choice: counted off every key, so the control
+  // pressed becomes that one.
+  const [shifted, setShifted] = useState(0);
+  /** A row's control by its place among the row's controls, so a removal leaves the next pupil's or the „+“ there. */
+  const controlKey = (place: number) => `control-${String(place - shifted)}`;
 
   const byId = new Map(spieler.map((pupil) => [pupil.id, pupil]));
   const lines = linesOf(value.formation);
   const pupilsOf = (ids: Iterable<string>) => [...ids].flatMap((one) => byId.get(one) ?? []).sort(byNummer);
   const inLineUp = new Set(named(value));
-  const rest = spieler.filter((pupil) => pupil.gone === undefined && !inLineUp.has(pupil.id)).sort(byNummer);
+  const rest = spieler.filter((pupil) => (pastLock || pupil.gone === undefined) && !inLineUp.has(pupil.id)).sort(byNummer);
   const hasKader = spieler.some((pupil) => pupil.gone === undefined);
   const namelessAt = new Set(nameless.map((entry) => entry.slot));
   const namelessOnBench = nameless.filter((entry) => !entry.starts);
@@ -283,8 +287,14 @@ export function Aufstellung({
   };
 
   /** What a list says of a pupil under his name, the `reason` he cannot be chosen in his position's place. */
-  const lineOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
+  const factsOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
     COPY.shared.line([reason === null ? (pupil.position ?? null) : null, pupil.nominee === true ? COPY.shared.state.nominee : null, reason]);
+
+  /** The place of `pupil` among the controls of the row holding `to`, or of the „+“ after them where it is `null`. */
+  const controlPlace = (of: AufstellungValue, to: Place, pupil: string | null) => {
+    const row = to === "bench" ? pupilsOf(of.bench).map((one) => one.id) : of.spots.filter((one) => byId.has(one));
+    return pupil === null ? row.length : row.indexOf(pupil);
+  };
 
   /** A pupil's row in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
   const rowOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): SpotRow => {
@@ -295,10 +305,12 @@ export function Aufstellung({
       name: pupil.name,
       nummer: pupil.nummer,
       mark: pupil.mark,
-      line: lineOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
+      facts: factsOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
       locked,
       onChoose: () => {
-        if (holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0)) setAdded(added + 1);
+        // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
+        const plusStands = holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0);
+        setShifted(shifted + controlPlace(next, to, plusStands ? null : pupil.id) - controlPlace(value, to, holder));
         onChange(next);
       },
     };
@@ -326,11 +338,7 @@ export function Aufstellung({
   };
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
-  /**
-   * Why someone must act on a placed pupil, the one place it is judged, each case one line: the save's refusal of the
-   * pupil, a named nominee the regular pupils leave no gap for, a pupil the squad no longer holds while the match is
-   * ahead. Nobody can act on a read-only line-up.
-   */
+  /** Why someone must act on a placed pupil, judged here alone; nobody can act on a read-only line-up. */
   const issueOf = (pupil: AufstellungSpieler): Copy | undefined => {
     if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
@@ -358,6 +366,7 @@ export function Aufstellung({
           spoken={pupil.name}
           mark={pupil.mark}
           issue={issue && { id: describedBy(pupil), reason: issue }}
+          wraps={readOnly}
         />
       );
     const groups = groupsFor(to, pupil);
@@ -380,7 +389,7 @@ export function Aufstellung({
             name: pupil.name,
             nummer: pupil.nummer,
             mark: pupil.mark,
-            line: lineOf(pupil),
+            facts: factsOf(pupil),
             issue,
             onRemove: () => onChange(moved(value, pupil.id, null, null)),
           }
@@ -436,6 +445,7 @@ export function Aufstellung({
           <span className="font-numeric">{aufstellungStarters(value, nameless)}</span>
         </h3>
         <MarkRow
+          read={readOnly}
           marks={[
             ...rowSlots.map(
               (slot) =>
@@ -448,6 +458,7 @@ export function Aufstellung({
     ) : (
       <Pitch
         lines={lines}
+        readOnly={readOnly}
         spots={value.spots.map((_, slot) => spotOf(slot))}
       />
     );
@@ -456,7 +467,7 @@ export function Aufstellung({
     <>
       <section className={s.card()}>
         <div className={s.band()}>
-          <h2 className={s.title()}>{words.picked}</h2>
+          <h2 className={s.title()}>{words.title}</h2>
           <span className={s.count()}>{namedCount}</span>
         </div>
         <div className={s.body()}>
@@ -485,6 +496,7 @@ export function Aufstellung({
                   </h3>
                   <MarkRow
                     beside
+                    read={readOnly}
                     marks={[
                       ...benchPupils.map((pupil, place) => [controlKey(place), controlOf("bench", pupil)] as const),
                       ...namelessOnBench.map((_, place) => [`nameless-${String(place)}`, namelessMark("bench")] as const),

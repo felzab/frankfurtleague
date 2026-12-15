@@ -7,7 +7,7 @@ import type { FLAufstellungResponse, FLAufstellungSpieler } from "@/core/generat
 import type { AufstellungSpieler, AufstellungWords } from "@/kit/Aufstellung";
 
 export const AUFSTELLUNG_WORDS: AufstellungWords = {
-  picked: SERVER_COPY.saison.spiel.aufstellung,
+  title: SERVER_COPY.saison.spiel.aufstellung,
   none: { kind: "none", plural: SERVER_COPY.saison.spiel.aufstellung },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
 };

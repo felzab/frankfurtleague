@@ -80,7 +80,7 @@ export function Select({
       value={value}
       defaultValue={defaultValue}
       // Every option's id is a string, so the key handed back is one.
-      onChange={(key) => onChange?.(key === null ? null : String(key))}
+      onChange={onChange && ((key) => onChange(key === null ? null : String(key)))}
       isRequired={lock.isRequired}
       // Nothing while none is chosen, as an empty text field shows nothing: no field has a placeholder,
       // and React Aria's own, „Element wählen“, is words outside the catalogue.
@@ -107,7 +107,7 @@ export function Select({
       />
       <OptionList
         options={options}
-        {...(act === undefined ? {} : { act })}
+        act={act}
       />
     </AriaSelect>
   );
