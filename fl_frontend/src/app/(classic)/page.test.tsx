@@ -71,8 +71,8 @@ describe("the landing's season card before the start", () => {
   });
 });
 
-// From the start day a season may hold no result and no match dated ahead, which left its card a title and a chip over
-// nothing.
+// From the start day a season may hold no result and no match dated ahead, which without a sentence leaves its card a
+// title and a chip over nothing.
 describe("the landing's season card once running", () => {
   it("says that no result is in yet where it has no match to list", async () => {
     const page = await rendered(null, null, { ...SAISON, state: "running", recent: [], upcoming: [] });

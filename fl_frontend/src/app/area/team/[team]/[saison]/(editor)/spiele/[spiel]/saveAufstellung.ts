@@ -36,7 +36,7 @@ const SaveAufstellung = z.object({
     .partial(),
 });
 
-/** The write takes the line-up whole, so the half the editor left alone is read again here and sent as stored. */
+/** The write takes the line-up whole, so what the editor left alone is read again here and sent as stored. */
 export const saveAufstellung = action({
   lane: "person",
   // The backend judges the seat on the club in the fixture's season inside the write.

@@ -34,7 +34,7 @@ const SaveAufstellung = z.object({
 });
 
 /**
- * The write takes the line-up whole, so the half the editor left alone is sent as stored, read again here, and a
+ * The write takes the line-up whole, so what the editor left alone is sent as stored, read again here, and a
  * line-up saved since the editor's version is refused as stale rather than written over.
  */
 export const saveAufstellung = action({

@@ -81,8 +81,8 @@ export type AufstellungSpieler = {
 
 /** The words the caller's season decides, or the server's catalogue alone holds. */
 export type AufstellungWords = {
-  /** The line-up's card. */
-  picked: Copy;
+  /** The title of the line-up's card. */
+  title: Copy;
   /** In the line-up's place while it names nobody and nobody may change it. */
   none: EmptyStateProps;
   /** In the other card's place where the team has no squad. */
@@ -287,7 +287,7 @@ export function Aufstellung({
   };
 
   /** What a list says of a pupil under his name, the `reason` he cannot be chosen in his position's place. */
-  const lineOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
+  const factsOf = (pupil: AufstellungSpieler, reason: Copy | null = null) =>
     COPY.shared.line([reason === null ? (pupil.position ?? null) : null, pupil.nominee === true ? COPY.shared.state.nominee : null, reason]);
 
   /** The place of `pupil` among the controls of the row holding `to`, or of the „+“ after them where it is `null`. */
@@ -305,7 +305,7 @@ export function Aufstellung({
       name: pupil.name,
       nummer: pupil.nummer,
       mark: pupil.mark,
-      line: lineOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
+      facts: factsOf(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : null),
       locked,
       onChoose: () => {
         // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
@@ -338,11 +338,7 @@ export function Aufstellung({
   };
 
   const describedBy = (pupil: AufstellungSpieler) => `${id}-${pupil.id}`;
-  /**
-   * Why someone must act on a placed pupil, the one place it is judged, each case one line: the save's refusal of the
-   * pupil, a named nominee the regular pupils leave no gap for, a pupil the squad no longer holds while the match is
-   * ahead. Nobody can act on a read-only line-up.
-   */
+  /** Why someone must act on a placed pupil, judged here alone; nobody can act on a read-only line-up. */
   const issueOf = (pupil: AufstellungSpieler): Copy | undefined => {
     if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
@@ -393,7 +389,7 @@ export function Aufstellung({
             name: pupil.name,
             nummer: pupil.nummer,
             mark: pupil.mark,
-            line: lineOf(pupil),
+            facts: factsOf(pupil),
             issue,
             onRemove: () => onChange(moved(value, pupil.id, null, null)),
           }
@@ -471,7 +467,7 @@ export function Aufstellung({
     <>
       <section className={s.card()}>
         <div className={s.band()}>
-          <h2 className={s.title()}>{words.picked}</h2>
+          <h2 className={s.title()}>{words.title}</h2>
           <span className={s.count()}>{namedCount}</span>
         </div>
         <div className={s.body()}>

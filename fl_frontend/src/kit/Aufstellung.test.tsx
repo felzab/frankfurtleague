@@ -20,7 +20,7 @@ const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1
 
 const MAX = 11;
 const WORDS: AufstellungWords = {
-  picked: COPY.shared.spieler,
+  title: COPY.shared.spieler,
   none: { kind: "none", plural: COPY.shared.spieler },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
 };

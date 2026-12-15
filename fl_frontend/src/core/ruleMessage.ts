@@ -89,7 +89,7 @@ const PATTERNED = {
   // The acceptance's shorthand left empty for a new school, and an application naming no school.
   payload_refused: required,
   bewerbung_submission_subject_unresolved: required,
-  // A pupil a report or a line-up names who left the squad since, as the line-up's row marks one.
+  // A pupil a report or a line-up names who left the squad since.
   spieler_not_in_kader: () => COPY.kader.deregistered,
   // The administration's own phrases for a club out of the season, a forfeit picked before both sides are known, and a
   // club an open application names, a state no entry of the catalogue words.

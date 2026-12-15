@@ -40,7 +40,7 @@ const spotList = tv({
     words: "grid min-w-0 flex-1 gap-0.5",
     // A long name takes a second line rather than be cut, since the list is where a pupil is told from another.
     name: "flex min-w-0 items-center gap-2 leading-tight font-medium",
-    line: "text-xs text-fg-muted",
+    facts: "text-xs text-fg-muted",
   },
   variants: {
     size: {
@@ -51,7 +51,7 @@ const spotList = tv({
       },
       phone: {
         head: "min-h-14 pb-2 text-base",
-        // Scrolls once the sheet stands whole, and hands a swipe past its top to the sheet, as React Aria's own example does.
+        // Scrolls once the sheet stands whole, and hands a swipe past its top to the sheet.
         list: "overflow-hidden overscroll-auto pb-[calc(1rem+var(--sheet-scroll-padding-y))] group-data-expanded/sheet:overflow-y-auto",
         row: "min-h-14 py-1.5 text-base",
       },
@@ -62,9 +62,9 @@ const spotList = tv({
 });
 
 /** A pupil as the list shows him: the shirt number in his circle, the whole name, the role's letter and a muted line of facts. */
-type ListedPupil = { name: Words; nummer: number | null; mark?: RolleMarkProps; line: Copy };
+type ListedPupil = { name: Words; nummer: number | null; mark?: RolleMarkProps; facts: Copy };
 
-/** A pupil to choose, who stays in the keys' reach where `locked`, so his line can say why. */
+/** A pupil to choose, who stays in the keys' reach where `locked`, so his facts can say why. */
 export type SpotRow = ListedPupil & { id: string; locked: boolean; onChoose: () => void };
 
 /** The pupils who stand in one place of the line-up, under its name. */
@@ -74,15 +74,14 @@ export type SpotGroup = { head: Copy; rows: ReadonlyArray<SpotRow> };
 type SpotHolder = ListedPupil & { issue?: Copy; onRemove: () => void };
 
 /**
- * Moves the page until `spot` stands in the middle of the 30 % a phone's sheet leaves above it (`SheetFrame`'s
- * `belowTrigger`), on a short screen just under the frame's band, the page made long enough to scroll that far, and
- * answers the way back to where it stood. Both ways are one step: a page still gliding back would carry the next spot
- * from under the finger, whose press then names nobody.
+ * Scrolls `spot` into the 30 % `SheetFrame`'s `belowTrigger` leaves above it on a phone and answers the way back, each in
+ * one step, since a page still gliding would carry the next spot from under the finger.
  */
 function lift(spot: Element): () => void {
   const { body } = document;
   const from = window.scrollY;
   const { top, height } = spot.getBoundingClientRect();
+  // The middle of that room, on a short screen just under the frame's band.
   const middle = Math.max(window.innerHeight * 0.15, 96);
   const to = Math.max(0, from + top + height / 2 - middle);
   body.style.minHeight = `${String(to + window.innerHeight)}px`;
@@ -111,10 +110,7 @@ function Lowered({ back }: { back: RefObject<(() => void) | null> }) {
   return null;
 }
 
-/**
- * Takes the focus as the row mounts, the list opened by a press, rather than through `autoFocus`, which the lint bans for
- * a load-time grab: the list itself mounts before its rows.
- */
+/** Takes the focus as the row mounts, the list opened by a press, where the lint bans `autoFocus`. */
 const takeFocus = (row: HTMLElement | null) => row?.focus({ preventScroll: true });
 
 function Name({ name, mark }: Pick<ListedPupil, "name" | "mark">) {
@@ -143,8 +139,8 @@ type SpotListProps = {
 };
 
 /**
- * A spot of a line-up and the list that names a pupil for it: beside the spot on desktop, and on a phone a sheet under
- * it. The button is one element whoever holds the spot, so the focus a choice or a close hands back finds it.
+ * A spot of a line-up and the list that names a pupil for it, its button one element whoever holds the spot, so the
+ * focus a close hands back finds it.
  */
 export function SpotList({ ground, describedBy, children, ...asked }: SpotListProps) {
   const [isOpen, setOpen] = useOpenUntilHidden();
@@ -177,7 +173,7 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
               <h2 className={s.name()}>
                 <Name {...holder} />
               </h2>
-              {holder.line !== "" && <span className={s.line()}>{holder.line}</span>}
+              {holder.facts !== "" && <span className={s.facts()}>{holder.facts}</span>}
               {holder.issue !== undefined && <span className="text-xs text-danger">{holder.issue}</span>}
             </div>
             <Button
@@ -230,11 +226,11 @@ export function SpotList({ ground, describedBy, children, ...asked }: SpotListPr
                       className={s.name()}>
                       <Name {...row} />
                     </Text>
-                    {row.line !== "" && (
+                    {row.facts !== "" && (
                       <Text
                         slot="description"
-                        className={s.line()}>
-                        {row.line}
+                        className={s.facts()}>
+                        {row.facts}
                       </Text>
                     )}
                   </span>

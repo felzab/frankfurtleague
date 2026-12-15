@@ -144,6 +144,6 @@ describe("a club's line-up at the league's address", () => {
     );
 
     expect(screen.getByText(COPY.shared.empty.unrecordedOne(COPY.shared.kader))).toBeTruthy();
-    expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.picked))).toBeTruthy();
+    expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.title))).toBeTruthy();
   });
 });
