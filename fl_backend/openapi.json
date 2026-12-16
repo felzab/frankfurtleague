@@ -23703,7 +23703,7 @@
     },
     "/api/spieler/self/saisons/{saison_id}": {
       "get": {
-        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each\none's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name\nthem or none is stored.",
+        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of\nthose for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches\nthem, and null where it does not name them or none is stored.",
         "operationId": "spieler_get_self_saison",
         "parameters": [
           {

@@ -2560,9 +2560,9 @@ export const SpielerPatchEinwilligungBody = zod
 /**
  * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
- * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
- * them or none is stored.
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of
+ * those for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches
+ * them, and null where it does not name them or none is stored.
  * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const SpielerGetSelfSaisonParams = zod.object({

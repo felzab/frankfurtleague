@@ -5,7 +5,9 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { austrittChip } from "@/features/teams/team";
 
 import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
+import { scoreOutcome } from "./ergebnis";
 
+import type { Pair } from "@/core/format";
 import type { FLSonderereignis, FLSpielJoined } from "@/core/generated/client/types";
 
 const GOETHE = "0".repeat(24);
@@ -40,6 +42,18 @@ describe("how a match went for one of its clubs", () => {
     expect([outcomeFor(spiel([2, 1]), GOETHE), outcomeFor(spiel([2, 1]), HELMHOLTZ)]).toStrictEqual(["won", "lost"]);
     expect([outcomeFor(spiel([0, 3]), GOETHE), outcomeFor(spiel([0, 3]), HELMHOLTZ)]).toStrictEqual(["lost", "won"]);
     expect(outcomeFor(spiel([1, 1]), HELMHOLTZ)).toBe("drawn");
+  });
+});
+
+describe("the outcome under a typed score", () => {
+  // The harm: „Helmholtz gewinnt 0:1“, which makes the person entering the score doubt the boxes it confirms.
+  it("names the winner's goals first, whichever side won, a shoot-out's included", () => {
+    const names = [{ record: "Goethe" }, { record: "Helmholtz" }] as const;
+    const { wins, score } = COPY.spielplan;
+    const textOf = (...[tore, added]: [Pair, Pair | null]) => scoreOutcome(tore, added, names).text;
+    expect(textOf({ team1: 2, team2: 1 }, null)).toBe(wins(names[0], score({ team1: 2, team2: 1 }, null)));
+    expect(textOf({ team1: 0, team2: 1 }, null)).toBe(wins(names[1], score({ team1: 1, team2: 0 }, null)));
+    expect(textOf({ team1: 1, team2: 1 }, { team1: 3, team2: 4 })).toBe(wins(names[1], score({ team1: 1, team2: 1 }, { team1: 4, team2: 3 })));
   });
 });
 
@@ -86,6 +100,7 @@ describe("a match as a row", () => {
     const { provisional, sonderereignis } = COPY.spielplan;
     expect([chipOf(false), chipOf(true), chipOf(null)]).toStrictEqual([provisional, undefined, undefined]);
     expect(chipOf(false, "ausgefallen")).toBe(sonderereignis.ausgefallen);
+    expect(spielRowOf({ ...spiel([2, 1]), ansetzung_confirmed: false }).chip).toBeUndefined();
   });
 
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
