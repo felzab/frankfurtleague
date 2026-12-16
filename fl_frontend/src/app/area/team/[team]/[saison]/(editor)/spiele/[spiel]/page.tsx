@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
+import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
@@ -85,22 +86,29 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
   return AUFSTELLUNG_CHIP[marks.phase];
 }
 
-/** A match with no day or hour takes no line-up, so the page says what of its slot is still open. */
+/** What the editor still waits on: the match's day or hour, or a squad, without which a stored line-up stays readable. */
+function missingOf({ spiel, kader, spieler }: FLAufstellungResponse): Copy | null {
+  const day = dayOf(spiel.date);
+  if (day === null) return COPY.spielplan.when(null, null);
+  if (spiel.time === null) return SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null));
+  return kader.length === 0 && spieler.length === 0 ? AREA_COPY.team.noKader : null;
+}
+
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
   const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);
-  const day = dayOf(found.spiel.date);
-  if (day === null || found.spiel.time === null) {
+  const missing = missingOf(found);
+  if (missing !== null) {
     return (
       <StatusPage
         scope="area"
         title={title}
         card={{
           tone: "info",
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: missing,
           next: { label: COPY.shared.end.toOverview, href: ROUTES.teamOverview.path(seat.team_id, seat.saison_id) },
         }}
       />
