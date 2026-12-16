@@ -207,7 +207,7 @@ export function BerichtEditor({
                     elfmeterschiessen
                       ? {
                           label: SPIEL.elfmeterschiessen,
-                          head: COPY.shared.afterElfmeterschiessen,
+                          head: SPIEL.elfmeterschiessenShort,
                           names: ["elfmeterschiessen1", "elfmeterschiessen2"],
                           values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
                           onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
