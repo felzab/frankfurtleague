@@ -1182,6 +1182,18 @@ def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
     return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
 
 
+def holds_an_unreachable_seat(*, row: Mapping[str, Any], states: Mapping[tuple[Any, str | None], FLOutboxStatus]) -> bool:
+    """Whether this open application waits on a person their last mail did not reach, a confirmed or an emptied seat not among them."""
+
+    if row["status"] != "submitted":
+        return False
+
+    kontakte = row.get("kontakte")
+    unreachable = unreachable_seats(row=row, states=states)
+
+    return any(seat in unreachable and person_of(kontakte, seat) is not None for seat in pending_seats(kontakte=kontakte))
+
+
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
     """Whether this stored application is a `Dublette`, `doubled` being the clubs open applications collide on."""
 
@@ -1196,6 +1208,7 @@ def bewerbung_list_row(
     # By application: the code of the club an open new school's name names, which its acceptance keeps.
     held_codes: Mapping[Any, str],
     doubled: Container[Any],
+    states: Mapping[tuple[Any, str | None], FLOutboxStatus],
 ) -> dict[str, Any]:
     """One stored application as `FLBewerbungListRow` serves it."""
 
@@ -1214,6 +1227,7 @@ def bewerbung_list_row(
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
+        "undeliverable": holds_an_unreachable_seat(row=row, states=states),
         "objected": holds_an_objection(row=row),
     }
 

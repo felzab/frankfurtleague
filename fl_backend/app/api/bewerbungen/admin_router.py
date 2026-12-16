@@ -156,6 +156,7 @@ async def get_bewerbungen_admin(
     bewerbungen_collection: BewerbungenReadCollection,
     teams_collection: TeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
+    outbox_collection: OutboxReadCollection,
     saison_id: Annotated[str, Query()],
 ) -> FLBewerbungenAdminListResponse:
     """The season's applications, newest first, holding nothing of a person, and what an acceptance would meet there.
@@ -183,16 +184,21 @@ async def get_bewerbungen_admin(
     shown = {row["_id"] for row in newest}
     # Past the newest rows, so the two reads' one order holds without a sort here.
     served = [*newest, *(row for row in confirmed if row["_id"] not in shown)]
-    (team_names, team_codes), held_codes = await concurrently(
+    (team_names, team_codes), held_codes, states = await concurrently(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served]),
         pull_held_codes(served, teams_collection=teams_collection),
+        deliveries_of(
+            outbox_collection=outbox_collection,
+            collection=Collection.BEWERBUNGEN,
+            ids=[row["_id"] for row in served if row["status"] == "submitted"],
+        ),
     )
 
     return FLBewerbungenAdminListResponse(
         saison=offer,
         bewerbungen=[
             FLBewerbungListRow.model_validate(
-                bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, held_codes=held_codes, doubled=teams)
+                bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, held_codes=held_codes, doubled=teams, states=states)
             )
             for row in served
         ],
