@@ -42,7 +42,9 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = personName(row);
   const notes = [
-    ...(row.person === null ? [] : [WORDS.returning]),
+    ...(row.is_nachnominiert ? [COPY.shared.state.nominee] : []),
+    // A person who differs may be another, so the dialog asks rather than the row says.
+    ...(row.person?.deviates_from === false ? [WORDS.returning] : []),
     ...(row.in_kader ? [WORDS.inKader] : []),
     ...(row.nummer_double ? [COPY.kader.nummerDouble] : []),
   ];
@@ -76,12 +78,11 @@ const HEAD: TableHead = {
   columns: [{ key: "received", label: COPY.shared.facts.received, hideOnPhone: true, width: "date" }],
 };
 
-/** The empty list's state: only the league mints and mails a team's registration link, so it names whom to ask. */
 const EMPTY = {
   kind: "none",
+  sentence: COPY.shared.empty.nothingOpen,
   plural: ROUTES.teamRegistrierungen.title,
   glyph: "registrierungen",
-  line: WORDS.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 async function readRegistrierungen(params: Props["params"]) {
@@ -90,13 +91,14 @@ async function readRegistrierungen(params: Props["params"]) {
 }
 
 async function drawn(read: ReturnType<typeof readRegistrierungen>) {
-  const { registrierungen } = await read;
+  const { kader_room, registrierungen } = await read;
   return {
     drawn: (
       <RegistrierungTable
         head={HEAD}
         rows={registrierungen.map(rowOf)}
-        empty={EMPTY}
+        // Only the league mints and mails a team's registration link, which a squad that counts a pupil has had.
+        empty={kader_room.size === 0 ? { ...EMPTY, line: WORDS.linkFromLeague(KONTAKT_LINK) } : EMPTY}
       />
     ),
   };

@@ -2779,6 +2779,7 @@ export interface FLOpenRegistrierung {
   /** @minLength 1 */
   first_name: string;
   in_kader: boolean;
+  is_nachnominiert: boolean;
   kader_full: boolean;
   /** @minLength 1 */
   last_name: string;

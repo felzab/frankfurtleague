@@ -6320,6 +6320,10 @@
             "title": "In Kader",
             "type": "boolean"
           },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
           "kader_full": {
             "title": "Kader Full",
             "type": "boolean"
@@ -6395,6 +6399,7 @@
           "stufe",
           "admissible",
           "kader_full",
+          "is_nachnominiert",
           "nummer_double",
           "in_kader",
           "person"
@@ -21415,7 +21420,7 @@
     },
     "/api/registrierungen/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,\nand no address, telephone number, birthdate or consent record is served for anybody.",
+        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a\nNachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent\nrecord is served for anybody.",
         "operationId": "registrierungen_get_open_registrierungen",
         "parameters": [
           {

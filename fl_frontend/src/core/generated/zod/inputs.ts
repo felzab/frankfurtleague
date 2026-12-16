@@ -1381,8 +1381,9 @@ export const RegistrierungenPostInvitationViewBody = zod
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
- * `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
- * and no address, telephone number, birthdate or consent record is served for anybody.
+ * `kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a
+ * Nachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent
+ * record is served for anybody.
  * @summary A team's pending registrations for one season
  */
 export const registrierungenGetOpenRegistrierungenPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

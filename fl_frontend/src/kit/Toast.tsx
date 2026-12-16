@@ -51,9 +51,8 @@ export function toastAnswer(answer: ActionAnswer<unknown>, done: Copy) {
   // A passkey sheet the person closed raises no toast: the act never ran, and nothing failed.
   if (!answer.ok && answer.closed === true) return;
   const line = answerLine(answer, done);
-  const word = answer.ok ? (answer.done ?? done) : done;
   // A done act's text other than its own word is its note.
-  appToast(line.tone, line.text, line.tone !== "success" || line.text !== word);
+  appToast(line.tone, line.text, line.tone !== "success" || line.text !== done);
 }
 
 const region = tv({

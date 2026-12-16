@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-import { KONTAKT_LINK } from "@/core/brand";
-import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { rowState } from "@/features/spieler/rowChip";
 import { byShirtNumber, personName, rolleMarkOf } from "@/features/spieler/spielerName";
@@ -43,7 +41,6 @@ const EMPTY = {
   one: true,
   searchPlural: COPY.shared.spieler,
   glyph: "teams",
-  line: AREA_COPY.team.registrierung.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 /**
