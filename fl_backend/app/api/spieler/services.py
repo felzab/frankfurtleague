@@ -456,8 +456,14 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "rolle": 1,
                             "is_nachnominiert": 1,
                             "inactive_since": 1,
-                            # One list in the draw's order: no fixture is both played and to come.
-                            "spiele": {"$sortArray": {"input": {"$concatArrays": ["$played", "$coming"]}, "sortBy": {"spiel_nr": 1}}},
+                            # One list in the draw's order: no fixture is both played and to come, and a pupil taken out
+                            # has no club whose next ones are theirs.
+                            "spiele": {
+                                "$sortArray": {
+                                    "input": {"$concatArrays": ["$played", {"$cond": [{"$eq": ["$inactive_since", None]}, "$coming", []]}]},
+                                    "sortBy": {"spiel_nr": 1},
+                                }
+                            },
                         }
                     },
                 ],
