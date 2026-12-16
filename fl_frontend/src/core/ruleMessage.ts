@@ -14,10 +14,7 @@ type Path = FLRefusedField["path"];
 
 type Fault = Pick<FLRefusedField, "kind" | "ctx" | "path">;
 
-/**
- * The age floor, as the box words a day past its latest: that day itself would read as a typing mistake. A date past the
- * ceiling the box's earliest day catches before the send.
- */
+/** The age floor rather than the latest day, which would read as a typing mistake. */
 const ageRange = ({ min }: Context) => (typeof min === "number" ? COPY.shared.ageFloor(min) : undefined);
 
 /** A span's end: earliest its start, which the backend's rule names, as the end box's own earliest day reads. */

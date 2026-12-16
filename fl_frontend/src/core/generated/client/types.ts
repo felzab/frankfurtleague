@@ -1352,6 +1352,17 @@ export interface FLBanListResponse {
   ban_list: FLBanListRow[];
 }
 
+/**
+ * A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written.
+ */
+export interface FLBerichtReminderData {
+  ansetzung: FLSpielMailAnsetzung;
+  kind: "bericht_reminder";
+  saison_id: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spiel_id: string;
+}
+
 export type FLBewerbungSeatState = (typeof FLBewerbungSeatState)[keyof typeof FLBewerbungSeatState];
 
 export const FLBewerbungSeatState = {
@@ -3148,6 +3159,7 @@ export interface FLOutboxHandout {
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLBerichtReminderData
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
@@ -4081,6 +4093,14 @@ export interface FLPostSpielortPayload {
 }
 
 /**
+ * The venue a create stored, which its caller may book at once.
+ */
+export interface FLPostSpielortResponse {
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+}
+
+/**
  * One club's entry into a season.
  */
 export interface FLPostTeamEntryPayload {
@@ -4979,6 +4999,15 @@ export interface FLSpielEditorTeam {
 }
 
 /**
+ * One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt.
+ */
+export interface FLSpielEditorWithoutEinwilligung {
+  name: string;
+  nummer: string | null;
+  side: FLSpielSide | null;
+}
+
+/**
  * One pupil an entry names, as the base tier serves them, without their record's id.
  *
  * The names where the pupil's consent publishes them, the surname as an initial; both null where it does not, and
@@ -5365,7 +5394,7 @@ export interface FLSpieleAdminSingleResponse {
   spieltag_start: string | null;
   stand_in_enterable: boolean;
   teams: FLSpielEditorTeam[] | null;
-  without_einwilligung: string[];
+  without_einwilligung: FLSpielEditorWithoutEinwilligung[];
 }
 
 /**

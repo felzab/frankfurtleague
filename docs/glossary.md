@@ -119,7 +119,8 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 ### `Spielbericht`
 
-**Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
+**Is:** one played fixture's report in `spielberichte`, written by its booked referee. While it is
+missing, the site reminds the referee once, by mail, from a day after the kick-off. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
 written from it, only by an administrator in the match editor. Its `bericht.adopted` flag holds that
 an administrator's save decided on what the referee last wrote, and the referee's next write lowers
@@ -201,8 +202,8 @@ than globally, by which a `Quelle` names a match.\
 is nothing to say. It is not a delete: the match keeps its row, its `spiel_nr` and its bracket slot,
 and a no-show still counts in the table through its awarded result. `spielverlust_team1` and
 `spielverlust_team2` name the side a played match is declared lost for, the rules' „Spielverlust“,
-on the public pages „Von der Liga gewertet“ and in the match editor „Spielverlust Team 1“ or
-„Spielverlust Team 2“.\
+on the public pages „Von der Liga gewertet“ and in the match editor „Spielverlust“ with the club's
+name.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLSonderereignis`; the groupings each
 reader asks, `fl_backend/app/api/spiele/schemas.py :: SONDEREREIGNIS_FORFEITED_BY` among them.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).

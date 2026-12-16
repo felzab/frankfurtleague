@@ -250,9 +250,7 @@ export const radioList = tv({ base: "flex flex-col gap-2" });
 export const choiceCard = tv({
   slots: {
     card: `grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-lg border border-border-control bg-transparent p-4 text-sm text-fg transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 data-readonly:cursor-default data-selected:border-brand data-selected:inset-ring-1 data-selected:inset-ring-brand ${hoverLook({ host: "aria" })}`,
-    words: "grid gap-1",
     title: "font-semibold",
-    line: "text-xs text-fg-muted",
   },
 });
 

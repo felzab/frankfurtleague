@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
@@ -48,11 +48,6 @@ serveBackend(({ method, path }) => {
     : undefined;
 });
 signedInRequest({ email: "pia@example.org", records: { seats: [seat({ team_id: TEAM, saison_id: "2027", saison_status: "active" })] } });
-
-beforeEach(() => {
-  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
 
 const { default: AufstellungPage } = await import("./page");
 

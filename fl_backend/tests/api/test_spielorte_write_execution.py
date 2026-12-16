@@ -111,7 +111,7 @@ class TestASpielortsWrites:
             stored, acts = await stored_with_its_acts(database, {"name": NEW_NAME})
 
         assert refusal_of(refused) == (409, Code.DUPLICATE_KEY)
-        assert created.status_code == 204
+        assert (created.status_code, created.json()) == (201, {"id": str(stored["_id"])})
         assert (stored["name"], stored["maps_query"], stored["default_mietpreis"], stored["inactive_since"]) == (
             NEW_NAME,
             f"{NEW_NAME}, {ADDRESS_LINE}, Deutschland",

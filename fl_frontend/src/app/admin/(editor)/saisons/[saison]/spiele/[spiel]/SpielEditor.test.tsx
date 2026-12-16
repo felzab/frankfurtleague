@@ -1,25 +1,31 @@
 // @vitest-environment jsdom
-import { getDefaultNormalizer, screen, waitFor } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { FLSonderereignis } from "@/core/generated/client/types";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
-
-import { SpielEditor } from "./SpielEditor";
+import { signedInRequest } from "@/test-support/session";
 
 import type { Copy } from "@/core/copy";
 import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
 
+const backend = serveBackend();
+// An administrator's session, which the venue's create runs behind.
+signedInRequest();
+
 // The editor's server actions, as the client calls them.
 vi.mock("@/features/spiele/saveSpiel", () => ({ saveSpiel: vi.fn() }));
-vi.mock("@/features/spielorte/createSpielort", () => ({ createSpielort: vi.fn() }));
 vi.mock("@/features/reports/removalActs", () => ({ removePicture: vi.fn() }));
 vi.mock("./photoActs", () => ({ uploadPhoto: vi.fn() }));
+
+const { SpielEditor } = await import("./SpielEditor");
 
 const save = vi.mocked(saveSpiel);
 
@@ -60,27 +66,27 @@ const ADOPTION: Adoption = {
   adoptable: true,
 };
 
-const SONDEREREIGNISSE = [
-  { id: "", label: COPY.spielplan.sonderereignis.none },
-  { id: "abgebrochen", label: COPY.spielplan.sonderereignis.abgebrochen },
-  { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
-];
-
 type EditorProps = Parameters<typeof SpielEditor>[0];
 
 function Editor({
   values = STORED,
   adoption = ADOPTION,
+  adoptedErgebnis,
   setAside = null,
+  spielorte = [],
   schiedsrichter = [],
   bookedRefusal,
+  withoutEinwilligung = [],
   closed,
 }: {
   values?: SpielValues;
   adoption?: Adoption | null;
+  adoptedErgebnis?: Adoption["values"];
   setAside?: Copy | null;
+  spielorte?: EditorProps["spielorte"];
   schiedsrichter?: EditorProps["schiedsrichter"];
   bookedRefusal?: Copy;
+  withoutEinwilligung?: EditorProps["withoutEinwilligung"];
   closed?: EditorProps["closed"];
 }) {
   return (
@@ -98,10 +104,10 @@ function Editor({
       }}
       quellen={{ team1: null, team2: null }}
       teams={null}
-      spielorte={[]}
+      spielorte={spielorte}
       schiedsrichter={schiedsrichter}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
-      sonderereignisse={SONDEREREIGNISSE}
+      sonderereignisse={(["", ...Object.values(FLSonderereignis)] as const).map((id) => ({ id }))}
       rules={{}}
       spielbericht={{
         head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] },
@@ -112,11 +118,12 @@ function Editor({
         setAside,
       }}
       adoption={adoption}
+      {...(adoptedErgebnis === undefined ? {} : { adoptedErgebnis })}
       showsBericht={ADOPTION.version}
       answers={[]}
       aufstellungen={[]}
       photos={[]}
-      withoutEinwilligung={[]}
+      withoutEinwilligung={withoutEinwilligung}
       spielortRules={{}}
       {...(closed === undefined ? {} : { closed })}
     />
@@ -219,6 +226,55 @@ describe("a report a save set aside", () => {
   });
 });
 
+// The harm: one goal corrected, and the save takes every goal and card of the match off the public page unannounced.
+describe("a score typed unlike the report's", () => {
+  it.each([
+    { state: "proposed", report: { adoption: ADOPTION } },
+    { state: "adopted", report: { adoption: null, adoptedErgebnis: ADOPTION.values } },
+  ])("says the save drops a report standing as $state, until the report's own score is back", async ({ report }) => {
+    renderUnderNext(<Editor {...report} />, AT_ADDRESS);
+    const dropped = () => screen.queryByText(WORDS.spielberichtDropped);
+    const type = async (tore: string) => {
+      const [box] = screen.getAllByRole("textbox", { name: new RegExp(COPY.shared.tore) });
+      if (box === undefined) throw new Error("the score shows no box for the goals");
+      await userEvent.clear(box);
+      await userEvent.type(box, tore);
+    };
+    expect(dropped()).toBeNull();
+
+    await type("2");
+    expect(dropped()).not.toBeNull();
+
+    await type("1");
+    expect(dropped()).toBeNull();
+  });
+});
+
+// The harm: a name nobody can hold against a shirt, or held against the other club's, so a pupil without the consent
+// ends up on a public picture.
+describe("the people no photo may show", () => {
+  it("stand by club and shirt number, then the ones who wear none", async () => {
+    renderUnderNext(
+      <Editor
+        withoutEinwilligung={[
+          { side: "team2", nummer: "4", name: "Jonas Kuhn" },
+          { side: "team1", nummer: null, name: "Mia Adler" },
+          { side: "team1", nummer: "10", name: "Ben Busch" },
+          { side: "team1", nummer: "7", name: "Jonas Kuhn" },
+          { side: null, nummer: null, name: "Tarek Trainer" },
+        ]}
+      />,
+      AT_ADDRESS,
+    );
+
+    const fold = screen.getByRole("button", { name: new RegExp(WORDS.withoutEinwilligung) });
+    await userEvent.click(fold);
+    const panel = document.getElementById(fold.getAttribute("aria-controls") ?? "");
+    const names = ["AHO7 Jonas Kuhn", "AHO10 Ben Busch", "AHOMia Adler", "EIC4 Jonas Kuhn", "Tarek Trainer"];
+    expect([...(panel?.children ?? [])].map(({ textContent }) => textContent)).toStrictEqual(names);
+  });
+});
+
 // The harm: a finished season's match promising with „Noch keine …“ goals and answers that can no longer come.
 describe("the editor's empty lists", () => {
   it("say none is to come on a finished season's match, and none yet on an open one", () => {
@@ -233,13 +289,63 @@ describe("the editor's empty lists", () => {
   });
 });
 
+// The harm: „Angelegt“ said and the match saved at its old ground or at none, so both clubs go to the wrong place.
+describe("a venue created from the match", () => {
+  it("stands chosen with its rent once its dialog closes, and the save books the match there", async () => {
+    const old = { option: { id: "64b000000000000000000005", label: { record: "Halle Ost" } }, price: 20 };
+    const created = { option: { id: "64b000000000000000000008", label: { record: "Halle West" } }, price: 35 };
+    backend.answerWith(({ method, path }) => (method === "POST" && path === "/spielorte" ? { id: created.option.id } : undefined));
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, spielort: old.option.id, mietpreis: "20" }}
+        // As the action's answer serves the page again, the new venue in its list.
+        spielorte={[old, created]}
+      />,
+      AT_ADDRESS,
+    );
+
+    const box = () => screen.getByRole("combobox", { name: new RegExp(COPY.spielplan.fact.spielort) });
+    await userEvent.clear(box());
+    await userEvent.type(box(), "Halle");
+    const create = COPY.shared.withObject(COPY.spielplan.fact.spielort, "create");
+    await userEvent.click(screen.getByRole("option", { name: create }));
+    const dialog = within(await screen.findByRole("dialog"));
+    for (const [label, typed] of [
+      [COPY.shared.name, " West"],
+      [COPY.shared.mietpreis, "35"],
+      [COPY.shared.address.street, "Ulmenring"],
+      [COPY.shared.address.houseNumber, "3"],
+      [COPY.shared.address.postcode, "60431"],
+    ] as const) {
+      await userEvent.type(dialog.getByRole("textbox", { name: new RegExp(`^${RegExp.escape(label)}`) }), typed);
+    }
+    await userEvent.click(dialog.getByRole("button", { name: create }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(box()).toHaveProperty("value", "Halle West");
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        id: SPIEL_ID,
+        version: 3,
+        changes: { spielort: created.option.id, mietpreis: "35" },
+        adoptsBericht: null,
+        showsBericht: 2,
+      }),
+    );
+  });
+});
+
 // The harm: the line firing at the wrong figure, so a club is charged past the contract's cap unseen.
 describe("the Kostenbeitrag's cap", () => {
   it.each([
     { mietpreis: "120", payment: "120", share: 120, warned: false },
     { mietpreis: "121", payment: "120", share: 120.5, warned: true },
+    // No referee booked: the rent alone passes it.
+    { mietpreis: "260", payment: null, share: 130, warned: true },
   ])("warns once a team's share of $share € passes it: $warned", ({ mietpreis, payment, share, warned }) => {
-    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, schiedsrichter: "64b000000000000000000006", payment };
+    const booking = payment === null ? {} : { schiedsrichter: "64b000000000000000000006", payment };
+    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, ...booking };
     renderUnderNext(<Editor values={values} />, AT_ADDRESS);
 
     // The amounts keep their no-break spaces, which the default normaliser would collapse.
@@ -306,8 +412,22 @@ describe("the referee's fee box", () => {
   });
 });
 
-// The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
 describe("the Sonderereignis select", () => {
+  // The harm: a forfeit named for the other club gives the win to the one that stayed away, and mails both clubs so.
+  it("names each forfeit by the club it goes against", () => {
+    renderUnderNext(<Editor />, AT_ADDRESS);
+
+    const posted = [...document.querySelectorAll<HTMLOptionElement>('select[name="sonderereignis"] option')];
+    const { nichtantreten } = COPY.spielplan.sonderereignis;
+    expect(Object.fromEntries(posted.map(({ value, textContent }) => [value, textContent]))).toMatchObject({
+      nichtantreten_team1: nichtantreten({ record: "Ahorn" }),
+      nichtantreten_team2: nichtantreten({ record: "Eiche" }),
+      spielverlust_team1: WORDS.spielverlust({ record: "Ahorn" }),
+      spielverlust_team2: WORDS.spielverlust({ record: "Eiche" }),
+    });
+  });
+
+  // The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
   it("takes „Keines“ back as chosen after an event, posting and saving it as the empty entry", async () => {
     renderUnderNext(<Editor values={{ ...STORED, sonderereignis: "abgebrochen" }} />, AT_ADDRESS);
     const { label, none, ausgefallen } = COPY.spielplan.sonderereignis;

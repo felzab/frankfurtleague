@@ -29,12 +29,6 @@ import type { Choice } from "./FieldParts";
  */
 type ListChoice = { id: string; label: Words; description?: Copy; isDisabled?: boolean };
 
-/**
- * An answer that needs describing: its title and the one line under it, or its title alone where the title says the
- * whole answer, as the same-person question's two do.
- */
-type DescribedChoice = Choice & { line?: Copy };
-
 /** The circle drawn for an answer, the focus ring's target, so it stays its answer's button's direct child. */
 function Circle({ isSelected, invalid }: { isSelected: boolean; invalid: boolean }) {
   return (
@@ -46,7 +40,7 @@ function Circle({ isSelected, invalid }: { isSelected: boolean; invalid: boolean
   );
 }
 
-/** One required choice of two to four, drawn as selectable cards where each answer needs describing. */
+/** One required choice of two to four, drawn as a list, or as cards where the question is the dialog's own. */
 export function RadioGroup({
   label,
   name,
@@ -64,7 +58,7 @@ export function RadioGroup({
   value?: string | null;
   defaultValue?: string | null;
   onChange?: (value: string) => void;
-} & ({ layout?: "list"; choices: readonly ListChoice[] } | { layout: "cards"; choices: readonly DescribedChoice[] })) {
+} & ({ layout?: "list"; choices: readonly ListChoice[] } | { layout: "cards"; choices: readonly Choice[] })) {
   const lock = useFieldLock(false, useBoxRule(name).required);
   return (
     <AriaRadioGroup
@@ -97,11 +91,7 @@ export function RadioGroup({
                           isSelected={isSelected}
                           invalid={isInvalid}
                         />
-                        <span className={card.words()}>
-                          <span className={card.title()}>{textOf(choice.label)}</span>
-                          {/* None without a line: an empty one would still take the grid's gap under the title. */}
-                          {choice.line !== undefined && <span className={card.line()}>{choice.line}</span>}
-                        </span>
+                        <span className={card.title()}>{textOf(choice.label)}</span>
                       </>
                     )}
                   </RadioButton>

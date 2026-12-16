@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import { KOSTENBEITRAG_CAP_EUROS } from "@/core/bounds";
 import { ADMIN_COPY } from "@/core/copy/admin";
@@ -10,6 +10,7 @@ import { removePicture } from "@/features/reports/removalActs";
 import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
+import { byShirtNumber } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
@@ -38,7 +39,7 @@ import { uploadPhoto } from "./photoActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
-import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
+import type { FLSaisonPhase, FLSonderereignis, FLSpielEditorWithoutEinwilligung } from "@/core/generated/client/types";
 import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
 import type { AdoptActs } from "@/kit/AdoptLine";
 import type { AnswerRow } from "@/kit/AnswerRows";
@@ -73,6 +74,9 @@ export type Spielbericht = {
   setAside: Copy | null;
 };
 
+/** An event the match may carry, `""` for none, and why it is not to be chosen; the editor words it by the clubs in its draft. */
+export type SonderereignisChoice = { id: "" | FLSonderereignis; locked?: Copy };
+
 /** A picker's entry and the price it brings into the box under it, `null` where it holds none to bring. */
 type Booking<Price extends number | null = number> = { option: Option; price: Price };
 
@@ -100,6 +104,7 @@ export function SpielEditor({
   rules,
   spielbericht,
   adoption,
+  adoptedErgebnis,
   showsBericht,
   answers,
   aufstellungen,
@@ -128,19 +133,21 @@ export function SpielEditor({
   schiedsrichter: ReadonlyArray<Booking<number | null>>;
   /** Why the save would refuse the stored booking on the next save moving the match's day or sides, the picker's note. */
   bookedRefusal?: Copy;
-  sonderereignisse: readonly Option[];
+  sonderereignisse: readonly SonderereignisChoice[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
   spielbericht: Spielbericht;
   adoption: Adoption | null;
+  /** The result of a report already adopted, as the fields hold it, which a save leaving another takes off the public page. */
+  adoptedErgebnis?: Adoption["values"];
   /** The version of the report shown, `null` where none stands: a save leaving a result unlike it sets it aside. */
   showsBericht: number | null;
   answers: readonly AnswerRow[];
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
   /** The ids of the match's photos. */
   photos: readonly string[];
-  /** The names of the match's people whom no photo may show, each once. */
-  withoutEinwilligung: readonly string[];
+  /** The match's people whom no photo may show, each once. */
+  withoutEinwilligung: readonly FLSpielEditorWithoutEinwilligung[];
   /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
   closed?: Copy;
@@ -187,6 +194,19 @@ export function SpielEditor({
   // this state itself when Next hides the page.
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  // The venue created is the one the match is moved to, so it stands in the box as one chosen from the list does.
+  const createAndChoose = async (formData: FormData) => {
+    const answer = await createSpielort(formData);
+    if (answer.ok) {
+      const mietpreis = formData.get("default_mietpreis");
+      // A form's action runs in a transition, and an update after its `await` commits outside it.
+      startTransition(() => {
+        set("spielort", answer.value);
+        if (typeof mietpreis === "string") set("mietpreis", mietpreis);
+      });
+    }
+    return answer;
+  };
 
   const teamOf = (id: string | null) => (id === null ? undefined : teams?.find((each) => each.id === id));
   // Each side's field named by its club, as it now stands in the draft, a club picked by hand with the plaque the
@@ -200,6 +220,18 @@ export function SpielEditor({
   };
   const scoreSides: readonly [ScoreSide, ScoreSide] = [sideOf("team1"), sideOf("team2")];
   const sideNames: readonly [Words, Words] = [scoreSides[0].name, scoreSides[1].name];
+  // Each forfeit by the club it goes against, as the side stands in the draft, since nothing on the page numbers the clubs.
+  const { none, ausgefallen, nichtantreten, abgebrochen, annulliert } = COPY.spielplan.sonderereignis;
+  const sonderereignisLabels: Readonly<Record<SonderereignisChoice["id"], Copy>> = {
+    "": none,
+    ausgefallen,
+    nichtantreten_team1: nichtantreten(sideNames[0]),
+    nichtantreten_team2: nichtantreten(sideNames[1]),
+    abgebrochen,
+    annulliert,
+    spielverlust_team1: WORDS.spielverlust(sideNames[0]),
+    spielverlust_team2: WORDS.spielverlust(sideNames[1]),
+  };
   const bothSides = draft.team1 !== null && draft.team2 !== null;
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
@@ -220,6 +252,15 @@ export function SpielEditor({
       sonderereignis,
     );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
+  // Whether the score typed is not the standing report's, proposed or adopted, with a shoot-out counted only while shown.
+  const reported = adoption === null || adoption.differing ? adoptedErgebnis : adoption.values;
+  const scoredValues: SpielValues = elfmeterschiessen ? draft : { ...draft, elfmeterschiessen1: "", elfmeterschiessen2: "" };
+  const dropsBericht =
+    reported !== undefined &&
+    scored &&
+    draft.tore1 !== "" &&
+    draft.tore2 !== "" &&
+    Object.entries(reported).some(([key, value]) => scoredValues[key as keyof SpielValues] !== value);
   const storedScore =
     record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
@@ -233,6 +274,9 @@ export function SpielEditor({
   // save then sends no booking for it.
   const euros = (shown: boolean, typed: string) => (shown && typed !== "" ? Number(typed) : 0);
   const kostenbeitrag = (euros(draft.spielort !== null, draft.mietpreis) + euros(draft.schiedsrichter !== null, draft.payment)) / 2;
+  // A warning alone: the teams may agree to more in text form, so the save still takes it.
+  const overCap =
+    kostenbeitrag > KOSTENBEITRAG_CAP_EUROS ? { consequence: WORDS.kostenbeitragOverCap(kostenbeitrag, KOSTENBEITRAG_CAP_EUROS) } : {};
 
   const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
     if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
@@ -292,6 +336,11 @@ export function SpielEditor({
             ),
           },
         ];
+  // As a picture shows them: each club's pupils by shirt, then the contact people and the referee, who wear no number.
+  const notToShow = [
+    ...(["team1", "team2"] as const).flatMap((side) => withoutEinwilligung.filter((person) => person.side === side).toSorted(byShirtNumber)),
+    ...withoutEinwilligung.filter((person) => person.side === null),
+  ];
   // Open on a finished season's match too, since a final's photos may come after the season's end.
   const photoSection: EditorSection = {
     id: "photos",
@@ -304,18 +353,22 @@ export function SpielEditor({
         upload={uploadPhoto}
         carry={{ spiel_id: record.id }}>
         {/* Folded, since it can name both squads whole. */}
-        {withoutEinwilligung.length > 0 && (
+        {notToShow.length > 0 && (
           <BlockBox>
             <CardFold
               title={WORDS.withoutEinwilligung}
               level={3}
-              count={withoutEinwilligung.length}>
-              {withoutEinwilligung.map((name) => (
-                <CardActRow
-                  key={name}
-                  name={{ record: name }}
-                />
-              ))}
+              count={notToShow.length}>
+              {notToShow.map(({ side, nummer, name }, index) => {
+                const plaque = side === null ? null : (sides[side]?.plaque ?? null);
+                return (
+                  <CardActRow
+                    key={index}
+                    name={{ record: nummer === null ? name : `${nummer} ${name}` }}
+                    {...(plaque === null ? {} : { plaque })}
+                  />
+                );
+              })}
             </CardFold>
           </BlockBox>
         )}
@@ -388,6 +441,8 @@ export function SpielEditor({
                   unit={COPY.shared.unit.euro}
                   value={draft.mietpreis}
                   onChange={(mietpreis) => set("mietpreis", mietpreis)}
+                  // Under the fee once a referee is booked, so the line stands once, under the last box it adds.
+                  {...(draft.schiedsrichter === null ? overCap : {})}
                 />
               )}
               {/* The booking is the Ansetzung's, the fee under the referee as the price under the venue. */}
@@ -418,16 +473,13 @@ export function SpielEditor({
                   unit={COPY.shared.unit.euro}
                   value={draft.payment}
                   onChange={(payment) => set("payment", payment)}
-                  // A warning alone: the teams may agree to more in text form, so the save still takes it.
-                  {...(kostenbeitrag > KOSTENBEITRAG_CAP_EUROS
-                    ? { consequence: WORDS.kostenbeitragOverCap(kostenbeitrag, KOSTENBEITRAG_CAP_EUROS) }
-                    : {})}
+                  {...overCap}
                 />
               )}
               <Dialog
                 title={COPY.shared.withObject(COPY.spielplan.fact.spielort, "create")}
                 act={{ verb: "create", object: COPY.spielplan.fact.spielort }}
-                run={createSpielort}
+                run={createAndChoose}
                 rules={spielortRules}
                 open={{ isOpen: creating, onOpenChange: setCreating }}>
                 <SpielortFields name={newName} />
@@ -471,7 +523,7 @@ export function SpielEditor({
                     elfmeterschiessen
                       ? {
                           label: COPY.spielplan.elfmeterschiessen,
-                          head: COPY.shared.afterElfmeterschiessen,
+                          head: COPY.spielplan.elfmeterschiessenShort,
                           names: ["elfmeterschiessen1", "elfmeterschiessen2"],
                           values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
                           onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
@@ -483,9 +535,11 @@ export function SpielEditor({
                     [draft.tore1, draft.tore2],
                     elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
                   )}
-                  {...(phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
-                    ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
-                    : {})}
+                  {...(dropsBericht
+                    ? { consequence: WORDS.spielberichtDropped }
+                    : phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
+                      ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
+                      : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}
@@ -514,7 +568,10 @@ export function SpielEditor({
               label={COPY.spielplan.sonderereignis.label}
               labelHidden
               name="sonderereignis"
-              options={sonderereignisse}
+              options={sonderereignisse.map(({ id, locked }): Option => {
+                const label = sonderereignisLabels[id];
+                return locked === undefined ? { id, label } : { id, label, isDisabled: true, note: locked };
+              })}
               value={draft.sonderereignis}
               // „Keines“ is the entry `""`, a chosen key: only `null`, no entry at all, is dropped.
               onChange={(id) => {

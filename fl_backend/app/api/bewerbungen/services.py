@@ -1,4 +1,4 @@
-from collections.abc import Container, Iterable, Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from http import HTTPStatus
 from typing import Annotated, Any, Final, Literal, TypeIs, get_args
 
@@ -823,16 +823,12 @@ def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str,
     return {"$set": {f"confirmations.{seat}.reminded_at": today for seat in seats}}
 
 
-def _earliest_deadline(*, confirmations: Mapping[str, Any] | None, seats: Iterable[str]) -> str | None:
-    days = [seat_deadline_of(confirmations=confirmations, seat=seat) for seat in seats]
-
-    return min((day for day in days if isinstance(day, str)), default=None)
-
-
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
     """The last day this application stands on: the earliest deadline among its outstanding seats, which each mail and page names."""
 
-    return _earliest_deadline(confirmations=confirmations, seats=pending_seats(kontakte=kontakte))
+    days = [seat_deadline_of(confirmations=confirmations, seat=seat) for seat in pending_seats(kontakte=kontakte)]
+
+    return min((day for day in days if isinstance(day, str)), default=None)
 
 
 # The terms `seat_reminder_is_due` asks of one seat, as a query, so a reminded seat leaves the read. Not its last mail's
@@ -888,16 +884,13 @@ def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations:
     if _is_decided(status):
         return None
 
-    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
-    waiting = [
-        day
-        for seat in KONTAKT_SEATS
-        if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str) and not seat_is_confirmed(person_of(kontakte, seat))
-    ]
-    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
-    erased = [max(days)] if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else []
+    if (day := deletion_day(kontakte=kontakte, confirmations=confirmations)) is not None:
+        return day
 
-    return min([*waiting, *erased], default=None)
+    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
+    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
+
+    return max(days) if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else None
 
 
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
