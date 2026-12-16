@@ -95,6 +95,7 @@ class FLInvitationViewResponse(BaseReadModel):
     saison_id: str
     saison_status: FLSaisonStatus
     running: bool
+    registrierung_ends_on: CustomDateString | None
     allowed_stufen: list[FLSpielerStufe]
     # Whether the season holds the invite's team at all. False is a state the page words rather than
     # a form to fill in: every submission through it is refused as closed.
