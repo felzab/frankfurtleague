@@ -307,6 +307,8 @@ class TestTheOverview:
             (str(DECLINED["_id"]), "declined", "team2", {"date": "2026-04-23", "time": "17:00:00"}),
             (str(VALID["_id"]), "valid", "team1", None),
         ]
+        # The matchday's span, which the decline's calendar offers its days from.
+        assert {(entry["spieltag_start"], entry["spieltag_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
         # Stored, locked within the hour, undated, called off, or against a club gone by its day, a fixture asks for no
         # line-up; the overdue one comes first.
         assert [(entry["spiel_id"], entry["marks"]["phase"]) for entry in served["aufstellungen"]] == [

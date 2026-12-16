@@ -67,6 +67,8 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   side: "team1",
   state: "valid",
   deadline: "2026-11-12",
+  spieltag_start: "2026-11-09",
+  spieltag_end: "2026-11-29",
   vorschlag: null,
   ...overrides,
 });

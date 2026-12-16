@@ -210,6 +210,7 @@ SPIELBESTAETIGUNG_ROW_FIELDS: Final[Mapping[str, int]] = {
 
 SPIELBESTAETIGUNG_ROWS_AS: Final = "spielbestaetigung_rows"
 OWN_AUFSTELLUNG_AS: Final = "own_aufstellung"
+SPIELTAG_SPAN_AS: Final = "spieltag_span"
 
 
 def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
@@ -218,6 +219,15 @@ def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, 
     return [
         *build_spiele_pipeline(db_filter=build_team_spiele_filter(saison_id=saison_id, team_id=team_id), sort_by=[("spiel_nr", 1)]),
         SPIELTAG_POSITION_LOOKUP,
+        {
+            "$lookup": {
+                "from": Collection.SPIELTAGE,
+                "localField": "spieltag_id",
+                "foreignField": "_id",
+                "pipeline": [{"$project": {"_id": 0, "start": 1, "end": 1}}],
+                "as": SPIELTAG_SPAN_AS,
+            }
+        },
         # Its entries alone, on the unique `(spiel_id, team_id)` key: whether one stands is all either page reads.
         {
             "$lookup": {
@@ -397,6 +407,7 @@ async def get_team_overview(
         if spielbestaetigung is not None and spielbestaetigung.state != "agreed":
             answer = spielbestaetigung.row.get("answer") or {}
             declined = spielbestaetigung.state == "declined"
+            [span] = spiel[SPIELTAG_SPAN_AS]
             spielbestaetigungen.append(
                 FLTeamPanelSpielbestaetigung.model_validate(
                     {
@@ -406,6 +417,8 @@ async def get_team_overview(
                         "side": _side_of(spiel, team_id),
                         "state": spielbestaetigung.state,
                         "deadline": spielbestaetigung.row["deadline"],
+                        "spieltag_start": span["start"],
+                        "spieltag_end": span["end"],
                         "vorschlag": answer.get("vorschlag")
                         if declined
                         else spielbestaetigung.vorschlag_open

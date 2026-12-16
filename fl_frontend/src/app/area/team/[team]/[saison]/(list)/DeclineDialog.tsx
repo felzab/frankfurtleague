@@ -13,8 +13,18 @@ import { declineSpielbestaetigung } from "./answerSpielbestaetigung";
 import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 
-/** The day's box takes no day before today, which the backend refuses, so a past day is marked before anything is sent. */
-export function DeclineDialog({ id, spiel, today }: { id: string; spiel: Words; today: CalendarDay }) {
+/** The day's box takes only days the backend accepts, so one it would refuse is never offered; `latest` is null for an undated matchday. */
+export function DeclineDialog({
+  id,
+  spiel,
+  earliest,
+  latest,
+}: {
+  id: string;
+  spiel: Words;
+  earliest: CalendarDay;
+  latest: CalendarDay | null;
+}) {
   return (
     <Dialog
       title={COPY.shared.withObject(COPY.spielplan.appointment, "decline")}
@@ -32,7 +42,8 @@ export function DeclineDialog({ id, spiel, today }: { id: string; spiel: Words; 
           <DateField
             label={COPY.spielplan.fact.date}
             name="date"
-            minValue={today}
+            minValue={earliest}
+            {...(latest === null ? {} : { maxValue: latest })}
           />
           <TimeField
             label={COPY.spielplan.fact.time}

@@ -81,6 +81,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   const { ansetzung } = row;
   const when = whenOf(ansetzung);
   const deadline = dayOf(row.deadline);
+  const first = dayOf(row.spieltag_start);
   const base = {
     id: row.spielbestaetigung_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
@@ -104,7 +105,8 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
             <DeclineDialog
               id={row.spielbestaetigung_id}
               spiel={base.name}
-              today={today}
+              earliest={first !== null && first > today ? first : today}
+              latest={dayOf(row.spieltag_end)}
             />
           </>
         ),

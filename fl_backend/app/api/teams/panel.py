@@ -32,6 +32,9 @@ class FLTeamPanelSpielbestaetigung(BaseModel):
     side: FLSpielSide
     state: FLTeamPanelSpielbestaetigungState
     deadline: CustomDateString
+    # The span of the fixture's matchday, which bounds the day a proposal may name; null while the matchday holds none.
+    spieltag_start: CustomDateString | None
+    spieltag_end: CustomDateString | None
     # On `vorschlag` the other club's proposed date and hour, never which of its seats answered; on
     # `declined` the team's own; null otherwise.
     vorschlag: FLSpielbestaetigungAppointment | None
