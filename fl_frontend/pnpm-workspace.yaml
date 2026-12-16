@@ -70,4 +70,8 @@ patchedDependencies:
   # stays once the field passes without its own commit, such as a requirement another choice drops;
   # patched, each field showing an error its value no longer earns is judged again when its form
   # submits. A release that commits validation at the form's submit removes this part.
+  # https://github.com/adobe/react-spectrum/issues/10772 -- an overlay whose exit animation the
+  # browser cancels never unmounts, so a menu left by its own link stays, invisible, over the page
+  # and takes its presses. The part is the change of adobe/react-spectrum#10783; a release holding
+  # it removes this part.
   react-aria@3.54.0: patches/react-aria@3.54.0.patch
