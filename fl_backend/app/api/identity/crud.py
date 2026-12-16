@@ -328,9 +328,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
     """The consents a holder carries out by hand that any record the erasure takes grants; `None` where none does."""
 
     granting: list[tuple[Collection, Mapping[str, Any], str, str | None, list[FLWithdrawalNoticeChoice]]] = []
-    # A season begun ahead of a planned one, of which nothing was shown yet, and the newest first.
-    saison_teams = sorted(subject.saison_teams, key=lambda row: (row[SAISON_AS][0]["status"] != "future", row["saison_id"]), reverse=True)
-    for collection, rows in ((Collection.SAISON_TEAMS, saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
+    for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
             withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
@@ -345,8 +343,14 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
             withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
             granting.append((collection, row, name_of(row), None, withdrawn))
 
-    # An application last, since nothing is shown of its school before it is accepted.
-    held = sorted((entry for entry in granting if entry[4]), key=lambda entry: entry[0] == Collection.BEWERBUNGEN)
+    def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
+        collection, row, *_ = entry
+        if collection == Collection.SAISON_TEAMS:
+            return True, row[SAISON_AS][0]["status"] != "future", row["saison_id"]
+        return False, collection != Collection.BEWERBUNGEN, ""
+
+    # A season begun ahead of a planned one, the newest first, and an application last, since nothing was shown of either yet.
+    held = sorted((entry for entry in granting if entry[4]), key=shown, reverse=True)
     if not held:
         return None
     ended = {choice for *_, withdrawn in held for choice in withdrawn}
