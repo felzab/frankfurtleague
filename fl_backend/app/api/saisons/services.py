@@ -536,6 +536,15 @@ def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaiso
     )
 
 
+def find_registrierung_unset_refusal(*, registrierung: Mapping[str, Any] | None) -> APIError | None:
+    """`version_stale`: the season stores no registration window, so every link would open closed and the page offering the send is old."""
+
+    if registrierung is not None:
+        return None
+
+    return APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
+
+
 # The projection `holds_a_recorded_fact` reads, since a field missing here reads a recorded fixture as untouched;
 # `saison_phase` is no record but tells the draw's two shapes apart.
 RECORDED_FACT_FIELDS: tuple[str, ...] = (

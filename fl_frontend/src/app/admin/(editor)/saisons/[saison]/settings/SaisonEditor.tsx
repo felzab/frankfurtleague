@@ -654,8 +654,9 @@ export function SaisonEditor({
               acts={[
                 {
                   act: { verb: "send", object: WORDS.invitations },
-                  // The press's own plan reaches nobody: every team is passed over or already mailed.
-                  locked: links.mailed === 0 ? WORDS.dispatchLocked : undefined,
+                  // Without a stored window every link opens closed; else the press's own plan may reach nobody, every team
+                  // passed over or already mailed.
+                  locked: registrierungEnd === null ? WORDS.noRegistrierungWindow : links.mailed === 0 ? WORDS.dispatchLocked : undefined,
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,

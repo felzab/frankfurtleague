@@ -60,7 +60,7 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
@@ -72,7 +72,7 @@ const editorOf = (values: SaisonValues, version = 1) => (
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
     codeRule={{}}
-    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed: 0 }}
+    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed }}
     holder={`/admin/saisons/${SAISON}/settings`}
   />
 );
@@ -212,5 +212,19 @@ describe("the replacement's colour", () => {
         trikot_farbe: "gruen",
       }),
     );
+  });
+});
+
+// The harm: a press without a stored window mails every club a link that opens on a closed registration.
+describe("the registration links' send", () => {
+  it.each([
+    { end: null, locked: true },
+    { end: "2027-08-15" as const, locked: false },
+  ])("is locked with its reason while no window is stored (end: $end)", ({ end, locked }) => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end }, 1, 1), AT_ADDRESS);
+    const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
+
+    expect(screen.getByRole("button", send).getAttribute("aria-disabled") === "true").toBe(locked);
+    expect(screen.queryByRole("button", { ...send, description: WORDS.noRegistrierungWindow }) !== null).toBe(locked);
   });
 });

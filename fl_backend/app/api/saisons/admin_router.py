@@ -62,6 +62,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_registrierung_unset_refusal,
     find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
@@ -1201,11 +1202,12 @@ async def post_invitations_mail(
     """Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
 
     A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
-    was, so pressing twice mails nobody twice.
+    was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
     """
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
+    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"])
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    refuse(find_registrierung_unset_refusal(registrierung=saison_raw["registrierung"]))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

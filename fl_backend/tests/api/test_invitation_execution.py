@@ -529,6 +529,15 @@ class TestTheSaisonWidePress:
         # The seeded invitation is untouched, so the refusal stopped the whole press rather than part of it.
         assert live == 1
 
+    async def test_a_saison_storing_no_registration_window_refuses_the_press(self, mongo_replica_set_url: str):
+        """Mailed without one, every link opens on a closed registration, and nothing here says so."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"registrierung": None}})
+            code, owed = await refused_code(press(database)), await owed_for(database, TWO_SEATS)
+
+        assert (code, owed) == (Code.VERSION_STALE, [])
+
     async def test_one_team_s_transaction_failing_leaves_every_other_team_answered(self, mongo_replica_set_url: str):
         """The press answers for every team, or the teams already done hold mails nobody is told were owed."""
 
