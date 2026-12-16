@@ -826,7 +826,7 @@ async def swap_gruppen(
             )
         )
 
-        # Named and with each version, as the notices to the parties a lift told read them.
+        # Named and with each version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
             spiele_collection=spiele_collection,
             db_filter={

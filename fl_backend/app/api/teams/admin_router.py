@@ -983,7 +983,7 @@ async def replace_saison_team(
         )
 
         # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each
-        # version, as the notices to the parties a lift told read them.
+        # version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
             spiele_collection=spiele_collection,
             db_filter={"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
