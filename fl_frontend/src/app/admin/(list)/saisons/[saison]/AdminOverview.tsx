@@ -57,17 +57,15 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party whose answer is due first, whom the row names. */
-const firstOwing = (parties: readonly FLOverviewParty[]): FLOverviewParty | undefined =>
-  parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by))[0];
-
-/** A party by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
-function dueLine(owing: FLOverviewParty | undefined): Copy {
-  if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
-  return SERVER_COPY.saison.labelled(
-    { record: owing.name },
-    owing.asked_at === null ? SERVER_COPY.overview.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
-  );
+/** The party owing first, by name: a lapsed one wherever one has lapsed, since its day is past. */
+function owedOf(parties: readonly FLOverviewParty[]): { chip?: ChipProps; line: Copy } {
+  const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
+  if (owing === undefined) return { line: WORDS.missing(COPY.spielplan.answer) };
+  const asked = owing.asked_at !== null;
+  const line = SERVER_COPY.saison.labelled({ record: owing.name }, asked ? COPY.shared.answerBy(dayOf(owing.due_by)) : WORDS.notAsked);
+  if (owing.lapsed_on === null) return { line };
+  // The silence of a party the league never asked is no lapsed answer.
+  return { chip: asked ? EXPIRED_CHIP : { tone: "warn", label: COPY.template.open }, line };
 }
 
 type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" }>;
@@ -78,9 +76,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
     case "spielbestaetigung_due":
     case "spielbestaetigung_overdue": {
       const parties = row.parties.map((party): OpenParty => ({ id: party.spielbestaetigung_id, name: { record: party.name } }));
-      // Once an answer has lapsed, the row names whose, since the others may still answer.
-      const lapsed = firstOwing(row.parties.filter(({ lapsed_on }) => lapsed_on !== null));
-      const shown = lapsed === undefined ? { line: dueLine(firstOwing(row.parties)) } : { chip: EXPIRED_CHIP, line: dueLine(lapsed) };
+      const shown = owedOf(row.parties);
       const [first, ...rest] = parties;
       return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest]) };
     }
@@ -158,7 +154,7 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
   }
   const { chip, line, acts } = openOf(row);
   const { date } = row.spiel;
-  // A row about an answer already names a day of its own, beside which the match's would read as a second deadline.
+  // The card `due` is about today, and a proposed date names a day of its own, beside which the match's would confuse.
   const day = card === "due" || row.kind === "vorschlag_open" || date === null ? null : { record: formatDate(dayOf(date)) };
   return {
     // A fixture stands once on a card.

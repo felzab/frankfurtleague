@@ -93,6 +93,13 @@ describe("the overview's row of a fixture owing answers", () => {
       chip: EXPIRED_CHIP,
       line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.shared.answerBy(dayOf("2026-11-10"))),
     },
+    {
+      reads: "overdue, its club never asked",
+      kind: "spielbestaetigung_overdue" as const,
+      parties: [party("schiedsrichter", null), party("team", "2026-11-10", false)],
+      chip: { tone: "warn", label: COPY.template.open },
+      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, SERVER_COPY.overview.notAsked),
+    },
   ])("says who owes the answer and when, $reads", async ({ kind, parties, chip, line }) => {
     const row = await firstRowOf({ card: "due", rows: [{ kind, spiel: SPIEL, parties }] });
     expect({ chip: row?.chip, line: row?.line }).toStrictEqual({ chip, line });
