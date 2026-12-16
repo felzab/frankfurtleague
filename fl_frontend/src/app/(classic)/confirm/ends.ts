@@ -25,7 +25,7 @@ export const END = {
   objected: { tone: "danger", title: COPY.shared.state.objected, next: TO_HOME },
 } as const satisfies Readonly<Record<string, EndState>>;
 
-/** The team mails the pupil nothing when it admits them, so the card promises no word to come. */
+/** The team's admission or decline reaches the pupil in a mail of its own, so the card says nothing of what follows. */
 export const REGISTRIERUNG_CONFIRMED = {
   tone: "success",
   title: SERVER_COPY.registrierungConfirmation.confirmed,
