@@ -30,12 +30,14 @@ ERGEBNIS = {"ergebnis": "2:1", "team1_tore": 2, "team2_tore": 1}
         ),
         # An exit dated back over a match already played: its referee officiated and was told nothing.
         pytest.param(ANPFIFF, ERGEBNIS, True, True, id="a match played before an exit dated back over it"),
+        # A replay's report is the referee's alone to write, so one counted as sent leaves its goals unpublished for good.
+        pytest.param(None, {**ERGEBNIS, "bericht": documents.bericht_document()}, True, True, id="a replay after a report on other teams"),
     ],
 )
 def test_a_past_spiel_is_refereed_and_reportable_and_owes_its_spielbericht_unless_a_team_left_by_its_day_and_it_was_never_played(
     austritt: str | None, record: dict[str, Any], refereed: bool, owed: bool
 ):
-    """Each kicked off with no report sent, in a running season: refereed, its report takes a write, owed unless a side did not turn up."""
+    """Each kicked off in a running season with no report on its teams: refereed, its report takes a write, owed unless a side stayed away."""
 
     stored = documents.spiel_document(
         spiel_id=ObjectId(),
@@ -57,7 +59,7 @@ def test_a_past_spiel_is_refereed_and_reportable_and_owes_its_spielbericht_unles
             **joined,
             SPIELTAG_ROWS_AS: [{"position": 1, "count_in_phase": 3}],
             OWN_ROW_AS: [],
-            BERICHT_AS: [],
+            BERICHT_AS: [record["bericht"]] if "bericht" in record else [],
             SAISON_AS: [{"status": "active"}],
         },
         now=datetime(2027, 5, 21, 12, tzinfo=UTC),
