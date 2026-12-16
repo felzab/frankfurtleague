@@ -173,6 +173,7 @@ describe("the notice of a move", () => {
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
     expect(facts).toContainEqual({ label: WORDS.newSpielort, value: "Halle Nord" });
+    expect(mail.subjectLine, "the day already known is announced as a new one").toBe(WORDS.movedFromSubject(dayOf(left.date)));
     expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(sameHour))]]);
     expect(mail.afterBlock).toBeUndefined();
   });

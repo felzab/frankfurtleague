@@ -83,9 +83,11 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 /** Whether a change kept the day and the hour and changed the sides: a new pairing at its slot, which nothing moved. */
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => sameSlot(from, to) && !sameSides(from, to);
 
-/** A move's subject: the day it went to, or its new hour where it kept the day, which alone would name nothing new. */
-const movedSubjectOf = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy =>
-  from.date === to.date && from.time !== to.time ? WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time)) : WORDS.movedSubject(dayOf(to.date));
+/** A move's subject: the day it went to, its new hour where it kept the day, or that day alone where only the ground changed. */
+function movedSubjectOf(from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy {
+  if (from.date !== to.date) return WORDS.movedSubject(dayOf(to.date));
+  return from.time === to.time ? WORDS.movedFromSubject(dayOf(to.date)) : WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time));
+}
 
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,

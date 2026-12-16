@@ -409,7 +409,7 @@ export const SERVER_COPY = catalogue({
         referenceOf: (team: Words, spielNr: number) => `${textOf(team)}, ${COPY.spielplan.number(spielNr)}`,
       },
 
-      /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
+      /** A move, by the day the fixture moved to, or by the day it stood on where it holds no new one yet or keeps it. */
       movedSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel auf den ${formatDateLong(day)}`,
       movedFromSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)}`,
       /** A move within its day, by the hour it moved to. */
