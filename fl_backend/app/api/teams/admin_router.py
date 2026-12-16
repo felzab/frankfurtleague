@@ -1037,7 +1037,12 @@ async def replace_saison_team(
             aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, team_id=team_id, session=session
         )
         await record_act(
-            collection=saison_teams_collection, action="team.replaced", record_id=team_id, label=str(updated_raw["name"]), session=session
+            collection=saison_teams_collection,
+            action="team.replaced",
+            record_id=team_id,
+            saison_id=saison_id,
+            label=f"{outgoing_row['name']} · {updated_raw['name']}",
+            session=session,
         )
         if bewerbung is not None and bewerbung_raw is not None:
             await close_the_accepted_bewerbung(
