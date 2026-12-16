@@ -41,7 +41,7 @@ JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     **dict.fromkeys(("ergebnis", "sonderereignis", "schiedsrichter.schiedsrichter_id"), 1),
 }
 
-ASKED_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "spielort.mietpreis": 1, "schiedsrichter.payment": 1}
+ASKED_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "spiel_nr": 1, "spielort.mietpreis": 1, "schiedsrichter.payment": 1}
 
 
 async def pull_named_spiele(

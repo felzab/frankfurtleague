@@ -314,6 +314,19 @@ class TestAPupilWhoChangedClub:
         # The seeded first fixture and the eighth are A's to come; the sixth is B's, which they started for.
         assert [(spiel["spiel_nr"], spiel["starts"]) for spiel in response.json()["spiele"]] == [(1, None), (6, True), (8, None)]
 
+    async def test_a_pupil_taken_out_keeps_the_match_they_played_and_no_match_still_to_come(self, mongo_replica_set_url: str):
+        """The club's next matches under „Ausgetragen“ read as ones the pupil still has."""
+
+        async with served(mongo_replica_set_url) as (http, database):
+            await _seed_a_move(database)
+            await database[Collection.SAISON_SPIELER].update_one(
+                {"spieler_id": PUPIL_OID, "saison_id": ACTIVE_SAISON}, {"$set": {"inactive_since": "2026-10-01"}}
+            )
+            response = await http.get(_saison_path(ACTIVE_SAISON), headers=_person(IDENTIFIER))
+
+        assert response.status_code == 200, response.text
+        assert [(spiel["spiel_nr"], spiel["starts"]) for spiel in response.json()["spiele"]] == [(6, True)]
+
     async def test_their_goals_of_the_saison_count_the_first_clubs_adopted_report(self, mongo_replica_set_url: str):
         """Counted as the Torschützen count, over every club they played for: their own goal and another pupil's count nothing."""
 

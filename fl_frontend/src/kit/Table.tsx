@@ -733,7 +733,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
                           role="cell"
                           className={s.cell()}
                           style={stackedTrack(stacks, index)}>
-                          {(prose || stack) && (
+                          {(prose || stack) && row.cells[column.key] !== undefined && (
                             <span
                               aria-hidden
                               className={s.label()}>

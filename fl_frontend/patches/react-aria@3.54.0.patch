@@ -79,6 +79,114 @@ index 9f77c8a603448eb3c2508fd92a02a9e93c0c4b9d..3bf4107928564a9ed172ab3e329260a8
              if (form) // @ts-ignore
              form.reset = reset;
          };
+diff --git a/dist/private/utils/animation.cjs b/dist/private/utils/animation.cjs
+index d1d39f1d01864649688fc18a7b95d08cc7210908..7cc0a529d95cef82845dfa35914db725e105c4e0 100644
+--- a/dist/private/utils/animation.cjs
++++ b/dist/private/utils/animation.cjs
+@@ -80,6 +80,7 @@ function $f77f64616fa97613$export$45fda7c47f93fd48(ref, isOpen, onExit) {
+ }
+ function $f77f64616fa97613$var$useAnimation(ref, isActive, onStart, onEnd) {
+     let isActiveRef = (0, $9Rk9E$react.useRef)(null);
++    let currentRun = (0, $9Rk9E$react.useRef)(null);
+     let start = (0, $d6e22460ce4d6b26$exports.useEffectEvent)(onStart);
+     (0, $429333cab433657c$exports.useLayoutEffect)(()=>{
+         if (isActive && ref.current && isActiveRef.current !== isActive) {
+@@ -95,15 +96,20 @@ function $f77f64616fa97613$var$useAnimation(ref, isActive, onStart, onEnd) {
+                 onEnd();
+                 return;
+             }
+-            Promise.all([
++            // Cancelled animations reject, so wait for every promise to settle. Ignore interrupted runs with
++            // a token rather than an effect cleanup, which the isActiveRef guard breaks in StrictMode.
++            let run = {};
++            currentRun.current = run;
++            Promise.allSettled([
+                 startPromise,
+                 ...animations.map((a)=>a.finished)
+             ]).then(()=>{
+-                (0, $9Rk9E$reactdom.flushSync)(()=>{
++                if (currentRun.current === run) (0, $9Rk9E$reactdom.flushSync)(()=>{
+                     onEnd();
+                 });
+-            }).catch(()=>{});
++            });
+         }
++        if (!isActive) currentRun.current = null;
+         isActiveRef.current = isActive;
+     }, [
+         ref,
+diff --git a/dist/private/utils/animation.js b/dist/private/utils/animation.js
+index fd68f6ee38d80041dda176f276a428a90c817da6..f41d08254344eaa94e4423a54287415761aaa9c5 100644
+--- a/dist/private/utils/animation.js
++++ b/dist/private/utils/animation.js
+@@ -73,6 +73,7 @@ function $3c19e3d939575a21$export$45fda7c47f93fd48(ref, isOpen, onExit) {
+ }
+ function $3c19e3d939575a21$var$useAnimation(ref, isActive, onStart, onEnd) {
+     let isActiveRef = (0, $7ueWv$useRef)(null);
++    let currentRun = (0, $7ueWv$useRef)(null);
+     let start = (0, $85567ef950781b7d$export$7f54fc3180508a52)(onStart);
+     (0, $53fed047b798be36$export$e5c5a5f917a5871c)(()=>{
+         if (isActive && ref.current && isActiveRef.current !== isActive) {
+@@ -88,15 +89,20 @@ function $3c19e3d939575a21$var$useAnimation(ref, isActive, onStart, onEnd) {
+                 onEnd();
+                 return;
+             }
+-            Promise.all([
++            // Cancelled animations reject, so wait for every promise to settle. Ignore interrupted runs with
++            // a token rather than an effect cleanup, which the isActiveRef guard breaks in StrictMode.
++            let run = {};
++            currentRun.current = run;
++            Promise.allSettled([
+                 startPromise,
+                 ...animations.map((a)=>a.finished)
+             ]).then(()=>{
+-                (0, $7ueWv$flushSync)(()=>{
++                if (currentRun.current === run) (0, $7ueWv$flushSync)(()=>{
+                     onEnd();
+                 });
+-            }).catch(()=>{});
++            });
+         }
++        if (!isActive) currentRun.current = null;
+         isActiveRef.current = isActive;
+     }, [
+         ref,
+diff --git a/dist/private/utils/animation.mjs b/dist/private/utils/animation.mjs
+index 19ec347e71c6fdd6a7a1ed6a71212d485f77c945..76941c8491212c25a7a73163d0c8024449cad36b 100644
+--- a/dist/private/utils/animation.mjs
++++ b/dist/private/utils/animation.mjs
+@@ -73,6 +73,7 @@ function $fcc7165e876206c6$export$45fda7c47f93fd48(ref, isOpen, onExit) {
+ }
+ function $fcc7165e876206c6$var$useAnimation(ref, isActive, onStart, onEnd) {
+     let isActiveRef = (0, $5MIG0$useRef)(null);
++    let currentRun = (0, $5MIG0$useRef)(null);
+     let start = (0, $fe16bffc7a557bf0$export$7f54fc3180508a52)(onStart);
+     (0, $c4867b2f328c2698$export$e5c5a5f917a5871c)(()=>{
+         if (isActive && ref.current && isActiveRef.current !== isActive) {
+@@ -88,15 +89,20 @@ function $fcc7165e876206c6$var$useAnimation(ref, isActive, onStart, onEnd) {
+                 onEnd();
+                 return;
+             }
+-            Promise.all([
++            // Cancelled animations reject, so wait for every promise to settle. Ignore interrupted runs with
++            // a token rather than an effect cleanup, which the isActiveRef guard breaks in StrictMode.
++            let run = {};
++            currentRun.current = run;
++            Promise.allSettled([
+                 startPromise,
+                 ...animations.map((a)=>a.finished)
+             ]).then(()=>{
+-                (0, $5MIG0$flushSync)(()=>{
++                if (currentRun.current === run) (0, $5MIG0$flushSync)(()=>{
+                     onEnd();
+                 });
+-            }).catch(()=>{});
++            });
+         }
++        if (!isActive) currentRun.current = null;
+         isActiveRef.current = isActive;
+     }, [
+         ref,
 diff --git a/dist/private/utils/scrollIntoView.cjs b/dist/private/utils/scrollIntoView.cjs
 index 2d12bf2ce3344d04d0bee2d9e6a1e064e89a4d2f..fe5bacfdb5393a2dbd4af1081ad375a14ba23ed4 100644
 --- a/dist/private/utils/scrollIntoView.cjs

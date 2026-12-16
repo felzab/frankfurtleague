@@ -33,6 +33,7 @@ export function CardFold({
   const s = card({ body: "rows", fold: true });
   return (
     <Disclosure
+      key={String(open === true)}
       className={s.root()}
       defaultExpanded={open === true}>
       <Heading level={level}>

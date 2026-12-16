@@ -24,6 +24,13 @@ const brand = tv({
         mark: "text-brand-accent lg:group-data-collapsed:w-6",
         wordmark: "text-on-brand lg:group-data-collapsed:hidden @max-[22rem]:hidden",
       },
+      // The classic frame's band, which no season button shares, so the wordmark shows down to a 320-px phone: 18 rem
+      // inside the band's inset.
+      classicBand: {
+        root: "justify-center pointer-coarse:h-10 pointer-coarse:min-w-10",
+        mark: "text-brand-accent",
+        wordmark: "text-on-brand @max-[18rem]:hidden",
+      },
       // The page's own ground, as in the footer: the dark green on light, the brand green on dark.
       page: { mark: "text-brand-solid dark:text-brand", wordmark: "text-fg" },
     },
@@ -31,7 +38,7 @@ const brand = tv({
 });
 
 /** The league's mark and wordmark, leading to the landing; its name is the league's whether the wordmark shows or not. */
-export function Brand({ ground }: { ground: "band" | "page" }) {
+export function Brand({ ground }: { ground: "band" | "classicBand" | "page" }) {
   const { root, mark, wordmark } = brand({ ground });
   return (
     <NavigationLink

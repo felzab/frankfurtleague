@@ -1957,11 +1957,11 @@ export const getSaisonsPostInvitationsMailUrl = (saisonId: string) => {
 };
 
 /**
- * Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+ * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice.
- * @summary Mint every admitted team a link
+ * was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+ * @summary Mail every admitted team its link
  */
 export const saisonsPostInvitationsMail = async (
   saisonId: string,
@@ -2858,9 +2858,9 @@ export const getSpielerGetSelfSaisonUrl = (saisonId: string) => {
 /**
  * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
- * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
- * them or none is stored.
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of
+ * those for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches
+ * them, and null where it does not name them or none is stored.
  * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const spielerGetSelfSaison = async (
