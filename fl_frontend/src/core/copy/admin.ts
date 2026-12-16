@@ -115,8 +115,8 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
-  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still to come names the record, which its page lists. */
-  spieleToComeLocked: "Noch in kommenden Spielen",
+  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still open names the record, its day gone by or not. */
+  spieleToComeLocked: "Noch in offenen Spielen",
   /** A new school's replacement while its code is empty. */
   shorthandLocked: `Erst mit ${COPY.team.shorthand}`,
 
@@ -132,7 +132,8 @@ export const ADMIN_COPY = catalogue({
   confirmations: CONFIRMATIONS,
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
-  onlyPlanned: "Nur in einer geplanten Saison",
+  /** Named by the act that closes it, since the season's chip still reads „Geplant“ between the switch and its start. */
+  onlyPlanned: "Nur vor der Umstellung",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
   teamNotInSaison: "Team nicht in der Saison",
@@ -230,7 +231,8 @@ export const ADMIN_COPY = catalogue({
       activate_spieltage_undated: "Noch Spieltage ohne Datum",
       activate_saison_unfinished: "Erst mit allen Ergebnissen",
       spielplan_berichte_submitted: "Spielberichte liegen vor",
-      spielplan_gruppen_off_rules: "Gruppen weichen von Regeln ab",
+      // A group too full or one the season does not run is refused before it is stored, so a short group is the one case.
+      spielplan_gruppen_off_rules: "Erst mit vollen Gruppen",
       spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
       create_saison_future_stands: "Eine Saison ist schon geplant",
     } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
@@ -337,7 +339,7 @@ export const ADMIN_COPY = catalogue({
     austrittReasonDescription: "Steht ohne Namen auf der Website",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
-    retireLocked: "Team spielt noch eine Saison",
+    retireLocked: "Spielt noch in einer Saison",
   },
 
   /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
