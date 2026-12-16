@@ -53,3 +53,23 @@ describe("a stacked row's line", () => {
     expect(line).toContain(lineOf([boundBy(COPY.kader.nummer, "19"), "Mittelfeld"]));
   });
 });
+
+// The harm: a label before nothing, which a phone alone draws, reads as a value somebody forgot to enter.
+describe("a stack table's cell", () => {
+  it("draws its column's label only where the row holds a value for it", () => {
+    render(
+      <Table
+        label={COPY.spielplan.spielbericht}
+        nameLabel={COPY.shared.spieler}
+        empty={{ kind: "none", plural: COPY.shared.startelf }}
+        stack
+        columns={[
+          { key: "minute", label: COPY.spielplan.minute },
+          { key: "score", label: COPY.spielplan.ergebnis },
+        ]}
+        rows={[{ id: "1", name: { record: "Pia B." }, cells: { minute: { record: "12" } } }]}
+      />,
+    );
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toStrictEqual(["Pia B.", `${COPY.spielplan.minute}12`, ""]);
+  });
+});
