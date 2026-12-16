@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, timeOf } from "@/core/format";
+import { dayOf, formatDate, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
@@ -17,7 +17,7 @@ import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 import { AppointmentDialog } from "./AppointmentDialog";
 
 import type { Copy, Words } from "@/core/copy";
-import type { FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { FLOverviewCardName, FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { OpenParty } from "@/features/spielbestaetigungen/ZusageDialog";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -123,7 +123,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
   }
 }
 
-function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
+function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
   switch (row.kind) {
     case "bewerbung":
       return {
@@ -156,13 +156,16 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
       };
   }
   const { chip, line, acts } = openOf(row);
+  const { date } = row.spiel;
+  // A row about an answer already names a day of its own, beside which the match's would read as a second deadline.
+  const day = card === "due" || row.kind === "vorschlag_open" || date === null ? null : { record: formatDate(dayOf(date)) };
   return {
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
     name: adminSpielName(row.spiel),
     ...(chip === undefined ? {} : { chip }),
-    line,
+    line: COPY.shared.line([day, line]),
     ...(acts === undefined ? {} : { acts }),
   };
 }
@@ -180,7 +183,7 @@ async function readOverview(of: Promise<string | null>) {
       title: WORDS.card[card],
       // The applications' list, which the title leads to whichever season's they are.
       ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungenSaison) } : {}),
-      rows: rows.map((row) => rowOf(row, saison, bewerbungenSaison)),
+      rows: rows.map((row) => rowOf(row, card, saison, bewerbungenSaison)),
     })),
   };
 }

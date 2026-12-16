@@ -96,6 +96,12 @@ describe("the overview's row of a fixture owing answers", () => {
   });
 });
 
+// The harm: without its day, next week's match without a referee reads like one in spring and is passed over.
+test("a match lacking something is named with its day", async () => {
+  const row = await firstRowOf({ card: "dates", rows: [{ kind: "schiedsrichter_missing", spiel: SPIEL }] });
+  expect(row?.line).toBe("14.11.2026 · Schiedsrichter fehlt");
+});
+
 // The harm: a club nobody can reach is asked about no match, and a row naming no club or leading elsewhere leaves it so.
 test("a club without a confirmed contact person leads to its own page", async () => {
   const team_id = "64b000000000000000000003";
