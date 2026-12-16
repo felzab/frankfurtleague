@@ -1151,6 +1151,18 @@ export const FLSonderereignis = {
   spielverlust_team2: "spielverlust_team2",
 } as const;
 
+/**
+ * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
+ */
+export interface FLSpielortFieldPublic {
+  /** @minLength 1 */
+  maps_query: string;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spielort_id: string;
+}
+
 export interface FLSpielberichtTeam {
   name: string;
   shorthand: string;
@@ -1171,6 +1183,7 @@ export interface FLAufstellungSpiel {
   sonderereignis: FLSonderereignis | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
+  spielort: FLSpielortFieldPublic | null;
   /** @minimum 1 */
   spieltag_position: number;
   team1: FLSpielberichtTeam | null;
@@ -2383,18 +2396,6 @@ export interface FLSpielSchiedsrichterFieldPublic {
 }
 
 /**
- * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
- */
-export interface FLSpielortFieldPublic {
-  /** @minLength 1 */
-  maps_query: string;
-  /** @minLength 1 */
-  name: string;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  spielort_id: string;
-}
-
-/**
  * One side as a read serves it: its club's name, shorthand and group in the season, its logo, and its exit.
  */
 export interface FLSpielTeamFieldJoined {
@@ -2839,7 +2840,7 @@ export interface FLPasskeyData {
 }
 
 /**
- * The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.
+ * The club a person is named with, by its name on that season's row or on the application, and the season.
  */
 export interface FLWithdrawalNoticeSeat {
   saison_id: string;
@@ -2861,6 +2862,7 @@ export interface FLWithdrawalNoticeData {
   erased: boolean;
   kind: "withdrawal_notice";
   name: string;
+  phone: string | null;
   seat: FLWithdrawalNoticeSeat | null;
   /** @minItems 1 */
   withdrawn: FLWithdrawalNoticeChoice[];
@@ -3562,6 +3564,23 @@ export interface FLOverviewGruppeRow {
   kind: FLOverviewGruppeRowKind;
 }
 
+export type FLOverviewKontaktRowKind = (typeof FLOverviewKontaktRowKind)[keyof typeof FLOverviewKontaktRowKind];
+
+export const FLOverviewKontaktRowKind = {
+  kontakt_missing: "kontakt_missing",
+} as const;
+
+/**
+ * A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.
+ */
+export interface FLOverviewKontaktRow {
+  kind: FLOverviewKontaktRowKind;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export type FLOverviewRow =
   | FLOverviewSpielRow
   | FLOverviewSpielbestaetigungRow
@@ -3570,10 +3589,13 @@ export type FLOverviewRow =
   | FLOverviewBracketFaultRow
   | FLOverviewSpielplanRow
   | FLOverviewGruppeRow
+  | FLOverviewKontaktRow
   | FLOverviewBewerbungRow;
 
 /**
  * One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.
+ *
+ * On `dates` the fixtures follow every other row and stand by day before kind.
  */
 export interface FLOverviewCard {
   card: FLOverviewCardName;
@@ -5783,6 +5805,7 @@ export interface FLTeamPanelRegistrierung {
  * One live referee tied to the team, as its card lists them.
  */
 export interface FLTeamPanelSchiedsrichter {
+  deadline: string | null;
   /** @minLength 1 */
   name: string;
   schein_state: FLScheinState;
@@ -5822,12 +5845,13 @@ export interface FLTeamPanelSpielbestaetigung {
   ansetzung: FLSpielbestaetigungViewAnsetzung;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
-  lapsed_on: string | null;
   side: FLSpielSide;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
+  spieltag_end: string | null;
+  spieltag_start: string | null;
   state: FLTeamPanelSpielbestaetigungState;
   vorschlag: FLSpielbestaetigungAppointment | null;
 }

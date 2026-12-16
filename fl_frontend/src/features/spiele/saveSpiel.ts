@@ -3,12 +3,14 @@
 import { z } from "zod";
 
 import { action, blankIsNull, fault, numberBox } from "@/core/action";
+import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
-import { ERGEBNIS_SEPARATOR } from "@/core/format";
+import { dayIn, ERGEBNIS_SEPARATOR } from "@/core/format";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
+import { sweepBehindTheResponse } from "@/features/spielbestaetigungen/sweep";
 
 import { sidesOf } from "./blocks";
 import { admitsElfmeterschiessen, isForfeit } from "./ergebnis";
@@ -145,12 +147,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
 /** The other fixtures a write moved or would move, each once, in their numbers' order. */
 const numbersOf = (numbers: readonly number[]) => [...new Set(numbers)].toSorted((first, second) => first - second);
 
-/** The fixture as stored, read for the fields the editor does not show, which the wholesale write sends as stored. */
-async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> | Omit<FLPatchSpielDataPayload, "version">> {
-  const read = await getAdminSpiel(id);
-  return read === null ? { ok: false, reason: COPY.shared.failure.stale } : payloadOf(read, changes);
-}
-
 /** The result a save deletes, as a match's row shows one; a no-show alone, which only a hand edit stores, as a dash. */
 function lostOf({ voided_ergebnis, voided_elfmeterschiessen }: FLSpielVoidedErgebnis): Copy {
   if (voided_ergebnis === null) return COPY.shared.noValue;
@@ -217,7 +213,10 @@ export const saveSpiel = action({
     "team2.team_id": "changes.team2",
   },
   run: async ({ id, version, adoptsBericht, showsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
-    const payload = await sending(id, changes);
+    // Read for the fields the editor does not show, which the wholesale write sends as stored.
+    const read = await getAdminSpiel(id);
+    if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
+    const payload = payloadOf(read, changes);
     if ("ok" in payload) return payload;
     const sent = { ...payload, version };
 
@@ -238,6 +237,10 @@ export const saveSpiel = action({
       // The result the write refused to delete, gone since another save deleted it: a second press saves, or asks again.
       return question === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: false, ask: question };
     }
+
+    // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by.
+    const today = dayIn(now());
+    if (read.spiel.date === today || payload.date === today) sweepBehindTheResponse();
 
     // The other fixtures the write changed: a later round's occupant or result, or a side it released on the same Spieltag.
     const value = written.version;

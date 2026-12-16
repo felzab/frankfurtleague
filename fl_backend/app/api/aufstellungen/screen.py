@@ -35,6 +35,7 @@ from app.api.identity.lookup import RecordCollections
 from app.api.identity.services import find_role_refusal
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, find_saison_past_refusal, spieltag_of
 from app.api.spielberichte.crud import anchor_the_pupils_named
+from app.api.spielbestaetigungen.services import joined_decision_of
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_spiele_pipeline
 from app.core.crud import (
@@ -246,6 +247,10 @@ def _compose(
         )
 
     spiel = state.spiel
+    marks = aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=aufstellung_stands(saved), now=now)
+    # A fixture owing no line-up keeps its marks from the lock on, since the club's page turns read-only by them.
+    if marks is not None and marks.phase != "locked" and joined_decision_of(spiel) is not None:
+        marks = None
 
     return FLAufstellungResponse(
         spiel=FLAufstellungSpiel.model_validate({**spiel, "spiel_id": spiel["_id"], **spieltag_of(spiel)}),
@@ -256,7 +261,7 @@ def _compose(
         formation=None if saved is None else saved["formation"],
         spieler=[FLAufstellungEntry.model_validate(entry) for entry in entries],
         version=None if saved is None else saved[VERSION_FIELD],
-        marks=aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=aufstellung_stands(saved), now=now),
+        marks=marks,
         last=None
         if last is None
         else FLAufstellungLast.model_validate({**last, "spieler": [entry for entry in last["spieler"] if entry["spieler_id"] in live_ids]}),

@@ -24,12 +24,12 @@ const STATISTIK = {
   punkte: 4,
 };
 
-const row = (id: string, platz: number | null): FLTabelleRow => ({
+const row = (id: string, platz: number | null, austritt_type: FLTabelleRow["austritt_type"] = null): FLTabelleRow => ({
   id: id.repeat(24),
   name: `Schule ${id}`,
   shorthand: `${id}${id}${id}`.toUpperCase(),
   platz,
-  austritt_type: null,
+  austritt_type,
   logo_id: null,
   statistik: STATISTIK,
 });
@@ -101,6 +101,14 @@ describe("the Tabelle's spoken qualification mark", () => {
       ["b".repeat(24)]: "level",
       ["c".repeat(24)]: "level",
       ["d".repeat(24)]: undefined,
+    });
+  });
+
+  it("marks no club that has left, the club below it staying unmarked", async () => {
+    expect(await barsOf([row("a", 1), row("b", 2, "rueckzug"), row("c", 3)])).toStrictEqual({
+      ["a".repeat(24)]: "settled",
+      ["b".repeat(24)]: undefined,
+      ["c".repeat(24)]: undefined,
     });
   });
 

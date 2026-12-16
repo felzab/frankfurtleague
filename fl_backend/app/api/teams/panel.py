@@ -32,9 +32,9 @@ class FLTeamPanelSpielbestaetigung(BaseModel):
     side: FLSpielSide
     state: FLTeamPanelSpielbestaetigungState
     deadline: CustomDateString
-    # The day the team's answer lapsed, its `deadline`; null on any other row, a row an exit ended before its deadline
-    # included, which never lapsed.
-    lapsed_on: CustomDateString | None
+    # The span of the fixture's matchday, which bounds the day a proposal may name; null while the matchday holds none.
+    spieltag_start: CustomDateString | None
+    spieltag_end: CustomDateString | None
     # On `vorschlag` the other club's proposed date and hour, never which of its seats answered; on
     # `declined` the team's own; null otherwise.
     vorschlag: FLSpielbestaetigungAppointment | None
@@ -68,6 +68,8 @@ class FLTeamPanelSchiedsrichter(BaseModel):
     # The two names joined once the referee has confirmed; before then the address of the team's own entry.
     name: CustomNonEmptyString
     state: FLConfirmationState
+    # The last day the referee can answer the team's own entry on; null once they have confirmed.
+    deadline: CustomDateString | None
     # Judged on the read at the server's Berlin date, so no page compares the licence's day to a clock of its own.
     schein_state: FLScheinState
 
