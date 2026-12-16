@@ -26,6 +26,21 @@ shellEmulator: true
 # A release younger than Dependabot's one-day cooldown is refused, written out since pnpm's built-in
 # day installs a younger release where no older one fits.
 minimumReleaseAge: 1440
+# A security release, let in on the day it came out and at this one version, so the next release waits its day again.
+# Past that day the entries do nothing and go.
+minimumReleaseAgeExclude:
+  - next@16.5.2
+  - eslint-config-next@16.5.2
+  - "@next/env@16.5.2"
+  - "@next/eslint-plugin-next@16.5.2"
+  - "@next/swc-darwin-arm64@16.5.2"
+  - "@next/swc-darwin-x64@16.5.2"
+  - "@next/swc-linux-arm64-gnu@16.5.2"
+  - "@next/swc-linux-arm64-musl@16.5.2"
+  - "@next/swc-linux-x64-gnu@16.5.2"
+  - "@next/swc-linux-x64-musl@16.5.2"
+  - "@next/swc-win32-arm64-msvc@16.5.2"
+  - "@next/swc-win32-x64-msvc@16.5.2"
 # Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
 # a bump stops here and someone reads the patch. The comment above an entry names its upstream issue
 # and what removes it.
@@ -38,7 +53,7 @@ patchedDependencies:
   # moving the key.
   # A security release of Next moves without this patch; the entry and its file go, and come back
   # re-read and re-keyed.
-  next@16.5.0: patches/next@16.5.0.patch
+  next@16.5.2: patches/next@16.5.2.patch
   # https://github.com/adobe/react-spectrum/issues/10937 -- an enter frame at the viewport's edge
   # reports ratio 0 while intersecting, so a sheet resting below ratio 1 never counts as entered.
   # A release no longer reading `intersectionRatio > 0` there removes this. Patched, a sheet as
