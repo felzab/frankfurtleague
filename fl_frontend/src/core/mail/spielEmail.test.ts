@@ -254,6 +254,17 @@ describe("the notice of a move", () => {
   });
 });
 
+/* The season and the match are two words of one address: swapped, the one button opens no report. */
+describe("the reminder of a missing report", () => {
+  it("leads to the report's own page", () => {
+    const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null };
+    const data = { kind: "bericht_reminder", spiel_id: "6890a1b2c3d4e5f607000002", saison_id: "2026", ansetzung } as const;
+    const mail = mailFor("bericht_reminder", data, { token: null, secret: null, origin: ORIGIN });
+
+    expect(mail.button?.href).toBe(`${ORIGIN}/area/schiedsrichter/2026/spielbericht/6890a1b2c3d4e5f607000002`);
+  });
+});
+
 /* A no-show names the side that stayed away and counts the match for the other: swapped, the notice tells the club that
    turned up it forfeited. */
 describe("the notice of a match that will not be played", () => {

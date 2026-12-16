@@ -11,6 +11,7 @@ import type {
   FLAufstellungReminderData,
   FLAustrittDepartedData,
   FLAustrittNoticeData,
+  FLBerichtReminderData,
   FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
@@ -328,6 +329,19 @@ export function buildAufstellungReminderEmail(
     block: ansetzungBlock(ansetzung, null),
     afterBlock: [[words.dueUntil(formatInstant(dueAt))]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
+  };
+}
+
+/** The one reminder to a match's referee that its report is missing; no token, since they write it on its own page, signed in. */
+export function buildBerichtReminderEmail(
+  { spiel_id: spielId, saison_id: saison, ansetzung }: FLBerichtReminderData,
+  { origin }: MailOrigin,
+): Mail {
+  const words = SERVER_COPY.mail.bericht;
+
+  return {
+    ...noticeEmail(words.reminderSubject(dayOf(ansetzung.date)), origin, [words.missing], ansetzungBlock(ansetzung, null)),
+    button: { label: words.toSpielbericht, href: `${origin}${ROUTES.schiedsrichterSpielbericht.path(saison, spielId)}` },
   };
 }
 

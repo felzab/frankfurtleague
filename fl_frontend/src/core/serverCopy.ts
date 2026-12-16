@@ -489,6 +489,13 @@ export const SERVER_COPY = catalogue({
       dueUntil: (moment: string) => ["Trag sie bis zum ", { strong: moment }, " ein."] as const,
     },
 
+    /** The one reminder a match's referee gets while its report is missing, its block under the one sentence. */
+    bericht: {
+      reminderSubject: (day: CalendarDay) => `Erinnerung: Spielbericht vom ${formatDateLong(day)}`,
+      missing: "Der Spielbericht fehlt noch.",
+      toSpielbericht: "Zum Spielbericht",
+    },
+
     /** A club's leaving the season, as its opponents and its own seats and pupils are told it. */
     austrittNotice: {
       /** The team named last, as a name runs to 60 characters and a cut subject keeps what it is about. */
@@ -807,6 +814,7 @@ export const SERVER_COPY = catalogue({
       spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
       spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
       aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
+      bericht_reminder: { name: "Erinnerung an den Spielbericht" },
       spiel_awarded: { name: COPY.spielplan.sonderereignis.spielverlust },
       spiel_ergebnis_voided: { name: MAIL_NAME.voided },
       schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },

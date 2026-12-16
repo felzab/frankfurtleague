@@ -284,6 +284,16 @@ class FLAufstellungReminderData(BaseReadModel):
     due_at: AwareDatetime
 
 
+class FLBerichtReminderData(BaseReadModel):
+    """A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written."""
+
+    kind: Literal["bericht_reminder"]
+    # The match and its season, which name the report's own page: the reader writes it there, signed in.
+    spiel_id: CustomObjectId
+    saison_id: str
+    ansetzung: FLSpielMailAnsetzung
+
+
 class FLSpielMailEntry(BaseReadModel):
     """A fixture as a mail lists it: its two sides in the fixture's order, its day and its hour where it holds them."""
 
@@ -509,6 +519,7 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLBerichtReminderData
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
@@ -553,6 +564,7 @@ type FLOutboxKind = Literal[
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",
+    "bericht_reminder",
     "spiel_awarded",
     "spiel_ergebnis_voided",
     "austritt_notice",

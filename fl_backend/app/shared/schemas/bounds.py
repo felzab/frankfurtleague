@@ -129,6 +129,11 @@ AUFSTELLUNG_LOCK_HOURS: Final = 1
 if not (AUFSTELLUNG_LOCK_HOURS < 24 * AUFSTELLUNG_DUE_DAYS - 1 and AUFSTELLUNG_DUE_DAYS < AUFSTELLUNG_REMINDER_DAYS):
     raise RuntimeError("A line-up's marks nest: the lock inside the due mark, the due mark inside the reminder's.")
 
+# A missing report's one reminder, in days after the kick-off at its Berlin clock time: owed from the first to the second,
+# an end that keeps a pass from owing it afresh once the Postausgang erased the first one's row.
+BERICHT_REMINDER_DAYS: Final = 1
+BERICHT_REMINDER_END_DAYS: Final = 7
+
 # Published as a schema of its own, so the line-up editor's cap is checked against it.
 type FLAufstellungStartersMax = Literal[11]
 AUFSTELLUNG_STARTERS_MAX: Final[FLAufstellungStartersMax] = 11

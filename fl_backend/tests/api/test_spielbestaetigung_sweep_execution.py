@@ -1039,6 +1039,40 @@ class TestTheAufstellungReminder:
         assert late.aufstellungen == []
 
 
+# Played the day before `AUFSTELLUNG_TODAY`, twenty-four and a half hours before its pass.
+PLAYED_YESTERDAY = {"date": "2126-04-14", "time": "12:00:00"}
+
+
+class TestTheBerichtReminder:
+    """Once the office enters a result, nobody but the referee sees that the goals and cards are missing."""
+
+    async def test_the_schiedsrichter_of_a_spiel_without_a_bericht_is_reminded_once(self, mongo_replica_set_url: str):
+        missing = a_spiel(SPIEL, 1, **PLAYED_YESTERDAY, ergebnis="2:1", team1=side(ALPHA, 2), team2=side(BETA, 1))
+        reported = a_spiel(OTHER_SPIEL, 2, **PLAYED_YESTERDAY)
+        retired = a_spiel(FRESH_SPIEL, 3, **PLAYED_YESTERDAY, schiedsrichter=booked(OTHER_SCHIEDSRICHTER))
+
+        async with on_a_league(mongo_replica_set_url, spiele=[missing, reported, retired]) as (database, client):
+            await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(reported))
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": OTHER_SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-15"}})
+            first, later = await sweep(database, client, today=AUFSTELLUNG_TODAY), await sweep(database, client, today=AUFSTELLUNG_TODAY)
+
+        assert first.berichte == [(str(SPIEL), SCHIEDSRICHTER_EMAIL)]
+        # Counted too: a pass owing it again every hour reports a mail nobody gets.
+        assert (later.berichte, later.answer.mails) == ([], 0)
+
+    async def test_a_schiedsrichter_whose_booking_an_austritt_ended_is_not_reminded(self, mongo_replica_set_url: str):
+        """They were told they no longer referee the match, and its report's page refuses them."""
+
+        out = junction(ALPHA, austritt={"type": "rueckzug", "reason": "Schulwechsel", "date": "2126-04-14"})
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, **PLAYED_YESTERDAY)], junctions=[out, junction(BETA)]) as (
+            database,
+            client,
+        ):
+            reminded = await sweep(database, client, today=AUFSTELLUNG_TODAY)
+
+        assert reminded.berichte == []
+
+
 async def told_and_taken_off(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     """The first pass asks the referee, and the fixture is handed to another referee."""
 
@@ -1566,8 +1600,8 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             passed, reads = await sweep(database, client, spiele_collection=interleaved), interleaved.passes
 
         # The premise: the move landed in the row's transaction, whose read ran again after the conflict; landed outside
-        # it, the pass reads six.
-        assert reads == 7
+        # it, the pass reads seven.
+        assert reads == 8
         assert passed.new_ansetzungen == []
         assert sorted((request.ansetzung.date, (request.moved_from or {}).get("date")) for request in passed.requests) == [
             (LATER, NEXT_WEEK),
@@ -1586,8 +1620,8 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             passed, stored, reads = await sweep(database, client, spiele_collection=interleaved), await rows(database), interleaved.passes
 
         # The premise: the move landed in the fixture's transaction, whose read ran again after the conflict; landed
-        # outside it, the pass reads three.
-        assert reads == 4
+        # outside it, the pass reads four.
+        assert reads == 5
         assert [request.ansetzung.date for request in passed.requests] == [LATER, LATER]
         assert [row["ansetzung"]["date"] for row in stored] == [LATER, LATER]
 
@@ -1612,8 +1646,8 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             )
 
         # The premise: the move landed in the first row's transaction, whose read ran again after the conflict, before the
-        # second row's and the line-up step's; landed outside it, nothing runs again and the pass reads six.
-        assert reads == 7
+        # second row's and the two last steps'; landed outside it, nothing runs again and the pass reads seven.
+        assert reads == 8
         assert passed.requests == []
         assert passed.reminders == []
         assert [row["reminded_at"] for row in stored] == [None, None]
