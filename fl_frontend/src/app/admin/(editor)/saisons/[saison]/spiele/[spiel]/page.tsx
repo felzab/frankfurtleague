@@ -174,17 +174,18 @@ function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
 }
 
 type Slot = { date: string | null; time: string | null };
+type Standing = Pick<FLSpielJoinedAdmin, "sonderereignis">;
 
 const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
- * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one about a call-off
- * since undone, or one in time that nobody could be mailed on.
+ * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one a call-off ended
+ * unanswered or since undone, or one in time that nobody could be mailed on.
  */
-const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
+const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: Standing): boolean =>
   row === undefined ||
   (row.state === "invalid" && row.answer === null) ||
-  row.state === "cancelled" ||
+  (row.state === "cancelled" && (row.answer === null || spiel.sonderereignis === null)) ||
   (row.state === "valid" && row.asked_at === null);
 
 const asksAbout = (row: FLSpielbestaetigungEditorRow, slot: Slot): boolean =>
@@ -199,13 +200,13 @@ function answerRow(
   name: Words,
   plaque: string | null,
   row: FLSpielbestaetigungEditorRow | undefined,
-  slot: Slot,
+  spiel: Slot & Standing,
   requestOn: string | null,
 ): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
   // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
   // missing row too, but only the test here narrows the type for the branches below.
-  if (row === undefined || notAsked(row)) {
+  if (row === undefined || notAsked(row, spiel)) {
     const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
     const line = requestOn === null || waitsOnASeat ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
@@ -223,7 +224,7 @@ function answerRow(
   const reason = answer.reason === null ? {} : { reason: { record: answer.reason } };
   // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
   // given, since „Bisher“ beside the match's own slot would name a move that never happened.
-  if (row.state === "invalid" && !asksAbout(row, slot)) {
+  if ((row.state === "invalid" || row.state === "cancelled") && !asksAbout(row, spiel)) {
     const left = SERVER_COPY.saison.labelled(
       COPY.shared.facts.before,
       COPY.spielplan.when(dayOf(row.ansetzung.date), timeOf(row.ansetzung.time)),
@@ -270,9 +271,9 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
   const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, standIn = false) => {
     // An event ends every question still owed, so only an answer given before it shows, and a stand-in's, whose Zusage
     // the read serves as enterable where the match was played all the same.
-    if (spiel.sonderereignis !== null && !standIn && row?.state !== "agreed" && row?.state !== "declined") return [];
+    if (spiel.sonderereignis !== null && !standIn && (row === undefined || row.answer === null)) return [];
     // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
-    if (closed && notAsked(row)) return [];
+    if (closed && notAsked(row, spiel)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
     // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
     if (standIn) {

@@ -406,8 +406,9 @@ describe("the match editor's answers", () => {
       shown: { chip: agreed, line: SERVER_COPY.saison.labelled(COPY.shared.facts.before, COPY.spielplan.when("2026-11-07", "15:00:00")) },
     },
     {
-      reads: "about a call-off since undone",
-      rows: [row("cancelled")],
+      // Everybody is asked afresh, so an answer given before the call-off binds nobody to the match.
+      reads: "answered before a call-off since undone",
+      rows: [row("cancelled", { answer: agreement })],
       shown: notAsked,
     },
     // Minted while the club held no confirmed seat, so no mail asked it: chased for an answer, it has no link to give one.
@@ -511,6 +512,36 @@ describe("the match editor's answers", () => {
         sonderereignis,
       ).toStrictEqual(["team2", "schiedsrichter"]);
     }
+  });
+
+  // The harm: on the day a match is called off the page says nobody answered, over the stored answers of the very people
+  // the league has to ring.
+  it("draws the answers given before a call-off that stands, and no party that gave none", async () => {
+    const schiedsrichterId = "64b000000000000000000005";
+    const rows = [
+      row("cancelled", { answer: agreement }),
+      row("cancelled", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined", reason: "Klassenfahrt" } }),
+      row("cancelled", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId } }),
+    ];
+    const editor = await editorOver({
+      ...VIEW,
+      spiel: {
+        ...VIEW.spiel,
+        sonderereignis: "ausgefallen",
+        schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 },
+      },
+      spielbestaetigungen: rows,
+    });
+
+    expect(editor.props.answers.map(({ id, chip, line, reason }) => ({ id, chip, line, reason }))).toStrictEqual([
+      { id: "team1", chip: agreed, line: { record: "05.11.2026" }, reason: undefined },
+      {
+        id: "team2",
+        chip: { tone: "danger", label: COPY.shared.state.declined },
+        line: { record: "05.11.2026" },
+        reason: { record: "Klassenfahrt" },
+      },
+    ]);
   });
 
   // The harm: a party a finished season's match never asked drawn as „Offen · Noch nicht angefragt“, a request that
