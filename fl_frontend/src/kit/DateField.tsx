@@ -150,7 +150,12 @@ export function DateField({
       <Group
         data-kit-focus="field"
         data-kit-short
-        className={fieldFrame({ width: "short", holds: 10, inset: "start", layout: "group", figures: true })}>
+        className={fieldFrame({
+          width: "short",
+          layout: "group",
+          figures: true,
+          ...(hasCalendar ? { holds: "calendar", inset: "start" } : { holds: 10, inset: "full" }),
+        })}>
         <Segments isField={false} />
         {hasCalendar && (
           <AriaButton

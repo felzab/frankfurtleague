@@ -85,9 +85,11 @@ export const fieldFrame = tv({
       2: "w-[calc(3ch+1.625rem)]",
       // A shirt number, a minute, a price, a postcode, a house number, a time's „19:30“.
       5: "w-[calc(6ch+1.625rem)]",
+      // A birthdate, typed alone.
+      10: "w-[calc(11ch+1.625rem)]",
       // A date's „14.03.2027“ and its calendar button: the ten figures and one more inside the 12-px start inset, then
       // the button, as wide as the field is tall.
-      10: "w-[calc(11ch+2.75rem)] pointer-coarse:w-[calc(11ch+3.25rem)]",
+      calendar: "w-[calc(11ch+2.75rem)] pointer-coarse:w-[calc(11ch+3.25rem)]",
     },
     // A frame holding the value alone takes the padding; a frame grouping a value and a button keeps its start.
     inset: {
