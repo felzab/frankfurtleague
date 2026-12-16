@@ -704,10 +704,9 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
 
 
 def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
-    """A club's share, its half of the rent and of the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
+    """A club's share, its half of the rent and of the fee, or `None` while the fixture lacks its ground or its referee."""
 
-    # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
-    if spiel.get("ansetzung_confirmed") is not True or spiel.get("spielort") is None:
+    if spiel.get("spielort") is None:
         return None
 
     mietpreis, payment = _halves_of(spiel)
@@ -715,12 +714,12 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
 
 
 def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
-    """The settled share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
+    """The changed share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
     kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
     if ansetzung is None or kostenbeitrag.payment is None:
-        raise ValueError("a settled share is of a fixture both clubs agreed to, which holds its slot, and of a booked referee's fee")
+        raise ValueError("a share is told to a club asked about the fixture as it stands, which holds its slot, and of a booked referee's fee")
 
     return FLSpielKostenbeitragData(
         kind="spiel_kostenbeitrag",
@@ -786,7 +785,6 @@ def reason_to_close(
     """Why this row holding its party's question stops applying to its fixture as it stands, or `None`; `austritte` maps clubs to exit days."""
 
     ansetzung = row["ansetzung"]
-    team_ids = (ansetzung["team1_id"], ansetzung["team2_id"])
     # First: a party taken off the fixture is told so, never that the match it no longer plays or officiates was called
     # off, decided or moved. A club taken off is the move's to tell, which words it as taken off.
     if not still_a_party(row=row, spiel=spiel):
@@ -795,7 +793,10 @@ def reason_to_close(
     # Ahead of a move, neither leaving a new Ansetzung to announce; on the fixture's day as it stands, or the row's where
     # the fixture lost its date.
     tag = spiel.get("date") or ansetzung["date"]
-    austritt_days = [austritte[team_id] for team_id in team_ids if team_id in austritte]
+    # The exit of a club the row asked about and the fixture still fields: one replaced since took its exit off the match,
+    # and one fielded since leaves a new pairing to announce.
+    fielded = {team_id_of(spiel, side) for side in SIDES} & {ansetzung["team1_id"], ansetzung["team2_id"]}
+    austritt_days = [austritte[team_id] for team_id in fielded if team_id in austritte]
     # Ahead of the decision a no-show records, since before the day nobody is due at the ground; an exit by the day
     # first, as its own write told each opponent and the referee is told the booking is off.
     if clock.german_day(now) < tag and spiel.get("sonderereignis") in SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY:
@@ -814,6 +815,19 @@ def reason_to_close(
         return "spiel_past"
 
     return None
+
+
+def teams_asked_as_it_stands(
+    *, rows: Iterable[Mapping[str, Any]], spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime
+) -> set[Any]:
+    """The clubs among `rows`, each holding its party's question, that are asked about `spiel` as it stands, whatever each answered."""
+
+    # A row without `asked_at` counts: its club held no confirmed seat then, and this mail may be the first to name the costs.
+    return {
+        row["party"]["team_id"]
+        for row in rows
+        if row["party"]["kind"] == "team" and reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) is None
+    }
 
 
 def _kicked_off(ansetzung: Mapping[str, Any], *, now: datetime) -> bool:
@@ -1057,12 +1071,16 @@ def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], n
     )
 
 
-def rows_told_of_the_call_off(rows: Iterable[Mapping[str, Any]], *, spiel: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    """Of a fixture's `rows`, each party's latest the call-off closed after its request, of a party `spiel` fields."""
+def rows_told_and_not_asked_since(
+    rows: Iterable[Mapping[str, Any]], *, spiel: Mapping[str, Any], day: str | None, now: datetime
+) -> list[Mapping[str, Any]]:
+    """Of a fixture's `rows`, each party's latest closed with its notice, of a party `spiel` fields: by a call-off, or a move by `day`."""
 
-    # Off the rows rather than the call-off's mails, which an address change deletes once sent, and by no clock, which
-    # would find a replay's old slot past: a `cancelled` close owes its notice unless the event followed the row's
-    # kick-off, where a party then hears a true mail alone. The latest alone, so a party asked afresh is the close's.
+    # A move's alone once the fixture's `day` as stored has come, since no pass asks about a fixture from its day on.
+    told_by = {"cancelled"} if day is None or clock.german_day(now) < day else {"cancelled", "ansetzung_changed"}
+    # Off the rows rather than the close's mails, which an address change deletes once sent, and by no kick-off, which
+    # would find a replay's old slot past: such a close owes its notice unless the write followed the row's kick-off,
+    # where a party then hears a true mail alone. The latest alone, so a party asked afresh is the close's.
     latest: dict[tuple[str, Any], Mapping[str, Any]] = {}
     for row in sorted(rows, key=lambda row: row["_id"]):
         latest[party_key(row["party"])] = row
@@ -1071,11 +1089,11 @@ def rows_told_of_the_call_off(rows: Iterable[Mapping[str, Any]], *, spiel: Mappi
     return [
         row
         for key, row in latest.items()
-        if key in fielded and (row.get("closed") or {}).get("reason") == "cancelled" and row.get("asked_at") is not None
+        if key in fielded and (row.get("closed") or {}).get("reason") in told_by and row.get("asked_at") is not None
     ]
 
 
-# Why a write tells a party told of the fixture's call-off: the call-off lifted, or a closing the close would tell of.
+# Why a write tells a party told and not asked since: a call-off lifted, or a closing the close would tell of.
 type ToldReason = Literal["reinstated"] | FLSpielbestaetigungClosedReason
 
 
@@ -1120,16 +1138,16 @@ def changes_keyed_by_version(
 def told_of_the_change(*, rows: Iterable[Mapping[str, Any]], change: SpielChange, now: datetime) -> list[Told]:
     """Each party a write making `change` tells, of the fixture's `rows`, as the row it tells about and why."""
 
-    stored, changed = change.stored, change.changed
+    stored, changed, day = change.stored, change.changed, change.stored.get("date")
     if lifts_a_call_off(stored=stored, changed=changed, now=now):
-        return [Told(row=row, reason="reinstated") for row in rows_told_of_the_call_off(rows, spiel=changed)]
-    # No close tells the parties a lift told of a later change, so each is judged as a row asking about the slot the
-    # fixture stood at, unless no lift told that slot or the write leaving it decided, called off or a club out ended it.
+        return [Told(row=row, reason="reinstated") for row in rows_told_and_not_asked_since(rows, spiel=changed, day=day, now=now)]
+    # No close tells a party holding no open row of a later change, so each is judged as a row asking about the slot the
+    # fixture stood at, unless nobody was told that slot or the write leaving it decided, called off or a club out ended it.
     austritt_days = [change.stored_austritte[team_id] for side in SIDES if (team_id := team_id_of(stored, side)) in change.stored_austritte]
     if not _a_whole_slot(stored) or decision_of(spiel=stored, austritte=austritt_days, tag=stored.get("date")) is not None:
         return []
 
-    asking = [{**row, "ansetzung": compose_ansetzung(stored)} for row in rows_told_of_the_call_off(rows, spiel=stored)]
+    asking = [{**row, "ansetzung": compose_ansetzung(stored)} for row in rows_told_and_not_asked_since(rows, spiel=stored, day=day, now=now)]
     closings = closings_told_of_the_change(
         rows=asking,
         stored=stored,

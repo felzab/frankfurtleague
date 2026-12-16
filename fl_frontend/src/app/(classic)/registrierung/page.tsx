@@ -4,6 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { frontend_config } from "@/core/config";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
+import { dayOf } from "@/core/format";
 import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -12,6 +13,7 @@ import { orderStufen } from "@/features/spieler/spielerName";
 import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { LINK_INVALID_PAGE } from "../confirm/ends";
 import { endOf, readInvitation } from "./invitation";
@@ -41,7 +43,7 @@ export default function RegistrierungPage() {
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return { state: "end", tone: "info", title: WORDS.end.linkMissing, next: TO_HOME };
 
   const view = await runWithIncomingTrace(() => readInvitation(token));
   if (view === null) return LINK_INVALID_PAGE;
@@ -56,6 +58,9 @@ const readState = cache(async (): Promise<MailedState> => {
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
       { label: COPY.shared.saison, value: { record: view.saison_id } },
+      ...(view.nachnominierung || view.registrierung_ends_on === null
+        ? []
+        : [{ label: COPY.page.registrierung, value: COPY.shared.until(dayOf(view.registrierung_ends_on)) }]),
     ],
     // Said before anything is typed: the season has begun, so the entry stands outside the squad's cap.
     ...(view.nachnominierung ? { sentence: WORDS.nominee } : {}),

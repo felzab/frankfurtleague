@@ -447,19 +447,19 @@ class TestTheKaderCap:
         assert (live, still_pending) == (3, 1)
 
     @pytest.mark.parametrize(
-        ("kader_size", "window", "retired_nominee", "full"),
+        ("kader_size", "window", "retired_nominee", "full", "nominee"),
         [
-            (2, None, False, False),
-            (3, None, False, True),
-            (3, {"open": True, "end": "2026-03-29"}, False, False),
-            (3, {"open": True, "end": SUBMITTED_AT}, True, False),
+            (2, None, False, False, False),
+            (3, None, False, True, False),
+            (3, {"open": True, "end": "2026-03-29"}, False, False, True),
+            (3, {"open": True, "end": SUBMITTED_AT}, True, False, True),
         ],
         ids=("room left", "at the cap", "a nominee by the window", "a nominee by their stored mark"),
     )
-    async def test_the_read_marks_a_row_full_exactly_where_its_admission_meets_the_cap(
-        self, mongo_replica_set_url: str, kader_size: int, window: Any, retired_nominee: bool, full: bool
+    async def test_the_read_marks_a_full_kader_and_a_nominee_as_the_admission_judges_them(
+        self, mongo_replica_set_url: str, kader_size: int, window: Any, retired_nominee: bool, full: bool, nominee: bool
     ):
-        """The page locks „Aufnehmen“ on `kader_full`: a mark the admission's own verdict contradicts misleads the team."""
+        """The page locks „Aufnehmen“ on `kader_full` and says „Nachnominiert“: a mark the admission contradicts misleads the team."""
 
         stored_id = ObjectId()
 
@@ -473,10 +473,10 @@ class TestTheKaderCap:
             listed = await read(database, client)
             (row,) = listed.registrierungen
 
-            marked = row.kader_full
+            marked = (row.kader_full, row.is_nachnominiert)
             outcome = await outcome_of(admit(database, client, registrierung_id))
 
-        assert (marked, outcome) == (full, Code.KADER_FULL if full else COMMITTED)
+        assert (marked, outcome) == ((full, nominee), Code.KADER_FULL if full else COMMITTED)
         # The count the page shows beside the lock, the retired nominee of another club counted nowhere.
         assert (listed.kader_room.size, listed.kader_room.cap) == (kader_size, 3)
 
@@ -690,6 +690,7 @@ class TestThePersonAnAdmissionNames:
             "kind": "withdrawal_notice",
             "name": "Thessaly Okonkwo-Brandt",
             "seat": None,
+            "phone": None,
             "withdrawn": ["name", "media"],
             "erased": False,
             "withdrawn_on": "2026-04-01",
@@ -1011,7 +1012,7 @@ class TestThePendingReadServesTheShirtNumbers:
 
 
 class TestThePendingReadMarksAPupilTheKaderHolds:
-    async def test_by_name_under_any_address_or_by_the_person_the_address_resolves_to(self, mongo_replica_set_url: str):
+    async def test_by_name_under_any_address_and_never_by_the_address_alone(self, mongo_replica_set_url: str):
         """Under another address the admission writes a second person, so the team learns of the pupil it holds from the mark alone."""
 
         mira, renamed, retired, elsewhere = ObjectId(), ObjectId(), ObjectId(), ObjectId()
@@ -1020,7 +1021,7 @@ class TestThePendingReadMarksAPupilTheKaderHolds:
             await database[Collection.SPIELER].insert_many(
                 [
                     a_stored_person(mira, email="mira.okafor@beispielschule.example.org", first_name="Mira", last_name="Okafor"),
-                    # The registration's own address, stored under another first name.
+                    # The registration's own address, stored under another first name: perhaps another person's.
                     a_stored_person(renamed, first_name="Thessa"),
                     a_stored_person(retired, email="rhea.lund@beispielschule.example.org", first_name="Rhea", last_name="Lund"),
                     a_stored_person(elsewhere, email="ivo.brandt@beispielschule.example.org", first_name="Ivo", last_name="Brandt"),
@@ -1048,10 +1049,10 @@ class TestThePendingReadMarksAPupilTheKaderHolds:
 
             listed = (await read(database, client)).registrierungen
 
-        # Mira by name under a new address and unconfirmed; Thessaly by her address alone. A retired row and another
-        # club's squad mark nobody, and nor does a name the squad lacks.
+        # Mira by name under a new address and unconfirmed. A retired row, another club's squad and a name the squad lacks
+        # mark nobody, and nor does an address whose person is named otherwise.
         assert {row.first_name: row.in_kader for row in listed} == {
-            "Thessaly": True,
+            "Thessaly": False,
             "MIRA": True,
             "Rhea": False,
             "Ivo": False,

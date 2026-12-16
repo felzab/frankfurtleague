@@ -14,6 +14,7 @@ from app.api.spielbestaetigungen.services import (
     reason_to_close,
     request_is_due,
     team_state_of,
+    teams_asked_as_it_stands,
 )
 from app.core import clock
 from app.core.clock import days_after
@@ -105,6 +106,25 @@ class TestATeamsKostenbeitrag:
         assert kostenbeitrag_of(spiel=asked_about, asked_on=TODAY) == kostenbeitrag
 
 
+class TestAChangedShareReachesTheTeamsAskedAboutTheSpielAsItStands:
+    """Told besides, a club reads costs of a slot its match has left, or of a match that is off or played."""
+
+    @pytest.mark.parametrize(
+        ("overrides", "now", "told"),
+        [
+            pytest.param({}, NOW, {ALPHA, BETA}, id="as asked"),
+            pytest.param({"date": days_after(day=TODAY, days=8)}, NOW, set(), id="moved in the same save"),
+            pytest.param({"team2": {"team_id": GAMMA, "tore": None}}, NOW, set(), id="a club replaced"),
+            pytest.param({"sonderereignis": "ausgefallen"}, NOW, set(), id="called off"),
+            pytest.param({}, noon(days_after(day=TODAY, days=8)), set(), id="past the kick-off"),
+        ],
+    )
+    def test_whom_it_reaches(self, overrides: dict[str, Any], now: datetime, told: set[ObjectId]):
+        asked = [row(TEAM), row({"kind": "team", "team_id": BETA}), row(SCHIEDSRICHTER_PARTY)]
+
+        assert teams_asked_as_it_stands(rows=asked, spiel=spiel(**overrides), austritte={}, now=now) == told
+
+
 class TestTheMintFirstAsksInsideItsWindow:
     def test_a_spiel_today_is_not_asked(self):
         """The floor's edge is a day and not the kick-off: a request's deadline lies before the day, so a match today is asked of nobody."""
@@ -150,6 +170,18 @@ class TestWhyARowCloses:
             pytest.param(TEAM, {"sonderereignis": "nichtantreten_team2"}, {}, "cancelled", id="a no-show entered before the day"),
             pytest.param(TEAM, {"sonderereignis": "nichtantreten_team2", "date": TODAY}, {}, "spiel_decided", id="a no-show on the day"),
             pytest.param(TEAM, {"time": "19:00:00"}, {BETA: TODAY}, "austritt", id="the opponent gone, ahead of the move"),
+            # Closed for the exit, the referee would be told the booking is off and asked about the same slot in one pass,
+            # and the opponent asked about the new pairing as though for the first time.
+            *(
+                pytest.param(
+                    party,
+                    {"team2": {"team_id": GAMMA, "tore": None}},
+                    {BETA: TODAY},
+                    "ansetzung_changed",
+                    id=f"the {kind} of a match whose departed club another replaced",
+                )
+                for kind, party in (("opponent", TEAM), ("referee", SCHIEDSRICHTER_PARTY))
+            ),
             # The exit's own write told the opponent, so a no-show entered after it is no call-off to mail again; the
             # referee is still told the booking is off.
             *(

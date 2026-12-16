@@ -44,6 +44,10 @@ SPIELER_OIDS = {
     "Weber": ObjectId("6890a1b2c3d4e5f607390015"),
     # A retired squad row, the one match pinned by a row it really removes.
     "Kraus": ObjectId("6890a1b2c3d4e5f607390016"),
+    "Seidel": ObjectId("6890a1b2c3d4e5f607390017"),
+    "Winkler": ObjectId("6890a1b2c3d4e5f607390018"),
+    "Huber": ObjectId("6890a1b2c3d4e5f607390019"),
+    "Pohl": ObjectId("6890a1b2c3d4e5f60739001a"),
 }
 
 STORED_SURNAMES = ("Müller", "Adler", "Öztürk", "Weber")
@@ -117,10 +121,25 @@ class TestTheBaseTierReadExecuted:
 
         assert [surname for surname in STORED_SURNAMES if surname in body] == []
 
+    async def test_the_squad_stands_in_the_order_of_the_pitch_then_by_shirt_number(self, seeded_url: str):
+        """Sorted as words, the positions put the goalkeepers last and a pupil without one first; `10` as text comes before `5`."""
+
+        assert [(row["first_name"], row["position"], row["nummer"]) for row in (await self._read(seeded_url))["kader"]] == [
+            ("Jonas", "Tor", "1"),
+            ("Marek", "Abwehr", "3"),
+            ("Timo", "Mittelfeld", "5"),
+            ("Anton", "Mittelfeld", "10"),
+            ("Bea", "Mittelfeld", None),
+            ("Maxim", "Angriff", "7"),
+            ("Nora", None, None),
+            # A withheld name, after a named row holding neither of the two.
+            (None, None, None),
+        ]
+
 
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
-    """Five people and their squad rows, one row retired."""
+    """Nine people and their squad rows, one row retired and one name withheld."""
 
     async def seed(database: AsyncDatabase) -> None:
         await database.saisons.insert_one(saison_document(SAISON, "active"))
@@ -134,6 +153,10 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 _spieler("Oeztuerk", "Timo", "Öztürk"),
                 _spieler("Weber", "Jonas", "Weber"),
                 _spieler("Kraus", RETIRED_ROW_FIRST_NAME, "Kraus"),
+                _spieler("Seidel", "Anton", "Seidel"),
+                _spieler("Winkler", "Bea", "Winkler"),
+                _spieler("Huber", "Nora", "Huber"),
+                spieler_document(SPIELER_OIDS["Pohl"], "Clara", "Pohl", einwilligung=_einwilligung("internal")),
             ]
         )
         await database.saison_spieler.insert_many(
@@ -143,6 +166,10 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 _kader_row("Oeztuerk", nummer="5", position="Mittelfeld", stufe="Q1"),
                 _kader_row("Weber", nummer="1", position="Tor", stufe="Q2"),
                 _kader_row("Kraus", nummer="12", position="Angriff", stufe="Q4", inactive_since="2026-03-01"),
+                _kader_row("Seidel", nummer="10", position="Mittelfeld", stufe="Q1"),
+                _kader_row("Winkler", nummer=None, position="Mittelfeld", stufe="Q1"),
+                _kader_row("Huber", nummer=None, position=None, stufe="Q1"),
+                _kader_row("Pohl", nummer="2", position="Tor", stufe="Q1"),
             ]
         )
 
@@ -171,8 +198,7 @@ MASKED_KADER = {
 # Both hold a photo and the media consent, so the withheld name alone keeps the second photo's id back.
 MASK_PHOTOS = {"Offen": ObjectId("6890a1b2c3d4e5f607390033"), "Internal": ObjectId("6890a1b2c3d4e5f607390034")}
 
-# A shirt per row. Both play one position, so the order by position and forename alone would put the withheld row,
-# whose served forename is null, first.
+# A shirt per row.
 MASK_NUMMERN = {case: str(place) for place, case in enumerate(MASKED_KADER, start=1)}
 
 # Both rows hold a captaincy, and the read serves the one beside a published name alone.

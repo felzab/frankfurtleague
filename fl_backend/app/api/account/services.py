@@ -158,7 +158,7 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
     holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
     data = FLWithdrawalNoticeData(
-        kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
+        kind="withdrawal_notice", name=name, seat=seat, phone=None, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
     )
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],

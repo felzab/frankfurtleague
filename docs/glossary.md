@@ -475,9 +475,9 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 
 **Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
 its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it. It is also the name of the mail telling both clubs their settled share. All three name
-the league's account to pay it to where the host sets one, read from the frontend's environment and
-never stored.\
+stores it. It is also the name of the mail telling an asked club its share after a change. All three
+name the league's account to pay it to where the host sets one, read from the frontend's environment
+and never stored.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
 `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
 `fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
