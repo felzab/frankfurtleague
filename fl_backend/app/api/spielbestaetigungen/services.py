@@ -786,7 +786,6 @@ def reason_to_close(
     """Why this row holding its party's question stops applying to its fixture as it stands, or `None`; `austritte` maps clubs to exit days."""
 
     ansetzung = row["ansetzung"]
-    team_ids = (ansetzung["team1_id"], ansetzung["team2_id"])
     # First: a party taken off the fixture is told so, never that the match it no longer plays or officiates was called
     # off, decided or moved. A club taken off is the move's to tell, which words it as taken off.
     if not still_a_party(row=row, spiel=spiel):
@@ -795,7 +794,10 @@ def reason_to_close(
     # Ahead of a move, neither leaving a new Ansetzung to announce; on the fixture's day as it stands, or the row's where
     # the fixture lost its date.
     tag = spiel.get("date") or ansetzung["date"]
-    austritt_days = [austritte[team_id] for team_id in team_ids if team_id in austritte]
+    # The exit of a club the row asked about and the fixture still fields: one replaced since took its exit off the match,
+    # and one fielded since leaves a new pairing to announce.
+    fielded = {team_id_of(spiel, side) for side in SIDES} & {ansetzung["team1_id"], ansetzung["team2_id"]}
+    austritt_days = [austritte[team_id] for team_id in fielded if team_id in austritte]
     # Ahead of the decision a no-show records, since before the day nobody is due at the ground; an exit by the day
     # first, as its own write told each opponent and the referee is told the booking is off.
     if clock.german_day(now) < tag and spiel.get("sonderereignis") in SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY:

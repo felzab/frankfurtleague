@@ -150,6 +150,18 @@ class TestWhyARowCloses:
             pytest.param(TEAM, {"sonderereignis": "nichtantreten_team2"}, {}, "cancelled", id="a no-show entered before the day"),
             pytest.param(TEAM, {"sonderereignis": "nichtantreten_team2", "date": TODAY}, {}, "spiel_decided", id="a no-show on the day"),
             pytest.param(TEAM, {"time": "19:00:00"}, {BETA: TODAY}, "austritt", id="the opponent gone, ahead of the move"),
+            # Closed for the exit, the referee would be told the booking is off and asked about the same slot in one pass,
+            # and the opponent asked about the new pairing as though for the first time.
+            *(
+                pytest.param(
+                    party,
+                    {"team2": {"team_id": GAMMA, "tore": None}},
+                    {BETA: TODAY},
+                    "ansetzung_changed",
+                    id=f"the {kind} of a match whose departed club another replaced",
+                )
+                for kind, party in (("opponent", TEAM), ("referee", SCHIEDSRICHTER_PARTY))
+            ),
             # The exit's own write told the opponent, so a no-show entered after it is no call-off to mail again; the
             # referee is still told the booking is off.
             *(
