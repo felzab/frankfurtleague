@@ -312,7 +312,8 @@ async def count_spiele_to_come(subject: Subject, *, spiele_collection: ReadColle
 class EndedByHand:
     """What an erasure ends that a holder carries out by hand, and the first record granting it, which names the person."""
 
-    about: str
+    collection: Collection
+    row: Mapping[str, Any]
     name: str
     phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice]
@@ -325,12 +326,12 @@ def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
 def ended_by_hand(subject: Subject) -> EndedByHand | None:
     """The consents a holder carries out by hand that any record the erasure takes grants; `None` where none does."""
 
-    granting: list[tuple[str, str, str | None, list[FLWithdrawalNoticeChoice]]] = []
+    granting: list[tuple[Collection, Mapping[str, Any], str, str | None, list[FLWithdrawalNoticeChoice]]] = []
     for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
             withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
-            granting.append((f"{collection}/{row['_id']}", name_of(person), person.get("phone"), withdrawn))
+            granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
     for collection, rows, fields in (
         (Collection.SCHIEDSRICHTER, subject.schiedsrichter, ("first_name", "last_name")),
@@ -339,17 +340,21 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
     ):
         for row in rows:
             withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
-            granting.append((f"{collection}/{row['_id']}", name_of(row, fields), None, withdrawn))
+            granting.append((collection, row, name_of(row, fields), None, withdrawn))
 
-    held = [entry for entry in granting if entry[3]]
+    held = [entry for entry in granting if entry[4]]
     if not held:
         return None
     ended = {choice for *_, withdrawn in held for choice in withdrawn}
-    about, name, *_ = held[0]
-    phone = next((phone for _, _, phone, withdrawn in held if "whatsapp" in withdrawn), None)
+    collection, row, name, *_ = held[0]
+    phone = next((phone for *_, phone, withdrawn in held if "whatsapp" in withdrawn), None)
 
     return EndedByHand(
-        about=about, name=name, phone=phone, withdrawn=[choice for choice in get_args(FLWithdrawalNoticeChoice.__value__) if choice in ended]
+        collection=collection,
+        row=row,
+        name=name,
+        phone=phone,
+        withdrawn=[choice for choice in get_args(FLWithdrawalNoticeChoice.__value__) if choice in ended],
     )
 
 

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import tell_the_holders_of_the_withdrawal_in_session
+from app.api.account.services import club_named_with, tell_the_holders_of_the_withdrawal_in_session
 from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
 from app.api.grants.crud import read_grants
 from app.api.identity.crud import count_spiele_to_come, ended_by_hand, erase_everything, resolve_subject
@@ -68,16 +68,23 @@ async def post_account_erasure(
             grants_collection=collections.grants_collection,
             session=session,
         )
+        # Before the erasure, which takes the squad rows naming a pupil's club.
+        ended = ended_by_hand(subject)
+        seat = (
+            None
+            if ended is None
+            else await club_named_with(ended.collection, ended.row, database=collections.outbox_collection.database, session=session)
+        )
         erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.own", by=ACT_BY_PERSON, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
         # An erasure on „Löschungen“ owes none: its administrator acts on it.
-        if (ended := ended_by_hand(subject)) is not None:
+        if ended is not None:
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collections.outbox_collection,
-                about=ended.about,
+                about=f"{ended.collection}/{ended.row['_id']}",
                 name=ended.name,
-                seat=None,
+                seat=seat,
                 phone=ended.phone,
                 withdrawn=ended.withdrawn,
                 erased=True,

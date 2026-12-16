@@ -84,6 +84,8 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 # A season row's team, which the administrator's reveal links each seat to.
                 "team_id": 1,
                 "name": 1,
+                # An application's school, which names its club.
+                "schule.team_name": 1,
                 # Whole: the clearing nulls a seat's bookkeeping only where the block exists.
                 "confirmations": 1,
                 # With the number and the choices an own erasure tells the holders of where they grant.
@@ -104,6 +106,7 @@ def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
                 "last_name": 1,
                 "kontakt.email": 1,
                 "inactive_since": 1,
+                "team_id": 1,
                 "einwilligung.scope": 1,
                 "einwilligung.media": 1,
             }

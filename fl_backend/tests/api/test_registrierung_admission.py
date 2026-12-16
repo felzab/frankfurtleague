@@ -681,6 +681,10 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
+            # Ausgetragen from the squad their name was shown in, and admitted into the other club's.
+            await database[Collection.SAISON_SPIELER].insert_one(
+                documents.saison_spieler_document(stored_id, SAISON_ID, OTHER_TEAM_OID, inactive_since="2026-03-01")
+            )
             await admit(database, client, await seed(database, registrierung_document()))
 
             photos = await database[Collection.PICTURES].count_documents({})
@@ -689,7 +693,7 @@ class TestThePersonAnAdmissionNames:
         notice = {
             "kind": "withdrawal_notice",
             "name": "Thessaly Okonkwo-Brandt",
-            "seat": None,
+            "seat": {"team": "Quillhilde", "saison_id": SAISON_ID},
             "phone": None,
             "withdrawn": ["name", "media"],
             "erased": False,
