@@ -166,7 +166,7 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
  * The referee's word that they are booked, or of the slot a move went to while they stay booked, which is then the one
  * mail telling them of the move. No token: the referee answers on their own panel, signed in.
  */
-export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
+export function buildSpielEinteilungEmail({ ansetzung, payment, moved_from: movedFrom }: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
   const spiel = paarung(ansetzung);
   // A new pairing at its slot books the referee under a first Einteilung's subject, its lead naming the new pairing and
   // its block the pairing left.
@@ -179,7 +179,7 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
     origin,
     paragraphs: [[lead, WORDS.sayYesOrNo]],
     ...(moved ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom),
+    block: ansetzungBlock(ansetzung, movedFrom, [{ label: COPY.shared.payment, value: formatEuro(payment) }]),
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }

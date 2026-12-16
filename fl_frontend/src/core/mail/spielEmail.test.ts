@@ -104,13 +104,21 @@ describe("the fixture request", () => {
 
 describe("the Einteilung", () => {
   const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null };
+  const data = { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null } as const;
 
   /* Told only that they referee the match, a referee takes it for settled and answers nothing. */
   it("asks for the answer in its opening, beside the booking", () => {
-    const data = { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null } as const;
     const mail = mailFor("spiel_einteilung", data, { token: null, secret: null, origin: ORIGIN });
 
     expect(mail.paragraphs).toStrictEqual([[WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]]);
+  });
+
+  /* A fee set for this match alone stands nowhere else the referee reads before answering. */
+  it("states this match's fee", () => {
+    const block = mailFor("spiel_einteilung", data, { token: null, secret: null, origin: ORIGIN }).block;
+    const facts = block !== undefined && "facts" in block ? block.facts : [];
+
+    expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.payment, value: "50,00\u00A0€" });
   });
 });
 
@@ -191,7 +199,7 @@ describe("the notice of a move", () => {
       },
       {
         subject: WORDS.bookedSubject(day),
-        more: [],
+        more: [COPY.shared.payment],
         mail: mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
       },
       {
