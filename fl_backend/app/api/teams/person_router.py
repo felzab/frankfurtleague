@@ -35,7 +35,7 @@ from app.api.spielbestaetigungen.services import (
     team_state_of,
     view_ansetzung_of,
 )
-from app.api.spiele.services import build_spiele_pipeline
+from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
 from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
@@ -429,8 +429,10 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone: one the team can still enter, on a fixture still to be played.
-        if marks is not None and not marks.stored and marks.phase != "locked":
+        # Open work alone: one overdue, or one the team can still enter once a club has been asked about the date, since
+        # until then the date comes first.
+        asked = spiel[ANSETZUNG_CONFIRMED] is not None
+        if marks is not None and not marks.stored and (marks.phase == "overdue" or (marks.phase == "open" and asked)):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 
     kontakte = row.get("kontakte") or {}
