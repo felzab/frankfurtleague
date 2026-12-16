@@ -127,6 +127,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: row.media,
     // Withdraw-only: a grant on a pending registration waits on its team's admission.
     givable: false,
+    opens: WORDS.afterAdmission,
   }));
   const seated = seats.map((seat): Entry => ({
     id: `seat-${seat.team_id}-${seat.saison_id}`,
@@ -154,6 +155,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: bewerbung.media,
     // Withdraw-only: a grant on a pending application is its confirmation page's alone.
     givable: false,
+    opens: WORDS.afterZusage,
   }));
   return [...pupil, ...registered, ...refereed, ...seated, ...applied];
 }
