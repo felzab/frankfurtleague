@@ -191,7 +191,7 @@ export const ADMIN_COPY = catalogue({
     stufen: "Stufen",
     /** The registration link paused: the window stands, and a link opens nothing until the box is cleared. */
     registrierungPaused: "Registrierung pausiert",
-    /** A running season storing no registration window: a link opens nothing until the season's editor stores one. */
+    /** A season storing no registration window: a link opens nothing until the season's editor stores one. */
     noRegistrierungWindow: "Kein Registrierungsfenster",
     /** The application form paused: the window stands, and the form reads closed until the box is cleared. */
     bewerbungPaused: "Bewerbung pausiert",
@@ -243,10 +243,6 @@ export const ADMIN_COPY = catalogue({
     /** The match's `spiel_nr`, by which a bracket side and a refusal name it. */
     spielNr: "Spielnummer",
     ansetzung: "Ansetzung",
-    nichtantretenTeam1: "Nichtantreten Team 1",
-    nichtantretenTeam2: "Nichtantreten Team 2",
-    spielverlustTeam1: "Spielverlust Team 1",
-    spielverlustTeam2: "Spielverlust Team 2",
     /** The choice declaring a match lost for a side, by that side's name. */
     spielverlust: (team: Words) => `Spielverlust ${textOf(team)}`,
     /** Where the write moved other matches too, by their numbers. */

@@ -2,7 +2,17 @@ import "server-only";
 
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDateLongWithWeekday, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
+import {
+  dayOf,
+  formatDateLong,
+  formatDateLongWithWeekday,
+  formatDayAndTime,
+  formatDayAndTimeWithWeekday,
+  formatEuro,
+  formatInstant,
+  formatTime,
+  timeOf,
+} from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -41,9 +51,7 @@ const paarung = ({ team1, team2 }: Pick<FLSpielMailAppointment, "team1" | "team2
 
 const moment = ({ date, time }: FLSpielMailAppointment): string => formatDayAndTime(dayOf(date), timeOf(time));
 
-/** A moment in a move's row, its weekday as the „Datum“ row gives it. */
-const momentWithWeekday = ({ date, time }: FLSpielMailAppointment): string =>
-  `${formatDateLongWithWeekday(dayOf(date))} um ${formatTime(timeOf(time))}`;
+const momentWithWeekday = ({ date, time }: FLSpielMailAppointment): string => formatDayAndTimeWithWeekday(dayOf(date), timeOf(time));
 
 /** The day and the hour, one fact to a row, so a reader scanning for the day finds it alone. */
 const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [

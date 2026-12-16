@@ -281,6 +281,8 @@ def build_bericht_reminder_filter(*, saison_id: str, today: str) -> dict[str, An
             "$lte": clock.days_after(day=today, days=-BERICHT_REMINDER_DAYS),
         },
         "time": {"$ne": None},
+        "team1": {"$ne": None},
+        "team2": {"$ne": None},
         "schiedsrichter.schiedsrichter_id": {"$ne": None},
     }
 
