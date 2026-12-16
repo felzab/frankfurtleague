@@ -1378,12 +1378,17 @@ class TestASaveOnTheMatchDayTellsWhomTheMoveTold:
             now = clock_of(NEXT_WEEK)
             await move(database, client, SPIEL, time="20:00:00", now=now)
             moved = await sweep(database, client, today=NEXT_WEEK)
+            await move(database, client, SPIEL, sonderereignis="nichtantreten_team2", now=now)
+            await move(database, client, SPIEL, sonderereignis=None, team1=side(ALPHA), team2=side(BETA), now=now)
+            no_show_taken_back = await sweep(database, client, today=NEXT_WEEK)
             await move(database, client, SPIEL, sonderereignis="ausgefallen", now=now)
             called_off, called_off_again = await sweep(database, client, today=NEXT_WEEK), await sweep(database, client, today=NEXT_WEEK)
             await move(database, client, SPIEL, sonderereignis=None, now=now)
             lifted_again = await sweep(database, client, today=NEXT_WEEK)
 
         assert told_mailboxes(moved.new_ansetzungen, moved.schiedsrichter_new_ansetzungen) == everyone
+        # Entered on the day, a no-show tells nobody the match is off, so its going tells nobody it is on.
+        assert (no_show_taken_back.spiel_reinstated, no_show_taken_back.schiedsrichter_spiel_reinstated) == ([], [])
         assert told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled) == everyone, "not each told once"
         cancelled = [*called_off.spiel_cancelled, *called_off.schiedsrichter_spiel_cancelled]
         assert {(notice.old.date, notice.old.time) for notice in cancelled} == {(NEXT_WEEK, "20:00:00")}
