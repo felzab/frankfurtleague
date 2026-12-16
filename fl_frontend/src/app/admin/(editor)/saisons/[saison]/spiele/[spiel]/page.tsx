@@ -218,6 +218,8 @@ function answerRow(
   const { answer } = row;
   // Unanswered and in time: its party may still answer, a referee until the slot's day, which no deadline binds.
   if (answer === null) return { ...shown, chip: owedChip(ANSWER_MISSING), line: COPY.shared.answerBy(dayOf(row.due_by)) };
+  const chip = answer.kind === "agreed" ? AGREED_CHIP : DECLINED_CHIP;
+  // A party agreeing gives no reason, so an agreement's is the league's own: how the agreement it entered reached it.
   const reason = answer.reason === null ? {} : { reason: { record: answer.reason } };
   // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
   // given, since „Bisher“ beside the match's own slot would name a move that never happened.
@@ -226,22 +228,19 @@ function answerRow(
       COPY.shared.facts.before,
       COPY.spielplan.when(dayOf(row.ansetzung.date), timeOf(row.ansetzung.time)),
     );
-    return answer.kind === "agreed" ? { ...shown, chip: AGREED_CHIP, line: left } : { ...shown, chip: DECLINED_CHIP, line: left, ...reason };
+    return { ...shown, chip, line: left, ...reason };
+  }
+  // A decline whose proposal the league discarded counts as agreed, but its club never agreed.
+  if (row.state === "agreed" && answer.kind === "declined") {
+    return { ...shown, chip: KEPT_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
   }
   const day: Words = answer.by.kind === "admin" ? WORDS.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
-  if (row.state === "invalid" && answer.kind === "agreed") return { ...shown, chip: AGREED_CHIP, line: day };
-  if (row.state === "agreed") {
-    // A decline whose proposal the league discarded counts as agreed, but its club never agreed.
-    return answer.kind === "agreed"
-      ? { ...shown, chip: AGREED_CHIP, line: day }
-      : { ...shown, chip: KEPT_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
-  }
   const { vorschlag } = answer;
   const line =
     vorschlag === null
       ? day
       : SERVER_COPY.saison.labelled(day, COPY.spielplan.proposed(COPY.spielplan.when(dayOf(vorschlag.date), timeOf(vorschlag.time))));
-  return { ...shown, chip: DECLINED_CHIP, line, ...reason };
+  return { ...shown, chip, line, ...reason };
 }
 
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */

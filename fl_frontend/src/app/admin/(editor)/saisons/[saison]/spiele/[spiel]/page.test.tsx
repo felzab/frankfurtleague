@@ -419,6 +419,19 @@ describe("the match editor's answers", () => {
     expect({ chip: first?.chip, line: first?.line }).toStrictEqual(shown);
   });
 
+  // The harm: the one trace of an agreement given by telephone stays unread when its club later denies the call.
+  it("gives an agreement the league entered the reason it was entered with", async () => {
+    const answer = { ...agreement, by: { kind: "admin" as const }, reason: "Telefonisch zugesagt" };
+    const editor = await editorOver({ ...VIEW, spielbestaetigungen: [row("agreed", { answer })] });
+
+    const [first] = editor.props.answers;
+    expect([first?.chip, first?.line, first?.reason]).toStrictEqual([
+      agreed,
+      ADMIN_COPY.spiel.enteredByLeague,
+      { record: "Telefonisch zugesagt" },
+    ]);
+  });
+
   // The harm: a referee, whom the clubs' deadline does not bind, drawn as due or lapsed on it, so the league chases
   // them days early.
   it.each([
