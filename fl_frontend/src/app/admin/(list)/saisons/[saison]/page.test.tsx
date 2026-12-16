@@ -4,6 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
@@ -89,10 +90,12 @@ describe("the overview's row of a fixture owing answers", () => {
       reads: "overdue",
       kind: "spielbestaetigung_overdue" as const,
       parties: [party("schiedsrichter", null), party("team", "2026-11-10")],
-      line: COPY.shared.onDay(dayOf("2026-11-10")),
+      chip: EXPIRED_CHIP,
+      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.shared.answerBy(dayOf("2026-11-10"))),
     },
-  ])("says who owes the answer and when, $reads", async ({ kind, parties, line }) => {
-    expect((await firstRowOf({ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }))?.line).toStrictEqual(line);
+  ])("says who owes the answer and when, $reads", async ({ kind, parties, chip, line }) => {
+    const row = await firstRowOf({ card: "due", rows: [{ kind, spiel: SPIEL, parties }] });
+    expect({ chip: row?.chip, line: row?.line }).toStrictEqual({ chip, line });
   });
 });
 

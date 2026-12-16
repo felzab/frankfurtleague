@@ -57,9 +57,12 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party owing first, by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
-function dueLine(parties: readonly FLOverviewParty[]): Copy {
-  const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
+/** The party whose answer is due first, whom the row names. */
+const firstOwing = (parties: readonly FLOverviewParty[]): FLOverviewParty | undefined =>
+  parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by))[0];
+
+/** A party by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
+function dueLine(owing: FLOverviewParty | undefined): Copy {
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
   return SERVER_COPY.saison.labelled(
     { record: owing.name },
@@ -75,12 +78,9 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
     case "spielbestaetigung_due":
     case "spielbestaetigung_overdue": {
       const parties = row.parties.map((party): OpenParty => ({ id: party.spielbestaetigung_id, name: { record: party.name } }));
-      // The earliest day a party's answer lapsed on.
-      const lapsed = row.parties.flatMap(({ lapsed_on }) => (lapsed_on === null ? [] : [lapsed_on])).toSorted()[0];
-      const shown =
-        row.kind === "spielbestaetigung_due" || lapsed === undefined
-          ? { line: dueLine(row.parties) }
-          : { chip: EXPIRED_CHIP, line: COPY.shared.onDay(dayOf(lapsed)) };
+      // Once an answer has lapsed, the row names whose, since the others may still answer.
+      const lapsed = firstOwing(row.parties.filter(({ lapsed_on }) => lapsed_on !== null));
+      const shown = lapsed === undefined ? { line: dueLine(firstOwing(row.parties)) } : { chip: EXPIRED_CHIP, line: dueLine(lapsed) };
       const [first, ...rest] = parties;
       return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest]) };
     }
