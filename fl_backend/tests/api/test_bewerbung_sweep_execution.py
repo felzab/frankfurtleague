@@ -201,7 +201,7 @@ async def retention_rows(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 
     rows = await database[Collection.ACTION_LOG].find({"action": "retention.bewerbungen"}, sort=[("_id", 1)]).to_list(length=None)
 
-    return [{key: row[key] for key in ("by", "team", "record_id", "saison_id", "count")} for row in rows]
+    return [{key: row[key] for key in ("by", "team", "record_id", "saison_id", "label", "count")} for row in rows]
 
 
 async def owed(database: AsyncDatabase, kind: str) -> list[Mapping[str, Any]]:
@@ -296,10 +296,11 @@ class TestTheReminderClock:
         assert due is None
         # The older season walked first: its own decline clock takes its long-declined application.
         assert other is None
-        # Each decline clock's one write and this application's, each in its own transaction, naming nobody.
+        # Each decline clock's one write and this application's, each in its own transaction, naming nobody; the one nobody
+        # decided names its school, which the office learns from no other row.
         assert rows == [
-            {"by": "system", "team": None, "record_id": None, "saison_id": saison_id, "count": 1}
-            for saison_id in (OTHER_SAISON_ID, SAISON_ID, SAISON_ID)
+            {"by": "system", "team": None, "record_id": None, "saison_id": saison_id, "label": label, "count": 1}
+            for saison_id, label in ((OTHER_SAISON_ID, None), (SAISON_ID, None), (SAISON_ID, SCHOOL_NAME))
         ]
         assert chased == {REMIND_OID}
         assert mails == [

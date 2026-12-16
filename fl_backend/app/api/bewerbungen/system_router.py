@@ -17,6 +17,7 @@ from app.api.bewerbungen.services import (
     owed_link,
     people_with_address,
     pull_people_still_in,
+    pull_schule_name,
     reminder_seats,
     unreachable_seats,
 )
@@ -37,6 +38,7 @@ from app.core.dependencies import (
     OutboxCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
+    TeamsCollection,
 )
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -58,6 +60,7 @@ async def sweep_saison(
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
     saison_teams_collection: SaisonTeamsCollection,
+    teams_collection: TeamsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -82,7 +85,7 @@ async def sweep_saison(
         # The one row of a step the season takes whole, which a failure's line names.
         the_saison = [{"_id": saison_id}]
 
-        async def erase(ids: list[Any], session: AsyncClientSession) -> int:
+        async def erase(ids: list[Any], session: AsyncClientSession, *, label: str | None = None) -> int:
             """Applications gone with their one row, in their own transaction, so no deletion stands without its row."""
 
             result = await delete_many_from_db(collection=bewerbungen_collection, db_filter={"_id": {"$in": ids}}, session=session)
@@ -92,6 +95,7 @@ async def sweep_saison(
                     action="retention.bewerbungen",
                     by=ACT_BY_SYSTEM,
                     saison_id=saison_id,
+                    label=label,
                     count=result.deleted_count,
                     session=session,
                 )
@@ -130,7 +134,10 @@ async def sweep_saison(
                     now=germany_now,
                 )
 
-                return await erase([stored["_id"]], session)
+                # Nobody decided this one, so its row is the office's one word of which school ended.
+                schule = await pull_schule_name(bewerbung_raw=stored, teams_collection=teams_collection, session=session)
+
+                return await erase([stored["_id"]], session, label=schule)
 
             return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
 
