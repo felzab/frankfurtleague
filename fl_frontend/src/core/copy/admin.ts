@@ -407,7 +407,6 @@ export const ADMIN_COPY = catalogue({
     count: {
       teamSeats: "Sitze in Teams",
       bewerbungSeats: "Sitze in Bewerbungen",
-      spiele: COPY.shared.erasureCount.spiele,
     },
   },
 

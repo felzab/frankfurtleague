@@ -25,6 +25,7 @@ from app.api.identity.services import (
     EntryKind,
     awaits_confirmation,
     build_bewerbung_pipeline,
+    build_booked_spiele_pipeline,
     build_erasure_due_page_pipeline,
     build_erasure_grant_pipeline,
     build_erasure_pupil_pipeline,
@@ -62,6 +63,7 @@ from app.api.outbox.services import ERASURE_SPARED_KINDS
 from app.api.registrierungen.crud import erase_registrierungen_in_session
 from app.api.registrierungen.services import build_own_registrierung_filter
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
+from app.api.spiele.schemas import is_played
 from app.api.spieler.crud import erase_person_in_session
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -292,6 +294,18 @@ async def resolve_subject(
         address_change=await read(address_changes_collection, build_erasure_address_change_pipeline(identifier)),
         grants=await read(grants_collection, build_erasure_grant_pipeline(identifier)),
     )
+
+
+async def count_spiele_to_come(subject: Subject, *, spiele_collection: ReadCollection, now: datetime, session: AsyncClientSession) -> int:
+    """How many fixtures lose their referee with the subject: the bookings the erasure takes off, a played one keeping its own."""
+
+    if not subject.schiedsrichter:
+        return 0
+    booked = await aggregate_many_from_db(
+        collection=spiele_collection, pipeline=build_booked_spiele_pipeline(row["_id"] for row in subject.schiedsrichter), session=session
+    )
+
+    return sum(not is_played(date=spiel.get("date"), time=spiel.get("time"), now=now) for spiel in booked)
 
 
 @dataclass(frozen=True, kw_only=True)

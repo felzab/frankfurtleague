@@ -30,7 +30,7 @@ const COUNTS = [
   [WORDS.count.teamSeats, "kontakt_seats"],
   [WORDS.count.bewerbungSeats, "bewerbung_seats"],
   [COPY.page.registrierungen, "registrierungen"],
-  [WORDS.count.spiele, "spiele"],
+  [COPY.shared.erasureCount.spiele, "spiele"],
   [COPY.shared.erasureCount.addressChanges, "address_change"],
   [COPY.shared.erasureCount.grant, "grants"],
 ] as const satisfies ReadonlyArray<readonly [Copy, keyof ErasureCounts]>;
