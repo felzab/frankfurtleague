@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { SEAT_WORDINGS } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { HeldForm } from "@/kit/HeldForm";
 import { TO_HOME } from "@/kit/StatusCard";
@@ -11,15 +12,11 @@ import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 
-import type {
-  FLBewerbungEinwilligungViewAnswered,
-  FLBewerbungEinwilligungViewSaisonPast,
-  FLBewerbungEinwilligungViewValid,
-} from "@/core/generated/client/types";
+import type { FLBewerbungEinwilligungViewAnswered, FLBewerbungEinwilligungViewSaisonPast } from "@/core/generated/client/types";
 import type { MailedState } from "@/kit/MailedPage";
 import type { ReactElement } from "react";
 
-type View = FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewValid;
+type View = FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewSaisonPast;
 
 let view: View | undefined;
 
@@ -32,6 +29,7 @@ serveBackend(({ method, path, body }) =>
 doubleNextRequest();
 
 const { objectKontakt } = await import("./answerKontakt");
+const { ConfirmationFields } = await import("../ConfirmationFields");
 const { END } = await import("../ends");
 const { default: KontaktConfirmationPage } = await import("./page");
 const { default: KontaktDonePage } = await import("./done/page");
@@ -96,26 +94,19 @@ describe("a closed row's link", () => {
 // The harm: a person too young reads their own date as mistyped and types a false year that the form takes.
 describe("the birthdate box of a confirmation", () => {
   it("says the age floor of a date under it, and draws no calendar beside the date", async () => {
-    const state = await stateFor({
-      state: "valid",
-      record: "bewerbung",
-      saison_id: "2027",
-      schule: "Goethe-Gymnasium",
-      name: "Ada Ansprech",
-      seat: "ansprechperson",
-      also_seat: null,
-      deadline: DAY,
-      minimum_age: 16,
-      maximum_age: 99,
-    });
-    if (state.state !== "question") throw new Error("no question drawn");
     const { container } = renderUnderNext(
       <HeldForm
         fieldErrors={undefined}
         rules={{}}
         isBusy={false}
         onSend={() => undefined}>
-        {state.children}
+        <ConfirmationFields
+          einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
+          media={SEAT_WORDINGS.media}
+          minimumAge={16}
+          earliestBirth="1927-11-05"
+          latestBirth="2010-11-04"
+        />
         <button type="submit">{COPY.shared.verb.save}</button>
       </HeldForm>,
     );

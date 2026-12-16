@@ -213,8 +213,8 @@ async def sweep_saison(
             return await save_each(db=db, rows=the_saison, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-        # The season's own start, from which no application is accepted, ahead of the deadline's clock and the reminder, since
-        # it leaves nobody to chase. The status too: a planned season past its start date still accepts each one.
+        # An active season accepts no application from its start, where a planned one past that date still does; ahead of the
+        # deadline's clock and the reminder, since it leaves nobody to chase.
         if saison_status == "past" or (saison_status == "active" and has_started(start_date=str(saison_raw["start_date"]), today=today)):
             steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's start"))
         # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the

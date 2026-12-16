@@ -146,17 +146,11 @@ export function DateField({
         isRequired={lock.isRequired}
         isLocked={lock.isMarked}
       />
-      {/* One field rings as a whole, its calendar button included; without one, as wide as its ten figures and one
-          more inside the frame's own insets. */}
+      {/* One field rings as a whole, its calendar button included. */}
       <Group
         data-kit-focus="field"
         data-kit-short
-        className={fieldFrame({
-          width: "short",
-          layout: "group",
-          figures: true,
-          ...(hasCalendar ? { holds: 10, inset: "start" } : { inset: "full", class: "w-[calc(11ch+1.625rem)]" }),
-        })}>
+        className={fieldFrame({ width: "short", holds: 10, inset: "start", layout: "group", figures: true })}>
         <Segments isField={false} />
         {hasCalendar && (
           <AriaButton
