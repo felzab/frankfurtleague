@@ -39,7 +39,7 @@ const BERICHT_OWED = owedChip(SERVER_COPY.overview.missing(COPY.spielplan.spielb
 
 /**
  * The first chip that holds, a report owed outranking even an event; a booking a reinstated call-off ended, one the
- * league is to ask again and one never asked carry none.
+ * league is to ask again and one never asked carry the row's own.
  */
 function chipOf(spiel: FLSchiedsrichterSpiel, befell: ChipProps | undefined): ChipProps | undefined {
   if (spiel.bericht_owed) return BERICHT_OWED;
@@ -67,7 +67,7 @@ function hrefOf(spiel: FLSchiedsrichterSpiel, saison: string, row: Pick<SpielRow
 
 function headedOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: boolean) {
   const { head, spiel: row } = headedSpielOf(spiel, isPublic);
-  const chip = chipOf(spiel, row.chip);
+  const chip = chipOf(spiel, spiel.sonderereignis === null ? undefined : row.chip);
   const href = hrefOf(spiel, saison, row);
   return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }), ...(href === undefined ? {} : { href }) } };
 }

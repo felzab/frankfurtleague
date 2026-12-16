@@ -138,6 +138,18 @@ describe("a game's answers", () => {
     // Every game stands in the list all the same.
     expect(listed).toHaveLength(7);
   });
+
+  // The harm: „Vorläufig“, the clubs' own question, hides the one the referee is asked.
+  it("read „Antwort fehlt“ over the clubs' „Vorläufig“, which a game asking the referee nothing keeps", async () => {
+    const { listed } = await drawnOf(
+      spiel({ ansetzung_confirmed: false }),
+      spiel({ ansetzung_confirmed: false, state: null, spielbestaetigung_id: null }),
+    );
+    expect(listed.map(({ chip }) => chip?.label)).toStrictEqual([
+      SERVER_COPY.overview.missing(COPY.spielplan.answer),
+      COPY.spielplan.provisional,
+    ]);
+  });
 });
 
 /* One match, one word: a list naming the event otherwise reads as a second thing that happened, and read by its booking
