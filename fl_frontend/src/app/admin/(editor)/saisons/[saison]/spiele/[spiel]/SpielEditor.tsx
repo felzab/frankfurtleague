@@ -200,6 +200,14 @@ export function SpielEditor({
   };
   const scoreSides: readonly [ScoreSide, ScoreSide] = [sideOf("team1"), sideOf("team2")];
   const sideNames: readonly [Words, Words] = [scoreSides[0].name, scoreSides[1].name];
+  // Each forfeit by the club it goes against, as the side stands in the draft, since nothing on the page numbers the clubs.
+  const { nichtantreten } = COPY.spielplan.sonderereignis;
+  const forfeitLabels: Readonly<Partial<Record<string, Copy>>> = {
+    nichtantreten_team1: nichtantreten(sideNames[0]),
+    nichtantreten_team2: nichtantreten(sideNames[1]),
+    spielverlust_team1: WORDS.spielverlust(sideNames[0]),
+    spielverlust_team2: WORDS.spielverlust(sideNames[1]),
+  } satisfies Partial<Record<FLSonderereignis, Copy>>;
   const bothSides = draft.team1 !== null && draft.team2 !== null;
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
@@ -516,7 +524,7 @@ export function SpielEditor({
               label={COPY.spielplan.sonderereignis.label}
               labelHidden
               name="sonderereignis"
-              options={sonderereignisse}
+              options={sonderereignisse.map((choice) => ({ ...choice, label: forfeitLabels[choice.id] ?? choice.label }))}
               value={draft.sonderereignis}
               // „Keines“ is the entry `""`, a chosen key: only `null`, no entry at all, is dropped.
               onChange={(id) => {

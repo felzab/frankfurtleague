@@ -64,6 +64,10 @@ const SONDEREREIGNISSE = [
   { id: "", label: COPY.spielplan.sonderereignis.none },
   { id: "abgebrochen", label: COPY.spielplan.sonderereignis.abgebrochen },
   { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
+  ...["nichtantreten_team1", "nichtantreten_team2", "spielverlust_team1", "spielverlust_team2"].map((id) => ({
+    id,
+    label: COPY.spielplan.sonderereignis.label,
+  })),
 ];
 
 type EditorProps = Parameters<typeof SpielEditor>[0];
@@ -309,8 +313,22 @@ describe("the referee's fee box", () => {
   });
 });
 
-// The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
 describe("the Sonderereignis select", () => {
+  // The harm: a forfeit named for the other club gives the win to the one that stayed away, and mails both clubs so.
+  it("names each forfeit by the club it goes against", () => {
+    renderUnderNext(<Editor />, AT_ADDRESS);
+
+    const posted = [...document.querySelectorAll<HTMLOptionElement>('select[name="sonderereignis"] option')];
+    const { nichtantreten } = COPY.spielplan.sonderereignis;
+    expect(Object.fromEntries(posted.map(({ value, textContent }) => [value, textContent]))).toMatchObject({
+      nichtantreten_team1: nichtantreten({ record: "Ahorn" }),
+      nichtantreten_team2: nichtantreten({ record: "Eiche" }),
+      spielverlust_team1: WORDS.spielverlust({ record: "Ahorn" }),
+      spielverlust_team2: WORDS.spielverlust({ record: "Eiche" }),
+    });
+  });
+
+  // The harm: an event set on a match by mistake that the editor cannot take back, „Keines“ picked and nothing changing.
   it("takes „Keines“ back as chosen after an event, posting and saving it as the empty entry", async () => {
     renderUnderNext(<Editor values={{ ...STORED, sonderereignis: "abgebrochen" }} />, AT_ADDRESS);
     const { label, none, ausgefallen } = COPY.spielplan.sonderereignis;
