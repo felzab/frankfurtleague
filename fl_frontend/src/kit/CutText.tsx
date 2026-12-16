@@ -4,8 +4,11 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import type { PointerEvent, ReactNode } from "react";
 
-/** Whether words overflow their box, which is how the browser reports a cut: `scrollWidth` past `clientWidth`. */
-const isCut = (box: HTMLElement) => box.scrollWidth > box.clientWidth;
+/**
+ * Whether words overflow their box, which is how the browser reports a cut: across it on one line, or below it on a
+ * clamped name's last line, past the one pixel two rounded heights may differ by.
+ */
+const isCut = (box: HTMLElement) => box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight + 1;
 
 /** The whole words of a cut text standing under a point of the viewport, or nothing where none does. */
 type Probe = (x: number, y: number) => string | undefined;
