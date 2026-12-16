@@ -74,11 +74,12 @@ def build_aufstellung_reminder_filter(*, saison_id: str, today: str) -> dict[str
     }
 
 
-def aufstellung_reminder_key(*, spiel_id: Any, team_id: Any, seat: str) -> str:
-    """The key of a club's line-up reminder for a fixture to one seat's mailbox: any seat's stored is the club reminded."""
+def aufstellung_reminder_key(*, spiel_id: Any, date: str, team_id: Any, seat: str) -> str:
+    """The key of a club's line-up reminder for a fixture on its day to one seat's mailbox: any seat's stored is the club reminded."""
 
-    # No line-up document exists to stamp, so the outbox row, kept far past the window, holds the reminder to one.
-    return f"aufstellung/{spiel_id}/{team_id}/{seat}"
+    # No line-up document exists to stamp, so only the outbox row holds the reminder to one; the day in the key gives a
+    # moved fixture a reminder of its own.
+    return f"aufstellung/{spiel_id}/{date}/{team_id}/{seat}"
 
 
 def find_undated_refusal(marks: FLAufstellungMarks | None) -> APIError | None:

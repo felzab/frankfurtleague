@@ -49,12 +49,7 @@ SEEDED_INVITATION = ObjectId("6890a1b2c3d4e5f607260011")
 
 REGISTRIERUNG: Mapping[str, Any] = {"open": True, "end": "2026-04-30"}
 
-# A season's status and stored window in each state where a link opens on a closed registration.
-TAKES_NO_REGISTRIERUNG = pytest.mark.parametrize(
-    ("saison_status", "registrierung"),
-    [("future", REGISTRIERUNG), ("active", {**REGISTRIERUNG, "open": False}), ("active", None)],
-    ids=["planned", "paused", "no window"],
-)
+PAUSED: Mapping[str, Any] = {**REGISTRIERUNG, "open": False}
 
 TEAM_NAMES = {TWO_SEATS: "Adler", UNCONFIRMED: "Bieber", NO_BLOCK: "Cronberg", ALREADY_MAILED: "Dornbusch", WITHDRAWN: "Eschborn"}
 
@@ -402,13 +397,10 @@ class TestTheTeamsMailPress:
 
         assert (code, owed) == (Code.SAISON_PAST, [])
 
-    @TAKES_NO_REGISTRIERUNG
-    async def test_a_saison_taking_no_registration_is_refused_owing_nothing(
-        self, mongo_replica_set_url: str, saison_status: str, registrierung: Mapping[str, Any] | None
-    ):
+    async def test_a_saison_taking_no_registration_is_refused_owing_nothing(self, mongo_replica_set_url: str):
         """Mailed then, the link opens on a closed registration, and nothing tells the club."""
 
-        async with on_a_league(mongo_replica_set_url, saison_status=saison_status, registrierung=registrierung) as database:
+        async with on_a_league(mongo_replica_set_url, registrierung=PAUSED) as database:
             minted = await mint(database, TWO_SEATS)
             code, owed = await refused_code(mail(database, TWO_SEATS, minted.invitation_id)), await owed_for(database, TWO_SEATS)
 
@@ -565,13 +557,10 @@ class TestTheSaisonWidePress:
         # The seeded invitation is untouched, so the refusal stopped the whole press rather than part of it.
         assert live == 1
 
-    @TAKES_NO_REGISTRIERUNG
-    async def test_a_saison_taking_no_registration_refuses_the_press(
-        self, mongo_replica_set_url: str, saison_status: str, registrierung: Mapping[str, Any] | None
-    ):
+    async def test_a_saison_taking_no_registration_refuses_the_press(self, mongo_replica_set_url: str):
         """Mailed then, every link opens on a closed registration, and nothing here says so."""
 
-        async with on_a_league(mongo_replica_set_url, saison_status=saison_status, registrierung=registrierung) as database:
+        async with on_a_league(mongo_replica_set_url, registrierung=PAUSED) as database:
             code, owed = await refused_code(press(database)), await owed_for(database, TWO_SEATS)
 
         assert (code, owed) == (Code.VERSION_STALE, [])

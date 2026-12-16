@@ -984,6 +984,8 @@ class TestTheAufstellungReminder:
         async with on_a_league(mongo_replica_set_url, spiele=[IN_THE_WINDOW, BEFORE_THE_WINDOW, PAST_THE_DUE_MARK]) as (database, client):
             await database[Collection.AUFSTELLUNGEN].insert_one(documents.aufstellung_document(IN_THE_WINDOW, ALPHA, starters=[ObjectId()]))
             first, later = await sweep(database, client, today=AUFSTELLUNG_TODAY), await sweep(database, client, today=AUFSTELLUNG_TODAY)
+            await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"date": days_after(day=IN_THE_WINDOW["date"], days=7)}})
+            moved = await sweep(database, client, today=days_after(day=AUFSTELLUNG_TODAY, days=7))
 
         # Beta's every confirmed seat, Alpha having stored its line-up; due twenty-four hours before kick-off.
         assert sorted((reminder.spiel_id, reminder.team, reminder.address) for reminder in first.aufstellungen) == sorted(
@@ -991,6 +993,8 @@ class TestTheAufstellungReminder:
         )
         assert {reminder.due_at for reminder in first.aufstellungen} == {datetime(2126, 4, 15, 16, 0, tzinfo=UTC)}
         assert later.aufstellungen == []
+        # The first day's mail silences nothing on the day the match was moved to.
+        assert sorted(reminder.address for reminder in moved.aufstellungen) == sorted(address(BETA, seat) for seat in KONTAKT_SEATS)
 
     async def test_a_team_whose_aufstellung_an_erasure_emptied_is_reminded(self, mongo_replica_set_url: str):
         """Ahead of kick-off an erased pupil's entry goes, and the club picks anew: a line-up holding nobody stands as none."""

@@ -778,7 +778,7 @@ async def sweep_spielbestaetigungen(
                     db_filter={
                         "key": {
                             "$in": [
-                                aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=seat)
+                                aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=seat)
                                 for team_id in owed
                                 for seat in KONTAKT_SEATS
                             ]
@@ -792,7 +792,10 @@ async def sweep_spielbestaetigungen(
             mails: list[OwedMail] = []
             for team_id in owed:
                 # Any seat's key stored is the club reminded, whoever holds its seats now.
-                if any(aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=seat) in reminded for seat in KONTAKT_SEATS):
+                if any(
+                    aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=seat) in reminded
+                    for seat in KONTAKT_SEATS
+                ):
                     continue
                 marks = aufstellung_marks(date=spiel["date"], time=spiel["time"], stored=False, now=germany_now)
                 assert marks is not None
@@ -807,7 +810,7 @@ async def sweep_spielbestaetigungen(
                 )
                 mails += [
                     OwedMail(
-                        key=aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=recipient.seat),
+                        key=aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=recipient.seat),
                         to=recipient.email,
                         data=data,
                         reference=FLOutboxReference(collection=Collection.SAISON_TEAMS, id=junction["_id"], seat=None),

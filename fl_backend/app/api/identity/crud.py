@@ -311,7 +311,7 @@ async def count_spiele_to_come(subject: Subject, *, spiele_collection: ReadColle
 
 @dataclass(frozen=True, kw_only=True)
 class EndedByHand:
-    """What an erasure ends that a holder carries out by hand, and the first record granting it, which names the person."""
+    """What an erasure ends that a holder carries out by hand, and the record naming the person, the highest `ended_by_hand` ranks."""
 
     collection: Collection
     row: Mapping[str, Any]
