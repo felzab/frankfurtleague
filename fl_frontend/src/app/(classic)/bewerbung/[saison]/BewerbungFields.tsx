@@ -185,6 +185,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
       {KONTAKT_SEATS.map((seat) => (
         <Section
           key={seat}
+          isGroup
           title={team.seatName[seat]}>
           {seat === trainerAlso ? (
             <EinwilligungLine
