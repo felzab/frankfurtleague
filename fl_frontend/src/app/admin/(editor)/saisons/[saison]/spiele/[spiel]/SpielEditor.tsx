@@ -100,6 +100,7 @@ export function SpielEditor({
   rules,
   spielbericht,
   adoption,
+  adoptedErgebnis,
   showsBericht,
   answers,
   aufstellungen,
@@ -133,6 +134,8 @@ export function SpielEditor({
   rules: BoxRules;
   spielbericht: Spielbericht;
   adoption: Adoption | null;
+  /** The result of a report already adopted, as the fields hold it, which a save leaving another takes off the public page. */
+  adoptedErgebnis?: Adoption["values"];
   /** The version of the report shown, `null` where none stands: a save leaving a result unlike it sets it aside. */
   showsBericht: number | null;
   answers: readonly AnswerRow[];
@@ -228,6 +231,15 @@ export function SpielEditor({
       sonderereignis,
     );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
+  // Whether the score typed is not the standing report's, proposed or adopted, with a shoot-out counted only while shown.
+  const reported = adoption === null || adoption.differing ? adoptedErgebnis : adoption.values;
+  const scoredValues: SpielValues = elfmeterschiessen ? draft : { ...draft, elfmeterschiessen1: "", elfmeterschiessen2: "" };
+  const dropsBericht =
+    reported !== undefined &&
+    scored &&
+    draft.tore1 !== "" &&
+    draft.tore2 !== "" &&
+    Object.entries(reported).some(([key, value]) => scoredValues[key as keyof SpielValues] !== value);
   const storedScore =
     record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
@@ -493,9 +505,11 @@ export function SpielEditor({
                     [draft.tore1, draft.tore2],
                     elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
                   )}
-                  {...(phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
-                    ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
-                    : {})}
+                  {...(dropsBericht
+                    ? { consequence: WORDS.spielberichtDropped }
+                    : phase !== "gruppenphase" && elfmeterschiessen && !elfmeterschiessenTyped
+                      ? { consequence: COPY.spielplan.elfmeterschiessenMissing }
+                      : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}

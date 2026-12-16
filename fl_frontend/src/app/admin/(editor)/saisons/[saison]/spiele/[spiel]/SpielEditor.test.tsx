@@ -75,6 +75,7 @@ type EditorProps = Parameters<typeof SpielEditor>[0];
 function Editor({
   values = STORED,
   adoption = ADOPTION,
+  adoptedErgebnis,
   setAside = null,
   schiedsrichter = [],
   bookedRefusal,
@@ -82,6 +83,7 @@ function Editor({
 }: {
   values?: SpielValues;
   adoption?: Adoption | null;
+  adoptedErgebnis?: Adoption["values"];
   setAside?: Copy | null;
   schiedsrichter?: EditorProps["schiedsrichter"];
   bookedRefusal?: Copy;
@@ -116,6 +118,7 @@ function Editor({
         setAside,
       }}
       adoption={adoption}
+      {...(adoptedErgebnis === undefined ? {} : { adoptedErgebnis })}
       showsBericht={ADOPTION.version}
       answers={[]}
       aufstellungen={[]}
@@ -220,6 +223,30 @@ describe("a report a save set aside", () => {
 
     expect(screen.getByText(line)).toBeTruthy();
     expect(screen.queryByRole("button", { name: COPY.shared.verb.adopt })).toBeNull();
+  });
+});
+
+// The harm: one goal corrected, and the save takes every goal and card of the match off the public page unannounced.
+describe("a score typed unlike the report's", () => {
+  it.each([
+    { state: "proposed", report: { adoption: ADOPTION } },
+    { state: "adopted", report: { adoption: null, adoptedErgebnis: ADOPTION.values } },
+  ])("says the save drops a report standing as $state, until the report's own score is back", async ({ report }) => {
+    renderUnderNext(<Editor {...report} />, AT_ADDRESS);
+    const dropped = () => screen.queryByText(WORDS.spielberichtDropped);
+    const type = async (tore: string) => {
+      const [box] = screen.getAllByRole("textbox", { name: new RegExp(COPY.shared.tore) });
+      if (box === undefined) throw new Error("the score shows no box for the goals");
+      await userEvent.clear(box);
+      await userEvent.type(box, tore);
+    };
+    expect(dropped()).toBeNull();
+
+    await type("2");
+    expect(dropped()).not.toBeNull();
+
+    await type("1");
+    expect(dropped()).toBeNull();
   });
 });
 
