@@ -1173,18 +1173,24 @@ class TestTheStop:
         assert held == {NEW_EMAIL: ["outbox"]}
         assert seen.open is None
 
-    async def test_one_in_its_wait_stands_in_the_log_and_tells_the_mailbox_that_confirmed(self, mongo_replica_set_url: str):
+    @pytest.mark.parametrize(("by", "recorded"), [("link", "system"), ("account page", "person")])
+    async def test_one_in_its_wait_stands_in_the_log_and_tells_the_mailbox_that_confirmed(
+        self, mongo_replica_set_url: str, by: str, recorded: str
+    ):
         """Without them the next volunteer enters the same false request again, and the new mailbox waits seven days for nothing."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await administrator_starts(database, client)
             await answer(database, client, minted.token)
-            await stop_by_link(database, client, minted.stop_token)
+            if by == "link":
+                await stop_by_link(database, client, minted.stop_token)
+            else:
+                await stop_here(database, client)
             row = await database[Collection.ACTION_LOG].find_one({"record_id": minted.id}, sort=[("_id", -1)])
             notices = await owed(database)
 
         assert row is not None
-        assert (row["action"], row["by"], row["label"]) == ("address_change.stopped", "system", None)
+        assert (row["action"], row["by"], row["label"]) == ("address_change.stopped", recorded, None)
         assert notices == [{"kind": "discarded", "to": NEW_EMAIL}]
 
 
