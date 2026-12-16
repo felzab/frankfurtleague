@@ -17,6 +17,7 @@ from app.api.saisons.overview import (
     GRUPPEN_AS,
     PICKED_TEAM_AS,
     QUEUE_ROWS_AS,
+    SAISON_TEAMS_AS,
     SPIELBERICHTE_AS,
     SPIELE_AS,
     FLOverviewBewerbungRow,
@@ -55,6 +56,7 @@ TODAY = "2026-03-15"
 # Its own hex range, as every module in this suite carves one.
 OID = "6890a1b2c3d4e5f6079a{:04x}"
 HOME, AWAY, PICKED = ObjectId(OID.format(0x101)), ObjectId(OID.format(0x102)), ObjectId(OID.format(0x103))
+EXITED = ObjectId(OID.format(0x104))
 SPIELORT, SCHIEDSRICHTER = ObjectId(OID.format(0x201)), ObjectId(OID.format(0x202))
 NEW_SCHOOL, PICKED_TEAM, DECIDED = ObjectId(OID.format(0x301)), ObjectId(OID.format(0x302)), ObjectId(OID.format(0x303))
 CLASH_SPIELTAG = ObjectId(OID.format(0x400))
@@ -161,6 +163,21 @@ def bewerbung(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: 
     return documents.bewerbung_document(bewerbung_id, SAISON, status, kontakte=kontakte, submitted_at=submitted_at, **fields)
 
 
+ONE_CONFIRMED = documents.kontakte_document(stellvertretung=documents.kontaktperson_document("Dana", confirmed_at="2026-03-01"))
+
+# One confirmed person reaches a club, a seat nobody confirmed does not, and a club out of the season needs nobody.
+SAISON_TEAMS = [
+    documents.saison_team_document(SAISON, HOME, "Lessing", "LES", kontakte=ONE_CONFIRMED),
+    documents.saison_team_document(SAISON, AWAY, "Goethe", "GOE", kontakte=ONE_CONFIRMED),
+    documents.saison_team_document(
+        SAISON, PICKED, "Schiller", "SCH", kontakte=documents.kontakte_document(trainer=documents.kontaktperson_document("Emil"))
+    ),
+    documents.saison_team_document(
+        SAISON, EXITED, "Herder", "HER", austritt={"type": "rueckzug", "reason": "Schulwechsel", "date": "2026-03-01"}
+    ),
+]
+
+
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     database_name = build_test_config().db_base_name
@@ -177,12 +194,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 documents.team_document(PICKED, "Schiller", "SCH"),
             ]
         )
-        await database[Collection.SAISON_TEAMS].insert_many(
-            [
-                documents.saison_team_document(SAISON, team_id, name, name[:3].upper())
-                for team_id, name in ((HOME, "Lessing"), (AWAY, "Goethe"), (PICKED, "Schiller"))
-            ]
-        )
+        await database[Collection.SAISON_TEAMS].insert_many(SAISON_TEAMS)
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
@@ -211,7 +223,7 @@ async def answered(uri: str, path: str) -> Response:
 
 
 def placed(response: Response) -> dict[str, list[tuple[str, Any]]]:
-    """Each card's rows in order, a fixture's by its number and an application's by its school."""
+    """Each card's rows in order, a fixture's by its number, a club's and an application's by its name."""
 
     return {
         card["card"]: [(row["kind"], row["spiel"]["spiel_nr"] if "spiel" in row else row["name"]) for row in card["rows"]]
@@ -237,6 +249,7 @@ class TestEachKindLandsOnItsCard:
             ],
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
+                ("kontakt_missing", "Schiller"),
                 ("vorschlag_open", PROPOSED),
                 # Lacking its slot, its ground and its referee, the fixture stands once, for the first of them.
                 ("appointment_missing", UNDATED),
@@ -352,6 +365,7 @@ def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
         SPIELBERICHTE_AS: [],
         "rules": {},
         GRUPPEN_AS: [],
+        SAISON_TEAMS_AS: [],
         BEWERBUNGEN_AS: [
             {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
         ],

@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
@@ -66,7 +67,7 @@ function dueLine(parties: readonly FLOverviewParty[]): Copy {
   );
 }
 
-type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" }>;
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" }>;
 
 function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
@@ -145,6 +146,13 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
         href: ROUTES.adminSaison.path(saison),
         name: COPY.shared.saisonName(saison),
         line: WORDS.missing(COPY.page.spielplan),
+      };
+    case "kontakt_missing":
+      return {
+        id: row.team_id,
+        href: ROUTES.adminTeam.path(saison, row.team_id),
+        name: { record: row.name },
+        line: WORDS.missing(ADMIN_COPY.actionLog.actor.kontaktpersonNoTeam),
       };
   }
   const { chip, line, acts } = openOf(row);

@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
+import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLOverviewParty, FLSaisonOverviewResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { FLOverviewCard, FLOverviewParty, FLSaisonOverviewResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ReactElement } from "react";
 
@@ -39,14 +40,14 @@ signedInRequest();
 
 const { AdminOverview } = await import("./AdminOverview");
 
-async function dueRowOver(kind: "spielbestaetigung_due" | "spielbestaetigung_overdue", parties: FLOverviewParty[]) {
-  served = { cards: [{ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }], bewerbungen_saison_id: "2027" };
+/** The first row of one card, as the page hands it to the kit. */
+async function firstRowOf(card: FLOverviewCard) {
+  served = { cards: [card], bewerbungen_saison_id: "2027" };
   const page = AdminOverview({ saison: Promise.resolve("2027") }) as ReactElement<{
     list: { content: Promise<{ cards: ReadonlyArray<{ rows: ReadonlyArray<CardActRowProps> }> }> };
   }>;
   const { cards } = await page.props.list.content;
-  const [row] = cards[0]?.rows ?? [];
-  return { chip: row?.chip, line: row?.line };
+  return cards[0]?.rows[0];
 }
 
 /**
@@ -91,6 +92,17 @@ describe("the overview's row of a fixture owing answers", () => {
       line: COPY.shared.onDay(dayOf("2026-11-10")),
     },
   ])("says who owes the answer and when, $reads", async ({ kind, parties, line }) => {
-    expect((await dueRowOver(kind, parties)).line).toStrictEqual(line);
+    expect((await firstRowOf({ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }))?.line).toStrictEqual(line);
+  });
+});
+
+// The harm: a club nobody can reach is asked about no match, and a row naming no club or leading elsewhere leaves it so.
+test("a club without a confirmed contact person leads to its own page", async () => {
+  const team_id = "64b000000000000000000003";
+  const row = await firstRowOf({ card: "dates", rows: [{ kind: "kontakt_missing", team_id, name: "Ahorn" }] });
+  expect(row).toMatchObject({
+    href: ROUTES.adminTeam.path("2027", team_id),
+    name: { record: "Ahorn" },
+    line: "Kontaktperson fehlt",
   });
 });
