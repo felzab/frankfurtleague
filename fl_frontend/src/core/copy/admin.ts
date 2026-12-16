@@ -335,7 +335,6 @@ export const ADMIN_COPY = catalogue({
     austrittConsequence: "Das Team scheidet endgültig aus der Saison aus.",
     /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
     austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
-    austrittReasonDescription: "Steht ohne Namen auf der Website",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
     retireLocked: "Spielt noch in einer Saison",
