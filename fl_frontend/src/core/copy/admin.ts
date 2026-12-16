@@ -57,6 +57,8 @@ const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 const PERIOD = "Zeitraum";
 const UNENTSCHIEDEN = "Unentschieden";
+// The season settings' box that replaces a club, which an exit locked before the start names.
+const REPLACEMENT = "Ersatz";
 // The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
 const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
@@ -80,6 +82,8 @@ export const ADMIN_COPY = catalogue({
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
+    /** Under the rent once changed while matches to come are booked there: each keeps the rent it was booked at. */
+    mietpreisReach: "Angesetzte Spiele behalten ihren Mietpreis",
   },
 
   /** A choice waiting for the season's start, in the lock line's own words. */
@@ -164,7 +168,7 @@ export const ADMIN_COPY = catalogue({
     bewerbungsfenster: "Bewerbungsfenster",
     registrierungsfenster: "Registrierungsfenster",
     gruppentausch: "Gruppentausch",
-    replacement: "Ersatz",
+    replacement: REPLACEMENT,
     invitations: "Registrierungslinks",
     /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
     dangerBox: (spielplan: boolean, activation: boolean) =>
@@ -242,6 +246,8 @@ export const ADMIN_COPY = catalogue({
     nichtantretenTeam2: "Nichtantreten Team 2",
     spielverlustTeam1: "Spielverlust Team 1",
     spielverlustTeam2: "Spielverlust Team 2",
+    /** The choice declaring a match lost for a side, by that side's name. */
+    spielverlust: (team: Words) => `Spielverlust ${textOf(team)}`,
     /** Where the write moved other matches too, by their numbers. */
     alsoChanged: (spiele: readonly number[]) => `Auch ${spieleNamed(spiele)} geändert`,
 
@@ -255,6 +261,8 @@ export const ADMIN_COPY = catalogue({
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
+    /** Under a score typed against the match's report, which the save then sets aside whole. */
+    spielberichtDropped: "Spielbericht wird verworfen",
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     /** An answer's line in a day's place, where an administrator entered it for its party. */
@@ -311,6 +319,8 @@ export const ADMIN_COPY = catalogue({
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
+    /** Under a confirmed seat's name or address once changed: the person entered confirms anew. */
+    seatUnconfirmed: "Der Sitz gilt dann wieder als unbestätigt",
     description: "Beschreibung",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
@@ -321,6 +331,9 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
+    austrittConsequence: "Das Team scheidet endgültig aus der Saison aus.",
+    /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
+    austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
     austrittReasonDescription: "Steht ohne Namen auf der Website",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
@@ -370,6 +383,8 @@ export const ADMIN_COPY = catalogue({
     search: searchLabel(BANS),
     /** „danach“: after the ban's own notice, which goes only where an account stands. */
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
+    /** Under the reason, which the ban's notice gives the barred person word for word. */
+    reasonDescription: "Ohne Namen, denn die gesperrte Person liest den Text.",
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
@@ -392,7 +407,7 @@ export const ADMIN_COPY = catalogue({
     count: {
       teamSeats: "Sitze in Teams",
       bewerbungSeats: "Sitze in Bewerbungen",
-      spiele: "Eingeteilte Spiele",
+      spiele: COPY.shared.erasureCount.spiele,
     },
   },
 
