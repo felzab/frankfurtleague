@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final
+from typing import Any, Final, get_args
 
 from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
@@ -15,6 +15,7 @@ from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import NAME_IS_PUBLIC
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import FLSpielerPosition
 
 AS_NAME = "person"
 
@@ -64,9 +65,14 @@ PUBLIC_PICTURED_PERSON: Final[Sequence[Mapping[str, Any]]] = (
 # The key a nameless row sorts by, true where the join withheld the name, so those rows come after the named ones.
 _NAMELESS = "nameless"
 
+# The other keys a served row sorts by: its position's place on the pitch, and its shirt number as a figure.
+_POSITION_ORDER = "position_order"
+_NUMMER_ORDER = "nummer_order"
+_UNNUMBERED = "unnumbered"
+
 # Fixed rather than asked for, since ordering by a key reads it out whether or not the response carries it; it stops at
-# the forename, a withheld surname ordering nothing, and a nameless row's null position says nothing of it.
-KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, "position": 1, "first_name": 1}
+# the forename, a withheld surname ordering nothing, and a nameless row's null position and number say nothing of it.
+KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, _POSITION_ORDER: 1, _UNNUMBERED: 1, _NUMMER_ORDER: 1, "first_name": 1}
 
 
 # Whether the join withheld the person's name, as the mask answers it.
@@ -121,9 +127,19 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
                 _NAMELESS: _NAME_WITHHELD,
             }
         },
-        # After the projection, so `first_name` orders by the name served, which the join masked.
+        # After the projection, so every key orders by what is served, which is null beside a withheld name.
+        {
+            "$set": {
+                # The null closes the list, so a row holding no position comes after the attack.
+                _POSITION_ORDER: {"$indexOfArray": [[*get_args(FLSpielerPosition.__value__), None], "$position"]},
+                # The number as the shirt reads it, so `7` comes before `10`.
+                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": None, "onNull": None}},
+                # A null sorts ahead of every number, so the rows holding none are put after the numbered ones.
+                _UNNUMBERED: {"$eq": ["$nummer", None]},
+            }
+        },
         {"$sort": dict(KADER_ORDER)},
-        {"$unset": _NAMELESS},
+        {"$unset": [_NAMELESS, _POSITION_ORDER, _NUMMER_ORDER, _UNNUMBERED]},
         # One page, as every season-scoped read takes.
         {"$limit": LIST_LIMIT_DEFAULT},
     ]
