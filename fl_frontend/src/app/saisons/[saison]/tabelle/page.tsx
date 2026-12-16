@@ -72,7 +72,8 @@ const headOf = (elfmeterschiessenInGruppenphase: boolean): TabelleTableHead => (
 function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: readonly FLTabelleRow[]): TabelleTableRow {
   const { statistik } = row;
   const played = { record: formatNumber(statistik.count_played_spiele) };
-  const qualifying = row.platz !== null && row.platz <= qualifiers;
+  // A club that left keeps its place but goes on to no round.
+  const qualifying = row.austritt_type === null && row.platz !== null && row.platz <= qualifiers;
   // Level clubs share their place, and the bracket seeds none of them until the tie resolves.
   const level = rows.some((other) => other.id !== row.id && other.platz === row.platz);
   return {
@@ -116,8 +117,7 @@ async function readGruppen(params: Props["params"]) {
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}
           // One ⓘ for each group's card, each explaining how its standing is scored and the marks it draws.
-          help={SERVER_COPY.saison.tabelle.help(tabelle)}
-          count={rows.length}>
+          help={SERVER_COPY.saison.tabelle.help(tabelle)}>
           <TabelleTable
             {...headOf(elfmeterschiessenInGruppenphase)}
             label={SERVER_COPY.saison.gruppe(gruppe)}

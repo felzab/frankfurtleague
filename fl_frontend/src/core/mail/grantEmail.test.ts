@@ -40,8 +40,8 @@ describe("a grant notice", () => {
     expect(renderMail(mail).text).toContain(SERVER_COPY.mail.notYou.security);
   });
 
-  /* The owner alone grants access and hands it over: a line doubting the owner's own act reads plausibly enough to
-     pass. */
+  /* A holder told of a change nobody meant has to learn whom to answer; on the owner's own copy the line doubts the
+     reader's act. */
   it("leaves the security line off the owner's own copy, and on every other holder's", () => {
     expect(rendered({ change: "handover", effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.notYou.security);
     expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).toContain(SERVER_COPY.mail.notYou.security);

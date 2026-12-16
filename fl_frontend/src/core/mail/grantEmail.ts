@@ -9,6 +9,7 @@ import type { Mail, Paragraph } from "./emailShell";
 import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.grant;
+// A paragraph here rather than the audience `security`'s last line, since that audience sends from the sign-in's address.
 const NOT_YOU = SERVER_COPY.mail.notYou.security;
 
 function subjectOf({ change, stage }: FLGrantData): Copy {
@@ -63,7 +64,7 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 
 /**
  * The named address's copy of an addition's start, perhaps mistyped, carries the Art. 21 line and the instruction in place
- * of the security line, and the owner's own copy neither, since the owner alone grants access and hands it over.
+ * of the security line, and the owner's own copy carries neither.
  */
 export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
   const { effective_from: effectiveFrom, concerned, owner } = data;

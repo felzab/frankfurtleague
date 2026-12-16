@@ -118,13 +118,13 @@ export const ROUTES = {
   /** The site's pages for a person; `/sitemap.xml` is the crawler's list. */
   sitemap: { path: () => "/sitemap" as const, title: COPY.page.sitemap, crawl: "index" },
   /**
-   * A coming season's application form, which the landing and a mail lead to. Never listed, in the sitemap or by a search
-   * engine, whatever its window: the sitemap's one season is the season the site is on and not the one taking applications.
+   * A coming season's application form. Never listed, in the sitemap or by a search engine, whatever its window: the
+   * sitemap's one season is the season the site is on and not the one taking applications.
    */
   bewerbung: { path: (saison: string) => `/bewerbung/${saison}` as const, title: COPY.page.bewerbung, crawl: "noindex" },
   /**
-   * The application's address naming no season, which the footer links to: the form of the season whose window runs
-   * today, drawn in place under that season's title, or the closed card. Unlisted as the season's address is.
+   * The application's address naming no season: the form of the season whose window runs today, drawn in place under
+   * that season's title, or the closed card. Unlisted as the season's address is.
    */
   bewerbungRoot: { path: () => "/bewerbung" as const, title: COPY.page.bewerbung, crawl: "noindex" },
   /** Signing in, which every page signed out offers as „Konto“. */

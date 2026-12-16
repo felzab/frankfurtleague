@@ -3,8 +3,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { unstable_isUnrecognizedActionError, unstable_rethrow, usePathname, useSearchParams } from "next/navigation";
 
-import { useFilter } from "react-aria/useFilter";
-
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
@@ -19,6 +17,7 @@ import { SearchField } from "./SearchField";
 import { SpielList } from "./SpielRow";
 import { Table } from "./Table";
 import { SchoolTiles } from "./TileGrid";
+import { useWordsHold } from "./useWordsHold";
 import { useNavigate } from "./WholePage";
 
 import type { ActionAnswer } from "@/core/action";
@@ -89,12 +88,6 @@ export type ListSearch = {
    */
   address?: { name: string; value: string };
 };
-
-/**
- * Whether words hold what is typed, case and accents aside, as a combo box filters, though German rules keep an umlaut
- * a letter of its own, so „grun“ finds no „Grün“.
- */
-const useWordsHold = () => useFilter({ sensitivity: "base" }).contains;
 
 /** What a search over a list read whole leaves: the items whose words hold what is typed, and every item while nothing is. */
 function searched<Item>(

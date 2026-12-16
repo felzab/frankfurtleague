@@ -665,7 +665,7 @@ async def sweep_spielbestaetigungen(
             spiele = await _spiele(
                 spiele_collection=spiele_collection, saison_id=saison_id, ids=[row["spiel_id"] for row in rows], session=session
             )
-            # The rows' own clubs alone: a reminder asks `reason_to_close`, which judges no other.
+            # The rows' own clubs alone: a reminder asks `reason_to_close`, which reads the exit of no other.
             junctions = await _junctions(
                 saison_teams_collection=saison_teams_collection, saison_id=saison_id, spiele=[], rows=rows, session=session
             )

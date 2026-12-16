@@ -2609,6 +2609,16 @@
             "title": "Spiel Id",
             "type": "string"
           },
+          "spielort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielortFieldPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spieltag_position": {
             "minimum": 1.0,
             "title": "Spieltag Position",
@@ -2656,6 +2666,7 @@
           "for_third_place",
           "date",
           "time",
+          "spielort",
           "team1",
           "team2",
           "sonderereignis"
@@ -6979,7 +6990,7 @@
         "type": "object"
       },
       "FLOverviewCard": {
-        "description": "One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.",
+        "description": "One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.\n\nOn `dates` the fixtures follow every other row and stand by day before kind.",
         "properties": {
           "card": {
             "$ref": "#/components/schemas/FLOverviewCardName"
@@ -7186,6 +7197,33 @@
         "title": "FLOverviewGruppeRow",
         "type": "object"
       },
+      "FLOverviewKontaktRow": {
+        "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
+        "properties": {
+          "kind": {
+            "const": "kontakt_missing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_id",
+          "name"
+        ],
+        "title": "FLOverviewKontaktRow",
+        "type": "object"
+      },
       "FLOverviewParty": {
         "description": "One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.\n\n`name` is the one its own record holds.",
         "properties": {
@@ -7267,6 +7305,7 @@
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
             "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
+            "kontakt_missing": "#/components/schemas/FLOverviewKontaktRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
             "spielbestaetigung_due": "#/components/schemas/FLOverviewSpielbestaetigungRow",
@@ -7299,6 +7338,9 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewGruppeRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewKontaktRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
@@ -17166,6 +17208,18 @@
       "FLTeamPanelSchiedsrichter": {
         "description": "One live referee tied to the team, as its card lists them.",
         "properties": {
+          "deadline": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -17187,6 +17241,7 @@
           "schiedsrichter_id",
           "name",
           "state",
+          "deadline",
           "schein_state"
         ],
         "title": "FLTeamPanelSchiedsrichter",
@@ -17424,18 +17479,6 @@
             "title": "Deadline",
             "type": "string"
           },
-          "lapsed_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lapsed On"
-          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17448,6 +17491,30 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielbestaetigung Id",
             "type": "string"
+          },
+          "spieltag_end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag End"
+          },
+          "spieltag_start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Start"
           },
           "state": {
             "$ref": "#/components/schemas/FLTeamPanelSpielbestaetigungState"
@@ -17470,7 +17537,8 @@
           "side",
           "state",
           "deadline",
-          "lapsed_on",
+          "spieltag_start",
+          "spieltag_end",
           "vorschlag"
         ],
         "title": "FLTeamPanelSpielbestaetigung",
@@ -18164,6 +18232,17 @@
             "title": "Name",
             "type": "string"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "seat": {
             "anyOf": [
               {
@@ -18192,6 +18271,7 @@
           "kind",
           "name",
           "seat",
+          "phone",
           "withdrawn",
           "erased",
           "withdrawn_on"
@@ -18200,7 +18280,7 @@
         "type": "object"
       },
       "FLWithdrawalNoticeSeat": {
-        "description": "The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.",
+        "description": "The club a person is named with, by its name on that season's row or on the application, and the season.",
         "properties": {
           "saison_id": {
             "title": "Saison Id",
@@ -21854,7 +21934,7 @@
     },
     "/api/saisons/{saison_id}/invitations/mail": {
       "post": {
-        "description": "Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice.",
+        "description": "Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice. A season storing no registration window refuses the press.",
         "operationId": "saisons_post_invitations_mail",
         "parameters": [
           {
@@ -21888,7 +21968,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Mint every admitted team a link",
+        "summary": "Mail every admitted team its link",
         "tags": [
           "saisons"
         ]
@@ -23185,7 +23265,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/adopt": {
       "post": {
-        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution\nre-fields what the pass would tell a party still asked.",
+        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a\nparty still asked.",
         "operationId": "spielbestaetigungen_adopt_spielbestaetigung",
         "parameters": [
           {
@@ -23313,7 +23393,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/discard": {
       "post": {
-        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told\ntheir share where that agreement settles it.",
+        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands.",
         "operationId": "spielbestaetigungen_discard_spielbestaetigung",
         "parameters": [
           {
@@ -23691,7 +23771,7 @@
     },
     "/api/spieler/self/saisons/{saison_id}": {
       "get": {
-        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each\none's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name\nthem or none is stored.",
+        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of\nthose for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches\nthem, and null where it does not name them or none is stored.",
         "operationId": "spieler_get_self_saison",
         "parameters": [
           {
