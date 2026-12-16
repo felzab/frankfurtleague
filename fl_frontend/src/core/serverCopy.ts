@@ -661,7 +661,6 @@ export const SERVER_COPY = catalogue({
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
       /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
       instruction: "Nutze die Daten der Verwaltung nur für Aufgaben der Liga.",
-      warn: `Stimmt das nicht, melde dich sofort bei der ${ownerTier}.`,
       button: "Zur Verwaltung",
       /** An erased person's address, in the subject's place. */
       unnamedAddress: "Eine nicht genannte Adresse",
