@@ -1,5 +1,6 @@
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
+import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { positionChoices, stufeChoices } from "@/features/spieler/options";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -21,6 +22,7 @@ export function RegistrierungFields({
       <TextField
         label={COPY.shared.firstName}
         name="first_name"
+        description={COPY.shared.ageFloor(REGISTRIERUNG_MIN_AGE)}
         kind="text"
         autofill="given-name"
       />
