@@ -68,10 +68,11 @@ const SIEGE_SHORT = "S";
 const UNENTSCHIEDEN_SHORT = "U";
 const NIEDERLAGEN_SHORT = "N";
 const PUNKTE_SHORT = "Pkt.";
-// The figure parting clubs level on points, in the words the season editor offers it by.
+// What parts clubs level on points, in the order the standing applies it, the season's choice in the words its editor
+// offers it by.
 const TIEBREAK = {
-  tordifferenz: COPY.shared.tordifferenz,
-  direkter_vergleich: COPY.shared.direkterVergleich,
+  tordifferenz: `${COPY.shared.tordifferenz}, ${COPY.shared.tore}, ${COPY.shared.direkterVergleich}`,
+  direkter_vergleich: `${COPY.shared.direkterVergleich}, ${COPY.shared.tordifferenz}, ${COPY.shared.tore}`,
 } satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
 // Each result's mark with the points it scores, „S 3, U 1, N 0“.
 const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>
@@ -1167,9 +1168,10 @@ export const SERVER_COPY = catalogue({
                   [NIEDERLAGEN_SHORT, points.loss_points],
                 ],
           )}`,
+          // Right under the points, which use the two marks first.
+          ...(points.kind === "unentschieden" ? [] : [ELFMETERSCHIESSEN_MARKS]),
           `${COPY.shared.tiebreak}: ${TIEBREAK[tiebreak]}`,
           `${COPY.shared.saisonPages.cancelledMark(1)}: ${COPY.shared.saisonPages.cancelled(1)}`,
-          ...(points.kind === "unentschieden" ? [] : [ELFMETERSCHIESSEN_MARKS]),
           // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
           `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
           `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
