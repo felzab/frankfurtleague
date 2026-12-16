@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { TO_ACCOUNT, TO_HOME } from "@/kit/StatusCard";
+import { ROUTES } from "@/core/routes";
+import { TO_HOME } from "@/kit/StatusCard";
 import { serveBackend } from "@/test-support/backend";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 
@@ -38,12 +39,12 @@ async function stateFor(served: View): Promise<MailedState> {
 // The harm: a link opened again offers no press, so the end it shows is the only account of what the person did, and an
 // objection shown as a confirmation, or the reverse, misleads in silence.
 describe("a contact's link, opened again", () => {
-  it("says the seat was confirmed, and when, leading to the account", async () => {
+  it("says the seat was confirmed, and when, leading to the person's entries", async () => {
     expect(await stateFor({ state: "confirmed", answered_at: DAY })).toMatchObject({
       state: "end",
       tone: "info",
       title: COPY.shared.end.doneOn(END.confirmed.title, DAY),
-      next: TO_ACCOUNT,
+      next: { label: COPY.shared.end.toAccount, href: ROUTES.accountEntries.path() },
     });
   });
 
