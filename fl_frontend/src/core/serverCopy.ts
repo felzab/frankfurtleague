@@ -931,7 +931,7 @@ export const SERVER_COPY = catalogue({
       },
       register: {
         title: "Spieler registrieren",
-        text: "Dein Team bekommt einen Link, über den sich dein Jahrgang registriert. Die Kontaktpersonen nehmen die Spieler in den Kader auf.",
+        text: "Dein Team bekommt einen Link, über den sich die ausgewählten Spieler registrieren. Die Kontaktpersonen nehmen sie in den Kader auf.",
       },
       /** The school's door while a window is open, where the band and the season card carry its date. */
       opened: "Das Bewerbungsfenster ist offen.",
@@ -1001,7 +1001,7 @@ export const SERVER_COPY = catalogue({
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Meldest du ein Foto, prüfen wir es.",
+          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Jedes Foto kannst du öffnen und melden.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",
