@@ -142,6 +142,8 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
             {/* Drawn while the switch is on, so the switch never moves under the finger, but dimmed and posting no name,
                 so its lane's rule requires it only while it is the answer. */}
             <ComboBox
+              // A box of its own on each side of the switch, so a „Pflichtfeld“ goes with the answer that asked for it.
+              key={switchedOn ? "off" : "on"}
               label={COPY.shared.facts.school}
               name={switchedOn ? undefined : "team_id"}
               isDisabled={switchedOn}
@@ -183,6 +185,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
       {KONTAKT_SEATS.map((seat) => (
         <Section
           key={seat}
+          isGroup
           title={team.seatName[seat]}>
           {seat === trainerAlso ? (
             <EinwilligungLine

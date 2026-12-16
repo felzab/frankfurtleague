@@ -569,7 +569,15 @@ export const BewerbungenPostBewerbungBody = zod
             .min(bewerbungenPostBewerbungBodySchuleOneFullNameMin)
             .max(bewerbungenPostBewerbungBodySchuleOneFullNameMax)
             .regex(bewerbungenPostBewerbungBodySchuleOneFullNameRegExp),
-          schulform: zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+          schulform: zod.enum([
+            "gymnasium_g8",
+            "gymnasium_g9",
+            "gesamtschule",
+            "privatschule_g8",
+            "privatschule_g9",
+            "oberstufengymnasium",
+            "berufliches_gymnasium",
+          ]),
           team_name: zod
             .string()
             .min(bewerbungenPostBewerbungBodySchuleOneTeamNameMin)
@@ -1641,7 +1649,7 @@ export const SaisonsSwapGruppenBody = zod
  * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+ * was, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.
  * @summary Mail every admitted team its link
  */
 export const SaisonsPostInvitationsMailParams = zod.object({
@@ -2199,8 +2207,7 @@ export const SpielbestaetigungenEnterStandInZusageBody = zod
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a
- * party still asked.
+ * new slot.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2343,10 +2350,11 @@ export const SpieleGetSpielAdminParams = zod.object({
  * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
  * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
  * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
- * each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
- * pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
- * a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
- * later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * or, from the fixture's day on, the parties a pass told of a move, each later change of the fixture, by this save or
+ * as another fixture's save rewrites it, tells each of them what the pass would tell a party still asked about the slot
+ * the fixture stood at: that it moved, that it is off, or, to a referee taken off it, that the booking is lifted. A
+ * `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
+ * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2935,7 +2943,15 @@ export const TeamsPostTeamBody = zod.object({
   full_name: zod.string().min(teamsPostTeamBodyFullNameMin).max(teamsPostTeamBodyFullNameMax).regex(teamsPostTeamBodyFullNameRegExp),
   name: zod.string().min(teamsPostTeamBodyNameMin).max(teamsPostTeamBodyNameMax).regex(teamsPostTeamBodyNameRegExp),
   schulform: zod.union([
-    zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+    zod.enum([
+      "gymnasium_g8",
+      "gymnasium_g9",
+      "gesamtschule",
+      "privatschule_g8",
+      "privatschule_g9",
+      "oberstufengymnasium",
+      "berufliches_gymnasium",
+    ]),
     zod.null(),
   ]),
   shorthand: zod.string().regex(teamsPostTeamBodyShorthandRegExp),
@@ -3093,7 +3109,15 @@ export const TeamsPatchTeamSaisonBody = zod
     gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]),
     name: zod.string().min(teamsPatchTeamSaisonBodyNameMin).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
     schulform: zod.union([
-      zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+      zod.enum([
+        "gymnasium_g8",
+        "gymnasium_g9",
+        "gesamtschule",
+        "privatschule_g8",
+        "privatschule_g9",
+        "oberstufengymnasium",
+        "berufliches_gymnasium",
+      ]),
       zod.null(),
     ]),
     shorthand: zod.string().regex(teamsPatchTeamSaisonBodyShorthandRegExp),
@@ -3138,7 +3162,7 @@ export const TeamsPatchTeamSaisonBody = zod
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
  * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
- * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
+ * reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustrittPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

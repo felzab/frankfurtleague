@@ -32,6 +32,13 @@ describe("a row", () => {
     );
   });
 
+  /* An application nobody decided ends with no other word to the office, so its row is where it learns which school to ring. */
+  it("names the school of an application a pass took alone, in place of its count", () => {
+    expect(rowOf(entry({ by: "system", action: "retention.bewerbungen", saison_id: "2028", label: "Akazie", count: 1 })).name).toBe(
+      labelled(WORDS.action["retention.bewerbungen"], WORDS.passRecord(WORDS.passNoun["retention.bewerbungen"], { record: "Akazie" })),
+    );
+  });
+
   /* The other pending registrations an admission deleted leave no act of their own, so its row is the log's one word of them. */
   it("names how many other registrations an admission deleted, and none where it deleted none", () => {
     expect(rowOf(entry({ by: "kontakt", action: "registrierung.admitted", count: 2 })).name).toBe(

@@ -175,6 +175,7 @@ class FLSpielerSaisonKader(_SaisonSpielerWritable, BaseReadModel):
     team_name: str | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
+    nummer_double: bool
 
 
 class FLSpielerSaisonAdminResponse(BaseReadModel):

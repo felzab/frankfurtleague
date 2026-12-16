@@ -18,6 +18,7 @@ const isPass = (action: FLAction) => ownKeyOf(WORDS.passNoun, action);
 
 /** The stored label may be the marker an erasure left in place of an address. */
 function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry): Words | null {
+  if (isPass(action) && label !== null) return WORDS.passRecord(WORDS.passNoun[action], { record: label });
   if (isPass(action) && count !== null) return WORDS.passCount(WORDS.passNoun[action], count);
   if (action === "registrierung.admitted" && count !== null && count > 0) return WORDS.admittedOthers(count);
   if (saison_id !== null) {

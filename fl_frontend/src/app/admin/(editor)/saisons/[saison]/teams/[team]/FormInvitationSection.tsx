@@ -13,6 +13,7 @@ import { copyTextToClipboard } from "@/shared/utils/clipboard";
 import { mailInvitation, mintInvitation, revokeInvitation } from "./invitationActs";
 
 import type { ActionAnswer } from "@/core/action";
+import type { Copy } from "@/core/copy";
 import type { Fact } from "@/kit/Facts";
 import type { SectionActItem } from "@/kit/SectionAct";
 
@@ -23,6 +24,8 @@ export type InvitationView = {
   facts: readonly Fact[];
   /** The live link's id, `null` for a team holding none. */
   live: string | null;
+  /** Why the link's mail cannot go: the season stores no registration window, so every link would open closed. */
+  sendLocked?: Copy;
 };
 
 const TAKEN_BACK = { verb: "withdraw", subject: LINK, consequence: WORDS.linkVoidConsequence, tone: "danger" } as const;
@@ -35,7 +38,7 @@ const REPLACED = { verb: "replace", subject: LINK, consequence: WORDS.linkVoidCo
 export function FormInvitationSection({ team, saison, view }: { team: string; saison: string; view: InvitationView }) {
   const [fresh, setFresh] = useState<string | null>(null);
   const key = { team_id: team, saison_id: saison };
-  const { facts, live } = view;
+  const { facts, live, sendLocked } = view;
 
   const mint = async (): Promise<ActionAnswer> => {
     const answer = await mintInvitation(key);
@@ -72,6 +75,7 @@ export function FormInvitationSection({ team, saison, view }: { team: string; sa
             ...copying,
             {
               act: { verb: "send", object: LINK },
+              locked: sendLocked,
               done: COPY.shared.toast.linkSent,
               run: () => mailInvitation({ ...key, invitation_id: live }),
             },

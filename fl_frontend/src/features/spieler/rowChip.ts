@@ -5,7 +5,7 @@ import type { ChipProps } from "@/kit/Chip";
 
 const WORDS = COPY.kader;
 
-type Row = { inactive_since: string | null; is_nachnominiert: boolean; nummer_double?: boolean };
+type Row = { inactive_since: string | null; is_nachnominiert: boolean; nummer_double: boolean };
 
 /**
  * The one chip after a player's name where the row is out of the ordinary, „Ausgetragen“ before „Nachnominiert“ before
@@ -14,7 +14,7 @@ type Row = { inactive_since: string | null; is_nachnominiert: boolean; nummer_do
 export function rowChip(row: Row): ChipProps | undefined {
   if (row.inactive_since !== null) return { tone: "neutral", label: WORDS.deregistered };
   if (row.is_nachnominiert) return NOMINEE_CHIP;
-  return row.nummer_double === true ? { tone: "warn", label: WORDS.nummerDouble } : undefined;
+  return row.nummer_double ? { tone: "warn", label: WORDS.nummerDouble } : undefined;
 }
 
 /** The row's state: its one chip, „Aktiv“ for a regular row. */

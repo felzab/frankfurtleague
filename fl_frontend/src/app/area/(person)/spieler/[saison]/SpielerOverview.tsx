@@ -31,7 +31,8 @@ export const saisonOf = cache(async (saison: string) => {
 const factOf = (value: string | null) => (value === null ? COPY.shared.noValue : { record: value });
 
 function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean): readonly [StatTile, StatTile, StatTile, StatTile, StatTile] {
-  const chip = rowChip(kader);
+  // The pupil's own page shows no mark of a shared number.
+  const chip = rowChip({ ...kader, nummer_double: false });
   return [
     {
       label: COPY.shared.facts.team,

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
@@ -12,6 +13,7 @@ import { TextField } from "@/kit/TextField";
 
 import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
+import type { Copy } from "@/core/copy";
 import type { FLKontaktpersonAdmin, FLKontaktSeat } from "@/core/generated/client/types";
 import type { SideAct } from "@/kit/SideActs";
 import type { ReactNode } from "react";
@@ -19,6 +21,23 @@ import type { ReactNode } from "react";
 const EDIT = COPY.shared.withObject(COPY.team.seat, "edit");
 const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const ACT = { verb: "save" } as const;
+
+type IdentityBoxProps = { label: Copy; name: string; stored: string | undefined; isConfirmed: boolean } & (
+  { kind: "text" } | { kind: "email" }
+);
+
+/** A box saying who holds the seat, mounted with each opening, so a change dropped with the dialog leaves no line. */
+function IdentityBox({ stored, isConfirmed, ...field }: IdentityBoxProps) {
+  const [value, setValue] = useState(stored);
+  return (
+    <TextField
+      {...field}
+      defaultValue={stored}
+      onChange={setValue}
+      {...(isConfirmed && value !== stored ? { consequence: ADMIN_COPY.team.seatUnconfirmed } : {})}
+    />
+  );
+}
 
 /**
  * A seat row's acts, „Link senden“ while its person owes an answer and „Sitz bearbeiten“, whose write is behind the
@@ -60,6 +79,7 @@ export function SeatActs<Key>({
   // The seat's write runs after its dialog closed, so the edit's button or the row's „⋯“ shows it running.
   const writing = useTransition();
   const [isWriting] = writing;
+  const isConfirmed = person !== null && link === null;
 
   const send: SideAct | null =
     link === null
@@ -96,23 +116,26 @@ export function SeatActs<Key>({
         }
         open={{ isOpen: isEditing, onOpenChange: setEditing }}
         transition={writing}>
-        <TextField
+        <IdentityBox
           label={COPY.shared.firstName}
           name="first_name"
           kind="text"
-          defaultValue={person?.first_name}
+          stored={person?.first_name}
+          isConfirmed={isConfirmed}
         />
-        <TextField
+        <IdentityBox
           label={COPY.shared.lastName}
           name="last_name"
           kind="text"
-          defaultValue={person?.last_name}
+          stored={person?.last_name}
+          isConfirmed={isConfirmed}
         />
-        <TextField
+        <IdentityBox
           label={COPY.shared.emailAddress}
           name="email"
           kind="email"
-          defaultValue={person?.email}
+          stored={person?.email}
+          isConfirmed={isConfirmed}
         />
         <TextField
           label={COPY.shared.facts.phone}

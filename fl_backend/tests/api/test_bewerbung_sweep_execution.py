@@ -50,6 +50,8 @@ OTHER_SAISON_ID = "2025"
 TODAY = "2026-04-01"
 YESTERDAY = "2026-03-31"
 MAILED_ON_THE_MARK = "2026-03-29"
+# After every day a case sweeps on but the start's own, since a started season leaves no undecided application.
+STARTS_ON = "2026-05-01"
 
 REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
@@ -75,13 +77,13 @@ def person(first_name: str, **fields: Any) -> dict[str, Any]:
     return kontaktperson_document(first_name, last_name=f"{first_name}-{LAST_NAME}", **fields)
 
 
-def kontakte() -> dict[str, Any]:
+def kontakte(*, pair: str = "Wraxlington", other: str = "Bramblewick") -> dict[str, Any]:
     """One person holding two seats, so the reminder's one mail a person has something to fold."""
 
     return {
-        "trainer": person("Wraxlington"),
-        "ansprechperson": person("Wraxlington"),
-        "stellvertretung": person("Bramblewick"),
+        "trainer": person(pair),
+        "ansprechperson": person(pair),
+        "stellvertretung": person(other),
         "trainer_is_also": "ansprechperson",
     }
 
@@ -127,11 +129,16 @@ def the_corpus() -> list[dict[str, Any]]:
 
 
 def saison(saison_id: str, status: str) -> dict[str, Any]:
-    return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2))
+    start = {"start_date": STARTS_ON} if saison_id == SAISON_ID else {}
+
+    return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2), **start)
 
 
 def junction_row() -> dict[str, Any]:
-    return saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX", _id=JUNCTION_OID, gruppe="B", trikot_farbe="blau", kontakte=kontakte())
+    # People no application names, whose seat in a club of the season would spare them the deletion notice.
+    people = kontakte(pair="Thistledown", other="Marrowby")
+
+    return saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX", _id=JUNCTION_OID, gruppe="B", trikot_farbe="blau", kontakte=people)
 
 
 # Why a case stores a row the read-back refuses: each the row a write of the pass is to fail on.
@@ -198,7 +205,7 @@ async def retention_rows(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 
     rows = await database[Collection.ACTION_LOG].find({"action": "retention.bewerbungen"}, sort=[("_id", 1)]).to_list(length=None)
 
-    return [{key: row[key] for key in ("by", "team", "record_id", "saison_id", "count")} for row in rows]
+    return [{key: row[key] for key in ("by", "team", "record_id", "saison_id", "label", "count")} for row in rows]
 
 
 async def owed(database: AsyncDatabase, kind: str) -> list[Mapping[str, Any]]:
@@ -293,10 +300,11 @@ class TestTheReminderClock:
         assert due is None
         # The older season walked first: its own decline clock takes its long-declined application.
         assert other is None
-        # Each decline clock's one write and this application's, each in its own transaction, naming nobody.
+        # Each decline clock's one write and this application's, each in its own transaction, naming nobody; the one nobody
+        # decided names its school, which the office learns from no other row.
         assert rows == [
-            {"by": "system", "team": None, "record_id": None, "saison_id": saison_id, "count": 1}
-            for saison_id in (OTHER_SAISON_ID, SAISON_ID, SAISON_ID)
+            {"by": "system", "team": None, "record_id": None, "saison_id": saison_id, "label": label, "count": 1}
+            for saison_id, label in ((OTHER_SAISON_ID, None), (SAISON_ID, None), (SAISON_ID, SCHOOL_NAME))
         ]
         assert chased == {REMIND_OID}
         assert mails == [
@@ -369,6 +377,18 @@ class TestTheReminderClock:
                 "declined_at": None,
             }
 
+    async def test_every_reminder_names_the_day_the_bewerbung_ends(self, mongo_replica_set_url: str):
+        """A re-send moved one person's own deadline past another's, which still takes the whole application."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.BEWERBUNGEN].update_one(
+                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-06"}}
+            )
+            await sweep(database, client)
+            mails = await owed(database, "bewerbung_reminder")
+
+        assert [mail["data"]["deadline"] for mail in mails] == ["2026-04-06", "2026-04-06"]
+
 
 class TestTheFourteenDayClock:
     async def test_the_pass_erases_the_candidate_and_owes_the_seat_that_confirmed_the_notice(self, mongo_replica_set_url: str):
@@ -418,6 +438,33 @@ class TestTheFourteenDayClock:
 
         assert document is not None
         assert notices == []
+
+
+class TestAPersonWhoseSchoolIsStillIn:
+    """The notice names no school, so it would tell a person whose school is in by another way that it is out, and to apply again."""
+
+    async def test_a_person_confirmed_in_another_open_bewerbung_is_owed_none(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await confirm_the_seats(database, DELETE_OID, "stellvertretung")
+            await confirm_the_seats(database, REMIND_OID, "stellvertretung")
+            await sweep(database, client)
+            document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
+
+        assert (document, notices) == (None, [])
+
+    async def test_a_person_seated_by_a_club_of_the_saison_is_owed_none_and_the_others_are_told(self, mongo_replica_set_url: str):
+        """A school sent two applications and one was accepted: the other goes undecided, every seat of it confirmed."""
+
+        async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, client):
+            await confirm_every_seat(database, DELETE_OID)
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"_id": JUNCTION_OID}, {"$set": {"kontakte.stellvertretung": person("Bramblewick")}}
+            )
+            await sweep(database, client)
+            document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
+
+        assert document is None
+        assert [notice["to"] for notice in notices] == ["wraxlington@example.com"]
 
 
 class TestABewerbungWhoseNoticeCannotArrive:
@@ -666,7 +713,7 @@ class TestTheDeclineClock:
         assert gone is erased
 
 
-class TestTheSaisonsOwnEndClock:
+class TestTheSaisonsOwnStartClock:
     """The bound on an application nobody decided, which the fourteen-day clock drops as soon as every seat confirms."""
 
     async def test_a_bewerbung_every_seat_confirmed_and_nobody_decided_is_erased_and_its_people_told(self, mongo_replica_set_url: str):
@@ -685,18 +732,26 @@ class TestTheSaisonsOwnEndClock:
         assert (confirmed, past_its_deadline) == (None, None)
         # The accepted one is the successor season's business, and that season still runs.
         assert accepted is not None
-        # An application undecided at its season's end has not served: only the one confirmed row owes anybody the notice.
+        # An application nobody decided has not served: only the one confirmed row owes anybody the notice.
         assert [notice["to"] for notice in notices] == ["wraxlington@example.com", "bramblewick@example.com"]
 
-    async def test_nothing_goes_while_the_saison_still_runs(self, mongo_replica_set_url: str):
-        """The row every other clock leaves standing: confirmed by all three and decided by nobody."""
+    @pytest.mark.parametrize(
+        ("status", "today", "taken"),
+        [
+            pytest.param("active", "2026-04-30", False, id="active, the day before its start"),
+            pytest.param("active", STARTS_ON, True, id="active, on its start"),
+            pytest.param("future", STARTS_ON, False, id="planned, on its start"),
+        ],
+    )
+    async def test_it_goes_once_an_active_saison_starts(self, mongo_replica_set_url: str, status: str, today: str, taken: bool):
+        """Confirmed by all three, so no other clock takes it: an active season accepts none from its start, a planned one each still."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url, status=status, next_status=None) as (database, client):
             await confirm_every_seat(database, REMIND_OID)
-            await sweep(database, client)
-            document = await stored(database, REMIND_OID)
+            await sweep(database, client, today=today)
+            gone = await stored(database, REMIND_OID) is None
 
-        assert document is not None
+        assert gone is taken
 
     async def test_the_pass_offers_neither_a_reminder_nor_a_notice_for_a_row_this_clock_takes_and_keeps_the_accepted_one(
         self, mongo_replica_set_url: str

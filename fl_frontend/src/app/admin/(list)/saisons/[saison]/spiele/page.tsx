@@ -4,6 +4,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { spielRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
 import { spieltagNamer, spieltagTab } from "@/features/spieltage/spieltagLabel";
@@ -30,7 +31,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id: string } {
-  return { ...spielRowOf(spiel), href: ROUTES.adminSpiel.path(saison, spiel.id) };
+  const row = spielRowOf(spiel);
+  return {
+    ...row,
+    when: SERVER_COPY.saison.labelled(COPY.spielplan.number(spiel.spiel_nr), row.when),
+    href: ROUTES.adminSpiel.path(saison, spiel.id),
+  };
 }
 
 /** Opens on the matchday the address names (`?tab=<phase>-<position>`, as the Spielplan's), else on the one to be played. */
