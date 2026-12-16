@@ -371,8 +371,8 @@ export const COPY = catalogue({
     teamPair: { team1: "Team 1", team2: "Team 2" } satisfies Record<FLSpielSide, string>,
     bewerbung: "Bewerbung",
     ban: "Sperre",
-    /** The rows an erasure removes beyond the entries `shared` and `page` name. */
-    erasureCount: { addressChanges: "Laufende Adressänderungen", grant: GRANT },
+    /** The rows an erasure counts beyond the entries `shared` and `page` name, `spiele` the matches to come a referee is booked for. */
+    erasureCount: { addressChanges: "Laufende Adressänderungen", grant: GRANT, spiele: "Eingeteilte Spiele" },
     spieler: SPIELER,
     schiedsrichter: SCHIEDSRICHTER,
     schulen: "Schulen",
@@ -574,6 +574,8 @@ export const COPY = catalogue({
     goal: "Tor",
     minute: "Minute",
     elfmeterschiessen: ELFMETERSCHIESSEN,
+    /** The head over the two boxes taking each side's shoot-out goals alone, where „n. E.“ marks the sum. */
+    elfmeterschiessenShort: "Elfm.",
     siegElfmeterschiessen: `${SIEG} im ${ELFMETERSCHIESSEN}`,
     niederlageElfmeterschiessen: `${NIEDERLAGE} im ${ELFMETERSCHIESSEN}`,
     /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
@@ -582,6 +584,9 @@ export const COPY = catalogue({
     bySonderereignis: "Folgt aus dem Sonderereignis",
     /** The chip of a match whose date its clubs, asked about it, have not both confirmed. */
     provisional: "Vorläufig",
+    /** A venue or a referee booked too near another match, by the hours kept between two and that match's hour. */
+    tooCloseTo: (hours: number, time: TimeOfDay) =>
+      `Weniger als ${boundBy(formatNumber(hours), "Stunden")} Abstand zum Spiel um ${formatTime(time)}`,
     /** A row's result: the goals, and after a shoot-out each side's goals and shoot-out goals added, marked „n. E.“. */
     score: (tore: Pair, elfmeterschiessen: Pair | null) =>
       elfmeterschiessen === null ? formatErgebnis(tore) : `${formatErgebnis(tore, elfmeterschiessen)} ${AFTER_ELFMETERSCHIESSEN}`,

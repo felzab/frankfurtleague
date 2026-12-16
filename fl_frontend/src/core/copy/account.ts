@@ -74,6 +74,9 @@ export const ACCOUNT_COPY = catalogue({
       /** A seat in an application, which stands for no team yet. */
       bewerbung: "Deine Angaben in der Bewerbung",
     },
+    /** The notes on a consent choice that opens once an application is accepted, or once the team admits a registration. */
+    afterZusage: "Erst nach Zusage",
+    afterAdmission: "Erst nach Aufnahme",
     /** A referee's licence fact, its value the last valid day. */
     schein: SCHIEDSRICHTERSCHEIN,
     /** A referee's club fact where no club is theirs. */
