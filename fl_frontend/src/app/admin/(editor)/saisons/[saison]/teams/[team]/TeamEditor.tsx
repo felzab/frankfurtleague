@@ -276,7 +276,7 @@ export function TeamEditor({
                   label={COPY.shared.reason}
                   name="reason"
                   kind="paragraph"
-                  description={WORDS.austrittReasonDescription}
+                  description={COPY.shared.noNames}
                 />
                 <DateField
                   label={WORDS.austrittFrom}

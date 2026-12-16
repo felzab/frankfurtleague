@@ -45,7 +45,6 @@ const SINCE = "Seit";
 const DELETED_BY_PASS = "Nach Frist gelöscht";
 const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
-const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
 const PHOTO_REMOVED = "Foto entfernt";
 const LOGO_REMOVED = "Logo entfernt";
@@ -115,8 +114,8 @@ export const ADMIN_COPY = catalogue({
 
   /** A choice waiting on two clubs while one is still open. */
   bothTeamsLocked: "Erst mit beiden Teams",
-  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still to come names the record, which its page lists. */
-  spieleToComeLocked: "Noch in kommenden Spielen",
+  /** Why a referee's or a venue's „Stilllegen“ is locked: a match still open names the record, its day gone by or not. */
+  spieleToComeLocked: "Noch in offenen Spielen",
   /** A new school's replacement while its code is empty. */
   shorthandLocked: `Erst mit ${COPY.team.shorthand}`,
 
@@ -132,7 +131,8 @@ export const ADMIN_COPY = catalogue({
   confirmations: CONFIRMATIONS,
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
-  onlyPlanned: "Nur in einer geplanten Saison",
+  /** Named by the act that closes it, since the season's chip still reads „Geplant“ between the switch and its start. */
+  onlyPlanned: "Nur vor der Umstellung",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
   teamNotInSaison: "Team nicht in der Saison",
@@ -230,7 +230,8 @@ export const ADMIN_COPY = catalogue({
       activate_spieltage_undated: "Noch Spieltage ohne Datum",
       activate_saison_unfinished: "Erst mit allen Ergebnissen",
       spielplan_berichte_submitted: "Spielberichte liegen vor",
-      spielplan_gruppen_off_rules: "Gruppen weichen von Regeln ab",
+      // A group too full or one the season does not run is refused before it is stored, so a short group is the one case.
+      spielplan_gruppen_off_rules: "Erst mit vollen Gruppen",
       spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
       create_saison_future_stands: "Eine Saison ist schon geplant",
     } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
@@ -268,7 +269,7 @@ export const ADMIN_COPY = catalogue({
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
-    voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
+    voids: (count: number) => (count === 1 ? "Ein späteres Ergebnis wird gelöscht." : "Spätere Ergebnisse werden gelöscht."),
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */
@@ -334,10 +335,9 @@ export const ADMIN_COPY = catalogue({
     austrittConsequence: "Das Team scheidet endgültig aus der Saison aus.",
     /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
     austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
-    austrittReasonDescription: "Steht ohne Namen auf der Website",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
-    retireLocked: "Team spielt noch eine Saison",
+    retireLocked: "Spielt noch in einer Saison",
   },
 
   /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
@@ -521,14 +521,15 @@ export const ADMIN_COPY = catalogue({
       "grant.handover_started": "Übergabe gestartet",
       "grant.handover_withdrawn": "Übergabe zurückgezogen",
       "grant.handover_completed": "Übergabe abgeschlossen",
-      "grant.address_change_started": ADDRESS_CHANGE_STARTED,
+      // A holder's change once confirmed, as its wait begins: an administrator's start of one is `address_change.started`.
+      "grant.address_change_started": "Adressänderung bestätigt",
       "grant.address_switched": "Adresse gewechselt",
       "ban.added": "Sperre eingetragen",
       "ban.removed": "Sperre entfernt",
       "report.photo_removed": PHOTO_REMOVED,
       "report.logo_removed": LOGO_REMOVED,
       "report.declined": "Meldung abgelehnt",
-      "address_change.started": ADDRESS_CHANGE_STARTED,
+      "address_change.started": "Adressänderung gestartet",
       "address_change.discarded": "Adressänderung verworfen",
       "erasure.on_request": "Löschung auf Anfrage",
       "erasure.own": ACCOUNT_ERASED,

@@ -28,8 +28,8 @@ export const PUBLIC_COPY = catalogue({
 
   registrierung: {
     box: "Deine Angaben",
-    /** Under the address: the confirmation link goes there, and one address signs one person in. */
-    ownAddress: "Deine eigene Adresse",
+    /** Under the address: one address signs one person in, and joins a returning pupil's seasons only where it is the one the league knows. */
+    ownAddress: "Deine eigene, in jeder Saison dieselbe",
     /** The number box's label, the shirt's own word, which a pupil reads where the squad's lists say „Nummer“. */
     nummer: "Trikotnummer",
     notice: (link: TextLink) => ["Du bestätigst deine Registrierung per E-Mail, mehr unter ", link, "."] as const,
