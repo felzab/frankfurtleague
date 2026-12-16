@@ -675,6 +675,8 @@ export const SERVER_COPY = catalogue({
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
+      /** Over the rows that find the person in a group or a squad. */
+      factsTitle: ADMIN_COPY.spieler.person,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         // By commas alone, since „Fotos und Videos“ holds an „und“ of its own.
         const consents = withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]).join(", ");
