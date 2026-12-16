@@ -180,20 +180,20 @@ const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
  * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one a call-off ended
- * unanswered or since undone, or one in time that nobody could be mailed on.
+ * unanswered or since undone, or one nobody could be mailed on, in time or lapsed.
  */
 const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: Standing): boolean =>
   row === undefined ||
   (row.state === "invalid" && row.answer === null) ||
   (row.state === "cancelled" && (row.answer === null || spiel.sonderereignis === null)) ||
-  (row.state === "valid" && row.asked_at === null);
+  ((row.state === "valid" || row.state === "expired") && row.asked_at === null);
 
 const asksAbout = (row: FLSpielbestaetigungEditorRow, slot: Slot): boolean =>
   row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
 
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
- * while its club held no confirmed seat is asked once one confirms, on no day the read can name.
+ * while its club held no confirmed seat is asked once one confirms, on no day the read can name, or never once lapsed.
  */
 function answerRow(
   id: string,
@@ -207,8 +207,8 @@ function answerRow(
   // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
   // missing row too, but only the test here narrows the type for the branches below.
   if (row === undefined || notAsked(row, spiel)) {
-    const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
-    const line = requestOn === null || waitsOnASeat ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+    const unmailed = row?.state === "valid" || row?.state === "expired";
+    const line = requestOn === null || unmailed ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
