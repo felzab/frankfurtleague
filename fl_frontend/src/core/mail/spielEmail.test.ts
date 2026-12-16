@@ -35,6 +35,7 @@ describe("the fixture request", () => {
     team: "Goethe-Gymnasium",
     team_id: "6890a1b2c3d4e5f607000001",
     saison_id: "2026",
+    spiel_nr: 35,
     ansetzung: { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null },
     deadline: "2026-11-13",
     kostenbeitrag_mietpreis: 42.5,
@@ -155,6 +156,7 @@ describe("the notice of a move", () => {
             team: "Goethe-Gymnasium",
             team_id: "6890a1b2c3d4e5f607000001",
             saison_id: "2026",
+            spiel_nr: 35,
             ansetzung: replaced,
             deadline: "2026-11-13",
             kostenbeitrag_mietpreis: 40,
@@ -169,7 +171,7 @@ describe("the notice of a move", () => {
       {
         subject: WORDS.bookedSubject(day),
         more: [],
-        mail: mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, moved_from: left }, origin),
+        mail: mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
       },
       {
         subject: WORDS.keptSubject(day),

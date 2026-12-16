@@ -1789,20 +1789,29 @@ def _mail_entry_of(spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, An
     )
 
 
-def clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
-    """A mail to each confirmed seat of both clubs `spiel` fields, keyed by `occasion`, the club and the seat."""
+def club_mails(*, spiel: FLSpielCommon, junction: Mapping[str, Any], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """A mail to each confirmed seat of one club's season row, about `spiel`, keyed by `occasion`, the club and the seat."""
 
     return [
         OwedMail(
-            key=f"{occasion}/{side.team_id}/{recipient.seat}",
+            key=f"{occasion}/{junction['team_id']}/{recipient.seat}",
             to=recipient.email,
             data=data,
             reference=FLOutboxReference(collection=Collection.SPIELE, id=spiel.id, seat=None),
-            team=FLOutboxTeam(saison_id=spiel.saison_id, team_id=side.team_id),
+            team=FLOutboxTeam(saison_id=spiel.saison_id, team_id=junction["team_id"]),
         )
+        for recipient in confirmed_recipients(kontakte=junction.get("kontakte"))
+    ]
+
+
+def clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """One mail's `club_mails` to both clubs `spiel` fields."""
+
+    return [
+        mail
         for side in (spiel.team1, spiel.team2)
         if side is not None
-        for recipient in confirmed_recipients(kontakte=junctions[side.team_id].get("kontakte"))
+        for mail in club_mails(spiel=spiel, junction=junctions[side.team_id], data=data, occasion=occasion)
     ]
 
 

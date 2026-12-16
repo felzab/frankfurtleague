@@ -227,6 +227,7 @@ def _request(
         team=team,
         team_id=row["party"]["team_id"],
         saison_id=row["saison_id"],
+        spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
         kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
@@ -530,6 +531,7 @@ async def sweep_spielbestaetigungen(
                                     data=FLSpielEinteilungData(
                                         kind="spiel_einteilung",
                                         ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
+                                        payment=spiel["schiedsrichter"]["payment"],
                                         moved_from=moved_from,
                                     ),
                                     reference=reference_of(spielbestaetigung_id=row["_id"], seat=None),

@@ -143,6 +143,7 @@ def each_seat_told(*, version: int, payment: int = PAYMENT) -> list[Mapping[str,
 
     data = {
         "kind": "spiel_kostenbeitrag",
+        "spiel_nr": 1,
         "ansetzung": {"team1": NAMES[ALPHA][0], "team2": NAMES[BETA][0], "date": DATE, "time": "18:00:00", "spielort": "Sportpark"},
         "kostenbeitrag_mietpreis": MIETPREIS / 2,
         "kostenbeitrag_payment": payment / 2,
@@ -151,7 +152,11 @@ def each_seat_told(*, version: int, payment: int = PAYMENT) -> list[Mapping[str,
 
     return by_key(
         [
-            {"key": f"spiel/{SPIEL}/kostenbeitrag/{version}/{team_id}/{seat}", "to": address(team_id, seat), "data": data}
+            {
+                "key": f"spiel/{SPIEL}/kostenbeitrag/{version}/{team_id}/{seat}",
+                "to": address(team_id, seat),
+                "data": {**data, "team": NAMES[team_id][0]},
+            }
             for team_id in (ALPHA, BETA)
             for seat in KONTAKT_SEATS
         ]
