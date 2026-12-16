@@ -21,7 +21,8 @@ const dim = tv({
  * padding a variable so that a part running out to its edges takes back the same measure.
  */
 const centredBox = tv({
-  base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) text-fg shadow-dialog [--dialog-padding:var(--spacing-6)]",
+  // The scroll padding keeps the label over a faulted box in sight and the page behind in place as a browser jumps to it.
+  base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full scroll-pt-16 gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) text-fg shadow-dialog [--dialog-padding:var(--spacing-6)]",
 });
 
 const dialogBox = tv({
