@@ -30,6 +30,8 @@ export const AREA_COPY = catalogue({
     leagueDecides: LEAGUE_DECIDES,
     /** The squad's rows the cap counts, against the cap. */
     kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
+    /** A card's title, so without the full stop of `COPY.shared.empty.noneOne`. */
+    noKader: "Noch kein Kader",
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
