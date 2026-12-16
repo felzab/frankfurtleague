@@ -1151,6 +1151,18 @@ export const FLSonderereignis = {
   spielverlust_team2: "spielverlust_team2",
 } as const;
 
+/**
+ * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
+ */
+export interface FLSpielortFieldPublic {
+  /** @minLength 1 */
+  maps_query: string;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spielort_id: string;
+}
+
 export interface FLSpielberichtTeam {
   name: string;
   shorthand: string;
@@ -1171,6 +1183,7 @@ export interface FLAufstellungSpiel {
   sonderereignis: FLSonderereignis | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
+  spielort: FLSpielortFieldPublic | null;
   /** @minimum 1 */
   spieltag_position: number;
   team1: FLSpielberichtTeam | null;
@@ -2380,18 +2393,6 @@ export interface FLSpielElfmeterschiessen {
  */
 export interface FLSpielSchiedsrichterFieldPublic {
   name: string | null;
-}
-
-/**
- * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
- */
-export interface FLSpielortFieldPublic {
-  /** @minLength 1 */
-  maps_query: string;
-  /** @minLength 1 */
-  name: string;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  spielort_id: string;
 }
 
 /**
@@ -5804,6 +5805,7 @@ export interface FLTeamPanelRegistrierung {
  * One live referee tied to the team, as its card lists them.
  */
 export interface FLTeamPanelSchiedsrichter {
+  deadline: string | null;
   /** @minLength 1 */
   name: string;
   schein_state: FLScheinState;
@@ -5843,12 +5845,13 @@ export interface FLTeamPanelSpielbestaetigung {
   ansetzung: FLSpielbestaetigungViewAnsetzung;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
-  lapsed_on: string | null;
   side: FLSpielSide;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
+  spieltag_end: string | null;
+  spieltag_start: string | null;
   state: FLTeamPanelSpielbestaetigungState;
   vorschlag: FLSpielbestaetigungAppointment | null;
 }

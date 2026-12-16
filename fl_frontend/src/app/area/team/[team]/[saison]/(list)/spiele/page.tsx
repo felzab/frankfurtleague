@@ -39,16 +39,16 @@ const notAsked = ({ ansetzung_confirmed, aufstellung, date, time, ergebnis, sond
   ansetzung_confirmed === null &&
   (aufstellung === null ? (date === null || time === null) && ergebnis === null && sonderereignis === null : aufstellung.phase !== "locked");
 
-/** What the club owes goes before the not-asked mark, and a stored or locked line-up carries no chip. */
+/** The date is settled before a line-up still in time, and a lapsed answer, where the club can do nothing, comes last. */
 function openOn(spiel: FLTeamPanelSpiel): ChipProps | undefined {
   const { spielbestaetigung, aufstellung } = spiel;
   const { missing } = SERVER_COPY.overview;
   if (UNANSWERED.has(spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
-  if (spielbestaetigung === "expired") return EXPIRED_CHIP;
   const owed = aufstellung === null || aufstellung.stored ? null : aufstellung.phase;
-  if (owed === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
   if (owed === "overdue") return { ...AUFSTELLUNG_CHIP.overdue, label: COPY.aufstellung.overdueOnCard };
-  return notAsked(spiel) ? NOT_ASKED_CHIP : undefined;
+  if (notAsked(spiel)) return NOT_ASKED_CHIP;
+  if (owed === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
+  return spielbestaetigung === "expired" ? EXPIRED_CHIP : undefined;
 }
 
 async function readSpiele(params: Props["params"]) {
@@ -67,7 +67,7 @@ async function readSpiele(params: Props["params"]) {
     <SpielCards
       groups={spiele.map((spiel) => {
         const { head, spiel: row } = headedSpielOf(spiel);
-        const chip = row.chip ?? openOn(spiel);
+        const chip = spiel.sonderereignis === null ? (openOn(spiel) ?? row.chip) : row.chip;
         return {
           head,
           spiel: {

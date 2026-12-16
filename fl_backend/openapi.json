@@ -2609,6 +2609,16 @@
             "title": "Spiel Id",
             "type": "string"
           },
+          "spielort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielortFieldPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spieltag_position": {
             "minimum": 1.0,
             "title": "Spieltag Position",
@@ -2656,6 +2666,7 @@
           "for_third_place",
           "date",
           "time",
+          "spielort",
           "team1",
           "team2",
           "sonderereignis"
@@ -17197,6 +17208,18 @@
       "FLTeamPanelSchiedsrichter": {
         "description": "One live referee tied to the team, as its card lists them.",
         "properties": {
+          "deadline": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -17218,6 +17241,7 @@
           "schiedsrichter_id",
           "name",
           "state",
+          "deadline",
           "schein_state"
         ],
         "title": "FLTeamPanelSchiedsrichter",
@@ -17455,18 +17479,6 @@
             "title": "Deadline",
             "type": "string"
           },
-          "lapsed_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lapsed On"
-          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17479,6 +17491,30 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielbestaetigung Id",
             "type": "string"
+          },
+          "spieltag_end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag End"
+          },
+          "spieltag_start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Start"
           },
           "state": {
             "$ref": "#/components/schemas/FLTeamPanelSpielbestaetigungState"
@@ -17501,7 +17537,8 @@
           "side",
           "state",
           "deadline",
-          "lapsed_on",
+          "spieltag_start",
+          "spieltag_end",
           "vorschlag"
         ],
         "title": "FLTeamPanelSpielbestaetigung",

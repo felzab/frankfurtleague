@@ -29,16 +29,13 @@ from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, 
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
     ansetzung_values_of,
-    austritte_of,
     build_closable_filter,
     compose_ansetzung,
     joined_decision_of,
-    lapsed_on,
-    reason_of,
     team_state_of,
     view_ansetzung_of,
 )
-from app.api.spiele.services import build_spiele_pipeline
+from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
 from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
@@ -213,6 +210,7 @@ SPIELBESTAETIGUNG_ROW_FIELDS: Final[Mapping[str, int]] = {
 
 SPIELBESTAETIGUNG_ROWS_AS: Final = "spielbestaetigung_rows"
 OWN_AUFSTELLUNG_AS: Final = "own_aufstellung"
+SPIELTAG_SPAN_AS: Final = "spieltag_span"
 
 
 def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
@@ -221,6 +219,15 @@ def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, 
     return [
         *build_spiele_pipeline(db_filter=build_team_spiele_filter(saison_id=saison_id, team_id=team_id), sort_by=[("spiel_nr", 1)]),
         SPIELTAG_POSITION_LOOKUP,
+        {
+            "$lookup": {
+                "from": Collection.SPIELTAGE,
+                "localField": "spieltag_id",
+                "foreignField": "_id",
+                "pipeline": [{"$project": {"_id": 0, "start": 1, "end": 1}}],
+                "as": SPIELTAG_SPAN_AS,
+            }
+        },
         # Its entries alone, on the unique `(spiel_id, team_id)` key: whether one stands is all either page reads.
         {
             "$lookup": {
@@ -254,7 +261,6 @@ class _Spielbestaetigung(NamedTuple):
     state: FLSpielbestaetigungTeamState
     # The other club's proposed date and hour while its decline stands open beside this row.
     vorschlag_open: FLSpielbestaetigungAppointment | None
-    lapsed_on: str | None
 
 
 def _spielbestaetigung_of(
@@ -282,15 +288,7 @@ def _spielbestaetigung_of(
     if state is None:
         return None
 
-    reason = reason_of(spielbestaetigung_raw=own, ansetzung_state=ansetzung_state, now=now)
-    return _Spielbestaetigung(
-        row=own,
-        state=state,
-        vorschlag_open=vorschlag_open,
-        lapsed_on=lapsed_on(
-            spielbestaetigung_raw=own, reason=reason, spiel=spiel_raw, austritte=austritte_of(ansetzung_state.junctions), now=now
-        ),
-    )
+    return _Spielbestaetigung(row=own, state=state, vorschlag_open=vorschlag_open)
 
 
 def _side_of(spiel_raw: Mapping[str, Any], team_id: Any) -> FLSpielSide:
@@ -409,6 +407,7 @@ async def get_team_overview(
         if spielbestaetigung is not None and spielbestaetigung.state != "agreed":
             answer = spielbestaetigung.row.get("answer") or {}
             declined = spielbestaetigung.state == "declined"
+            [span] = spiel[SPIELTAG_SPAN_AS]
             spielbestaetigungen.append(
                 FLTeamPanelSpielbestaetigung.model_validate(
                     {
@@ -418,7 +417,8 @@ async def get_team_overview(
                         "side": _side_of(spiel, team_id),
                         "state": spielbestaetigung.state,
                         "deadline": spielbestaetigung.row["deadline"],
-                        "lapsed_on": spielbestaetigung.lapsed_on,
+                        "spieltag_start": span["start"],
+                        "spieltag_end": span["end"],
                         "vorschlag": answer.get("vorschlag")
                         if declined
                         else spielbestaetigung.vorschlag_open
@@ -429,8 +429,12 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone: one the team can still enter, on a fixture still to be played.
-        if marks is not None and not marks.stored and marks.phase != "locked":
+        # Open work alone, and until a club has been asked about the date, a line-up still in time waits for it.
+        if (
+            marks is not None
+            and not marks.stored
+            and (marks.phase == "overdue" or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None))
+        ):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 
     kontakte = row.get("kontakte") or {}
@@ -457,7 +461,13 @@ async def get_team_overview(
         registrierung_ends_on=registrierung_ends_on,
         seats=_seats_of(kontakte),
         schiedsrichter=[
-            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(referee, today=today), "schiedsrichter_id": referee["_id"]})
+            FLTeamPanelSchiedsrichter.model_validate(
+                {
+                    **compose_listed(referee, today=today),
+                    "schiedsrichter_id": referee["_id"],
+                    "deadline": None if is_confirmed(referee.get("einwilligung")) else referee["confirmation"]["deadline"],
+                }
+            )
             for referee in schiedsrichter
         ],
     )

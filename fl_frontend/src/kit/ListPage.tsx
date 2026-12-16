@@ -87,7 +87,7 @@ type CardsContent = {
  */
 type Roster = {
   title: Copy;
-  rows: ReadonlyArray<Pick<CardActRowProps, "name" | "chip"> & { id: string }>;
+  rows: ReadonlyArray<Pick<CardActRowProps, "name" | "chip" | "line"> & { id: string }>;
   /** The trigger of the dialog adding one, a secondary button. */
   act: ReactElement;
 };
