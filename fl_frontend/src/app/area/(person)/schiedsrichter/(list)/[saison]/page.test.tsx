@@ -94,7 +94,7 @@ async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ o
 /* Without a licence seen the league books the referee nowhere, so no season stands and the cards say „Nichts offen.“ while
    the referee alone could end the wait. */
 describe("the callout", () => {
-  it("asks for the licence while the live record's is unseen, else says where to turn on a match's day", async () => {
+  it("asks for the licence while the live record's is unseen or has run out, else says where to turn on a match's day", async () => {
     const unseen = { givable: true, schein_expires_on: null };
     const titleOf = async (saison: string | null, ...records: Held[]) => {
       held.records = records;
@@ -106,8 +106,9 @@ describe("the callout", () => {
     expect([
       await titleOf(null, unseen),
       await titleOf("2027", unseen),
+      await titleOf("2027", { ...unseen, schein_expires_on: "2020-12-31" }),
       await titleOf("2027", { ...unseen, givable: false }, SEEN),
-    ]).toStrictEqual([schein, schein, AREA_COPY.spielTrouble.title]);
+    ]).toStrictEqual([schein, schein, schein, AREA_COPY.spielTrouble.title]);
   });
 });
 
