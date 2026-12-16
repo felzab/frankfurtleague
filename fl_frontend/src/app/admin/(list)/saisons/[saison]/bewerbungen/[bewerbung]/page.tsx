@@ -9,10 +9,10 @@ import { ROUTES } from "@/core/routes";
 import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
 import { getBewerbungById } from "@/features/bewerbungen/queries";
 import { seatsOf } from "@/features/bewerbungen/seats";
-import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
+import { standingChipOf, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { seatRow } from "@/features/teams/seatRow";
-import { trikotFarbeLabel } from "@/features/teams/team";
+import { KONTAKT_SEATS, trikotFarbeLabel } from "@/features/teams/team";
 import { Button } from "@/kit/Button";
 import { ActScope } from "@/kit/DialogOverlay";
 import { Link } from "@/kit/Link";
@@ -209,10 +209,13 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const [read, holder] = await Promise.all([findBewerbung(params), getAdminHolder()]);
   if (read === null) notFound();
   const { bewerbung, name } = read;
-  const standing = standingOf({ status: bewerbung.status, seats_confirmed: read.seats_confirmed });
+  const stands = { status: bewerbung.status, seats_confirmed: read.seats_confirmed };
+  const standing = standingOf(stands);
+  const objected = bewerbung.status === "submitted" && KONTAKT_SEATS.some((seat) => bewerbung.confirmations[seat]?.state === "declined");
   return {
     title: { record: name },
-    chip: STANDING_CHIP[standing],
+    // A Dublette takes the flag beside the chip here, so the chip keeps what else the list's would say.
+    chip: standingChipOf({ ...stands, objected, duplicate: false }),
     flag: read.duplicate ? TEAM_DOUBLE : undefined,
     groups: [
       { title: COPY.shared.bewerbung, kind: "facts", facts: bewerbungFacts(read) },
