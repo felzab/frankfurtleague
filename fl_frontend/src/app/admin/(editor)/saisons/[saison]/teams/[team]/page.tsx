@@ -41,7 +41,7 @@ async function find(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(find(params), ({ team, saison }) =>
-    pageMetadata(ROUTES.adminTeam, ROUTES.adminTeam.path(saison.id, team.id), { title: { record: team.full_name } }),
+    pageMetadata(ROUTES.adminTeam, ROUTES.adminTeam.path(saison.id, team.id), { title: { record: team.name } }),
   );
 }
 
@@ -101,7 +101,7 @@ export default async function TeamEditorPage({ params }: Props) {
     <TeamEditor
       team={team.id}
       saison={saison.id}
-      title={{ record: team.full_name }}
+      title={{ record: team.name }}
       chip={chip}
       {...(closed === undefined ? {} : { closed })}
       record={{ id: team.id, version: read.version, values: valuesOf(team, membership) }}
