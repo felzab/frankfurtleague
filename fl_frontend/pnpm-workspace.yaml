@@ -26,21 +26,6 @@ shellEmulator: true
 # A release younger than Dependabot's one-day cooldown is refused, written out since pnpm's built-in
 # day installs a younger release where no older one fits.
 minimumReleaseAge: 1440
-# A security release, let in on the day it came out and at this one version, so the next release waits its day again.
-# Past that day the entries do nothing and go.
-minimumReleaseAgeExclude:
-  - next@16.5.2
-  - eslint-config-next@16.5.2
-  - "@next/env@16.5.2"
-  - "@next/eslint-plugin-next@16.5.2"
-  - "@next/swc-darwin-arm64@16.5.2"
-  - "@next/swc-darwin-x64@16.5.2"
-  - "@next/swc-linux-arm64-gnu@16.5.2"
-  - "@next/swc-linux-arm64-musl@16.5.2"
-  - "@next/swc-linux-x64-gnu@16.5.2"
-  - "@next/swc-linux-x64-musl@16.5.2"
-  - "@next/swc-win32-arm64-msvc@16.5.2"
-  - "@next/swc-win32-x64-msvc@16.5.2"
 # Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
 # a bump stops here and someone reads the patch. The comment above an entry names its upstream issue
 # and what removes it.
@@ -64,7 +49,8 @@ patchedDependencies:
   react-aria-components@1.23.0: patches/react-aria-components@1.23.0.patch
   # https://github.com/adobe/react-spectrum/issues/11015 -- a menu opened by a key scrolls its entry
   # into view where nothing needs scrolling, which stops its sheet's rise below the window's edge.
-  # A release whose `scrollRectIntoView` returns there, or whose sheet ends an interrupted rise,
+  # adobe/react-spectrum#11101 proposes the same return, save under `scroll-behavior: smooth`. A
+  # release whose `scrollRectIntoView` returns there, or whose sheet ends an interrupted rise,
   # removes this part.
   # https://github.com/adobe/react-spectrum/issues/8659 -- a field's error from an earlier press
   # stays once the field passes without its own commit, such as a requirement another choice drops;
