@@ -113,6 +113,7 @@ async def enter_spielbestaetigung(
             action="spielbestaetigung.entered",
             record_id=spielbestaetigung_id,
             saison_id=str(row["saison_id"]),
+            spiel_nr=state.spiel["spiel_nr"],
             session=session,
         )
 
@@ -123,9 +124,15 @@ async def enter_spielbestaetigung(
     await transact(db, settle_for_the_party)
 
 
-# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, and the season and both sides'
-# exits that the day of the first request is read from.
-STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, "team1.austritt": 1, "team2.austritt": 1}
+# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, the number its act is logged
+# by, and the season and both sides' exits that the day of the first request is read from.
+STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {
+    **JUDGED_SPIEL_FIELDS,
+    "spiel_nr": 1,
+    "saison_id": 1,
+    "team1.austritt": 1,
+    "team2.austritt": 1,
+}
 
 
 @router.post(
@@ -182,6 +189,7 @@ async def enter_stand_in_zusage(
             action="spielbestaetigung.entered",
             record_id=row["_id"],
             saison_id=saison_id,
+            spiel_nr=spiel["spiel_nr"],
             session=session,
         )
 
@@ -209,9 +217,13 @@ async def discard_spielbestaetigung(
 
     async def discard_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
-        # The close's own read, through the name join: the notice names the clubs as the fixture fields them.
+        # The close's own read, through the name join, and the number the act is logged by: the notice names the clubs as the
+        # fixture fields them.
         found = await pull_named_spiele(
-            spiele_collection=spiele_collection, db_filter={"_id": row["spiel_id"]}, projection=JUDGED_SPIEL_FIELDS, session=session
+            spiele_collection=spiele_collection,
+            db_filter={"_id": row["spiel_id"]},
+            projection={**JUDGED_SPIEL_FIELDS, "spiel_nr": 1},
+            session=session,
         )
         if not found:
             raise DocumentNotFoundError()
@@ -242,6 +254,7 @@ async def discard_spielbestaetigung(
             action="spielbestaetigung.vorschlag_discarded",
             record_id=spielbestaetigung_id,
             saison_id=str(row["saison_id"]),
+            spiel_nr=state.spiel["spiel_nr"],
             session=session,
         )
 
