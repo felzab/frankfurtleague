@@ -102,6 +102,18 @@ describe("the fixture request", () => {
   });
 });
 
+describe("the Einteilung", () => {
+  const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null };
+
+  /* Told only that they referee the match, a referee takes it for settled and answers nothing. */
+  it("asks for the answer in its opening, beside the booking", () => {
+    const data = { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null } as const;
+    const mail = mailFor("spiel_einteilung", data, { token: null, secret: null, origin: ORIGIN });
+
+    expect(mail.paragraphs).toStrictEqual([[WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]]);
+  });
+});
+
 /* Told a void request in place of a move, or the reverse, a staying referee reads that they no longer referee, or a
    club waits at the slot it left. */
 describe("the notice of a move", () => {

@@ -177,10 +177,9 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
     audience: "notice",
     subjectLine: moved ? movedSubjectOf(movedFrom, ansetzung) : WORDS.bookedSubject(dayOf(ansetzung.date)),
     origin,
-    paragraphs: [[lead]],
+    paragraphs: [[lead, WORDS.sayYesOrNo]],
     ...(moved ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom),
-    afterBlock: [[WORDS.sayYesOrNo]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }
