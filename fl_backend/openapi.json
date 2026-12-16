@@ -3976,6 +3976,10 @@
             "title": "Submitted At",
             "type": "string"
           },
+          "undeliverable": {
+            "title": "Undeliverable",
+            "type": "boolean"
+          },
           "unmailed": {
             "title": "Unmailed",
             "type": "boolean"
@@ -4014,6 +4018,7 @@
           "seats_confirmed",
           "duplicate",
           "unmailed",
+          "undeliverable",
           "objected"
         ],
         "title": "FLBewerbungListRow",
@@ -11529,7 +11534,8 @@
           "gesamtschule",
           "privatschule_g8",
           "privatschule_g9",
-          "oberstufengymnasium"
+          "oberstufengymnasium",
+          "berufliches_gymnasium"
         ],
         "type": "string"
       },

@@ -569,7 +569,15 @@ export const BewerbungenPostBewerbungBody = zod
             .min(bewerbungenPostBewerbungBodySchuleOneFullNameMin)
             .max(bewerbungenPostBewerbungBodySchuleOneFullNameMax)
             .regex(bewerbungenPostBewerbungBodySchuleOneFullNameRegExp),
-          schulform: zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+          schulform: zod.enum([
+            "gymnasium_g8",
+            "gymnasium_g9",
+            "gesamtschule",
+            "privatschule_g8",
+            "privatschule_g9",
+            "oberstufengymnasium",
+            "berufliches_gymnasium",
+          ]),
           team_name: zod
             .string()
             .min(bewerbungenPostBewerbungBodySchuleOneTeamNameMin)
@@ -2936,7 +2944,15 @@ export const TeamsPostTeamBody = zod.object({
   full_name: zod.string().min(teamsPostTeamBodyFullNameMin).max(teamsPostTeamBodyFullNameMax).regex(teamsPostTeamBodyFullNameRegExp),
   name: zod.string().min(teamsPostTeamBodyNameMin).max(teamsPostTeamBodyNameMax).regex(teamsPostTeamBodyNameRegExp),
   schulform: zod.union([
-    zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+    zod.enum([
+      "gymnasium_g8",
+      "gymnasium_g9",
+      "gesamtschule",
+      "privatschule_g8",
+      "privatschule_g9",
+      "oberstufengymnasium",
+      "berufliches_gymnasium",
+    ]),
     zod.null(),
   ]),
   shorthand: zod.string().regex(teamsPostTeamBodyShorthandRegExp),
@@ -3094,7 +3110,15 @@ export const TeamsPatchTeamSaisonBody = zod
     gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]),
     name: zod.string().min(teamsPatchTeamSaisonBodyNameMin).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
     schulform: zod.union([
-      zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
+      zod.enum([
+        "gymnasium_g8",
+        "gymnasium_g9",
+        "gesamtschule",
+        "privatschule_g8",
+        "privatschule_g9",
+        "oberstufengymnasium",
+        "berufliches_gymnasium",
+      ]),
       zod.null(),
     ]),
     shorthand: zod.string().regex(teamsPatchTeamSaisonBodyShorthandRegExp),

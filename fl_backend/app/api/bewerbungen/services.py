@@ -27,6 +27,7 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
+from app.core.crud import pull_whole_from_db
 from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
@@ -523,7 +524,10 @@ def seat_view(
             also_seat=also,
             minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
             maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
-            deadline=seat_deadline_of(confirmations=confirmations, seat=seat),
+            # An application goes whole on its earliest open seat's day, a season row's seat alone on its own.
+            deadline=str(deletion_day(kontakte=kontakte, confirmations=confirmations))
+            if record == "bewerbung"
+            else seat_deadline_of(confirmations=confirmations, seat=seat),
         )
 
     if state == "expired":
@@ -826,7 +830,7 @@ def _earliest_deadline(*, confirmations: Mapping[str, Any] | None, seats: Iterab
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names."""
+    """The last day this application stands on: the earliest deadline among its outstanding seats, which each mail and page names."""
 
     return _earliest_deadline(confirmations=confirmations, seats=pending_seats(kontakte=kontakte))
 
@@ -1045,6 +1049,40 @@ def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -
     ]
 
 
+async def pull_people_still_in(
+    *,
+    bewerbung_raw: Mapping[str, Any],
+    emails: Sequence[str],
+    bewerbungen_collection: ReadCollection,
+    saison_teams_collection: ReadCollection,
+    session: AsyncClientSession,
+) -> set[str]:
+    """Who, among these people's rows, holds a confirmed seat in another open application of the season, or a seat of a club in it."""
+
+    saison_id = bewerbung_raw["saison_id"]
+    others = await pull_whole_from_db(
+        collection=bewerbungen_collection,
+        db_filter={"_id": {"$ne": bewerbung_raw["_id"]}, "saison_id": saison_id, **build_own_bewerbung_filter(*emails)},
+        projection=["kontakte"],
+        session=session,
+    )
+    clubs = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"saison_id": saison_id, **rows_seating(*emails)},
+        projection=["kontakte"],
+        session=session,
+    )
+
+    # Confirmed alone in an application, where anybody may name a stranger's address.
+    return {
+        str(person["email"])
+        for rows, takes_all in ((clubs, True), (others, False))
+        for row in rows
+        for seat in KONTAKT_SEATS
+        if (person := person_of(row.get("kontakte"), seat)) is not None and (takes_all or seat_is_confirmed(person))
+    }
+
+
 def assigned_trikot_farben(*, stored: Sequence[Any]) -> list[FLTrikotFarbe]:
     """The season's assigned colours, filtered through the palette's own order, which never holds the null a row assigned nothing yields."""
 
@@ -1141,6 +1179,18 @@ def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
     return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
 
 
+def holds_an_unreachable_seat(*, row: Mapping[str, Any], states: Mapping[tuple[Any, str | None], FLOutboxStatus]) -> bool:
+    """Whether this open application waits on a person their last mail did not reach, a confirmed or an emptied seat not among them."""
+
+    if row["status"] != "submitted":
+        return False
+
+    kontakte = row.get("kontakte")
+    unreachable = unreachable_seats(row=row, states=states)
+
+    return any(seat in unreachable and person_of(kontakte, seat) is not None for seat in pending_seats(kontakte=kontakte))
+
+
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
     """Whether this stored application is a `Dublette`, `doubled` being the clubs open applications collide on."""
 
@@ -1155,6 +1205,7 @@ def bewerbung_list_row(
     # By application: the code of the club an open new school's name names, which its acceptance keeps.
     held_codes: Mapping[Any, str],
     doubled: Container[Any],
+    states: Mapping[tuple[Any, str | None], FLOutboxStatus],
 ) -> dict[str, Any]:
     """One stored application as `FLBewerbungListRow` serves it."""
 
@@ -1173,6 +1224,7 @@ def bewerbung_list_row(
         "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
+        "undeliverable": holds_an_unreachable_seat(row=row, states=states),
         "objected": holds_an_objection(row=row),
     }
 

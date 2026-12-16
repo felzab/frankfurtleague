@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { STANDING_CHIP } from "@/features/bewerbungen/standing";
 import { serveBackend } from "@/test-support/backend";
@@ -26,6 +27,7 @@ const row = (overrides: Partial<FLBewerbungListRow>) =>
     seats_confirmed: 2,
     duplicate: false,
     unmailed: false,
+    undeliverable: false,
     ...overrides,
   }) as FLBewerbungListRow;
 
@@ -48,5 +50,10 @@ describe("a row's chip", () => {
       notSent,
       STANDING_CHIP.incomplete,
     ]);
+  });
+
+  /* Read as „Unvollständig“, a mistyped address is a person who has not answered yet, and nobody corrects it in time. */
+  it("says a seat no mail reaches ahead of the standing", async () => {
+    expect(await chips(row({ undeliverable: true }))).toStrictEqual([{ tone: "danger", label: ADMIN_COPY.delivery.undeliverable }]);
   });
 });
