@@ -531,19 +531,13 @@ class TestWhatTheInvitesOwnReadAnswers:
         async with on_a_league(mongo_replica_set_url, registrierung=PAST_WINDOW, kader_size=RULES["max_kader_size"]) as (database, _):
             answer = await view(database)
 
-        assert (answer.running, answer.kader_free) == (True, True)
+        assert (answer.running, answer.kader_free, answer.registrierung_ends_on) == (True, True, PAST_WINDOW["end"])
 
-    @pytest.mark.parametrize(
-        ("registrierung", "ends_on"),
-        [pytest.param(OPEN_WINDOW, OPEN_WINDOW["end"], id="a window"), pytest.param(None, None, id="no window")],
-    )
-    async def test_the_windows_stored_end_is_served(self, mongo_replica_set_url: str, registrierung: Any, ends_on: str | None):
-        """The page names the day, and a season holding no window still opens it."""
-
-        async with on_a_league(mongo_replica_set_url, registrierung=registrierung) as (database, _):
+    async def test_a_saison_holding_no_window_still_opens(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url, registrierung=None) as (database, _):
             answer = await view(database)
 
-        assert answer.registrierung_ends_on == ends_on
+        assert answer.registrierung_ends_on is None
 
     async def test_a_departed_team_s_link_is_refused(self, mongo_replica_set_url: str):
         """A squad grows no further once its club has left, so the page opens as a dead link rather than as a form."""

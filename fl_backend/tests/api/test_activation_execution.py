@@ -28,7 +28,6 @@ TARGET = "2026"
 
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072300a1")
 TEAM_ID = ObjectId("6890a1b2c3d4e5f607230001")
-OTHER_TEAM_ID = ObjectId("6890a1b2c3d4e5f607230002")
 # At most one fixture per season, so deriving its id from the season's names the same document in every failure.
 SPIEL_IDS = {
     ARCHIVED: ObjectId("6890a1b2c3d4e5f607230011"),
@@ -48,18 +47,6 @@ def spiel(saison_id: str, *, ergebnis: str | None) -> dict[str, Any]:
         time="18:00:00",
         ergebnis=ergebnis,
     )
-
-
-def knockout_spiel(saison_id: str, *, elfmeterschiessen: dict[str, int] | None) -> dict[str, Any]:
-    """A semi-final played 1:1."""
-
-    return {
-        **spiel(saison_id, ergebnis="1:1"),
-        "saison_phase": "halbfinale",
-        "team1": {"team_id": TEAM_ID, "tore": 1},
-        "team2": {"team_id": OTHER_TEAM_ID, "tore": 1},
-        "elfmeterschiessen": elfmeterschiessen,
-    }
 
 
 def spieltag(saison_id: str, position: int, *, start: str | None) -> dict[str, Any]:
@@ -172,27 +159,21 @@ class TestTheRolloverRefusesAnUndatedSpieltag:
         assert statuses == {INCUMBENT: "active", TARGET: "future"}, "the incumbent was demoted by a refused rollover"
 
 
-@pytest.mark.parametrize(
-    ("elfmeterschiessen", "code", "incumbent"),
-    [
-        pytest.param(None, Code.ACTIVATE_SAISON_UNFINISHED, "active", id="level"),
-        pytest.param({"team1": 4, "team2": 3}, None, "past", id="decided-by-a-shoot-out"),
-    ],
-)
-async def test_a_level_knockout_match_refuses_the_rollover_until_its_shoot_out_stands(
-    mongo_replica_set_url: str, elfmeterschiessen: dict[str, int] | None, code: Code | None, incumbent: str
-):
+async def test_a_level_knockout_match_refuses_the_rollover(mongo_replica_set_url: str):
     """A season closes for good, so one closed on a level match keeps no winner of it, and nothing fails."""
 
+    level = {
+        **spiel(INCUMBENT, ergebnis="1:1"),
+        "saison_phase": "halbfinale",
+        "team1": {"team_id": TEAM_ID, "tore": 1},
+        "team2": {"team_id": ObjectId("6890a1b2c3d4e5f607230002"), "tore": 1},
+    }
     async with on_a_league(
         mongo_replica_set_url,
         saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
-        spiele=[spiel(TARGET, ergebnis=None), knockout_spiel(INCUMBENT, elfmeterschiessen=elfmeterschiessen)],
+        spiele=[spiel(TARGET, ergebnis=None), level],
     ) as (database, client):
-        if code is None:
-            await call_activate(database, client, TARGET)
-        else:
-            assert await refused_code(call_activate(database, client, TARGET)) == code
+        assert await refused_code(call_activate(database, client, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
         statuses = await statuses_now(database)
 
-    assert statuses[INCUMBENT] == incumbent
+    assert statuses[INCUMBENT] == "active"

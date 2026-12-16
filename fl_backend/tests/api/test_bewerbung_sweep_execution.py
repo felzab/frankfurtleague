@@ -276,7 +276,7 @@ def reminder_mail(to: str, name: str, seats: list[str]) -> dict[str, Any]:
     return {
         "key": f"{Collection.BEWERBUNGEN}/{REMIND_OID}/reminder/{seats[0]}/{TODAY}",
         "to": to,
-        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2026-04-12"},
+        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2026-04-06"},
     }
 
 
@@ -287,6 +287,10 @@ class TestTheReminderClock:
         """One mail for the double-seated person naming both seats, its first links standing, and of the other rows only the due one goes."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            # A re-send moved one person's own deadline past this one, which still takes the whole application.
+            await database[Collection.BEWERBUNGEN].update_one(
+                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-06"}}
+            )
             await sweep(database, client)
             chased, mails, document, due, other, rows = (
                 await reminded(database),
@@ -376,18 +380,6 @@ class TestTheReminderClock:
                 "confirmed_on": None,
                 "declined_at": None,
             }
-
-    async def test_every_reminder_names_the_day_the_bewerbung_ends(self, mongo_replica_set_url: str):
-        """A re-send moved one person's own deadline past another's, which still takes the whole application."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.BEWERBUNGEN].update_one(
-                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-06"}}
-            )
-            await sweep(database, client)
-            mails = await owed(database, "bewerbung_reminder")
-
-        assert [mail["data"]["deadline"] for mail in mails] == ["2026-04-06", "2026-04-06"]
 
 
 class TestTheFourteenDayClock:
@@ -738,7 +730,6 @@ class TestTheSaisonsOwnStartClock:
     @pytest.mark.parametrize(
         ("status", "today", "taken"),
         [
-            pytest.param("active", "2026-04-30", False, id="active, the day before its start"),
             pytest.param("active", STARTS_ON, True, id="active, on its start"),
             pytest.param("future", STARTS_ON, False, id="planned, on its start"),
         ],

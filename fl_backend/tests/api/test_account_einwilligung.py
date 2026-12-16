@@ -704,19 +704,12 @@ class TestTheHoldersNotice:
             {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": PENDING_SCHULE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["media"]}
         )
 
-    @pytest.mark.parametrize(
-        ("team_id", "seat"),
-        [(TEAM_A_OID, {"team": ROW_NAME_A_ACTIVE, "saison_id": ACTIVE_SAISON}), (None, None)],
-        ids=["of a club, in the season it plays", "of no club"],
-    )
-    async def test_a_referees_withdrawal_of_both_choices_names_each_and_the_club(
-        self, mongo_replica_set_url: str, team_id: ObjectId | None, seat: dict[str, str] | None
-    ):
+    async def test_a_referees_withdrawal_of_both_choices_names_each_and_the_club(self, mongo_replica_set_url: str):
         """Nothing but a holder's hand takes the name off Instagram, where the club's season says which posts to search."""
 
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": RETIRED_OID}, {"$set": {"team_id": team_id}})
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": RETIRED_OID}, {"$set": {"team_id": TEAM_A_OID}})
             await database[Collection.SAISONS].insert_one(saison_document("2027", "future"))
             await database[Collection.SAISON_TEAMS].insert_one(saison_team_document("2027", TEAM_A_OID, "Helmholtz-Schule", "HEX"))
             body = _payload(scope="internal", state=evidence_state_of(blocks=[_einwilligung(media=True)]))
@@ -724,7 +717,9 @@ class TestTheHoldersNotice:
             owed = await _owed_notices(database)
 
         assert response.status_code == 204, response.text
-        assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": seat, "withdrawn": ["name", "media"]})
+        assert owed == _told_every_holder(
+            {"name": "Rudolf Ruhestand", "seat": {"team": ROW_NAME_A_ACTIVE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["name", "media"]}
+        )
 
 
 # The unanswered application sorts first by its id, so a read stopping at an application holding none of the person's

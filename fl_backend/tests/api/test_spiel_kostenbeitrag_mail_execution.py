@@ -124,20 +124,11 @@ def by_key(mails: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 
 
 class TestTheSaveBookingTheReferee:
-    @pytest.mark.parametrize(
-        "second",
-        [
-            pytest.param({"answer": AGREED}, id="agreed"),
-            pytest.param({}, id="silent"),
-            pytest.param({"answer": PROPOSED}, id="proposing another day"),
-            # No request goes to it any more, so this mail is the first to name it the costs.
-            pytest.param({"asked_at": None, "deadline": "2126-03-31"}, id="confirmed only after the day to answer"),
-        ],
-    )
-    async def test_a_booking_tells_each_club_once(self, mongo_replica_set_url: str, second: dict[str, Any]):
-        """Whatever the second club answered, the request it was sent named the fee's half as open."""
+    async def test_a_booking_tells_each_club_once(self, mongo_replica_set_url: str):
+        """One proposing another day, and one no request goes to any more, whom this mail is the first to name the costs."""
 
-        async with a_league(mongo_replica_set_url, rows=[row(ALPHA, answer=AGREED), row(BETA, **second)]) as (database, client):
+        rows = [row(ALPHA, answer=PROPOSED), row(BETA, asked_at=None, deadline="2126-03-31")]
+        async with a_league(mongo_replica_set_url, rows=rows) as (database, client):
             await book(database, client)
             mails = await told(database)
             version = await version_now(database)

@@ -1050,8 +1050,18 @@ class TestTheBerichtReminder:
         missing = a_spiel(SPIEL, 1, **PLAYED_YESTERDAY, ergebnis="2:1", team1=side(ALPHA, 2), team2=side(BETA, 1))
         reported = a_spiel(OTHER_SPIEL, 2, **PLAYED_YESTERDAY)
         retired = a_spiel(FRESH_SPIEL, 3, **PLAYED_YESTERDAY, schiedsrichter=booked(OTHER_SCHIEDSRICHTER))
+        # Its referee was told they no longer referee it, and its report's page refuses them.
+        left = a_spiel(PAST_SPIEL, 4, **PLAYED_YESTERDAY, team2=side(GAMMA))
+        out = documents.saison_team_document(
+            SAISON_ID, GAMMA, *NAMES[GAMMA], austritt={"type": "rueckzug", "reason": "Schulwechsel", "date": "2126-04-14"}
+        )
 
-        async with on_a_league(mongo_replica_set_url, spiele=[missing, reported, retired]) as (database, client):
+        async with on_a_league(
+            mongo_replica_set_url, spiele=[missing, reported, retired, left], junctions=[junction(ALPHA), junction(BETA), out]
+        ) as (
+            database,
+            client,
+        ):
             await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(reported))
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": OTHER_SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-15"}})
             first, later = await sweep(database, client, today=AUFSTELLUNG_TODAY), await sweep(database, client, today=AUFSTELLUNG_TODAY)
@@ -1059,18 +1069,6 @@ class TestTheBerichtReminder:
         assert first.berichte == [(str(SPIEL), SCHIEDSRICHTER_EMAIL)]
         # Counted too: a pass owing it again every hour reports a mail nobody gets.
         assert (later.berichte, later.answer.mails) == ([], 0)
-
-    async def test_a_schiedsrichter_whose_booking_an_austritt_ended_is_not_reminded(self, mongo_replica_set_url: str):
-        """They were told they no longer referee the match, and its report's page refuses them."""
-
-        out = junction(ALPHA, austritt={"type": "rueckzug", "reason": "Schulwechsel", "date": "2126-04-14"})
-        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, **PLAYED_YESTERDAY)], junctions=[out, junction(BETA)]) as (
-            database,
-            client,
-        ):
-            reminded = await sweep(database, client, today=AUFSTELLUNG_TODAY)
-
-        assert reminded.berichte == []
 
 
 async def told_and_taken_off(database: AsyncDatabase, client: AsyncMongoClient) -> None:
