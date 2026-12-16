@@ -46,14 +46,18 @@ const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
   { label: FACT.time, value: formatTime(timeOf(time)) },
 ];
 
+const sameSlot = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => from.date === to.date && from.time === to.time;
+
+const sameSides = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => from.team1 === to.team1 && from.team2 === to.team2;
+
 /**
  * A move's rows, the slot left naming the pairing it held where the sides changed too, since the block stands under the
  * new pairing; a change keeping the day and the hour names them once, as a „Neu“ row repeating them reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
   if (to === null) return [{ label: COPY.shared.facts.before, value: moment(from) }];
-  const sidesChanged = from.team1 !== to.team1 || from.team2 !== to.team2;
-  if (from.date === to.date && from.time === to.time) {
+  const sidesChanged = !sameSides(from, to);
+  if (sameSlot(from, to)) {
     return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
   }
   const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), moment(from)) : moment(from);
@@ -64,14 +68,11 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 }
 
 /** Whether a change kept the day and the hour and changed the sides: a new pairing at its slot, which nothing moved. */
-const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
-  from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
+const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => sameSlot(from, to) && !sameSides(from, to);
 
 /** A move's subject: the day it went to, or its new hour where it kept the day, which alone would name nothing new. */
 const movedSubjectOf = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy =>
-  from.date === to.date && from.time !== to.time
-    ? WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time))
-    : WORDS.movedSubject(dayOf(to.date));
+  from.date === to.date && from.time !== to.time ? WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time)) : WORDS.movedSubject(dayOf(to.date));
 
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
@@ -79,11 +80,17 @@ function ansetzungBlock(
   more: readonly Fact[] = [],
 ): NonNullable<Mail["block"]> {
   const when = movedFrom === null ? whenFacts(ansetzung) : moveFacts(movedFrom, ansetzung);
+  // A move that kept the day, the hour and both sides changed the ground, the one part of an Ansetzung left.
+  const spielortOnly = movedFrom !== null && sameSlot(movedFrom, ansetzung) && sameSides(movedFrom, ansetzung);
 
   // A ground nobody assigned, in words: a mail has no glyph for it.
   return {
     title: paarung(ansetzung),
-    facts: [...when, { label: FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided }, ...more],
+    facts: [
+      ...when,
+      { label: spielortOnly ? WORDS.newSpielort : FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided },
+      ...more,
+    ],
   };
 }
 

@@ -123,7 +123,8 @@ describe("the notice of a move", () => {
     expect(mail.paragraphs).toStrictEqual([[WORDS.void(paarung(left), moment(left).strong)]]);
   });
 
-  it("names the ground the fixture moved to, in the block a request names it in", () => {
+  /* The day and the hour the reader knows stand unchanged beside it, so a ground not marked new sends them to the old one. */
+  it("marks the ground as new where the move changed nothing else", () => {
     const sameHour = { ...next, date: left.date };
     const mail = mailFor(
       "spiel_moved",
@@ -133,7 +134,7 @@ describe("the notice of a move", () => {
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
-    expect(facts).toContainEqual({ label: COPY.spielplan.fact.spielort, value: "Halle Nord" });
+    expect(facts).toContainEqual({ label: WORDS.newSpielort, value: "Halle Nord" });
     expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(sameHour))]]);
     expect(mail.afterBlock).toBeUndefined();
   });
