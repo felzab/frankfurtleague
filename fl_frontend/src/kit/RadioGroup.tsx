@@ -1,11 +1,23 @@
 "use client";
 
 import { RadioGroup as AriaRadioGroup, RadioButton, RadioField } from "react-aria-components/RadioGroup";
+import { Text } from "react-aria-components/Text";
 
 import { textOf } from "@/core/copy";
 
 import { FieldLabel, MessageLine, useFieldLock, useFieldWait } from "./FieldParts";
-import { choiceCard, choiceField, fieldRoot, radioDot, radioList, toggleBox, toggleRow } from "./fieldStyles";
+import {
+  choiceCard,
+  choiceField,
+  fieldRoot,
+  messageLine,
+  radioDot,
+  radioList,
+  toggleBox,
+  toggleField,
+  toggleLine,
+  toggleRow,
+} from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
 
 import type { Copy, Words } from "@/core/copy";
@@ -13,13 +25,13 @@ import type { Choice } from "./FieldParts";
 
 /**
  * An answer of the list: the catalogue's words, or a wording of its own such as a consent's option, which stands as
- * it was shown; one the person may not pick stays in the list, closed.
+ * it was shown; one the person may not pick stays in the list, closed, its `description` saying why.
  */
-type ListChoice = { id: string; label: Words; isDisabled?: boolean };
+type ListChoice = { id: string; label: Words; description?: Copy; isDisabled?: boolean };
 
 /**
  * An answer that needs describing: its title and the one line under it, or its title alone where the title says the
- * whole answer, as the same-person question's „Als … aufnehmen“ does.
+ * whole answer, as the same-person question's two do.
  */
 type DescribedChoice = Choice & { line?: Copy };
 
@@ -38,7 +50,9 @@ function Circle({ isSelected, invalid }: { isSelected: boolean; invalid: boolean
 export function RadioGroup({
   label,
   name,
+  value,
   defaultValue,
+  onChange,
   "aria-describedby": describedBy,
   ...answers
 }: {
@@ -46,7 +60,10 @@ export function RadioGroup({
   /** A line outside the group describing it, such as a consent's, by its id. */
   "aria-describedby"?: string;
   name?: string;
+  /** The answer its form holds, `null` while none is chosen; left out where the group holds its own. */
+  value?: string | null;
   defaultValue?: string | null;
+  onChange?: (value: string) => void;
 } & ({ layout?: "list"; choices: readonly ListChoice[] } | { layout: "cards"; choices: readonly DescribedChoice[] })) {
   const lock = useFieldLock(false, useBoxRule(name).required);
   return (
@@ -55,7 +72,9 @@ export function RadioGroup({
       className={fieldRoot()}
       aria-describedby={describedBy}
       name={name}
+      value={value}
       defaultValue={defaultValue}
+      onChange={onChange}
       isRequired={lock.isRequired}
       isReadOnly={lock.isReadOnly}>
       <FieldLabel
@@ -89,23 +108,33 @@ export function RadioGroup({
                 </RadioField>
               );
             })
-          : answers.choices.map((choice) => (
+          : answers.choices.map(({ id, label: answer, description, isDisabled }) => (
               <RadioField
-                key={choice.id}
-                value={choice.id}
-                isDisabled={choice.isDisabled}
-                className={choiceField()}>
-                <RadioButton className={toggleRow({ in: "list" })}>
+                key={id}
+                value={id}
+                isDisabled={isDisabled}
+                className={description === undefined ? choiceField() : toggleField()}>
+                {/* A described answer takes its field's two columns, so the line under it starts where its label does. */}
+                <RadioButton className={toggleRow({ in: description === undefined ? "list" : "field" })}>
                   {({ isSelected, isInvalid }) => (
                     <>
                       <Circle
                         isSelected={isSelected}
                         invalid={isInvalid}
                       />
-                      {textOf(choice.label)}
+                      {textOf(answer)}
                     </>
                   )}
                 </RadioButton>
+                {description !== undefined && (
+                  <div className={toggleLine()}>
+                    <Text
+                      slot="description"
+                      className={messageLine({ tone: "description" })}>
+                      {description}
+                    </Text>
+                  </div>
+                )}
               </RadioField>
             ))}
       </div>

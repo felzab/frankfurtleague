@@ -258,7 +258,7 @@ class TestAVorschlagIsJudgedWhereTheAdminIsJudged:
                 ("2126-05-15", "18:00:00"),
                 None,
                 Code.SPIEL_DOUBLE_BOOKED,
-                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body"),
+                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body", bounds={"hours": 4, "time": "18:00:00"}),
                 id="beside-the-referees-other-fixture",
             ),
             pytest.param(

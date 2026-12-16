@@ -65,6 +65,7 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   kostenbeitrag_payment: 25,
   moved_from: null,
   saison_id: SAISON,
+  spiel_nr: 35,
   team: TEAM,
   team_id: TEAM_ID,
 };
@@ -124,6 +125,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         data: {
           kind: "spiel_kostenbeitrag",
           ansetzung: ANSETZUNG,
+          spiel_nr: REQUEST.spiel_nr,
+          team: TEAM,
           kostenbeitrag_mietpreis: REQUEST.kostenbeitrag_mietpreis,
           kostenbeitrag_payment: 25,
           kostenbeitrag_due_on: REQUEST.kostenbeitrag_due_on,
@@ -135,9 +138,9 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
     cases: [
-      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: null } },
-      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: EARLIER_APPOINTMENT } },
-      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: null } },
+      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_APPOINTMENT } },
+      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_PAARUNG } },
     ],
   },
   spiel_moved: {

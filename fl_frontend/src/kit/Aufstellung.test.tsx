@@ -112,7 +112,7 @@ async function open(scope: Scope, control: string) {
   await userEvent.click(scope.getAllByRole("button", { name: control })[0] as HTMLElement);
   return within(screen.getByRole("dialog"));
 }
-const choose = (list: Scope, nummer: number) => userEvent.click(list.getByRole("option", { name: nameOf(nummer) }));
+const choose = (list: Scope, nummer: number) => userEvent.click(list.getByRole("option", { name: markOf(nummer) }));
 
 describe("a line-up's spots", () => {
   // The harm: a pupil placed twice, or lost: a pupil chosen for a spot still standing where he stood, or the spot's
@@ -154,7 +154,7 @@ describe("a line-up's spots", () => {
 
     // Eleven regular pupils named: the nominee's row stands locked, and a press names nobody.
     const locked = await open(line(ANGRIFF), LINE_UP);
-    await userEvent.click(locked.getByRole("option", { name: nameOf(20), description: new RegExp(NOMINEE_LOCKED) }));
+    await userEvent.click(locked.getByRole("option", { name: markOf(20), description: new RegExp(NOMINEE_LOCKED) }));
     expect(seen).not.toHaveBeenCalled();
     unmount();
 
@@ -210,11 +210,11 @@ describe("a line-up's spots", () => {
     );
 
     const held = await open(line(ABWEHR), markOf(2));
-    await userEvent.click(within(held.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: nameOf(3) }));
+    await userEvent.click(within(held.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: markOf(3) }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 1: 3, 2: 2 }));
 
     const free = await open(line(MITTELFELD), LINE_UP);
-    await userEvent.click(within(free.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: nameOf(3) }));
+    await userEvent.click(within(free.getByRole("group", { name: new RegExp(COPY.shared.startelf) })).getByRole("option", { name: markOf(3) }));
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 2: 2, 5: 3 }));
   });
 
@@ -320,7 +320,7 @@ describe("a line-up's spots", () => {
     const list = await open(line(ANGRIFF), markOf(20));
     expect(list.getByRole("heading", { name: nameOf(20) })).toBeTruthy();
     expect(list.getByText(NOMINEE_LOCKED)).toBeTruthy();
-    expect(list.queryByRole("option", { name: nameOf(20) })).toBeNull();
+    expect(list.queryByRole("option", { name: markOf(20) })).toBeNull();
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after

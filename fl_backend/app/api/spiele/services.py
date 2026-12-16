@@ -1104,7 +1104,8 @@ def find_eligibility_refusal(
 
 # A match plus its overrun, the changeover and the travel: the league plays several matches at one
 # ground, so this spaces them rather than banning the pairing.
-CLASH_BUFFER_MINUTES = 4 * 60
+CLASH_BUFFER_HOURS = 4
+CLASH_BUFFER_MINUTES = CLASH_BUFFER_HOURS * 60
 
 MINUTES_PER_DAY = 24 * 60
 
@@ -1350,15 +1351,20 @@ def find_schiedsrichter_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayl
 
 
 def find_clash_refusal(*, date: str | None, time: str | None, booked: Sequence[BookedSlot]) -> tuple[FieldFault, ...]:
-    """Why this fixture's venue and referee must be refused, each on its own box, against `booked`, every other fixture holding either."""
+    """Why this fixture's venue and referee must be refused, each on its own box naming the buffer and the hour in the way, against `booked`."""
 
     if date is None or time is None:
         return ()
 
     return tuple(
-        FieldFault(path=RESOURCE_PATHS[resource], code=Code.SPIEL_DOUBLE_BOOKED, status=HTTPStatus.CONFLICT)
+        FieldFault(
+            path=RESOURCE_PATHS[resource],
+            code=Code.SPIEL_DOUBLE_BOOKED,
+            status=HTTPStatus.CONFLICT,
+            bounds={"hours": CLASH_BUFFER_HOURS, "time": clash.time},
+        )
         for resource in RESOURCE_PATHS
-        if _first_clash(date=date, time=time, booked=[slot for slot in booked if slot.resource == resource]) is not None
+        if (clash := _first_clash(date=date, time=time, booked=[slot for slot in booked if slot.resource == resource])) is not None
     )
 
 
@@ -1789,20 +1795,29 @@ def _mail_entry_of(spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, An
     )
 
 
-def clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
-    """A mail to each confirmed seat of both clubs `spiel` fields, keyed by `occasion`, the club and the seat."""
+def club_mails(*, spiel: FLSpielCommon, junction: Mapping[str, Any], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """A mail to each confirmed seat of one club's season row, about `spiel`, keyed by `occasion`, the club and the seat."""
 
     return [
         OwedMail(
-            key=f"{occasion}/{side.team_id}/{recipient.seat}",
+            key=f"{occasion}/{junction['team_id']}/{recipient.seat}",
             to=recipient.email,
             data=data,
             reference=FLOutboxReference(collection=Collection.SPIELE, id=spiel.id, seat=None),
-            team=FLOutboxTeam(saison_id=spiel.saison_id, team_id=side.team_id),
+            team=FLOutboxTeam(saison_id=spiel.saison_id, team_id=junction["team_id"]),
         )
+        for recipient in confirmed_recipients(kontakte=junction.get("kontakte"))
+    ]
+
+
+def clubs_mails(*, spiel: FLSpielCommon, junctions: Mapping[Any, Mapping[str, Any]], data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """One mail's `club_mails` to both clubs `spiel` fields."""
+
+    return [
+        mail
         for side in (spiel.team1, spiel.team2)
         if side is not None
-        for recipient in confirmed_recipients(kontakte=junctions[side.team_id].get("kontakte"))
+        for mail in club_mails(spiel=spiel, junction=junctions[side.team_id], data=data, occasion=occasion)
     ]
 
 

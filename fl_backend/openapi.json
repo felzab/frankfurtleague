@@ -5313,6 +5313,18 @@
             "title": "Nachnominierung",
             "type": "boolean"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "running": {
             "title": "Running",
             "type": "boolean"
@@ -5345,6 +5357,7 @@
           "saison_id",
           "saison_status",
           "running",
+          "registrierung_ends_on",
           "allowed_stufen",
           "team_entered",
           "kader_free",
@@ -11991,11 +12004,16 @@
                 "type": "null"
               }
             ]
+          },
+          "payment": {
+            "title": "Payment",
+            "type": "integer"
           }
         },
         "required": [
           "kind",
           "ansetzung",
+          "payment",
           "moved_from"
         ],
         "title": "FLSpielEinteilungData",
@@ -12473,7 +12491,7 @@
         "type": "object"
       },
       "FLSpielKostenbeitragData": {
-        "description": "A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.",
+        "description": "A club's share of a fixture's costs after a change, its half of the booked referee's fee included.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
@@ -12495,10 +12513,20 @@
           "kostenbeitrag_payment": {
             "title": "Kostenbeitrag Payment",
             "type": "number"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
           }
         },
         "required": [
           "kind",
+          "team",
+          "spiel_nr",
           "ansetzung",
           "kostenbeitrag_mietpreis",
           "kostenbeitrag_payment",
@@ -12670,7 +12698,7 @@
         "type": "object"
       },
       "FLSpielMovedData": {
-        "description": "A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.\n\nWhere the new slot is asked at once, the request about it carries the move instead.",
+        "description": "A party's word that a fixture left the slot it was asked about or last told of, owed where no request about its new slot goes now.\n\nWhere the new slot is asked at once, the request about it carries the move instead.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -12705,7 +12733,7 @@
         "type": "object"
       },
       "FLSpielNoticeData": {
-        "description": "A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event.",
+        "description": "A party's word that a fixture it was asked about will not be played: the slot it was asked about or last told of, and the event.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -12937,6 +12965,10 @@
             "title": "Saison Id",
             "type": "string"
           },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -12952,6 +12984,7 @@
           "team",
           "team_id",
           "saison_id",
+          "spiel_nr",
           "ansetzung",
           "deadline",
           "kostenbeitrag_mietpreis",
