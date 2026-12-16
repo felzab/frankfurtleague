@@ -250,14 +250,15 @@ class TestEachKindLandsOnItsCard:
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
                 ("kontakt_missing", "Schiller"),
+                # The fixtures by day, whatever each lacks.
                 ("vorschlag_open", PROPOSED),
-                # Lacking its slot, its ground and its referee, the fixture stands once, for the first of them.
-                ("appointment_missing", UNDATED),
                 # The referee's own decline is a referee missing, one row.
                 ("schiedsrichter_missing", DECLINED),
                 ("team_missing", OPEN_SIDE),
                 ("bracket_fault", CLASH_FIRST),
                 ("bracket_fault", CLASH_SECOND),
+                # Undated, so last; lacking its slot, its ground and its referee, it stands once, for the first of them.
+                ("appointment_missing", UNDATED),
             ],
             "bewerbungen": [("bewerbung", "Riedberg"), ("bewerbung", "Schiller")],
         }

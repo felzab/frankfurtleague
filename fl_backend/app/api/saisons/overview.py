@@ -64,8 +64,8 @@ type FLOverviewKind = (
     | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "gruppe_short", "spielplan_missing", "kontakt_missing", "bewerbung"]
 )
 
-# Which card each kind of open work stands on, in the order of the rows within a card; a fixture standing for several
-# kinds on one card stands once, for the first of them.
+# Which card each kind of open work stands on, in the order of the rows within a card, save that the fixtures of `dates`
+# stand by day first; a fixture standing for several kinds on one card stands once, for the first of them.
 CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "spielbestaetigung_overdue": "due",
     "spielbestaetigung_due": "due",
@@ -280,7 +280,10 @@ type FLOverviewRow = Annotated[
 
 
 class FLOverviewCard(BaseModel):
-    """One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number."""
+    """One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.
+
+    On `dates` the fixtures follow every other row and stand by day before kind.
+    """
 
     card: FLOverviewCardName
     rows: list[FLOverviewRow]
@@ -478,17 +481,21 @@ def _undrawn(*, rules: Mapping[str, Any], gruppen: Iterable[Mapping[str, Any]]) 
     return [*rows, FLOverviewSpielplanRow(kind="spielplan_missing")]
 
 
-def _order(row: FLOverviewRow) -> tuple[int, bool, str, int]:
-    """`CARD_OF`'s order of kinds, then the fixture's day, undated last, then its number; groups and clubs by name, applications as read."""
+def _order(row: FLOverviewRow) -> tuple[int, bool, str, int, int]:
+    """By kind, then day, undated last, then number, a fixture of `dates` by day before kind; groups and clubs by name, applications as read."""
 
+    kind = KIND_ORDER[row.kind]
     if isinstance(row, FLOverviewGruppeRow):
-        return KIND_ORDER[row.kind], False, row.gruppe, 0
+        return kind, False, row.gruppe, kind, 0
     if isinstance(row, FLOverviewKontaktRow):
-        return KIND_ORDER[row.kind], False, row.name, 0
+        return kind, False, row.name, kind, 0
     if isinstance(row, FLOverviewSpielplanRow | FLOverviewBewerbungRow):
-        return KIND_ORDER[row.kind], False, "", 0
+        return kind, False, "", kind, 0
 
-    return KIND_ORDER[row.kind], row.spiel.date is None, row.spiel.date or "", row.spiel.spiel_nr
+    # The page shows a card's first few rows, so a fixture of next week stands above a later one, whatever either lacks.
+    place = len(KIND_ORDER) if CARD_OF[row.kind] == "dates" else kind
+
+    return place, row.spiel.date is None, row.spiel.date or "", kind, row.spiel.spiel_nr
 
 
 def overview_of(
