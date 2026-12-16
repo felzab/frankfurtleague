@@ -571,8 +571,8 @@ registration and grant the address holds, so one sign-in stays whole.
   change takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing
   left to move ends it, and so does any entry naming the new address, confirmed or not, a grant and
   an account still owed its carry among them, a holder's change taking the next bullet's rule; until
-  then the address on file, should it still be read, stops it by link or on its account page. A
-  stopped change means the mailbox is not gone: talk to the person before starting again.
+  then the address on file, should it still be read, stops it by the link in its mail. A stopped
+  change means the mailbox is not gone: talk to the person before starting again.
 - **The address holds a grant of access.** The change waits whole,
   `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after the new mailbox
   confirmed, `:: OWNER_WAIT_DAYS` days for the owner and for an administrator a handover names, the
@@ -584,7 +584,7 @@ registration and grant the address holds, so one sign-in stays whole.
   new address, every pass fails to move it and logs it as passed over
   ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that entry's link lapses or an
   administrator retires the entry. The tool starts a holder's change for the owner alone; the owner
-  discards it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
+  discards it there, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
