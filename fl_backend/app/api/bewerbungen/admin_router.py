@@ -33,6 +33,7 @@ from app.api.bewerbungen.services import (
     claimed_pair_seat,
     compose_kontakt_seat_update,
     compose_resend_update,
+    deletion_day,
     find_already_answered_refusal,
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
@@ -96,7 +97,6 @@ from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
-from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
@@ -156,6 +156,7 @@ async def get_bewerbungen_admin(
     bewerbungen_collection: BewerbungenReadCollection,
     teams_collection: TeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
+    outbox_collection: OutboxReadCollection,
     saison_id: Annotated[str, Query()],
 ) -> FLBewerbungenAdminListResponse:
     """The season's applications, newest first, holding nothing of a person, and what an acceptance would meet there.
@@ -183,16 +184,21 @@ async def get_bewerbungen_admin(
     shown = {row["_id"] for row in newest}
     # Past the newest rows, so the two reads' one order holds without a sort here.
     served = [*newest, *(row for row in confirmed if row["_id"] not in shown)]
-    (team_names, team_codes), held_codes = await concurrently(
+    (team_names, team_codes), held_codes, states = await concurrently(
         pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served]),
         pull_held_codes(served, teams_collection=teams_collection),
+        deliveries_of(
+            outbox_collection=outbox_collection,
+            collection=Collection.BEWERBUNGEN,
+            ids=[row["_id"] for row in served if row["status"] == "submitted"],
+        ),
     )
 
     return FLBewerbungenAdminListResponse(
         saison=offer,
         bewerbungen=[
             FLBewerbungListRow.model_validate(
-                bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, held_codes=held_codes, doubled=teams)
+                bewerbung_list_row(row=row, team_names=team_names, team_codes=team_codes, held_codes=held_codes, doubled=teams, states=states)
             )
             for row in served
         ],
@@ -410,7 +416,6 @@ async def resend_kontakt_confirmation(
 
         return (seat, other)
 
-    confirmation_deadline = confirmation_deadline_from(today=today)
     # Outside the callback, so a retried transaction owes the press's one mail and a second press its own.
     nonce = secrets.token_hex(8)
 
@@ -426,7 +431,7 @@ async def resend_kontakt_confirmation(
         )
         seats = seats_judged_on(bewerbung_raw)
 
-        # So a season closed before this press mails nobody a link its season's end deletes with the application.
+        # So a season closed before this press mails nobody a link the next pass deletes with the application.
         # Unanchored, as the confirmation's read is: the rollover reads nothing this press writes, so one committing
         # inside it orders as one committing just before.
         saison_raw = await pull_one_from_db(
@@ -434,7 +439,7 @@ async def resend_kontakt_confirmation(
         )
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
-        await patch_one_in_db(
+        after = await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
             update=compose_resend_update(seats=seats, today=today),
@@ -448,10 +453,11 @@ async def resend_kontakt_confirmation(
             mails=[
                 owed_link(
                     bewerbung_id=bewerbung_id,
-                    kontakte=bewerbung_raw["kontakte"],
+                    kontakte=after["kontakte"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=confirmation_deadline,
+                    # The pressed seat is outstanding now, so a day is there to name.
+                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "resend", seats[0], nonce),
                 )
             ],
@@ -503,7 +509,7 @@ async def post_kontakt_seat(
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
         refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
 
-        # The season's end deletes the application, so the person written here would be mailed a link to nothing;
+        # The next pass deletes a finished season's application, so the person written here would be mailed a link to nothing;
         # unanchored, since the rollover reads nothing this write writes.
         saison_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
@@ -532,9 +538,6 @@ async def post_kontakt_seat(
     async def seat_and_mint(session: AsyncClientSession) -> FLBewerbungKontaktSeatResponse:
         bewerbung_raw, seats = await judge(session)
 
-        # Restarted even where it had passed: left where it was, the person would be handed a link that opens nothing.
-        confirmation_deadline = confirmation_deadline_from(today=today)
-
         after = await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
@@ -542,6 +545,8 @@ async def post_kontakt_seat(
                 seats=seats,
                 # The person as the seat stores them, so a sixth field added here reaches storage.
                 person=seat_data.model_dump(mode="json", exclude={"version"}),
+                # Restarts the deadline even where it had passed: left where it was, the person would be handed a link that
+                # opens nothing.
                 today=today,
             ),
             session=session,
@@ -561,7 +566,7 @@ async def post_kontakt_seat(
                     kontakte=after["kontakte"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=confirmation_deadline,
+                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "seat", seats[0], nonce),
                 )
             ],

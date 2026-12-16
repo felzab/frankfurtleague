@@ -1449,6 +1449,7 @@ export const FLSchulform = {
   privatschule_g8: "privatschule_g8",
   privatschule_g9: "privatschule_g9",
   oberstufengymnasium: "oberstufengymnasium",
+  berufliches_gymnasium: "berufliches_gymnasium",
 } as const;
 
 /**
@@ -1837,6 +1838,7 @@ export interface FLBewerbungListRow {
   stufengroesse: number;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   submitted_at: string;
+  undeliverable: boolean;
   unmailed: boolean;
   version: number;
   wunschfarbe: FLTrikotFarbe;
@@ -2779,6 +2781,7 @@ export interface FLOpenRegistrierung {
   /** @minLength 1 */
   first_name: string;
   in_kader: boolean;
+  is_nachnominiert: boolean;
   kader_full: boolean;
   /** @minLength 1 */
   last_name: string;

@@ -1,5 +1,5 @@
 import { ROUTES } from "@/core/routes";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ArrivedStatusPage } from "@/kit/ArrivedStatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { entryEndOf } from "../../ends";
@@ -13,5 +13,5 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
 }
 
 export default async function KontaktConfirmedPage({ searchParams }: Props) {
-  return <ClassicStatusPage {...await entryEndOf(searchParams)} />;
+  return <ArrivedStatusPage {...await entryEndOf(searchParams)} />;
 }

@@ -308,7 +308,7 @@ describe("each form's posted names meet its lane's keys", () => {
           id={ID}
           version={3}>
           <AcceptFields
-            subject={{ wish: "blau", shorthand: "GOE" }}
+            subject={{ wish: "blau", newSchool: false, shorthand: "GOE" }}
             gruppen={[{ gruppe: "A", free: 1 }]}
             taken={[]}
             picked={{ gruppe: "A", trikot_farbe: "blau", shorthand: "" }}

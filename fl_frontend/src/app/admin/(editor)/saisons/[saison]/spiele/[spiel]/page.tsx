@@ -10,7 +10,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
-import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, whenOf } from "@/features/spiele/blocks";
+import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf, whenOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -390,7 +390,7 @@ export default async function SpielEditorPage({ params }: Props) {
   return (
     <SpielEditor
       title={adminSpielName(saved)}
-      chip={adminSpielChipOf(saved)}
+      chip={spielStateChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
       spielNr={saved.spiel_nr}

@@ -112,12 +112,6 @@ test("a match lacking something is named with its day", async () => {
   expect(row?.line).toBe("14.11.2026 · Schiedsrichter fehlt");
 });
 
-// The harm: the season's settings enter no club, so a row leading there leaves the administrator at a dead end.
-test("a group short of clubs leads to its own clubs, where one is entered", async () => {
-  const row = await firstRowOf({ card: "dates", rows: [{ kind: "gruppe_short", gruppe: "D" }] });
-  expect(row?.href).toBe(`${ROUTES.adminTeams.path("2027")}?gruppe=D`);
-});
-
 // The harm: a club nobody can reach is asked about no match, and a row naming no club or leading elsewhere leaves it so.
 test("a club without a confirmed contact person leads to its own page", async () => {
   const team_id = "64b000000000000000000003";

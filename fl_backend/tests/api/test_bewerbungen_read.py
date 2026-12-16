@@ -11,8 +11,10 @@ from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name
 from app.api.outbox.schemas import FLOutboxStatus
 from app.core.collections import Collection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
+from app.shared.schemas.literals import FLKontaktSeat
 from tests import documents
 from tests.database import a_clean_database
+from tests.delivery import a_mail_that_bounced
 from tests.documents import confirmed_kenntnisnahme
 from tests.handles import wired
 from tests.worker import worker_database
@@ -168,6 +170,29 @@ class TestTheSaisonsListRead:
             served = {row.id: row.unmailed for row in (await view_list(database)).bewerbungen}
 
         assert served == {row_id(PICKED): True, row_id(ALSO_PICKED): False, row_id(NEW_SCHOOL): False, row_id(DECLINED): False}
+
+    async def test_a_row_says_it_waits_on_a_seat_no_mail_reaches(self, mongo_replica_set_url: str):
+        """A mistyped address reads as a person who has not answered; a confirmed, an emptied and a decided row's seat wait on none."""
+
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].update_many(
+                {"saison_id": VIEW_SAISON}, {"$set": {"kontakte.ansprechperson": documents.kontaktperson_document("Berta")}}
+            )
+            emptied = {"kontakte.ansprechperson": None, "confirmations.ansprechperson.declined_at": "2026-02-02"}
+            await database[Collection.BEWERBUNGEN].update_one({"_id": ObjectId(BEWERBUNG_ID.format(NEW_SCHOOL))}, {"$set": emptied})
+            bounced: tuple[tuple[int, FLKontaktSeat], ...] = (
+                (PICKED, "ansprechperson"),
+                (ALSO_PICKED, "trainer"),
+                (NEW_SCHOOL, "ansprechperson"),
+                (DECLINED, "ansprechperson"),
+            )
+            for index, seat in bounced:
+                await a_mail_that_bounced(
+                    database, database.client, bewerbung_id=ObjectId(BEWERBUNG_ID.format(index)), seat=seat, to="berta@example.com"
+                )
+            served = {row.id: row.undeliverable for row in (await view_list(database)).bewerbungen}
+
+        assert served == {ObjectId(BEWERBUNG_ID.format(index)): index == PICKED for index, _ in bounced}
 
     async def test_a_flood_past_the_cap_cuts_no_confirmed_row(self, mongo_replica_set_url: str):
         """The queue an anonymous form can flood: served short rather than refused, and with the season's confirmed rows."""

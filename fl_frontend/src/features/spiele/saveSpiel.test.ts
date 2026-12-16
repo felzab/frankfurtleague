@@ -310,7 +310,7 @@ describe("the match editor's save", () => {
     state.answer = refusal("spiel_double_booked", {
       status: 409,
       fields: [
-        { ...body, kind: "spiel_double_booked", path: ["spielort", "spielort_id"] },
+        { ...body, kind: "spiel_double_booked", ctx: { hours: 4, time: "14:00:00" }, path: ["spielort", "spielort_id"] },
         { ...body, kind: "eligibility_disqualified", path: ["team1", "team_id"] },
       ],
     });
@@ -320,7 +320,7 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
+      fieldErrors: { "changes.spielort": COPY.spielplan.tooCloseTo(4, "14:00:00"), "changes.team1": ADMIN_COPY.departed },
       kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
   });
