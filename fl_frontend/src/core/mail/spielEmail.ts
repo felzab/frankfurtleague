@@ -382,7 +382,7 @@ export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FL
       })),
       labelsWrap: true,
     }),
-    afterBlock: [[words.probablyNotPlayed]],
+    afterBlock: [[words.probablyNotPlayed(spiele.length)]],
   };
 }
 

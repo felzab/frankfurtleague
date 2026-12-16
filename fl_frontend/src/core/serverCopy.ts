@@ -495,7 +495,8 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `Ausgeschieden: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
-      probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
+      probablyNotPlayed: (count: number) =>
+        count === 1 ? "Dieses Spiel findet voraussichtlich nicht statt." : "Diese Spiele finden voraussichtlich nicht statt.",
     },
 
     /**

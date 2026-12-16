@@ -369,8 +369,9 @@ describe("the notice of a lifted call-off", () => {
 /* The opponent reads the open fixtures outside any season's page, so a row without its year names no day: a match row's
    short date reads the same in every season. */
 describe("the notice of a club's exit", () => {
+  const sides = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium" };
+
   it("dates each open fixture with its year, and an undated one by what is still to settle", () => {
-    const sides = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium" };
     const mail = mailFor(
       "austritt_notice",
       {
@@ -392,7 +393,16 @@ describe("the notice of a club's exit", () => {
     // The lead, and under the list only that the matches will probably not be played: nothing mails the walkover, so a
     // sentence saying the league writes again is a promise nobody keeps.
     expect(mail.paragraphs).toStrictEqual([[expect.anything()]]);
-    expect(mail.afterBlock).toStrictEqual([[SERVER_COPY.mail.austrittNotice.probablyNotPlayed]]);
+    expect(mail.afterBlock).toStrictEqual([["Diese Spiele finden voraussichtlich nicht statt."]]);
+  });
+
+  // A plural over a list of one match is wrong German.
+  it("speaks of one match in the singular", () => {
+    const spiele = [{ ...sides, date: "2027-03-14", time: "15:30:00" }];
+    const data = { kind: "austritt_notice", team: "Goethe-Gymnasium", saison_id: "2027", spiele } as const;
+    const mail = mailFor("austritt_notice", data, { token: null, secret: null, origin: ORIGIN });
+
+    expect(mail.afterBlock).toStrictEqual([["Dieses Spiel findet voraussichtlich nicht statt."]]);
   });
 });
 
