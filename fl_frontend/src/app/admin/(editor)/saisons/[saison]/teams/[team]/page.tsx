@@ -75,7 +75,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
         : {
             earliest: dayOf(saison.start_date),
             today: dayIn(now()),
-            ...(saison.begun ? {} : { locked: ADMIN_COPY.untilStart }),
+            ...(saison.begun ? {} : { locked: WORDS.austrittUntilStart }),
           },
   };
 }
