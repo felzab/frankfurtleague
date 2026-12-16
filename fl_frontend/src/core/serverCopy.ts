@@ -385,7 +385,7 @@ export const SERVER_COPY = catalogue({
     spiel: {
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
-      reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
+      reminderSubject: (day: CalendarDay) => `Erinnerung: ${MAIL_NAME.request} für den ${formatDateLong(day)}`,
       kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
       shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
