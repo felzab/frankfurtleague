@@ -21,7 +21,7 @@ from app.core.journal import Journal
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.einwilligung_evidence import FLEinwilligungChoice
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
@@ -63,7 +63,11 @@ async def patch_einwilligung(
                 "saison_id": 1,
                 "schule.team_name": 1,
                 "team_id": 1,
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
+                **{
+                    f"kontakte.{seat}.{field}": 1
+                    for seat in KONTAKT_SEATS
+                    for field in ("email", "einwilligung", "first_name", "last_name", "phone")
+                },
             },
             session=session,
         )
@@ -100,6 +104,8 @@ async def patch_einwilligung(
                 about=f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}",
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=schule, saison_id=str(bewerbung["saison_id"])),
+                # The number of the first seat granting WhatsApp, since a person's seats may store two.
+                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
                 withdrawn=withdrawn_by_hand(moved, scope="whatsapp"),
                 erased=False,
                 now=germany_now,

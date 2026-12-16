@@ -392,7 +392,7 @@ class TestTheHoldersNotice:
                     "kind": "withdrawal_notice",
                     "name": f"{FIRST_NAME} {LAST_NAME}",
                     "seat": None,
-                    "phone": None,
+                    "phone": PHONE,
                     "withdrawn": ["name", "whatsapp", "media"],
                     "erased": True,
                     "withdrawn_on": "2126-04-01",

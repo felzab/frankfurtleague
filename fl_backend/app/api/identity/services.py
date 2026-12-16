@@ -86,9 +86,9 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "name": 1,
                 # Whole: the clearing nulls a seat's bookkeeping only where the block exists.
                 "confirmations": 1,
-                # With the choices an own erasure tells the holders of where they grant.
+                # With the number and the choices an own erasure tells the holders of where they grant.
                 **{f"kontakte.{seat}.einwilligung.{field}": 1 for seat in KONTAKT_SEATS for field in ("confirmed_at", "scope", "media")},
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ERASURE_SEAT_FIELDS},
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in (*ERASURE_SEAT_FIELDS, "phone")},
             }
         },
         {"$sort": {"saison_id": 1, "_id": 1}},

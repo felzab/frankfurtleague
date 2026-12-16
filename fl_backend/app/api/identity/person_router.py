@@ -78,6 +78,7 @@ async def post_account_erasure(
                 about=ended.about,
                 name=ended.name,
                 seat=None,
+                phone=ended.phone,
                 withdrawn=ended.withdrawn,
                 erased=True,
                 now=germany_now,

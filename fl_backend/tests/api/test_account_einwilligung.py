@@ -676,14 +676,27 @@ class TestTheHoldersNotice:
 
         assert response.status_code == 204, response.text
         assert owed == _told_every_holder(
-            {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": ROW_NAME_B, "saison_id": ACTIVE_SAISON}, "withdrawn": ["whatsapp"]}
+            {
+                "name": "Ortrud Ortrud-Mustermann",
+                "seat": {"team": ROW_NAME_B, "saison_id": ACTIVE_SAISON},
+                # What a WhatsApp group shows a member by.
+                "phone": "+49 69 90009101",
+                "withdrawn": ["whatsapp"],
+            }
         )
 
-    async def test_a_pending_bewerbungs_media_withdrawal_names_its_school(self, mongo_replica_set_url: str):
+    async def test_a_pending_bewerbungs_media_withdrawal_names_its_school_and_no_number(self, mongo_replica_set_url: str):
+        """WhatsApp stays granted, so the number would reach every holder with nothing for them to do by it."""
+
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             await _bewerbungen(database)
-            response = await http.patch(_bewerbung_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
+            await database[Collection.BEWERBUNGEN].update_one(
+                {"_id": PENDING_OID},
+                {"$set": {f"kontakte.{seat}.einwilligung.scope": "kontakt_data_whatsapp" for seat in ("trainer", "ansprechperson")}},
+            )
+            body = _seat_body(media=False, scope="kontakt_data_whatsapp", state=_seated_state(2, scope="kontakt_data_whatsapp"))
+            response = await http.patch(_bewerbung_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
             owed = await _owed_notices(database)
 
         assert response.status_code == 204, response.text

@@ -149,6 +149,8 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     erased: bool,
     now: datetime,
     session: AsyncClientSession,
+    # A seat's alone, the one kind of record WhatsApp is granted on.
+    phone: str | None = None,
 ) -> None:
     """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
 
@@ -158,7 +160,13 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
     holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
     data = FLWithdrawalNoticeData(
-        kind="withdrawal_notice", name=name, seat=seat, phone=None, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
+        kind="withdrawal_notice",
+        name=name,
+        seat=seat,
+        phone=phone if "whatsapp" in withdrawn else None,
+        withdrawn=list(withdrawn),
+        erased=erased,
+        withdrawn_on=german_day(now),
     )
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],
