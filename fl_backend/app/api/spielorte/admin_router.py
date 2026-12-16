@@ -8,6 +8,7 @@ from app.api.spiele.services import build_spiele_pipeline
 from app.api.spielorte.schemas import (
     FLPatchSpielortPayload,
     FLPostSpielortPayload,
+    FLPostSpielortResponse,
     FLSpielort,
     FLSpielorteListResponse,
     FLSpielorteSingleResponse,
@@ -86,18 +87,18 @@ async def get_spielort(
     )
 
 
-@router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="Create a Spielort")
+@router.post("", status_code=status.HTTP_201_CREATED, summary="Create a Spielort")
 async def post_spielort(
     spielort_data: FLPostSpielortPayload,
     spielorte_collection: SpielorteCollection,
     db: DBClient,
-) -> None:
-    """Create a venue, its `maps_query` derived from the name and the address.
+) -> FLPostSpielortResponse:
+    """Create a venue, its `maps_query` derived from the name and the address, answering its id.
 
     A name another venue holds, a retired one included, is refused.
     """
 
-    async def enter_the_spielort(session: AsyncClientSession) -> None:
+    async def enter_the_spielort(session: AsyncClientSession) -> FLPostSpielortResponse:
         taken = await is_held_elsewhere(collection=spielorte_collection, key="name", value=spielort_data.name, own_id=None, session=session)
         refuse_faults(find_spielort_name_refusal(taken=taken))
         created = await insert_live(
@@ -112,7 +113,9 @@ async def post_spielort(
             collection=spielorte_collection, action="spielort.created", record_id=created.inserted_id, label=spielort_data.name, session=session
         )
 
-    await transact(db, enter_the_spielort)
+        return FLPostSpielortResponse(id=created.inserted_id)
+
+    return await transact(db, enter_the_spielort)
 
 
 @router.patch(

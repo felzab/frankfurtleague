@@ -101,6 +101,7 @@ import type {
   FLPostSchiedsrichterPayload,
   FLPostSchiedsrichterResponse,
   FLPostSpielortPayload,
+  FLPostSpielortResponse,
   FLPostTeamEntryPayload,
   FLPostTeamPayload,
   FLReferencesPayload,
@@ -3050,7 +3051,7 @@ export const getSpielortePostSpielortUrl = () => {
 };
 
 /**
- * Create a venue, its `maps_query` derived from the name and the address.
+ * Create a venue, its `maps_query` derived from the name and the address, answering its id.
  *
  * A name another venue holds, a retired one included, is refused.
  * @summary Create a Spielort
@@ -3058,8 +3059,8 @@ export const getSpielortePostSpielortUrl = () => {
 export const spielortePostSpielort = async (
   fLPostSpielortPayload: FLPostSpielortPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSpielortePostSpielortUrl(), {
+): Promise<FLPostSpielortResponse> => {
+  return adminKeyTransport<FLPostSpielortResponse>(getSpielortePostSpielortUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),

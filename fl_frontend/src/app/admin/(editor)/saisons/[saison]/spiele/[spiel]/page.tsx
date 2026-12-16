@@ -44,21 +44,11 @@ import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import type { Adoption, Spielbericht, Team } from "./SpielEditor";
+import type { Adoption, SonderereignisChoice, Spielbericht, Team } from "./SpielEditor";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
 const WORDS = ADMIN_COPY.spiel;
-
-const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
-  ausgefallen: COPY.spielplan.sonderereignis.ausgefallen,
-  nichtantreten_team1: WORDS.nichtantretenTeam1,
-  nichtantreten_team2: WORDS.nichtantretenTeam2,
-  abgebrochen: COPY.spielplan.sonderereignis.abgebrochen,
-  annulliert: COPY.spielplan.sonderereignis.annulliert,
-  spielverlust_team1: WORDS.spielverlustTeam1,
-  spielverlust_team2: WORDS.spielverlustTeam2,
-};
 
 const SPIELBERICHT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
@@ -122,7 +112,8 @@ function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht
   if (bericht.sides_changed.length > 0) {
     return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed, setAside: null };
   }
-  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, bericht) : null;
+  // Without the word on its remarks, which the „Verworfen“ after it would seem to be about.
+  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, { ...bericht, remarks: null }) : null;
   return {
     ...shown,
     rows: berichtRows(spiel, bericht),
@@ -388,16 +379,14 @@ export default async function SpielEditorPage({ params }: Props) {
       ? refusalNote(booked.refusal)
       : undefined;
 
-  const sonderereignisse: Option[] = [
-    { id: "", label: COPY.spielplan.sonderereignis.none },
-    ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
-      const label = SONDEREREIGNISSE[sonderereignis];
-      if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isForfeit(sonderereignis)
-        ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
-        : { id: sonderereignis, label };
+  const sonderereignisse: SonderereignisChoice[] = [
+    { id: "" },
+    ...Object.values(FLSonderereignis).map((id): SonderereignisChoice => {
+      if (!begun && !takesNoErgebnis(id)) return { id, locked: ADMIN_COPY.untilStart };
+      return !bothSides && isForfeit(id) ? { id, locked: ADMIN_COPY.bothTeamsLocked } : { id };
     }),
   ];
+  const adopted = view.spielbericht?.state === "adopted" ? proposalOf(saved, view.spielbericht) : null;
 
   return (
     <SpielEditor
@@ -453,6 +442,7 @@ export default async function SpielEditorPage({ params }: Props) {
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}
       adoption={adoptionOf(view)}
+      {...(adopted === null ? {} : { adoptedErgebnis: adopted.values })}
       showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}

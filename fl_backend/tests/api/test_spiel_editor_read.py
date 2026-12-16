@@ -416,8 +416,8 @@ async def test_the_picker_serves_the_reason_the_save_refuses_a_booking_for(
     assert refused == (None if code is None else (code, bounds))
 
 
-async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_replica_set_url: str):
-    """A pupil left off this list is shown in public against their word, and only they would notice."""
+async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_replica_set_url: str):
+    """A pupil left off this list, or under the other club's shirt, is shown in public against their word, and only they would notice."""
 
     spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
     # The trainer holds a second seat, so the block names one person twice.
@@ -436,13 +436,16 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_re
         await database[Collection.SPIELER].insert_many(
             [
                 documents.spieler_document(OLE, "Ole", "Ohne"),
+                documents.spieler_document(TOM, "Ole", "Ohne"),
                 documents.spieler_document(MIA, "Mia", "Mit", einwilligung={**documents.EINWILLIGUNG, "media": True}),
             ]
         )
         await database[Collection.SAISON_SPIELER].insert_many(
             [
                 # Taken out of the squad, and still in a picture of a match played before.
-                documents.saison_spieler_document(OLE, SAISON_ID, HOME, inactive_since="2026-04-20"),
+                documents.saison_spieler_document(OLE, SAISON_ID, HOME, nummer="7", inactive_since="2026-04-20"),
+                # Another pupil of the same name, in the other club's shirt.
+                documents.saison_spieler_document(TOM, SAISON_ID, AWAY, nummer="11"),
                 documents.saison_spieler_document(MIA, SAISON_ID, HOME),
             ]
         )
@@ -453,7 +456,12 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_named(mongo_re
         )
         editor = await _editor_read(database, spiel["_id"], now=clock.now())
 
-    assert editor.without_einwilligung == ["Ole Ohne", "Tarek Trainer", "Anna Körner"]
+    assert [(person.side, person.nummer, person.name) for person in editor.without_einwilligung] == [
+        ("team1", "7", "Ole Ohne"),
+        ("team2", "11", "Ole Ohne"),
+        (None, None, "Tarek Trainer"),
+        (None, None, "Anna Körner"),
+    ]
 
 
 async def test_the_spielbericht_serves_its_cards_by_pupil_and_its_remarks(mongo_replica_set_url: str):

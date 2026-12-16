@@ -38,6 +38,12 @@ class FLPostSpielortPayload(_SpielortPayload):
     pass
 
 
+class FLPostSpielortResponse(BaseReadModel):
+    """The venue a create stored, which its caller may book at once."""
+
+    id: CustomObjectId
+
+
 class FLSpielort(_SpielortWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Free text searched on Google Maps, so there is no scheme to check. The copy a fixture's

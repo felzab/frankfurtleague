@@ -8731,6 +8731,21 @@
         "title": "FLPostSpielortPayload",
         "type": "object"
       },
+      "FLPostSpielortResponse": {
+        "description": "The venue a create stored, which its caller may book at once.",
+        "properties": {
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FLPostSpielortResponse",
+        "type": "object"
+      },
       "FLPostTeamEntryPayload": {
         "additionalProperties": false,
         "description": "One club's entry into a season.",
@@ -12037,6 +12052,43 @@
         "title": "FLSpielEditorTeam",
         "type": "object"
       },
+      "FLSpielEditorWithoutEinwilligung": {
+        "description": "One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nummer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nummer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "side",
+          "nummer"
+        ],
+        "title": "FLSpielEditorWithoutEinwilligung",
+        "type": "object"
+      },
       "FLSpielEinteilungData": {
         "description": "A referee's word that they are booked onto a fixture, which they answer on their own panel.",
         "properties": {
@@ -14818,7 +14870,7 @@
           },
           "without_einwilligung": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FLSpielEditorWithoutEinwilligung"
             },
             "title": "Without Einwilligung",
             "type": "array"
@@ -24228,7 +24280,7 @@
         ]
       },
       "post": {
-        "description": "Create a venue, its `maps_query` derived from the name and the address.\n\nA name another venue holds, a retired one included, is refused.",
+        "description": "Create a venue, its `maps_query` derived from the name and the address, answering its id.\n\nA name another venue holds, a retired one included, is refused.",
         "operationId": "spielorte_post_spielort",
         "requestBody": {
           "content": {
@@ -24241,7 +24293,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostSpielortResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {

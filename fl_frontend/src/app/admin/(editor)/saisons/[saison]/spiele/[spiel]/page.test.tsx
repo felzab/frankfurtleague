@@ -212,10 +212,20 @@ describe("the match editor's report", () => {
       lines.push((await reportOver(state)).spielbericht.setAside);
     }
 
-    const proposed = ADMIN_COPY.spiel.fromSpielbericht(
-      COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 0 }, null), COPY.spielplan.remarks]),
-    );
+    const proposed = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null));
     expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
+  });
+
+  // The harm: a goal corrected on a match whose report is public takes its goals and cards off the page unannounced; or a
+  // report set aside already is said to be dropped again.
+  it("hands the editor the result of an adopted report, and of no other", async () => {
+    const handed = [];
+    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
+      handed.push((await reportOver(state)).adoptedErgebnis);
+    }
+
+    const result = { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" };
+    expect(handed).toStrictEqual([undefined, undefined, undefined, result]);
   });
 
   describe("proposing a level abandoned group match", () => {
@@ -241,18 +251,13 @@ describe("the match editor's report", () => {
         await abandonedOver("set_aside"),
       ];
 
-      const line = ADMIN_COPY.spiel.fromSpielbericht(
-        COPY.shared.line([
-          COPY.spielplan.score({ team1: 1, team2: 1 }, null),
-          COPY.spielplan.sonderereignis.abgebrochen,
-          COPY.spielplan.remarks,
-        ]),
-      );
+      const abandonment = COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]);
+      const line = ADMIN_COPY.spiel.fromSpielbericht(COPY.shared.line([abandonment, COPY.spielplan.remarks]));
       const offered = ({ adoption }: typeof proposed) => [adoption?.text, adoption?.differing, adoption?.adoptable];
       expect([offered(proposed), offered(differing), setAside.spielbericht.setAside]).toStrictEqual([
         [line, false, false],
         [line, true, false],
-        COPY.shared.line([line, COPY.shared.toast.done.discard]),
+        COPY.shared.line([ADMIN_COPY.spiel.fromSpielbericht(abandonment), COPY.shared.toast.done.discard]),
       ]);
     });
 
@@ -278,7 +283,7 @@ describe("the match editor before its season's start", () => {
     const editor = await editorOver({ ...VIEW, saison_begun: false });
 
     expect(editor.props.begun).toBe(false);
-    expect(editor.props.sonderereignisse.filter(({ isDisabled }) => isDisabled === true).map(({ id }) => id)).toStrictEqual([
+    expect(editor.props.sonderereignisse.filter(({ locked }) => locked !== undefined).map(({ id }) => id)).toStrictEqual([
       "nichtantreten_team1",
       "nichtantreten_team2",
       "abgebrochen",

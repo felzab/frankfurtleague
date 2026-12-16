@@ -2733,7 +2733,7 @@ export const SpielerPatchKaderRowBody = zod
   .describe("A seat holder's edit of a squad row.");
 
 /**
- * Create a venue, its `maps_query` derived from the name and the address.
+ * Create a venue, its `maps_query` derived from the name and the address, answering its id.
  *
  * A name another venue holds, a retired one included, is refused.
  * @summary Create a Spielort
