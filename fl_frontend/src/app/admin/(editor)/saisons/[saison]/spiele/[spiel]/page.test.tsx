@@ -633,6 +633,17 @@ describe("the match editor's answers", () => {
     expect(closed.props.answers.map(({ acts }) => acts)).toStrictEqual([undefined, undefined]);
   });
 
+  // The harm: a press that moves a match and mails the other club and the referee, made without having read why.
+  it("gives the questions before „Übernehmen“ and „Verwerfen“ the club's reason alike", async () => {
+    const answer = { ...agreement, kind: "declined" as const, vorschlag, reason: "Klassenfahrt" };
+    const editor = await editorOver({ ...VIEW, spielbestaetigungen: [row("declined", { answer, vorschlag_open: vorschlag })] });
+
+    type Asked = { facts: { label: string; value: unknown }[] };
+    const asked = editor.props.answers[0]?.acts?.props as { adopt: Asked; discard: Asked };
+    const reason = { label: COPY.shared.reason, value: { record: "Klassenfahrt" } };
+    expect([asked.adopt, asked.discard].map(({ facts }) => facts.at(-1))).toStrictEqual([reason, reason]);
+  });
+
   // The harm: „Übernehmen“ pressed over unsaved changes moves the match, and the draft's save is then turned away as
   // stale, as every act in an editor would leave it.
   it("locks each act while the editor's draft holds unsaved changes", async () => {

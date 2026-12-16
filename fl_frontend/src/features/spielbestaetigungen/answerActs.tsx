@@ -34,24 +34,18 @@ export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
 export function vorschlagActs(id: string, slot: { date: string | null; time: string | null }, offered: OpenVorschlag) {
   const from = COPY.spielplan.when(dayOf(slot.date), timeOf(slot.time));
   const to = COPY.spielplan.when(dayOf(offered.vorschlag.date), timeOf(offered.vorschlag.time));
+  // The club's reason, which the administrator weighs before granting its proposal or turning it down.
+  const reason = offered.reason === null ? [] : [{ label: COPY.shared.reason, value: { record: offered.reason } }];
   return (
     <VorschlagActs
       id={id}
       adopt={{
         consequence: WORDS.adoptConsequence,
-        facts: [
-          { label: COPY.shared.facts.before, value: from },
-          { label: COPY.shared.facts.after, value: to },
-        ],
+        facts: [{ label: COPY.shared.facts.before, value: from }, { label: COPY.shared.facts.after, value: to }, ...reason],
       }}
       discard={{
         consequence: WORDS.discardConsequence,
-        // The club's reason, which the administrator weighs before turning its proposal down.
-        facts: [
-          { label: COPY.spielplan.appointment, value: from },
-          { label: COPY.spielplan.vorschlag, value: to },
-          ...(offered.reason === null ? [] : [{ label: COPY.shared.reason, value: { record: offered.reason } }]),
-        ],
+        facts: [{ label: COPY.spielplan.appointment, value: from }, { label: COPY.spielplan.vorschlag, value: to }, ...reason],
       }}
     />
   );
