@@ -386,6 +386,9 @@ class TestTheFourteenDayClock:
     async def test_the_pass_erases_the_candidate_and_owes_the_seat_that_confirmed_the_notice(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await confirm_the_seats(database, DELETE_OID, "stellvertretung")
+            # A seat of the same person in an earlier season, which spares them no notice of this one.
+            earlier = {**junction_row(), "_id": ObjectId(), "saison_id": OTHER_SAISON_ID}
+            await database[Collection.SAISON_TEAMS].insert_one({**earlier, "kontakte": kontakte(pair="Thistledown", other="Bramblewick")})
             await sweep(database, client, now=MAIL_NOW)
             document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
 

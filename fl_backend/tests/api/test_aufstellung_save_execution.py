@@ -47,7 +47,7 @@ HOME, AWAY = ObjectId("6890a1b2c3d4e5f607470001"), ObjectId("6890a1b2c3d4e5f6074
 SPIELTAG, FIRST_SPIELTAG = ObjectId("6890a1b2c3d4e5f607470031"), ObjectId("6890a1b2c3d4e5f607470032")
 SPIEL, UNDATED = ObjectId("6890a1b2c3d4e5f607470021"), ObjectId("6890a1b2c3d4e5f607470022")
 SPIELORT = ObjectId("6890a1b2c3d4e5f607470061")
-# The home squad: numbers stored as strings, so `7` must come before `10`, and the unnumbered pupil last.
+# The home squad: numbers stored as strings, so `7` must come before `10`, and one pupil without any.
 LINA, OLE, MIA, NEWCOMER, LEAVER = (ObjectId(f"6890a1b2c3d4e5f6074700{n}") for n in (41, 42, 43, 44, 45))
 # The away club's pupil, in no squad of the home club.
 AWAY_PUPIL = ObjectId("6890a1b2c3d4e5f607470051")

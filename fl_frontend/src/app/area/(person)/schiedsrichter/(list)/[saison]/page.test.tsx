@@ -13,7 +13,7 @@ import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
 type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on">;
-const SEEN: Held = { givable: true, schein_expires_on: "2027-12-31" };
+const SEEN: Held = { givable: true, schein_expires_on: "2126-12-31" };
 const held = { spiele: [] as FLSchiedsrichterSpiel[], records: [SEEN] };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
